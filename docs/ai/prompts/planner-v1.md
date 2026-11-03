@@ -1,7 +1,7 @@
 # Planner prompt v1（`MODEL_PROVIDER=openai`）
 
 > 用途：驱动 OpenAI 兼容的 `/chat/completions` 端点生成计划命令。提示词与校验规则一起版本化；改动必须同时更新 `backend/tests/evals/plan_cases.json` 的期望，并在 PR 里写明评测结果。
-> 代码位置：[`backend/app/services/providers.py`](../../backend/app/services/providers.py)（`SYSTEM_PROMPT`、`validate_command_shape`）。
+> 代码位置：[`backend/app/services/providers.py`](../../../backend/app/services/providers.py)（`SYSTEM_PROMPT`、`validate_command_shape`）；评测集：[`backend/tests/evals/plan_cases.json`](../../../backend/tests/evals/plan_cases.json)。
 
 ## system
 
@@ -36,6 +36,6 @@
 
 ## 评测
 
-- 数据集：[`backend/tests/evals/plan_cases.json`](../../backend/tests/evals/plan_cases.json)
+- 数据集：[`backend/tests/evals/plan_cases.json`](../../../backend/tests/evals/plan_cases.json)
 - 测试：`backend/tests/test_planning_provider.py::test_deterministic_plan_satisfies_eval_contract`
 - 命令：`docker compose exec -T backend python -m pytest tests/test_planning_provider.py -q`
