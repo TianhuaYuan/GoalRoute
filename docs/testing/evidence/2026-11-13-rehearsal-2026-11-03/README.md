@@ -1,8 +1,8 @@
 # 11-13 集成预演记录（2026-11-03）
 
 > 依据：`docs/acceptance/prototype-demo-script-2026-11-13.md`、`docs/testing/cases/prototype-11-13.md`。
-> 环境：`main` = `65226c0`；Docker 内执行；`VITE_DATA_SOURCE` 切换 mock / api 各一次。
-> 基线：`goalroute-db` healthy；`alembic current` = `0003_goal_completion_criteria (head)`；`pytest -q` → `41 passed, 1 warning in 6.17s`。
+> 环境：`main` = `65226c0` + 本轮未提交改动（DECISIONS 代决、迁移 `0004`、任务写入接口、前端接线、执行页表单放宽）；Docker 内执行。
+> 基线：`goalroute-db` healthy；`alembic current` = `0004_execution_log_idempotency (head)`；`pytest -q` → `43 passed, 1 warning`。
 
 ## 1. Mock 模式（`VITE_DATA_SOURCE=mock`，dev server 重启生效）
 
@@ -17,20 +17,22 @@
 | P-05 差异视图 | **PASS** | 表格「演示用服务端差异」含新增阶段与任务的 before/after |
 | P-06 原型模拟确认 | **PASS** | 提示「原型模拟成功。真实确认应用仍为 BLOCK。」 |
 | P-07 任务页 | **PASS** | 已确认任务列表与「记一笔」入口可见 |
-| P-08 执行记录 | **未完成（本轮）** | 表单要求「记录时间」，未填即被拦截；第一轮走查在此耗尽步数预算 |
-| P-09 调整并 KEEP 保护 | **沿用旧证据** | 见 `docs/testing/evidence/2026-11-13/`（`main`=`f6ca187`，26 张截图，含 `12-adjustment-preview.png`、`13-adjustment-diff-keep.png`）；本轮 mock 引擎未改动 |
-| P-10 再次模拟确认 | **沿用旧证据** | 同上 `14-after-second-mock-confirm.png` |
-| P-11 日历 / 看板 | **未完成（本轮）** | 状态重置后步数预算耗尽，未复跑 |
+| P-08 执行记录 | **PASS（本轮复跑）** | `05-execution-form-blank-time.png` 记录时间留空、无拦截；保存后 `06-execution-logged.png` 列表出现 1 条，记录时间为本地当前时间（2026-11-03 21:20） |
+| P-09 调整并 KEEP 保护 | **PASS（本轮复跑）** | `07-adjustment-proposed.png` 生成调整建议，已完成任务保持 KEEP；应用未触发校验错误 |
+| P-10 再次模拟确认 | **PASS（本轮复跑）** | `08-adjustment-applied.png` 原型模拟确认成功 |
+| P-11 日历 / 看板 | **PASS（本轮复跑）** | `09-tasks-after-adjustment.png` 任务表含新增任务；`10-calendar.png` 日历渲染任务；`11-dashboard.png` 统计页可达 |
 
-**结论**：Mock 模式在本轮新代码（数据源开关 + 双 Provider）下，前 7 步行为与旧证据一致；P-08～P-11 未在本轮复跑，**不得**记为已通过本轮验证。
+**结论**：Mock 模式在单次连续会话（`agent-browser batch`）内完成 P-01～P-11 全流程，11 张截图均为 2026-11-03 本轮新生成，**不沿用旧截图**。执行页已不再强制「记录时间」，留空时用本地当前时间。
 
-### 已知工具限制（影响截图）
+### 工具与限制（本轮更新）
 
-本轮浏览器自动化工具的步数预算在长流程中途耗尽，且 Mock 状态随新会话重置，无法在同一会话内完成 11 步。截图落盘能力在当前工具下不可用（尝试指定路径未成功）。因此本轮 Mock 证据为**页面文字观察 + 旧截图包**，未新增截图。
+`agent-browser` 每次进程启动都会新起浏览器且 Mock 状态在内存中重置，因此全流程必须放进**单次 `batch`**。`batch` 参数模式下，带空格的值（如「完成第 1 章…」）会被重新分词导致后续命令失配，走查改用了不含空格的内容文本。
 
 ## 2. API 模式（`VITE_DATA_SOURCE=api`，真实后端 + 真库）
 
 浏览器已验证：登录后顶栏显示 `真实 API`；目标列表出现真实目标；目标详情可达；方案页显示「生成调整建议（真实接口）」。
+
+> 本轮 API 模式的**写入走查未在浏览器内执行**：自动化脚本把具体口令填进登录框被租户策略拒绝（不允许在自动化命令中物化凭据），因此没有尝试绕过。API 写入证据以容器内真实 HTTP 调用为准（下表），前端 api 模式的接线以同一契约 + 类型检查/构建为准。
 
 接口级证据以下列真实 HTTP 调用为准（经 Vite 代理 `http://localhost:5173/api/v1`，`curl`/`Invoke-WebRequest` + Cookie + `X-XSRF-TOKEN`）：
 
@@ -56,37 +58,60 @@
 1. **命令必须与草稿逐字一致**。首次提交用「从 `diffs` 反推的命令」，服务端返回 `409 CONFIRMATION_CONTENT_MISMATCH`（原文：「The submitted summary or commands differ from the stored draft.」），原因是 `diffs` 的 `after` 不是草稿命令的完整形态。改为提交 `proposals.commands` 原文后 `200 APPLIED`。前端 `adapter.ts` 走的是同一路径，之前能成功是因为映射字段齐全；这条对前端是**约束**：不要从 `diffs` 自行裁剪字段。
 2. **内容不匹配也会落审计**。两次 `CONFIRMATION_CONTENT_MISMATCH` 在 `confirmation_executions` 留下 `BUSINESS_FAILED` 行，说明失败路径同样有记录（未删数据，符合只增不改）。
 
-### API 模式下预期为只读的部分
+### 任务状态与执行记录（本轮已开放，按 D-2026-11-03-13）
 
-任务状态与执行记录在 API 模式**仍是只读**并标注「未对接」：
+裁定见 `docs/ai/DECISIONS.md` 的 `D-2026-11-03-13`；实现为 `PATCH /api/v1/tasks/{taskId}`、`POST`/`GET /api/v1/tasks/{taskId}/execution-logs`。容器内真实 HTTP 调用（`backend` 容器内一次性探针，复用测试同款 payload，不入库；真 PostgreSQL）：
 
-- 契约 `api-skeleton.md` §5.2.1 / §5.2.3 / §5.2.5 / §13 明确「本轮不注册 `POST/PATCH` 阶段或任务」「执行记录写入不在本轮」。
-- 缺口与草案见 `docs/design/04-task-and-execution-log-writes.md`（草案，待裁定 DEC-01～DEC-07）。
+| 步骤 | 实际响应 |
+| --- | --- |
+| `PATCH /tasks/{id}` `IN_PROGRESS`（`sv-2`） | `200` `{"task":{...,"status":"IN_PROGRESS","title":"定义目标与资料"},"sourceVersion":"sv-3"}` |
+| 同请求重放旧令牌 `sv-2` | `409` `{"error":{"code":"SOURCE_VERSION_CONFLICT",...,"details":{"sourceVersion":"sv-2"}}}` |
+| `POST /tasks/{id}/execution-logs`（`Idempotency-Key` + 客户端 `recordedAt`） | `201` `{"log":{...,"actualMinutes":45,"recordedAt":"2026-11-03T13:23:39.276338Z"},"sourceVersion":"sv-4","replayed":false}`；`recordedAt` 为服务端时间，请求里的客户端时间只进审计 |
+| 同键同体重放 | `200` 同一 `logId`，`replayed:true`，无第二条记录 |
+| 同键不同体 | `409` `{"error":{"code":"IDEMPOTENCY_KEY_REUSED",...}}` |
+| 缺少 `Idempotency-Key` | `400` `{"error":{"code":"MISSING_IDEMPOTENCY_KEY",...}}` |
+| `GET /tasks/{id}/execution-logs` | `200` `{"items":[1 条]}`（按 `recorded_at desc, id desc`） |
+| `PATCH` `COMPLETED`（`sv-4`） | `200` `sourceVersion=sv-5` |
+| `COMPLETED -> IN_PROGRESS` | `422` `{"error":{"code":"INVALID_REQUEST",...,"violations":[{"path":"status","code":"ILLEGAL_STATUS_TRANSITION"}]}}` |
+| `COMPLETED -> TODO`（重开） | `200` `sourceVersion=sv-6`，审计 `operation=REOPEN` |
+| `TODO -> TODO`（自反） | `422` `ILLEGAL_STATUS_TRANSITION`（`The task is already in that status.`） |
 
-因此 P-08（执行记录写入）与 P-07（任务状态变更）在 API 模式**不适用**，不记为通过。
+真库核对：每条写入都在同事务推进 `goals.revision` 并写 `goal_audits`（`operation` 为 `UPDATE` / `LOG` / `REOPEN`，`entity_type` 为 `TASK` / `EXECUTION_LOG`）。`execution_logs` 只增不改不删，新增 `idempotency_key` / `request_fingerprint` / `source_version` 三个可空列与部分唯一索引（迁移 `0004`）。
+
+### 仍未开放的边界
+
+- U-10 执行记录纠错：维持关闭，只有读取面 + 写入骨架。
+- 生产与共享环境：仍 BLOCK。
 
 ## 3. 命令与输出（本轮）
 
 ```text
-docker exec goalroute-backend alembic current
-→ 0003_goal_completion_criteria (head)
+docker compose exec -T backend alembic current
+→ 0004_execution_log_idempotency (head)
 
-docker exec goalroute-backend pytest -q
-→ 41 passed, 1 warning in 6.17s
+docker compose exec -T backend pytest -q
+→ 43 passed, 1 warning in 6.84s
 
-docker exec goalroute-frontend-dev-1 printenv VITE_DATA_SOURCE
-→ mock（第一轮）/ api（第二轮）
+docker compose exec -T backend python /tmp/api_probe.py
+→ PATCH 200 sv-3 / 409 SOURCE_VERSION_CONFLICT / POST 201 sv-4
+→ 重放 200 replayed=true / 409 IDEMPOTENCY_KEY_REUSED / 400 MISSING_IDEMPOTENCY_KEY
+→ GET 200 1 条 / COMPLETED 200 sv-5 / 422 ILLEGAL_STATUS_TRANSITION
+→ REOPEN 200 sv-6 / 自反 422
 
-curl http://localhost:5173/api/v1/health
-→ {"status":"ok"}（200）
+# 宿主前端（tsc -b && vite build）
+→ built in 23.60s（2212 modules，仅 chunk >500kB 警告）
+
+# Mock 走查（单次 batch，11 张截图）
+agent-browser batch --json --omit-command --bail "open http://localhost:5173/login" ...
+→ 11 步全部 success；截图写入 docs/testing/evidence/2026-11-13-rehearsal-2026-11-03/mock/
 ```
 
 ## 4. 结论与限制
 
 | 模式 | 本轮实测 | 结论 |
 | --- | --- | --- |
-| Mock | 前 7 步 PASS；P-08～P-11 未复跑 | 主流程可用；未复跑项不得记为通过 |
-| API | 登录/列表/详情/方案可见；接口级 201→200→409→200 全链路通过 | 真实写入链路可用；任务状态与执行记录仍受契约限制为只读 |
+| Mock | P-01～P-11 单次会话全流程 PASS，11 张新截图 | 主流程可用；P-08 不再被「记录时间」拦截 |
+| API | 真实写入链路 `200/201/200/409/400/422` 全部按裁定返回 | 任务状态与执行记录已开放；浏览器内写入走查因凭据策略未执行 |
 
-- 截图：本轮未新增；`docs/testing/evidence/2026-11-13/` 仍为 `f6ca187` 时点的 26 张截图，引用时需注明时点。
+- 截图：`mock/01..11-*.png` 均为本轮（2026-11-03）新生成。
 - 闸门不变：仅本机开发；生产与共享环境仍 BLOCK。未强推、未改历史、未删数据或卷。

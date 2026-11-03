@@ -3,8 +3,9 @@ import * as api from './client';
 import { HttpError } from './client';
 import {
   describeConfirmation,
-  toGoal,
   toCommandPayload,
+  toExecutionLog,
+  toGoal,
   toProposal,
   toStage,
   toTask,
@@ -67,11 +68,21 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         details.map((detail) => detail.goal.goalId),
         stateRef.current.proposals,
       );
+      const taskDtos = details.flatMap((detail) => detail.tasks);
+      // 执行记录按任务读取；单个任务失败不整页失败（U-10 只读，无纠错入口）。
+      const logLists = await Promise.all(
+        taskDtos.map((task) =>
+          api
+            .listExecutionLogs(task.taskId)
+            .then((result) => result.items)
+            .catch(() => []),
+        ),
+      );
       const next: DemoState = {
         goals: details.map((detail) => toGoal(detail.goal)),
         stages: details.flatMap((detail) => detail.stages.map(toStage)),
-        tasks: details.flatMap((detail) => detail.tasks.map(toTask)),
-        logs: [],
+        tasks: taskDtos.map(toTask),
+        logs: logLists.flatMap((items) => items.map(toExecutionLog)),
         proposals,
       };
       stateRef.current = next;
@@ -180,10 +191,43 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           return fail(api.messageOf(caught));
         }
       },
-      setTaskStatus: async () =>
-        fail('本机后端未提供任务状态写入接口；正式事实未改变（见 api-skeleton §13 的接口范围）。'),
-      addLog: async () =>
-        fail('本机后端未提供执行记录写入接口；正式事实未改变（见 api-skeleton §13 的接口范围）。'),
+      setTaskStatus: async (taskId, status) => {
+        const current = stateRef.current;
+        const task = current.tasks.find((item) => item.taskId === taskId);
+        const goal = current.goals.find((item) => item.goalId === task?.goalId);
+        if (!task || !goal) return fail('找不到任务或目标。');
+        try {
+          const result = await api.updateTaskStatus(taskId, {
+            status,
+            sourceVersion: goal.sourceVersion,
+          });
+          await refresh();
+          return ok(`已更新正式任务状态；目标来源版本现为 ${result.sourceVersion}。`);
+        } catch (caught) {
+          return fail(api.messageOf(caught));
+        }
+      },
+      addLog: async (log) => {
+        try {
+          const result = await api.createExecutionLog(
+            log.taskId,
+            {
+              actualMinutes: log.actualMinutes,
+              content: log.note,
+              blockedReason: log.outcome === '受阻原因' ? log.note : null,
+              // 客户端时间仅作参考；服务端记录时间才进正式事实（DEC-04）。
+              recordedAt: log.recordedAt || null,
+            },
+            api.newIdempotencyKey(),
+          );
+          await refresh();
+          return result.replayed
+            ? ok(`已重放同一请求：${result.log.logId}（没有新增第二条记录）。`)
+            : ok(`已写入正式执行记录 ${result.log.logId}；目标来源版本 ${result.sourceVersion}。`);
+        } catch (caught) {
+          return fail(api.messageOf(caught));
+        }
+      },
       reset: async () => {
         await refresh();
       },

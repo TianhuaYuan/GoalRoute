@@ -68,19 +68,21 @@ export function ExecutionPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        title={real ? '真实接口模式下执行记录尚未对接' : '记录时间以你填写的为准。系统不验证现实中的学习成果。'}
+        title={
+          real
+            ? '执行记录写入本地开发后端；记录时间以服务端为准。'
+            : '记录时间以你填写的为准。系统不验证现实中的学习成果。'
+        }
         description={
           real
-            ? '本机后端没有执行记录写入与查询接口；此页只读展示目标与任务，不产生任何写入。'
+            ? '实际分钟与内容会写入执行记录，并在同一事务推进目标来源版本。记录只增不改不删（U-10 未开放）；填写的记录时间只作参考，服务端时间才进正式事实。'
             : undefined
         }
       />
       {!knownTask ? (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="地址里的 taskId 不是本目标的已确认任务。" />
       ) : null}
-      {real ? (
-        <Typography.Paragraph type="secondary">执行记录功能在当前接口范围内不可用。</Typography.Paragraph>
-      ) : tasks.length === 0 ? (
+      {tasks.length === 0 ? (
         <Typography.Paragraph>还没有已确认的任务，暂时不能追加执行记录。</Typography.Paragraph>
       ) : (
         <ExecutionLogForm

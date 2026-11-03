@@ -17,6 +17,28 @@
 
 ## 2. 2026-11-03
 
+### D-2026-11-03-13 任务状态与执行记录写入的实施口径（DEC-01～DEC-07 代决）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（书面代决：按「最小改动 + 与既有契约/ADR 一致 + 可撤销」执行，无须回等确认） |
+| 范围 | 依据 [`04-task-and-execution-log-writes.md`](../design/04-task-and-execution-log-writes.md) §4 代决 DEC-01～DEC-07，并据此实现 `PATCH /api/v1/tasks/{taskId}`、`POST /api/v1/tasks/{taskId}/execution-logs`、只读 `GET /api/v1/tasks/{taskId}/execution-logs`（**仅本机开发环境**，沿用 `D-2026-11-03-10`）。逐条结论见下表 |
+| 明确不做 | 不扩任务状态机到 U-03 未裁定部分；不开放 U-10 执行记录纠错（改/删）；不新增冻结错误码（复用既有信封命名）；不改 Confirm Apply 契约语义；不解除生产/共享环境 BLOCK |
+| 生效日期 | 2026-11-03 |
+| 可撤销条件 | 用户书面推翻任一条；推翻时新增决策记录与撤销条目，不改写本条目；已合入代码不回滚历史，但停止对应写入路径 |
+
+**DEC 代决明细**
+
+| ID | 事项 | 代决结论 | 依据 / 边界 |
+| --- | --- | --- | --- |
+| DEC-01 | U-03 状态转换矩阵 | 允许 `TODO → IN_PROGRESS`、`IN_PROGRESS → TODO`、`TODO/IN_PROGRESS/BLOCKED → BLOCKED`、`BLOCKED → TODO/IN_PROGRESS`、`IN_PROGRESS → COMPLETED`、`COMPLETED → TODO`（仅显式重开）。同态或其他组合 `422 INVALID_REQUEST`（`details.violations[].code='ILLEGAL_STATUS_TRANSITION'`）。`BLOCKED` 的退出是有意补齐草案默认项，否则阻塞态无法解除；不引入第五种状态 | 草案 DEC-01 默认 + 解除阻塞所需的最小补齐 |
+| DEC-02 | 每次状态变更是否 `revision+1` | 是。成功变更在同一事务内 `goals.revision+1` 并写 `goal_audits`；不新增修订语义，沿用 `02-data-model.md` §5.1 | `02-data-model.md` §5.1、D-001 |
+| DEC-03 | `REOPEN` 走同一 `PATCH` 还是独立路径 | 同一 `PATCH`，`status='TODO'` 且当前为 `COMPLETED`；审计 `operation='REOPEN'`；原执行记录保留不删。重开是否需要理由、是否联动目标状态（U-10）留 TODO，不在本轮发明 | 契约「已批显式重开」；U-10 仍待定 |
+| DEC-04 | `recordedAt` 是否由客户端提供 | **服务端时间为准**：库内 `recorded_at` = 服务端 UTC 当前时间；请求可带可选 `recordedAt`，仅作参考写入审计快照 `clientRecordedAt`，不设时钟窗口、不因偏移拒绝，避免新增分发点 | 用户书面口径 |
+| DEC-05 | 来源冲突错误码名称 | 复用既有 `409 SOURCE_VERSION_CONFLICT`（语义即「客户端来源令牌与当前正式版本不一致」）；不新增码 | Contract §5.2 既有命名 |
+| DEC-06 | 执行记录写入是否要求 `Idempotency-Key` | 要求，沿用 `POST /proposals/{id}/confirm` 已验证语义：缺失 `400 MISSING_IDEMPOTENCY_KEY`、格式非法 `400 MALFORMED_REQUEST`、同键不同体 `409 IDEMPOTENCY_KEY_REUSED`、同键同体返回原结果并标 `replayed=true`。为持久化重放，`execution_logs` 增列 `idempotency_key`/`request_fingerprint`/`source_version`（迁移 `0004`，不建新表、不改状态机） | 用户书面口径；ADR-0004 幂等键作用域 |
+| DEC-07 | U-10 纠错（改/删执行记录） | 维持不开放，只增不改不删；仅提供读取与追加。U-10 裁定后另案开放 | `02-data-model.md` §3.6 |
+
 ### D-2026-11-03-12 本地开发统一走 Docker 容器
 
 | 字段 | 内容 |

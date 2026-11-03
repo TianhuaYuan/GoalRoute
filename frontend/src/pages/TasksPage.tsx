@@ -56,7 +56,6 @@ export function TasksPage() {
           value={status}
           style={{ width: 120 }}
           aria-label={`${task.title}的状态`}
-          disabled={real}
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
           onChange={(next: TaskStatus) => {
             void setTaskStatus(task.taskId, next).then((result) => {
@@ -108,12 +107,12 @@ export function TasksPage() {
         style={{ marginBottom: 16 }}
         title={
           real
-            ? '任务来自正式接口；状态修改尚未对接（PATCH 接口未实现）'
+            ? '任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。'
             : '任务列表、看板与日历共用同一份已确认任务；看板页安排在 11-13 之后。'
         }
         description={
           real
-            ? '本页只显示已确认的阶段和任务；待审方案里的新增或修改不会出现在表中。任务状态选择器在真实接口模式下只读。'
+            ? '本页只显示已确认的阶段和任务。状态变更按已批准矩阵校验；来源版本过期返回 409 SOURCE_VERSION_CONFLICT，非法转换返回 422。'
             : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。本节点用列表和日历验证同一份任务数据，不额外做看板页。'
         }
       />

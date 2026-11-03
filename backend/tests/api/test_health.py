@@ -28,6 +28,8 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/proposals/{proposalId}/reject",
     "/api/v1/proposals/{proposalId}/confirm",
     "/api/v1/proposals/{proposalId}/confirmation",
+    "/api/v1/tasks/{taskId}",
+    "/api/v1/tasks/{taskId}/execution-logs",
 }
 
 EXPECTED_METHODS = {
@@ -48,12 +50,12 @@ EXPECTED_METHODS = {
     "/api/v1/proposals/{proposalId}/reject": {"post"},
     "/api/v1/proposals/{proposalId}/confirm": {"post"},
     "/api/v1/proposals/{proposalId}/confirmation": {"get"},
+    "/api/v1/tasks/{taskId}": {"patch"},
+    "/api/v1/tasks/{taskId}/execution-logs": {"get", "post"},
 }
 
 # These business areas are not registered in this revision (no 501 stubs).
 BLOCKED_PATHS = (
-    "/api/v1/tasks/task-1",
-    "/api/v1/tasks/task-1/execution-logs",
     "/api/v1/goals/goal-1/tasks",
     "/api/v1/goals/goal-1/stages",
     "/api/v1/goals/goal-1/execution-logs",
@@ -124,10 +126,11 @@ def test_route_modules_follow_the_allow_list() -> None:
         "health.py",
         "planning.py",
         "proposals.py",
+        "tasks.py",
     ]
 
 
-def test_business_schema_is_mapped_with_three_revisions() -> None:
+def test_business_schema_is_mapped_with_four_revisions() -> None:
     # The local development gate opened on 2026-11-03 (D-2026-11-03-10).
     assert set(Base.metadata.tables) == {
         "users",
@@ -149,4 +152,5 @@ def test_business_schema_is_mapped_with_three_revisions() -> None:
         "0001_baseline.py",
         "0002_business_schema.py",
         "0003_goal_completion_criteria.py",
+        "0004_execution_log_idempotency.py",
     ]
