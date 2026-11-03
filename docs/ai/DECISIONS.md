@@ -103,7 +103,7 @@
 | 边界 | 旧 Notion 链接、旧交接文件中的 Notion 句子只作历史，不作为当前状态；不恢复 Notion 同步，不以 Notion 页面作为需求或完成证据 |
 | 生效日期 | 2026-11-03 |
 | 可撤销条件 | 仅当用户书面要求恢复 Notion，并明确恢复范围、读写权限与双写规则；届时新增决策记录，不直接改写本条 |
-| 证据 | 用户 2026-11-03 任务指令；本文件所在 PR 对 `docs/ai` 的 Notion 引用替换 |
+| 证据 | 用户 2026-11-03 任务指令；[PR #26](https://github.com/TianhuaYuan/GoalRoute/pull/26) 已把 `README.md` 与 `docs/design/api-and-data-model-change-checklist.md` 的 Notion 表述改为 Git 台账；本文件所在 PR 完成 `docs/ai` 替换 |
 
 ---
 

@@ -13,7 +13,7 @@
 5. `阻塞` 必须写阻塞 ID（`BLOCK-01`～`BLOCK-04`）或待定决策 ID（`U-xx`）。
 6. 最近更新日期按 Asia/Shanghai 日历日。
 7. 不确定的事实标 `待确认`，不编造 PR、提交或完成状态。
-8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时为 `3eaf71f`（PR #24 squash，2026-11-03）。之后以 `git rev-parse HEAD` 与 GitHub `main` 为准。
+8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时为 `cb049ba`（PR #26 squash，2026-11-03）。之后以 `git rev-parse HEAD` 与 GitHub `main` 为准。
 
 ## 2. 任务表
 
@@ -34,7 +34,7 @@
 | **GR-T-010** | 产品文档 | 2026-11-13 原型演示脚本与 R1–R12 追踪 | 待审（用户） | [#18](https://github.com/TianhuaYuan/GoalRoute/pull/18) | ALLOW（触及 11-13 节点，主 Agent不合入） | 步骤与现有路由一致；模拟确认只改浏览器演示事实；R1–R12 有覆盖结论 | 2026-11-03 |
 | **GR-T-020** | 测试 | 刷新测试基线与 11-13 原型走查脚本 | 待审（用户） | [#21](https://github.com/TianhuaYuan/GoalRoute/pull/21) | ALLOW（触及 11-13 节点，主 Agent不合入） | 用例可追溯 R 编号；未执行项标 Pending/Not Verified；不声称正式业务通过 | 2026-11-03 |
 | **GR-T-021** | 前端 | 打磨 11-13 原型 Mock 主流程可演示性 | 待审（用户） | [#23](https://github.com/TianhuaYuan/GoalRoute/pull/23) | ALLOW（Mock；触及 11-13 节点，主 Agent不合入） | antd 6、无 pro-components；`npm run build` 成功；Mock 边界写清；不接正式写入 | 2026-11-03 |
-| **GR-T-022** | 程序总负责人 | 清理 Notion 残留引用（`README.md` 第 69 行、`docs/design/api-and-data-model-change-checklist.md` T4；历史 handoffs 不改） | 待办 | 无；需用户授权动 `docs/ai` 外文件 | ALLOW | 两处不再把 Notion 当当前事实源；历史文件保留原文并标明历史 | 2026-11-03 |
+| **GR-T-022** | 程序总负责人 | 清理 Notion 残留引用（`README.md`、`docs/design/api-and-data-model-change-checklist.md` T4；历史 handoffs 不改） | 已合入 | [#26](https://github.com/TianhuaYuan/GoalRoute/pull/26) | ALLOW | 两处不再把 Notion 当当前事实源；历史文件保留原文并标明历史 | 2026-11-03 |
 | **GR-T-023** | 程序总负责人 | 清理已完全合入的远端分支，保留三个开放分支与 `main` | 已合入 | [#24](https://github.com/TianhuaYuan/GoalRoute/pull/24) | ALLOW | 只删已合并且无开放 PR 的分支；不删未合并分支、不强推、不改历史 | 2026-11-03 |
 | **GR-T-011** | 前端 / 产品文档 | 2026-11-13 软件原型（八周学习目标主流程页面与交互） | 在办 | Mock 骨架已合入 #11；演示脚本 #18、测试走查 #21、前端打磨 #23 均待审 | ALLOW（Mock 允许） | 主流程页面可点击演示；Mock 标注清楚；**节点交付与节点 PR 最终合入由用户拍板** | 2026-11-03 |
 | **GR-T-012** | 程序总负责人 | 可交接的 agent 规范文档体系（本手册、台账、决策、模板、五角色规范） | 待审（主 Agent） | [#25](https://github.com/TianhuaYuan/GoalRoute/pull/25) | ALLOW | 五份文件齐全；命令可用；无 BLOCK 解除、无业务代码、无 11-13 节点改动 | 2026-11-03 |
@@ -64,10 +64,11 @@
 | U-13 实施参数 | 方向已批，参数待定 | Cookie 时限、Session 清理、CSRF 机制；影响认证实现与测试 |
 | 11-13 节点验收口径 | PR #18、#21、#23 待用户审 | 节点交付与最终合入由用户拍板（E-02） |
 | 远端已合并分支清理 | 已由 PR #24 执行；保留 `docs/prototype-demo-script`、`docs/testing-refresh`、`feat/prototype-mock-flow` 与 `main` | 不再重复删除；新分支按同一规则逐次确认 |
-| Notion 残留引用 | `README.md` 第 69 行、`docs/design/api-and-data-model-change-checklist.md` T4 仍写 Notion；`docs/handoffs/` 为历史 | 需用户授权修改 `docs/ai` 外文件；当前以 `D-2026-11-03-01` 为准 |
+| Notion 残留引用 | 已由 PR #26 清理：`README.md` 与 `docs/design/api-and-data-model-change-checklist.md` 均改走 Git 台账；`docs/handoffs/` 历史文件保留原文并标历史 | 以 `D-2026-11-03-01` 为准；不再需要额外授权 |
 
 ## 5. 更新记录
 
 | 日期 | 变更 | 证据 |
 | --- | --- | --- |
 | 2026-11-03 | 建立台账；填入 #1–#24、四类 BLOCK 与 P1 缺口；记录 `main` 快照 `3eaf71f` | PR #25；[`p1-closure-gaps.md`](../decisions/p1-closure-gaps.md) |
+| 2026-11-03 | 对齐 #26：`GR-T-022` 转为已合入；Notion 残留清理完成；`main` 快照更新为 `cb049ba` | [PR #26](https://github.com/TianhuaYuan/GoalRoute/pull/26) |
