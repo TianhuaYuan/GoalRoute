@@ -72,3 +72,22 @@ alembic_version
 | 真实模型 provider | 未验证质量 | 无 key；`MODEL_PROVIDER=openai` 仅验证配置缺失时回退 |
 | api 模式浏览器写入 | `Not Verified` | 会话注入被租户策略拒绝；见 11-13 走查证据包 |
 | 生产/共享环境 | 不签 | 缺目标环境、域名/TLS、密钥管理方式 |
+
+## 6. 闸 4 替代证据（2026-11-04，`D-2026-11-04-01`）
+
+**口径：接受接口级证据替代浏览器 UI 走查。这是替代证据，未做人工 UI 点检，不等于完成 UI 联调。**
+
+| 证据 | 来源 | 结果 |
+| --- | --- | --- |
+| 生成 → 确认 → 重放链路 | 11-13 集成预演（PR #41） | `201 → 200 → 409 → 200`；`APPLIED sv-2`；读回 1 阶段/3 任务 |
+| 任务状态写入 | PR #42 真实 HTTP | `200`（合法转换）；`409 SOURCE_VERSION_CONFLICT`；`422 INVALID_REQUEST`（非法转换） |
+| 执行记录写入 | PR #42 真实 HTTP | `201`；同键重放 `200 replayed=true`；异键同键 `409 IDEMPOTENCY_KEY_REUSED`；缺键 `400 MISSING_IDEMPOTENCY_KEY` |
+| 前端 api 模式接线 | PR #42 | `PATCH /tasks/{id}` 与 `POST /tasks/{id}/execution-logs` 已接线；`tsc -b && vite build` 通过 |
+
+未覆盖：
+
+- **未做人工浏览器 UI 点检**（登录 → 改任务状态 → 记一条执行记录 → 刷新仍在）。
+- api 模式浏览器内写入仍 `Not Verified`：会话/CSRF cookie 注入被租户策略拒绝，未绕过、未以截图冒充。
+- 生产/共享/未知环境不签。
+
+用户以后人工点检完成后，在此节追加「已人工复核 + 日期 + 观察结果」，不改写本节原结论。

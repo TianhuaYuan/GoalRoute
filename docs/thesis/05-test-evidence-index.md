@@ -1,0 +1,76 @@
+# 测试与验证证据索引
+
+> 素材草稿，待校方模板校准。事实来源：仓库测试文件与已合并 PR 的真实输出。
+> 运行方式：Docker 容器内 pytest；命令见 [`docs/dev/docker.md`](../dev/docker.md)。
+
+## 1. 测试分层
+
+| 层 | 文件 | 覆盖 | 已知结果 |
+| --- | --- | --- | --- |
+| 健康检查 | `backend/tests/api/test_health.py` | `/health`、`/api/v1/health`、`/api/v1/ready` | 随全量通过 |
+| 认证与目标 | `backend/tests/api/test_auth_goals.py` | Session/CSRF、目标读写、完成条件 | 随全量通过 |
+| 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、确认前校验、版本冲突 | `11 passed` |
+| 确认与恢复 | `backend/tests/api/test_confirm.py` | 幂等重放、租约、锁终止、收敛状态 | `10 passed` |
+| 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等 | 随全量通过（PR #42 全量 `43 passed`） |
+| 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `6 passed` |
+| provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
+| 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
+
+全量：`61 passed, 1 warning in 8.56s`（2026-11-03，容器内）。
+
+## 2. 关键验证点与证据位置
+
+| 验证点 | 证据 |
+| --- | --- |
+| 生成幂等（同 `clientRequestId` 重放/冲突） | `test_planning_proposals.py` |
+| 提案编辑与 `proposalRevision` | 同上 |
+| 拒绝为终态、终态不可确认 | 同上 |
+| 确认幂等与 `replayed=true` | `test_confirm.py` |
+| 60 s 租约不续租 | `test_confirm.py` |
+| `pg_try_advisory_xact_lock` 与终止数据库后端后释放 | `test_confirm.py` 专项（PR #47） |
+| `INTERRUPTED_UNCERTAIN` / `FAILED_ROLLED_BACK` 收敛 | `test_confirm.py` |
+| 任务状态非法转换 `422 INVALID_REQUEST` | `test_tasks_execution.py` |
+| 任务版本冲突 `409 SOURCE_VERSION_CONFLICT` | 同上 |
+| 执行记录幂等（缺键/异体/重放） | 同上 |
+| 跨目标/跨阶段父任务被真实库拒绝 | `test_schema_constraints.py` |
+| 迁移升降级可逆 | scratch 库逐级 `alembic current`（PR #47） |
+| 前端构建 | `tsc -b && vite build`（PR #42） |
+| api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42） |
+
+证据目录：[`docs/testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md)。
+
+## 3. 未验证项（必须显式保留）
+
+| 项 | 状态 | 原因 |
+| --- | --- | --- |
+| api 模式浏览器内人工写入 | `Not Verified` | 会话/CSRF cookie 注入被租户策略拒绝 |
+| 人工 UI 点检 | 未做 | 闸 4 按替代证据条件关闭（`D-2026-11-04-01`） |
+| 进程级 `kill -9` 独立复现 | 未做 | 当前用终止数据库后端连接等效验证 |
+| 提交响应丢失的网络层记录 | 未做 | 缺网络故障注入环境 |
+| 真实模型质量评测 | 未做 | 缺 `MODEL_API_KEY` |
+| 生产库迁移/备份演练 | 未做 | 缺目标环境 |
+| CI 流水线 | 未接 | 需用户明确授权 |
+
+## 4. 复跑命令
+
+```bash
+# 全量
+docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY='*' backend pytest -q
+
+# 生成与提案
+docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY='*' backend pytest -q tests/api/test_planning_proposals.py
+
+# 确认与恢复
+docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY='*' backend pytest -q tests/api/test_confirm.py
+
+# provider
+docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY='*' backend pytest -q tests/test_planning_provider.py
+
+# 数据库约束
+docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY='*' backend pytest -q tests/db/test_schema_constraints.py
+```
+
+## 5. 写作提示
+
+- 论文表格可直接引用 §1 与 §2，但须注明运行日期与「本机 Docker / PostgreSQL 16」。
+- `Not Verified` 项不得省略；它们也是「验证边界」的一部分。

@@ -1,0 +1,54 @@
+# 系统设计：数据模型
+
+> 素材草稿，待校方模板校准。事实来源：`backend/app/models/entities.py`、`backend/alembic/versions/`、`docs/design/02-data-model.md`、真实库约束测试。
+
+## 1. 实体总览
+
+`head` 迁移后共 **11 张表**（含 `alembic_version`），业务表 10 张：
+
+| 表 | 作用 | 关键约束 |
+| --- | --- | --- |
+| `users` | 账号 | 邮箱/用户名唯一（以迁移为准） |
+| `auth_sessions` | 会话 | 会话令牌与 CSRF 绑定（U-13） |
+| `goals` | 目标 | `revision` 版本号；状态与完成条件 |
+| `stages` | 阶段 | 属于目标，阶段序号/顺序唯一 |
+| `tasks` | 任务 | 属于目标与阶段；父任务同阶段；状态机受控 |
+| `execution_logs` | 执行记录 | 只追加；`idempotency_key` + `request_fingerprint` + `source_version`（迁移 `0004`） |
+| `planning_attempts` | 生成尝试 | `client_request_id` 幂等；记录 provider 摘要 |
+| `proposals` | 待审方案 | `status`（`PENDING_REVIEW`/`APPLIED`/`REJECTED`）；`source_version`、`proposal_revision`；命令与差异快照 |
+| `confirmation_executions` | 确认执行 | 幂等键作用域；结果状态（`APPLIED`/`INTERRUPTED_UNCERTAIN`/`FAILED_ROLLED_BACK`）；租约与时间戳 |
+| `goal_audits` | 目标审计 | 状态变更与 `REOPEN` 操作留痕 |
+
+## 2. 关键不变量
+
+1. **跨目标隔离**：阶段/任务/执行记录不得跨目标引用；由数据库约束与负例测试保证（`tests/db/test_schema_constraints.py`）。
+2. **父任务同阶段**：父任务必须属于同一阶段；跨阶段父任务被真实 PostgreSQL 拒绝。
+3. **提案终态不可变**：`APPLIED` / `REJECTED` 为终态；拒绝后不可确认，确认后不可编辑或拒绝。
+4. **确认幂等**：同一 `Idempotency-Key` 同体返回原结果（`replayed=true`）；同键异体 `409 IDEMPOTENCY_KEY_REUSED`。
+5. **版本锚定**：确认时 `sourceVersion` 必须等于目标当前 `revision`，否则 `409 SOURCE_VERSION_CONFLICT`。
+6. **审计可追溯**：每次任务状态变更在同一事务内 `goals.revision+1` 并写 `goal_audits`（`D-2026-11-03-13` DEC-02）。
+
+## 3. 迁移序列（已实证）
+
+| 修订 | 内容 | 证据 |
+| --- | --- | --- |
+| `0001_baseline` | 基线（仅 `alembic_version`） | scratch 库降级到 `0001` 后仅剩 `alembic_version` |
+| `0002_business_schema` | 业务表与约束 | `test_schema_constraints.py` 在真实 PostgreSQL 拒绝非法跨目标/跨阶段引用 |
+| `0003_goal_completion_criteria` | 目标完成条件 | `alembic current` 逐级正确 |
+| `0004_execution_log_idempotency` | 执行记录三个可空列 + 部分唯一索引 | 升降级 `head → 0003 → 0002 → 0001 → head` 通过 |
+
+真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；`head` 11 张表、版本 `0004`；开发库 `pg_dump` 144171 bytes（备份在工作区外，不删卷）。
+
+## 4. 幂等与恢复的数据设计
+
+- `planning_attempts.client_request_id`：生成侧幂等，重放返回原提案，冲突返回 `409`。
+- `confirmation_executions`：确认侧幂等 + 执行结果；异常中断可判定为 `INTERRUPTED_UNCERTAIN`，由重试路径收敛。
+- `execution_logs`：追加侧幂等；不改写既有记录（U-10 未开放）。
+- 租约字段：60 s，不续租；超时后视为可重新获取，避免永久占用。
+
+## 5. 未完成 / 待定
+
+- U-09：提案与执行记录的保留期、过期清理策略（当前**无物理删除**，过期仅表现为读取仍可、确认冲突）。
+- U-10：执行记录纠错（改/删）未开放。
+- 生产库迁移预演、备份/回滚演练（缺目标环境）。
+- 大表锁影响与迁移耗时评估。
