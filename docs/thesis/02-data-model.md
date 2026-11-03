@@ -13,7 +13,7 @@
 | `goals` | 目标 | `revision` 版本号；状态与完成条件 |
 | `stages` | 阶段 | 属于目标，阶段序号/顺序唯一 |
 | `tasks` | 任务 | 属于目标与阶段；父任务同阶段；状态机受控 |
-| `execution_logs` | 执行记录 | 只追加；`idempotency_key` + `request_fingerprint` + `source_version`（迁移 `0004`） |
+| `execution_logs` | 执行记录 | 追加为主；`idempotency_key` + `request_fingerprint` + `source_version`（迁移 `0004`）；仅本人 24 小时内可更正分钟数与备注（U-10） |
 | `planning_attempts` | 生成尝试 | `client_request_id` 幂等；记录 provider 摘要 |
 | `proposals` | 待审方案 | `status`（`PENDING_REVIEW`/`APPLIED`/`REJECTED`）；`source_version`、`proposal_revision`；命令与差异快照 |
 | `confirmation_executions` | 确认执行 | 幂等键作用域；结果状态（`APPLIED`/`INTERRUPTED_UNCERTAIN`/`FAILED_ROLLED_BACK`）；租约与时间戳 |
@@ -26,7 +26,7 @@
 3. **提案终态不可变**：`APPLIED` / `REJECTED` 为终态；拒绝后不可确认，确认后不可编辑或拒绝。
 4. **确认幂等**：同一 `Idempotency-Key` 同体返回原结果（`replayed=true`）；同键异体 `409 IDEMPOTENCY_KEY_REUSED`。
 5. **版本锚定**：确认时 `sourceVersion` 必须等于目标当前 `revision`，否则 `409 SOURCE_VERSION_CONFLICT`。
-6. **审计可追溯**：每次任务状态变更在同一事务内 `goals.revision+1` 并写 `goal_audits`（`D-2026-11-03-13` DEC-02）。
+6. **审计可追溯**：每次任务状态变更在同一事务内 `goals.revision+1` 并写 `goal_audits`（`D-2026-11-03-13` DEC-02）；执行记录更正同样推进版本并写 `EXECUTION_LOG/UPDATE` 审计（`D-2026-11-04-10`）。
 
 ## 3. 迁移序列（已实证）
 
@@ -43,12 +43,12 @@
 
 - `planning_attempts.client_request_id`：生成侧幂等，重放返回原提案，冲突返回 `409`。
 - `confirmation_executions`：确认侧幂等 + 执行结果；异常中断可判定为 `INTERRUPTED_UNCERTAIN`，由重试路径收敛。
-- `execution_logs`：追加侧幂等；不改写既有记录（U-10 未开放）。
+- `execution_logs`：追加侧幂等；更正只允许本人、创建后 24 小时内（`EXECUTION_LOG_EDIT_WINDOW_HOURS` 可配）、只改 `actual_minutes` 与 `content`，每次更正推进 `goals.revision` 并写审计；其余情形 `404`/`422`（`D-2026-11-04-10`）。
 - 租约字段：60 s，不续租；超时后视为可重新获取，避免永久占用。
 
 ## 5. 未完成 / 待定
 
 - U-09：提案与执行记录的保留期、过期清理策略（当前**无物理删除**，过期仅表现为读取仍可、确认冲突）。
-- U-10：执行记录纠错（改/删）未开放。
 - 生产库迁移预演、备份/回滚演练（缺目标环境）。
 - 大表锁影响与迁移耗时评估。
+- 可观测性数据不进业务库：日志与错误缓冲只在内存/标准输出（`D-2026-11-04-13`），因此审计与运行日志是两套口径。
