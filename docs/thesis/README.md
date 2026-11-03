@@ -22,7 +22,7 @@
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
 | 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `62 passed, 1 warning in 8.63s`（2026-11-04） |
+| 全量测试 | 容器内 `64 passed, 1 warning in 9.18s`（2026-11-04） |
 | 闸门 | 闸 1～3 已签关闭（本机开发）；闸 4 条件关闭（替代证据） |
 | 真实模型 | 未接 key；provider 可插拔 + 确定性回退已实现 |
 

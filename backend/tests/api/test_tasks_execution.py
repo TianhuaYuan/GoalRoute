@@ -247,6 +247,93 @@ def test_task_status_writes_reopen_and_guards(
     ]
 
 
+def test_goal_stats_follow_confirmed_tasks_and_logs(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+
+    before = client.get(f"/api/v1/goals/{goal_id}/stats", headers=_headers(client))
+    assert before.status_code == 200, before.text
+    payload = before.json()
+    assert payload["goalId"] == goal_id
+    assert payload["sourceVersion"] == "sv-2"
+    assert payload["totalTasks"] == len(tasks)
+    assert payload["completedTasks"] == 0
+    assert payload["completionRate"] == 0.0
+    assert payload["plannedMinutes"] == sum(task["plannedMinutes"] for task in tasks)
+    assert payload["actualMinutes"] == 0
+    assert payload["plannedActualDifference"] is None
+    assert payload["statusCounts"] == {
+        "TODO": len(tasks),
+        "IN_PROGRESS": 0,
+        "BLOCKED": 0,
+        "COMPLETED": 0,
+    }
+
+    task = tasks[0]
+    started = client.patch(
+        f"/api/v1/tasks/{task['taskId']}",
+        json={"status": "IN_PROGRESS", "sourceVersion": "sv-2"},
+        headers=_headers(client),
+    )
+    assert started.status_code == 200, started.text
+    completed = client.patch(
+        f"/api/v1/tasks/{task['taskId']}",
+        json={"status": "COMPLETED", "sourceVersion": "sv-3"},
+        headers=_headers(client),
+    )
+    assert completed.status_code == 200, completed.text
+    logged = client.post(
+        f"/api/v1/tasks/{task['taskId']}/execution-logs",
+        json={"actualMinutes": 30, "content": "Finished the first task."},
+        headers={**_headers(client), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert logged.status_code == 201, logged.text
+
+    after = client.get(f"/api/v1/goals/{goal_id}/stats", headers=_headers(client))
+    assert after.status_code == 200, after.text
+    payload = after.json()
+    assert payload["sourceVersion"] == "sv-5"
+    assert payload["completedTasks"] == 1
+    assert abs(payload["completionRate"] - 1 / len(tasks)) < 1e-9
+    assert payload["actualMinutes"] == 30
+    assert payload["plannedActualDifference"] == 30 - task["plannedMinutes"]
+    assert payload["statusCounts"]["COMPLETED"] == 1
+    assert payload["statusCounts"]["TODO"] == len(tasks) - 1
+
+
+def test_goal_stats_empty_goal_returns_null_rate(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = client.post(
+        "/api/v1/goals",
+        json={
+            "title": "Empty goal",
+            "priority": "NORMAL",
+            "weeklyAvailableMinutes": 600,
+            "completionCriteria": "No tasks yet.",
+        },
+        headers=_headers(client),
+    ).json()
+
+    stats = client.get(f"/api/v1/goals/{goal['goalId']}/stats", headers=_headers(client))
+    assert stats.status_code == 200, stats.text
+    payload = stats.json()
+    assert payload["totalTasks"] == 0
+    assert payload["completionRate"] is None
+    assert payload["plannedActualDifference"] is None
+    assert payload["statusCounts"] == {
+        "TODO": 0,
+        "IN_PROGRESS": 0,
+        "BLOCKED": 0,
+        "COMPLETED": 0,
+    }
+
+
 def test_execution_logs_replay_and_conflicts(
     app_client: tuple[TestClient, list[str]],
 ) -> None:

@@ -17,6 +17,20 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-05 只读进度统计接口（U-12 口径）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（同一「继续做，不要停下来等」授权） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增只读 `GET /api/v1/goals/{goalId}/stats`（本机开发），按 U-12 公式输出：`completionRate`（无任务为 `null`）、`plannedMinutes`、`actualMinutes`、`plannedActualDifference`（只统计有执行记录的任务，无记录为 `null`）、`overdueTasks`（`dueDate < 今天` 且非 `COMPLETED`，按 `Asia/Shanghai`）、`statusCounts`、`sourceVersion`。只读投影，不新增写路径 |
+| 依据 | `docs/decisions/2026-11-03-u-parameters-finalization.md` §3（U-12 公式已定稿）；统计必须与详情/列表同源；只读接口不属于冻结 Contract 的写语义 |
+| 证据 | `test_goal_stats_follow_confirmed_tasks_and_logs`、`test_goal_stats_empty_goal_returns_null_rate`；容器内 `tests/api/test_tasks_execution.py` → `4 passed`；全量 `64 passed, 1 warning in 9.18s` |
+| 明确不做 | 不实现日历投影、周负载视图与「即将到期」阈值（U-08 未批）；不新增错误码；不把待审提案计入统计；不解除生产/共享 BLOCK |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户或契约评审改为其它统计口径；撤销时新增条目并停止该读路径 |
+| 证据位置 | `backend/app/api/routes/goals.py`、`backend/app/schemas/goals.py`；`TASK_LEDGER.md` `GR-T-054` |
+
 ### D-2026-11-04-04 Proposal 生命周期口径：终态守卫与「过期不物理清理」
 
 | 字段 | 内容 |
