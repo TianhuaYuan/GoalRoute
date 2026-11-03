@@ -235,6 +235,39 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           return fail(api.messageOf(caught));
         }
       },
+      updateTask: async (taskId, input) => {
+        const current = stateRef.current;
+        const task = current.tasks.find((item) => item.taskId === taskId);
+        const goal = current.goals.find((item) => item.goalId === task?.goalId);
+        if (!task || !goal) return fail('找不到任务或目标。');
+        const payload: {
+          sourceVersion: string;
+          dueDate?: string | null;
+          priority?: string;
+          plannedMinutes?: number;
+          completionCriteria?: string;
+        } = { sourceVersion: goal.sourceVersion };
+        if (input.dueDate !== undefined && input.dueDate !== task.dueDate) {
+          payload.dueDate = input.dueDate;
+        }
+        if (input.priority !== undefined && input.priority !== task.priority) {
+          payload.priority = input.priority;
+        }
+        if (input.plannedMinutes !== undefined && input.plannedMinutes !== task.plannedMinutes) {
+          payload.plannedMinutes = input.plannedMinutes;
+        }
+        if (input.completionCriteria !== undefined && input.completionCriteria !== task.completionCriteria) {
+          payload.completionCriteria = input.completionCriteria;
+        }
+        if (Object.keys(payload).length === 1) return ok('没有需要保存的变化。');
+        try {
+          const result = await api.updateTaskStatus(taskId, payload);
+          await refresh();
+          return ok(`已保存任务字段；目标来源版本现为 ${result.sourceVersion}。`);
+        } catch (caught) {
+          return fail(api.messageOf(caught));
+        }
+      },
       addLog: async (log) => {
         try {
           const result = await api.createExecutionLog(

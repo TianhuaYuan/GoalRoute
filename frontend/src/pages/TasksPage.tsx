@@ -1,24 +1,87 @@
-import { Alert, App, Button, Select, Spin, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  DatePicker,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import type { TableColumnsType } from 'antd';
+import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
-import type { GoalCalendar, Task, TaskStatus } from '../types';
+import type { GoalCalendar, PriorityLabel, Task, TaskEditInput, TaskStatus } from '../types';
 
 const STATUS_OPTIONS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
+const PRIORITY_OPTIONS: PriorityLabel[] = ['高', '中', '低'];
 
 export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const { state, setTaskStatus, mode, loading, getCalendar } = useDemoStore();
+  const { state, setTaskStatus, updateTask, mode, loading, getCalendar } = useDemoStore();
   const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Task | null>(null);
+  const [editDueDate, setEditDueDate] = useState<string | null>(null);
+  const [editPriority, setEditPriority] = useState<PriorityLabel>('中');
+  const [editPlannedMinutes, setEditPlannedMinutes] = useState(0);
+  const [editCompletionCriteria, setEditCompletionCriteria] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const openEdit = (task: Task) => {
+    setEditing(task);
+    setEditDueDate(task.dueDate);
+    setEditPriority(task.priority);
+    setEditPlannedMinutes(task.plannedMinutes);
+    setEditCompletionCriteria(task.completionCriteria);
+  };
+
+  const closeEdit = () => {
+    if (saving) return;
+    setEditing(null);
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    const criteria = editCompletionCriteria.trim();
+    if (criteria === '') {
+      message.error('完成条件不能为空。');
+      return;
+    }
+    const input: TaskEditInput = {};
+    if (editDueDate !== editing.dueDate) input.dueDate = editDueDate;
+    if (editPriority !== editing.priority) input.priority = editPriority;
+    if (editPlannedMinutes !== editing.plannedMinutes) input.plannedMinutes = editPlannedMinutes;
+    if (criteria !== editing.completionCriteria) input.completionCriteria = criteria;
+    if (Object.keys(input).length === 0) {
+      message.info('没有需要保存的变化。');
+      setEditing(null);
+      return;
+    }
+    setSaving(true);
+    const result = await updateTask(editing.taskId, input);
+    setSaving(false);
+    if (result.ok) {
+      message.success(result.message);
+      setEditing(null);
+    } else {
+      message.error(result.message);
+    }
+  };
 
   useEffect(() => {
     if (!goalId) return;
@@ -95,9 +158,9 @@ export function TasksPage() {
     },
     { title: '期限', dataIndex: 'dueDate', width: 120, render: (value: string | null) => value ?? '无' },
     {
-      title: '优先级（演示）',
+      title: '优先级',
       dataIndex: 'priority',
-      width: 140,
+      width: 110,
       render: (value: string) => <Tag>{value}</Tag>,
     },
     { title: '预计分钟', dataIndex: 'plannedMinutes', width: 110 },
@@ -118,11 +181,16 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 110,
+      width: 160,
       render: (_, task) => (
-        <Button type="link" onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}>
-          记一笔
-        </Button>
+        <Space size={0}>
+          <Button type="link" onClick={() => openEdit(task)}>
+            编辑
+          </Button>
+          <Button type="link" onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}>
+            记一笔
+          </Button>
+        </Space>
       ),
     },
   ];
@@ -152,8 +220,8 @@ export function TasksPage() {
         }
         description={
           real
-            ? '本页只显示已确认的阶段和任务。状态变更按已批准矩阵校验；来源版本过期返回 409 SOURCE_VERSION_CONFLICT，非法转换返回 422。'
-            : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。本节点用列表和日历验证同一份任务数据，不额外做看板页。'
+            ? '本页只显示已确认的阶段和任务。状态变更与字段编辑都按同一来源版本校验；版本过期返回 409 SOURCE_VERSION_CONFLICT，非法值返回 422 INVALID_REQUEST，每次变更都会写入审计。'
+            : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。演示模式下字段编辑同样只改这一份已确认任务。'
         }
       />
       {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
@@ -185,6 +253,61 @@ export function TasksPage() {
         pagination={false}
         locale={{ emptyText: '还没有已确认的任务' }}
       />
+      <Modal
+        title={editing ? `编辑任务：${editing.title}` : '编辑任务'}
+        open={editing !== null}
+        okText="保存"
+        cancelText="取消"
+        confirmLoading={saving}
+        onOk={() => void saveEdit()}
+        onCancel={closeEdit}
+        destroyOnHidden
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <div>
+            <Typography.Text type="secondary">期限</Typography.Text>
+            <DatePicker
+              style={{ width: '100%' }}
+              aria-label="期限"
+              value={editDueDate ? dayjs(editDueDate) : null}
+              onChange={(value) => setEditDueDate(value ? value.format('YYYY-MM-DD') : null)}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary">优先级</Typography.Text>
+            <Select<PriorityLabel>
+              style={{ width: '100%' }}
+              aria-label="优先级"
+              value={editPriority}
+              options={PRIORITY_OPTIONS.map((item) => ({ value: item, label: item }))}
+              onChange={(value) => setEditPriority(value)}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary">预计分钟</Typography.Text>
+            <InputNumber
+              style={{ width: '100%' }}
+              aria-label="预计分钟"
+              min={0}
+              value={editPlannedMinutes}
+              onChange={(value) => setEditPlannedMinutes(value ?? 0)}
+            />
+          </div>
+          <div>
+            <Typography.Text type="secondary">完成条件</Typography.Text>
+            <Input.TextArea
+              aria-label="完成条件"
+              rows={3}
+              maxLength={2000}
+              value={editCompletionCriteria}
+              onChange={(event) => setEditCompletionCriteria(event.target.value)}
+            />
+          </div>
+          <Typography.Text type="secondary">
+            保存时会按目标来源版本校验；只提交发生变化的字段，变更会写入审计。
+          </Typography.Text>
+        </Space>
+      </Modal>
     </PageContainer>
   );
 }

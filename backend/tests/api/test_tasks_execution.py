@@ -249,6 +249,94 @@ def test_task_status_writes_reopen_and_guards(
     ]
 
 
+def test_task_field_edits_persist_and_are_audited(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    """D-2026-11-04-36: field edits share the status path's lock and audit."""
+
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+    task_id = tasks[0]["taskId"]
+
+    edited = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={
+            "sourceVersion": "sv-2",
+            "dueDate": "2026-12-01",
+            "priority": "P2",
+            "plannedMinutes": 25,
+            "completionCriteria": "能独立复述闭包与作用域差异",
+        },
+        headers=_headers(client),
+    )
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["sourceVersion"] == "sv-3"
+    task = edited.json()["task"]
+    assert task["dueDate"] == "2026-12-01"
+    assert task["priority"] == "P2"
+    assert task["plannedMinutes"] == 25
+    assert task["completionCriteria"] == "能独立复述闭包与作用域差异"
+    assert task["status"] == tasks[0]["status"]
+
+    unchanged = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "priority": "P2", "plannedMinutes": 25},
+        headers=_headers(client),
+    )
+    assert unchanged.status_code == 422, unchanged.text
+    assert unchanged.json()["error"]["details"]["violations"][0]["code"] == "NO_CHANGE"
+
+    cleared = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "priority": None},
+        headers=_headers(client),
+    )
+    assert cleared.status_code == 422, cleared.text
+    assert cleared.json()["error"]["details"]["violations"][0]["code"] == "INVALID_VALUE"
+
+    stale = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-2", "plannedMinutes": 40},
+        headers=_headers(client),
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["error"]["code"] == "SOURCE_VERSION_CONFLICT"
+
+    # Explicit null clears a nullable date without inventing a new field.
+    no_date = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "dueDate": None},
+        headers=_headers(client),
+    )
+    assert no_date.status_code == 200, no_date.text
+    assert no_date.json()["task"]["dueDate"] is None
+    assert no_date.json()["sourceVersion"] == "sv-4"
+
+    detail = client.get(f"/api/v1/goals/{goal_id}", headers=_headers(client)).json()
+    row = next(item for item in detail["tasks"] if item["taskId"] == task_id)
+    assert row["priority"] == "P2"
+    assert row["plannedMinutes"] == 25
+    assert row["completionCriteria"] == "能独立复述闭包与作用域差异"
+
+    with session_scope(client.app.state.session_factory) as session:
+        audits = session.execute(
+            text(
+                "SELECT operation, before_snapshot, after_snapshot FROM goal_audits "
+                "WHERE entity_public_id = :id ORDER BY id"
+            ),
+            {"id": task_id},
+        ).all()
+    # CREATE (confirm) then the two field edits; failed attempts wrote nothing.
+    assert [row[0] for row in audits] == ["CREATE", "UPDATE", "UPDATE"]
+    before_snapshot = audits[1][1]
+    after_snapshot = audits[1][2]
+    assert before_snapshot["priority"] != "P2"
+    assert after_snapshot["priority"] == "P2"
+    assert after_snapshot["dueDate"] == "2026-12-01"
+    assert after_snapshot["plannedMinutes"] == 25
+
+
 def test_goal_stats_follow_confirmed_tasks_and_logs(
     app_client: tuple[TestClient, list[str]],
 ) -> None:

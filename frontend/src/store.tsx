@@ -7,6 +7,7 @@ import type {
   GoalCalendar,
   GoalInput,
   GoalStats,
+  TaskEditInput,
   TaskStatus,
 } from './types';
 
@@ -31,6 +32,8 @@ export interface StoreApi {
   createGoal: (input: GoalInput) => Promise<OperationResult>;
   updateGoal: (goalId: string, input: GoalInput) => Promise<OperationResult>;
   setTaskStatus: (taskId: string, status: TaskStatus) => Promise<OperationResult>;
+  /** D-2026-11-04-36: field-level edits sharing the same source version lock. */
+  updateTask: (taskId: string, input: TaskEditInput) => Promise<OperationResult>;
   addLog: (log: ExecutionLog) => Promise<OperationResult>;
   /** U-10: correct `actualMinutes` and note within the server-side window. */
   correctLog: (

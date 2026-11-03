@@ -260,9 +260,18 @@ export function confirmProposal(
   });
 }
 
+export interface TaskUpdatePayload {
+  sourceVersion: string;
+  status?: string;
+  dueDate?: string | null;
+  priority?: string;
+  plannedMinutes?: number;
+  completionCriteria?: string;
+}
+
 export function updateTaskStatus(
   taskId: string,
-  payload: { status: string; sourceVersion: string },
+  payload: TaskUpdatePayload,
 ): Promise<TaskStatusUpdateDto> {
   return request<TaskStatusUpdateDto>(`/tasks/${encodeURIComponent(taskId)}`, {
     method: 'PATCH',

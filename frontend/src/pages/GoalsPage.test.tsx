@@ -72,6 +72,7 @@ function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
     createGoal: () => ok(),
     updateGoal: () => ok(),
     setTaskStatus: () => ok(),
+    updateTask: () => ok(),
     addLog: () => ok(),
     correctLog: () => ok(),
     getStats: async () => ({
