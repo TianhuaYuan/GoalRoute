@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-22 运维化：备份/恢复脚本化与本机发布回滚流程
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「运维化：把一次性演练变成脚本——`scripts/` 下备份与恢复（带安全检查、不覆盖现有库、失败即退出），发布与回滚流程写成 `docs/dev/release-and-rollback.md`（本机 Docker 口径，不承诺生产）」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① `scripts/backup.ps1`：daemon/容器/healthy 前置检查；容器内 `pg_dump -Fc` + `pg_restore --list` 校验 + `docker cp` + 字节数比对 + SHA-256；目标文件已存在即失败。② `scripts/restore.ps1`：只恢复到新建临时库；拒绝 `goalroute_dev`、拒绝已存在库、库名白名单正则；`pg_restore --exit-on-error`；校验 `public` 表数 ≥ 10 与 `alembic_version`；默认删库，失败保留现场。③ `docs/dev/release-and-rollback.md`：发布前检查、发布步骤、代码/迁移/数据回滚、脚本契约与未验证清单。④ `.gitignore` 加 `backups/`；`docs/dev/docker.md` §10 指针。 |
+| 依据 | 用户本轮第一批「运维化」；均为本机真实执行：备份 `67691` bytes / 归档 124 项 / SHA-256；恢复 `tables=11`、`alembicVersion=0004_execution_log_idempotency`、临时库已删、`liveDatabaseTouched=false`；拒绝开发库、缺失文件、已存在库三条路径均退出码 1；容器内 `pytest -q` → `87 passed` |
+| 明确不做 | 不做定时/增量备份、异地存放、保留策略；不提供覆盖开发库的恢复开关；不做跨机恢复验证；不承诺生产 RPO/RTO、零停机或灰度；不新增应用代码与依赖 |
+| 证据 | 两个脚本、`docs/dev/release-and-rollback.md` §3/§5/§6 的实测输出；证据包 §16 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 备份目标或目录约定变更、改用外部备份工具；撤销另立记录 |
+
 ### D-2026-11-04-21 交付收尾：README 校准 + 30 分钟接手验证
 
 | 字段 | 内容 |

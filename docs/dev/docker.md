@@ -225,3 +225,10 @@ docker compose down                # 停容器，保留数据卷
 ## 9. 与闸门的关系
 
 容器化只改变运行位置，不改变授权范围：四道闸仍只在**本机开发环境**开启（`D-2026-11-03-10`），生产/共享/未知环境保持 BLOCK。P1 证据门槛（`docs/decisions/p1-closure-gaps.md`）不因 Docker 可用而关闭。
+
+## 10. 发布与回滚
+
+备份、发布、回滚与数据恢复步骤见 [`release-and-rollback.md`](release-and-rollback.md)；
+脚本为 `scripts/backup.ps1`（`pg_dump -Fc`，拒绝覆盖）与 `scripts/restore.ps1`（只恢复到新建临时库，不覆盖 `goalroute_dev`）。
+两者均只面向本机 Docker，不承诺生产。
+
