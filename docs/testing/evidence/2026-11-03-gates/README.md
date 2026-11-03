@@ -217,3 +217,56 @@ TOTAL  2177 statements  199 missed  91% coverage
 | 审计分页游标 / 导出 | 不做 | 固定 `limit` 上限 100，未做游标（`D-2026-11-04-16`） |
 | 人工浏览器 UI 点检 | 仍未做 | 闸 4 口径不变（`D-2026-11-04-01`） |
 
+## 9. 备份与恢复演练（2026-11-04，本机开发库）
+
+**口径：只做只读备份 + scratch 库恢复比对；不重命名、不覆盖、不删除开发库，不删卷。**
+
+```text
+$ docker compose exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB" > /tmp/goalroute_restore_check.dump && ls -l /tmp/goalroute_restore_check.dump'
+-rw-r--r-- 1 root root 115112 Nov  3 18:25 /tmp/goalroute_restore_check.dump
+
+$ # 新建空库 goalroute_restore_check（已存在则先 DROP）
+DROP DATABASE
+NOTICE:  database "goalroute_restore_check" does not exist, skipping
+CREATE DATABASE
+
+$ docker compose exec -T db pg_restore -U postgres -d goalroute_restore_check --no-owner /tmp/goalroute_restore_check.dump
+RESTORE_OK
+```
+
+逐表行数比对（`pg_tables` + `\gexec`，11 张 `public` 表；原始输出为 `表名|行数` 管分行，下表按列整理，数值未改）：
+
+```text
+table                    dev    restore
+alembic_version            1        1
+auth_sessions             25       25
+confirmation_executions   14       14
+execution_logs             1        1
+goal_audits               45       45
+goals                     15       15
+planning_attempts         16       16
+proposals                 16       16
+stages                    10       10
+tasks                     30       30
+users                     14       14
+```
+
+`Compare-Object` 输出为空（无差异）。恢复库版本：`0004_execution_log_idempotency`（与 dev 一致）。
+
+清理：
+
+```text
+DROP DATABASE            # goalroute_restore_check
+$ docker compose exec -T db rm -f /tmp/goalroute_restore_check.dump
+$ ... SELECT datname FROM pg_database WHERE datname LIKE 'goalroute%';
+goalroute_dev            # 只剩开发库
+```
+
+未覆盖 / 不当作通过：
+
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+| 恢复后应用可读 | 部分 | 仅验证结构与行数一致，未启动第二个后端指向恢复库做读写 |
+| 生产库备份策略/异地存储 | 不签 | 缺目标环境（BLOCK） |
+| 定时备份与保留期 | 不做 | 本轮为一次性手动演练 |
+
