@@ -12,15 +12,15 @@
 
 | 验收项 | 结论 | 原因 |
 | --- | --- | --- |
-| 未确认不改数 | **Pending** | 无产品代码；Confirm / Proposal 仍 BLOCK |
-| 确认后多视图一致 | **Pending** | Confirm Apply 仍 BLOCK；多视图读模型不存在 |
-| 归属隔离 | **Pending** | 无账号与业务 API，无测试命令 |
+| 未确认不改数 | **Pending** | 业务 API 与正式写入未实现；Confirm / Proposal 仍 BLOCK |
+| 确认后多视图一致 | **Pending** | Confirm Apply 仍 BLOCK；多视图正式读模型不存在 |
+| 归属隔离 | **Pending** | 无账号与业务 API；当前仅有健康检查 |
 | 写入与审计同事务 | **Pending** | Confirm Apply 仍 BLOCK |
-| 2026-11-13 软件原型 | **Pending** | 原型尚未按本清单演示 |
+| 2026-11-13 软件原型 | **Pending** | 原型尚未按 `cases/prototype-11-13.md` 走查 |
 | 2026-12-18 一期产品 | **Pending** | 真实数据闭环尚未实现，确认项 BLOCK |
 | 2027-01-17 完整系统 | **Pending** | 依赖前两节点与仍待定的提醒/统计口径 |
 
-未执行任何用例。仓库无 `pytest.ini`、`pyproject.toml`、`package.json`，本文不虚构测试命令。
+已执行工程健康检查（后端 pytest 5 passed、前端 `npm run build` 通过），**未执行任何业务用例**；业务测试命令尚不存在，本文不虚构命令。
 
 ## 证据（标 Pass 之前）
 
@@ -114,7 +114,7 @@
 - B 的列表不含 A 的标识。按 A 的标识所做的读和写均为 `404`，不泄露该标识是否存在，不回显 A 的标题或记录正文。工具结果不含 A 的实体。
 - 负例之后 A、B 的正式快照与负例前一致。
 
-**当前状态：** Pending。无实现、无测试命令。对应用例 `CA-ISO-01`、`CA-ISO-02`、`R1-AUTH-01`。方案与确认半段在 Proposal / Confirm Apply BLOCK 期间不得单独标成整条隔离 Pass。
+**当前状态：** Pending。无业务实现、无业务测试命令（仅工程健康检查）。对应用例 `CA-ISO-01`、`CA-ISO-02`、`R1-AUTH-01`。方案与确认半段在 Proposal / Confirm Apply BLOCK 期间不得单独标成整条隔离 Pass。
 
 - [ ] 未认证不能访问业务数据（Pending）
 - [ ] 两账号互查目标、任务、记录、会话、方案均为负例且无改写（Pending）
@@ -175,6 +175,8 @@
 
 交付重点：八周学习目标从创建、计划、执行到调整确认的主要页面与交互，数据和用户确认的位置清楚。
 
+走查步骤、证据格式与 Mock 标注见 [`cases/prototype-11-13.md`](cases/prototype-11-13.md)；提交时全部 Not Verified，执行后非事务步骤最多记 `Pass（原型 UI，Mock）`。
+
 **Pass 判据（只针对原型演示，不是 Confirm Apply）：**
 
 - S1–S6 能在界面走完，确认按钮和正式数据的位置能指给验收者。
@@ -182,7 +184,7 @@
 - 数据若是 Mock，说明和截图标题写明 Mock。Mock 不得作为 §1–§4 或任何 `CA-*` 的 Pass。
 - 原型若还没有真实账号，§3 保持 Pending。把多个用户画进同一正式列表并声称已经隔离，则该演示为 Fail。
 
-**可以缺席：** pytest、真实 MySQL、幂等并发、回滚、看板、日历、提醒、统计、跨会话自动化、CI。缺席写入「未执行」清单。
+**可以缺席：** 业务 pytest、真实 MySQL、幂等并发、回滚、看板、日历、提醒、统计、跨会话自动化、CI。缺席写入「未执行」清单。
 
 - [ ] S1–S6 原型走查完成（注明 Mock 或真实 API）
 - [ ] 确认动作的界面位置可指出

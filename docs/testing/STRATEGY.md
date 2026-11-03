@@ -1,8 +1,8 @@
 # 测试策略
 
-> 状态：测试文档基线，2026-11-03。对应仓库 `main` `244026e` 的文档基线。
+> 状态：测试文档基线，2026-11-03。对应仓库 `main` `fd0ec5b`（本轮文档快照）。
 >
-> 编写时**没有执行任何用例，也不宣称 Pass**。有产品代码和仓库内真实测试配置之后，再补可执行测试；在此之前用例保持 Pending。确认相关项在 `ACCEPTANCE_CHECKLIST.md` 中一律为 Pending。
+> 本基线已执行工程健康检查：后端 `python -m pytest -q` 5 passed，前端 `npm run build` 通过（antd 6.6.8）。**这不等于任何 R/CA 用例通过**；有产品代码和仓库内真实测试配置之后，再补可执行测试；在此之前业务用例保持 Pending。确认相关项在 `ACCEPTANCE_CHECKLIST.md` 中一律为 Pending。
 >
 > 验收勾选见 [`ACCEPTANCE_CHECKLIST.md`](ACCEPTANCE_CHECKLIST.md)（四项关键验收与学校节点）。步骤级用例见 [`cases/R-core.md`](cases/R-core.md)。本文件说明测什么、在哪一层测、何种证据才能标 Pass。
 
@@ -38,20 +38,21 @@ GoalRoute 要交付可启动、可演示、可测试的个人目标规划与执�
 - 测试改动走 GitHub 功能分支与 PR。不创建 GitHub Actions 或其他 CI。
 - 回报只含实际执行结果。未跑的验证写 `Not Verified` 或 `Pending`，不把文档审查写成用例通过。
 
-`AGENTS.md` 指向的 `docs/ai/AGENT_ROLES.md` 不在 `244026e` 中。角色边界以本节和 `AGENTS.md` 为准。
+`AGENTS.md` 指向的 `docs/ai/AGENT_ROLES.md` 已随流程文档入库（PR #5）。角色边界以该文件与本节为准。
 
 ## 3. 当前工程现实
 
-`244026e` 只有文档基线，没有 `backend/`、`frontend/`、Docker Compose、Alembic 迁移或测试配置。
+`main` 已有 `backend/` 与 `frontend/` 的 ALLOW 骨架：后端是只做健康检查的 FastAPI 工程壳（`backend/pyproject.toml`，pytest 5 passed），前端是 antd 6.6.8 的 Mock 骨架（`frontend/package.json`，`npm run build` 通过）。没有正式 Alembic 修订、业务写入路径或 CI。
 
 | 事实 | 对测试的含义 |
 | --- | --- |
-| 无 `pytest.ini`、`pyproject.toml`、`setup.cfg`、`tox.ini`、`package.json` | **不虚构** `pytest`、`npm test` 或覆盖率命令。脚手架合并进仓库并写明脚本后，回报里才允许出现具体命令。在此之前写「未执行：仓库尚无测试命令」。 |
+| 已存在 `backend/pyproject.toml` 与 `backend/tests/` | 可运行 `python -m pytest -q`；当前只有健康检查，断言不能延伸到业务事务。 |
+| 已存在 `frontend/package.json`，无测试运行器 | 可运行 `npm run build` 作编译验证；`npm test` 与组件/浏览器测试命令尚不存在，不得虚构。 |
 | `README.md`「当前阶段」与 `docs/decisions/detailed-design-decision-log.md` §6 | 正式 Alembic、Proposal 生成与持久化、Confirm Apply（含幂等与崩溃恢复）、完整业务联调为 **BLOCK**。 |
 | 决策日志 §5 提到的历史 spike pytest | 使用简化 `spike_*` 表，且该日志写明决策任务**未重新运行**测试。那些结果**不能**作为本基线或 CA-* 用例的 Pass。 |
 | 集成审查结论（决策日志） | NOT READY。设计缺口未关闭时，不得实现正式写入路径，也不得把对应用例标成已验收。 |
 
-脚手架建立后的测试分层见 §6。建议目录见 §13，**这些路径现在不存在，本策略不创建它们。**
+测试分层见 §6。建议目录见 §13；建议中尚未存在的路径不得提前创建空包。
 
 ## 4. 案例范围
 
@@ -137,7 +138,7 @@ GoalRoute 要交付可启动、可演示、可测试的个人目标规划与执�
 - 纯函数与 DTO 形状（字段名、枚举、错误信封）可以在无数据库的进程内运行。这类通过只能说明契约形状，回报里单独列出，不计入 CA-CONF 的 Pass。
 - 数据库会话按架构基线使用短会话：模型等待期间不持有事务；回读使用新的短会话。测试要能看出回读没有复用写入会话的身份缓存。
 
-命令：脚手架写入仓库后再引用其中的 pytest 入口。当前为 **未执行**。
+命令：`cd backend && python -m pytest -q`。当前仅覆盖健康检查；业务事务用例尚未编写。
 
 ### 6.2 前端视图一致性
 
@@ -149,7 +150,7 @@ GoalRoute 要交付可启动、可演示、可测试的个人目标规划与执�
 - 确认成功后前端以 `FormalReadback` 为即时摘要，并重新请求各正式视图（`CA-CONF-04`）。
 - 待审方案带「尚未生效」一类标识；进度、提醒、统计数字在确认前不变（`CA-VIEW-02`）。
 
-前端运行器（组件测试或浏览器）随 `package.json` 出现后再记命令。本策略不预设 Vitest、Playwright 或 npm script。原型若用 Mock，证据里标明 Mock，不能当作本层 Pass。
+`frontend/package.json` 已存在，可运行 `npm run build` 作编译验证；组件测试或浏览器运行器尚未引入，`npm test` 尚不存在。本策略不预设 Vitest、Playwright 或 npm script。原型若用 Mock，证据里标明 Mock，不能当作本层 Pass。
 
 ### 6.3 关键验收 — Confirm Apply
 
@@ -183,9 +184,9 @@ GoalRoute 要交付可启动、可演示、可测试的个人目标规划与执�
 
 当前基线**没有**名为 M0–M5 的工程阶段定义。本策略不自编 M0–M5。门禁只用下面两类已经写明的状态：仓库 BLOCK，以及学校节点。若以后的决策文档定义 M0–M5，再把用例 ID 挂上去，并改本段。
 
-### 8.1 现在（仅文档）
+### 8.1 现在（Mock 骨架与健康检查）
 
-可交付的是本目录。不可标 Pass 的是 `cases/R-core.md` 全部用例。验证记录写：未执行，仓库无产品代码与测试命令。
+可交付的是本目录与原型 Mock 骨架。`cases/R-core.md` 全部业务用例仍不可标 Pass；当前唯一可执行的检查是后端健康测试与前端编译。验证记录：`python -m pytest -q` 5 passed；`npm run build` 通过；其余写 Not Verified。
 
 ### 8.2 BLOCK 期间
 
@@ -200,7 +201,7 @@ GoalRoute 要交付可启动、可演示、可测试的个人目标规划与执�
 
 BLOCK 解除的证据是：设计缺口关闭的记录，加上真实 MySQL 上对应用例的命令与快照。只改文档状态不算解除。
 
-直接编辑目标、任务、执行记录（R2–R4）和账号（R1）不依赖 Confirm Apply。它们在对应 API 与正式迁移可用后可以单独验收。在代码出现之前仍是 Pending，原因是「尚无实现」，不是「Confirm Apply BLOCK」。
+直接编辑目标、任务、执行记录（R2–R4）和账号（R1）不依赖 Confirm Apply。它们在对应 API 与正式迁移可用后可以单独验收。在业务 API 与正式迁移实现前仍是 Pending，原因是「尚无实现」，不是「Confirm Apply BLOCK」。
 
 ### 8.3 学校节点测什么
 
@@ -275,9 +276,9 @@ Pending 与 Not Verified 都不是 Pass。
 
 一次回报可以附多条用例。摘要行先写 Fail 与 Pending，避免只剩通过项。
 
-## 13. 脚手架建立后的建议测试布局
+## 13. 测试布局现状与建议
 
-下面是建议，**不是本仓库已有代码**。建立测试时按当时的包布局调整，并回写真实命令到本节。不要为了凑齐目录而提前添加空包。
+`backend/tests/` 已有健康检查。下列业务路径仍是建议，建立时按当时的包布局调整，并回写真实命令到本节；不要为了凑齐目录而提前添加空包。
 
 ```text
 tests/critical/test_isolation.py        # CA-ISO-01, CA-ISO-02, R1-AUTH-01
@@ -308,6 +309,6 @@ tests/contract/test_proposal_schema.py  # DTO 与错误信封形状（非事务 
 | 认证 Cookie 时限、Session 清理与 CSRF 机制参数 | U-13 只批准方向 | `R1-AUTH-01` 的时限与 CSRF 细项 |
 | 确认租约、崩溃恢复证明 | U-04、U-06，待验证 | `CA-CONF-05` 的中断分支 |
 | 来源版本的物理实现 | API 保持不透明令牌（Contract §3.5、D-001 方向） | 用例只比较令牌相等或冲突，不解析令牌 |
-| 测试命令与前端运行器 | 仓库中不存在 | 全部自动化用例 |
+| 测试命令与前端运行器 | 后端 pytest 与前端 build 已存在；前端测试运行器不存在 | 全部业务自动化用例 |
 
 Contract 示例里的任务状态 `TO_DO` 不是定稿编码。实现后的断言使用已批准的 `TODO`。在实现落地前不为此单开 Pass。
