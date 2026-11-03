@@ -3,16 +3,17 @@
 > 状态：站立规则权威清单（2026-11-03）。程序总负责人维护本文件。
 > 本文件约束协作、闸门与交付，不新增课题范围，不替代选题原文。
 > 产品事实以仓库已归档文档为准。若本文件与已接受 ADR、冻结契约或 `AGENTS.md` 的业务/安全约束冲突，先停止实施并报告程序总负责人；改变选题范围、技术基线或冻结契约语义须升级用户。
+> 主 Agent执行手册见 [`MAIN_AGENT_HANDBOOK.md`](MAIN_AGENT_HANDBOOK.md)；任务台账见 [`TASK_LEDGER.md`](TASK_LEDGER.md)；授权记录见 [`DECISIONS.md`](DECISIONS.md)。
 
 ## 1. 角色
 
-角色标题稳定。文档、交接、PR 说明与面向 Notion 的仓库文本只使用下表标题。英文别名只在本表出现一次。
+角色标题稳定。文档、交接、PR 说明与仓库文本只使用下表标题。英文别名只在本表出现一次。
 
 | 角色 | 英文别名 | 职责 |
 | --- | --- | --- |
 | 用户 / Tianhua | human owner | 课题负责人本人。只接收关键决策。非关键文档与脚手架不必逐项升级。 |
 | 程序总负责人 | program owner | 对结果负责。监督产品文档、后端、前端、测试。代审并合入非关键文档与工程脚手架 PR。最终验收由程序总负责人汇总后向用户负责。 |
-| 产品文档 | product/docs | 需求、验收、用例，以及 Notion 与 Git 文档对齐。 |
+| 产品文档 | product/docs | 需求、验收、用例，以及需求与 Git 任务台账的一致性。 |
 | 后端 | backend | 后端栈内的设计与实现。不得越权改前端产品行为或解除闸门。 |
 | 前端 | frontend | 前端栈内的界面、Mock 与工程骨架。 |
 | 测试 | testing | 测试策略、清单与关键路径验证。不擅自改产品功能。 |
@@ -24,7 +25,7 @@
 1. 角色标题稳定。承担某一角色的具体 AI 工具或实例可以随时更换；更换不改变该角色的职责、文件所有权和闸门。
 2. 派工与交接始终使用角色标题：程序总负责人、产品文档、后端、前端、测试。用户侧只写「用户」或 Tianhua。
 3. 新到任的程序总负责人只凭本文件与 [`AGENT_ROLES.md`](AGENT_ROLES.md)，就应能按角色重新分派专项工作，不依赖聊天记录、显示名或会话 id。
-4. 不把聊天 Agent id 或显示名写入文档、交接、PR 说明或面向 Notion 的仓库文本。
+4. 不把聊天 Agent id 或显示名写入文档、交接、PR 说明或仓库文本。
 
 关键决策（必须升级用户 Tianhua，程序总负责人不得代决）：
 
@@ -36,14 +37,16 @@
 
 非关键工作（程序总负责人可代审、代合入）：与已归档基线一致的流程文档、澄清性文档、研究笔记，以及按 **ALLOW** 推进且不含正式写入路径的 Mock / 工程脚手架。
 
-## 2. 双轨真相源
+## 2. 单一事实源与任务台账
 
-| 轨道 | 系统 | 存放什么 |
+| 轨道 | 位置 | 存放什么 |
 | --- | --- | --- |
-| 调度 | Notion | 状态、任务板、会议纪要、交接调度。它是协作中枢，不是实现真相。 |
-| 事实 | GitHub 仓库 [`TianhuaYuan/GoalRoute`](https://github.com/TianhuaYuan/GoalRoute) | 代码与文档事实源：`docs/` 与日后的实现。以已合并到 `main` 的 Git 提交为准。 |
+| 事实 | GitHub 仓库 [`TianhuaYuan/GoalRoute`](https://github.com/TianhuaYuan/GoalRoute) | **唯一事实源**：`docs/` 与实现。以已合并到 `main` 的 Git 提交为准。 |
+| 调度 | [`TASK_LEDGER.md`](TASK_LEDGER.md) | 任务 ID、角色、状态、PR 链接、闸门、验收标准、最近更新日期。它是任务台账，不是实现真相。 |
 
-两边描述不一致时：课题范围与设计看 Git 中的文档；任务是否完成、谁在做，看 Notion。需要长期生效的产品或架构决定必须写入 `docs/decisions/` 或对应设计文档，不能只留在 Notion 或聊天里。细则见 [`DOC_SET.md`](DOC_SET.md)。
+**Notion 已于 2026-11-03 起停用，不读不写。** 见 [`DECISIONS.md`](DECISIONS.md) `D-2026-11-03-01`。旧 Notion 页面、旧交接文件中的 Notion 链接只作历史记录，不作为当前状态。
+
+台账与 Git 描述不一致时：课题范围与设计看 Git 中的文档；任务是否完成、谁在做，看 [`TASK_LEDGER.md`](TASK_LEDGER.md)，并回查对应 PR 是否已合入。需要长期生效的产品或架构决定必须写入 `docs/decisions/` 或对应设计文档，不能只留在聊天里。细则见 [`DOC_SET.md`](DOC_SET.md)。
 
 ## 3. Git 全程
 
@@ -86,9 +89,9 @@
 
 ## 6. 企业级研发过程
 
-标准化需求、测试和多 Agent 文档；用 GitHub Issue 跟踪实现任务；PR 必须审查；进度同步到 Notion。
+标准化需求、测试和多 Agent 文档；用 GitHub Issue 跟踪实现任务；PR 必须审查；进度同步到 [`TASK_LEDGER.md`](TASK_LEDGER.md)。
 
-Agent 微循环沿用 [`WORKFLOW.md`](WORKFLOW.md)：理解任务 → 检查现状 → 制定方案 → 实现 → 验证 → 保存进度。企业级阶段顺序见 [`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md)：需求 → 设计 → 实现 → 评审 → 测试 → 合入 → Notion 同步。
+Agent 微循环沿用 [`WORKFLOW.md`](WORKFLOW.md)：理解任务 → 检查现状 → 制定方案 → 实现 → 验证 → 保存进度。企业级阶段顺序见 [`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md)：需求 → 设计 → 实现 → 评审 → 测试 → 合入 → 台账同步。
 
 不为遵守流程制造与任务无关的空文档。未执行的验证标为 Not Verified，不声称通过。
 
@@ -151,7 +154,7 @@ Agent 微循环沿用 [`WORKFLOW.md`](WORKFLOW.md)：理解任务 → 检查现�
 
 职责摘要（文件级所有权见 [`AGENT_ROLES.md`](AGENT_ROLES.md)，目录见 [`DOC_SET.md`](DOC_SET.md)）：
 
-- 产品文档维护需求、验收标准、用例，以及 Notion 任务与 Git 文档的对齐。
+- 产品文档维护需求、验收标准、用例，以及需求与 [`TASK_LEDGER.md`](TASK_LEDGER.md) 任务行的一致性。
 - 测试编写测试策略与清单，不擅自改产品功能。
 - 前端只改前端栈，后端只改后端栈。
 - 跨角色冲突交程序总负责人。同一文件不得并行编辑。
