@@ -11,12 +11,12 @@
 | 认证与目标 | `backend/tests/api/test_auth_goals.py` | Session/CSRF、目标读写、完成条件 | 随全量通过 |
 | 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、终态守卫、确认前校验、版本冲突 | `12 passed` |
 | 确认与恢复 | `backend/tests/api/test_confirm.py` | 幂等重放、租约、锁终止、收敛状态 | `10 passed` |
-| 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等、进度统计 | `4 passed`（含 2 条统计用例） |
+| 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等、进度统计、日历投影 | `6 passed`（含 2 条统计 + 2 条日历） |
 | 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `6 passed` |
 | provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
 
-全量：`64 passed, 1 warning in 9.18s`（2026-11-04，容器内）。
+全量：`66 passed, 1 warning in 9.29s`（2026-11-04，容器内）。覆盖率基线 `1898 stmts / 184 miss / 90%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。
 
 ## 2. 关键验证点与证据位置
 
@@ -35,9 +35,10 @@
 | 任务版本冲突 `409 SOURCE_VERSION_CONFLICT` | 同上 |
 | 执行记录幂等（缺键/异体/重放） | 同上 |
 | 跨目标/跨阶段父任务被真实库拒绝 | `test_schema_constraints.py` |
-| 迁移升降级可逆 | scratch 库逐级 `alembic current`（PR #47） |
-| 前端构建 | `tsc -b && vite build`（PR #42） |
-| api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42） |
+| 迁移升降级可逆 | scratch 库 `0004 → base → 0004`（`base` 仅 `alembic_version`，`head` 11 表） |
+| 前端构建 | `tsc -b && vite build`（PR #42；2026-11-04 复跑通过） |
+| 最小 CI | Actions `41675690318`（PR）与 `41675718580`（main）均 `success` |
+| api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42）；2026-11-04 演示复跑见[端到端演示](../demo/end-to-end-demo.md) |
 
 证据目录：[`docs/testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md)。
 
@@ -51,7 +52,7 @@
 | 提交响应丢失的网络层记录 | 未做 | 缺网络故障注入环境 |
 | 真实模型质量评测 | 未做 | 缺 `MODEL_API_KEY` |
 | 生产库迁移/备份演练 | 未做 | 缺目标环境 |
-| CI 流水线 | 未接 | 需用户明确授权 |
+| 覆盖率作为门槛 | 未启用 | 按用户要求只记录基线，不设虚高门槛（`D-2026-11-04-08`） |
 
 ## 4. 复跑命令
 

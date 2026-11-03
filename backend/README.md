@@ -1,35 +1,33 @@
-# GoalRoute backend（ALLOW 工程壳）
+# GoalRoute backend
 
-本目录是 FastAPI 工程壳，对齐 `docs/design/api-skeleton.md` §4 / §5.1。
+FastAPI + Pydantic v2 + SQLAlchemy 2 + Alembic，运行在 Python 3.12 容器内；数据库为 PostgreSQL 16。路由与契约见 `docs/design/api-skeleton.md`，实现取舍见其 §13。
 
-已注册的 HTTP 路由只有：
+## 已注册路由
 
-- `GET /health`
-- `GET /api/v1/health`
-- `GET /api/v1/ready`
+- 健康：`GET /health`、`GET /api/v1/health`、`GET /api/v1/ready`（`/ready` 真实执行 `SELECT 1`，失败返回 503）
+- 认证：`GET /api/v1/auth/csrf`、`POST /api/v1/auth/register|login|logout`、`GET /api/v1/auth/me`
+- 目标：`POST/GET /api/v1/goals`、`GET /api/v1/goals/{goalId}`
+- 只读投影：`GET /api/v1/goals/{goalId}/stats`、`GET /api/v1/goals/{goalId}/calendar`
+- 生成：`POST/GET /api/v1/goals/{goalId}/planning-attempts`、`POST .../{attemptId}/cancel`
+- 提案：`GET/PUT /api/v1/proposals/{proposalId}`、`POST .../reject`、`POST .../confirm`
+- 回读：`GET /api/v1/confirmations/{confirmationId}`
+- 任务与执行：`PATCH /api/v1/tasks/{taskId}`、`GET/POST /api/v1/tasks/{taskId}/execution-logs`
 
-`/health` 是进程存活检查，不访问数据库。`/api/v1/ready` 用一次短连接执行 `SELECT 1`；连不上返回 503。账号、目标、任务、规划、确认路由都没有注册。没有正式 Alembic revision，也没有生产表。
-
-依赖是 FastAPI、Pydantic、SQLAlchemy 2.0、PyMySQL。`cryptography` 只给 MySQL 8 的 `caching_sha2_password` 用。没有 SQLModel、Redis、队列或工作流引擎。
-
-## 本地测试
-
-在 `backend/` 下：
-
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest tests/api/test_health.py -q
-```
-
-健康检查不需要 MySQL。本环境没有 Docker 时，`/api/v1/ready` 在真实 MySQL 上返回 200 标为 **Not Verified**。测试只覆盖数据库不可达时的 503。
-
-## Compose
+## 本地运行与测试（全部在容器内）
 
 仓库根目录：
 
-```bash
-docker compose up --build
+```powershell
+docker compose up -d db backend
+docker compose exec -T backend alembic upgrade head
+docker compose exec -T backend python -m pytest -q                 # 66 passed
+docker compose exec -T backend python -m pytest -q --cov=app        # 基线见 docs/testing/coverage-baseline.md
 ```
 
-`api` 与 `mysql`，没有 Redis。口令只是本地占位，见根目录 `.env.example`。
+不安装宿主机 Python / PostgreSQL；口令只从根目录 `.env` 注入。完整演示见 `docs/demo/end-to-end-demo.md`。
+
+## 迁移
+
+`0001_baseline` → `0002_business_schema` → `0003_goal_completion_criteria` → `0004_execution_log_idempotency`。可逆往返已在 scratch 库验证：`docs/testing/migration-reversibility.md`。
+
+不要在开发库执行 `alembic downgrade base`。

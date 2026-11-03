@@ -1,76 +1,131 @@
 # GoalRoute
 
-基于智能体的个人目标规划与执行管理系统：用户设定中长期学习目标或个人项目，系统持久化阶段任务与执行记录；智能体只读读取最新业务状态并提出可预览的结构化计划/调整方案，经用户确认与后端校验后原子写入。
+基于智能体的个人目标规划与执行管理系统：用户设定中长期学习目标或个人项目，系统持久化阶段任务与执行记录；智能体只读最新业务状态，产出**待审结构化方案**，经用户编辑/拒绝/确认与后端校验后原子写入。
 
 ## 技术栈
 
 | 层 | 选型 |
 | --- | --- |
-| 前端 | React · TypeScript · Vite · Ant Design · FullCalendar · ECharts |
-| 后端 | Python · FastAPI · Pydantic · SQLAlchemy 2 · Alembic |
-| 数据 / 部署 | MySQL · Docker Compose |
-| 测试 | pytest（后端关键流程） |
-| 智能体 | 可配置大模型接口（结构化输出 + 只读工具调用）；供应商待定 |
+| 前端 | React 19 · TypeScript · Vite 7 · Ant Design 6 · FullCalendar 7 · ECharts 6 |
+| 后端 | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic |
+| 数据库 | PostgreSQL 16 |
+| 运行 | Docker Compose（`db` / `backend` / `frontend`），本机开发全部在容器内 |
+| 测试 | pytest（后端），`tsc -b && vite build`（前端） |
+| CI | GitHub Actions：后端 `pytest` + `alembic upgrade head`，前端 `npm ci && npm run build`（不部署） |
+| 模型接入 | 可插拔 `PlanProvider`：`mock` / `deterministic` / OpenAI 兼容端点 |
 
-## 本地运行前端 Mock
+## 快速开始（本机 Docker）
 
-可点击原型在 [`frontend/`](frontend/README.md)。安装与启动：
+前置：Docker Desktop 已启动；端口 `8000` 可用（`5432` 被占用时按下方改端口）。
 
-```bash
-cd frontend
-npm install
-npm run dev
+```powershell
+# 1. 配置（口令只写在本机 .env，已被 .gitignore 忽略）
+Copy-Item .env.example .env
+#    编辑 .env：至少把 POSTGRES_PASSWORD 改成自己的本地口令
+
+# 2. 起数据库 + 后端
+docker compose up -d db backend
+docker compose ps
+docker inspect --format '{{.State.Health.Status}}' goalroute-db   # 期望 healthy
+
+# 3. 迁移（新库首次）
+docker compose exec -T backend alembic upgrade head
+docker compose exec -T backend alembic current                    # 0004_execution_log_idempotency (head)
+
+# 4. 健康检查（真实查库）
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready              # {"status":"ok"}
 ```
 
-生产构建：`cd frontend && npm run build`。
+前端有两种模式：
 
-这是 2026-11-13 的演示骨架。本地模拟确认不会调用确认接口。真实 Confirm Apply、Proposal 持久化与正式 Alembic 仍为 **BLOCK**。
+```powershell
+# Mock 演示（默认，浏览器内存，不写后端）
+docker compose --profile frontend-dev up frontend-dev             # http://localhost:5173
 
-## 学校里程碑
+# 真实 API 模式
+$env:VITE_DATA_SOURCE = "api"
+docker compose --profile frontend-dev up -d frontend-dev           # 重建容器才会读新变量
 
-| 节点 | 交付 |
-| --- | --- |
-| **2026-11-13** | 软件原型（主流程页面与交互，可用 Mock） |
-| **2026-12-18** | 一期产品（账号隔离、持久化、建议→确认→写入闭环） |
-| **2027-01-17** | 完整系统（多视图、提醒、统计、历史、部署与测试） |
-| **2027-02-26** | 论文完整初稿 |
+# 一次性生产构建
+docker compose --profile frontend run --rm frontend npm ci
+docker compose --profile frontend run --rm frontend npm run build
+```
+
+> 改动后端代码后需要 `docker compose restart backend`：容器内 uvicorn 不自动热重载，旧进程不会加载新路由。
+
+## 复现证据
+
+```powershell
+# 后端全量测试（真实 PostgreSQL）
+docker compose exec -T backend python -m pytest -q
+# 期望：66 passed
+
+# 覆盖率基线（只记录，不设门槛）
+docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
+```
+
+- 完整可照着跑的端到端演示（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 统计/日历）：[`docs/demo/end-to-end-demo.md`](docs/demo/end-to-end-demo.md)
+- 测试证据索引：[`docs/thesis/05-test-evidence-index.md`](docs/thesis/05-test-evidence-index.md)
+- 覆盖率基线：[`docs/testing/coverage-baseline.md`](docs/testing/coverage-baseline.md)
+- 迁移可逆复查：[`docs/testing/migration-reversibility.md`](docs/testing/migration-reversibility.md)
+- 闸门证据包：[`docs/testing/evidence/2026-11-03-gates/README.md`](docs/testing/evidence/2026-11-03-gates/README.md)
+- CI：`.github/workflows/ci.yml`（合并后自动触发，结果见 GitHub Actions）
+
+## 主要接口（本机开发）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/v1/auth/csrf` | 取 CSRF Cookie |
+| POST | `/api/v1/auth/register` / `login` / `logout` | 会话认证（`goalroute_session` + `XSRF-TOKEN`） |
+| GET | `/api/v1/auth/me` | 当前用户（含 `timezone`） |
+| POST/GET | `/api/v1/goals` | 创建 / 列表（按会话用户隔离） |
+| GET | `/api/v1/goals/{goalId}` | 目标详情（阶段 + 任务） |
+| GET | `/api/v1/goals/{goalId}/stats` | U-12 只读统计（完成率、计划/实际、逾期） |
+| GET | `/api/v1/goals/{goalId}/calendar?timezone=<IANA>` | 只读日历投影（周一/周负载，默认用户时区） |
+| POST/GET | `/api/v1/goals/{goalId}/planning-attempts` | 生成尝试（幂等 `clientRequestId`） |
+| GET/PUT | `/api/v1/proposals/{proposalId}` | 读取 / 编辑待审方案 |
+| POST | `/api/v1/proposals/{proposalId}/reject` | 拒绝（终态） |
+| POST | `/api/v1/proposals/{proposalId}/confirm` | 确认应用（必须带 `Idempotency-Key`） |
+| PATCH | `/api/v1/tasks/{taskId}` | 受控任务状态转换 |
+| GET/POST | `/api/v1/tasks/{taskId}/execution-logs` | 执行记录（只增不改不删） |
+
+错误信封固定为 `{"error":{"code","message","requestId","details"?}}`。接口细节与实测输出见 [`docs/dev/docker.md`](docs/dev/docker.md)。
+
+## 当前状态（2026-11-04）
+
+- **已实现并可复现**：账号隔离、目标/阶段/任务持久化、Proposal 生成/编辑/拒绝/确认、任务状态写入、执行记录、只读统计与日历投影、迁移可逆、最小 CI。
+- **闸门**：正式 Alembic、Proposal 持久化、Confirm Apply 已在本机开发环境签关闭；闸 4「完整业务联调」为**条件关闭（替代证据）**，未做人工浏览器 UI 点检（`D-2026-11-04-01`）。
+- **BLOCK**：生产/共享/未知环境（缺主机、域名、TLS、密钥管理方式）；不造环境、不假装可签。
+- **模型**：无 key 时走 `mock`/`deterministic` 跑通全链路；真实 provider 接入见 [`docs/ai/MODEL_PROVIDER_SETUP.md`](docs/ai/MODEL_PROVIDER_SETUP.md)。
+- **排期**：学校日期节点已解除，改为依赖驱动推进至毕业设计完成（`D-2026-11-03-14`）。
+
+## 目录
+
+```text
+backend/          FastAPI 应用、Alembic 迁移、pytest
+frontend/         React/Vite 前端（mock 与 api 双数据源）
+docs/             设计、决策、测试证据、论文素材
+docs/demo/        可复现端到端演示
+.github/workflows/ci.yml
+docker-compose.yml
+```
 
 ## 文档入口
 
 - 协作与边界：[`AGENTS.md`](AGENTS.md)
-- 站立规则：[`docs/ai/GOVERNANCE.md`](docs/ai/GOVERNANCE.md)
-- 角色与 RACI：[`docs/ai/AGENT_ROLES.md`](docs/ai/AGENT_ROLES.md)
-- 必要文档集：[`docs/ai/DOC_SET.md`](docs/ai/DOC_SET.md)
-- 企业级研发流程：[`docs/ai/ENGINEERING_FLOW.md`](docs/ai/ENGINEERING_FLOW.md)
-- 代审清单：[`docs/ai/REVIEW_CHECKLIST.md`](docs/ai/REVIEW_CHECKLIST.md)
 - 当前状态：[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)
+- 授权与决策记录：[`docs/ai/DECISIONS.md`](docs/ai/DECISIONS.md)
+- 任务台账：[`docs/ai/TASK_LEDGER.md`](docs/ai/TASK_LEDGER.md)
 - 项目定义：[`docs/00-project-brief.md`](docs/00-project-brief.md)
-- 需求归档：[`docs/requirements.md`](docs/requirements.md)
 - 架构基线：[`docs/architecture.md`](docs/architecture.md)
-- Agent 微循环：[`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)
 - ADR / 决策：[`docs/decisions/`](docs/decisions/)
 - 冻结契约：[`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md)
-- 前端信息架构（11-13 Mock）：[`docs/design/frontend-ia.md`](docs/design/frontend-ia.md)
-- 前端界面套件：[`docs/design/frontend-ui-kit.md`](docs/design/frontend-ui-kit.md)
-- 选题原文（docx）：[`docs/毕业设计选题报告_v7.docx`](docs/毕业设计选题报告_v7.docx)
-- GitHub 参考评估：[`docs/research/github-evaluation.md`](docs/research/github-evaluation.md)
-- 本轮借鉴候选：[`docs/research/reference-projects-2026-11.md`](docs/research/reference-projects-2026-11.md)
-
-## 工程过程
-
-程序总负责人维护站立规则，并代审合入非关键文档与脚手架。产品文档、后端、前端、测试按 [`docs/ai/AGENT_ROLES.md`](docs/ai/AGENT_ROLES.md) 的文件所有权工作。阶段顺序见 [`docs/ai/ENGINEERING_FLOW.md`](docs/ai/ENGINEERING_FLOW.md)。当前闸门与里程碑见 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)。Confirm Apply 与正式 Alembic 在设计 P1 关闭前保持 BLOCK。
-
-## 当前阶段
-
-**文档与前端 Mock 骨架。** 仓库以必要设计文档与选题材料为基线，并有 [`frontend/`](frontend/README.md) 可点击 Mock。正式业务写入、ORM/Alembic 正式迁移、Proposal 持久化与 **Confirm Apply** 仍按决策日志为 **BLOCK**（设计缺口未关闭前不得实现正式写入路径）。
+- 论文素材：[`docs/thesis/README.md`](docs/thesis/README.md)
+- 本地环境命令：[`docs/dev/docker.md`](docs/dev/docker.md)
+- 前端说明：[`frontend/README.md`](frontend/README.md)
 
 ## 协作约定
 
-- **唯一事实源**：本仓库 `main` 的代码与 `docs/`；需求、架构、ADR、契约与实现真相都以 Git 为准。
-- **任务状态**：记入 Git 台账（PR/Issue 与 `docs/ai/ENGINEERING_FLOW.md` 约定的记录）。Notion 已于 2026-11-03 停用，不读不写。
-- 多 Agent 协作遵循 `AGENTS.md`、`docs/ai/GOVERNANCE.md` 与 `docs/ai/WORKFLOW.md`；跨会话交接用 `docs/handoffs/TEMPLATE.md`。
+- **唯一事实源**：本仓库 `main` 的代码与 `docs/`。
 - 智能体不得绕过后端直接改业务数据；未确认、工具失败或校验失败时原数据不变。
-
-## 仓库状态
-
-私有仓库。文档基线为 `244026e`（原本机 Git worktree 引用已失效，已在主目录重建干净 `main`）。阶段与闸门以 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准。
+- 密钥只在本机 `.env`；不强推、不改写历史、不删除业务数据，生产环境保持 BLOCK。

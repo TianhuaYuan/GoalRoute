@@ -61,13 +61,13 @@ docker exec goalroute-db psql -U postgres -d goalroute_dev -c "SELECT version_nu
 
 回滚一档：`docker compose run --rm backend alembic downgrade -1`。
 
-当前修订：`0001_baseline`（空基线）→ `0002_business_schema`（`docs/design/02-data-model.md` 的 10 张业务表）→ `0003_goal_completion_criteria`（追加 `goals.completion_criteria TEXT NULL` 及 ≤ 2000 的 CHECK）。迁移前确认库为空或先备份（仅本机开发库）：
+当前修订：`0001_baseline`（空基线）→ `0002_business_schema`（`docs/design/02-data-model.md` 的 10 张业务表）→ `0003_goal_completion_criteria`（追加 `goals.completion_criteria TEXT NULL` 及 ≤ 2000 的 CHECK）→ `0004_execution_log_idempotency`（执行记录幂等列）。迁移前确认库为空或先备份（仅本机开发库）：
 
 ```powershell
 docker exec goalroute-db pg_dump -U postgres -d goalroute_dev > backup.sql
 ```
 
-`0002_business_schema` 的升降级已在容器内验证（降级后只剩 `alembic_version`，再 `upgrade head` 回到 `0002_business_schema`）。`0003_goal_completion_criteria` 只做 `ADD COLUMN` + CHECK，`upgrade head` 后 `alembic current` 应为 `0003_goal_completion_criteria`。
+`0002_business_schema` 的升降级已在容器内验证（降级后只剩 `alembic_version`，再 `upgrade head` 回到 `head`）。`0003` 与 `0004` 只做增量列与索引；`upgrade head` 后 `alembic current` 应为 `0004_execution_log_idempotency (head)`。完整往返证据见 [`docs/testing/migration-reversibility.md`](../testing/migration-reversibility.md)。
 
 ## 5. 测试
 
@@ -125,7 +125,10 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/auth/login -Method Post -ContentT
 
 已注册：`POST/GET /api/v1/goals/{goalId}/planning-attempts`、`POST .../{attemptId}/cancel`、
 `GET/PUT /api/v1/proposals/{proposalId}`、`POST .../reject`、`POST /api/v1/proposals/{proposalId}/confirm`、
-`GET /api/v1/confirmations/{confirmationId}`。实现取舍见 `docs/design/api-skeleton.md` §13。
+`GET /api/v1/confirmations/{confirmationId}`。任务与只读投影：`PATCH /api/v1/tasks/{taskId}`、
+`GET/POST /api/v1/tasks/{taskId}/execution-logs`、`GET /api/v1/goals/{goalId}/stats`、
+`GET /api/v1/goals/{goalId}/calendar`。实现取舍见 `docs/design/api-skeleton.md` §13；完整演示见
+[`docs/demo/end-to-end-demo.md`](../demo/end-to-end-demo.md)。
 
 ```powershell
 # 生成尝试（201；同 clientRequestId 重放为 200）
@@ -134,21 +137,21 @@ $attempt = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/goals/$($goal.goalId)
 $proposal = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/proposals/$($attempt.proposalId)" -WebSession $s   # 200，diffs 与 revision
 ```
 
-确认应用（必须带 `Idempotency-Key`，UUID 字符串；同键重放返回原结果并带 `details.replayed=true`）：
+确认应用（必须带 `Idempotency-Key`，UUID 字符串；同键重放返回原结果并带 `replayed=true`）：
 
 ```powershell
 $key = [guid]::NewGuid().ToString()
 $confirmBody = @{ proposalRevision = $proposal.proposalRevision; sourceVersion = $proposal.sourceVersion; summary = $proposal.summary; commands = (diff 转命令) } | ConvertTo-Json -Depth 6
 $confirm = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/proposals/$($attempt.proposalId)/confirm" -Method Post -ContentType "application/json" -Body $confirmBody -Headers (@{ "X-XSRF-TOKEN" = $csrf; "Idempotency-Key" = $key }) -WebSession $s
-# 200 applied=true，readback.sourceVersion 升为 sv-2，appliedEntities 带新 ID
+# 200 status=APPLIED、currentVersion=sv-2、appliedEntities 带新 ID
 ```
 
-本机实测（2026-11-03，`docker restart goalroute-backend` 后）：
+本机实测（2026-11-04，`docker restart goalroute-backend` 后）：
 
 ```text
 register 201 / goal 201 sv-1 / attempt 201 PENDING_REVIEW / proposal 200 rev=1 diffs=4
-confirm 200 APPLIED sv-2 created=3 / replay 200 APPLIED replayed=true
-confirmation 200 APPLIED / goal-detail 200 sv-2 stages=1 tasks=3
+confirm 200 APPLIED currentVersion=sv-2 entities=4 / replay 200 APPLIED replayed=true
+goal-detail 200 sv-2 stages=1 tasks=3
 ```
 
 失败与恢复语义：先登记录 `PROCESSING`（60 秒租约、不续租）；拿不到
@@ -157,8 +160,8 @@ confirmation 200 APPLIED / goal-detail 200 sv-2 stages=1 tasks=3
 业务校验失败 → `BUSINESS_FAILED`；新会话读回失败 → `202 RESULT_PENDING_CHECK`，不自动回滚。
 幂等键同键不同请求 → `409 IDEMPOTENCY_KEY_REUSED`；同方案已被其他键应用 → `409 PROPOSAL_ALREADY_APPLIED`。
 
-容器内测试：`tests/api/test_planning_proposals.py` 8 项、`tests/api/test_confirm.py` 9 项，含并发与中断恢复；
-全量 `docker exec goalroute-backend python -m pytest -q` → **41 passed**。
+容器内测试：`tests/api/test_planning_proposals.py` 12 项、`tests/api/test_confirm.py` 10 项、`tests/api/test_tasks_execution.py` 6 项，含并发、中断恢复与日历投影；
+全量 `docker compose exec -T backend python -m pytest -q` → **66 passed**。
 
 ## 6. 前端
 
@@ -189,7 +192,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # 重建容器才会�
 
 `VITE_DATA_SOURCE` 在构建期注入（`frontend/vite.config.ts` 的 `define`），一次性 `frontend` 构建同样读取。`VITE_API_PROXY_TARGET` 只给 Vite 代理用；在宿主机直接跑 `npm run dev` 时要改成 `http://localhost:8000`。
 
-API 模式已对接：注册/登录/退出、目标列表/详情/创建、生成尝试、Proposal 读取/重算/拒绝、Confirm Apply 与读回展示。**未对接**（页面只读并明确标注）：任务状态写入、执行记录、统计公式——这些接口不在 §13 范围内。
+API 模式已对接：注册/登录/退出、目标列表/详情/创建、生成尝试、Proposal 读取/重算/拒绝、Confirm Apply 与读回展示、任务状态写入、执行记录追加。只读统计与日历接口已在后端可用，页面尚未接入（`GET /goals/{id}/stats`、`GET /goals/{id}/calendar`）。
 
 两处 UI 本地缓存（不是新增契约）：
 
