@@ -1,8 +1,11 @@
 """Planning attempts (Contract §3.2, §5; runtime design 03 §3–§5).
 
-Generation runs inside the same bounded HTTP request. The planner used here is
-a deterministic local function (services.planning.design_plan), not a model
-call; failure codes stay internal (no new public codes, I-03 pending).
+Generation runs inside the same bounded HTTP request through a pluggable
+provider (`app.services.providers`). The default is the deterministic local
+planner, so the chain works without a model key; `MODEL_PROVIDER=openai`
+enables any OpenAI-compatible endpoint. Provider failures fall back to the
+deterministic planner (see `MODEL_OUTPUT_INVALID` only when even that fails).
+Failure codes stay internal (no new public codes, I-03 pending).
 """
 
 from __future__ import annotations
@@ -24,7 +27,8 @@ from app.core.db import session_scope
 from app.core.errors import ApiError
 from app.models.entities import Goal, PlanningAttempt, Proposal, User
 from app.schemas.proposals import AttemptFailure, GenerationAttemptOut, PlanningAttemptRequest
-from app.services.planning import capture_source, design_plan, evaluate_commands
+from app.services.planning import capture_source
+from app.services.providers import generate_plan
 
 router = APIRouter(prefix="/goals/{goalId}/planning-attempts", tags=["planning"])
 
@@ -200,12 +204,11 @@ def create_attempt(
             return _attempt_response(_attempt_out(session, existing, goal), 200)
         session.refresh(attempt)
 
-        # Deterministic local planner (not a model): snapshot in a short session.
+        # Pluggable provider (mock/deterministic by default) with fallback.
         snapshot = capture_source(session, goal)
         snapshot["capturedAt"] = now.isoformat()
-        commands = design_plan(goal, snapshot)
         try:
-            diffs = evaluate_commands(commands, snapshot)
+            commands, diffs, provider_name = generate_plan(settings, goal, snapshot)
         except ApiError:
             session.execute(
                 update(PlanningAttempt)
@@ -262,7 +265,7 @@ def create_attempt(
             source_snapshot=snapshot,
             commands=commands,
             diffs=diffs,
-            summary="Deterministic dev planner output (not a model call).",
+            summary=f"Planner output via provider={provider_name}.",
         )
         session.add(proposal)
         session.commit()

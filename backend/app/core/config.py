@@ -19,6 +19,8 @@ _ENV_FIELDS = {
     "MODEL_PROVIDER": "model_provider",
     "MODEL_BASE_URL": "model_base_url",
     "MODEL_NAME": "model_name",
+    "MODEL_API_KEY": "model_api_key",
+    "MODEL_TIMEOUT_SECONDS": "model_timeout_seconds",
     "SESSION_COOKIE_SECURE": "session_cookie_secure",
     "PLANNING_DEADLINE_SECONDS": "planning_deadline_seconds",
     "ATTEMPT_LEASE_SECONDS": "attempt_lease_seconds",
@@ -34,6 +36,9 @@ class Settings(BaseModel):
     model_provider: str = ""
     model_base_url: str = ""
     model_name: str = ""
+    # Secrets come from .env only; never persisted or logged.
+    model_api_key: str = ""
+    model_timeout_seconds: int = Field(default=30, ge=1, le=120)
     # U-13: 12-hour absolute session expiry; plain HTTP locally means no Secure.
     session_ttl_hours: int = Field(default=12, ge=1)
     session_cookie_secure: bool = False

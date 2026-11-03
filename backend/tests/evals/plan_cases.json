@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "empty-goal-with-deadline",
+      "goal": {
+        "title": "三周内完成课程项目",
+        "description": "从零开始做一个小型课程项目。",
+        "category": "learning",
+        "priority": "NORMAL",
+        "dueDate": "2026-11-24",
+        "weeklyAvailableMinutes": 600,
+        "completionCriteria": "提交可运行代码与说明文档。"
+      },
+      "snapshot": {"stages": [], "tasks": []},
+      "expect": {"minCreateTasks": 3}
+    },
+    {
+      "name": "existing-plan-is-kept-once",
+      "goal": {
+        "title": "巩固既有计划",
+        "description": "已有阶段与任务，规划只做增量。",
+        "category": "learning",
+        "priority": "HIGH",
+        "dueDate": "2026-12-08",
+        "weeklyAvailableMinutes": 480,
+        "completionCriteria": "既有任务不被覆盖，新增可执行任务。"
+      },
+      "snapshot": {
+        "stages": [{"stageId": "stg-1", "title": "第一阶段", "order": 1}],
+        "tasks": [
+          {
+            "taskId": "tsk-1",
+            "title": "既有任务",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-11-20",
+            "priority": "HIGH",
+            "plannedMinutes": 60,
+            "completionCriteria": "完成既有任务。"
+          }
+        ]
+      },
+      "expect": {"minCreateTasks": 3}
+    },
+    {
+      "name": "no-deadline-goal",
+      "goal": {
+        "title": "没有截止日期的目标",
+        "description": "验证默认时间窗。",
+        "category": "other",
+        "priority": "LOW",
+        "dueDate": null,
+        "weeklyAvailableMinutes": 180,
+        "completionCriteria": null
+      },
+      "snapshot": {"stages": [], "tasks": []},
+      "expect": {"minCreateTasks": 3}
+    }
+  ]
+}
