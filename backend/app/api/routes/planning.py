@@ -244,7 +244,7 @@ def create_attempt(
                 PlanningAttempt.cancel_requested_at.is_(None),
                 PlanningAttempt.executor_owner == _owner(request),
                 PlanningAttempt.executor_epoch == 1,
-                PlanningAttempt.deadline_at > text("now()"),
+                PlanningAttempt.deadline_at > datetime.now(UTC),
                 text("EXISTS (SELECT 1 FROM goals WHERE id = :goal_id AND revision = :rev)").bindparams(
                     goal_id=goal.id, rev=attempt.source_version
                 ),

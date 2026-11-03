@@ -40,6 +40,65 @@ def require_database() -> None:
     engine.dispose()
 
 
+def cleanup_accounts(app, emails: list[str]) -> None:
+    """Delete every row owned by the listed test emails, in foreign-key order."""
+    with session_scope(app.state.session_factory) as session:
+        for email in emails:
+            ids = [
+                row[0]
+                for row in session.execute(
+                    text("SELECT id FROM users WHERE lower(email) = :email"),
+                    {"email": email},
+                ).all()
+            ]
+            if not ids:
+                continue
+            session.execute(
+                text("DELETE FROM execution_logs WHERE user_id = ANY(:ids)"),
+                {"ids": ids},
+            )
+            session.execute(
+                text("DELETE FROM goal_audits WHERE user_id = ANY(:ids)"),
+                {"ids": ids},
+            )
+            session.execute(
+                text("DELETE FROM confirmation_executions WHERE user_id = ANY(:ids)"),
+                {"ids": ids},
+            )
+            session.execute(
+                text("DELETE FROM proposals WHERE user_id = ANY(:ids)"),
+                {"ids": ids},
+            )
+            session.execute(
+                text("DELETE FROM planning_attempts WHERE user_id = ANY(:ids)"),
+                {"ids": ids},
+            )
+            session.execute(
+                text(
+                    "DELETE FROM tasks WHERE goal_id IN "
+                    "(SELECT id FROM goals WHERE user_id = ANY(:ids))"
+                ),
+                {"ids": ids},
+            )
+            session.execute(
+                text(
+                    "DELETE FROM stages WHERE goal_id IN "
+                    "(SELECT id FROM goals WHERE user_id = ANY(:ids))"
+                ),
+                {"ids": ids},
+            )
+            session.execute(
+                text("DELETE FROM goals WHERE user_id = ANY(:ids)"),
+                {"ids": ids},
+            )
+            session.execute(
+                text("DELETE FROM auth_sessions WHERE user_id = ANY(:ids)"),
+                {"ids": ids},
+            )
+            session.execute(text("DELETE FROM users WHERE id = ANY(:ids)"), {"ids": ids})
+        session.commit()
+
+
 @pytest.fixture(name="app_client")
 def real_db_client() -> Iterator[tuple[TestClient, list[str]]]:
     require_database()
@@ -49,61 +108,7 @@ def real_db_client() -> Iterator[tuple[TestClient, list[str]]]:
         try:
             yield client, emails
         finally:
-            with session_scope(app.state.session_factory) as session:
-                for email in emails:
-                    ids = [
-                        row[0]
-                        for row in session.execute(
-                            text("SELECT id FROM users WHERE lower(email) = :email"),
-                            {"email": email},
-                        ).all()
-                    ]
-                    if not ids:
-                        continue
-                    session.execute(
-                        text("DELETE FROM execution_logs WHERE user_id = ANY(:ids)"),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text("DELETE FROM goal_audits WHERE user_id = ANY(:ids)"),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text("DELETE FROM confirmation_executions WHERE user_id = ANY(:ids)"),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text("DELETE FROM proposals WHERE user_id = ANY(:ids)"),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text("DELETE FROM planning_attempts WHERE user_id = ANY(:ids)"),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text(
-                            "DELETE FROM tasks WHERE goal_id IN "
-                            "(SELECT id FROM goals WHERE user_id = ANY(:ids))"
-                        ),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text(
-                            "DELETE FROM stages WHERE goal_id IN "
-                            "(SELECT id FROM goals WHERE user_id = ANY(:ids))"
-                        ),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text("DELETE FROM goals WHERE user_id = ANY(:ids)"),
-                        {"ids": ids},
-                    )
-                    session.execute(
-                        text("DELETE FROM auth_sessions WHERE user_id = ANY(:ids)"),
-                        {"ids": ids},
-                    )
-                    session.execute(text("DELETE FROM users WHERE id = ANY(:ids)"), {"ids": ids})
-                session.commit()
+            cleanup_accounts(app, emails)
 
 
 def headers(client: TestClient) -> dict[str, str]:
