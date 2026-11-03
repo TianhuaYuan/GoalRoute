@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 from sqlalchemy import select, text, update
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.db import session_scope
 from app.core.errors import ApiError
+from app.models.base import new_public_id
 from app.models.entities import (
     ConfirmationExecution,
     Goal,
@@ -34,7 +35,6 @@ from app.models.entities import (
     Task,
     User,
 )
-from app.models.base import new_public_id
 from app.services.planning import (
     capture_source,
     evaluate_commands,
@@ -158,7 +158,7 @@ def register(
 
 def _load_row(session: Session, row_id: int) -> ConfirmationExecution:
     session.expire_all()
-    return session.get(ConfirmationExecution, row_id)
+    return cast(ConfirmationExecution, session.get(ConfirmationExecution, row_id))
 
 
 def _row_result(row: ConfirmationExecution, replayed: bool, settings: Settings) -> dict[str, Any]:
@@ -391,11 +391,11 @@ def run_confirmation(
 
             applied_entities = _apply_commands(session, goal, proposal, execution_id, current)
 
-            bumped = session.execute(
+            bumped = cast(Any, session.execute(
                 update(Goal)
                 .where(Goal.id == goal.id, Goal.revision == proposal.source_version)
                 .values(revision=Goal.revision + 1, updated_at=datetime.now(UTC))
-            ).rowcount
+            )).rowcount
             if bumped != 1:
                 raise ApiError(
                     409, "SOURCE_VERSION_CONFLICT", _message("SOURCE_VERSION_CONFLICT")
@@ -603,10 +603,9 @@ def _apply_commands(
         stage = _resolve_stage(after["stageRef"], stage_rows, created_stages)
         task.title = after["title"]
         task.stage_id = stage.id
+        parent_task = task_rows.get(after["parentTaskRef"]) or created_tasks.get(after["parentTaskRef"])
         task.parent_task_id = (
-            (task_rows.get(after["parentTaskRef"]) or created_tasks.get(after["parentTaskRef"])).id
-            if after["parentTaskRef"] is not None
-            else None
+            cast(Task, parent_task).id if after["parentTaskRef"] is not None else None
         )
         task.status = after["status"]
         task.due_date = _parse_date(after["dueDate"])
@@ -646,9 +645,9 @@ def _finalise(factory, settings: Settings, execution_id: int) -> tuple[int, dict
     readback: dict[str, Any] | None = None
     try:
         with session_scope(factory) as session:
-            row = session.get(ConfirmationExecution, execution_id)
-            proposal = session.get(Proposal, row.proposal_id)
-            goal = session.get(Goal, proposal.goal_id)
+            row = cast(ConfirmationExecution, session.get(ConfirmationExecution, execution_id))
+            proposal = cast(Proposal, session.get(Proposal, row.proposal_id))
+            goal = cast(Goal, session.get(Goal, proposal.goal_id))
             fresh = capture_source(session, goal)
             readback = {
                 "goalId": goal.public_id,
@@ -685,8 +684,8 @@ def _backfill_readback(factory, execution_id: int) -> None:
         row = session.get(ConfirmationExecution, execution_id)
         if row is None or row.status != "SUCCEEDED" or row.readback:
             return
-        proposal = session.get(Proposal, row.proposal_id)
-        goal = session.get(Goal, proposal.goal_id)
+        proposal = cast(Proposal, session.get(Proposal, row.proposal_id))
+        goal = cast(Goal, session.get(Goal, proposal.goal_id))
         fresh = capture_source(session, goal)
         if goal.revision != row.current_version:
             return
