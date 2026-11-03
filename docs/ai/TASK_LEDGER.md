@@ -35,6 +35,7 @@
 | **GR-T-020** | 测试 | 刷新测试基线与 11-13 原型走查脚本 | 待审（用户） | [#21](https://github.com/TianhuaYuan/GoalRoute/pull/21) | ALLOW（触及 11-13 节点，主 Agent不合入） | 用例可追溯 R 编号；未执行项标 Pending/Not Verified；不声称正式业务通过 | 2026-11-03 |
 | **GR-T-021** | 前端 | 打磨 11-13 原型 Mock 主流程可演示性 | 待审（用户） | [#23](https://github.com/TianhuaYuan/GoalRoute/pull/23) | ALLOW（Mock；触及 11-13 节点，主 Agent不合入） | antd 6、无 pro-components；`npm run build` 成功；Mock 边界写清；不接正式写入 | 2026-11-03 |
 | **GR-T-022** | 程序总负责人 | 清理 Notion 残留引用（`README.md` 第 69 行、`docs/design/api-and-data-model-change-checklist.md` T4；历史 handoffs 不改） | 待办 | 无；需用户授权动 `docs/ai` 外文件 | ALLOW | 两处不再把 Notion 当当前事实源；历史文件保留原文并标明历史 | 2026-11-03 |
+| **GR-T-023** | 程序总负责人 | 清理已完全合入的远端分支，保留三个开放分支与 `main` | 已合入 | [#24](https://github.com/TianhuaYuan/GoalRoute/pull/24) | ALLOW | 只删已合并且无开放 PR 的分支；不删未合并分支、不强推、不改历史 | 2026-11-03 |
 | **GR-T-011** | 前端 / 产品文档 | 2026-11-13 软件原型（八周学习目标主流程页面与交互） | 在办 | Mock 骨架已合入 #11；演示脚本 #18、测试走查 #21、前端打磨 #23 均待审 | ALLOW（Mock 允许） | 主流程页面可点击演示；Mock 标注清楚；**节点交付与节点 PR 最终合入由用户拍板** | 2026-11-03 |
 | **GR-T-012** | 程序总负责人 | 可交接的 agent 规范文档体系（本手册、台账、决策、模板、五角色规范） | 待审（主 Agent） | [#25](https://github.com/TianhuaYuan/GoalRoute/pull/25) | ALLOW | 五份文件齐全；命令可用；无 BLOCK 解除、无业务代码、无 11-13 节点改动 | 2026-11-03 |
 | **GR-T-013** | 产品文档 / 程序总负责人 | Issue #1「企业级流程文档 + 专项文档入库」 | 已合入 | [Issue #1](https://github.com/TianhuaYuan/GoalRoute/issues/1)（已关闭） | ALLOW | 仓内交付物已合入；用户 2026-11-03 关闭，无剩余排期 | 2026-11-03 |
@@ -62,11 +63,11 @@
 | U-12 | `PENDING_OWNER_DECISION` | 完成率、计划/实际差异、排期公式；影响统计与确认有效性 |
 | U-13 实施参数 | 方向已批，参数待定 | Cookie 时限、Session 清理、CSRF 机制；影响认证实现与测试 |
 | 11-13 节点验收口径 | PR #18、#21、#23 待用户审 | 节点交付与最终合入由用户拍板（E-02） |
-| 远端已合并分支清理 | 已获授权（`D-2026-11-03-04`），本次未执行 | 删除前列清单；仅限已完全合入且无开放 PR 的分支 |
+| 远端已合并分支清理 | 已由 PR #24 执行；保留 `docs/prototype-demo-script`、`docs/testing-refresh`、`feat/prototype-mock-flow` 与 `main` | 不再重复删除；新分支按同一规则逐次确认 |
 | Notion 残留引用 | `README.md` 第 69 行、`docs/design/api-and-data-model-change-checklist.md` T4 仍写 Notion；`docs/handoffs/` 为历史 | 需用户授权修改 `docs/ai` 外文件；当前以 `D-2026-11-03-01` 为准 |
 
 ## 5. 更新记录
 
 | 日期 | 变更 | 证据 |
 | --- | --- | --- |
-| 2026-11-03 | 建立台账；填入 #1–#23、四类 BLOCK 与 P1 缺口；记录 `main` 快照 `bf08ce5` | PR #25；[`p1-closure-gaps.md`](../decisions/p1-closure-gaps.md) |
+| 2026-11-03 | 建立台账；填入 #1–#24、四类 BLOCK 与 P1 缺口；记录 `main` 快照 `3eaf71f` | PR #25；[`p1-closure-gaps.md`](../decisions/p1-closure-gaps.md) |
