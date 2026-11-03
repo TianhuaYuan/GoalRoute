@@ -14,7 +14,7 @@
 
 | 项 | 现状 | 缺什么 | 依赖 | 完成判据 |
 | --- | --- | --- | --- | --- |
-| 真实生成引擎 | **半成品**：`app/services/planning.py` 只有确定性 planner，明确标注 "NOT a model call"；无 provider 抽象、无结构化输出校验、无 prompt 入库 | provider 接口（OpenAI 兼容 / 本地模型）、结构化输出 schema 校验、失败回退、prompt 与评测集入库、key 只在 `.env` | 无（可先用 mock provider） | `PLANNER_PROVIDER=mock` 与 `=openai` 均可跑通；坏输出被 schema 拒绝并回退；评测集断言全绿 |
+| 真实生成引擎 | **已具备骨架（2026-11-03）**：`app/services/providers.py` 提供 `mock` / 确定性 / OpenAI 兼容三态，结构化校验 + 失败回退 + prompt 与评测集已入库；未接真实 key，真实模型质量未评测 | 用用户提供的 key 跑真实样本并产出评测报告 | 用户提供 provider/key | `MODEL_PROVIDER=mock` 与 `=openai` 均可跑通；坏输出被 schema 拒绝并回退；评测集断言全绿 |
 | Proposal 全生命周期 | **半成品**：INITIAL 生成、confirm 应用、幂等重放、失败台账已实现；UPDATE / REOPEN 生成模式、拒绝（reject）与过期清理未实现 | 三种 `mode` 的生成输入差异、REJECT 状态与审计、过期提案清理策略、读取契约补齐 | 真实生成引擎（复用同一输出校验） | 三种 mode 各有真实 HTTP 用例；REJECT 后不可 confirm；过期提案读取返回契约错误 |
 | 任务 / 执行 / 进度 / 日历闭环 | **半成品**：任务状态写入、执行记录追加、审计已实现（#42）；进度统计与日历投影只有页面壳/桩 | 进度聚合口径（按周/阶段/任务）、执行记录驱动进度回算、日历数据接口与跨时区投影、前端真实接线 | U-12 口径定稿；任务写入稳定 | 记一条执行记录后进度与日历在同一 `sv-*` 上变化；刷新后一致；契约测试覆盖 |
 | 权限与审计 | **半成品**：会话 Cookie + CSRF 双提交、所有权校验、`goal_audits` 已实现；无账号隔离的越权测试、无角色/多租户 | 越权读取/写入的负向测试、审计查询接口（谁在何时改了什么）、账号隔离边界说明 | 无 | 他人资源一律 404/403；审计可按目标与时间范围查询；越权测试在容器内通过 |
@@ -61,13 +61,13 @@
 
 | 项 | 需要什么 | 没有时的做法（不视为停工） |
 | --- | --- | --- |
-| 真实模型 provider | 供应商、API key、base URL、模型名、配额与合规要求 | `PLANNER_PROVIDER=mock` 跑通全链路；OpenAI 兼容实现写好但默认关闭 |
+| 真实模型 provider | 供应商、API key、base URL、模型名、配额与合规要求 | `MODEL_PROVIDER=mock` 跑通全链路；OpenAI 兼容实现写好但默认关闭 |
 | 论文与答辩要求 | 学校模板、字数/章节要求、查重与引用规范、答辩形式 | 按通用工程论文结构起草，标注"待校方模板校准" |
 | 部署目标环境 | 主机/云、域名、TLS、数据库与对象存储、密钥管理方式 | 只维护 Docker dev 档位；生产闸门不签 |
 | 演示与验收偏好 | 是否允许 Mock 演示、是否必须 api 现场写入 | 手册同时给 Mock 主路径与 api 人工点检 |
 
 ## 7. 第一批开工项（本文件所在 PR 之后立即执行）
 
-1. `PLANNER_PROVIDER` 抽象 + `mock` provider + OpenAI 兼容实现（默认关闭）+ 结构化输出校验 + 失败回退确定性 planner。
+1. `MODEL_PROVIDER` 抽象 + `mock` provider + OpenAI 兼容实现（默认关闭）+ 结构化输出校验 + 失败回退确定性 planner。
 2. prompt 与评测集入库：`docs/ai/prompts/planner-v1.md`、`backend/tests/evals/plan_cases.json`、评测测试。
 3. 崩溃/并发/迁移可逆三项实验，输出写入 [`../testing/evidence/`](../testing/evidence/) 与本路线图对应的闸门文档。
