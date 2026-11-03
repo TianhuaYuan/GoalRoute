@@ -9,9 +9,9 @@
 ## 1. 依据与边界
 
 - 技术基线：React、TypeScript、Vite、Ant Design 6、FullCalendar 7、ECharts 6（`docs/00-project-brief.md` §5，ADR-0001 D2，`docs/architecture.md` §7）。评估 T5 已验证的组合是 Vite 7 + React 19 + TypeScript + antd 6 + `@fullcalendar/react` 7 + echarts 6。脚手架时再按当时 registry 锁定补丁版本，本稿不改版本基线。
-- 页面模式：优先对齐 [Ant Design Pro](https://github.com/ant-design/ant-design-pro) 的后台壳和 [ProComponents](https://github.com/ant-design/pro-components) 的 PageContainer / ProTable / ProForm 交互，再考虑自绘。整仓 fork ant-design-pro、引入 Umi，都不在范围内。
-- **依赖仍以 ADR-0001 为准。** D2 已接受：antd 6 工程使用 Layout、Table、Form、Menu、DatePicker 等原生组件自建页面；**不引入 `@ant-design/pro-components`**，也不为了该包把 antd 降到 5。2026-10-24 评估看到的是 v2.8.10，其 peer 只有 antd 4/5。此后上游 v3 单体包宣称 peer 为 antd 6，本仓库尚未复核，不能把上游声明写成已批准依赖。脚手架只实现本文的页面模式；若要改用官方 Pro 包，先由项目负责人修订 ADR-0001，并核验只安装 `@ant-design/pro-components` 单体、依赖树里没有 `@ant-design/pro-layout` 等 v2 子包。
-- 会话气泡可以参考 [ProChat](https://github.com/ant-design/pro-chat) 的消息流布局，用 antd 列表或气泡样式薄封装。聊天区只展示生成过程与说明文字。它不是确认应用，也不能把模型原文当成正式任务。
+- 页面模式：先对照 [ant-design-pro](https://github.com/ant-design/ant-design-pro) 的后台布局（侧栏、顶栏、内容区、列表页、表单页），再用 Ant Design 6 基础组件实现。下文若写 PageContainer、ProTable、ProForm、ProLayout，只是在指这些页面结构，不是安装目标。整仓 fork ant-design-pro、引入 Umi，都不在范围内。依据：[`docs/ai/GOVERNANCE.md`](../ai/GOVERNANCE.md) §5、ADR-0001 D2。
+- **已批准的前端依赖只有 Ant Design 6 基础组件、FullCalendar 7、ECharts 6。** `@ant-design/pro-components` 不是已批准依赖。脚手架不安装该包，也不为了该包把 antd 降到 5。组件清单的「来源」列不写这个包名。
+- 会话气泡可以参考 ProChat 的消息排列，用 antd 列表薄封装。不安装 `@ant-design/pro-chat`。聊天区只展示生成过程与说明文字，不承担确认应用，也不把模型原文当成正式任务。
 - 方案预览、差异和确认条遵循冻结契约 [`01-proposal-and-apply-contract.md`](01-proposal-and-apply-contract.md) §7，以及 [`frontend-ia.md`](frontend-ia.md) 的 Mock 约定。
 - 界面验收门借鉴 [plugin87/ux-ui-agent-skills](https://github.com/plugin87/ux-ui-agent-skills) 的不可协商检查，并改写成 Ant Design 令牌上的五条。该仓库自述一套客观门禁（公开说明里的条数约为 50；任务材料中亦有 52 的说法，本稿不把未在本仓库点收的条数写成已核对事实）。**当前不把该套件接入 CI。**
 
@@ -23,10 +23,10 @@
 | --- | --- | --- |
 | 侧栏 | `Layout.Sider` + `Menu` | 分组见信息架构文档。窄屏收成抽屉，不把菜单挤进内容区造成横向滚动。 |
 | 顶栏 | `Layout.Header` | 当前演示用户、退出。不放第二套主导航。 |
-| 内容 | `Layout.Content` 上的页容器 | 对齐 PageContainer：标题、面包屑、主操作一个、正文。页容器是薄封装，不复制 ProComponents 源码。 |
+| 内容 | `Layout.Content` 上的页容器 | 标题、面包屑、一个主操作、正文。页容器用 antd 薄封装，不复制 ant-design-pro 源码。 |
 | 主题 | `ConfigProvider` | 只改 Ant Design 主题令牌。不平行维护第二套色板、间距或字号。 |
 
-目标详情页的主视觉是一块进度摘要（见 §4 的 `GoalProgressSummary`），加上进入任务、执行或方案预览的入口。不要在详情页并列四张等权的统计英雄卡。统计图留在可选的 `/dashboard` 桩里。
+目标详情页的主视觉是一块进度摘要（见 §3 的 `GoalProgressSummary`），加上进入任务、执行或方案预览的入口。详情页不并列四张等权的统计英雄卡。统计图留在可选的 `/dashboard` 桩里。
 
 ## 3. 不要重造，以及允许的自研组件
 
@@ -34,14 +34,14 @@
 
 | 组件 | 来源 | 用途 |
 | --- | --- | --- |
-| 应用壳、侧栏、顶栏、菜单 | antd `Layout` / `Menu`（ProLayout 模式） | 全站导航与内容区 |
-| 页容器、面包屑、页级主按钮 | antd `Breadcrumb` / `Button` / `Flex` 薄封装（PageContainer 模式） | 每页一个主操作 |
-| 目标列表、任务列表 | antd `Table`（ProTable 的筛选、分页、工具栏模式） | 列表与行内状态 |
-| 新建目标、编辑任务、执行记录字段 | antd `Form`（ProForm 的分步与底部提交条模式） | 录入与校验提示 |
-| 主按钮、次按钮、危险按钮 | antd `Button` 的 primary / default / danger 语义 | 见 §5 门 1 |
+| 应用壳、侧栏、顶栏、菜单 | antd `Layout` / `Menu` | 全站导航与内容区，结构参考 ant-design-pro 侧栏布局 |
+| 页容器、面包屑、页级主按钮 | antd `Breadcrumb` / `Button` / `Flex` | 标题、面包屑、每页一个主操作 |
+| 目标列表、任务列表 | antd `Table` | 筛选、分页、工具栏与行内状态 |
+| 新建目标、编辑任务、执行记录字段 | antd `Form` | 字段分组与底部提交条 |
+| 主按钮、次按钮、危险按钮 | antd `Button` 的 primary / default / danger 语义 | 见 §4 门 1 |
 | 日期与期限 | antd `DatePicker` | 目标截止日、任务 `dueDate` |
 | 反馈 | antd `Alert` / `Modal` / `message` | 待审、冲突、模拟结果 |
-| 会话消息 | antd 列表薄封装（仅借鉴 ProChat 的消息流） | 生成状态与说明；不是确认 |
+| 会话消息 | antd 列表 | 生成状态与说明。不承担确认 |
 | 日历 | `@fullcalendar/react` 7（按 ADR 从子路径引入插件，并带 `temporal-polyfill`） | 11-13 可只做只读薄桩 |
 | 统计图 | echarts 6 | 可选仪表盘占位，不自绘图表库 |
 
@@ -87,7 +87,7 @@
 ## 5. 非目标
 
 - 不实现真实 Confirm Apply，不调用 `POST /api/v1/proposals/{proposalId}/confirm`，不把本地模拟写成正式回读。
-- 不 fork ant-design-pro 整仓，不引入 Umi，不在 ADR 修订前安装 `@ant-design/pro-components` 或任何 `@ant-design/pro-*` v2 子包。
+- 不 fork ant-design-pro 整仓，不引入 Umi，不安装 `@ant-design/pro-components` 或其他 `@ant-design/pro-*` 包。这些都不是已批准依赖。
 - 不建立另一套设计系统、不引入平行 token 文件、不把上游技能包的 DTCG 令牌搬进仓库。
 - 界面文案、空态、按钮和横幅不使用 emoji。
 - 不把看板、提醒阈值、统计公式或外部日历同步提前做成 11-13 的交付承诺。
@@ -104,4 +104,4 @@
 
 ## 7. 合并之后
 
-项目负责人合并本稿与信息架构文档后，下一步才是按两份文档搭建 `frontend/` 的 Mock 骨架。脚手架仍须遵守 ADR-0001 的依赖清单，并遵守决策日志里的 BLOCK：可以有本地模拟确认，不能有正式确认写入。
+本稿与信息架构文档合并后，下一步才是按两份文档搭建 `frontend/` 的 Mock 骨架。脚手架只用 ADR-0001 与 GOVERNANCE §5 已批准的 Ant Design 6 基础组件、FullCalendar 7 和 ECharts 6，并遵守决策日志里的 BLOCK：可以有本地模拟确认，不能有正式确认写入。
