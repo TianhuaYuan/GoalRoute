@@ -30,6 +30,8 @@
 - 开发流程：[`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)
 - ADR / 决策：[`docs/decisions/`](docs/decisions/)
 - 冻结契约：[`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md)
+- 前端信息架构（11-13 Mock）：[`docs/design/frontend-ia.md`](docs/design/frontend-ia.md)
+- 前端界面套件：[`docs/design/frontend-ui-kit.md`](docs/design/frontend-ui-kit.md)
 - 选题原文（docx）：[`docs/毕业设计选题报告_v7.docx`](docs/毕业设计选题报告_v7.docx)
 - GitHub 参考评估：[`docs/research/github-evaluation.md`](docs/research/github-evaluation.md)
 - 本轮借鉴候选：[`docs/research/reference-projects-2026-11.md`](docs/research/reference-projects-2026-11.md)
