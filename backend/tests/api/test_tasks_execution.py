@@ -9,6 +9,8 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Iterator
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -414,3 +416,129 @@ def test_execution_logs_replay_and_conflicts(
             {"id": log_id},
         ).all()
     assert [row[0] for row in logs] == ["LOG"]
+
+
+def test_goal_calendar_projects_monday_weeks_and_timezone(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+
+    response = client.get(f"/api/v1/goals/{goal_id}/calendar", headers=_headers(client))
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["goalId"] == goal_id
+    assert payload["sourceVersion"] == "sv-2"
+    assert payload["timezone"] == "Asia/Shanghai"
+    assert payload["timezoneSource"] == "user"
+    assert payload["unscheduledTaskCount"] == 0
+    assert payload["today"] == datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
+
+    scheduled = [task for task in tasks if task["dueDate"]]
+    assert len(payload["events"]) == len(scheduled)
+    assert [event["dueDate"] for event in payload["events"]] == sorted(
+        task["dueDate"] for task in scheduled
+    )
+    assert all(event["isCompleted"] is False for event in payload["events"])
+    assert all(event["isOverdue"] is False for event in payload["events"])
+
+    expected: dict[date, int] = {}
+    for task in scheduled:
+        due = date.fromisoformat(task["dueDate"])
+        monday = due - timedelta(days=due.weekday())
+        expected[monday] = expected.get(monday, 0) + task["plannedMinutes"]
+    assert [
+        (week["weekStart"], week["weekEnd"], week["plannedMinutes"], week["capacityMinutes"])
+        for week in payload["weeks"]
+    ] == [
+        (monday.isoformat(), (monday + timedelta(days=6)).isoformat(), minutes, 600)
+        for monday, minutes in sorted(expected.items())
+    ]
+    for week in payload["weeks"]:
+        assert date.fromisoformat(week["weekStart"]).isoweekday() == 1
+        assert week["loadRate"] == round(week["plannedMinutes"] / 600, 1)
+
+    # U-12 weekly load only counts unfinished tasks.
+    completed_task = tasks[0]
+    started = client.patch(
+        f"/api/v1/tasks/{completed_task['taskId']}",
+        json={"status": "IN_PROGRESS", "sourceVersion": "sv-2"},
+        headers=_headers(client),
+    )
+    assert started.status_code == 200, started.text
+    completed = client.patch(
+        f"/api/v1/tasks/{completed_task['taskId']}",
+        json={"status": "COMPLETED", "sourceVersion": "sv-3"},
+        headers=_headers(client),
+    )
+    assert completed.status_code == 200, completed.text
+
+    after = client.get(f"/api/v1/goals/{goal_id}/calendar", headers=_headers(client)).json()
+    done = next(
+        event for event in after["events"] if event["taskId"] == completed_task["taskId"]
+    )
+    assert done["isCompleted"] is True
+    assert sum(week["plannedMinutes"] for week in after["weeks"]) == sum(
+        task["plannedMinutes"] for task in tasks if task["taskId"] != completed_task["taskId"]
+    )
+
+    # Date-only values shift only the "today" boundary, never the stored due date.
+    positive = client.get(
+        f"/api/v1/goals/{goal_id}/calendar?timezone=Pacific/Kiritimati",
+        headers=_headers(client),
+    ).json()
+    negative = client.get(
+        f"/api/v1/goals/{goal_id}/calendar?timezone=Pacific/Midway",
+        headers=_headers(client),
+    ).json()
+    assert positive["timezoneSource"] == "query"
+    assert negative["timezoneSource"] == "query"
+    assert abs(
+        date.fromisoformat(positive["today"]) - date.fromisoformat(negative["today"])
+    ) >= timedelta(days=1)
+    assert [event["dueDate"] for event in positive["events"]] == [
+        event["dueDate"] for event in negative["events"]
+    ]
+
+
+def test_goal_calendar_empty_goal_and_invalid_timezone(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = client.post(
+        "/api/v1/goals",
+        json={
+            "title": "Empty calendar",
+            "priority": "NORMAL",
+            "weeklyAvailableMinutes": 0,
+            "completionCriteria": "No tasks yet.",
+        },
+        headers=_headers(client),
+    ).json()
+
+    empty = client.get(f"/api/v1/goals/{goal['goalId']}/calendar", headers=_headers(client))
+    assert empty.status_code == 200, empty.text
+    payload = empty.json()
+    assert payload["events"] == []
+    assert payload["weeks"] == []
+    assert payload["unscheduledTaskCount"] == 0
+    assert payload["timezone"] == "Asia/Shanghai"
+
+    invalid = client.get(
+        f"/api/v1/goals/{goal['goalId']}/calendar?timezone=Not/AZone",
+        headers=_headers(client),
+    )
+    assert invalid.status_code == 422, invalid.text
+    violation = invalid.json()["error"]["details"]["violations"][0]
+    assert invalid.json()["error"]["code"] == "INVALID_REQUEST"
+    assert violation["path"] == "timezone"
+    assert violation["code"] == "INVALID_TIMEZONE"
+
+    missing = client.get(
+        "/api/v1/goals/goal_missing/calendar", headers=_headers(client)
+    )
+    assert missing.status_code == 404, missing.text
+    assert missing.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+
