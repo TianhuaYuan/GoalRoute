@@ -98,6 +98,14 @@ export interface Task {
   completionCriteria: string;
 }
 
+/** 字段级任务编辑（D-2026-11-04-36）；服务端按 `sourceVersion` 乐观锁校验。 */
+export interface TaskEditInput {
+  dueDate?: string | null;
+  priority?: PriorityLabel;
+  plannedMinutes?: number;
+  completionCriteria?: string;
+}
+
 export interface ExecutionLog {
   logId: string;
   goalId: string;

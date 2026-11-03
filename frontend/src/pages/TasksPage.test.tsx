@@ -153,6 +153,7 @@ function makeStore(
     createGoal: () => ok(),
     updateGoal: () => ok(),
     setTaskStatus: () => ok(),
+    updateTask: () => ok(),
     addLog: () => ok(),
     correctLog: () => ok(),
     getStats: async () => ({
@@ -246,5 +247,49 @@ describe('TasksPage 到期提醒', () => {
     fireEvent.click((await screen.findAllByTitle('进行中'))[0]);
 
     await waitFor(() => expect(setTaskStatus).toHaveBeenCalledWith('t1', 'IN_PROGRESS'));
+  });
+
+  it('从编辑入口提交字段级更新，只提交发生变化的字段', async () => {
+    const updateTask = vi.fn(async () => ({ ok: true, message: '已保存任务字段。' }));
+    renderPage(
+      makeStore(async () => fullCalendar, { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] }, {
+        updateTask,
+      }),
+    );
+
+    await screen.findAllByText('逾期任务');
+    fireEvent.click(screen.getAllByRole('button', { name: /编\s*辑/ })[0]);
+
+    const due = (await waitFor(() => {
+      const input = document.querySelector<HTMLInputElement>('.ant-modal .ant-picker input');
+      if (!input) throw new Error('编辑弹窗尚未渲染期限输入框');
+      return input;
+    })) as HTMLInputElement;
+    fireEvent.change(due, { target: { value: '2026-11-20' } });
+    fireEvent.keyDown(due, { key: 'Enter', code: 'Enter' });
+
+    const priority = document.querySelector<HTMLElement>('.ant-modal .ant-select-content');
+    fireEvent.mouseDown(priority as HTMLElement);
+    fireEvent.click((await screen.findAllByTitle('高'))[0]);
+    fireEvent.change(document.querySelector<HTMLInputElement>('.ant-modal .ant-input-number input') as HTMLInputElement, {
+      target: { value: '90' },
+    });
+    fireEvent.change(document.querySelector<HTMLTextAreaElement>('.ant-modal textarea') as HTMLTextAreaElement, {
+      target: { value: '能独立运行' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+
+    await waitFor(() =>
+      expect(updateTask).toHaveBeenCalledWith(
+        't1',
+        expect.objectContaining({
+          dueDate: '2026-11-20',
+          priority: '高',
+          plannedMinutes: 90,
+          completionCriteria: '能独立运行',
+        }),
+      ),
+    );
   });
 });

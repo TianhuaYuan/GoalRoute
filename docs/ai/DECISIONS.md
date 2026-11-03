@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-36 任务字段编辑（R3，用户代决）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 批次指令第 1 项：扩展 `PATCH /tasks/{taskId}`，支持 `dueDate`、`priority`、`plannedMinutes`、`completionCriteria`） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 在既有状态写入路径上扩展字段级部分更新；`status` 改为可选；沿用 `sourceVersion` 乐观锁、同事务 `goals.revision+1`、`goal_audits`、既有错误码；前端任务页增加编辑弹窗（antd 6 原生组件）。 |
+| 依据 | `docs/design/04-task-and-execution-log-writes.md` 新增 §8（字段、可空性、约束、审计快照）；`DEC-01` 状态矩阵不变；`D-2026-11-03-13` 路径与响应形状不变。 |
+| 明确不做 | 不新增写路径、不新增错误码、不改状态转换矩阵；不支持编辑 `title`/`stageId`/`goalId`；不删除任务；不解除生产/共享 BLOCK。 |
+| 证据 | `backend/app/api/routes/tasks.py`、`backend/app/schemas/tasks.py`、`backend/tests/api/test_tasks_execution.py`（字段持久化 + 审计 + 409/422 负例） |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若后续裁定任务字段集合或错误码变化，以新决策覆盖本条目并在台账登记 |
+
 ### D-2026-11-04-35 文档数字回填与接口计数更正
 
 | 字段 | 内容 |

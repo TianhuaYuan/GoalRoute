@@ -96,6 +96,7 @@ function makeStore(
     createGoal: () => ok(),
     updateGoal: () => ok(),
     setTaskStatus: () => ok(),
+    updateTask: () => ok(),
     addLog: () => ok(),
     correctLog: () => ok(),
     getStats: async () => stats,

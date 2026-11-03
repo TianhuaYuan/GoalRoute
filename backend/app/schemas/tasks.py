@@ -1,13 +1,14 @@
 """Request and response shapes for /api/v1/tasks (camelCase JSON).
 
-Scope is D-2026-11-03-13 (status writes and execution logs) plus U-10
-(D-2026-11-04-10): a narrow correction of `actualMinutes` and `content`
-within a configurable window. Appends stay append-only; correction is audited.
+Scope is D-2026-11-03-13 (status writes and execution logs), extended by
+D-2026-11-04-36 (field-level task edits), plus U-10 (D-2026-11-04-10): a
+narrow correction of `actualMinutes` and `content` within a configurable
+window. Appends stay append-only; correction and task edits are audited.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -15,10 +16,21 @@ from app.schemas.goals import TaskOut
 
 
 class TaskStatusUpdateRequest(BaseModel):
+    """Partial update: status transition and/or field-level edits.
+
+    Every call must carry `sourceVersion`; at least one mutable field must be
+    present. `dueDate` accepts an explicit `null` to clear the date, while
+    `priority`, `plannedMinutes` and `completionCriteria` are non-null.
+    """
+
     model_config = ConfigDict(extra="forbid")
 
-    status: str
     sourceVersion: str
+    status: str | None = None
+    dueDate: date | None = None
+    priority: str | None = Field(default=None, min_length=1, max_length=32)
+    plannedMinutes: int | None = Field(default=None, ge=0)
+    completionCriteria: str | None = Field(default=None, min_length=1, max_length=2000)
 
 
 class TaskStatusUpdateResponse(BaseModel):

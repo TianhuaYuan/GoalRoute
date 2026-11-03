@@ -1,10 +1,11 @@
-"""Task status and execution-log writes (D-2026-11-03-13, DEC-01 … DEC-07).
+"""Task status / field edits and execution-log writes.
 
+D-2026-11-03-13 (DEC-01 … DEC-07) and D-2026-11-04-36 (field-level task edits).
 Local development only. Every read and write is scoped to the session user via
-`goals.user_id`; the client never supplies `userId`. Task status changes,
-execution-log appends and U-10 corrections bump `goals.revision` in the same
-transaction and write a `goal_audits` row. Appends are append-only; correction
-is limited to the log owner, a configurable window and two fields.
+`goals.user_id`; the client never supplies `userId`. Task updates, execution-log
+appends and U-10 corrections bump `goals.revision` in the same transaction and
+write a `goal_audits` row. Appends are append-only; correction is limited to the
+log owner, a configurable window and two fields.
 """
 
 from __future__ import annotations
@@ -190,6 +191,17 @@ def _replay(log: ExecutionLog, task: Task, goal: Goal) -> JSONResponse:
     )
 
 
+def _task_snapshot(task: Task) -> dict[str, object]:
+    return {
+        "status": task.status,
+        "completedAt": _iso(task.completed_at),
+        "dueDate": task.due_date.isoformat() if task.due_date is not None else None,
+        "priority": task.priority,
+        "plannedMinutes": task.planned_minutes,
+        "completionCriteria": task.completion_criteria,
+    }
+
+
 @router.patch("/{taskId}", response_model=TaskStatusUpdateResponse)
 def update_task_status(
     taskId: str,
@@ -197,7 +209,20 @@ def update_task_status(
     request: Request,
     user: User = Depends(require_user_with_csrf),
 ):
-    if payload.status not in ALLOWED_TRANSITIONS:
+    """Partial task update: status transition and/or field-level edits.
+
+    `sourceVersion` is always required. At least one mutable field must be
+    present; explicit `null` clears `dueDate`, while `status`, `priority`,
+    `plannedMinutes` and `completionCriteria` cannot be cleared.
+    """
+
+    changes = payload.model_dump(exclude_unset=True, exclude={"sourceVersion"})
+    if not changes:
+        raise _violation("sourceVersion", "NO_CHANGE", "No task field was provided.")
+    for field in ("status", "priority", "plannedMinutes", "completionCriteria"):
+        if field in changes and changes[field] is None:
+            raise _violation(field, "INVALID_VALUE", f"{field} cannot be cleared.")
+    if "status" in changes and changes["status"] not in ALLOWED_TRANSITIONS:
         raise _violation("status", "INVALID_STATUS", "status is not one of the four task states.")
 
     with session_scope(request.app.state.session_factory) as session:
@@ -214,24 +239,55 @@ def update_task_status(
             )
 
         old_status = task.status
-        if payload.status == old_status:
-            raise _violation(
-                "status", "ILLEGAL_STATUS_TRANSITION", "The task is already in that status."
-            )
-        if payload.status not in ALLOWED_TRANSITIONS[old_status]:
-            raise _violation(
-                "status",
-                "ILLEGAL_STATUS_TRANSITION",
-                f"{old_status} -> {payload.status} is not an approved transition.",
-            )
+        new_status = payload.status
+        status_changed = new_status is not None
 
+        if status_changed:
+            if new_status == old_status:
+                raise _violation(
+                    "status", "ILLEGAL_STATUS_TRANSITION", "The task is already in that status."
+                )
+            if new_status not in ALLOWED_TRANSITIONS[old_status]:
+                raise _violation(
+                    "status",
+                    "ILLEGAL_STATUS_TRANSITION",
+                    f"{old_status} -> {new_status} is not an approved transition.",
+                )
+        else:
+            provided = [
+                field
+                for field in ("dueDate", "priority", "plannedMinutes", "completionCriteria")
+                if field in changes
+            ]
+            if not provided:
+                raise _violation("sourceVersion", "NO_CHANGE", "No task field was provided.")
+            current = {
+                "dueDate": task.due_date,
+                "priority": task.priority,
+                "plannedMinutes": task.planned_minutes,
+                "completionCriteria": task.completion_criteria,
+            }
+            if all(current[field] == changes[field] for field in provided):
+                raise _violation(
+                    "sourceVersion", "NO_CHANGE", "The provided fields are unchanged."
+                )
+
+        before = _task_snapshot(task)
         now = datetime.now(UTC)
-        before = {"status": old_status, "completedAt": _iso(task.completed_at)}
-        task.status = payload.status
-        if payload.status == "COMPLETED":
-            task.completed_at = now
-        elif old_status == "COMPLETED":
-            task.completed_at = None
+        if status_changed:
+            task.status = cast(str, new_status)
+            if new_status == "COMPLETED":
+                task.completed_at = now
+            elif old_status == "COMPLETED":
+                task.completed_at = None
+        if "dueDate" in changes:
+            task.due_date = payload.dueDate
+        if "priority" in changes:
+            task.priority = cast(str, payload.priority)
+        if "plannedMinutes" in changes:
+            task.planned_minutes = cast(int, payload.plannedMinutes)
+        if "completionCriteria" in changes:
+            task.completion_criteria = cast(str, payload.completionCriteria)
 
         revision_before = goal.revision
         goal.revision = revision_before + 1
@@ -241,9 +297,11 @@ def update_task_status(
                 goal_id=goal.id,
                 entity_type="TASK",
                 entity_public_id=task.public_id,
-                operation="REOPEN" if old_status == "COMPLETED" else "UPDATE",
+                operation="REOPEN"
+                if status_changed and old_status == "COMPLETED"
+                else "UPDATE",
                 before_snapshot=before,
-                after_snapshot={"status": task.status, "completedAt": _iso(task.completed_at)},
+                after_snapshot=_task_snapshot(task),
                 source_version_before=revision_before,
                 source_version_after=goal.revision,
                 actor="USER",

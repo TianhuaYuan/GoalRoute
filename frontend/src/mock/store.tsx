@@ -185,6 +185,36 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         });
         return { ok: true, message: '已更新演示事实中的任务状态。进度摘要会读取同一份数据。' };
       },
+      updateTask: async (taskId, input) => {
+        const current = stateRef.current;
+        const task = current.tasks.find((item) => item.taskId === taskId);
+        if (!task) return { ok: false, message: '找不到要编辑的演示任务。' };
+        const next = {
+          dueDate: input.dueDate !== undefined ? input.dueDate : task.dueDate,
+          priority: input.priority ?? task.priority,
+          plannedMinutes: input.plannedMinutes ?? task.plannedMinutes,
+          completionCriteria: input.completionCriteria ?? task.completionCriteria,
+        };
+        if (
+          next.dueDate === task.dueDate &&
+          next.priority === task.priority &&
+          next.plannedMinutes === task.plannedMinutes &&
+          next.completionCriteria === task.completionCriteria
+        ) {
+          return { ok: true, message: '没有需要保存的变化。' };
+        }
+        const goal = current.goals.find((item) => item.goalId === task.goalId);
+        const parsed = Number.parseInt((goal?.sourceVersion ?? 'sv-0').replace(/^sv-/, ''), 10);
+        const nextVersion = `sv-${Number.isFinite(parsed) ? parsed + 1 : 1}`;
+        commit({
+          ...current,
+          tasks: current.tasks.map((item) => (item.taskId === taskId ? { ...item, ...next } : item)),
+          goals: current.goals.map((item) =>
+            item.goalId === task.goalId ? { ...item, sourceVersion: nextVersion } : item,
+          ),
+        });
+        return { ok: true, message: `已保存演示任务字段（${nextVersion}）。` };
+      },
       addLog: async (log) => {
         const current = stateRef.current;
         commit({ ...current, logs: [log, ...current.logs] });
