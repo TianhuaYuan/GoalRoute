@@ -1,0 +1,98 @@
+# 交付清单与演示脚本
+
+> 用途：把「本机可复现的开发成果」按一份清单交付，评审方照着跑即可得到相同结果。
+> 日期：2026-11-04（Asia/Shanghai）。口径：只列已经发生的事实；未做与 BLOCK 项单列，不充当完成项。
+> 相关：`docs/PROJECT_STATUS.md`、`docs/ai/TASK_LEDGER.md`、`docs/ai/DECISIONS.md`、`docs/demo/end-to-end-demo.md`。
+
+## 1. 交付物
+
+| 类别 | 内容 | 位置 |
+| --- | --- | --- |
+| 代码 | FastAPI 后端（认证、目标、生成、提案、确认、任务、执行记录、统计、日历、诊断） | `backend/app/` |
+| 代码 | React 前端（mock / api 双数据源，共用页面组件） | `frontend/src/` |
+| 迁移 | Alembic `0001`～`0004`，`head` 11 张表（含 `alembic_version`） | `backend/alembic/versions/` |
+| 编排 | Docker Compose：`db` / `backend` / `frontend`(profile) / `frontend-dev`(profile) | `docker-compose.yml` |
+| 配置 | 环境变量样例；密钥只在 `.env`（已 gitignore） | `.env.example`、`docs/dev/docker.md` |
+| 测试 | 后端 77 条（容器内，真实 PostgreSQL）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| CI | GitHub Actions：仅测试与构建，不部署、不接付费服务 | `.github/workflows/ci.yml` |
+| 演示 | 端到端可复跑脚本（含 U-10 更正与可观测性自检） | `docs/demo/end-to-end-demo.md` |
+| 证据 | 单元/接口/真实 HTTP/自动化 UI 走查/覆盖率/迁移可逆 | `docs/testing/` |
+| 论文素材 | 架构、数据模型、生成引擎、评测、测试证据索引 | `docs/thesis/` |
+| 决策 | 代决记录（含 U-08 阈值、U-10 纠错、可观测性、CI） | `docs/ai/DECISIONS.md` |
+
+## 2. 一键复现（评审方按顺序执行）
+
+```powershell
+Copy-Item .env.example .env            # 把 POSTGRES_PASSWORD 改成自己的本地口令
+docker compose up -d db backend
+docker compose exec -T backend alembic upgrade head
+docker compose exec -T backend alembic current          # 0004_execution_log_idempotency (head)
+docker compose exec -T backend python -m pytest -q      # 77 passed
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready    # {"status":"ok"}
+
+docker compose --profile frontend run --rm frontend npm ci
+docker compose --profile frontend run --rm frontend npm run build
+```
+
+端到端链路（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 更正 → 统计/日历 → 可观测性）：`docs/demo/end-to-end-demo.md`。
+前端真实接口联调：
+
+```powershell
+$env:VITE_DATA_SOURCE = "api"
+docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:5173
+```
+
+## 3. 验收矩阵
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 账号隔离（本人数据、跨账号 404） | 已实现 | `backend/tests/api/test_auth_goals.py`、`test_tasks_execution.py` |
+| 生成 → 待审方案 → 编辑/拒绝 → 确认应用 | 已实现 | `test_planning_proposals.py`（12）、`test_confirm.py`（10） |
+| 确认幂等、并发互斥、崩溃恢复收敛 | 已实现 | `test_confirm.py`（含锁终止用例） |
+| 任务状态受控转换、版本冲突 | 已实现 | `test_tasks_execution.py` |
+| 执行记录追加 + 24h 限窗更正 + 审计 | 已实现 | `test_tasks_execution.py`（U-10） |
+| 统计（U-12）与日历投影（U-08 阈值 3 天，可配） | 已实现 | 同上；日历 `dueSoonDays`/`isDueSoon` |
+| 前端 api 模式写入闭环 | 已实现 | PR #55；自动化 UI 走查 PASS（`D-2026-11-04-12`） |
+| 可观测性（JSON 日志 / `X-Request-ID` / 本地错误收件箱 / 安全头） | 已实现 | `test_observability.py`（8）；PR #57 |
+| 迁移可逆 | 已验证 | `docs/testing/migration-reversibility.md` |
+| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2088 stmts / 200 miss / 90%） |
+| CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s） |
+| **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
+| 看板页 | 未实现 | 不在 11-13 范围（`D-2026-11-03-09`） |
+| 真实模型 provider | 未验证质量 | 无 `MODEL_API_KEY`；走 mock/确定性回退 |
+| **生产 / 共享环境** | **BLOCK** | 缺主机、域名/TLS、密钥管理方式与授权 |
+
+## 4. 演示脚本（约 8 分钟）
+
+| 顺序 | 动作 | 说什么 |
+| --- | --- | --- |
+| 1 | 打开 `/goals`（mock 或 api） | 「同一套页面，两个数据源；mock 只演示界面，api 才是真接口」 |
+| 2 | 新建目标 → 方案预览 | 「模型只产出待审方案，不直接改库」 |
+| 3 | 编辑或拒绝方案 | 「终态守卫：拒绝/应用后不可再改，避免事后篡改」 |
+| 4 | 确认应用（带 `Idempotency-Key`） | 「重放返回原结果 `replayed=true`，不会二次写入」 |
+| 5 | 任务列表改状态 | 「只做受控状态转换；必须带当前 `sourceVersion`」 |
+| 6 | 执行页记一笔 → 24 小时内更正 | 「限窗限字段，写审计；越界 422」 |
+| 7 | 目标详情统计 + 日历 | 「统计口径 U-12；日历 `Asia/Shanghai` 与即将到期阈值 3 天」 |
+| 8 | `X-Request-ID` → 日志定位 | 「一次请求一条 JSON 日志；未接第三方上报服务」 |
+
+演示前检查：`docker compose ps` 三服务健康、`alembic current` 为 `0004`、后端已 `restart`（避免旧进程无新路由）。
+
+## 5. 交付前检查清单
+
+- [x] 容器内 `pytest -q` 全绿（77 passed）
+- [x] `alembic current` = `0004_execution_log_idempotency (head)`
+- [x] 前端 `npm ci` + `npm run build` 通过（CI job `frontend` pass）
+- [x] CI 两次 PR 运行均为 `success`
+- [x] 证据包含命令与真实输出，失败/未做项单独标注
+- [x] 密钥只在 `.env`，仓库未含明文口令
+- [x] 未强推、未改写历史、未删除数据
+- [x] 台账与状态页已按合入事实回填
+- [ ] 人工浏览器 UI 点检（由用户执行，完成后在证据 §6 追加「已人工复核 + 日期」）
+- [ ] 生产/共享环境授权与目标环境信息（用户另行提供后才解除 BLOCK）
+
+## 6. 不承诺项
+
+1. 不承诺真实模型生成质量：无 key，provider 只是可插拔与回退已实现。
+2. 不承诺生产可用性：无部署目标、TLS、密钥托管与容量评估，生产/共享保持 BLOCK。
+3. 不把本地诊断缓冲当监控：进程重启即清空，不落库、不外发。
+4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。

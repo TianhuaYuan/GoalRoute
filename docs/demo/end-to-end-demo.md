@@ -1,8 +1,8 @@
 # 端到端演示（本机真实后端）
 
-> 目的：外人按本文件可从零复现「注册 → 建目标 → 生成方案 → 确认应用 → 改任务状态 → 记录执行 → 统计与日历」。
+> 目的：外人按本文件可从零复现「注册 → 建目标 → 生成方案 → 确认应用 → 改任务状态 → 记录执行 → 24 小时内更正 → 统计与日历 → 可观测性」。
 > 环境：Windows PowerShell + Docker Compose（`db` / `backend`），真实 PostgreSQL 16。
-> 最近实跑：2026-11-04（Asia/Shanghai）。
+> 最近实跑：2026-11-04（Asia/Shanghai）；本轮新增段落（§3 方案发现、§5.1 更正、§7 可观测性）与容器内 `77 passed` 同批验证。
 
 ## 0. 启动
 
@@ -65,6 +65,13 @@ $proposal = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/proposals/$($attempt
 
 待审方案不会改变目标结构：此时再读 `GET /goals/{goalId}`，`stages`/`tasks` 仍为空。
 
+前端不再缓存 `proposalId`，而是按契约发现方案（新→旧）：
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:8000/api/v1/goals/$($goal.goalId)/proposals?status=PENDING_REVIEW&limit=5" -WebSession $s
+# 期望：数组，第一项即刚生成的 proposalId
+```
+
 ## 4. 确认应用（必须带 `Idempotency-Key`）
 
 ```powershell
@@ -106,7 +113,7 @@ $p2 = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/tasks/$($task.taskId)" -Me
   -Headers $headers -WebSession $s
 # 期望：task.status = COMPLETED，sourceVersion = sv-4
 
-# 执行记录请求体不接受 sourceVersion（多余字段会被 400 拒绝）
+# 执行记录请求体不接受 sourceVersion（多余字段会被 422 拒绝）
 $log = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/tasks/$($task.taskId)/execution-logs" `
   -Method Post -ContentType "application/json" `
   -Body (@{ actualMinutes=90; content="完成第 1 阶段练习" } | ConvertTo-Json) `
@@ -117,12 +124,32 @@ $log = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/tasks/$($task.taskId)/exe
 
 任务状态每次成功变更都会让目标 `sourceVersion` 前进一档；PATCH 必须带当前值，否则 `409 SOURCE_VERSION_CONFLICT`。
 
+### 5.1 更正执行记录（U-10，仅本人 / 24 小时内 / 只改两个字段）
+
+```powershell
+$fix = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/tasks/$($task.taskId)/execution-logs/$($log.log.logId)" `
+  -Method Patch -ContentType "application/json" `
+  -Body (@{ actualMinutes=60; content="改为：完成练习并整理笔记" } | ConvertTo-Json) `
+  -Headers $headers -WebSession $s
+# 期望：200，log.actualMinutes = 60，sourceVersion = sv-6；goal_audits 新增一条 entity_type=EXECUTION_LOG / operation=UPDATE
+```
+
+边界（都按真实响应验证过，见 `tests/api/test_tasks_execution.py`）：
+
+| 情形 | 响应 |
+| --- | --- |
+| 创建超过 24 小时（`EXECUTION_LOG_EDIT_WINDOW_HOURS` 可配） | `422 INVALID_REQUEST`，`details.violations[0].code = EDIT_WINDOW_EXPIRED` |
+| 字段值与当前相同 | `422 INVALID_REQUEST`，`NO_CHANGE` |
+| 请求体带 `status`/`sourceVersion` 等多余字段 | `422 INVALID_REQUEST`（`extra="forbid"`） |
+| 非本人记录 | `404 RESOURCE_NOT_FOUND`（不泄露存在性） |
+
 ## 6. 统计与日历投影
 
 ```powershell
 $stats = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/goals/$($goal.goalId)/stats" -WebSession $s
 $stats | Select-Object completionRate, plannedMinutes, actualMinutes, plannedActualDifference, overdueTasks
 # 期望：0.3333… / 600 / 90 / -110 / 0
+# 若执行了 §5.1 的更正，则 actualMinutes=60、difference=-140、sourceVersion=sv-6
 
 $cal = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/goals/$($goal.goalId)/calendar" -WebSession $s
 $cal | Select-Object timezone, timezoneSource, today, unscheduledTaskCount
@@ -149,7 +176,32 @@ week 2026-12-28..2027-01-03 planned=200 cap=600 load=0.3
 
 非法时区返回 `422 INVALID_REQUEST`，`details.violations[0].code = INVALID_TIMEZONE`。
 
-## 7. 前端（可选）
+## 7. 可观测性自检（`D-2026-11-04-13`）
+
+```powershell
+$h = Invoke-WebRequest http://127.0.0.1:8000/api/v1/health
+$h.Headers["X-Request-ID"]                       # 每次请求不同
+$h.Headers["X-Content-Type-Options"]             # nosniff
+$h.Headers["Cache-Control"]                      # no-store
+
+try { Invoke-WebRequest http://127.0.0.1:8000/api/v1/nope } catch {
+  $_.ErrorDetails.Message                        # {"error":{"code":"RESOURCE_NOT_FOUND",...,"requestId":"..."}}
+}                                                # requestId 必须等于同一响应的 X-Request-ID
+
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/diagnostics/errors
+# 期望：{"capacity":50,"count":0,"items":[]}（只记录 5xx；进程重启清空；APP_ENV!=local 时该路径 404）
+```
+
+按 `requestId` 在日志里定位同一次请求：
+
+```powershell
+docker compose logs backend | Select-String "<上一步的 requestId>"
+# 期望：单行 JSON，含 event=http_request、method、path（路由模板或 <unmatched>）、statusCode、durationMs
+```
+
+日志不写查询串、请求体、Cookie、口令与模型 key；异常文案里的 DSN 与 `password=`/`api_key=`/`token=` 片段会先被替换为 `<redacted>`。
+
+## 8. 前端（可选）
 
 ```powershell
 $env:VITE_DATA_SOURCE = "api"
@@ -159,6 +211,6 @@ docker compose --profile frontend-dev up -d frontend-dev
 
 Mock 模式（默认）不写后端，只用于界面演示。
 
-## 8. 清理
+## 9. 清理
 
 演示创建的数据留在本机开发库，不自动删除（不删数据约定）。需要重置时由用户显式执行 `docker compose down -v`（会清空全部本机开发数据）。

@@ -64,7 +64,8 @@ docker compose exec -T backend python -m pytest -q
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
 ```
 
-- 完整可照着跑的端到端演示（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 统计/日历）：[`docs/demo/end-to-end-demo.md`](docs/demo/end-to-end-demo.md)
+- 完整可照着跑的端到端演示（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 更正 → 统计/日历 → 可观测性）：[`docs/demo/end-to-end-demo.md`](docs/demo/end-to-end-demo.md)
+- 交付清单与演示脚本（交付物、一键复现、验收矩阵、8 分钟流程、不承诺项）：[`docs/demo/delivery-checklist.md`](docs/demo/delivery-checklist.md)
 - 测试证据索引：[`docs/thesis/05-test-evidence-index.md`](docs/thesis/05-test-evidence-index.md)
 - 覆盖率基线：[`docs/testing/coverage-baseline.md`](docs/testing/coverage-baseline.md)
 - 迁移可逆复查：[`docs/testing/migration-reversibility.md`](docs/testing/migration-reversibility.md)
