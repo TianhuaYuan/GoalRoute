@@ -1,0 +1,1 @@
+"""GoalRoute FastAPI application package."""

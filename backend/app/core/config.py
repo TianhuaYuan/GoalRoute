@@ -1,0 +1,47 @@
+"""Environment settings.
+
+Model provider, base URL, and model name stay configurable (ADR-0001 D3)
+and are unused in this shell. Nothing here selects a vendor.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Self
+
+from pydantic import BaseModel, Field, field_validator
+
+_ENV_FIELDS = {
+    "APP_ENV": "app_env",
+    "DATABASE_URL": "database_url",
+    "DB_CONNECT_TIMEOUT_SECONDS": "db_connect_timeout_seconds",
+    "CORS_ORIGINS": "cors_origins",
+    "MODEL_PROVIDER": "model_provider",
+    "MODEL_BASE_URL": "model_base_url",
+    "MODEL_NAME": "model_name",
+}
+
+
+class Settings(BaseModel):
+    app_env: str = "local"
+    database_url: str = "mysql+pymysql://goalroute:goalroute@127.0.0.1:3306/goalroute"
+    db_connect_timeout_seconds: int = Field(default=3, ge=1, le=5)
+    cors_origins: str = "http://localhost:5173"
+    model_provider: str = ""
+    model_base_url: str = ""
+    model_name: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def database_url_uses_mysql_driver(cls, value: str) -> str:
+        if not value.startswith("mysql+pymysql://"):
+            raise ValueError("DATABASE_URL must use the mysql+pymysql driver")
+        return value
+
+    @classmethod
+    def from_env(cls) -> Self:
+        raw: dict[str, str] = {}
+        for env_name, field_name in _ENV_FIELDS.items():
+            if env_name in os.environ:
+                raw[field_name] = os.environ[env_name]
+        return cls.model_validate(raw)
