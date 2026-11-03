@@ -6,13 +6,13 @@
 
 ## 1. 当前阶段
 
-**文档、ALLOW 骨架与本机开发起步阶段。** 文档重建点仍是 `244026e`。本页写入时 `main` 为 `5bd1bbc`（2026-11-03，PR #31 squash）；11-13 前端 Mock 主流程、只做健康检查的 FastAPI 工程壳、11-13 走查证据包（#30）与 D-01 修复（#29）均已合入。本机开发环境已改为 Docker 容器化（`D-2026-11-03-12`）：`postgres:16` 容器健康、Alembic 已有可运行基线与修订 `0001_baseline`，但该修订不建业务表——业务表结构依赖尚未入库的 `docs/design/02-data-model.md`。
+**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。本页写入时 `main` 为 `148ffc7`（2026-11-03，PR #42 squash）。后端已有业务表：Alembic 修订 `0001_baseline` → `0004_execution_log_idempotency`，`alembic current` 为 `0004 (head)`；本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
 
 | 项 | 事实 |
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| 本页写入点 `main` | `5bd1bbc`（2026-11-03，PR #31 squash）。同日 #11–#17、#19–#20、#22、#24–#26、#18、#21、#23、#29、#30、#31 已在这条历史上；截至撰写时开放 PR 为 Docker 开发环境 #32 |
+| 本页写入点 `main` | `148ffc7`（2026-11-03，PR #42 squash）。截至撰写时无开放 PR；分支 `feat/task-write-api` 已随合并删除 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 
@@ -24,12 +24,13 @@
 | --- | --- |
 | 过程文档；基础工程骨架；前端 Mock | **ALLOW**（Mock 不是正式业务证据；合入仍走程序总负责人代审） |
 | 基础 CRUD、只读工具接口、模型适配层 | **CONDITIONAL** |
-| ORM/Alembic 正式迁移与业务 ORM 写入路径 | **BLOCK** |
-| Proposal 生成与持久化 | **BLOCK** |
-| Confirm Apply 正式写入、幂等与崩溃恢复 | **BLOCK** |
+| ORM/Alembic 正式迁移与业务 ORM 写入路径 | **本机开发 ALLOW**（`D-2026-11-03-10` 开启；已落地 `0001`–`0004` 迁移）；生产与共享仍 **BLOCK** |
+| 任务状态写入、执行记录写入 | **本机开发 ALLOW**（`D-2026-11-03-13`，PR #42）；生产与共享仍 **BLOCK** |
+| Proposal 生成与持久化 | **BLOCK**（本机开发已开启，写入路径已落地） |
+| Confirm Apply 正式写入、幂等与崩溃恢复 | **BLOCK**（非本机）；本机开发已开启 |
 | 完整业务联调 | **BLOCK** |
 
-Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 在本机开发环境书面开启四道闸（`D-2026-11-03-10`），并把数据库目标基线改为 PostgreSQL 16（本机开发）；生产、共享与未知环境仍需用户另行授权。开启不等于 P1 关闭：I-01～I-09 仍无关闭证据（见 [`p1-closure-gaps.md`](decisions/p1-closure-gaps.md) §7）。本机 PostgreSQL 16 已通过 Docker 容器就绪（PR #32），`alembic upgrade head` 在容器内实际执行成功（版本 `0001_baseline`），但该基线不建业务表，真实 Confirm Apply 尚未实现。
+Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 在本机开发环境书面开启四道闸（`D-2026-11-03-10`），并把数据库目标基线改为 PostgreSQL 16（本机开发）；生产、共享与未知环境仍需用户另行授权。开启不等于 P1 关闭：I-01～I-09 仍无关闭证据（见 [`p1-closure-gaps.md`](decisions/p1-closure-gaps.md) §7）。本机 PostgreSQL 16 已通过 Docker 容器就绪（PR #32），Alembic 已在容器内推进到 `0004_execution_log_idempotency (head)`；任务状态与执行记录写入按 `D-2026-11-03-13` 在本机开放（PR #42），非本机仍 BLOCK。
 
 ## 3. 里程碑
 
@@ -37,8 +38,8 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 
 | 日历日 | 交付 | 相对本页 |
 | --- | --- | --- |
-| 2026-11-13 | 软件原型（主流程页面与交互，可用 Mock） | 演示脚本（#18）、测试走查脚本（#21）、前端 Mock 主流程（#23）与走查证据包（#30）已具备。2026-11-03 已按脚本实走：P-01～P-11 覆盖，73 断言 72 通过，确认动作为 Mock、无正式写入请求；事务类用例保持 Pending。**看板不在 11-13 范围**（`D-2026-11-03-09`）；节点最终验收仍待用户确认 |
-| 2026-12-18 | 一期产品（账号隔离、持久化、建议→确认→写入闭环） | 本机开发四闸已开启、PostgreSQL 16 容器就绪且 Alembic 链路可用（#32），但设计 P1 仍未关闭、业务表结构待 `02-data-model.md` 入库，正式写入尚未落地 |
+| 2026-11-13 | 软件原型（主流程页面与交互，可用 Mock） | **Mock 可直接上台**：2026-11-03 单次会话复跑 P-01～P-11 全 PASS，新增 11 张截图（`docs/testing/evidence/2026-11-13-rehearsal-2026-11-03/mock/`）；执行页「记录时间」已放宽。API 演示仅本机真实接口（写入链路 `200/201/409/400/422` 已实证），但**浏览器内写入走查 `Not Verified`**（会话注入被策略拒绝）。节点最终验收仍待用户确认；看板不在范围（`D-2026-11-03-09`） |
+| 2026-12-18 | 一期产品（账号隔离、持久化、建议→确认→写入闭环） | 本机开发四闸已开启；PostgreSQL 16 容器就绪，Alembic 到 `0004`，业务表（goals/stages/tasks/proposals/execution_logs/audits）已落地，任务状态与执行记录写入在本机可用（#42）。P1 仍未关闭，账号隔离/路由/Agent 运行时的完整证据待补 |
 | 2027-01-17 | 完整系统（多视图、提醒、统计、历史、部署与测试） | 范围不因阶段排序缩减 |
 | 2027-02-26 | 论文完整初稿 | 材料随设计与测试文档积累 |
 
@@ -59,9 +60,11 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 
 | 风险 | 现状 |
 | --- | --- |
-| 本机 Git worktree 引用失效 | 已发生并已处理。README「仓库状态」写明：原本机 Git worktree 引用失效后，已在主目录重建干净 `main`。重建点是 `244026e`。后续以 GitHub 上的 `main` 为准（本页写入点 `be51194`），不再依赖失效的本地 worktree |
+| 本机 Git worktree 引用失效 | 已发生并已处理。README「仓库状态」写明：原本机 Git worktree 引用失效后，已在主目录重建干净 `main`。重建点是 `244026e`。后续以 GitHub 上的 `main` 为准（本页写入点 `148ffc7`），不再依赖失效的本地 worktree |
 | Confirm Apply / 正式迁移提前实现 | 非本机环境仍为 BLOCK；本机开发环境已由用户 2026-11-03 开启，但 P1（I-01～I-09）仍无关闭证据，U-04/U-06 验证仍 `PENDING_VALIDATION`，见 [`docs/decisions/p1-closure-gaps.md`](decisions/p1-closure-gaps.md) §7 |
-| 数据库环境未就绪 | 已解除：Docker Desktop 4.80.0 / Engine 29.6.1 可用，`postgres:16` 容器 `goalroute-db` healthcheck `healthy`，数据在命名卷；容器内 `alembic upgrade head`、`pytest`、前端 `npm ci` + `npm run build` 均已实际跑通（PR #32）。本机开发统一走容器（`D-2026-11-03-12`） |
+| 数据库环境未就绪 | 已解除：Docker Desktop 4.80.0 / Engine 29.6.1 可用，`postgres:16` 容器 `goalroute-db` healthcheck `healthy`，数据在命名卷；容器内 `alembic upgrade head`（至 `0004`）、`pytest`、前端 `npm ci` + `npm run build` 均已实际跑通（PR #32/#42）。本机开发统一走容器（`D-2026-11-03-12`） |
+| 任务写入误开到非本机环境 | 写入接口只在本机开发按 `D-2026-11-03-13` 开放；生产与共享仍 BLOCK。若需外推，必须先由用户书面授权并补 P1 证据 |
+| api 模式浏览器写入未验证 | `Not Verified`：会话 cookie 注入浏览器上下文被租户策略拒绝，未绕过。11-13 当天若演示 api 写入，需人工登录后现场操作，或改用 Mock 为主 |
 | 凭据泄露 | 口令仅写入本机 `.env`（`.gitignore` 已覆盖）；已检索 `main` 历史与工作树，未发现明文口令；若后续发现需立即报告并建议轮换，不改写历史 |
 | 多 Agent 并行覆盖 | 用 [`docs/ai/AGENT_ROLES.md`](ai/AGENT_ROLES.md) 的文件所有权约束。同一文件不并行编辑 |
 | 里程碑密集、论文材料滞后 | 项目简述 §7 已列此风险。每个节点保留可演示成果和对应文档 |
@@ -69,7 +72,7 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 
 ## 6. 下一步
 
-同日已经合入的测试说明、前端 Mock 与健康检查壳，不在这里再派一遍，也不算功能完成。接手的程序总负责人按 [`docs/handoffs/2026-11-03-program-owner-transfer.md`](handoffs/2026-11-03-program-owner-transfer.md) 用角色标题重新分派。11-13 侧的走查与证据包已完成（#30），只剩用户确认节点验收；看板不在该节点范围。本机开发环境已容器化落地（#32，见 [`docs/dev/docker.md`](dev/docker.md)）：起库、迁移、测试、前端构建都在容器内执行，宿主机不再安装运行时。下一条主线是把 `docs/design/02-data-model.md` 与 `03-agent-runtime.md` 正文入库，按冻结契约写首个业务迁移，再实现 Proposal 持久化与 Confirm Apply。设计与实现证据仍按 `p1-closure-gaps.md` 逐项补齐，P1 不得先标关闭。
+同日已经合入的测试说明、前端 Mock 与健康检查壳，不在这里再派一遍，也不算功能完成。接手的程序总负责人按 [`docs/handoffs/2026-11-03-program-owner-transfer.md`](handoffs/2026-11-03-program-owner-transfer.md) 用角色标题重新分派。11-13 侧 Mock 走查与证据包已完成（#30/#42），只剩用户确认节点验收；看板不在该节点范围。本机开发环境已容器化（#32），业务表与写入路径已落地到任务/执行记录（#42）。下一批仍有证据缺口：账号隔离与 P1（I-01～I-09）、Agent 运行时、11-13 当天的 api 模式人工演示；P1 不得先标关闭。
 
 ## 7. 2026-11-03 交接注记
 
@@ -83,3 +86,6 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 - 程序总负责人交接文件：[`docs/handoffs/2026-11-03-program-owner-transfer.md`](handoffs/2026-11-03-program-owner-transfer.md)。
 - 2026-11-03 追加：11-13 原型走查已执行并留证据（PR #30，`docs/testing/evidence/2026-11-13/`）；D-01 时间显示修复另开 PR #29。新增决策 `D-2026-11-03-09`～`-11`（看板不在 11-13、本机开发四闸开启且数据库改 PostgreSQL 16、U-04/U-06/U-12/U-13 定稿）。P1 按证据核对仍 `NOT READY`，未提交关闭结论。
 - 2026-11-03 追加（容器化）：用户确定本地开发统一走 Docker，新增 `D-2026-11-03-12`。PR #32 落地 `docker-compose.yml`（`postgres:16` + 后端 + 前端 profile）、后端驱动 MySQL→PostgreSQL、Alembic 环境与基线修订 `0001_baseline`、`docs/dev/docker.md`。容器内实际执行：`alembic upgrade head` → `0001_baseline`；`pytest` `6 passed`；`npm ci` 与 `npm run build` 通过；`/health` 与 `/api/v1/ready` 均 `{"status":"ok"}`。基线修订不建业务表，业务结构待 `02-data-model.md`。
+- 2026-11-03 追加（任务写入，PR #42，`148ffc7`）：按 `D-2026-11-03-13` 落地 `PATCH /tasks/{id}` 与 `GET/POST /tasks/{id}/execution-logs`，迁移 `0004`。代审合入条件均已满足：只动契约允许范围、无 BLOCK 外推、无强推/改历史、测试真实通过（`pytest -q` → `43 passed`；`alembic current` → `0004 (head)`；真实 HTTP `200/201/200/409/400/422`；Mock 11 张新截图；`tsc -b && vite build` 通过）。自审中发现并随分支修复：执行记录 `GET` 误用 CSRF 依赖（前端只给写请求加头），改为 `require_user` 并补无 CSRF 头的读取断言。
+- 2026-11-03 追加（探针清理）：删前 `SELECT` 列出 3 个 `probe-%` 用户（419/420/421）与目标 374–376，计数 `users/goals/tasks/stages/proposals/attempts/confirmations/logs/audits/sessions = 3/3/9/3/3/3/3/2/18/3`；同事务删除后 `DELETE` 计数逐一对应，`probe_users_left=0`，总量回到 `users=11 / goals=12 / tasks=21 / execution_logs=0`。另建过一次 `probe-ui-*` 临时用户，创建后即删（同样按用户级联）。未动其他数据、未删卷、未重建库。
+- 2026-11-03 追加（未验证项）：api 模式浏览器内写入走查 `Not Verified`。尝试路径为「API 登录取会话/CSRF → 导出 `--state` → 注入浏览器」，在 `agent-browser --state` 一步被租户策略拒绝（禁止物化/复用含会话与 CSRF cookie 的浏览器状态）。未绕过、未以截图冒充；证据包已按 `Not Verified` 标注。
