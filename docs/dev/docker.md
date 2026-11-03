@@ -61,13 +61,21 @@ docker exec goalroute-db psql -U postgres -d goalroute_dev -c "SELECT version_nu
 
 回滚一档：`docker compose run --rm backend alembic downgrade -1`。
 
-当前只有基线修订 `0001_baseline`，不建业务表：业务表结构依赖 `docs/design/02-data-model.md`，该正文尚未进入 `main`（P1 缺口 I-05）。
+当前修订：`0001_baseline`（空基线）→ `0002_business_schema`（`docs/design/02-data-model.md` 的 10 张业务表）。迁移前确认库为空或先备份（仅本机开发库）：
+
+```powershell
+docker exec goalroute-db pg_dump -U postgres -d goalroute_dev > backup.sql
+```
+
+`0002_business_schema` 的升降级已在容器内验证（降级后只剩 `alembic_version`，再 `upgrade head` 回到 `0002_business_schema`）。
 
 ## 5. 测试
 
 ```powershell
 docker compose run --rm backend python -m pytest -q
 ```
+
+`tests/db/test_schema_constraints.py` 使用容器内 `DATABASE_URL` 连真实 PostgreSQL，验证复合外键（同目标/同阶段）、CHECK 与部分唯一索引；无可用数据库时自动 `skip`，不会假装通过。
 
 健康检查（需先 `docker compose up -d backend`）：
 

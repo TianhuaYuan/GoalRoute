@@ -92,9 +92,21 @@ def test_route_modules_follow_the_allow_list() -> None:
     assert route_files == ["__init__.py", "health.py"]
 
 
-def test_metadata_is_empty_and_baseline_revision_is_the_only_one() -> None:
-    # The local development gate opened on 2026-11-03 (D-2026-11-03-10), so a
-    # runnable Alembic environment now exists. It still maps no business tables.
-    assert Base.metadata.tables == {}
+def test_business_schema_is_mapped_with_two_revisions() -> None:
+    # The local development gate opened on 2026-11-03 (D-2026-11-03-10).
+    assert set(Base.metadata.tables) == {
+        "users",
+        "auth_sessions",
+        "goals",
+        "stages",
+        "tasks",
+        "execution_logs",
+        "planning_attempts",
+        "proposals",
+        "confirmation_executions",
+        "goal_audits",
+    }
+    # I-05: attempts and proposals must not reference each other.
+    assert "proposal_id" not in Base.metadata.tables["planning_attempts"].columns
     versions = sorted(path.name for path in (BACKEND_ROOT / "alembic" / "versions").glob("*.py"))
-    assert versions == ["0001_baseline.py"]
+    assert versions == ["0001_baseline.py", "0002_business_schema.py"]

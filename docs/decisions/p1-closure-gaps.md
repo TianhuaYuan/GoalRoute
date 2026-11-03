@@ -87,8 +87,8 @@
 | I-02 | 03 §4 的取消意图先写与成功保存单一条件更新 | 三方竞争实测（RT-02/RT-03） | **未关闭** |
 | I-03 | 03 §5 同事务 `goals.revision` 闸门；漂移无方案行 | 实测（RT-04）；公共错误表示仍需**契约变更申请**（未新造码） | **未关闭** |
 | I-04 | 03 §6.3 advisory lock 终止证明；02 §5.5 恢复查询 | kill/失联/响应丢失实测（CF-04～CF-06） | **未关闭** |
-| I-05 | 02 §3.7/§3.8 删除互指 FK，仅保留 `proposals.attempt_id` | `0002_business_schema` 升降级实测 | **未关闭** |
-| I-06 | 02 §3.5 复合 FK 与 `UNIQUE (goal_id,id)`、`(goal_id,stage_id,id)` | 迁移实测 + 跨目标/跨阶段负例 | **未关闭** |
+| I-05 | 02 §3.7/§3.8 删除互指 FK，仅保留 `proposals.attempt_id`；`0002_business_schema` 在容器内 `upgrade/downgrade/upgrade` 通过 | 无（迁移已实证） | **已具备关闭证据**（待独立审查确认） |
+| I-06 | 02 §3.5 复合 FK 与 `UNIQUE (goal_id,id)`、`(goal_id,stage_id,id)`；`tests/db/test_schema_constraints.py` 在真实 PostgreSQL 上拒绝跨目标阶段、跨阶段父任务、跨目标执行记录 | 无（负例已跑通） | **已具备关闭证据**（待独立审查确认） |
 | I-07 | 02 §3.10 `REOPEN` 审计与 §5.1 写路径清单 | 路由未开放；U-10 纠错未裁定 | **未关闭** |
 | I-08 | 02 §3.9 `saved_error_message` + §5.4 模板与重放规则 | 重放与敏感信息负例实测（CF-07） | **未关闭** |
 | I-09 | 02 §5.3 登记顺序与全部出口；03 §6.3 | 第二键退出与重放实测 | **未关闭** |
