@@ -7,6 +7,7 @@
 ## 1. 当前结论
 
 - 独立详细设计集成审查仍为 **NOT READY**。2026-11-03 逐条核对 I-01～I-09 的**可指认证据**（见 §7）：**0 项具备关闭证据**，9 项均缺设计正文或真实数据库验证，因此**不具备提交 P1 关闭结论的条件**。
+- **最新状态见 §10（2026-11-03 晚间复核）；§7～§9 是历史核对记录，保留原文不改写。**
 - P1 缺口 **I-01～I-09 全部未关闭**；U-04、U-06 的取值/规则已由 `D-2026-11-03-11` 定稿但验证仍 `PENDING_VALIDATION`；U-12 已定稿。
 - 当前 `main` 只有 `docs/design/01-proposal-and-apply-contract.md` 与前端说明，**没有可评审的 `02-data-model.md` / `03-agent-runtime.md` 正文**；表中“证据”尚未进入 `main`，不能把决策日志里的工作区描述当作已交付设计。
 - 本表可直接用于 P1 评审会：逐项确认负责人、证据载体、关闭判据；任何“关闭”由用户 Tianhua 在评审后裁定，本文件不代替裁定。
@@ -108,3 +109,31 @@
 | I-07 | 无新增：本轮未开放显式重开、阶段/任务写路径与执行记录写入 | U-10 纠错范围仍 `PENDING_OWNER_DECISION` | **未关闭** |
 
 **已知设计冲突（不擅自裁改）**：`02-data-model.md` §5.5 要求并发第二键「收敛为 `SUCCEEDED`」，但 §3.9 的部分唯一索引 `(proposal_id) WHERE status='SUCCEEDED'` 不允许同一方案存在两行 `SUCCEEDED`。实现选择收敛为 `BUSINESS_FAILED(409 PROPOSAL_ALREADY_APPLIED)`，已在 `docs/design/api-skeleton.md` §13.3 标注「需裁定」；未改索引、未改契约。
+
+## 10. 2026-11-03 晚间三态复核（依据 `D-2026-11-03-15` 代审授权）
+
+范围：**本机开发环境与设计基线**。状态含义：
+
+- **已关闭**：设计正文 + 实现 + 容器内真实 PostgreSQL 实验三者齐备，证据可指认。
+- **待证据**：有实现或设计，仍缺指定实验/覆盖。
+- **需拍板**：涉及冻结契约语义、数据模型或范围，须用户书面确认。
+
+| ID | 状态 | 关闭依据 / 仍缺什么 |
+| --- | --- | --- |
+| I-01 | **已关闭** | 02 §3.7 owner/epoch/lease + 03 §3 接管；`test_expired_lease_is_taken_over_as_interrupted`、`test_live_lock_reports_interrupted_uncertain`、`test_terminated_lock_holder_releases_lock_and_converges`（PR #47）。残余：进程级 `kill -9` 未单独复现，用终止 DB 后端连接等效验证 |
+| I-02 | **已关闭** | `POST …/planning-attempts/{id}/cancel` → `202`；`test_cancel_converges_running_attempt_to_cancelled`（PR #47），取消后 `CANCELLED`、无 proposal |
+| I-03 | **需拍板（实现有证据）** | 条件 UPDATE 含 `EXISTS goals revision=source_version`，漂移不产方案；同 id 重放/冲突测试通过。缺：来源漂移的**公共错误表示**须先走契约变更申请，未新造码 |
+| I-04 | **已关闭** | advisory lock 终止证明；`test_live_lock_reports_interrupted_uncertain`、`test_expired_lease_without_lock_rolls_back`、`test_terminated_lock_holder_releases_lock_and_converges`、`test_recovery_after_interrupted_process`（PR #47）。残余：进程级强杀与提交响应丢失未单独记录 |
+| I-05 | **已关闭** | 02 §3.7/§3.8 删除互指 FK；scratch 库 `0001 → 0004 → 0001 → 0004` 可逆实验（PR #47），`0001` 仅 `alembic_version`，`head` 11 表 |
+| I-06 | **已关闭** | 02 §3.5 复合 FK + `tests/db/test_schema_constraints.py` 在真实 PostgreSQL 拒绝跨目标阶段、跨阶段父任务、跨目标执行记录 |
+| I-07 | **需拍板** | 显式重开未开放；U-10 纠错范围仍 `PENDING_OWNER_DECISION` |
+| I-08 | **已关闭** | `saved_error_code/message(≤300)/details` 落库；固定安全消息模板；`test_stale_confirm_fails_and_replays_the_saved_error` 与 `details.replayed=true` 断言 |
+| I-09 | **已关闭** | 先登记 `PROCESSING` 再进主事务；`test_concurrent_different_keys_apply_once`、`test_concurrent_same_key_is_idempotent` 验证登记后退出、单次生效与按原键重放 |
+| U-04 | **已证据** | 60 s 不续租；过期无锁 → `FAILED_ROLLED_BACK`；持锁 → `202 INTERRUPTED_UNCERTAIN`；终止持锁连接后收敛（PR #47） |
+| U-06 | **已证据** | 同上；`INTERRUPTED_UNCERTAIN` 保留而非自动回滚 |
+| U-12 | **待证据** | 公式已定稿；列表/详情/日历/统计同源口径测试尚未全覆盖 |
+| U-13 | **待证据** | 12 h 会话参数与会话清理已实现；会话过期与清理边界的独立测试未补 |
+
+**汇总**：I-01/I-02/I-04/I-05/I-06/I-08/I-09 在本机开发/设计基线内已关闭；I-03/I-07 需拍板；U-04/U-06 已有实验证据，U-12/U-13 待证据。**整体 P1 仍不是对外验收结论**：独立集成审查未重新执行，统一门槛 4 未满足，故不写「P1 全部关闭」。
+
+同步签字：`DECISIONS.md` `D-2026-11-03-16`；闸门状态见 [`../ai/GATE_CLOSURE_ROADMAP.md`](../ai/GATE_CLOSURE_ROADMAP.md)。

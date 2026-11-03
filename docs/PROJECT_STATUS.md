@@ -6,13 +6,13 @@
 
 ## 1. 当前阶段
 
-**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `148ffc7`（2026-11-03，PR #42 squash）；本页与台账的补记随 PR #43 合入（`1d775ec`），此后哈希以 `git rev-parse HEAD` 为准。后端已有业务表：Alembic 修订 `0001_baseline` → `0004_execution_log_idempotency`，`alembic current` 为 `0004 (head)`；本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
+**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `4a34324`（2026-11-03，PR #46 squash，可插拔 plan provider）；本页与台账的补记随 PR #47 合入，此后哈希以 `git rev-parse HEAD` 为准。后端已有业务表：Alembic 修订 `0001_baseline` → `0004_execution_log_idempotency`，`alembic current` 为 `0004 (head)`；本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
 
 | 项 | 事实 |
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| `main` 快照 | 代码提交 `148ffc7`（PR #42 squash）；状态页/台账补记 `1d775ec`（PR #43 squash）。截至撰写时无开放 PR；`feat/task-write-api`、`docs/status-after-42` 均已随合并删除 |
+| `main` 快照 | 代码提交 `4a34324`（PR #46 squash，plan provider）；本页/台账/闸门路线图随 PR #47 合入。`feat/planner-provider`、`feat/planning-lifecycle-evidence` 随合并删除 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 
@@ -26,11 +26,11 @@
 | 基础 CRUD、只读工具接口、模型适配层 | **CONDITIONAL** |
 | ORM/Alembic 正式迁移与业务 ORM 写入路径 | **本机开发 ALLOW**（`D-2026-11-03-10` 开启；已落地 `0001`–`0004` 迁移）；生产与共享仍 **BLOCK** |
 | 任务状态写入、执行记录写入 | **本机开发 ALLOW**（`D-2026-11-03-13`，PR #42）；生产与共享仍 **BLOCK** |
-| Proposal 生成与持久化 | **BLOCK**（本机开发已开启，写入路径已落地） |
-| Confirm Apply 正式写入、幂等与崩溃恢复 | **BLOCK**（非本机）；本机开发已开启 |
-| 完整业务联调 | **BLOCK** |
+| Proposal 生成与持久化 | **本机开发已签关闭**（`D-2026-11-03-16`，PR #46/#47）；生产与共享仍 **BLOCK** |
+| Confirm Apply 正式写入、幂等与崩溃恢复 | **本机开发已签关闭**（`D-2026-11-03-16`，PR #47）；非本机仍 **BLOCK** |
+| 完整业务联调 | **BLOCK**（api 浏览器写入 `Not Verified`，闸 4 待证据） |
 
-Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 在本机开发环境书面开启四道闸（`D-2026-11-03-10`），并把数据库目标基线改为 PostgreSQL 16（本机开发）；生产、共享与未知环境仍需用户另行授权。开启不等于 P1 关闭：I-01～I-09 仍无关闭证据（见 [`p1-closure-gaps.md`](decisions/p1-closure-gaps.md) §7）。本机 PostgreSQL 16 已通过 Docker 容器就绪（PR #32），Alembic 已在容器内推进到 `0004_execution_log_idempotency (head)`；任务状态与执行记录写入按 `D-2026-11-03-13` 在本机开放（PR #42），非本机仍 BLOCK。
+Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 在本机开发环境书面开启四道闸（`D-2026-11-03-10`），并把数据库目标基线改为 PostgreSQL 16（本机开发）；生产、共享与未知环境仍需用户另行授权。本机闸 1～3 已按 `D-2026-11-03-16` 签为关闭，闸 4（完整业务联调）仍待证据；P1 单项复核见 [`p1-closure-gaps.md`](decisions/p1-closure-gaps.md) §10，整体 P1 因独立集成审查未重跑仍不对外宣布关闭。本机 PostgreSQL 16 已通过 Docker 容器就绪（PR #32），Alembic 已在容器内推进到 `0004_execution_log_idempotency (head)`；任务状态与执行记录写入按 `D-2026-11-03-13` 在本机开放（PR #42），非本机仍 BLOCK。
 
 ## 3. 里程碑
 

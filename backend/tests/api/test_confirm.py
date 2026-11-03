@@ -612,3 +612,77 @@ def test_concurrent_same_key_is_idempotent(
         assert body["status"] in {"APPLIED", "PROCESSING"}
     assert sum(1 for _code, body in outcomes if body["status"] == "APPLIED") >= 1
     assert _goal_revision(client, goal["goalId"]) == "sv-2"
+
+
+def test_terminated_lock_holder_releases_lock_and_converges(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    """A killed confirmation backend must release the advisory lock.
+
+    Seeds an expired-lease PROCESSING row, holds the confirmation advisory lock
+    on a separate connection, observes INTERRUPTED_UNCERTAIN, then terminates
+    that backend with pg_terminate_backend (real connection loss) and expects
+    the recovery read to converge to FAILED_ROLLED_BACK without applying.
+    """
+
+    client, emails = app_client
+    _register(client, emails)
+    goal, proposal = _goal_and_proposal(client)
+    key = str(uuid.uuid4())
+    factory = client.app.state.session_factory
+
+    with session_scope(factory) as session:
+        proposal_row = session.execute(
+            select(Proposal).where(Proposal.public_id == proposal["proposalId"])
+        ).scalar_one()
+        proposal_id = proposal_row.id
+        session.add(
+            ConfirmationExecution(
+                user_id=proposal_row.user_id,
+                proposal_id=proposal_id,
+                operation="CONFIRM",
+                idempotency_key=key,
+                request_fingerprint="expired",
+                request_body={**_body(proposal), "proposalId": proposal["proposalId"]},
+                status="PROCESSING",
+                lease_owner=str(uuid.uuid4()),
+                lease_expires_at=datetime.now(UTC) - timedelta(minutes=5),
+            )
+        )
+        session.commit()
+
+    lock_key = f"goalroute.confirm:{proposal_id}"
+    engine = create_engine(os.environ["DATABASE_URL"])
+    holder = engine.connect()
+    try:
+        holder.execute(text("SELECT pg_advisory_lock(hashtext(:k))"), {"k": lock_key})
+        backend_pid = holder.execute(text("SELECT pg_backend_pid()")).scalar_one()
+
+        held = client.get(
+            f"/api/v1/proposals/{proposal['proposalId']}/confirmation",
+            headers={**_headers(client), "Idempotency-Key": key},
+        )
+        assert held.status_code == 202, held.text
+        assert held.json()["status"] == "INTERRUPTED_UNCERTAIN"
+
+        killer = engine.connect()
+        try:
+            killer.execute(
+                text("SELECT pg_terminate_backend(:pid)"), {"pid": backend_pid}
+            )
+        finally:
+            killer.close()
+    finally:
+        try:
+            holder.close()
+        except Exception:
+            pass
+
+    converged = client.get(
+        f"/api/v1/proposals/{proposal['proposalId']}/confirmation",
+        headers={**_headers(client), "Idempotency-Key": key},
+    )
+    engine.dispose()
+    assert converged.status_code == 200, converged.text
+    assert converged.json()["status"] == "FAILED_ROLLED_BACK"
+    assert _goal_revision(client, goal["goalId"]) == "sv-1"
