@@ -58,7 +58,7 @@ docker compose --profile frontend run --rm frontend npm run build
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：92 passed（含契约、安全负向与边界用例）
+# 期望：102 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模与并发用例）
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
