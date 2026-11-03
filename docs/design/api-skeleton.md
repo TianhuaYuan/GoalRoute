@@ -1,18 +1,18 @@
 # GoalRoute API / 后端工程骨架（设计稿）
 
-> 状态：**Hua 已裁定 §10 三问（2026-11-03）**；§5.2 实现仍待产品文档确认  
+> 状态：**产品有条件确认 §5.2 路径骨架（2026-11-03）**。本稿修订后，§5.2 可进入 CONDITIONAL **实现准备**讨论；**任何代码 PR 在 Hua/产品另行发令前仍不得注册这些路由**。Hua §10 三问裁定仍然有效。ALLOW `backend/` 壳与本文件分开，不在本稿落地。  
 > 日期：2026-11-03  
 > 角色：GoalRoute 后端  
-> 依据：`docs/architecture.md`、ADR-0001～0005、`docs/design/01-proposal-and-apply-contract.md`（Contract v0.1 冻结）、`docs/decisions/detailed-design-decision-log.md`  
-> 范围：**文档-only**。不实现正式 Alembic 迁移、Proposal 持久化或 Confirm Apply（仍 **BLOCK**）。  
-> 修订：2026-11-03 写入 Hua 裁定——§5.2 作文档约定；BLOCK 路径不注册；ALLOW `backend/` 壳等待治理包合入 `main` 且 Hua 发令。
+> 依据：`docs/architecture.md`、ADR-0001～0005、`docs/design/01-proposal-and-apply-contract.md`（Contract v0.1 冻结）、`docs/decisions/detailed-design-decision-log.md`；产品对路径骨架的有条件确认（2026-11-03，见 §11）  
+> 范围：**文档-only**。不实现正式 Alembic 迁移、Proposal 持久化或 Confirm Apply（仍 **BLOCK**）。不改 `backend/`，不注册任何路由。  
+> 修订：2026-11-03（本修订）写入产品有条件确认：具体路径、已批字段子集、阶段与执行记录只读面、待裁定项、写路径边界，以及认证失败码的 Backend proposal stub（§5.4，非冻结）。同日较早修订写入 Hua §10 裁定。
 
 ## 1. 目的
 
 为后续 ALLOW 级工程骨架与 CONDITIONAL 级只读/CRUD 划清：
 
 1. 模块边界与推荐目录（可借鉴 `fastapi/full-stack-fastapi-template` 的组织/Docker/测试习惯，**坚持本仓 ADR**：SQLAlchemy 2.0 + Pydantic 分离、不用 SQLModel、单一 MySQL、无 Redis）。
-2. 健康检查与账号 / 目标 / 任务只读 CRUD 的骨架范围及准入档位。
+2. 健康检查，以及有条件确认的账号、目标、任务只读、阶段只读与执行记录只读路径；写路径边界见 §5.2.5。
 3. P1 未关项对后端开工的阻塞清单（见 §7）。
 
 本稿不替代 Contract v0.1，也不定稿未批准的 Cookie 时限、CSRF 细节、统计公式等。
@@ -21,8 +21,8 @@
 
 | 工作 | 结论 | 本骨架含义 |
 | --- | --- | --- |
-| 基础工程骨架、前端 Mock | **ALLOW** | 可建 FastAPI 应用壳、Compose、pytest 占位与健康检查（+可选 ready）。ALLOW 期只注册健康检查路由，不注册 BLOCK 路径。Mock/内存数据仅演示，不作正式业务证据。第二份壳 PR 须等治理包合入 `main` 且 Hua 发令（§8、§10）。 |
-| 基础 CRUD、只读工具接口、模型适配层 | **CONDITIONAL** | §5.2 路径已采纳为文档约定。实现前须产品文档对照 requirements/契约确认；**未确认前只写文档、不写接口**。确认后可按已批 U-01/U-02/U-03/U-11/U-13 方向做无争议部分；接真实 MySQL 前须验证归属、版本、时区与 Session 边界。 |
+| 基础工程骨架、前端 Mock | **ALLOW** | 可建 FastAPI 应用壳、Compose、pytest 占位与健康检查（+可选 ready）。ALLOW 期只注册健康检查路由，不注册 BLOCK 路径，也不借壳注册 §5.2。Mock/内存数据仅演示，不作正式业务证据。治理包已在 `main`；ALLOW 壳仍须 Hua 另行发令，与 §5.2 的实现准备讨论分开（§8、§10）。 |
+| 基础 CRUD、只读工具接口、模型适配层 | **CONDITIONAL** | 产品已**有条件确认** §5.2 路径骨架（2026-11-03，§11）。可进入实现准备讨论；**Hua/产品另行发令前不注册路由、不写接口**。已确认范围限于 §5.2 的路径与已批字段子集；标为「待裁定」的项不得当成已批。接真实 MySQL 前须验证归属、版本、时区与 Session 边界。`goals.revision` 与语义审计同事务仍 **BLOCK**。 |
 | ORM/Alembic 正式迁移 | **BLOCK** | 禁止合入正式迁移与生产表结构，直至 I-05/I-06 等设计缺口关闭。依赖正式迁移的路径不注册路由。 |
 | Proposal 生成与持久化 | **BLOCK** | **不注册路由**（禁止 501 stub）。不得实现持久化与生成写路径；Contract 路径仅作文档对照。 |
 | Confirm Apply / 幂等与崩溃恢复 | **BLOCK** | **不注册路由**（禁止 501 stub），不得实现正式写入；Contract 路径仅作文档对照。 |
@@ -32,13 +32,13 @@
 
 | 包 / 模块 | 职责 | 允许依赖 | 骨架期边界 |
 | --- | --- | --- | --- |
-| `identity` | 注册/登录/退出、Session 上下文、归属校验 | 用户持久化 | **CONDITIONAL**：按 U-13 方向设计 Session Cookie + Argon2id；Cookie 过期/清理/CSRF **参数未批**，不得写死为“已定稿”。与产品 `agent_sessions` 分表。产品文档确认前不注册认证路由。 |
-| `goals` | 目标、阶段、任务生命周期与直接编辑 | identity、仓储、审计钩子 | **CONDITIONAL**：只读列表/详情优先；产品文档确认前不注册路由。写路径仅在无争议字段上，且不得假装 revision/审计已验收。 |
-| `execution` | 执行记录（投入、完成内容、受阻） | identity、goals | 骨架期仅在文档中描述 DTO，**不注册路由**。正式写与 revision 同事务仍待数据模型；依赖正式 Alembic 的路径在解禁前不注册。 |
+| `identity` | 注册/登录/退出、Session 上下文、归属校验 | 用户持久化 | **CONDITIONAL**：U-13 方向为邮箱+密码、Argon2id、HttpOnly Session Cookie、状态变更须 CSRF、登录轮换、退出撤销；认证 Session 表与产品 `agent_sessions` 分表。Cookie 过期、Session 清理、CSRF 机制 **待裁定**。认证失败的状态与错误码见 §5.4 提案，**未冻结**。发令前不注册认证路由。 |
+| `goals` | 目标、阶段、任务生命周期与直接编辑 | identity、仓储、审计钩子 | **CONDITIONAL**：路径见 §5.2。阶段只读与任务只读分开，Stage 不是 Task（R3 / U-01）。发令前不注册路由。`POST/PATCH` 目标即使将来获准注册，也不得假装 `goals.revision` 与语义审计同事务已验收。 |
+| `execution` | 执行记录（投入、完成内容、受阻） | identity、goals | 本轮只读路径见 §5.2：`GET /api/v1/tasks/{taskId}/execution-logs`，以及可选的 `GET /api/v1/goals/{goalId}/execution-logs`。**不注册路由**。R4 写入不在本轮（revision + 语义审计同事务仍 **BLOCK**）。 |
 | `planning` | 生成尝试、只读工具、待审方案 | identity、只读查询、模型适配 | **BLOCK** 持久化/生成写库。可留空模块；**不注册路由**。Contract §5 仅作文档对照。 |
 | `confirm` | 确认应用唯一写入口 | identity、goals、planning、审计 | **BLOCK** 实现且**不注册路由**；文档中标明唯一入口，禁止模型/工具直写。 |
 | `history` | 会话、工具结果、语义化变更 | identity | 占位；正式审计表随迁移 **BLOCK**。 |
-| `query` | 列表/看板/日历/提醒/统计同源只读投影 | 授权范围内正式事实 | **CONDITIONAL** 可先做简单列表投影；公式 U-12 未批前不宣称统计正确。 |
+| `query` | 列表/看板/日历/提醒/统计同源只读投影 | 授权范围内正式事实 | **CONDITIONAL** 可先做简单列表投影；统计与排期公式 U-12 **待裁定**，未批前不宣称统计正确。 |
 | `shared` / `core` | 配置、DB session 工厂、错误模型、安全中间件 | — | **ALLOW**：settings、logging、统一 `error` 形状（对齐 Contract §3.1）。 |
 
 依赖方向：路由 → 用例/服务 → 仓储 → MySQL；模型适配器只返回建议，无 ORM 写权限（ADR-0002/0004）。
@@ -63,10 +63,12 @@ backend/
       deps.py             # 当前用户、Session 依赖
       router.py           # /api/v1 聚合
       routes/
-        health.py         # ALLOW：治理包合入且 Hua 发令后才落地
-        auth.py           # CONDITIONAL；产品文档确认前不创建、不注册
-        goals.py          # CONDITIONAL 只读优先；确认前不注册
-        tasks.py          # 同上；确认前不注册
+        health.py         # ALLOW：须 Hua 另行发令后才落地；不注册 §5.2
+        auth.py           # CONDITIONAL；有条件确认后仍不创建、不注册，直至另行发令
+        goals.py          # 同上；POST/PATCH 不得假装 revision+审计已验收
+        tasks.py          # 任务只读；发令前不创建、不注册
+        stages.py         # 阶段只读草案；Stage ≠ Task；发令前不创建、不注册
+        execution_logs.py # 执行记录只读草案；R4 写不在本轮；发令前不创建、不注册
         # planning.py / confirm.py：不创建、不注册（BLOCK；禁止 501 stub）
     modules/
       identity/
@@ -87,13 +89,13 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 约束提醒：
 
-- 同步端点 + 同步 `Session` 用于普通 CRUD/确认；规划生成将来用 `async def` + 线程池短会话（ADR-0002）。ALLOW 工程骨架只挂同步健康检查（+可选 ready）；CRUD 在产品文档确认前不注册。
+- 同步端点 + 同步 `Session` 用于普通 CRUD/确认；规划生成将来用 `async def` + 线程池短会话（ADR-0002）。ALLOW 工程骨架只挂同步健康检查（+可选 ready）。§5.2 虽已有条件确认，在 Hua/产品另行发令前仍不注册。
 - 禁止引入 SQLModel、Continuum、消息队列、工作流引擎（ADR-0001/0003）。
 - 对外 ID：不透明 ULID 字符串；内部可 BIGINT（U-11）。骨架期 DTO 用 string id 即可。
 
 ## 5. 健康检查与基础 API 骨架范围
 
-统一前缀：`/api/v1`（Contract §5）。跨账号与不存在统一 `404 RESOURCE_NOT_FOUND`；不以客户端 `userId` 作权限。
+统一前缀：`/api/v1`（Contract §5）。路径参数 `{goalId}`、`{taskId}` 以及响应中的 `stageId` 均为不透明 ULID 字符串（U-11）；客户端不得解析其类型、时间或归属。跨账号与不存在统一 `404 RESOURCE_NOT_FOUND`；身份只来自服务端 Session，不信任客户端 `userId`。
 
 ### 5.1 ALLOW（工程骨架 PR：须等治理包合入 main 且 Hua 发令）
 
@@ -104,20 +106,66 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | OpenAPI `/docs` | 只列出已注册路由 | BLOCK 路径不得出现在路由表或 OpenAPI；禁止 501 stub |
 | pytest | `test_health` 至少一项 | 命令与结果写入 PR/handoff |
 
-### 5.2 CONDITIONAL（账号 / 目标 / 任务只读 CRUD）
+### 5.2 CONDITIONAL（路径骨架：产品有条件确认）
 
-**Hua 裁定（2026-11-03）**：下表路径采纳为**文档约定**（仍非 Contract 冻结部分）。**实现前**须由产品文档对照 `docs/requirements.md` 与契约，确认字段、枚举与错误语义；**未确认前只写文档、不写接口**（不注册路由、不进入 OpenAPI）。
+**状态（2026-11-03）**：产品对下列路径骨架作**有条件确认**。Hua §10 已把它收为文档约定；本次对照后，§5.2 可以进入 CONDITIONAL **实现准备**讨论。它仍不是 Contract v0.1 的新增冻结条款。**在 Hua/产品明确允许注册之前，不创建这些路由、不写入 OpenAPI、不改 `backend/`。** ALLOW 健康检查壳是另一张 PR，不承载本节路径。
 
-产品确认且 U-13 / 数据模型无争议部分对齐之后，才可实现。**接真实表前可用内存仓储**，但须在文档与响应中标明 `X-GoalRoute-Store: memory`（或等价），以免被当成正式证据。
+路径参数 `{goalId}`、`{taskId}` 为不透明 ULID 字符串（U-11）。身份只取服务端 Session；不接受客户端传入的 `userId` 作为归属。
 
-| 领域 | 文档约定路径（实现前不注册） | 范围 |
+#### 5.2.1 有条件确认的路径
+
+| 领域 | 路径（仍不注册） | 本轮范围 |
 | --- | --- | --- |
-| 认证 | `POST /api/v1/auth/register`、`/login`、`/logout`；`GET /api/v1/auth/me` | 邮箱+密码、Argon2id、HttpOnly Session Cookie 方向（U-13）；**过期秒数、清理调度、CSRF 机制待 Backend 提案 + 负责人裁定**。 |
-| 目标 | `GET/POST /api/v1/goals`；`GET/PATCH /api/v1/goals/{goalId}` | 列表/详情/创建与有限更新；字段对齐 requirements，不发明未批枚举。 |
-| 阶段/任务 | `GET /api/v1/goals/{goalId}/tasks`；`GET /api/v1/tasks/{taskId}` | **只读优先**；任务状态仅 `TODO/IN_PROGRESS/BLOCKED/COMPLETED`（U-03）；分钟为非负整数，显式 `0`≠未知（U-03）。 |
-| 执行记录 | `GET .../execution-logs` | 只读列表（文档约定；确认前不注册）。 |
+| 认证 | `POST /api/v1/auth/register`、`POST /api/v1/auth/login`、`POST /api/v1/auth/logout`；`GET /api/v1/auth/me` | 方向见 §5.2.2。失败时的 HTTP 状态与 `error.code` **未冻结**，候选见 §5.4。 |
+| 目标 | `GET /api/v1/goals`、`POST /api/v1/goals`；`GET /api/v1/goals/{goalId}`、`PATCH /api/v1/goals/{goalId}` | 列表、详情、创建与有限更新的**路径**已确认。不得发明 §5.2.4 的待裁定枚举。写路径边界见 §5.2.5。 |
+| 任务只读 | `GET /api/v1/goals/{goalId}/tasks`；`GET /api/v1/tasks/{taskId}` | 只读。状态与分钟只使用 §5.2.2 的已批子集。本轮不包含任务创建、更新或重开。 |
 
-上表中的 POST/PATCH 同样属于该文档约定：产品文档未确认前不实现。确认后若落地，必须走认证上下文归属校验；**不得**实现 `goals.revision` 推进与语义审计同事务，除非数据模型已批且决策日志解 BLOCK。解禁前不得把写路径做成可被当成生产证据的接口。
+#### 5.2.2 已批字段与枚举（仅此子集）
+
+以下内容来自已批准决策，可在实现准备中引用。除此之外不补枚举、不改契约必填性。
+
+- **任务状态**只有 `TODO`、`IN_PROGRESS`、`BLOCKED`、`COMPLETED`（U-03）。不使用 Contract 示例里的 `TO_DO`。用户显式重开已完成任务已在决策日志获批，但必须同事务推进 `goals.revision` 并记录语义审计，**不纳入本轮可注册路径**。
+- **分钟**：预计投入、实际投入、每周可投入时间为非负整数。显式记录的 `0` 表示已知投入为零，不等于未知。未知用 `null`。是否可空须按字段对照业务不变量与现有契约；Contract 中 `TaskDraft.plannedMinutes` 为必填数字，不得借本条改成可空（U-03 / D-003）。
+- **认证方向**（U-13）：唯一邮箱 + 密码；Argon2id；HttpOnly Session Cookie（合理 SameSite，生产 Secure，优先同源）；状态变更请求必须校验 CSRF；登录轮换 Session，退出撤销 Session；身份由服务端 Session 决定。认证 Session 表与产品 `agent_sessions` 分表。不引入 Redis，不在 localStorage 长期保存认证凭据。Cookie 过期、Session 清理与 CSRF **机制**仍 **待裁定**（§5.2.4）。
+
+#### 5.2.3 本修订补入的只读面（仍不注册）
+
+产品要求替换含糊的 `GET .../execution-logs`，并写明阶段读面。下列路径纳入同一份有条件确认的文档草案；**不表示**写入、统计或阶段编辑已获批。
+
+**阶段（R3 / U-01）**。层级是 `Goal → Stage → Task → Subtask`。Stage 不计入任务深度，Stage 不是 Task，也不出现在任务状态枚举里。子任务是带父任务的 Task，与父任务同 Goal、同 Stage。
+
+- 增加只读 `GET /api/v1/goals/{goalId}/stages`。它返回该目标下的阶段列表。`stageId` 为不透明 ULID。本轮不注册阶段的创建或更新。
+- `GET /api/v1/goals/{goalId}/tasks` 返回任务与子任务，**不把阶段嵌成任务行**。每条任务带 `stageId`（指向同一目标下的阶段）和 `parentTaskId`（顶层任务为 `null`，子任务指向父任务）。本轮不要求再嵌套子任务树。若以后增加嵌套呈现，仍须能还原同一对 `stageId` / `parentTaskId`。
+- 不设单独的子任务资源。本轮不注册 `POST/PATCH` 阶段或任务。
+
+**执行记录（只读）**。至少提供 `GET /api/v1/tasks/{taskId}/execution-logs`。可选同时提供 `GET /api/v1/goals/{goalId}/execution-logs`（同一用户、同一目标范围内的只读列表）。两条都只读。**R4 的执行记录写入不在本 §5.2 轮次**；创建或纠错若要同事务推进 `goals.revision` 并记语义审计，在解 BLOCK 前保持关闭（U-10 的纠错范围本身也仍待裁定）。
+
+#### 5.2.4 仍待裁定
+
+下列事项**未**被本次有条件确认覆盖。文档与后续实现准备都写成「待裁定」，不得补成已批枚举、公式或参数：
+
+| 项 | 状态 | 依据 |
+| --- | --- | --- |
+| 目标优先级枚举、任务优先级枚举 | **待裁定** | U-03 其余；requirements 只要求字段存在，未定取值 |
+| 除已批显式重开以外的完整任务状态转换矩阵 | **待裁定** | U-03 其余。四态集合本身已批，见 §5.2.2 |
+| 目标状态是否存在及其枚举 | **待裁定** | U-10 |
+| Cookie 过期、Session 清理、CSRF 机制细节 | **待裁定** | U-13 只批准方向；参数与机制另案 |
+| 完成率、计划/实际差异、每周排期与近期安排公式 | **待裁定** | U-12 |
+
+#### 5.2.5 写路径边界与错误形状
+
+`POST /api/v1/goals` 与 `PATCH /api/v1/goals/{goalId}` 的**路径**在确认范围内。即便如此，它们也**没有**被接受为「`goals.revision` 与语义审计同一事务」已经落地。决策日志对该同事务闸门仍是 **BLOCK**（D-001、I-07）。在该闸门解除前：
+
+- 不得把这两个写路径描述成生产可验收的正式写入；
+- 若将来获准用内存仓储做实现准备，响应须带非生产证据标记 `X-GoalRoute-Store: memory`（或等价约定），并在文档中说明该响应不是正式业务证据；
+- 接真实 MySQL 之前不得假装正式表、正式迁移或审计同事务已存在。
+
+归属与错误（与 Contract §3.1 / §5 对齐，且不扩大冻结范围）：
+
+- 跨账号与资源不存在统一为 `404`，`error.code` 为 `RESOURCE_NOT_FOUND`。响应不泄露该标识是否属于他人。
+- 不信任客户端 `userId`。归属只来自服务端认证上下文。
+- 错误体形状为 `{ "error": { "code", "message", "details?", "requestId?" } }`。
+- 认证失败的 HTTP 状态与 `error.code` **名称**不在本次确认中冻结。Contract 未冻结认证载体（Contract §5 开篇、§9「认证载体与 CSRF」）。Contract §5.2 表内的 `401 AUTH_REQUIRED` 只约束规划/确认契约里的认证失败，不自动成为注册、登录、退出或 CSRF 失败的新冻结码。候选见 §5.4，择一前不得写入实现或测试当作定稿。
 
 ### 5.3 BLOCK（仅文档对照；不注册路由）
 
@@ -127,6 +175,23 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 - `POST/GET .../planning-attempts`、cancel  
 - `GET/PUT /proposals/{proposalId}`、reject、confirm、confirmation
+
+本节的「不注册」同样覆盖：执行记录写入、阶段或任务写入、用户显式重开，以及任何把 `goals.revision` 与语义审计做成同事务的路径。它们都不因 §5.2 的有条件确认而放开。
+
+### 5.4 Backend proposal stub（认证失败：状态与错误码）
+
+**文档草案，供 Hua 择一。不是 Contract 冻结，也不是本次有条件确认的一部分。** 未选定前，实现与测试不得把下表任一格子写成已批错误码。本表不选择 CSRF 机制（同步令牌、双重提交或其他）；机制仍属 §5.2.4 的 U-13 参数，**待裁定**。
+
+跨账号资源继续只用 `404 RESOURCE_NOT_FOUND`，不改为 401/403。
+
+| 场景 | 选项（均未冻结） | 约束 |
+| --- | --- | --- |
+| 受保护接口没有有效 Session | A. 复用契约确认路径已有的 `401` + `AUTH_REQUIRED`（只复用名称，不把 Cookie/CSRF 细节扩进冻结契约）。B. 另立会话类码，名称在 `SESSION_MISSING` 与 `SESSION_INVALID` 之间再选。 | 未登录不要用 `404` 假装资源不存在。已登录用户访问他人资源仍是 `404 RESOURCE_NOT_FOUND`，与本行分开。 |
+| 登录时邮箱或密码不匹配 | A. `401` + 不区分字段的 `INVALID_CREDENTIALS`。B. 与「无有效 Session」共用同一个码。 | 响应不得透露该邮箱是否已注册。 |
+| 状态变更的 CSRF 缺失或未通过 | A. `403` + `CSRF_REJECTED`。B. `403` + 一个尚无名称的通用拒绝码。 | 只列状态与码的候选。不在本表选定 CSRF 机制，也不把候选写成 U-13 已批参数。 |
+| 退出时 Session 已经不存在 | A. `204` 且无正文（幂等退出）。B. `401`。 | 不在本轮选定。无论选哪一档，都不得留下仍有效的服务端 Session。 |
+
+选定后应另开说明（决策日志或经批准的契约变更），再进入实现。本节本身不授权注册 `/api/v1/auth/*`。
 
 ## 6. 与 full-stack-fastapi-template 的借鉴边界
 
@@ -157,17 +222,18 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 | 项 | 说明 |
 | --- | --- |
-| U-13 参数 | Cookie 过期、Session 清理、CSRF 具体机制待 Backend 提案 + 批准 |
-| U-12 | 统计/排期公式未批 |
+| U-13 参数 | Cookie 过期、Session 清理、CSRF 具体机制 **待裁定**。§5.4 只列认证失败码候选，不选定机制 |
+| U-12 | 统计/排期公式 **待裁定** |
 | U-04/U-06 | 确认租约与不确定恢复数值/证据未验证 |
-| U-03 其余 | 优先级枚举与完整状态机未批（已批四态可用） |
-| Contract 外 CRUD 路径 | Hua 已将 §5.2 采纳为文档约定。实现前须产品文档对照 requirements/契约确认；未确认前不写接口 |
+| U-03 其余 | 目标/任务优先级枚举，以及除显式重开外的完整状态转换矩阵，**待裁定**（四态集合已批） |
+| U-10 | 目标状态是否存在 **待裁定**；执行记录纠错范围未批。二者都不进入本轮可注册路径 |
+| §5.2 路径 | 产品已**有条件确认**路径骨架（§11），可做实现准备讨论。路由注册仍须 Hua/产品另行发令。`goals.revision` + 语义审计同事务仍 BLOCK，写路径不得假装已验收 |
 
 ## 8. 建议交付顺序（后端）
 
-1. **本 PR（文档）**：`docs/design/api-skeleton.md` + handoff。Hua 已裁定 §10 三问（2026-11-03）。  
-2. **ALLOW 工程骨架 PR**：**先等**治理包（GOVERNANCE 等）合入 `main`，再由 Hua 发令。届时范围仅：health（+可选 ready）、目录骨架、Compose/MySQL 接线、pytest health。禁止正式迁移、Proposal 持久化、Confirm；不注册 BLOCK 路由。  
-3. **CONDITIONAL**：§5.2 已是文档约定。实现前须产品文档对照 requirements/契约确认；**未确认前只写文档、不写接口**。确认后才可做认证与目标/任务只读（内存或经批后的试验库），并同步 OpenAPI。  
+1. **api-skeleton 文档**：Hua §10 裁定已在 `main`。本修订把产品有条件确认写入 §5.2 / §5.4 / §11，并另开**仅文档** PR。不改 `backend/`，不注册路由。  
+2. **ALLOW 工程骨架 PR**：治理包已合入 `main`。仍须 Hua **另行发令**后单开，与本 CONDITIONAL 讨论分开。范围仅：health（+可选 ready）、目录骨架、Compose/MySQL 接线、pytest health。禁止正式迁移、Proposal 持久化、Confirm；不注册 BLOCK 路径，也不借壳注册 §5.2。  
+3. **CONDITIONAL 实现准备**：§5.2 可讨论实现准备。**发令前不注册任何 §5.2 路由**，也不进入 OpenAPI。发令之后也只覆盖已确认路径和 §5.2.2 的已批字段子集。`POST/PATCH` 目标不得假装 `goals.revision` 与语义审计同事务已验收；解 BLOCK 前若使用内存仓储，响应须带 `X-GoalRoute-Store: memory`（或等价）。执行记录写入、阶段/任务写入、统计公式不在本轮。认证失败码以 §5.4 被选定之前视为未定稿。  
 4. P1 关闭且 Hua 解 BLOCK 后：Alembic → Proposal → Confirm（严格按 Contract）。解禁前仍不注册相关路由。
 
 ## 9. 验证（本文档）
@@ -178,7 +244,9 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | 对照 ADR-0001～0005 | 已对齐（无 SQLModel；短会话；确认唯一写入口；同源回读） |
 | 对照 Contract §5 路径 | BLOCK 路径已单列，并规定不注册、不进入 OpenAPI |
 | 对照决策日志准入 §6 / I-01～I-09 | 已写入 §2、§7 |
-| Hua §10 裁定 | 已写入 §2、§5.2、§5.3、§8、§10（2026-11-03） |
+| Hua §10 裁定 | 已写入 §2、§5.2、§5.3、§8、§10（2026-11-03）；第 1 点的「未确认」由 §11 更新为有条件确认，路由注册条款保留 |
+| 产品有条件确认 | 已写入 §2、§3、§5.2、§5.4、§7、§8、§11（2026-11-03）。待裁定项未写成已批 |
+| 路由 / `backend/` | 未改。本文档不注册路由 |
 | 代码/pytest | **Not Verified**（文档-only） |
 
 ## 10. Hua 裁定（2026-11-03）
@@ -186,3 +254,23 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 1. **CRUD 路径**：采纳 §5.2 CONDITIONAL 草案为文档约定。**实现前**须产品文档对照 requirements 与契约确认；**未确认前只写文档、不写接口**。  
 2. **BLOCK 路由**（Confirm / 正式写入 / 依赖正式 Alembic 的路径）：**不注册**。禁止 501 stub。解禁前路由表与 OpenAPI 不得出现这些路径。  
 3. **第二份 ALLOW `backend/` 壳 PR**：先等治理包（GOVERNANCE 等）合入 `main`，再由 Hua 发令。届时范围仅：health（+可选 ready）、目录骨架、Compose/MySQL 接线、pytest health。禁止正式迁移、Proposal 持久化、Confirm。
+
+> 补记（2026-11-03，产品有条件确认，详见 §11）：第 1 点要求的产品对照已经完成，结论是**有条件确认**路径骨架，不是无条件开工。因此「未确认前只写文档、不写接口」对**路由注册**仍然有效，直到 Hua/产品明确允许注册。第 2 点不变。第 3 点的等待对象「治理包合入 `main`」现已满足；ALLOW 壳仍须 Hua 另行发令，且不得注册 §5.2。
+
+## 11. 产品有条件确认（2026-11-03）
+
+产品确认的是 §5.2 **路径骨架**，档位仍为 CONDITIONAL 文档草案。确认之后可以讨论实现准备。**本确认不授权在代码中注册路由。**
+
+**已纳入骨架**
+
+- 前缀 `/api/v1`；`{goalId}` / `{taskId}`（及响应中的 `stageId`）为不透明 ULID 字符串（U-11）。
+- 认证：`POST /api/v1/auth/register|login|logout`，`GET /api/v1/auth/me`。方向为邮箱+密码、Argon2id、HttpOnly Session Cookie、状态变更须 CSRF、登录轮换、退出撤销；Session 表与 `agent_sessions` 分表（U-13）。
+- 目标：`GET/POST /api/v1/goals`，`GET/PATCH /api/v1/goals/{goalId}`。这两条写路径**不**表示 `goals.revision` + 语义审计同事务已被接受。
+- 任务只读：`GET /api/v1/goals/{goalId}/tasks`，`GET /api/v1/tasks/{taskId}`。
+- 任务状态仅 `TODO|IN_PROGRESS|BLOCKED|COMPLETED`（不用 `TO_DO`）。分钟为非负整数；显式 `0` ≠ 未知；未知用 `null`，且不得把契约必填字段改成可空。
+- 只读补面：`GET /api/v1/goals/{goalId}/stages`；任务列表用 `stageId` + `parentTaskId`，不把 Stage 当成 Task。执行记录至少 `GET /api/v1/tasks/{taskId}/execution-logs`，可选 `GET /api/v1/goals/{goalId}/execution-logs`。R4 写入不在本轮。
+- 跨账号或不存在：`404 RESOURCE_NOT_FOUND`。错误形状 `{ error: { code, message, details?, requestId? } }`。不信任客户端 `userId`。
+
+**待裁定**（未确认）：目标/任务优先级枚举；除显式重开外的完整状态转换矩阵（U-03 其余）；目标状态是否存在（U-10）；Cookie 过期 / Session 清理 / CSRF 机制（U-13 参数）；统计与排期公式（U-12）。认证失败的状态与错误码只有 §5.4 提案，没有冻结。
+
+**仍 BLOCK、且本确认不放开**：正式 Alembic、Proposal 持久化、Confirm Apply、revision 与语义审计同事务的正式写入、执行记录写入、阶段/任务写入、用户显式重开的注册。ALLOW `backend/` 壳保持独立，须 Hua 另行发令。
