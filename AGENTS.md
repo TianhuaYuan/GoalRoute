@@ -14,18 +14,19 @@ GoalRoute 是一个面向个人学习目标和个人项目的目标规划与执�
 ## 事实来源与决策顺序
 
 - `docs/毕业设计选题报告_v7.docx` 和 `docs/毕业设计选题答辩提纲_v7.docx` 是当前课题范围、验收重点和技术栈的基线。若后续决定变更，应先由用户确认，并更新相应项目文档。
-- `docs/GitHub参考项目清单_v7.md` 是按功能查找设计思路的参考目录，不是必须引入的代码、服务或依赖清单。借鉴前先确认当前问题确实需要，并检查许可证、版本和适配成本。
+- 站立规则、角色、文档集与闸门见 `docs/ai/GOVERNANCE.md`、`docs/ai/AGENT_ROLES.md`、`docs/ai/DOC_SET.md`。它们约束协作，不新增课题范围。
+- `docs/GitHub参考项目清单_v7.md` 是按功能查找设计思路的参考目录，不是必须引入的代码、服务或依赖清单。借鉴前先确认当前问题确实需要，并检查许可证、版本和适配成本。当前 `main` 基线未包含该文件；已提交的借鉴笔记见 `docs/research/github-evaluation.md` 与 `docs/research/reference-projects-2026-11.md`。不要按文件名补写一份猜测稿。
 - 不要根据文件名推断文档内容。若上述文件缺失、无法读取或版本标记不一致，先检查仓库中其他现有说明；没有足够依据时，把相关要求标为待确认，并向用户说明影响，不要自行恢复或猜测旧版本内容。
 - 用户在当前任务中的明确要求优先。若文档之间冲突或需求未定，列出冲突和影响，请用户决定；不要把推测写成既定需求。
 - 代码、数据库迁移和已记录的架构决策反映当前实现。发现实现偏离现行基线时，指出差异后，可以按用户当前明确要求修正实现，并同步相关实现文档；如果任务需要改变选题范围、技术基线或其他既定项目约定，先取得用户确认，再修改基线文档及实现。
 
 ## 当前技术基线
 
-- 前端：React、TypeScript、Vite、Ant Design；FullCalendar 用于日历视图，ECharts 用于统计图表。
-- 后端：Python、FastAPI、Pydantic、SQLAlchemy、Alembic；MySQL 保存业务数据。
+- 前端：React、TypeScript、Vite、Ant Design；FullCalendar 用于日历视图，ECharts 用于统计图表。主版本为 Ant Design 6、FullCalendar 7、ECharts 6（ADR-0001 D2）；不引入 Umi 或 `@ant-design/pro-components`。
+- 后端：Python、FastAPI、Pydantic、SQLAlchemy 2.0、Alembic；MySQL 保存业务数据。不使用 SQLModel（ADR-0001 D1）。正式 Alembic 迁移在决策日志闸门关闭前仍为 BLOCK。
 - 部署：Docker Compose。
 - 测试：后端关键流程使用 pytest；测试具体命令以仓库实际配置为准。
-- 智能体接入支持结构化输出与工具调用的大模型接口。尚未确定的模型供应商、智能体框架或编排平台，不要擅自固定；先比较当前需求和集成代价。
+- 智能体接入支持结构化输出与工具调用的大模型接口。框架方向已接受为 Pydantic AI（ADR-0001，优先 slim 与所选 provider 扩展）；模型供应商、地址和模型名仍不固定，先比较当前需求和集成代价。
 
 ## 业务约束
 
@@ -55,21 +56,25 @@ GoalRoute 是一个面向个人学习目标和个人项目的目标规划与执�
 
 ## Agent Collaboration
 
-本项目采用多 AI Agent 协作模式。
+本项目采用多 AI Agent 协作模式。程序总负责人是 Bot「Hua」：统筹专项 Bot，代审并合入非关键文档与工程脚手架；关键决策升级给用户 Tianhua（称呼 Hua）。产品文档、后端、前端、测试 Bot 是 Hua 的专项员工。
 
-Agent 角色与职责定义：`docs/ai/AGENT_ROLES.md`
-
-标准开发与交接流程：`docs/ai/WORKFLOW.md`
+- 站立规则：`docs/ai/GOVERNANCE.md`
+- 角色、RACI 与文件所有权：`docs/ai/AGENT_ROLES.md`（完整权威版）
+- 企业级阶段流程：`docs/ai/ENGINEERING_FLOW.md`
+- 标准开发与交接：`docs/ai/WORKFLOW.md`
+- 必要文档集：`docs/ai/DOC_SET.md`
+- 当前状态：`docs/PROJECT_STATUS.md`
 
 不同 AI 工具可以承担相同角色。切换工具不意味着重新开始开发。
 
-Agent 必须在开始任务时确认自身角色、当前任务范围及允许执行的操作。
+Agent 必须在开始任务时确认自身角色、当前任务范围及允许执行的操作。不得并行编辑同一文件。未经审批不得实现 Confirm Apply 正式写入或正式 Alembic / 业务 ORM 迁移。
 
 ## Git 约定
 
 - 保持 `main` 可理解、可运行；按任务大小采用短分支或直接小步提交，以仓库已形成的工作流为准。
 - 提交应聚焦单一目的，提交说明写清变更内容。不要擅自重写、丢弃或覆盖已有历史与工作区改动。
-- 未经用户明确要求，不创建 GitHub Actions、自动部署或其他 CI 工作流。不要自动推送、发布或创建 PR。
+- 未经用户明确要求，不创建 GitHub Actions、自动部署或其他 CI 工作流。
+- 专项 Bot 与云端 Agent 经 Hua 授权，可开设文档与工程脚手架 PR；非关键文档与脚手架由 Hua 代审合入。关键决策（选题范围、技术基线、冻结契约语义、解除 Confirm Apply / 正式 Alembic 等 BLOCK）仍升级给用户 Tianhua。未经审批不得实现 Confirm Apply 正式写入，不得添加正式 Alembic 迁移或业务 ORM 写入路径。
 
 ## 验证与交付
 
