@@ -58,14 +58,17 @@ docker compose --profile frontend run --rm frontend npm run build
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：82 passed
+# 期望：87 passed（含契约与安全负向用例）
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
 ```
 
 - 完整可照着跑的端到端演示（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 更正 → 统计/日历 → 可观测性）：[`docs/demo/end-to-end-demo.md`](docs/demo/end-to-end-demo.md)
-- 交付清单与演示脚本（交付物、一键复现、验收矩阵、8 分钟流程、不承诺项）：[`docs/demo/delivery-checklist.md`](docs/demo/delivery-checklist.md)
+- 交付清单与演示脚本（交付物、一键复现、验收矩阵、8 分钟流程、不承诺项、**新主 Agent 30 分钟接手验证**）：[`docs/demo/delivery-checklist.md`](docs/demo/delivery-checklist.md)
+- 接口契约与错误码总表（OpenAPI 实测 24 路径 / 31 操作）：[`docs/design/api-skeleton.md` §14](docs/design/api-skeleton.md)
+- 安全负向用例与依赖扫描（CSRF / 会话 / 跨账号隔离；`pip-audit` / `npm audit`）：证据包 §12
+- 论文完整草稿：[`docs/thesis/00-thesis-draft.md`](docs/thesis/00-thesis-draft.md)
 - 测试证据索引：[`docs/thesis/05-test-evidence-index.md`](docs/thesis/05-test-evidence-index.md)
 - 覆盖率基线：[`docs/testing/coverage-baseline.md`](docs/testing/coverage-baseline.md)
 - 迁移可逆复查：[`docs/testing/migration-reversibility.md`](docs/testing/migration-reversibility.md)
@@ -90,10 +93,11 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 | PATCH | `/api/v1/tasks/{taskId}` | 受控任务状态转换 |
 | GET/POST | `/api/v1/tasks/{taskId}/execution-logs` | 执行记录（只增不改不删） |
 | PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 24 小时内更正 `actualMinutes` 与备注（写审计） |
+| GET | `/api/v1/goals/{goalId}/audits?since=&until=&entityType=&limit=` | 只读审计（本人、新→旧、`limit` 1–100） |
 | GET | `/api/v1/diagnostics/errors?limit=` | 最近 5xx（仅 `APP_ENV=local`，重启即清空） |
 | GET | `/api/v1/diagnostics/metrics` | 进程内计数（请求数/状态码分布/5xx/耗时均值），仅 `APP_ENV=local` |
 
-错误信封固定为 `{"error":{"code","message","requestId","details"?}}`。接口细节与实测输出见 [`docs/dev/docker.md`](docs/dev/docker.md)。
+错误信封固定为 `{"error":{"code","message","requestId","details"?}}`，错误码总表见 [`docs/design/api-skeleton.md` §14.2](docs/design/api-skeleton.md)；接口细节见 [`docs/dev/docker.md`](docs/dev/docker.md)。
 
 ## 可观测性（本机开发，不接付费服务）
 
@@ -102,11 +106,11 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 - **错误上报**：进程内有界环形缓冲（`ERROR_BUFFER_SIZE`，默认 50）只存 5xx 的元数据，`GET /api/v1/diagnostics/errors` 仅在 `APP_ENV=local` 可读。重启清空、不落库、不外发（`D-2026-11-04-13`）。
 - **指标**：`GET /api/v1/diagnostics/metrics` 返回进程内计数（总请求、状态码分布、5xx 数、耗时均值/最大值）；不做百分位、不接指标存储（`D-2026-11-04-15`）。
 - **安全响应头**：所有响应带 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Cache-Control: no-store`。
-- 未捕获异常返回 `500` 信封（`INTERNAL_ERROR`，待契约评审对齐），框架 404/405 也走信封；证据见 [`docs/testing/evidence/2026-11-03-gates/README.md` §7](docs/testing/evidence/2026-11-03-gates/README.md)。
+- 未捕获异常返回 `500 INTERNAL_ERROR` 信封（`details` 不含堆栈），框架 404/405 也走信封；证据见 [`docs/testing/evidence/2026-11-03-gates/README.md` §7](docs/testing/evidence/2026-11-03-gates/README.md)。
 
 ## 当前状态（2026-11-04）
 
-- **已实现并可复现**：账号隔离、目标/阶段/任务持久化、Proposal 生成/编辑/拒绝/确认、任务状态写入、执行记录、只读统计与日历投影、迁移可逆、最小 CI。
+- **已实现并可复现**：账号隔离、目标/阶段/任务持久化、Proposal 生成/编辑/拒绝/确认、任务状态写入、执行记录（24 小时内本人纠错）、只读统计/日历/审计、迁移可逆、最小 CI；OpenAPI 路由集合由契约测试锁定，CSRF/会话/跨账号隔离有负向用例。
 - **闸门**：正式 Alembic、Proposal 持久化、Confirm Apply 已在本机开发环境签关闭；闸 4「完整业务联调」为**条件关闭（替代证据）**，未做人工浏览器 UI 点检（`D-2026-11-04-01`）。
 - **BLOCK**：生产/共享/未知环境（缺主机、域名、TLS、密钥管理方式）；不造环境、不假装可签。
 - **模型**：无 key 时走 `mock`/`deterministic` 跑通全链路；真实 provider 接入见 [`docs/ai/MODEL_PROVIDER_SETUP.md`](docs/ai/MODEL_PROVIDER_SETUP.md)。
