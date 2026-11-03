@@ -1,0 +1,182 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App as AntApp } from 'antd';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { StoreContext, type OperationResult, type StoreApi } from '../store';
+import type { DemoState, ExecutionLog, Goal, Stage, Task } from '../types';
+import { ExecutionPage } from './ExecutionPage';
+
+beforeAll(() => {
+  if (!window.matchMedia) {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  }
+  if (!window.ResizeObserver) {
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const goal: Goal = {
+  goalId: 'g1',
+  ownerLabel: '演示用户',
+  title: '八周 Python 基础',
+  category: '学习',
+  priority: '中',
+  dueDate: '2026-12-31',
+  weeklyAvailableMinutes: 240,
+  completionCriteria: '能独立写脚本',
+  sourceVersion: 'sv-1',
+  createdAt: '2026-11-01T00:00:00Z',
+};
+
+const stage: Stage = { stageId: 's1', goalId: 'g1', title: '阶段一', order: 1 };
+
+const task: Task = {
+  taskId: 't1',
+  goalId: 'g1',
+  stageId: 's1',
+  parentTaskId: null,
+  title: '写第一个脚本',
+  status: 'TODO',
+  dueDate: '2026-11-10',
+  priority: '中',
+  plannedMinutes: 60,
+  completionCriteria: '能运行',
+};
+
+const log: ExecutionLog = {
+  logId: 'l1',
+  goalId: 'g1',
+  taskId: 't1',
+  actualMinutes: 45,
+  outcome: '完成内容',
+  note: '完成了变量与循环练习',
+  recordedAt: '2026-11-04T02:30:00Z',
+};
+
+const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
+
+function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
+  return {
+    mode: 'mock',
+    loading: false,
+    error: null,
+    state,
+    refresh: async () => {},
+    createGoal: () => ok(),
+    updateGoal: () => ok(),
+    setTaskStatus: () => ok(),
+    addLog: () => ok(),
+    correctLog: () => ok(),
+    getStats: async () => ({
+      goalId: 'g1',
+      sourceVersion: 'sv-1',
+      totalTasks: 1,
+      completedTasks: 0,
+      completionRate: 0,
+      statusCounts: { TODO: 1, IN_PROGRESS: 0, BLOCKED: 0, COMPLETED: 0 },
+      overdueTasks: 0,
+      plannedMinutes: 60,
+      actualMinutes: 0,
+      plannedActualDifference: 60,
+    }),
+    getCalendar: async () => ({
+      goalId: 'g1',
+      sourceVersion: 'sv-1',
+      timezone: 'Asia/Shanghai',
+      timezoneSource: 'default',
+      today: '2026-11-04',
+      dueSoonDays: 3,
+      events: [],
+      weeks: [],
+      unscheduledTaskCount: 0,
+    }),
+    getAudits: async () => ({ goalId: 'g1', sourceVersion: 'sv-1', items: [] }),
+    reset: async () => {},
+    updateDraft: () => {},
+    abandonDraft: () => {},
+    omitOneExistingTask: async () => '',
+    removeCreateCommand: () => {},
+    recalculate: () => ok(),
+    confirmShownDiffs: () => ok(),
+    rejectPending: () => ok(),
+    generateInitial: () => ok(),
+    generateAdjustment: () => ok(),
+    ...extra,
+  };
+}
+
+function renderPage(store: StoreApi, query = '') {
+  return render(
+    <AntApp>
+      <StoreContext.Provider value={store}>
+        <MemoryRouter initialEntries={[`/goals/g1/execution${query}`]}>
+          <Routes>
+            <Route path="/goals/:goalId/execution" element={<ExecutionPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StoreContext.Provider>
+    </AntApp>,
+  );
+}
+
+describe('ExecutionPage', () => {
+  it('没有已确认任务时只提示不能追加记录', async () => {
+    renderPage(
+      makeStore({ goals: [goal], stages: [stage], tasks: [], logs: [], proposals: [] }),
+    );
+
+    expect(await screen.findByText('还没有已确认的任务，暂时不能追加执行记录。')).toBeTruthy();
+    expect(await screen.findByText('还没有执行记录')).toBeTruthy();
+  });
+
+  it('渲染执行记录并在更正弹窗提交 correctLog', async () => {
+    const correctLog = vi.fn(async () => ({ ok: true, message: '已更正执行记录。' }));
+    renderPage(
+      makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [log], proposals: [] }, { correctLog }),
+    );
+
+    expect((await screen.findAllByText('写第一个脚本')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('完成了变量与循环练习')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('2026-11-04 02:30')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /更\s*正/ })[0]);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /保存更正/ }));
+
+    await waitFor(() => expect(correctLog).toHaveBeenCalledTimes(1));
+    expect(correctLog.mock.calls[0]).toEqual([
+      't1',
+      'l1',
+      { actualMinutes: 45, content: '完成了变量与循环练习' },
+    ]);
+  });
+
+  it('地址里的 taskId 不属于本目标时给出警示', async () => {
+    renderPage(
+      makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [], proposals: [] }),
+      '?taskId=nope',
+    );
+
+    expect(
+      await screen.findByText('地址里的 taskId 不是本目标的已确认任务。'),
+    ).toBeTruthy();
+  });
+});

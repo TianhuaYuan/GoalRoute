@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-34 前端页面级测试补齐
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 批次指令第 3 项：主要页面组件加 Vitest + Testing Library 用例，渲染、空态、错误态、交互回调） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增页面级用例：`TasksPage`（提醒/降级/空态/状态回调）、`GoalDetailPage`（字段与审计/编辑回调/审计失败/不存在）、`GoalsPage`（列表/筛选/空筛选/导航/错误）、`ExecutionPage`（空任务/记录与更正回调/taskId 警示）、`LoginPage`（演示入口/离开）、`PlanningPage`（空起点生成回调/待审横幅/目标不存在）。全部通过现有 `npm test` 与 CI frontend job，不新增依赖。 |
+| 依据 | `npm test` -> 9 files / 52 passed；`npx tsc -b && npx vite build` 通过。 |
+| 明确不做 | 不引入 `@testing-library/jest-dom`/`user-event` 等新依赖；不写只跑 mock adapter 的占位用例；不改变页面业务行为。 |
+| 证据 | `frontend/src/pages/*.test.tsx`；PR 记录 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 页面重构导致用例只测实现细节时，重写为可观察行为断言；若 CI 环境缺少 jsdom 能力，按实际运行环境调整 |
+
 ### D-2026-11-04-33 R11 目标变更历史只读展示
 
 | 字段 | 内容 |
