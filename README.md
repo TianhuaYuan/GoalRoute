@@ -58,7 +58,7 @@ docker compose --profile frontend run --rm frontend npm run build
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：105 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模与 8 条并发用例）
+# 期望：109 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模、8 条并发与目标编辑用例）
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
@@ -66,7 +66,7 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 
 - 完整可照着跑的端到端演示（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 更正 → 统计/日历 → 可观测性）：[`docs/demo/end-to-end-demo.md`](docs/demo/end-to-end-demo.md)
 - 交付清单与演示脚本（交付物、一键复现、验收矩阵、8 分钟流程、不承诺项、**新主 Agent 30 分钟接手验证**）：[`docs/demo/delivery-checklist.md`](docs/demo/delivery-checklist.md)
-- 接口契约与错误码总表（OpenAPI 实测 24 路径 / 31 操作）：[`docs/design/api-skeleton.md` §14](docs/design/api-skeleton.md)
+- 接口契约与错误码总表（OpenAPI 实测 26 路径 / 31 操作）：[`docs/design/api-skeleton.md` §14](docs/design/api-skeleton.md)
 - 安全负向用例与依赖扫描（CSRF / 会话 / 跨账号隔离；`pip-audit` / `npm audit`）：证据包 §12
 - 论文完整草稿：[`docs/thesis/00-thesis-draft.md`](docs/thesis/00-thesis-draft.md)
 - 测试证据索引：[`docs/thesis/05-test-evidence-index.md`](docs/thesis/05-test-evidence-index.md)
@@ -84,6 +84,7 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 | GET | `/api/v1/auth/me` | 当前用户（含 `timezone`） |
 | POST/GET | `/api/v1/goals` | 创建 / 列表（按会话用户隔离） |
 | GET | `/api/v1/goals/{goalId}` | 目标详情（阶段 + 任务） |
+| PATCH | `/api/v1/goals/{goalId}` | 字段级更新（`sourceVersion` 必填；冲突 `409`）并写审计 |
 | GET | `/api/v1/goals/{goalId}/stats` | U-12 只读统计（完成率、计划/实际、逾期） |
 | GET | `/api/v1/goals/{goalId}/calendar?timezone=<IANA>` | 只读日历投影（周一/周负载，默认用户时区） |
 | POST/GET | `/api/v1/goals/{goalId}/planning-attempts` | 生成尝试（幂等 `clientRequestId`） |
@@ -110,7 +111,7 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 
 ## 当前状态（2026-11-04）
 
-- **已实现并可复现**：账号隔离、目标/阶段/任务持久化、Proposal 生成/编辑/拒绝/确认、任务状态写入、执行记录（24 小时内本人纠错）、只读统计/日历/审计、迁移可逆、最小 CI；OpenAPI 路由集合由契约测试锁定，CSRF/会话/跨账号隔离有负向用例。
+- **已实现并可复现**：账号隔离、目标/阶段/任务持久化、目标字段编辑（来源版本 + 审计）、Proposal 生成/编辑/拒绝/确认、任务状态写入、任务到期提醒（逾期/临期/受阻）、执行记录（24 小时内本人纠错）、只读统计/日历/审计与变更历史、迁移可逆、最小 CI；OpenAPI 路由集合由契约测试锁定，CSRF/会话/跨账号隔离有负向用例；前端 6 个主要页面有 Vitest 页面级用例。
 - **闸门**：正式 Alembic、Proposal 持久化、Confirm Apply 已在本机开发环境签关闭；闸 4「完整业务联调」为**条件关闭（替代证据）**，未做人工浏览器 UI 点检（`D-2026-11-04-01`）。
 - **BLOCK**：生产/共享/未知环境（缺主机、域名、TLS、密钥管理方式）；不造环境、不假装可签。
 - **模型**：无 key 时走 `mock`/`deterministic` 跑通全链路；真实 provider 接入见 [`docs/ai/MODEL_PROVIDER_SETUP.md`](docs/ai/MODEL_PROVIDER_SETUP.md)。

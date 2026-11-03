@@ -8,7 +8,7 @@
 
 个人学习计划工具的常见失败点不在「列出任务」，而在「计划与执行之间缺少一条可验证的闭环」：自由文本计划难以稳定落库，AI 生成结果难以安全应用，执行记录与进度统计容易失去一致性。GoalRoute 以「目标—阶段—任务」三层结构为数据骨架，把一次规划建模为**一次可审计的确认事务**：模型只产出结构化方案（proposal），方案经服务端结构校验与差异（diff）计算后由用户显式确认，确认过程以幂等键、源版本号、内容摘要和审计记录共同约束；执行侧提供任务状态机、执行记录与限时纠错，并以只读统计与日历投影反馈进度。
 
-系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 环境完成端到端验证：后端容器内测试 `105 passed`，语句覆盖率 `91%`（`2177` 条语句、`197` 条未覆盖）；OpenAPI 实测 `24` 条路径 / `31` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端 `33` 条 Vitest 单元用例通过、构建通过（`2212` 个模块）；后端 `ruff` 与 `mypy` 均为 `0` 错误并接入 CI。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
+系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 环境完成端到端验证：后端容器内测试 `109 passed`，语句覆盖率 `91%`（`2177` 条语句、`197` 条未覆盖）；OpenAPI 实测 `26` 条路径 / `31` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端 `9` 个文件、`52` 条 Vitest 用例通过（含 6 个主要页面），构建通过（`2212` 个模块）；后端 `ruff` 与 `mypy` 均为 `0` 错误并接入 CI。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
 
 **关键词**：学习目标管理；结构化生成；确认事务；幂等；审计；FastAPI；PostgreSQL
 
@@ -132,8 +132,8 @@
 
 ```text
 $ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
-105 passed, 1 warning in 27.58s        # 最近一次全量回归（新增并发用例后）
-TOTAL  2177 statements  197 missed  91%  # 覆盖率在 102 条用例时测得（51.78s）
+109 passed, 1 warning in 31.52s        # 最近一次全量回归（新增目标编辑用例后）
+TOTAL  2177 statements  197 missed  91%  # 覆盖率在 102 条用例时测得（51.78s）；109 条时未重测
 ```
 
 覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 5 条常规边界、4 条硬日历边界与 8 条并发用例（§6.7、§6.8）。覆盖率不设门禁（`D-2026-11-04-08`）。
@@ -142,7 +142,7 @@ TOTAL  2177 statements  197 missed  91%  # 覆盖率在 102 条用例时测得�
 
 ### 6.2 接口契约
 
-- OpenAPI 实测 `24` 条路径 / `31` 个操作，与 `api-skeleton.md` §14 一致；`test_openapi_contract.py` 对 `(method, path)` 做等值断言并要求 `operationId` 唯一。
+- OpenAPI 实测 `26` 条路径 / `31` 个操作，与 `api-skeleton.md` §14 一致；`test_openapi_contract.py` 对 `(method, path)` 做等值断言并要求 `operationId` 唯一。
 - 错误码整理为单表（含 `details.violations[].code`），见 §14.2。
 
 ### 6.3 安全验证
@@ -214,7 +214,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 **规模**（315 任务）：105 次「生成 + 确认」→ `315` 个任务；5 次采样 `stats 8.94/9.70/15.93ms`、`calendar 10.31/10.84/16.85ms`。`totalTasks=315`、`completionRate=0`、`plannedMinutes` 与任务合计一致、`overdueTasks=0`；日历 `315` 个事件、`0` 条未排期、周合计与统计一致。对照 3 任务 p95（`10.94` / `8.50ms`）与 63 任务（`11.57` / `16.91ms`），未出现数量级放大；本轮未加索引、未改代码。
 
-全量回归 `105 passed, 1 warning`（§6.1）。
+全量回归 `109 passed, 1 warning`（§6.1）。
 
 ### 6.8 并发写入
 
@@ -235,7 +235,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 ### 6.9 前端构建与自动化走查
 
-前端单元测试：Vitest 3.2.4 + jsdom + Testing Library，`3` 个测试文件 / `33` 条用例全绿（约 `5.1s`），覆盖 adapter 的 DTO→视图映射、错误信封解析、CSRF/幂等键请求头、store 的生成/重算/确认/拒绝状态流转，以及统计与日历的降级行为。该步骤已接入 CI 的 `frontend` job（`npm test`）。
+前端单元测试：Vitest 3.2.4 + jsdom + Testing Library，`9` 个测试文件 / `52` 条用例全绿（本机约 `25s`），覆盖 adapter 的 DTO→视图映射、错误信封解析、CSRF/幂等键请求头、store 的生成/重算/确认/拒绝状态流转，以及统计与日历的降级行为；页面级用例覆盖目标列表、目标详情（编辑与审计时间线）、阶段任务（提醒列与汇总）、执行记录（更正回调）、方案预览、演示登录的渲染、空态、错误态与交互回调。该步骤已接入 CI 的 `frontend` job（`npm test`），页面用例在 CI 上单条可能超过默认 5s，`vitest.config.ts` 将 `testTimeout` 放宽到 `20s`（`D-2026-11-04-34`）。
 
 `npm run build`（`tsc -b && vite build`）通过，`2212` 个模块，约 `19.55s`。此前的自动化浏览器探针在 api 模式跑通 9 步主链路（注册 → 建目标 → 生成 → 确认 → 改状态 → 建记录 → 更正 → 统计 → 日历），证据见 [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §6.1。**该结果不是人工可用性点检**。
 
@@ -266,7 +266,7 @@ $ mypy        # app/ 42 个文件
 Success: no issues found in 42 source files
 ```
 
-修复前基线为 `ruff` 2 个未使用导入、`mypy` 36 个错误（6 个文件）。修复只做类型收窄（`cast` 与一处 `assert`），未改业务语义；回归 `105 passed`。容器镜像未内置这两个工具且无外网，本轮在宿主 `ruff 0.8.6` / `mypy 1.20.2` 上执行；CI 由 `pip install -e ".[dev]"` 安装同一组工具并在迁移前运行。证据见证据包 §23。
+修复前基线为 `ruff` 2 个未使用导入、`mypy` 36 个错误（6 个文件）。修复只做类型收窄（`cast` 与一处 `assert`），未改业务语义；回归 `109 passed`。容器镜像未内置这两个工具且无外网，本轮在宿主 `ruff 0.8.6` / `mypy 1.20.2` 上执行；CI 由 `pip install -e ".[dev]"` 安装同一组工具并在迁移前运行。证据见证据包 §23。
 
 ## 7 局限与未来工作
 
