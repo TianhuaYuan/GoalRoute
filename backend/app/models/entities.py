@@ -281,6 +281,49 @@ class PlanningAttempt(IdMixin, Base):
     )
 
 
+class PlanningTrace(IdMixin, Base):
+    """Append-only pipeline observation for one planning attempt (R5).
+
+    Only counts, timings, provider labels and failure reasons are stored; model
+    prompts, raw outputs and chain-of-thought are never persisted.
+    """
+
+    __tablename__ = "planning_traces"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("goals.id"), nullable=False)
+    attempt_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("planning_attempts.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    step: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "attempt_id", "sequence", name="uq_planning_traces_attempt_sequence"
+        ),
+        CheckConstraint(_in_list("status", ("OK", "FALLBACK", "FAILED")), name="status_allowed"),
+        CheckConstraint("sequence >= 1", name="sequence_positive"),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_nonnegative"),
+        CheckConstraint("char_length(step) <= 32", name="step_length"),
+        CheckConstraint(
+            "provider IS NULL OR char_length(provider) <= 32", name="provider_length"
+        ),
+        Index("ix_planning_traces_attempt_id", "attempt_id"),
+    )
+
+
 class Proposal(IdMixin, TimestampMixin, Base):
     __tablename__ = "proposals"
 

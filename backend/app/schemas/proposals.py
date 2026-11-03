@@ -43,6 +43,31 @@ class GenerationAttemptOut(BaseModel):
     failure: AttemptFailure | None
 
 
+TraceStatus = Literal["OK", "FALLBACK", "FAILED"]
+
+
+class PlanningTraceStepOut(BaseModel):
+    sequence: int
+    step: str
+    status: TraceStatus
+    provider: str | None
+    durationMs: int
+    detail: dict[str, Any]
+    recordedAt: datetime
+
+
+class PlanningTraceOut(BaseModel):
+    attemptId: str
+    goalId: str
+    status: AttemptStatus
+    provider: str | None
+    mock: bool
+    fallbackReason: str | None
+    startedAt: datetime
+    finishedAt: datetime | None
+    steps: list[PlanningTraceStepOut]
+
+
 class StageDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

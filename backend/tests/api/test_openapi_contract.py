@@ -33,6 +33,7 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("POST", "/api/v1/goals/{goalId}/planning-attempts"),
     ("GET", "/api/v1/goals/{goalId}/planning-attempts"),
     ("GET", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}"),
+    ("GET", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/trace"),
     ("POST", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel"),
     # Proposals and confirm
     ("GET", "/api/v1/proposals/{proposalId}"),
