@@ -4,12 +4,13 @@
 
 - Task ID: backend-M0-api-change-templates
 - Task Name: 入仓 docs/templates/api-change.md + docs/design/api-and-data-model-change-checklist.md
-- Current Agent: GoalRoute 后端
+- From Role: 后端
+- To Role: 程序总负责人
 - Date: 2026-11-03（Asia/Shanghai）
 
 ## 2. Task Objective
 
-用户要求规则入仓。本轮只文档：API 变更模板 + API/数据模型变更检查清单；明确 Confirm Apply / 正式 Alembic 仍 BLOCK；PR 交 Hua 代审。
+用户要求规则入仓。本轮只文档：API 变更模板 + API/数据模型变更检查清单；明确 Confirm Apply / 正式 Alembic 仍 BLOCK；PR 交程序总负责人代审。
 
 ## 3. Out of Scope
 
@@ -27,6 +28,6 @@
 
 ## 6. Next Steps
 
-1. Hua 代审合入  
+1. 程序总负责人代审合入  
 2. 与并行的 api-skeleton PR 一并作为 M0 规则基线  
 3. 未解禁前后端只做 ALLOW 骨架 / 已批 CONDITIONAL 只读

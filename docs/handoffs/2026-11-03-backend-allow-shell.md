@@ -4,8 +4,9 @@
 
 - Task ID: backend-allow-shell
 - Task Name: ALLOW FastAPI 工程壳（health ± ready）
-- Related Issue: Hua 发令；治理包已在 `main`（`e1dd4ef`）
-- Current Agent: GoalRoute 后端
+- Related Issue: 程序总负责人发令；治理包已在 `main`（`e1dd4ef`）
+- From Role: 后端
+- To Role: 程序总负责人
 - Date: 2026-11-03
 
 ## 2. Git State
@@ -41,7 +42,7 @@
 - `backend/tests/api/test_health.py`
 
 ### Remaining
-- Hua 审查合并。合并前不要自行 merge。
+- 程序总负责人审查合并。合并前不要自行 merge。
 - 有 Docker 时再验证 ready 200。
 
 ## 5. Changes
@@ -95,12 +96,12 @@ OpenAPI paths: `/health`, `/api/v1/health`, `/api/v1/ready`.
 
 ## 7. Known Issues
 
-- 根目录 `README.md` 与 `docs/PROJECT_STATUS.md` 仍由 Hua 维护，本 PR 不改。合并后状态页仍可能写“没有应用源码”。
+- 根目录 `README.md` 与 `docs/PROJECT_STATUS.md` 仍由程序总负责人维护，本 PR 不改。合并后状态页仍可能写“没有应用源码”。
 - U-13 Cookie / CSRF 参数未实现（`app/core/security.py` 为空占位）。
 
 ## 8. Next Steps
 
-1. Hua 审查并决定是否合并。不要自行 merge。
+1. 程序总负责人审查并决定是否合并。不要自行 merge。
 2. 在明确允许注册 §5.2 之前，不要添加 auth/goals/tasks 路由。
 3. BLOCK 解除前不要添加正式 Alembic revision、Proposal 或 Confirm Apply。
 

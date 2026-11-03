@@ -3,6 +3,7 @@
 > 短摘要。快照时间：2026-11-03（UTC，任务板与交接库默认视图；`has_more` 为 false）。
 >
 > 本页只登记当时可见的状态。它不改 Notion，不勾选 Issue，也不替代程序总负责人的治理文档任务。
+> 文中负责人按角色标题记录。具体工具或实例可以更换，本文不保留显示名。
 
 ## 链接
 
@@ -29,7 +30,7 @@ Issue 要求的交付，对照当时仓库和看板：
 
 | Issue #1 未勾选项 | 仓内 `244026e` | 任务板 | 对齐结论 |
 | --- | --- | --- | --- |
-| `docs/ai/AGENT_ROLES.md`、`DOC_SET.md`、`PROJECT_STATUS.md`，以及 `docs/process/ENGINEERING_FLOW.md` | 这些路径都不在仓内。 | GR-7「M0 产品：AGENT_ROLES + DOC_SET 文档规范」为 Building，Owner 产品。 | 未关闭。路径也不一致：Issue 写 `docs/process/ENGINEERING_FLOW.md`；程序总负责人另开的落仓任务写 `docs/ai/` 下的治理文件。本说明不选定路径。 |
+| `docs/ai/AGENT_ROLES.md`、`DOC_SET.md`、`PROJECT_STATUS.md`，以及 `docs/process/ENGINEERING_FLOW.md` | 这些路径都不在仓内。 | GR-7「M0 产品文档：AGENT_ROLES + DOC_SET 文档规范」为 Building，Owner 产品文档。 | 未关闭。路径也不一致：Issue 写 `docs/process/ENGINEERING_FLOW.md`；程序总负责人另开的落仓任务写 `docs/ai/` 下的治理文件。本说明不选定路径。 |
 | `docs/testing/*`（测试） | 无此目录。 | GR-5 与 GR-10 都是 Building，Owner 都是测试，范围重叠。 | 未关闭。请程序总负责人定一张卡为写者。 |
 | `docs/design/frontend-ui-kit.md`（前端） | 无此文件。 | GR-9 Building，Owner 前端。 | 未关闭。 |
 | `docs/design/api-skeleton.md`（后端） | 无此文件。 | GR-8 与 GR-12 都是 Building，Owner 都是后端，范围重叠。 | 未关闭。请程序总负责人定一张卡为写者。 |
@@ -44,12 +45,12 @@ Issue 要求的交付，对照当时仓库和看板：
 | 编号 | 状态 | Owner | 名称 |
 | --- | --- | --- | --- |
 | GR-1 | Done | 程序总负责人 | M0 文档基线入库 + Git 修复 + 参考清单 |
-| GR-2 | Done | 程序总负责人 | M0 冻结协作契约（四专项 + 程序总负责人代审 + GitHub） |
+| GR-2 | Done | 程序总负责人 | M0 冻结协作契约（四个专项角色 + 程序总负责人代审 + GitHub） |
 | GR-3 | Done | 程序总负责人 | M0 修复 Git 并灌入文档基线到 GitHub |
 | GR-4 | Done | 程序总负责人 | 启用 Cloud Agent / 云端改仓（私有仓已授权） |
 | GR-5 | Building | 测试 | M0 测试策略与关键验收/学校节点清单入库 |
-| GR-6 | Done | 程序总负责人 | 四专项已创建并派第一轮文档任务 |
-| GR-7 | Building | 产品 | M0 产品：AGENT_ROLES + DOC_SET 文档规范 |
+| GR-6 | Done | 程序总负责人 | 四个专项角色已创建并派第一轮文档任务 |
+| GR-7 | Building | 产品文档 | M0 产品文档：AGENT_ROLES + DOC_SET 文档规范 |
 | GR-8 | Building | 后端 | M0 后端：api-skeleton 文档（BLOCK 清单） |
 | GR-9 | Building | 前端 | M0 前端：ui-kit + 11-13 Mock 页面门槛 |
 | GR-10 | Building | 测试 | M0 测试：docs/testing/ 策略与学校节点清单 |

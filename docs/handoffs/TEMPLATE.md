@@ -2,13 +2,16 @@
 
 > 本文件用于不同 AI Agent、不同会话之间的任务交接。
 > 交接内容必须反映真实代码和 Git 状态，不能只依赖对话记忆。
+>
+> 接手人是角色，不是某个工具或会话的显示名。同一角色后面的具体 AI 工具或实例可以随时更换。`From Role` 与 `To Role` 只填角色标题：程序总负责人、产品文档、后端、前端、测试。不要写入聊天 Agent id 或显示名。角色职责见 [`docs/ai/AGENT_ROLES.md`](../ai/AGENT_ROLES.md) 与 [`docs/ai/GOVERNANCE.md`](../ai/GOVERNANCE.md) §1.1。
 
 ## 1. Task Information
 
 - Task ID:
 - Task Name:
 - Related Issue:
-- Current Agent:
+- From Role: （交出角色）
+- To Role: （接手角色）
 - Date:
 
 ## 2. Git State
@@ -70,15 +73,15 @@
 
 ## 8. Next Steps
 
-按优先级列出下一位 Agent 的工作：
+按优先级列出接手角色（`To Role`）的工作：
 
 1.
 2.
 3.
 
-## 9. Instructions for Next Agent
+## 9. Instructions for Next Role
 
-- 阅读 AGENTS.md。
+- 按 `To Role` 阅读 `AGENTS.md`、[`docs/ai/GOVERNANCE.md`](../ai/GOVERNANCE.md) 与 [`docs/ai/AGENT_ROLES.md`](../ai/AGENT_ROLES.md)，确认该角色的文件所有权与当前闸门。
 - 阅读当前 Issue 和相关文档。
 - 检查 Git 状态及实际代码。
 - 核对本交接记录是否准确。

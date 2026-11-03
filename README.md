@@ -58,7 +58,7 @@ npm run dev
 
 ## 工程过程
 
-程序总负责人 Bot「Hua」维护站立规则，并代审合入非关键文档与脚手架。专项 Bot 按 [`docs/ai/AGENT_ROLES.md`](docs/ai/AGENT_ROLES.md) 的文件所有权工作。阶段顺序见 [`docs/ai/ENGINEERING_FLOW.md`](docs/ai/ENGINEERING_FLOW.md)。当前闸门与里程碑见 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)。Confirm Apply 与正式 Alembic 在设计 P1 关闭前保持 BLOCK。
+程序总负责人维护站立规则，并代审合入非关键文档与脚手架。产品文档、后端、前端、测试按 [`docs/ai/AGENT_ROLES.md`](docs/ai/AGENT_ROLES.md) 的文件所有权工作。阶段顺序见 [`docs/ai/ENGINEERING_FLOW.md`](docs/ai/ENGINEERING_FLOW.md)。当前闸门与里程碑见 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)。Confirm Apply 与正式 Alembic 在设计 P1 关闭前保持 BLOCK。
 
 ## 当前阶段
 

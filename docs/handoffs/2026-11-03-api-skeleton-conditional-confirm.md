@@ -5,7 +5,8 @@
 - Task ID: backend-M0-api-skeleton-conditional-confirm
 - Task Name: 按产品有条件确认修订 docs/design/api-skeleton.md §5.2
 - Related Issue: 承接 `docs/handoffs/2026-11-03-backend-api-skeleton.md`（PR #2 已在 `main`）
-- Current Agent: GoalRoute 后端（文档）
+- From Role: 后端
+- To Role: 程序总负责人
 - Date: 2026-11-03
 
 ## 2. Git State
@@ -41,12 +42,12 @@ ALLOW `backend/` 壳、任何路由注册、正式 Alembic、Proposal 持久化�
 - 待裁定项已单列
 
 ### In Progress
-- 无。本任务停在文档 PR，等待 Hua 审阅。
+- 无。本任务停在文档 PR，等待程序总负责人审阅。
 
 ### Remaining
-- Hua 审阅并决定是否代审合入
+- 程序总负责人审阅并决定是否代审合入
 - 发令前不要开注册 §5.2 路由的代码 PR
-- ALLOW 壳仍待 Hua 另行发令（治理包已在 `main`，但本交接不代发令）
+- ALLOW 壳仍待程序总负责人另行发令（治理包已在 `main`，但本交接不代发令）
 
 ## 5. Changes
 
@@ -79,9 +80,9 @@ ALLOW `backend/` 壳、任何路由注册、正式 Alembic、Proposal 持久化�
 
 ## 8. Next Steps
 
-1. Hua 审 https://github.com/TianhuaYuan/GoalRoute/pull/8（已确认 vs 待裁定见 api-skeleton §11）
-2. 未得 Hua/产品发令前，不要在任何代码 PR 注册 §5.2 路由
-3. ALLOW `backend/` 壳另开，且只在 Hua 发令后；不要把 §5.2 塞进壳 PR
+1. 程序总负责人审 https://github.com/TianhuaYuan/GoalRoute/pull/8（已确认 vs 待裁定见 api-skeleton §11）
+2. 未得程序总负责人/产品文档发令前，不要在任何代码 PR 注册 §5.2 路由
+3. ALLOW `backend/` 壳另开，且只在程序总负责人发令后；不要把 §5.2 塞进壳 PR
 4. 认证失败码与 Cookie/CSRF 机制另案，选定前不要写进实现
 
 ## 9. Instructions for Next Agent
@@ -90,4 +91,4 @@ ALLOW `backend/` 壳、任何路由注册、正式 Alembic、Proposal 持久化�
 - 角色若是后端：本交接只交付文档。不要创建 `backend/` 路由文件
 - 待裁定项保持「待裁定」，不要补成已批枚举或公式
 - BLOCK 路径不注册，禁止 501 stub
-- 合并由 Hua 决定
+- 合并由程序总负责人决定
