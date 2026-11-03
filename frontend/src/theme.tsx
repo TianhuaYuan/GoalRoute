@@ -119,6 +119,7 @@ export function buildTheme(dark: boolean): ThemeConfig {
       colorSplit: palette.borderSecondary,
       colorFillSecondary: palette.fillSecondary,
       colorFillTertiary: palette.fillTertiary,
+      colorTextLightSolid: dark ? '#0B1A17' : '#FFFFFF',
       fontFamily: BRAND.fontFamily,
       fontFamilyCode: BRAND.fontFamilyCode,
       fontSize: 14,
@@ -170,12 +171,12 @@ export function buildTheme(dark: boolean): ThemeConfig {
       Table: {
         headerBg: palette.bgLayout,
         headerColor: palette.textSecondary,
-        rowHoverBg: dark ? '#23272D' : '#FAF8F3',
+        rowHoverBg: dark ? palette.fillTertiary : palette.fillSecondary,
         borderColor: palette.borderSecondary,
         cellPaddingBlock: 10,
       },
       Card: {
-        bodyPadding: 20,
+        bodyPadding: 24,
       },
       Button: {
         primaryShadow: 'none',
