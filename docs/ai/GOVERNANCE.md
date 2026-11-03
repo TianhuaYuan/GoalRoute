@@ -69,9 +69,9 @@
 
 从这些已归档文档起步。文档缺失、无法读取或版本标记不一致时，先检查仓库里其他现有说明；没有足够依据则标为待确认，不要按文件名猜测旧版内容，也不要自行恢复未进入当前 `main` 的工作区稿。
 
-`AGENTS.md` 提到的 `docs/GitHub参考项目清单_v7.md` 与项目简述提到的学校评价表 xlsx **不在当前 `main`（`244026e`）**。开源借鉴以已提交的 [`docs/research/github-evaluation.md`](../research/github-evaluation.md) 与 [`docs/research/reference-projects-2026-11.md`](../research/reference-projects-2026-11.md) 为准。学校节点日期以项目简述 §1 已写入的四次交付为准。
+`AGENTS.md` 提到的 `docs/GitHub参考项目清单_v7.md` 与项目简述提到的学校评价表 xlsx **不在当前 `main`（快照 `d7814e8`）**。开源借鉴以已提交的 [`docs/research/github-evaluation.md`](../research/github-evaluation.md) 与 [`docs/research/reference-projects-2026-11.md`](../research/reference-projects-2026-11.md) 为准。学校节点日期以项目简述 §1 已写入的四次交付为准。
 
-决策日志正文中的旧提交哈希属于 Git 重建前的工作区记录。当前 `main` 历史只有文档基线 `244026e`，不能用那些旧哈希当作本仓库可检出的证据。
+决策日志正文中的旧提交哈希属于 Git 重建前的工作区记录。当前 `main` 历史从文档重建点 `244026e` 开始，其后只有同日的流程文档与 ALLOW 骨架提交；不能用那些旧哈希当作本仓库可检出的证据。
 
 ## 5. 先搜再造
 

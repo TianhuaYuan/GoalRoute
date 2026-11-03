@@ -22,7 +22,7 @@
 | [`docs/architecture.md`](../architecture.md) | 架构基线 | 程序总负责人指定的设计角色 | 已接受 ADR 需要反映到架构正文时。不在实现 PR 里顺手改架构 |
 | [`docs/decisions/`](../decisions/) | ADR-0001～0005 与详细设计决策日志 | 起草角色写入，接受状态以文件中的决策记录为准 | 有新的产品、架构或数据模型决策时。只留在会话或 Notion 里不算记录 |
 | [`docs/design/01-proposal-and-apply-contract.md`](../design/01-proposal-and-apply-contract.md) | Contract v0.1 冻结契约 | 冻结后只按变更申请修订 | 用户裁定契约变更时。审查报告留在 [`docs/reviews/`](../reviews/) |
-| `docs/testing/` | 测试策略、清单、与需求的对应关系 | 测试 | 新的关键路径、闸门变化或测试命令落地时。目录在当前 `244026e` 基线中尚未建立，由测试按本表补齐，不在本文假装已有正文 |
+| `docs/testing/` | 测试策略、清单、与需求的对应关系 | 测试 | 新的关键路径、闸门变化或测试命令落地时。目录已在当前 `main` 建立（PR #6）；内容状态以 `docs/testing/` 自身为准，不在本文假装用例已通过 |
 | [`docs/handoffs/TEMPLATE.md`](../handoffs/TEMPLATE.md) 及当次交接 | 跨 Agent 恢复现场 | 交出任务的角色 | 换人、中断或换环境时。接手人只写角色标题。同一事项只放一处 |
 | [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md) | 当前阶段、闸门、里程碑、风险、下一步 | 程序总负责人 | 基线提交、闸门或阶段判断变化时 |
 | [`docs/ai/GOVERNANCE.md`](GOVERNANCE.md)、[`AGENT_ROLES.md`](AGENT_ROLES.md)、[`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md)、[`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md)、[`WORKFLOW.md`](WORKFLOW.md) | 站立规则、角色、企业流程、代审清单、Agent 微循环 | 程序总负责人 | 授权方式、角色或流程步骤变化时 |
@@ -54,8 +54,8 @@
 
 ## 5. 当前基线里没有、但文档集要求存在的项
 
-截至 `main` `244026e`：
+截至 `main` `d7814e8`：
 
-- 没有 `docs/testing/`。下一步由测试建立策略与清单。
-- 没有应用源码、ORM/Alembic 正式迁移或脚手架。这符合闸门，不是文档遗漏。
+- `docs/testing/` 已有测试策略、验收清单与用例；未执行项仍标 Pending 或 Not Verified。
+- 已有 ALLOW 范围内的前端 Mock 骨架，以及只做健康检查的 FastAPI 工程壳；没有正式 Alembic 修订，也没有业务 ORM 写入路径。这符合闸门，不是文档遗漏。
 - `docs/GitHub参考项目清单_v7.md` 与学校评价表 xlsx 未入库。不要补写一份猜测稿。借鉴看 `docs/research/`，里程碑日期看项目简述已写明的四次节点。
