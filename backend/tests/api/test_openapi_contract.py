@@ -1,0 +1,83 @@
+"""The generated OpenAPI surface must match the documented route table.
+
+The expected set mirrors `docs/design/api-skeleton.md` §14.1. Adding, removing
+or renaming a registered route therefore fails this test until the document
+(and this list) are updated together, which keeps the contract check honest.
+"""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+EXPECTED_OPERATIONS: set[tuple[str, str]] = {
+    # Liveness / readiness
+    ("GET", "/health"),
+    ("GET", "/api/v1/health"),
+    ("GET", "/api/v1/ready"),
+    # Auth (U-13)
+    ("GET", "/api/v1/auth/csrf"),
+    ("POST", "/api/v1/auth/register"),
+    ("POST", "/api/v1/auth/login"),
+    ("POST", "/api/v1/auth/logout"),
+    ("GET", "/api/v1/auth/me"),
+    # Goals
+    ("GET", "/api/v1/goals"),
+    ("POST", "/api/v1/goals"),
+    ("GET", "/api/v1/goals/{goalId}"),
+    ("GET", "/api/v1/goals/{goalId}/stats"),
+    ("GET", "/api/v1/goals/{goalId}/calendar"),
+    ("GET", "/api/v1/goals/{goalId}/proposals"),
+    ("GET", "/api/v1/goals/{goalId}/audits"),
+    # Planning attempts
+    ("POST", "/api/v1/goals/{goalId}/planning-attempts"),
+    ("GET", "/api/v1/goals/{goalId}/planning-attempts"),
+    ("GET", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}"),
+    ("POST", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel"),
+    # Proposals and confirm
+    ("GET", "/api/v1/proposals/{proposalId}"),
+    ("PUT", "/api/v1/proposals/{proposalId}"),
+    ("POST", "/api/v1/proposals/{proposalId}/reject"),
+    ("POST", "/api/v1/proposals/{proposalId}/confirm"),
+    ("GET", "/api/v1/proposals/{proposalId}/confirmation"),
+    # Tasks and execution logs
+    ("PATCH", "/api/v1/tasks/{taskId}"),
+    ("GET", "/api/v1/tasks/{taskId}/execution-logs"),
+    ("POST", "/api/v1/tasks/{taskId}/execution-logs"),
+    ("PATCH", "/api/v1/tasks/{taskId}/execution-logs/{logId}"),
+    # Local-only diagnostics (D-2026-11-04-13/-15)
+    ("GET", "/api/v1/diagnostics/errors"),
+    ("GET", "/api/v1/diagnostics/metrics"),
+}
+
+
+def _operations(spec: dict) -> set[tuple[str, str]]:
+    return {
+        (method.upper(), path)
+        for path, item in spec["paths"].items()
+        for method in item
+        if method in {"get", "post", "put", "patch", "delete", "head", "options"}
+    }
+
+
+def test_openapi_matches_documented_route_table(client: TestClient) -> None:
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    spec = response.json()
+
+    actual = _operations(spec)
+    assert actual == EXPECTED_OPERATIONS, {
+        "missing_from_code": sorted(EXPECTED_OPERATIONS - actual),
+        "missing_from_docs": sorted(actual - EXPECTED_OPERATIONS),
+    }
+
+
+def test_openapi_operations_have_unique_ids(client: TestClient) -> None:
+    spec = client.get("/openapi.json").json()
+    operation_ids = [
+        item[method].get("operationId")
+        for item in spec["paths"].values()
+        for method in item
+        if method in {"get", "post", "put", "patch", "delete"}
+    ]
+    assert all(operation_ids), "Every operation must expose an operationId."
+    assert len(operation_ids) == len(set(operation_ids)), "operationIds must be unique."

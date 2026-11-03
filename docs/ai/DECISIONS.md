@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-17 OpenAPI 路由集合断言与错误码总表（文档 + 测试）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「接口与文档一致性：生成的 OpenAPI 与 docs/design/ 契约逐条核对，缺的补文档、错的修代码；错误码清单整理成一张表」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① 新增 `backend/tests/api/test_openapi_contract.py`：对 `/openapi.json` 的 `(method, path)` 集合做等值断言，并校验 `operationId` 唯一；② `docs/design/api-skeleton.md` 新增 §14：实测路由表（24 路径 / 31 操作）、错误码总表（含 `details.violations[].code`）、差异处理；③ 修正 §12.1 过期句与 §12.4 任务写入描述 |
+| 依据 | 用户本轮第一批「接口与文档一致性」；此前路由文档分散在 §12、§13、§13.5，无单一可机检清单 |
+| 明确不做 | 不为 `GET /goals/{goalId}/tasks`、`GET /goals/{goalId}/stages`、`GET /tasks/{taskId}`、`PATCH /goals/{goalId}` 新增路由（读取已由目标详情内嵌提供）；不改错误码取值、不改写路径语义；不新增迁移；不解除生产/共享 BLOCK |
+| 证据 | 容器内 `pytest -q` → `84 passed, 1 warning`；`test_openapi_contract.py` → `2 passed`；`/openapi.json` 实测 24 路径 / 31 操作，与 §14.1 一致 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户要求改为「契约快照文件」方式（如生成并提交 `openapi.json` 基线）或调整错误码清单口径；撤销另立记录 |
+
 ### D-2026-11-04-16 审计查询接口（只读、按目标与时间范围）
 
 | 字段 | 内容 |
