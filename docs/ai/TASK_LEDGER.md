@@ -36,7 +36,7 @@
 | **GR-T-021** | 前端 | 打磨 11-13 原型 Mock 主流程可演示性 | 待审（用户） | [#23](https://github.com/TianhuaYuan/GoalRoute/pull/23) | ALLOW（Mock；触及 11-13 节点，主 Agent不合入） | antd 6、无 pro-components；`npm run build` 成功；Mock 边界写清；不接正式写入 | 2026-11-03 |
 | **GR-T-022** | 程序总负责人 | 清理 Notion 残留引用（`README.md` 第 69 行、`docs/design/api-and-data-model-change-checklist.md` T4；历史 handoffs 不改） | 待办 | 无；需用户授权动 `docs/ai` 外文件 | ALLOW | 两处不再把 Notion 当当前事实源；历史文件保留原文并标明历史 | 2026-11-03 |
 | **GR-T-011** | 前端 / 产品文档 | 2026-11-13 软件原型（八周学习目标主流程页面与交互） | 在办 | Mock 骨架已合入 #11；演示脚本 #18、测试走查 #21、前端打磨 #23 均待审 | ALLOW（Mock 允许） | 主流程页面可点击演示；Mock 标注清楚；**节点交付与节点 PR 最终合入由用户拍板** | 2026-11-03 |
-| **GR-T-012** | 程序总负责人 | 可交接的 agent 规范文档体系（本手册、台账、决策、模板、五角色规范） | 待审（主 Agent） | 本 PR | ALLOW | 五份文件齐全；命令可用；无 BLOCK 解除、无业务代码、无 11-13 节点改动 | 2026-11-03 |
+| **GR-T-012** | 程序总负责人 | 可交接的 agent 规范文档体系（本手册、台账、决策、模板、五角色规范） | 待审（主 Agent） | [#25](https://github.com/TianhuaYuan/GoalRoute/pull/25) | ALLOW | 五份文件齐全；命令可用；无 BLOCK 解除、无业务代码、无 11-13 节点改动 | 2026-11-03 |
 | **GR-T-013** | 产品文档 / 程序总负责人 | Issue #1「企业级流程文档 + 专项文档入库」 | 已合入 | [Issue #1](https://github.com/TianhuaYuan/GoalRoute/issues/1)（已关闭） | ALLOW | 仓内交付物已合入；用户 2026-11-03 关闭，无剩余排期 | 2026-11-03 |
 | **GR-T-014** | 全角色 | 2026-12-18 一期：账号隔离、持久化、建议 → 确认 → 写入闭环 | 阻塞 | 无 | BLOCK（`BLOCK-01`～`BLOCK-03`） | 设计 P1 关闭、用户解除对应 BLOCK 后才可开工 | 2026-11-03 |
 | **GR-T-015** | 全角色 | 2027-01-17 完整系统：多视图、提醒、统计、历史、部署与测试 | 待办 | 无 | 部分 BLOCK（正式路径） | 范围不因阶段排序缩减；前置节点完成后细化 | 2026-11-03 |
@@ -69,4 +69,4 @@
 
 | 日期 | 变更 | 证据 |
 | --- | --- | --- |
-| 2026-11-03 | 建立台账；填入 #1–#23、四类 BLOCK 与 P1 缺口；记录 `main` 快照 `bf08ce5` | 本文件所在 PR；[`p1-closure-gaps.md`](../decisions/p1-closure-gaps.md) |
+| 2026-11-03 | 建立台账；填入 #1–#23、四类 BLOCK 与 P1 缺口；记录 `main` 快照 `bf08ce5` | PR #25；[`p1-closure-gaps.md`](../decisions/p1-closure-gaps.md) |
