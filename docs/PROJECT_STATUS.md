@@ -6,13 +6,13 @@
 
 ## 1. 当前阶段
 
-**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。本页写入时 `main` 为 `148ffc7`（2026-11-03，PR #42 squash）。后端已有业务表：Alembic 修订 `0001_baseline` → `0004_execution_log_idempotency`，`alembic current` 为 `0004 (head)`；本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
+**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `148ffc7`（2026-11-03，PR #42 squash）；本页与台账的补记随 PR #43 合入（`1d775ec`），此后哈希以 `git rev-parse HEAD` 为准。后端已有业务表：Alembic 修订 `0001_baseline` → `0004_execution_log_idempotency`，`alembic current` 为 `0004 (head)`；本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
 
 | 项 | 事实 |
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| 本页写入点 `main` | `148ffc7`（2026-11-03，PR #42 squash）。截至撰写时无开放 PR；分支 `feat/task-write-api` 已随合并删除 |
+| `main` 快照 | 代码提交 `148ffc7`（PR #42 squash）；状态页/台账补记 `1d775ec`（PR #43 squash）。截至撰写时无开放 PR；`feat/task-write-api`、`docs/status-after-42` 均已随合并删除 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 
@@ -89,3 +89,4 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 - 2026-11-03 追加（任务写入，PR #42，`148ffc7`）：按 `D-2026-11-03-13` 落地 `PATCH /tasks/{id}` 与 `GET/POST /tasks/{id}/execution-logs`，迁移 `0004`。代审合入条件均已满足：只动契约允许范围、无 BLOCK 外推、无强推/改历史、测试真实通过（`pytest -q` → `43 passed`；`alembic current` → `0004 (head)`；真实 HTTP `200/201/200/409/400/422`；Mock 11 张新截图；`tsc -b && vite build` 通过）。自审中发现并随分支修复：执行记录 `GET` 误用 CSRF 依赖（前端只给写请求加头），改为 `require_user` 并补无 CSRF 头的读取断言。
 - 2026-11-03 追加（探针清理）：删前 `SELECT` 列出 3 个 `probe-%` 用户（419/420/421）与目标 374–376，计数 `users/goals/tasks/stages/proposals/attempts/confirmations/logs/audits/sessions = 3/3/9/3/3/3/3/2/18/3`；同事务删除后 `DELETE` 计数逐一对应，`probe_users_left=0`，总量回到 `users=11 / goals=12 / tasks=21 / execution_logs=0`。另建过一次 `probe-ui-*` 临时用户，创建后即删（同样按用户级联）。未动其他数据、未删卷、未重建库。
 - 2026-11-03 追加（未验证项）：api 模式浏览器内写入走查 `Not Verified`。尝试路径为「API 登录取会话/CSRF → 导出 `--state` → 注入浏览器」，在 `agent-browser --state` 一步被租户策略拒绝（禁止物化/复用含会话与 CSRF cookie 的浏览器状态）。未绕过、未以截图冒充；证据包已按 `Not Verified` 标注。
+- 2026-11-03 追加（状态回填，PR #43，`1d775ec`）：台账 `GR-T-042`～`GR-T-046` 与状态页 §1/§2/§3/§5/§6/§7 已按 #42 合入事实回填；证据包写入 api 浏览器走查 `Not Verified` 的卡点与拒绝原文，以及探针清理的 SELECT/DELETE 计数。代码零改动，闸门未变。
