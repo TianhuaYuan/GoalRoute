@@ -19,6 +19,7 @@ import logging
 from typing import Any, Protocol
 
 import httpx
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from app.core.config import Settings
 from app.core.errors import ApiError
@@ -46,6 +47,34 @@ SYSTEM_PROMPT = """你是 GoalRoute 的计划生成器。根据用户目标与�
 
 class ProviderError(RuntimeError):
     """Provider could not produce a usable plan; callers may fall back."""
+
+
+class TransientProviderError(ProviderError):
+    """Retryable provider failure (HTTP 429/5xx or transport error)."""
+
+
+RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+PROVIDER_MAX_ATTEMPTS = 3
+
+
+@retry(
+    retry=retry_if_exception_type((TransientProviderError, httpx.TransportError)),
+    stop=stop_after_attempt(PROVIDER_MAX_ATTEMPTS),
+    wait=wait_exponential(multiplier=0.2, max=1.5),
+    reraise=True,
+)
+def _post_chat(
+    client: httpx.Client,
+    endpoint: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+) -> httpx.Response:
+    """POST once per attempt; 429/5xx and transport errors are retried upstream."""
+
+    response = client.post(endpoint, headers=headers, json=body)
+    if response.status_code in RETRYABLE_STATUS:
+        raise TransientProviderError(f"provider returned HTTP {response.status_code}")
+    return response
 
 
 class PlanProvider(Protocol):
@@ -209,14 +238,17 @@ class OpenAICompatibleProvider:
         }
         try:
             with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                response = client.post(
+                response = _post_chat(
+                    client,
                     self._endpoint,
-                    headers={
+                    {
                         "Authorization": f"Bearer {self._api_key}",
                         "Content-Type": "application/json",
                     },
-                    json=body,
+                    body,
                 )
+        except TransientProviderError as exc:
+            raise ProviderError(str(exc)) from exc
         except httpx.HTTPError as exc:
             raise ProviderError(f"provider request failed: {type(exc).__name__}") from exc
 
