@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-28 并发写入：修复锁后未刷新 revision 导致的“双成功”
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「并发压测：同一目标并发任务状态写入、同一 proposal 并发 confirm、并发创建目标，记录是否出现版本冲突误判、死锁或重复应用；发现问题就修」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增 `backend/tests/api/test_concurrency.py` 5 条（真实 API + 真实 PostgreSQL，`ThreadPoolExecutor`）：① 8 线程对同一任务写 `IN_PROGRESS`（同一 `sv-1`）；② 9 线程写同一目标的 3 个任务（同一 `sv-1`）；③ 6 线程对同一 proposal 用不同幂等键 confirm；④ 8 线程用同一幂等键 confirm；⑤ 10 线程并发创建目标。修复 `backend/app/api/routes/tasks.py::_lock_goal`：锁查询加 `.execution_options(populate_existing=True)`。 |
+| 依据 | 修复前：① 出现 **2 个 200**（`sv-2`、`sv-3` 各一次），即同一 `sv-1` 被两次接受，属丢失更新。根因是 `_owned_task` 已把 `Goal` 放进 SQLAlchemy identity map，随后 `SELECT ... FOR UPDATE` 返回同一实例但不刷新属性，锁等待结束后 `goal.revision` 仍是旧值。修复后：① `1×200 + 7×409 SOURCE_VERSION_CONFLICT`、目标 `sv-3`；② `1×200 + 8×409`、`sv-3`；③ `1×200 + 1×409 CONFIRMATION_IN_PROGRESS + 4×409 PROPOSAL_ALREADY_APPLIED`，任务数仍为 3；④ `1×200 APPLIED + 6×200 replayed + 1×202 RESULT_PENDING_CHECK`，任务数仍为 3；⑤ `10×201`，10 个不同 `goalId`，列表可查回 10 条。全程无 5xx、无死锁超时。 |
+| 明确不做 | 不改 confirm 的 advisory lock/lease 设计；不改幂等键格式（必须为 UUID）；不引入压测框架；不做多进程/多实例压测；不调整数据库隔离级别 |
+| 证据 | 证据包 §21；`backend/tests/api/test_concurrency.py` 可复跑 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 任务状态写入改为单语句条件更新或更换 ORM 会话策略时重审 |
+
 ### D-2026-11-04-27 规模验证：315 任务只测真实响应，不做猜测性优化
 
 | 字段 | 内容 |
