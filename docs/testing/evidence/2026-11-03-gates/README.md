@@ -443,3 +443,28 @@ $ grep -r "@ant-design/pro-components" frontend/package.json frontend/src   # �
 | 回归 | `docker compose exec -T backend python -m pytest -q` | `87 passed, 1 warning in 13.34s` |
 
 未验证：定时/增量备份、异地存放、跨机恢复、保留策略、人工 GUI 发布演练。备份文件含本机测试数据，未提交（`backups/` 已加入 `.gitignore`），实测后已删除。
+
+## 17. 本机性能基线（2026-11-04）
+
+**测量脚本**：`backend/scripts/measure_latency.py`（容器内用 `httpx` 打真实 `http://127.0.0.1:8000`，真实 PostgreSQL；脚本自建 `perf-*@example.com` 用户与目标，跑完由人工按序清理，未触碰既有用户数据）。
+
+**方法**：串行同步请求，每条样本用 `time.perf_counter()` 计时；无并发、无预热样本（先做 1 次 `/health` 与 CSRF 初始化）；p50/p90/p95 为最近秩；单位毫秒。样本量：login 15、createGoal 10、generatePlan 10、confirm 8、updateTaskStatus 20、createExecutionLog 15、stats 20、calendar 20。数据规模：默认种子方案（每目标约 3 任务 / 9 条 diff），**不是大数据集基线**。
+
+| 端点 | n | min | p50 | p90 | p95 | max | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| login（`POST /auth/login`） | 15 | 53.12 | 66.44 | 73.18 | 73.18 | 79.16 | 65.06 |
+| createGoal（`POST /goals`） | 10 | 7.98 | 8.77 | 9.75 | 10.56 | 10.56 | 8.92 |
+| generatePlan（`POST /goals/{id}/planning-attempts`） | 10 | 15.90 | 17.14 | 19.00 | 20.07 | 20.07 | 17.50 |
+| confirm（`POST /proposals/{id}/confirm`） | 8 | 28.83 | 30.33 | 32.93 | 35.15 | 35.15 | 30.87 |
+| updateTaskStatus（`PATCH /tasks/{id}`） | 20 | 11.65 | 13.42 | 16.81 | 17.87 | 40.32 | 14.98 |
+| createExecutionLog（`POST /tasks/{id}/execution-logs`） | 15 | 12.08 | 13.42 | 18.87 | 18.87 | 22.60 | 14.88 |
+| goalStats（`GET /goals/{id}/stats`） | 20 | 4.92 | 5.69 | 8.46 | 10.94 | 13.43 | 6.49 |
+| goalCalendar（`GET /goals/{id}/calendar`） | 20 | 5.02 | 5.99 | 6.94 | 8.50 | 12.76 | 6.35 |
+
+**最慢项**：`login` p95 = 73.18ms（Argon2 口令校验主导，属于有意为之的安全成本，不是查询问题）。其余端点 p95 ≤ 35.15ms。
+
+**是否发现 N+1 / 全表扫描**：读路径未发现。`stats` / `calendar` / `goals/{id}` 每次请求固定 2–4 条查询，均按 `goal_id` / `user_id` 过滤，对应索引已存在（`ix_goals_user_id`、`ix_tasks_goal_id_status_due_date`、`ix_execution_logs_goal_id_recorded_at`、`ix_proposals_goal_id_created_at`）；代码中无“按行再查”的循环。因此本轮**未改代码**，只留基线。`updateTaskStatus` 的单条 40.32ms 为 p95 之外的偶发尖峰（20 条样本中 1 条），未复现。
+
+**清理记录**：`DELETE execution_logs 15 / goal_audits 107 / confirmation_executions 18 / proposals 38 / planning_attempts 38 / tasks 54 / stages 18 / goals 36 / auth_sessions 32 / users 2`，剩余 `perf-*` 用户 0。
+
+**未验证**：大任务量（数百任务）下的 stats/calendar 放大行为（转入边界用例批次）；并发/多实例；P99 与长时间漂移；前端端到端时延。
