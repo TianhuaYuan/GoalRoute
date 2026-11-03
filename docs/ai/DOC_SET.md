@@ -7,10 +7,10 @@
 
 | 轨道 | 位置 | 内容 | 不是什么 |
 | --- | --- | --- | --- |
-| Notion | 任务板、纪要、交接调度 | 谁在做、状态、阻塞、会议结论的协作记录 | 不是需求、架构或代码的事实源 |
-| GitHub | `TianhuaYuan/GoalRoute` 的 `docs/` 与实现 | 已合并提交中的项目定义、需求、架构、ADR、契约、测试说明和代码 | 不是聊天记录或看板状态的副本 |
+| 事实 | GitHub `TianhuaYuan/GoalRoute` 的 `docs/` 与实现 | **唯一事实源**：已合并提交中的项目定义、需求、架构、ADR、契约、测试说明和代码 | 不是聊天记录或台账状态的副本 |
+| 调度 | [`TASK_LEDGER.md`](TASK_LEDGER.md) | 任务 ID、角色、状态、PR、闸门、验收与更新日期 | 不是需求、架构或代码的事实源 |
 
-纪要可以先记在 Notion。一旦结论改变范围、技术基线、契约或闸门，必须再写入 Git 文档并经对应审批，否则不算生效。
+**Notion 已于 2026-11-03 起停用，不读不写**（见 [`DECISIONS.md`](DECISIONS.md) `D-2026-11-03-01`）。会议结论若改变范围、技术基线、契约或闸门，必须再写入 Git 文档并经对应审批，否则不算生效。
 
 ## 2. 必要文档集
 
@@ -20,12 +20,13 @@
 | [`docs/00-project-brief.md`](../00-project-brief.md) | 项目定义、阶段交付、非目标 | 产品文档起草，范围变化由用户确认 | 范围、里程碑或成功标准变化时 |
 | [`docs/requirements.md`](../requirements.md) | R1–R12 与验收标准 | 产品文档 | 细化已确认需求的可观察标准时。未批准规则保持“待定”，不写成已批准 |
 | [`docs/architecture.md`](../architecture.md) | 架构基线 | 程序总负责人指定的设计角色 | 已接受 ADR 需要反映到架构正文时。不在实现 PR 里顺手改架构 |
-| [`docs/decisions/`](../decisions/) | ADR-0001～0005 与详细设计决策日志 | 起草角色写入，接受状态以文件中的决策记录为准 | 有新的产品、架构或数据模型决策时。只留在会话或 Notion 里不算记录 |
+| [`docs/decisions/`](../decisions/) | ADR-0001～0005 与详细设计决策日志 | 起草角色写入，接受状态以文件中的决策记录为准 | 有新的产品、架构或数据模型决策时。只留在会话里不算记录 |
 | [`docs/design/01-proposal-and-apply-contract.md`](../design/01-proposal-and-apply-contract.md) | Contract v0.1 冻结契约 | 冻结后只按变更申请修订 | 用户裁定契约变更时。审查报告留在 [`docs/reviews/`](../reviews/) |
 | `docs/testing/` | 测试策略、清单、与需求的对应关系 | 测试 | 新的关键路径、闸门变化或测试命令落地时。目录已在当前 `main` 建立（PR #6）；内容状态以 `docs/testing/` 自身为准，不在本文假装用例已通过 |
 | [`docs/handoffs/TEMPLATE.md`](../handoffs/TEMPLATE.md) 及当次交接 | 跨 Agent 恢复现场 | 交出任务的角色 | 换人、中断或换环境时。接手人只写角色标题。同一事项只放一处 |
 | [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md) | 当前阶段、闸门、里程碑、风险、下一步 | 程序总负责人 | 基线提交、闸门或阶段判断变化时 |
-| [`docs/ai/GOVERNANCE.md`](GOVERNANCE.md)、[`AGENT_ROLES.md`](AGENT_ROLES.md)、[`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md)、[`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md)、[`WORKFLOW.md`](WORKFLOW.md) | 站立规则、角色、企业流程、代审清单、Agent 微循环 | 程序总负责人 | 授权方式、角色或流程步骤变化时 |
+| [`docs/ai/GOVERNANCE.md`](GOVERNANCE.md)、[`AGENT_ROLES.md`](AGENT_ROLES.md)、[`MAIN_AGENT_HANDBOOK.md`](MAIN_AGENT_HANDBOOK.md)、[`TASK_LEDGER.md`](TASK_LEDGER.md)、[`DECISIONS.md`](DECISIONS.md)、[`ROLE_BRIEF_TEMPLATE.md`](ROLE_BRIEF_TEMPLATE.md)、[`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md)、[`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md)、[`WORKFLOW.md`](WORKFLOW.md) | 站立规则、角色、主 Agent手册、任务台账、授权记录、派工模板、企业流程、代审清单、Agent 微循环 | 程序总负责人 | 授权方式、角色、任务状态或流程步骤变化时 |
+| `docs/acceptance/` | 节点验收脚本与验收口径 | 产品文档 | 节点演示或验收口径变化时。Mock 与模拟确认必须标注。当前随 PR #18 待审，未合入前不在 `main` |
 | [`docs/research/`](../research/) | 开源借鉴笔记 | 调研角色 | 每次准备借鉴外部项目时。不引入代码、不改基线 |
 | `AGENTS.md`、`README.md` | 仓库入口与协作硬约束 | 程序总负责人 | 入口链接或 Git/PR 授权变化时 |
 
@@ -50,11 +51,11 @@
 2. 用链接指向选题、简述、需求、架构、ADR 或契约的具体章节，不把 docx 整篇抄进 Markdown。
 3. 状态用文档里已有的词：已接受、已冻结、待定、待验证、ALLOW、CONDITIONAL、BLOCK、NOT READY。不自造同义词代替这些级别。
 4. 实现与文档不一致时，同一任务里改正文档或标明差异，不留过期的命令、字段或架构描述。
-5. Notion 只更新任务状态和链接。把 Git 路径和 PR 链接写回看板，不把 Notion 页面当作第二份需求规格。
+5. 任务状态只更新 [`TASK_LEDGER.md`](TASK_LEDGER.md) 与对应 PR，不把台账当作第二份需求规格。
 
 ## 5. 当前基线里没有、但文档集要求存在的项
 
-截至 `main` `d7814e8`：
+截至 `main` `fd0ec5b`（PR #17 squash；接手时以 `git rev-parse HEAD` 为准）：
 
 - `docs/testing/` 已有测试策略、验收清单与用例；未执行项仍标 Pending 或 Not Verified。
 - 已有 ALLOW 范围内的前端 Mock 骨架，以及只做健康检查的 FastAPI 工程壳；没有正式 Alembic 修订，也没有业务 ORM 写入路径。这符合闸门，不是文档遗漏。

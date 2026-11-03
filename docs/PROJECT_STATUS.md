@@ -2,6 +2,7 @@
 
 > 状态日期：2026-11-03（Asia/Shanghai）。汇总人：程序总负责人。
 > 本页只记录当前仓库事实与已归档决策，不新增产品范围。细则与站立规则见 [`docs/ai/GOVERNANCE.md`](ai/GOVERNANCE.md)。交接注记见 §7。
+> 当前任务与 PR 状态以 [`docs/ai/TASK_LEDGER.md`](ai/TASK_LEDGER.md) 为准；§1 的 `main` 快照是撰写时记录，接手时用 `git rev-parse HEAD` 对齐。
 
 ## 1. 当前阶段
 
@@ -71,6 +72,7 @@ Confirm Apply 保持 **BLOCK**。允许继续的是文档、Mock，以及经审�
 ## 7. 2026-11-03 交接注记
 
 - 只用角色标题的治理已合入：PR #14（`2980b0c`）。程序总负责人交接快照已合入：PR #16（`d7814e8`）。
-- 本轮文档与状态：PR #17（`fd0ec5b`，状态页与规则措辞刷新）、#19（architecture §10 对齐）、#20（P1 缺口清单）已合入；#18（11-13 演示脚本）、#21（测试刷新与走查）待用户批。
+- 本轮文档与状态：PR #17（`fd0ec5b`，状态页与规则措辞刷新）、#19（architecture §10 对齐）、#20（P1 缺口清单）、#22（本轮状态与开放 PR 事实）已合入；#18（11-13 演示脚本）、#21（测试刷新与走查）、#23（前端 Mock 主流程打磨）待用户批，节点相关合入交用户。
 - Issue #1 已关闭：M0 文档交付物（#2–#9）均已在 `main`，无剩余工作。
+- Notion 残留文档页已删除。历史记录：Notion 已于 2026-11-03 停用；当前任务状态见 [`docs/ai/TASK_LEDGER.md`](ai/TASK_LEDGER.md)，本节不再表示 Notion 仍在用。
 - 程序总负责人交接文件：[`docs/handoffs/2026-11-03-program-owner-transfer.md`](handoffs/2026-11-03-program-owner-transfer.md)。
