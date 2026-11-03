@@ -71,6 +71,7 @@
 | `priority` | TEXT | NOT NULL，≤ 32；**取值待 U-03 其余裁定**，不设枚举 CHECK |
 | `due_date` | DATE | NULL（用户时区业务日） |
 | `weekly_available_minutes` | INTEGER | NULL；`CHECK (>= 0)`；`0`＝已知不可投入，`NULL`＝未设置（U-03/U-12） |
+| `completion_criteria` | TEXT | NULL，≤ 2000（目标级完成标准，前端 `goal.completionCriteria`；随 `0003_goal_completion_criteria` 修订加入） |
 | `revision` | BIGINT | NOT NULL DEFAULT 1，`CHECK (>= 1)`；目标级单调修订（D-001） |
 | `created_at` / `updated_at` | TIMESTAMPTZ | NOT NULL |
 
@@ -328,7 +329,7 @@ WHERE id = :goal_id AND revision = :source_version;
 - 复合 FK 依赖 `stages(goal_id,id)`、`tasks(goal_id,id)`、`tasks(goal_id,stage_id,id)` 的 `UNIQUE` 约束，必须与建表同批创建。
 - 部分唯一索引与 CHECK 在同一迁移内创建；`downgrade` 按逆序 `DROP TABLE`（先删引用方）。
 - 仅本机开发库执行；执行前确认库为空或已备份（见 `docs/dev/docker.md`）。生产/共享/未知环境仍 BLOCK。
-- 迁移后 `alembic current` 必须为 `0002_business_schema`；升降级各跑一次并记录真实输出（待执行，`PENDING_VALIDATION`）。
+- 迁移后 `alembic current` 必须为最新修订：`0002_business_schema` 建 10 张业务表，`0003_goal_completion_criteria` 追加 `goals.completion_criteria TEXT NULL` 与 `CHECK (completion_criteria IS NULL OR char_length(completion_criteria) <= 2000)`。`0002` 的升降级已在容器内验证；`0003` 已在容器内执行 `upgrade head`，`alembic current` 输出 `0003_goal_completion_criteria (head)`（见 `docs/dev/docker.md`），降级尚未执行。
 
 ## 8. 待裁定与不落库项（不得自行补全）
 

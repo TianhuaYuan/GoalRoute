@@ -119,6 +119,7 @@ class Goal(IdMixin, TimestampMixin, Base):
     priority: Mapped[str] = mapped_column(Text, nullable=False)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     weekly_available_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completion_criteria: Mapped[str | None] = mapped_column(Text, nullable=True)
     revision: Mapped[int] = mapped_column(
         BigInteger, nullable=False, server_default=text("1")
     )
@@ -133,6 +134,10 @@ class Goal(IdMixin, TimestampMixin, Base):
         CheckConstraint(
             "weekly_available_minutes IS NULL OR weekly_available_minutes >= 0",
             name="weekly_available_minutes_non_negative",
+        ),
+        CheckConstraint(
+            "completion_criteria IS NULL OR char_length(completion_criteria) <= 2000",
+            name="completion_criteria_length",
         ),
         CheckConstraint("revision >= 1", name="revision_positive"),
         Index("ix_goals_user_id", "user_id"),

@@ -1,18 +1,39 @@
-"""FastAPI application factory for the ALLOW engineering shell."""
+"""FastAPI application factory for the local development shell."""
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.api.router import register_routes
 from app.core.config import Settings
-from app.core.db import create_engine_from_settings, create_session_factory
+from app.core.db import create_engine_from_settings, create_session_factory, session_scope
+from app.core.errors import ApiError, error_body
+
+logger = logging.getLogger(__name__)
+
+
+async def _purge_expired_sessions(settings: Settings, session_factory) -> None:
+    """Delete expired auth sessions once per interval (single in-process task)."""
+
+    while True:
+        await asyncio.sleep(settings.session_cleanup_interval_seconds)
+        try:
+            with session_scope(session_factory) as session:
+                session.execute(text("DELETE FROM auth_sessions WHERE expires_at < now()"))
+                session.commit()
+        except Exception as exc:  # pragma: no cover - logged, never fatal
+            logger.warning("session cleanup failed: %s", type(exc).__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -22,17 +43,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        cleanup_task = asyncio.create_task(
+            _purge_expired_sessions(settings, session_factory)
+        )
         try:
             yield
         finally:
+            cleanup_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await cleanup_task
             engine.dispose()
 
     app = FastAPI(
         title="GoalRoute API",
         version="0.1.0",
         description=(
-            "ALLOW engineering shell. The OpenAPI document lists liveness "
-            "and readiness only."
+            "Local development shell: health/readiness, auth and goal routes. "
+            "Planning, proposals and confirm are not registered."
         ),
         lifespan=lifespan,
     )
@@ -48,6 +75,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Request-ID"] = request_id
         return response
 
+    @app.exception_handler(ApiError)
+    async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=error_body(
+                code=exc.code,
+                message=exc.message,
+                request_id=getattr(request.state, "request_id", None),
+            ),
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(
+        request: Request, _exc: RequestValidationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content=error_body(
+                code="INVALID_REQUEST",
+                message="Request body is invalid.",
+                request_id=getattr(request.state, "request_id", None),
+            ),
+        )
+
     register_routes(app)
 
     origins = [item.strip() for item in settings.cors_origins.split(",") if item.strip()]
@@ -55,9 +107,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=origins,
-            allow_credentials=False,
-            allow_methods=["GET"],
-            allow_headers=["*"],
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Content-Type", "X-XSRF-TOKEN", "Idempotency-Key"],
         )
 
     return app
