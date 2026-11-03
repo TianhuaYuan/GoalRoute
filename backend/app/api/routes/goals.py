@@ -37,6 +37,7 @@ from app.schemas.goals import (
     GoalDetail,
     GoalOut,
     GoalStats,
+    GoalUpdateRequest,
     StageOut,
     StatusCounts,
     TaskOut,
@@ -139,6 +140,153 @@ def list_goals(request: Request, user: User = Depends(require_user_with_csrf)) -
             .order_by(Goal.created_at.desc(), Goal.id.desc())
         ).scalars().all()
         return [_goal_out(goal) for goal in goals]
+
+
+def _parse_source_version(raw: str) -> int:
+    prefix = "sv-"
+    if not raw.startswith(prefix) or not raw[len(prefix):].isdigit():
+        raise ApiError(
+            422,
+            "INVALID_REQUEST",
+            "sourceVersion must be an sv-<revision> token.",
+            details={
+                "violations": [
+                    {
+                        "path": "sourceVersion",
+                        "code": "INVALID_SOURCE_VERSION",
+                        "message": "sourceVersion must be an sv-<revision> token.",
+                    }
+                ]
+            },
+        )
+    return int(raw[len(prefix):])
+
+
+_GOAL_UPDATE_FIELDS = {
+    "title": "title",
+    "description": "description",
+    "category": "category",
+    "priority": "priority",
+    "dueDate": "due_date",
+    "weeklyAvailableMinutes": "weekly_available_minutes",
+    "completionCriteria": "completion_criteria",
+}
+
+
+def _goal_snapshot(goal: Goal) -> dict[str, object]:
+    return {
+        camel: value.isoformat() if isinstance(value, date) else value
+        for camel, value in (
+            (camel, getattr(goal, attr)) for camel, attr in _GOAL_UPDATE_FIELDS.items()
+        )
+    }
+
+
+@router.patch("/{goalId}", response_model=GoalOut)
+def update_goal(
+    goalId: str,
+    payload: GoalUpdateRequest,
+    request: Request,
+    user: User = Depends(require_user_with_csrf),
+) -> GoalOut:
+    """R2: update user-owned goal fields with revision-guarded optimistic locking."""
+
+    changes = payload.model_dump(exclude_unset=True, exclude={"sourceVersion"})
+    if not changes:
+        raise ApiError(
+            422,
+            "INVALID_REQUEST",
+            "At least one editable goal field is required.",
+            details={
+                "violations": [
+                    {
+                        "path": "body",
+                        "code": "NO_FIELDS",
+                        "message": "Provide one of title, description, category, priority, dueDate, weeklyAvailableMinutes or completionCriteria.",
+                    }
+                ]
+            },
+        )
+    for required in ("title", "priority"):
+        if required in changes and changes[required] is None:
+            raise ApiError(
+                422,
+                "INVALID_REQUEST",
+                f"{required} cannot be null.",
+                details={
+                    "violations": [
+                        {
+                            "path": required,
+                            "code": "NULL_NOT_ALLOWED",
+                            "message": f"{required} cannot be cleared.",
+                        }
+                    ]
+                },
+            )
+
+    with session_scope(request.app.state.session_factory) as session:
+        goal = session.execute(
+            select(Goal)
+            .where(Goal.public_id == goalId, Goal.user_id == user.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
+        if goal is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
+
+        expected = _parse_source_version(payload.sourceVersion)
+        if expected != goal.revision:
+            raise ApiError(
+                409,
+                "SOURCE_VERSION_CONFLICT",
+                "The goal sourceVersion does not match the current revision.",
+                details={"sourceVersion": payload.sourceVersion},
+            )
+
+        before = _goal_snapshot(goal)
+        applied: dict[str, object] = {}
+        for camel, value in changes.items():
+            attr = _GOAL_UPDATE_FIELDS[camel]
+            if getattr(goal, attr) == value:
+                continue
+            setattr(goal, attr, value)
+            applied[camel] = value
+        if not applied:
+            raise ApiError(
+                422,
+                "INVALID_REQUEST",
+                "The submitted values already match the stored goal.",
+                details={
+                    "violations": [
+                        {
+                            "path": "body",
+                            "code": "NO_CHANGES",
+                            "message": "No submitted value differs from the stored goal.",
+                        }
+                    ]
+                },
+            )
+
+        revision_before = goal.revision
+        goal.revision = revision_before + 1
+        session.add(
+            GoalAudit(
+                user_id=user.id,
+                goal_id=goal.id,
+                entity_type="GOAL",
+                entity_public_id=goal.public_id,
+                operation="UPDATE",
+                before_snapshot=before,
+                after_snapshot=_goal_snapshot(goal),
+                source_version_before=revision_before,
+                source_version_after=goal.revision,
+                actor="USER",
+            )
+        )
+        session.commit()
+        session.refresh(goal)
+
+    return _goal_out(goal)
 
 
 @router.get("/{goalId}/stats", response_model=GoalStats)

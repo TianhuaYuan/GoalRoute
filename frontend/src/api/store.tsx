@@ -188,6 +188,37 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           return fail(api.messageOf(caught));
         }
       },
+      updateGoal: async (goalId, input) => {
+        const current = stateRef.current.goals.find((goal) => goal.goalId === goalId);
+        if (!current) return fail('找不到要编辑的目标。');
+        const payload: {
+          sourceVersion: string;
+          title?: string;
+          category?: string;
+          priority?: string;
+          dueDate?: string;
+          weeklyAvailableMinutes?: number;
+          completionCriteria?: string;
+        } = { sourceVersion: current.sourceVersion };
+        if (input.title !== current.title) payload.title = input.title;
+        if (input.category !== current.category) payload.category = input.category;
+        if (input.priority !== current.priority) payload.priority = input.priority;
+        if (input.dueDate !== current.dueDate) payload.dueDate = input.dueDate;
+        if (input.weeklyAvailableMinutes !== current.weeklyAvailableMinutes) {
+          payload.weeklyAvailableMinutes = input.weeklyAvailableMinutes;
+        }
+        if (input.completionCriteria !== current.completionCriteria) {
+          payload.completionCriteria = input.completionCriteria;
+        }
+        if (Object.keys(payload).length === 1) return ok('没有需要保存的变化。');
+        try {
+          const goal = await api.updateGoal(goalId, payload);
+          await refresh();
+          return ok(`已保存目标 ${goal.goalId}（sourceVersion ${goal.sourceVersion}）。`);
+        } catch (caught) {
+          return fail(api.messageOf(caught));
+        }
+      },
       setTaskStatus: async (taskId, status) => {
         const current = stateRef.current;
         const task = current.tasks.find((item) => item.taskId === taskId);

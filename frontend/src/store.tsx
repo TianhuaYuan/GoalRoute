@@ -28,6 +28,7 @@ export interface StoreApi {
   state: DemoState;
   refresh: () => Promise<void>;
   createGoal: (input: GoalInput) => Promise<OperationResult>;
+  updateGoal: (goalId: string, input: GoalInput) => Promise<OperationResult>;
   setTaskStatus: (taskId: string, status: TaskStatus) => Promise<OperationResult>;
   addLog: (log: ExecutionLog) => Promise<OperationResult>;
   /** U-10: correct `actualMinutes` and note within the server-side window. */
