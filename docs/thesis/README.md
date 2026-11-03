@@ -24,10 +24,11 @@
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
 | 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `79 passed, 1 warning in 10.93s`（2026-11-04） |
-| 覆盖率基线 | `2129 statements / 200 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
+| 全量测试 | 容器内 `81 passed, 1 warning in 11.72s`（2026-11-04） |
+| 覆盖率基线 | `2177 statements / 199 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
-| CI | GitHub Actions 仅测试与构建；最近一次 PR #57 运行 `41688478657` 为 `success` |
+| 审计查询 | 只读 `GET /goals/{goalId}/audits?since=&until=&entityType=&limit=`（本人、新→旧、时间含边界，`D-2026-11-04-16`） |
+| CI | GitHub Actions 仅测试与构建；最近一次 PR #59 运行 `41691008030` 为 `success`（backend 49s / frontend 44s） |
 | 闸门 | 闸 1～3 已签关闭（本机开发）；闸 4 条件关闭（替代证据） |
 | 真实模型 | 未接 key；provider 可插拔 + 确定性回退已实现 |
 

@@ -30,6 +30,15 @@ TOTAL  2129 statements  200 missed  91% coverage
 
 新增指标端点与两条用例后：`app/core/observability.py` 99%（77 行、1 行未覆盖）、`app/api/routes/diagnostics.py` 100%、`app/schemas/diagnostics.py` 100%；整体升到 91%（未设门槛，仅记录）。
 
+**2026-11-04 复测（加入审计查询接口，`D-2026-11-04-16`）：**
+
+```text
+TOTAL  2177 statements  199 missed  91% coverage
+81 passed, 1 warning in 24.05s
+```
+
+新增 `GET /goals/{goalId}/audits` 与两条用例后语句数 +48、未覆盖 -1；`app/schemas/goals.py` 100%、`app/api/routes/goals.py` 99%（140 行、2 行未覆盖），整体维持 91%（未设门槛，仅记录）。
+
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 
 ## 分模块现状
@@ -37,7 +46,7 @@ TOTAL  2129 statements  200 missed  91% coverage
 | 模块 | 覆盖率 | 主要未覆盖点 |
 | --- | --- | --- |
 | `app/models/entities.py`、`app/schemas/*` | 96%–100% | 分支极少 |
-| `app/api/routes/goals.py` | 98% | 两处防御分支 |
+| `app/api/routes/goals.py` | 99% | 两处防御分支 |
 | `app/api/routes/tasks.py` | 88% | 部分非法状态/错误分支 |
 | `app/api/routes/planning.py` | 84% | provider 异常与回退路径 |
 | `app/api/routes/auth.py` | 85% | 会话过期与登出边界 |

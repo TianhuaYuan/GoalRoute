@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-16 审计查询接口（只读、按目标与时间范围）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（既有授权「小事代我决定」；本项属 `GRADUATION_COMPLETION_PLAN` §1「权限与审计」补齐项） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增只读 `GET /api/v1/goals/{goalId}/audits`：本人该目标的 `goal_audits` 行，按 `created_at` 新→旧；`since`/`until`（含边界，缺省不限）；`entityType` 仅 `GOAL/STAGE/TASK/EXECUTION_LOG`；`limit` 1–100（默认 20）。响应 `{goalId, sourceVersion, items[{auditId, entityType, entityId, operation, actor, sourceVersionBefore, sourceVersionAfter, reason, beforeSnapshot, afterSnapshot, proposalId, confirmationId, createdAt}]}`，`proposalId`/`confirmationId` 输出公开 ID |
+| 依据 | 完成判据「审计可按目标与时间范围查询」；数据已由既有写路径同事务写入，本项只增加读取面 |
+| 明确不做 | 不新增审计写入路径、不改既有写语义与版本推进规则；不做分页游标/导出；不暴露内部自增 ID、`user_id` 或跨用户数据；不新增错误码（非法类型/时间倒置用 `422 INVALID_REQUEST` + `violations`），不新增迁移，不解除生产/共享 BLOCK |
+| 证据 | `tests/api/test_tasks_execution.py` 新增 `test_goal_audits_list_confirmation_and_task_writes`、`test_goal_audits_time_range_and_account_isolation`；容器内全量 `81 passed, 1 warning`；隔离测试同时覆盖 detail/stats/calendar/proposals/audits 读取与他人任务 `PATCH`/执行记录 `POST` 一律 `404`，且被拒写入不推进版本 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户要求改为全局审计中心、增加分页游标或对外导出；撤销另立记录 |
+
 ### D-2026-11-04-15 最小运行指标端点（进程内计数，仅本地）
 
 | 字段 | 内容 |

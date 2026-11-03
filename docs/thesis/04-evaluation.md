@@ -29,10 +29,11 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `79 passed, 1 warning in 10.93s` | 2026-11-04 容器内 pytest（含可观测性 10 条） |
-| 覆盖率基线 | `2129 statements, 200 missed, 91%`（不设门槛） | `docs/testing/coverage-baseline.md` |
+| 后端全量测试 | `81 passed, 1 warning in 11.72s` | 2026-11-04 容器内 pytest（含可观测性 10 条、审计与隔离 2 条） |
+| 覆盖率基线 | `2177 statements, 199 missed, 91%`（不设门槛） | `docs/testing/coverage-baseline.md` |
 | 可观测性 | `X-Request-ID` 与错误信封 `requestId` 同值；404/405/500 均为契约信封；本地诊断与指标接口仅 `APP_ENV=local` 可达 | `backend/tests/api/test_observability.py`；[证据 §7](../testing/evidence/2026-11-03-gates/README.md) |
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
+| 审计与账号隔离 | 审计只读接口按目标/时间/实体类型可查；他人 detail/stats/calendar/proposals/audits 与任务写入一律 `404` | 同上，2 条新用例；[证据 §8](../testing/evidence/2026-11-03-gates/README.md) |
 | 日历投影 | 周一周边界、周负载排除已完成、容量 0 时 `loadRate=null`、非法时区 422 | 同上，2 条新用例 |
 | provider 专项 | `14 passed` | `backend/tests/test_planning_provider.py` |
 | 提案生命周期 | `12 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py`；2026-11-04 与 confirm 合并跑 `22 passed` |
