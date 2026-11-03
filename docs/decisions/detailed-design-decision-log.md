@@ -40,19 +40,20 @@
 | **U-07 `APPROVED`（行为）** | 生成期间来源版本变化则尝试失败；保留符合 Frozen Contract 的 Attempt 历史，**不保存可确认的过期 Proposal**。依据：本轮负责人明确授权；R5–R7、Contract §3.5/§4、D-001。 | 快照与修订号须同一一致性视图取得；最终保存事务须再次比较 `goals.revision`，失败时只写 Attempt 的安全终态。Runtime §11 暂映射 `TOOL_FAILURE`，但最终保存发现的来源漂移不是工具故障；Frozen Contract §5.2 未列合适的专用生成漂移错误码。**需提出契约变更申请来确定公共错误表示，当前不得自行新增错误码**；该 API 错误映射保持待决。关联 I-03/C-03。 |
 | **U-11 `APPROVED`（ID 策略）** | 内部主键采用 `BIGINT`，对外 ID 采用不透明 ULID；客户端不得解析 ID 来推断类型、时间或归属。依据：本轮负责人明确授权；Contract §3.1 的服务端生成不透明字符串、ADR-0001 的 ORM/DTO 分离、数据库 §3/§8.8。 | Frozen Contract 的 `goal-8` 等值为示例，ID 仍是字符串，无规范性冲突；ADR-0001～0005 无相反主键规定。数据库草案的带类型前缀 ULID 是额外编码细节，批准文本未单独固定前缀；若保留，仍须满足不透明性与长度/唯一约束。内部 FK 与公共 ID 映射、库的维护/许可证及真实 MySQL 迁移待验证；关联 I-05/C-06 的互指 FK 修订。 |
 | **U-13 `APPROVED`（认证方向）** | 采用 MySQL 持久化的服务端 Session；以 HttpOnly Cookie 承载，设置合理 SameSite，生产环境启用 Secure，优先同源部署；状态修改请求必须验证 CSRF。用户以唯一邮箱和密码注册，可选显示名称；密码用成熟 Argon2id 实现哈希。登录轮换 Session，退出撤销 Session，身份由服务端 Session 校验；不引入 Redis，也不在 localStorage 长期存储认证凭据。依据：本轮 Project Owner 明确授权；R1、requirements §4、Contract §5.1/§9 的认证上下文与待定载体条款。 | Backend Agent 须提出 Cookie 过期时间、Session 清理调度及 CSRF 实现细节，并提供安全与功能测试证据；这些参数尚未批准。认证 Session 需与产品 `agent_sessions` 区分。数据库用户字段、Session 表及 API 注册/登录/退出和跨账号隔离须按已批方向核对；密码哈希与显示名称的字段约束须符合首期邮箱密码注册及可选显示名称，不能自行覆盖冻结契约。影响 DB、Backend/API、QA；关联 U-13，R1。 |
+| **U-13 实施参数 `APPROVED`** | Cookie **12 小时绝对过期**（与 Session 到期一致，不滑动续期）、`HttpOnly` + `SameSite=Lax` + 生产 `Secure` + `Path=/`；Session **每小时清理**过期项（单实例进程内调度，不引入 Redis）；CSRF 采用**双提交**（`XSRF-TOKEN` Cookie + `X-XSRF-TOKEN` 头，仅对写请求校验）；Argon2id `time_cost=3`、`memory_cost=64 MiB`、`parallelism=4`、`hash_len=32`、`salt_len=16`；登录轮换、退出撤销。由 `D-2026-11-03-11` 定稿，见 [`2026-11-03-u-parameters-finalization.md`](2026-11-03-u-parameters-finalization.md) §4。 | 安全与功能测试证据仍待补；DB 基线已按 `D-2026-11-03-10` 改为 PostgreSQL 16（本机开发），U-13 方向条目中的「MySQL 持久化」按此条理解为服务端持久化 Session 表。 |
 
 ### 3.1 保留未决或待验证
 
 | ID / 状态 | 未决范围、既有依据与下一步证据 | 阻断范围 |
 | --- | --- | --- |
 | **U-03（其他状态规则） `PENDING_OWNER_DECISION`** | 优先级取值、除显式重开外的完整任务状态转换矩阵仍未获批。依据：requirements §4、数据库 §8.2/§8.3、D-004；本轮仅新增批准 0 分钟语义。 | 对应任务写入 API、约束与状态测试；不阻断已批状态集合及 0 分钟规则。 |
-| **U-04 `PENDING_VALIDATION`** | 确认租约时长、锁等待、是否续租及接管条件需数据库设计和真实 MySQL 长/短事务、失联测试；60 秒仍为草案。依据：Contract §5.1.6、数据库 §6.5、Reviewer I-11/C-04。不能把它简化为固定秒数投票。 | Confirm Apply 恢复与正式参数。 |
+| **U-04 `参数已定稿 / 验证 PENDING_VALIDATION`** | 租约 **60 秒**、锁等待不超过租约时长、**不续租**、仅在「租约过期且能证明原事务已终止」时接管。由 `D-2026-11-03-11` 定稿，取值与影响面见 [`2026-11-03-u-parameters-finalization.md`](2026-11-03-u-parameters-finalization.md) §1。60 秒原为草案值，今作为本机开发实现参数。依据：Contract §5.1.6、数据库 §6.5、Reviewer I-11/C-04。 | 真实 PostgreSQL 并发、长/短事务、失联与接管实验仍未执行，**不得**写成验证通过；不能简化为固定秒数投票。 |
 | **U-05 `PENDING_VALIDATION`** | 生成执行者 owner/epoch/租约或等效机制、异常进程失效证据和多进程边界需 DB/Runtime 联合设计及强杀验证。依据：ADR-0002 §2.6、Contract §3.2、Reviewer I-01/C-01。 | GenerationAttempt 完整迁移与运行态收敛。 |
-| **U-06 `PENDING_VALIDATION`** | 不确定确认结果只在证明原事务已终止后才能标记回滚；租约到期或进程内注册表为空不足以证明。依据：ADR-0004、Contract §5.1.6、Reviewer I-04/C-05。需真实 MySQL 并发、kill/失联、响应丢失实验。 | Confirm Apply 崩溃恢复。 |
+| **U-06 `规则已定稿 / 验证 PENDING_VALIDATION`** | 不确定确认结果**不自动回滚、不自动重试写入**，保留 `INTERRUPTED_UNCERTAIN`；只有在证明原事务已终止后才能标记回滚或恢复。由 `D-2026-11-03-11` 定稿，见 [`2026-11-03-u-parameters-finalization.md`](2026-11-03-u-parameters-finalization.md) §2。依据：ADR-0004、Contract §5.1.6、Reviewer I-04/C-05。 | 真实 PostgreSQL 并发、kill/失联、响应丢失实验未执行；租约到期或进程内注册表为空仍不足以证明。 |
 | **U-08 `PENDING_OWNER_DECISION`** | 页面“即将到期”阈值仍未批准；数据库 §8.5 的三天只是建议。依据：R9、requirements §4。 | 提醒查询与展示。 |
 | **U-09 `PENDING_OWNER_DECISION`** | 方案、尝试、幂等键、审计与工具日志的保留/清理期限未定；数据库 §8.6 原型不清理只是建议。依据：R11/R12、ADR-0004、Contract §5.1.2。 | 清理策略与正式保留承诺。 |
 | **U-10 `PENDING_OWNER_DECISION`** | 目标状态是否存在及其枚举、执行记录纠错的开放范围、窗口和审计细则未批准；若允许任何纠错，必须同事务推进 `goals.revision` 并记录审计。依据：R2/R4、数据库 §8.7/§8.10、D-001、Reviewer I-07/C-08。 | 对应列、写入 API 与版本推进清单。 |
-| **U-12 `PENDING_OWNER_DECISION`** | 完成率、计划/实际差异、每周排期与近期安排公式仍需同源查询/API 契约。依据：R4/R10、requirements §4、ADR-0005。 | 统计、排期检查与确认有效性实现。 |
+| **U-12 `APPROVED`（统计与排期公式）** | 完成率＝已完成/已确认任务（分母 0 显示「—」）；计划实际差异＝Σ实际−Σ计划；每周排期按周一起算、容量为 0 不算负载率；负载率保留一位小数；近期安排为 `[今天, 今天+7 天]` 内未完成任务。由 `D-2026-11-03-11` 定稿，见 [`2026-11-03-u-parameters-finalization.md`](2026-11-03-u-parameters-finalization.md) §3。依据：R4/R10、requirements §4、ADR-0005。 | 需同源查询/API 契约与测试；「即将到期」阈值仍属 U-08，未批准，不写死。实现前不得宣称统计正确。 |
 
 已冻结且无需再次审批：原型期 `DELETE` 不开放；GenerationAttempt、Proposal、ConfirmationExecutionStatus 的公共状态集合固定；`EXPIRED` 不属于当前 Proposal 状态。新增公共错误码或改变冻结语义须先申请契约变更。
 

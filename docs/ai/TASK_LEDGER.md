@@ -13,7 +13,7 @@
 5. `阻塞` 必须写阻塞 ID（`BLOCK-01`～`BLOCK-04`）或待定决策 ID（`U-xx`）。
 6. 最近更新日期按 Asia/Shanghai 日历日。
 7. 不确定的事实标 `待确认`，不编造 PR、提交或完成状态。
-8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时为 `2c25a40`（PR #23 squash，2026-11-03）。之后以 `git rev-parse HEAD` 与 GitHub `main` 为准。
+8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时为 `f6ca187`（PR #28 squash，2026-11-03）。之后以 `git rev-parse HEAD` 与 GitHub `main` 为准。
 
 ## 2. 任务表
 
@@ -39,6 +39,10 @@
 | **GR-T-024** | 前端 | 日历快捷入口标注「可选桩」（`GoalDetailPage.tsx`，对齐 `docs/design/frontend-ia.md` §3） | 待办 | 无 | ALLOW | 入口文案或 README 明示可选桩；不影响主流程 | 2026-11-03 |
 | **GR-T-025** | 前端 | 对齐三视图文案与「去执行记录记一笔」动作语义（`PlanningPage.tsx`） | 待办 | 无 | ALLOW | 文案改为「三个入口都基于同一份已确认任务」 | 2026-11-03 |
 | **GR-T-026** | 前端 | `ProposalDiffView` 的 columns 后置 `useMemo` | 待办 | 无 | ALLOW | 行为不变；差异表体量增大时再优化 | 2026-11-03 |
+| **GR-T-030** | 后端 / 程序总负责人 | 本机开发环境四闸开启与数据库基线改 PostgreSQL 16 的落地准备（含连接参数探测） | 阻塞 | 待开 | BLOCK-01（环境未就绪） | 本机无 PostgreSQL 与 Docker；未建库、未迁移；需用户确认安装方式后继续 | 2026-11-03 |
+| **GR-T-031** | 产品文档 | 11-13 范围排除看板（写入 `DECISIONS.md` 与演示脚本口径） | 待审（主 Agent） | 本决策 PR | ALLOW | 看板不出现在 11-13 验收清单；不因缺看板判节点未完成 | 2026-11-03 |
+| **GR-T-032** | 程序总负责人 | U-04/U-06/U-12/U-13 实施参数定稿 | 待审（主 Agent） | 本决策 PR | ALLOW | 取值、依据、影响面成文；U-04/U-06 验证仍 `PENDING_VALIDATION`；U-05 未动 | 2026-11-03 |
+| **GR-T-033** | 程序总负责人 / 测试 | P1 关闭证据逐条核对（I-01～I-09） | 待审（主 Agent） | 本决策 PR | ALLOW | 只按 `main` 可指认产物判定；缺证据保持 `NOT READY` | 2026-11-03 |
 | **GR-T-011** | 前端 / 产品文档 | 2026-11-13 软件原型（八周学习目标主流程页面与交互） | 在办 | Mock 骨架 #11、演示脚本 #18、测试走查 #21、前端打磨 #23 均已合入；待走查证据包 | ALLOW（Mock 允许） | 主流程页面可点击演示；Mock 标注清楚；按脚本走查并留证据包 | 2026-11-03 |
 | **GR-T-012** | 程序总负责人 | 可交接的 agent 规范文档体系（本手册、台账、决策、模板、五角色规范） | 已合入 | [#25](https://github.com/TianhuaYuan/GoalRoute/pull/25) | ALLOW | 五份文件齐全；命令可用；无 BLOCK 解除、无业务代码、无 11-13 节点改动 | 2026-11-03 |
 | **GR-T-013** | 产品文档 / 程序总负责人 | Issue #1「企业级流程文档 + 专项文档入库」 | 已合入 | [Issue #1](https://github.com/TianhuaYuan/GoalRoute/issues/1)（已关闭） | ALLOW | 仓内交付物已合入；用户 2026-11-03 关闭，无剩余排期 | 2026-11-03 |
@@ -50,22 +54,24 @@
 
 | 阻塞 ID | 工作 | 责任角色 | 状态 | 解除条件（全部满足才可升级用户） |
 | --- | --- | --- | --- | --- |
-| **BLOCK-01** | 正式 Alembic 迁移 / 业务 ORM 写入路径 | 后端 | 阻塞 | 设计证据进入 `main` 的可评审载体；I-05/I-06 等 P1 缺口关闭；真实 MySQL 升降级验证；用户书面解除 |
-| **BLOCK-02** | Proposal 生成与持久化 | 后端 | 阻塞 | I-01～I-03 落实；来源漂移的公共错误表示经契约变更审批；用户书面解除 |
-| **BLOCK-03** | Confirm Apply 正式写入、幂等与崩溃恢复 | 后端 | 阻塞 | I-04、I-08、I-09 与 U-04/U-06 证明关闭；完整事务验证；用户书面解除 |
-| **BLOCK-04** | 完整业务联调 | 全角色 | 阻塞 | 上述正式路径关闭；U-12 公式确定；U-13 的 Cookie 时限、Session 清理与 CSRF 实现验证；用户书面解除 |
+| **BLOCK-01** | 正式 Alembic 迁移 / 业务 ORM 写入路径 | 后端 | 本机开发：已开启；其他环境：阻塞 | 设计证据进入 `main` 的可评审载体；I-05/I-06 等 P1 缺口关闭；真实 PostgreSQL 升降级验证；用户书面解除（本机开发环境已由 `D-2026-11-03-10` 开启） |
+| **BLOCK-02** | Proposal 生成与持久化 | 后端 | 本机开发：已开启；其他环境：阻塞 | I-01～I-03 落实；来源漂移的公共错误表示经契约变更审批；用户书面解除（同上） |
+| **BLOCK-03** | Confirm Apply 正式写入、幂等与崩溃恢复 | 后端 | 本机开发：已开启；其他环境：阻塞 | I-04、I-08、I-09 与 U-04/U-06 证明关闭；完整事务验证；用户书面解除（同上） |
+| **BLOCK-04** | 完整业务联调 | 全角色 | 本机开发：已开启；其他环境：阻塞 | 上述正式路径关闭；U-12 公式确定；U-13 的 Cookie 时限、Session 清理与 CSRF 实现验证；用户书面解除（同上） |
 
 ## 4. 待拍板 / 待确认事项（不阻塞所有工作，但限制对应范围）
 
 | 事项 | 现状 | 影响 |
 | --- | --- | --- |
-| U-04 / U-05 / U-06 | `PENDING_VALIDATION` | 确认租约、生成执行者失效、崩溃恢复；影响正式路径 |
+| U-04 / U-06 | 参数/规则已定稿（`D-2026-11-03-11`），验证仍 `PENDING_VALIDATION` | 确认租约 60 秒、不续租、仅在证明原事务终止后接管；不确定结果不自动回滚；真实 PostgreSQL 实验仍缺 |
+| U-05 | `PENDING_VALIDATION` | 生成执行者失效；未获定稿授权，影响正式路径 |
 | U-08 | `PENDING_OWNER_DECISION` | “即将到期”阈值；影响提醒展示 |
 | U-09 | `PENDING_OWNER_DECISION` | 过程记录保留/清理期限；影响清理策略 |
 | U-10 | `PENDING_OWNER_DECISION` | 目标状态、执行记录纠错范围；影响写入 API |
-| U-12 | `PENDING_OWNER_DECISION` | 完成率、计划/实际差异、排期公式；影响统计与确认有效性 |
-| U-13 实施参数 | 方向已批，参数待定 | Cookie 时限、Session 清理、CSRF 机制；影响认证实现与测试 |
-| 11-13 节点验收口径 | PR #18、#21、#23 已按用户批准合入；节点走查与证据包待做 | 节点交付仍由用户确认；Mock 不作为业务用例 Pass |
+| U-12 | **`APPROVED`**（`D-2026-11-03-11`） | 完成率/计划实际差异/每周排期/负载率/近期安排公式已定稿；仍需同源查询契约与测试 |
+| U-13 实施参数 | **已定稿**（`D-2026-11-03-11`） | Cookie 12 小时绝对过期、每小时清理、双提交 CSRF、Argon2id 参数；安全测试证据待补 |
+| 11-13 节点验收口径 | 走查已完成，证据包见 PR #30；看板**不在** 11-13 范围（`D-2026-11-03-09`） | 节点交付仍由用户确认；Mock 不作为业务用例 Pass |
+| 本机 PostgreSQL 16 环境 | 探测：无 `psql`、无服务、5432 未监听、Docker 不可用；仅有 MySQL 3306 | 等用户确认安装方式；未建库、未迁移、未跑真实 Confirm |
 | 远端已合并分支清理 | 已清理至仅 `main`（含 #18/#21/#23、#25/#27 分支）；新分支按同一规则随合入清理 | 不删未合并分支、不强推、不改历史 |
 | Notion 残留引用 | 已由 PR #26 清理：`README.md` 与 `docs/design/api-and-data-model-change-checklist.md` 均改走 Git 台账；`docs/handoffs/` 历史文件保留原文并标历史 | 以 `D-2026-11-03-01` 为准；不再需要额外授权 |
 
@@ -77,3 +83,4 @@
 | 2026-11-03 | 对齐 #26：`GR-T-022` 转为已合入；Notion 残留清理完成；`main` 快照更新为 `cb049ba` | [PR #26](https://github.com/TianhuaYuan/GoalRoute/pull/26) |
 | 2026-11-03 | #25 已由主 Agent 自审合入：`GR-T-012` 转为已合入；`main` 快照更新为 `be51194` | [PR #25](https://github.com/TianhuaYuan/GoalRoute/pull/25) |
 | 2026-11-03 | 合入 #18/#21/#23：`GR-T-010`/`GR-T-020`/`GR-T-021` 转已合入，`GR-T-011` 仍在办（待走查）；新增 minor `GR-T-024`～`GR-T-026`；主干验证 pytest 5 passed、前端 build 通过；`main` 快照 `2c25a40` | [PR #18](https://github.com/TianhuaYuan/GoalRoute/pull/18) / [PR #21](https://github.com/TianhuaYuan/GoalRoute/pull/21) / [PR #23](https://github.com/TianhuaYuan/GoalRoute/pull/23) |
+| 2026-11-03 | 记录 `D-2026-11-03-09`～`-11`：11-13 不含看板；本机开发四闸开启且数据库目标改 PostgreSQL 16；U-04/U-06/U-12/U-13 定稿；P1 逐条核对结论仍 `NOT READY`；新增 `GR-T-030`～`GR-T-033`；BLOCK 表加「本机开发已开启」注记，其他环境仍阻塞 | 本决策 PR；[`2026-11-03-u-parameters-finalization.md`](../decisions/2026-11-03-u-parameters-finalization.md)；[`p1-closure-gaps.md`](../decisions/p1-closure-gaps.md) |
