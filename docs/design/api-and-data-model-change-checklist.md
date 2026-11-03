@@ -89,7 +89,7 @@
 | T1 | 列出实际执行的 pytest/手动命令与结果；未跑标 Not Verified | ☐ |
 | T2 | 关键负例：未确认不变、跨账号 404、校验失败不写（在允许的实现范围内） | ☐ |
 | T3 | 更新了必要文档（Contract 摘录、api-skeleton、handoff） | ☐ |
-| T4 | Notion 任务板状态已更新（Building→Review） | ☐ |
+| T4 | 任务状态已记入 Git 台账或 PR 描述（分支、PR 链接、阻塞） | ☐ |
 | T5 | 交接：`docs/handoffs/` 或 PR 内含下一步最小任务 | ☐ |
 
 ## 7. 程序总负责人代审签核
