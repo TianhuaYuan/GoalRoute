@@ -26,6 +26,7 @@ function menuItems(goalId: string | undefined): MenuProps['items'] {
       children: [
         { key: `/goals/${goalId}`, label: '概览' },
         { key: `/goals/${goalId}/tasks`, label: '阶段任务' },
+        { key: `/goals/${goalId}/board`, label: '任务看板' },
         { key: `/goals/${goalId}/execution`, label: '执行记录' },
         { key: `/goals/${goalId}/planning`, label: '方案预览' },
       ],
@@ -33,14 +34,14 @@ function menuItems(goalId: string | undefined): MenuProps['items'] {
   }
   items.push({
     type: 'group',
-    label: '后续视图',
+    label: '视图',
     children: [
       {
         key: goalId ? `/goals/${goalId}/calendar` : '/calendar-unavailable',
-        label: '日历（原型可后置）',
+        label: '日历',
         disabled: !goalId,
       },
-      { key: '/dashboard', label: '统计（原型可后置）' },
+      { key: '/dashboard', label: '统计' },
     ],
   });
   return items;
