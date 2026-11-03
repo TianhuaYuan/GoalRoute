@@ -405,3 +405,5 @@ PROCESSING -> INTERRUPTED_UNCERTAIN   # 进程中断，结果待核查
 | `0006_agent_sessions` | R12 `agent_sessions`、`agent_messages` | 是 |
 
 `0006` 已在独立 scratch 库完成 `upgrade head → downgrade base → upgrade head` 往返（与 `0005_planning_trace` 串联执行）：降级后仅剩 `alembic_version`，升级后 14 张表（13 业务表 + `alembic_version`）。约束/索引名称已用 `pg_constraint`、`pg_indexes` 核对。证据与开发库待修复状态见 `docs/testing/migration-reversibility.md`。
+
+> 操作提示：`0005_planning_trace.py` 只存在于后端 R5 分支，本数据线分支单独检出时 `alembic upgrade head` 会因找不到 `0005_planning_trace` 而失败。合并入口必须先合入 R5，再合入本分支；两者都进入 `main` 后才可正常升级。
