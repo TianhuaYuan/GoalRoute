@@ -1,14 +1,15 @@
 # 测试文档索引
 
-> 状态：文档基线（2026-11-03）。依据 `main` `244026e` 上的需求、契约与 ADR 编写。
+> 状态：文档基线（2026-11-03）。依据 `main` `fd0ec5b` 上的需求、契约、ADR 与 Mock 骨架编写。
 >
-> **没有已执行用例，也不宣称 Pass。** Confirm Apply、正式 Alembic、Proposal 持久化仍为 BLOCK 时，确认相关项保持 Pending。
+> **已执行的是工程健康检查**（后端 pytest 5 passed、前端 build 通过），不是业务用例。**没有任何 R/CA 用例 Pass。** Confirm Apply、正式 Alembic、Proposal 持久化仍为 BLOCK 时，确认相关项保持 Pending。
 
 | 文件 | 用途 |
 | --- | --- |
 | [`STRATEGY.md`](STRATEGY.md) | 测试策略：范围、分层、pytest 与前端计划大纲、四大不变量、环境、回归、证据与向程序总负责人的回报格式。 |
 | [`ACCEPTANCE_CHECKLIST.md`](ACCEPTANCE_CHECKLIST.md) | 验收清单：未确认不改数、确认后多视图一致、归属隔离、写入与审计同事务，以及学校节点 2026-11-13 / 2026-12-18 / 2027-01-17。 |
 | [`cases/R-core.md`](cases/R-core.md) | 补充用例明细（R1–R12）。步骤以该文件为准；能否标 Pass 以验收清单和策略中的证据规则为准。 |
+| [`cases/prototype-11-13.md`](cases/prototype-11-13.md) | 11-13 原型走查脚本。只验页面可达、演示标识与「无正式写入」；Mock 证据标 Mock，事务类用例保持 Pending。 |
 
 事实来源：`AGENTS.md`、`docs/00-project-brief.md`、`docs/requirements.md`、`docs/design/01-proposal-and-apply-contract.md`（Contract v0.1）、ADR-0004、ADR-0005、`docs/ai/WORKFLOW.md`。当前 BLOCK 见仓库 `README.md` 与 `docs/decisions/detailed-design-decision-log.md` §6。
 
