@@ -66,8 +66,8 @@ npm run dev
 
 ## 协作约定
 
-- **Notion**：任务板、交接与进度看板（协作调度）。
-- **本仓库 `docs/` + GitHub**：需求、架构、ADR、契约与实现真相；代码以 Git 为准。
+- **唯一事实源**：本仓库 `main` 的代码与 `docs/`；需求、架构、ADR、契约与实现真相都以 Git 为准。
+- **任务状态**：记入 Git 台账（PR/Issue 与 `docs/ai/ENGINEERING_FLOW.md` 约定的记录）。Notion 已于 2026-11-03 停用，不读不写。
 - 多 Agent 协作遵循 `AGENTS.md`、`docs/ai/GOVERNANCE.md` 与 `docs/ai/WORKFLOW.md`；跨会话交接用 `docs/handoffs/TEMPLATE.md`。
 - 智能体不得绕过后端直接改业务数据；未确认、工具失败或校验失败时原数据不变。
 
