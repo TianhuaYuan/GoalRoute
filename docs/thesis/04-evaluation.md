@@ -29,7 +29,8 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `62 passed, 1 warning in 8.63s` | 2026-11-04 容器内 pytest |
+| 后端全量测试 | `64 passed, 1 warning in 9.18s` | 2026-11-04 容器内 pytest |
+| 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` 2 条用例 |
 | provider 专项 | `14 passed` | `backend/tests/test_planning_provider.py` |
 | 提案生命周期 | `12 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py`；2026-11-04 与 confirm 合并跑 `22 passed` |
 | 确认与恢复 | `10 passed, 1 warning in 3.07s` | `backend/tests/api/test_confirm.py` |

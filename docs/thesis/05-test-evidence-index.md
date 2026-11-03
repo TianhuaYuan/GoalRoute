@@ -11,12 +11,12 @@
 | 认证与目标 | `backend/tests/api/test_auth_goals.py` | Session/CSRF、目标读写、完成条件 | 随全量通过 |
 | 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、终态守卫、确认前校验、版本冲突 | `12 passed` |
 | 确认与恢复 | `backend/tests/api/test_confirm.py` | 幂等重放、租约、锁终止、收敛状态 | `10 passed` |
-| 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等 | 随全量通过（PR #42 全量 `43 passed`） |
+| 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等、进度统计 | `4 passed`（含 2 条统计用例） |
 | 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `6 passed` |
 | provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
 
-全量：`62 passed, 1 warning in 8.63s`（2026-11-04，容器内）。
+全量：`64 passed, 1 warning in 9.18s`（2026-11-04，容器内）。
 
 ## 2. 关键验证点与证据位置
 

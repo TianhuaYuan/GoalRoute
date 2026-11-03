@@ -57,3 +57,27 @@ class GoalDetail(BaseModel):
     goal: GoalOut
     stages: list[StageOut]
     tasks: list[TaskOut]
+
+
+class StatusCounts(BaseModel):
+    TODO: int
+    IN_PROGRESS: int
+    BLOCKED: int
+    COMPLETED: int
+
+
+class GoalStats(BaseModel):
+    """Read-only projection of U-12 metrics over confirmed goal data."""
+
+    goalId: str
+    sourceVersion: str
+    totalTasks: int
+    completedTasks: int
+    # null when there are no tasks; the UI must render "—", not 0%.
+    completionRate: float | None
+    plannedMinutes: int
+    actualMinutes: int
+    # actual − planned over tasks that have execution logs; null when no logs.
+    plannedActualDifference: int | None
+    overdueTasks: int
+    statusCounts: StatusCounts

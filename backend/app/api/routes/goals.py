@@ -6,20 +6,27 @@ Every query is filtered by the session user; the client never supplies userId.
 
 from __future__ import annotations
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 
 from app.api.deps import require_user_with_csrf
 from app.core.db import session_scope
 from app.core.errors import ApiError
-from app.models.entities import Goal, Stage, Task, User
+from app.models.entities import TASK_STATUSES, ExecutionLog, Goal, Stage, Task, User
 from app.schemas.goals import (
     GoalCreateRequest,
     GoalDetail,
     GoalOut,
+    GoalStats,
     StageOut,
+    StatusCounts,
     TaskOut,
 )
+
+USER_TIMEZONE = ZoneInfo("Asia/Shanghai")
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 
@@ -78,6 +85,63 @@ def list_goals(request: Request, user: User = Depends(require_user_with_csrf)) -
             .order_by(Goal.created_at.desc(), Goal.id.desc())
         ).scalars().all()
         return [_goal_out(goal) for goal in goals]
+
+
+@router.get("/{goalId}/stats", response_model=GoalStats)
+def get_goal_stats(
+    goalId: str,
+    request: Request,
+    user: User = Depends(require_user_with_csrf),
+) -> GoalStats:
+    """Read-only U-12 projection: same source as detail/list; pending proposals excluded."""
+
+    with session_scope(request.app.state.session_factory) as session:
+        goal = session.execute(
+            select(Goal).where(Goal.public_id == goalId, Goal.user_id == user.id)
+        ).scalar_one_or_none()
+        if goal is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
+        tasks = session.execute(
+            select(Task).where(Task.goal_id == goal.id).order_by(Task.id)
+        ).scalars().all()
+        logs = session.execute(
+            select(ExecutionLog).where(ExecutionLog.goal_id == goal.id)
+        ).scalars().all()
+
+    total_tasks = len(tasks)
+    completed_tasks = sum(1 for task in tasks if task.status == "COMPLETED")
+    completion_rate = completed_tasks / total_tasks if total_tasks else None
+    planned_minutes = sum(task.planned_minutes for task in tasks)
+    actual_minutes = sum(log.actual_minutes for log in logs)
+    logged_task_ids = {log.task_id for log in logs}
+    planned_logged = sum(
+        task.planned_minutes for task in tasks if task.id in logged_task_ids
+    )
+    difference = actual_minutes - planned_logged if logged_task_ids else None
+    today = datetime.now(USER_TIMEZONE).date()
+    overdue_tasks = sum(
+        1
+        for task in tasks
+        if task.due_date is not None
+        and task.due_date < today
+        and task.status != "COMPLETED"
+    )
+    counts = {status: 0 for status in TASK_STATUSES}
+    for task in tasks:
+        counts[task.status] += 1
+
+    return GoalStats(
+        goalId=goal.public_id,
+        sourceVersion=_source_version(goal.revision),
+        totalTasks=total_tasks,
+        completedTasks=completed_tasks,
+        completionRate=completion_rate,
+        plannedMinutes=planned_minutes,
+        actualMinutes=actual_minutes,
+        plannedActualDifference=difference,
+        overdueTasks=overdue_tasks,
+        statusCounts=StatusCounts(**counts),
+    )
 
 
 @router.get("/{goalId}", response_model=GoalDetail)
