@@ -42,7 +42,7 @@
 | **GR-T-027** | 前端 | 走查缺陷 D-01：执行记录列表「记录时间」渲染 ISO 字符串 | 待审（用户） | [#29](https://github.com/TianhuaYuan/GoalRoute/pull/29) | ALLOW（仅显示） | 该列显示 `YYYY-MM-DD HH:mm`；`npm run build` 通过；不改数据与接口 | 2026-11-03 |
 | **GR-T-028** | 前端 | 走查缺陷 D-02：antd 6.6.8 报 `List` 已弃用（建议 `Listy`） | 待办 | 无 | ALLOW（仅视觉组件） | 节点前不迁移；迁移时保持视觉与交互等价，`npm run build` 通过 | 2026-11-03 |
 | **GR-T-029** | 前端 | 走查缺陷 D-03：`/favicon.ico` 404（`index.html` 未声明图标） | 待办 | 无 | ALLOW | 声明图标后页面加载无该 404；不影响主流程 | 2026-11-03 |
-| **GR-T-030** | 后端 / 程序总负责人 | 本机开发环境四闸开启与数据库基线改 PostgreSQL 16 的落地准备（含连接参数探测） | 阻塞 | 待开 | BLOCK-01（环境未就绪） | 本机无 PostgreSQL 与 Docker；未建库、未迁移；需用户确认安装方式后继续 | 2026-11-03 |
+| **GR-T-030** | 后端 / 程序总负责人 | 本机开发环境四闸开启与数据库基线改 PostgreSQL 16 的落地（Docker 编排、容器内迁移与测试） | 已合入 | [#32](https://github.com/TianhuaYuan/GoalRoute/pull/32) | BLOCK-01（仅本机开发开启） | Docker Desktop 可用；`postgres:16` 容器 healthcheck `healthy`；`alembic upgrade head` → `0001_baseline`；`pytest` 6 passed；前端 `npm ci` + `npm run build` 通过；命令写入 `docs/dev/docker.md` | 2026-11-03 |
 | **GR-T-031** | 产品文档 | 11-13 范围排除看板（写入 `DECISIONS.md` 与演示脚本口径） | 已合入 | [#31](https://github.com/TianhuaYuan/GoalRoute/pull/31) | ALLOW | 看板不出现在 11-13 验收清单；不因缺看板判节点未完成 | 2026-11-03 |
 | **GR-T-032** | 程序总负责人 | U-04/U-06/U-12/U-13 实施参数定稿 | 已合入 | [#31](https://github.com/TianhuaYuan/GoalRoute/pull/31) | ALLOW | 取值、依据、影响面成文；U-04/U-06 验证仍 `PENDING_VALIDATION`；U-05 未动 | 2026-11-03 |
 | **GR-T-033** | 程序总负责人 / 测试 | P1 关闭证据逐条核对（I-01～I-09） | 已合入 | [#31](https://github.com/TianhuaYuan/GoalRoute/pull/31) | ALLOW | 只按 `main` 可指认产物判定；缺证据保持 `NOT READY` | 2026-11-03 |
@@ -74,7 +74,7 @@
 | U-12 | **`APPROVED`**（`D-2026-11-03-11`） | 完成率/计划实际差异/每周排期/负载率/近期安排公式已定稿；仍需同源查询契约与测试 |
 | U-13 实施参数 | **已定稿**（`D-2026-11-03-11`） | Cookie 12 小时绝对过期、每小时清理、双提交 CSRF、Argon2id 参数；安全测试证据待补 |
 | 11-13 节点验收口径 | 走查已完成，证据包见 PR #30；看板**不在** 11-13 范围（`D-2026-11-03-09`） | 节点交付仍由用户确认；Mock 不作为业务用例 Pass |
-| 本机 PostgreSQL 16 环境 | 探测：无 `psql`、无服务、5432 未监听、Docker 不可用；仅有 MySQL 3306 | 等用户确认安装方式；未建库、未迁移、未跑真实 Confirm |
+| 本机 PostgreSQL 16 环境 | 已就绪：Docker Desktop 4.80.0 / Engine 29.6.1；`postgres:16` 容器 `goalroute-db` healthy，命名卷持久化 | 后续迁移、测试、前端构建一律容器内执行（`D-2026-11-03-12`）；生产/共享环境仍 BLOCK |
 | 远端已合并分支清理 | 已清理至仅 `main`（含 #18/#21/#23、#25/#27 分支）；新分支按同一规则随合入清理 | 不删未合并分支、不强推、不改历史 |
 | Notion 残留引用 | 已由 PR #26 清理：`README.md` 与 `docs/design/api-and-data-model-change-checklist.md` 均改走 Git 台账；`docs/handoffs/` 历史文件保留原文并标历史 | 以 `D-2026-11-03-01` 为准；不再需要额外授权 |
 
@@ -86,4 +86,5 @@
 | 2026-11-03 | 对齐 #26：`GR-T-022` 转为已合入；Notion 残留清理完成；`main` 快照更新为 `cb049ba` | [PR #26](https://github.com/TianhuaYuan/GoalRoute/pull/26) |
 | 2026-11-03 | #25 已由主 Agent 自审合入：`GR-T-012` 转为已合入；`main` 快照更新为 `be51194` | [PR #25](https://github.com/TianhuaYuan/GoalRoute/pull/25) |
 | 2026-11-03 | 合入 #18/#21/#23：`GR-T-010`/`GR-T-020`/`GR-T-021` 转已合入，`GR-T-011` 仍在办（待走查）；新增 minor `GR-T-024`～`GR-T-026`；主干验证 pytest 5 passed、前端 build 通过；`main` 快照 `2c25a40` | [PR #18](https://github.com/TianhuaYuan/GoalRoute/pull/18) / [PR #21](https://github.com/TianhuaYuan/GoalRoute/pull/21) / [PR #23](https://github.com/TianhuaYuan/GoalRoute/pull/23) |
+| 2026-11-03 | 记录 `D-2026-11-03-12`：本地开发统一走 Docker；`GR-T-030` 由阻塞转已合入（#32）；本机 PostgreSQL 16 容器就绪；容器内 `alembic upgrade head` → `0001_baseline`、`pytest` 6 passed、前端 `npm ci` + `npm run build` 通过 | [PR #32](https://github.com/TianhuaYuan/GoalRoute/pull/32)；[`docs/dev/docker.md`](../dev/docker.md) |
 | 2026-11-03 | 记录 `D-2026-11-03-09`～`-11`：11-13 不含看板；本机开发四闸开启且数据库目标改 PostgreSQL 16；U-04/U-06/U-12/U-13 定稿；P1 逐条核对结论仍 `NOT READY`；新增 `GR-T-030`～`GR-T-033`；BLOCK 表加「本机开发已开启」注记，其他环境仍阻塞 | 本决策 PR；[`2026-11-03-u-parameters-finalization.md`](../decisions/2026-11-03-u-parameters-finalization.md)；[`p1-closure-gaps.md`](../decisions/p1-closure-gaps.md) |
