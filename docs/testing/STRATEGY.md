@@ -150,7 +150,7 @@ GoalRoute 要交付可启动、可演示、可测试的个人目标规划与执�
 - 确认成功后前端以 `FormalReadback` 为即时摘要，并重新请求各正式视图（`CA-CONF-04`）。
 - 待审方案带「尚未生效」一类标识；进度、提醒、统计数字在确认前不变（`CA-VIEW-02`）。
 
-`frontend/package.json` 已存在，可运行 `npm run build` 作编译验证；组件测试或浏览器运行器尚未引入，`npm test` 尚不存在。本策略不预设 Vitest、Playwright 或 npm script。原型若用 Mock，证据里标明 Mock，不能当作本层 Pass。
+`frontend/package.json` 已有 `npm run build`（编译验证）与 `npm test`（`vitest run`）。Vitest + jsdom + Testing Library 已进入 `devDependencies`（3 文件 / 33 条：adapter 映射、client 请求与错误信封、store 状态流转与降级，证据包 §25），并接入 CI frontend job。浏览器运行器（Playwright）仍未引入，api 模式浏览器写入仍为 `Not Verified`。原型若用 Mock，证据里标明 Mock，不能当作本层 Pass。
 
 ### 6.3 关键验收 — Confirm Apply
 

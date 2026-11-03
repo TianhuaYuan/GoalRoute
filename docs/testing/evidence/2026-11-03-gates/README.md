@@ -677,9 +677,11 @@ Duration    5.14s
 
 | 文件 | 用例数 | 覆盖 |
 | --- | --- | --- |
-| `src/api/adapter.test.ts` | 13 | DTO→视图映射（缺字段/未知优先级/未知状态）、执行记录 `blockedReason`、差异→命令（跳过 DELETE、KEEP 不带 `after`）、方案默认摘要与草稿独立、确认文案 |
-| `src/api/client.test.ts` | 12 | CSRF 双提交（无 Cookie 先取 token、写请求带 `X-XSRF-TOKEN`）、错误信封→`HttpError`（code/details/requestId）、非 JSON 502、204、日历时区参数、`newIdempotencyKey` 为 UUID |
-| `src/api/store.test.tsx` | 8 | 首屏映射、单任务执行记录 500 不整页失败、stats/calendar 独立降级、生成成功/失败、草稿 dirty/放弃、重算修订 2 与差异 2、`INVALID_PROPOSAL` 结构错误、dirty/无非空变更时拒绝确认、确认成功读回 2 任务、确认 409 保留待审、拒绝→REJECTED |
+| `src/api/adapter.test.ts` | 9 | DTO→视图映射（缺字段、未知优先级、未知状态、`null` 期限）、执行记录 `blockedReason`、差异→命令（跳过 DELETE、KEEP 不带 `after`）、方案默认摘要与草稿独立、命令回写补齐 `null`、已应用版本与读回数量、重放/202 不夸大为已应用、失败状态错误码 |
+| `src/api/client.test.ts` | 11 | GET 不带 CSRF、写请求带 `X-XSRF-TOKEN` 与 JSON、无 Cookie 先取 `/auth/csrf`、错误信封→`HttpError`（code/details/requestId）、非 JSON 错误体回退、204→`undefined`、任务写入带来源版本、日历时区参数编码、`messageOf`、`isAuthError` 仅认 401、`newIdempotencyKey` 为 UUID |
+| `src/api/store.test.tsx` | 13 | 首屏映射、单任务执行记录失败不整页失败、stats/calendar 独立降级、生成进入待审、生成未产出时提示失败、草稿 dirty/放弃还原、重算修订与差异、`INVALID_PROPOSAL` 结构错误、草稿未重算拒绝确认、无非空变更拒绝确认、确认成功刷新任务、确认失败保留待审、拒绝→REJECTED |
+
+> 复核（2026-11-04，合并后 `main`）：`npx vitest run` 输出 `adapter 9 / client 11 / store 13`，合计 33；本节初稿按文件枚举估算的 `13/12/8` 有误，已按实际输出更正，总数不变。
 
 ### 25.2 接入与回归
 
