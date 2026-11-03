@@ -290,3 +290,28 @@ $ docker compose exec -T backend python -m pytest -q
 
 完整报告（含逐用例明细与未做项）：[`docs/testing/planner-eval-2026-11-04.md`](../../planner-eval-2026-11-04.md)。
 
+
+## 11. 接口与文档一致性（2026-11-04）
+
+**口径**：只核对本机开发实现的运行时 OpenAPI 与 `docs/design/api-skeleton.md`，不宣称生产可用。
+
+```text
+$ docker compose restart backend
+$ curl http://localhost:8000/openapi.json     # 24 paths / 31 operations
+$ docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py
+2 passed, 1 warning in 0.42s
+$ docker compose exec -T backend python -m pytest -q
+84 passed, 1 warning in 10.96s
+```
+
+核对结论：
+
+| 项 | 结果 |
+| --- | --- |
+| 路由集合 | `(method, path)` 与 `api-skeleton.md` §14.1 完全一致，由测试等值断言锁定 |
+| 错误码 | 汇总为 §14.2 一张表（含 `400/401/403/404/405/409/422/500/502/503/504` 与 `details.violations[].code`） |
+| 文档保留但未注册的路径 | `GET /goals/{goalId}/tasks`、`GET /goals/{goalId}/stages`、`GET /tasks/{taskId}`、`PATCH /goals/{goalId}`；读取由 `GET /goals/{goalId}` 内嵌提供 |
+| 过期文档句 | §12.1 与 §12.4 已修正并加修订注记 |
+| 实测异常 | 首次实测缺 `GET /goals/{goalId}/audits`：uvicorn 未随源码重载；重启后一致。非代码缺失 |
+
+未覆盖：人工 UI 点检、生产/共享环境验证（BLOCK）。

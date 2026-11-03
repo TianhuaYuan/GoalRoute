@@ -292,7 +292,9 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `GET /api/v1/goals` | 当前用户目标，按 `createdAt` 降序 | `200` + `Goal[]` |
 | `GET /api/v1/goals/{goalId}` | `{goal,stages:[{stageId,goalId,title,order}],tasks:[{taskId,goalId,stageId,parentTaskId,title,status,dueDate,priority,plannedMinutes,completionCriteria}]}` | `200` |
 
-`sourceVersion` 由服务端按 `goals.revision` 编码为 `sv-<revision>`，客户端只回传、不解析。目标详情按 `goal.revision` 生成该令牌，供后续方案使用。任务与执行记录路由**仍未注册**，不存在 501 stub；生成尝试、方案与 Confirm 见 §13。
+`sourceVersion` 由服务端按 `goals.revision` 编码为 `sv-<revision>`，客户端只回传、不解析。目标详情按 `goal.revision` 生成该令牌，供后续方案使用。生成尝试、方案与 Confirm 见 §13。
+
+> 修订（2026-11-04）：本节写作时「任务与执行记录路由仍未注册」已过期。实际注册情况见 §13.5，全量路由与错误码见 §14。
 
 ### 12.2 Cookie 与 CSRF（U-13 参数）
 
@@ -323,7 +325,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 ### 12.4 边界
 
 - 本节路径与错误码不在冻结 Contract 内；契约变更申请或决策记录若另行定稿，以新决定为准。
-- 未做 `PATCH/PUT` 目标、阶段与任务写入、执行记录写入。
+- 未做 `PATCH/PUT` 目标与阶段写入（任务状态与执行记录写入在 §13.5 另行落地）。
 - 本机验证只覆盖真实 PostgreSQL 上的注册/登录/退出、CSRF、目标创建/列表/详情与跨用户隔离；不表示生产部署或安全验收已完成。
 
 ## 13. 生成尝试 / 方案 / Confirm（本机开发，2026-11-03）
@@ -385,3 +387,99 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `GET /api/v1/diagnostics/metrics` | 进程内计数（请求数/状态码分布/5xx/耗时均值与最大）；仅 `APP_ENV=local` | `D-2026-11-04-15` |
 
 以上路径不改变 §5.2 冻结的写语义，也不解除生产/共享 BLOCK。
+
+## 14. 路由与错误码实测对照（2026-11-04）
+
+> 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
+
+### 14.1 实测路由表（24 条路径 / 31 个操作）
+
+「认证」指服务端 Session；「CSRF」只对 POST/PUT/PATCH/DELETE 生效（GET 跳过）。身份只来自 Cookie，客户端 `userId` 一律不采信。
+
+| 方法 | 路径 | 认证 | CSRF | 说明 / 决策 |
+| --- | --- | --- | --- | --- |
+| GET | `/health` | 公开 | — | liveness |
+| GET | `/api/v1/health` | 公开 | — | liveness（带版本前缀） |
+| GET | `/api/v1/ready` | 公开 | — | DB 短连接不可用 → `503 NOT_READY` |
+| GET | `/api/v1/auth/csrf` | 公开 | — | `204`，下发可读 `XSRF-TOKEN` |
+| POST | `/api/v1/auth/register` | 公开 | 是 | `201`；重复邮箱 `409 EMAIL_ALREADY_REGISTERED` |
+| POST | `/api/v1/auth/login` | 公开 | 是 | `200`；失败 `401 INVALID_CREDENTIALS`；轮换会话 |
+| POST | `/api/v1/auth/logout` | 可选 | 是 | `204`，幂等 |
+| GET | `/api/v1/auth/me` | 是 | — | `200` 当前用户 |
+| GET | `/api/v1/goals` | 是 | — | `200`，按 `createdAt` 降序 |
+| POST | `/api/v1/goals` | 是 | 是 | `201`，含 `sourceVersion` |
+| GET | `/api/v1/goals/{goalId}` | 是 | — | `200` 内嵌 `stages[]` 与 `tasks[]` |
+| GET | `/api/v1/goals/{goalId}/stats` | 是 | — | U-12 只读统计（`D-2026-11-04-05`） |
+| GET | `/api/v1/goals/{goalId}/calendar?timezone=` | 是 | — | U-08 `dueSoonDays`（`D-2026-11-04-07/-09`） |
+| GET | `/api/v1/goals/{goalId}/proposals?status=&limit=` | 是 | — | 新→旧（`D-2026-11-04-11`） |
+| GET | `/api/v1/goals/{goalId}/audits?since=&until=&entityType=&limit=` | 是 | — | 只读审计（`D-2026-11-04-16`）；`limit` 1–100 |
+| POST | `/api/v1/goals/{goalId}/planning-attempts` | 是 | 是 | `201` 新建 / `200` 幂等重放 / `409 GENERATION_REQUEST_CONFLICT` |
+| GET | `/api/v1/goals/{goalId}/planning-attempts?clientRequestId=` | 是 | — | 按请求 id 找回 |
+| GET | `/api/v1/goals/{goalId}/planning-attempts/{attemptId}` | 是 | — | 尝试状态 |
+| POST | `/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel` | 是 | 是 | `202` 取消请求 |
+| GET | `/api/v1/proposals/{proposalId}` | 是 | — | 方案 + 服务端 diffs + `isStale` |
+| PUT | `/api/v1/proposals/{proposalId}` | 是 | 是 | 整表替换；`proposalRevision` 不匹配 `409` |
+| POST | `/api/v1/proposals/{proposalId}/reject` | 是 | 是 | 终态拒绝；非待审 `409 PROPOSAL_NOT_PENDING` |
+| POST | `/api/v1/proposals/{proposalId}/confirm` | 是 | 是 | 另需 `Idempotency-Key`（UUID）；`200 APPLIED` / `202 RESULT_PENDING_CHECK` |
+| GET | `/api/v1/proposals/{proposalId}/confirmation` | 是 | — | 同键结果；无记录 `404` |
+| PATCH | `/api/v1/tasks/{taskId}` | 是 | 是 | 状态写入；`sourceVersion` 必须匹配（`D-2026-11-03-13`） |
+| GET | `/api/v1/tasks/{taskId}/execution-logs` | 是 | — | 只读列表 |
+| POST | `/api/v1/tasks/{taskId}/execution-logs` | 是 | 是 | `201`；`Idempotency-Key` 去重 |
+| PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 是 | 是 | 仅本人 / 24 小时内 / 仅 `actualMinutes`+`content`，写审计（`D-2026-11-04-10`） |
+| GET | `/api/v1/diagnostics/errors?limit=` | 公开 | — | 仅 `APP_ENV=local`；其他环境 `404`（`D-2026-11-04-13`） |
+| GET | `/api/v1/diagnostics/metrics` | 公开 | — | 仅 `APP_ENV=local`（`D-2026-11-04-15`） |
+
+### 14.2 错误码总表
+
+错误体统一为 `{ "error": { "code", "message", "details?", "requestId"? } }`；`requestId` 同时写入响应头 `X-Request-ID`。跨账号与不存在统一 `404 RESOURCE_NOT_FOUND`，不区分归属。
+
+| HTTP | `error.code` | 触发场景 | 主要位置 |
+| --- | --- | --- | --- |
+| `400` | `MALFORMED_REQUEST` | 请求体不是合法 JSON；`Idempotency-Key` 不是 UUID | 全局异常处理；confirm；执行记录写入 |
+| `400` | `MISSING_IDEMPOTENCY_KEY` | 写操作缺少 `Idempotency-Key` | confirm；执行记录写入 |
+| `401` | `AUTH_REQUIRED` | Session 缺失、已撤销或已过期 | 所有需登录路由 |
+| `401` | `INVALID_CREDENTIALS` | 登录邮箱或密码不匹配（不区分字段） | `POST /auth/login` |
+| `403` | `CSRF_TOKEN_INVALID` | CSRF 缺失、Cookie 与头不一致、或与会话哈希不符 | 所有不安全方法 |
+| `404` | `RESOURCE_NOT_FOUND` | 资源不存在或属于他人；诊断端点非 local 环境；确认记录不存在 | 全局；goals/tasks/planning/proposals/confirm/diagnostics |
+| `405` | `METHOD_NOT_ALLOWED` | 未注册的方法 | 框架层 |
+| `409` | `EMAIL_ALREADY_REGISTERED` | 邮箱（小写后）已存在 | `POST /auth/register` |
+| `409` | `GENERATION_REQUEST_CONFLICT` | 同 `clientRequestId` 对应不同请求 | 创建尝试 |
+| `409` | `PROPOSAL_REVISION_CONFLICT` | `proposalRevision` 不匹配 | PUT / reject / confirm |
+| `409` | `PROPOSAL_NOT_PENDING` | 方案非待审状态 | reject / confirm / PUT |
+| `409` | `PROPOSAL_ALREADY_APPLIED` | 方案已应用 | confirm |
+| `409` | `PROPOSAL_SOURCE_VERSION_MISMATCH` | 客户端 `sourceVersion` 与方案记录不符 | confirm |
+| `409` | `CONFIRMATION_CONTENT_MISMATCH` | 同键请求的 `summary`/`commands` 与方案不一致 | confirm |
+| `409` | `CONFIRMATION_IN_PROGRESS` | 同键确认仍在租约内处理中 | confirm |
+| `409` | `SOURCE_VERSION_CONFLICT` | 目标 `revision` 已前进 | 任务状态写入；confirm |
+| `409` | `IDEMPOTENCY_KEY_REUSED` | 同键对应不同执行记录请求 | 执行记录写入 |
+| `422` | `INVALID_REQUEST` | 字段/类型不合格、含未知字段；审计查询参数越界（`details.violations[].code` = `INVALID_ENTITY_TYPE` / `INVALID_TIME_RANGE`）；纠错超窗（`EDIT_WINDOW_EXPIRED`）；纠错无变化（`NO_CHANGE`）；任务状态非法（`INVALID_STATUS` / `ILLEGAL_STATUS_TRANSITION`） | 全局校验；goals；tasks |
+| `422` | `INVALID_PROPOSAL` | 方案结构违规；`details.violations[].code` 复用 `NO_EFFECTIVE_CHANGE` / `MISSING_EXISTING_ENTITY` / `COMPLETED_TASK_MUST_KEEP` / `INVALID_PROPOSAL` | PUT / confirm |
+| `422` | `OPERATION_NOT_SUPPORTED` | `DELETE` 等不支持的命令 | PUT 方案 |
+| `502` | `MODEL_OUTPUT_INVALID` | 规划器输出未通过结构校验 | 创建尝试 |
+| `503` | `NOT_READY` | 数据库短连接失败 | `GET /api/v1/ready` |
+| `503` | `CONFIRMATION_FAILED` | 确认内部失败（已记录 `FAILED_ROLLED_BACK`） | confirm |
+| `504` | `GENERATION_TIMED_OUT` | 生成超过 `PLANNING_DEADLINE_SECONDS` | 创建尝试 |
+| `500` | `INTERNAL_ERROR` | 未预期异常（`details` 不含堆栈） | 全局 |
+
+非错误码的状态值（不要与 `error.code` 混用）：确认结果 `APPLIED` / `RESULT_PENDING_CHECK` / `PROCESSING`；持久化失败态 `BUSINESS_FAILED` / `FAILED_ROLLED_BACK` / `INTERRUPTED_UNCERTAIN`；任务状态 `TODO` / `IN_PROGRESS` / `BLOCKED` / `COMPLETED`。
+
+### 14.3 本次核对发现的文档差异与处理
+
+| 差异 | 处理 |
+| --- | --- |
+| §5.2.1 / §11 列的 `GET /goals/{goalId}/tasks`、`GET /goals/{goalId}/stages`、`GET /tasks/{taskId}` 未注册 | **保留为未注册**：读取统一走 `GET /goals/{goalId}` 内嵌 `stages[]`/`tasks[]`；不新增路由 |
+| `PATCH /api/v1/goals/{goalId}` 未注册 | 与 §12.4「未做 PATCH/PUT 目标」一致；不新增路由 |
+| `GET /goals/{goalId}/audits` 只在 §13.5 出现 | 已补入 §14.1 全量清单 |
+| §12.1 末句「任务与执行记录路由仍未注册」已过期 | 见 §12.1 修订注记，实际见 §13.5 / §14.1 |
+| §5.3「BLOCK 路径不进 OpenAPI」与 §13 已实现冲突 | §13 是本机开发实现记录（`D-2026-11-03-13` 起）；§5.3 仍约束**生产/共享**，本机档位以 §13/§14 为准 |
+
+### 14.4 验证
+
+```text
+$ docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py
+2 passed, 1 warning in 0.42s
+
+$ curl http://localhost:8000/openapi.json   # 24 paths / 31 operations
+```
+
+发现过程记录：首次实测缺 `GET /goals/{goalId}/audits`，原因是运行中的 uvicorn 未随源码重载；`docker compose restart backend` 后一致。该现象只影响本机开发容器，不是代码缺失。
