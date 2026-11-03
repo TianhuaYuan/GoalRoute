@@ -503,3 +503,21 @@ $ grep -r "@ant-design/pro-components" frontend/package.json frontend/src   # �
 全量回归：`docker compose exec -T backend python -m pytest -q` → `96 passed, 1 warning in 17.00s`。
 
 **未验证**：南半球 DST、非整点偏移时区（如 `Asia/Kathmandu`）、历史年份（1970 年前）与未来极远日期。
+
+## 20. 规模：单目标 315 任务（2026-11-04）
+
+**用例**：`backend/tests/api/test_boundary_cases.py::test_scale_315_tasks_stats_and_calendar`（真实 API + 真实 PostgreSQL；105 次「生成方案 + 确认」→ 315 个任务；夹具自清理）。
+
+**正确性**：`totalTasks=315`、`completedTasks=0`、`completionRate=0`、`statusCounts.TODO=315`、`plannedMinutes` 等于任务计划合计、`overdueTasks=0`；日历 `events=315`、`unscheduledTaskCount=0`、周合计等于统计 `plannedMinutes`。
+
+**延迟（同一进程内连续 5 次采样，`time.perf_counter()`）**：
+
+```text
+scale315 tasks=315 statsMs[min/med/max]=8.94/9.70/15.93 calendarMs[min/med/max]=10.31/10.84/16.85
+```
+
+作为对照：3 任务基线 p95 为 `stats 10.94ms` / `calendar 8.50ms`，63 任务为 `11.57ms` / `16.91ms`。315 任务未出现数量级放大，仍低于 1s 降级护栏；本轮未改代码、未加索引。
+
+全量回归：`docker compose exec -T backend python -m pytest -q` → `97 passed, 1 warning in 26.31s`。
+
+**未验证**：并发下的 315 任务；数百 GB 级数据量；真实 PostgreSQL 之外的数据库；前端在 315 事件下的渲染性能。
