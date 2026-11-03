@@ -380,5 +380,6 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `GET /api/v1/goals/{goalId}/stats` | U-12 只读统计 | `D-2026-11-04-05` |
 | `GET /api/v1/goals/{goalId}/calendar?timezone=` | 只读日历投影；`dueSoonDays`/`isDueSoon` 为 U-08 | `D-2026-11-04-07`、`D-2026-11-04-09` |
 | `GET /api/v1/goals/{goalId}/proposals?status=&limit=` | 本人该目标的方案只读列表（新→旧），供前端跨刷新发现 | `D-2026-11-04-11` |
+| `GET /api/v1/diagnostics/errors?limit=` | 最近 5xx 元数据（进程内有界缓冲）；仅 `APP_ENV=local`，其他环境 `404` | `D-2026-11-04-13` |
 
 以上路径不改变 §5.2 冻结的写语义，也不解除生产/共享 BLOCK。

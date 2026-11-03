@@ -111,3 +111,55 @@ alembic_version
 - 第一次「更正」失败为自动化脚本直接赋值未触发 React `onChange`，服务端按 `422 NO_CHANGE` 拒绝；以正常输入事件复测通过。该失败不是产品缺陷。
 - **仍未做人工浏览器点检**；本节记录的是自动化驱动的 UI 走查，不改变 `D-2026-11-04-01` 的「非 UI 联调」原结论。
 - 生产/共享/未知环境不签。
+
+## 7. 可观测性与安全响应头（2026-11-04，`D-2026-11-04-13`）
+
+**口径：只记录实际执行过的命令与输出；不接入第三方错误上报，不落业务库。**
+
+容器内全量测试：
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+77 passed, 1 warning in 10.87s
+```
+
+专项（8 条用例）：
+
+```text
+$ docker compose exec -T backend python -m pytest -q tests/api/test_observability.py
+8 passed, 1 warning in 0.46s
+```
+
+真实 HTTP 探针（`docker compose restart backend` 之后）：
+
+```text
+GET /api/v1/health
+  status=200
+  X-Request-ID=95b3b16c-560d-456b-83ea-d9cc2fa77431
+  X-Content-Type-Options=nosniff
+  X-Frame-Options=DENY
+  Cache-Control=no-store
+
+GET /api/v1/nope
+  404 {"error":{"code":"RESOURCE_NOT_FOUND","message":"Resource not found.","requestId":"d149e24b-e05a-4dc3-89b6-f449f24cce1e"}}
+  （该 requestId 与同一响应的 X-Request-ID 相同）
+
+GET /api/v1/diagnostics/errors
+  200 {"capacity":50,"count":0,"items":[]}
+```
+
+容器日志（单行 JSON，`path` 用路由模板）：
+
+```text
+{"ts": "2026-11-03T17:42:54.458Z", "level": "INFO", "logger": "app.main", "message": "http_request", "event": "http_request", "requestId": "95b3b16c-560d-456b-83ea-d9cc2fa77431", "method": "GET", "path": "/health", "statusCode": 200, "durationMs": 21.1}
+{"ts": "2026-11-03T17:42:54.774Z", "level": "INFO", "logger": "app.main", "message": "http_request", "event": "http_request", "requestId": "d149e24b-e05a-4dc3-89b6-f449f24cce1e", "method": "GET", "path": "<unmatched>", "statusCode": 404, "durationMs": 33.7}
+```
+
+未覆盖 / 不当作通过：
+
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+| 真实 500 探针 | `Not Verified` | 运行中的本机后端没有可触发未捕获异常的路由；500 信封与收件箱由 `tests/api/test_observability.py` 覆盖（临时注册 `/__boom`） |
+| 外部日志聚合/APM | 不接 | 只用 stdout JSON 与进程内缓冲；用户后续若要接，需另行授权 |
+| 生产/共享环境的诊断接口 | 不签 | `APP_ENV!=local` 一律 `404`；无目标环境与密钥管理方式 |
+

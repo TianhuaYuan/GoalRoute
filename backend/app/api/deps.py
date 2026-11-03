@@ -74,6 +74,8 @@ def require_user(request: Request) -> User:
         user = session.get(User, row.user_id)
         if user is None:
             raise _auth_error()
+        # Correlates structured log lines with a user without logging identity data.
+        request.state.user_id = user.id
     return user
 
 

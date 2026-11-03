@@ -27,6 +27,9 @@ _ENV_FIELDS = {
     "CONFIRMATION_LEASE_SECONDS": "confirmation_lease_seconds",
     "DUE_SOON_DAYS": "due_soon_days",
     "EXECUTION_LOG_EDIT_WINDOW_HOURS": "execution_log_edit_window_hours",
+    "LOG_LEVEL": "log_level",
+    "LOG_JSON": "log_json",
+    "ERROR_BUFFER_SIZE": "error_buffer_size",
 }
 
 
@@ -55,6 +58,10 @@ class Settings(BaseModel):
     due_soon_days: int = Field(default=3, ge=0, le=30)
     # U-10 (D-2026-11-04-10): execution-log correction window, configurable.
     execution_log_edit_window_hours: int = Field(default=24, ge=1, le=168)
+    # Observability (D-2026-11-04-13): JSON logs on stdout, local error inbox.
+    log_level: str = "INFO"
+    log_json: bool = True
+    error_buffer_size: int = Field(default=50, ge=1, le=500)
 
     @field_validator("database_url")
     @classmethod
