@@ -132,13 +132,16 @@ gh api repos/TianhuaYuan/GoalRoute/commits/main --jq .sha
 
 ### 5.2 第 5–15 分钟：读文件（按顺序，不跳读）
 
-1. `AGENTS.md`。
-2. [`GOVERNANCE.md`](GOVERNANCE.md) §1.1、§2、§9、§10。
-3. [`AGENT_ROLES.md`](AGENT_ROLES.md) 五角色规范、RACI、文件所有权。
-4. [`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md) 与 [`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md)。
-5. [`TASK_LEDGER.md`](TASK_LEDGER.md) 与 [`DECISIONS.md`](DECISIONS.md)。
-6. [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md)；注意它可能滞后于 `main`，以 §5.1 的 SHA 为准。
-7. 当前开放 PR 的正文与 diff；11-13 相关再看 [PR #18](https://github.com/TianhuaYuan/GoalRoute/pull/18)、[PR #21](https://github.com/TianhuaYuan/GoalRoute/pull/21)、[PR #23](https://github.com/TianhuaYuan/GoalRoute/pull/23)（`docs/acceptance/` 只存在于分支，未合入前 `main` 没有该目录）。
+1. [`USER_REQUIREMENTS_REGISTER.md`](USER_REQUIREMENTS_REGISTER.md)（用户要求追溯登记；先看 §2 硬约束与 §7 缺口，再看后续文件）。
+2. `AGENTS.md`。
+3. [`GOVERNANCE.md`](GOVERNANCE.md) §1.1、§2、§9、§10。
+4. [`AGENT_ROLES.md`](AGENT_ROLES.md) 五角色规范、RACI、文件所有权。
+5. [`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md) 与 [`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md)。
+6. [`TASK_LEDGER.md`](TASK_LEDGER.md) 与 [`DECISIONS.md`](DECISIONS.md)。
+7. [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md)；注意它可能滞后于 `main`，以 §5.1 的 SHA 为准。
+8. 当前开放 PR 的正文与 diff；11-13 相关再看 [PR #18](https://github.com/TianhuaYuan/GoalRoute/pull/18)、[PR #21](https://github.com/TianhuaYuan/GoalRoute/pull/21)、[PR #23](https://github.com/TianhuaYuan/GoalRoute/pull/23)（`docs/acceptance/` 只存在于分支，未合入前 `main` 没有该目录）。
+
+> 若只看一份文件：先看 `USER_REQUIREMENTS_REGISTER.md`。它把三组常驻要求（开发团队多 agent 分工、UI/UX、GitHub 与开源复用）逐条对到证据与缺口；后续任何工作都要能在这份表里找到对应行。
 
 ### 5.3 第 15–25 分钟：跑基线命令
 
