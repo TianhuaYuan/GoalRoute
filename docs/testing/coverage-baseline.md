@@ -1,0 +1,42 @@
+# 覆盖率基线（只记录现状，不设门槛）
+
+> 记录日期：2026-11-04（Asia/Shanghai）
+> 范围：`backend/app`，真实 PostgreSQL 16，容器内运行。
+> 命令：`docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing`
+> 工具：`pytest-cov`（已写入 `backend/pyproject.toml` 的 `dev` 依赖）。
+
+## 结论
+
+```text
+TOTAL  1898 statements  184 missed  90% coverage
+66 passed, 1 warning in 20.60s
+```
+
+本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
+
+## 分模块现状
+
+| 模块 | 覆盖率 | 主要未覆盖点 |
+| --- | --- | --- |
+| `app/models/entities.py`、`app/schemas/*` | 96%–100% | 分支极少 |
+| `app/api/routes/goals.py` | 98% | 两处防御分支 |
+| `app/api/routes/tasks.py` | 88% | 部分非法状态/错误分支 |
+| `app/api/routes/planning.py` | 84% | provider 异常与回退路径 |
+| `app/api/routes/auth.py` | 85% | 会话过期与登出边界 |
+| `app/services/confirm.py` | 84% | 并发冲突与恢复分支 |
+| `app/services/planning.py` | 78% | 真实 provider 路径与降级分支 |
+| `app/services/providers.py` | 86% | 真实 HTTP provider（无 key 未跑） |
+
+## 已知未覆盖原因
+
+1. 真实模型 provider 需要 key，当前走 mock；相关 HTTP 分支无法在本机覆盖。
+2. 生产/共享环境为 BLOCK，部署相关分支不在测试范围。
+3. 部分防御性错误分支只在极端故障下触发，未专门造故障。
+
+## 复跑方式
+
+```powershell
+docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
+```
+
+CI 中仅跑 `python -m pytest -q`，不加 `--cov`，避免把基线误当门槛。
