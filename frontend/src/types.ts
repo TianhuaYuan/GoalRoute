@@ -170,6 +170,29 @@ export interface GoalCalendarWeek {
   loadRate: number | null;
 }
 
+/** 只读审计条目（`GET /goals/{goalId}/audits`）。 */
+export interface GoalAuditItem {
+  auditId: string;
+  entityType: string;
+  entityId: string;
+  operation: string;
+  actor: string;
+  sourceVersionBefore: string;
+  sourceVersionAfter: string;
+  reason: string | null;
+  beforeSnapshot: Record<string, unknown> | null;
+  afterSnapshot: Record<string, unknown> | null;
+  proposalId: string | null;
+  confirmationId: string | null;
+  createdAt: string;
+}
+
+export interface GoalAudits {
+  goalId: string;
+  sourceVersion: string;
+  items: GoalAuditItem[];
+}
+
 /** 只读日历投影（`GET /goals/{goalId}/calendar`），不产生日历副本。 */
 export interface GoalCalendar {
   goalId: string;

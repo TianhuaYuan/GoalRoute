@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-33 R11 目标变更历史只读展示
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 批次指令：实现 ALLOW 核心缺口） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 目标详情页新增「变更历史」只读表，消费既有 `GET /api/v1/goals/{goalId}/audits`：时间、对象类型、操作、before/after 字段差异、关联 proposal/confirmation；append-only，不提供删除或改写；mock 模式明确说明不持久化审计。 |
+| 依据 | `frontend/src/pages/GoalDetailPage.test.tsx` 3 条用例通过（字段与历史渲染、审计失败降级、目标不存在）；全套 `npm test` 40 passed；`tsc -b && vite build` 通过。 |
+| 明确不做 | 不新增审计写接口；不展示工具调用轨迹（R5 缺口）；不补方案/拒绝历史界面（仍列待办）；不改审计保留期限（U-09 未批）。 |
+| 证据 | `docs/ai/requirements-gap-audit.md` R11 行；`frontend/src/pages/GoalDetailPage.tsx`；PR 记录 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 审计 DTO 字段变更或 U-09 保留期限裁定后，按新契约调整展示；若要求审计可编辑，需另立决策 |
+
 ### D-2026-11-04-32 R9 任务页到期与受阻提醒（只读展示）
 
 | 字段 | 内容 |

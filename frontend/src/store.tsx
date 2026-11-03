@@ -3,6 +3,7 @@ import type {
   ChangeCommand,
   DemoState,
   ExecutionLog,
+  GoalAudits,
   GoalCalendar,
   GoalInput,
   GoalStats,
@@ -39,6 +40,7 @@ export interface StoreApi {
   ) => Promise<OperationResult>;
   getStats: (goalId: string) => Promise<GoalStats>;
   getCalendar: (goalId: string) => Promise<GoalCalendar>;
+  getAudits: (goalId: string) => Promise<GoalAudits>;
   reset: () => Promise<void>;
   updateDraft: (proposalId: string, draft: { summary?: string; commands?: ChangeCommand[] }) => void;
   abandonDraft: (proposalId: string) => void;

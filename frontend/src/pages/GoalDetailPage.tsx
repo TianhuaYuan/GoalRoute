@@ -10,8 +10,11 @@ import {
   Modal,
   Select,
   Spin,
+  Table,
+  Tag,
   Typography,
 } from 'antd';
+import type { TableColumnsType } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
@@ -19,7 +22,39 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { GoalProgressSummary } from '../components/GoalProgressSummary';
 import { PageContainer } from '../components/PageContainer';
 import { useDemoStore } from '../store';
-import type { GoalStats, PriorityLabel } from '../types';
+import type { GoalAuditItem, GoalAudits, GoalStats, PriorityLabel } from '../types';
+
+const AUDIT_ENTITY_LABEL: Record<string, string> = {
+  GOAL: '目标',
+  STAGE: '阶段',
+  TASK: '任务',
+  EXECUTION_LOG: '执行记录',
+};
+
+function auditValue(value: unknown): string {
+  if (value === null || value === undefined) return '空';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+function describeAuditChange(item: GoalAuditItem): string {
+  const before = item.beforeSnapshot ?? {};
+  const after = item.afterSnapshot ?? {};
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const changed = keys.filter(
+    (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+  );
+  if (changed.length === 0) return '无字段差异';
+  return changed
+    .map((key) => `${key}: ${auditValue(before[key])} → ${auditValue(after[key])}`)
+    .join('；');
+}
+
+function auditStamp(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : parsed.toLocaleString('zh-CN', { hour12: false });
+}
 
 interface EditFormShape {
   title: string;
@@ -34,11 +69,14 @@ export function GoalDetailPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const { state, loading, mode, getStats, updateGoal } = useDemoStore();
+  const { state, loading, mode, getStats, getAudits, updateGoal } = useDemoStore();
   const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
+  const goalVersion = goal?.sourceVersion;
   const [stats, setStats] = useState<GoalStats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [audits, setAudits] = useState<GoalAudits | null>(null);
+  const [auditsError, setAuditsError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [form] = Form.useForm<EditFormShape>();
 
@@ -60,6 +98,25 @@ export function GoalDetailPage() {
       cancelled = true;
     };
   }, [goalId, getStats]);
+
+  useEffect(() => {
+    if (!goalId || !goalVersion) return;
+    let cancelled = false;
+    setAuditsError(null);
+    getAudits(goalId)
+      .then((data) => {
+        if (!cancelled) setAudits(data);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setAudits(null);
+          setAuditsError(caught instanceof Error ? caught.message : String(caught));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [goalId, goalVersion, getAudits]);
 
   if (loading) {
     return (
@@ -113,6 +170,33 @@ export function GoalDetailPage() {
     setEditOpen(true);
   };
 
+  const auditColumns: TableColumnsType<GoalAuditItem> = [
+    { title: '时间', dataIndex: 'createdAt', width: 170, render: (value: string) => auditStamp(value) },
+    {
+      title: '对象',
+      dataIndex: 'entityType',
+      width: 90,
+      render: (value: string) => AUDIT_ENTITY_LABEL[value] ?? value,
+    },
+    {
+      title: '操作',
+      dataIndex: 'operation',
+      width: 100,
+      render: (value: string) => <Tag color="blue">{value}</Tag>,
+    },
+    { title: '变更', key: 'change', render: (_, item) => describeAuditChange(item) },
+    {
+      title: '关联',
+      key: 'link',
+      width: 180,
+      render: (_, item) => (
+        <Typography.Text type="secondary">
+          {item.proposalId ?? item.confirmationId ?? '—'}
+        </Typography.Text>
+      ),
+    },
+  ];
+
   return (
     <PageContainer
       title={goal.title}
@@ -150,6 +234,32 @@ export function GoalDetailPage() {
           </Button>
         ))}
       </Flex>
+      <Typography.Title level={5} style={{ marginTop: 24 }}>
+        变更历史
+      </Typography.Title>
+      {auditsError ? (
+        <Typography.Paragraph type="danger">
+          变更历史读取失败：{auditsError}
+        </Typography.Paragraph>
+      ) : null}
+      {audits && audits.items.length > 0 ? (
+        <Table
+          rowKey="auditId"
+          size="small"
+          pagination={false}
+          columns={auditColumns}
+          dataSource={audits.items}
+        />
+      ) : audits ? (
+        <Typography.Paragraph type="secondary">
+          {real
+            ? '还没有确认或变更记录。'
+            : '演示模式不持久化审计记录；接入 api 模式后可查看确认与变更历史。'}
+        </Typography.Paragraph>
+      ) : null}
+      <Typography.Paragraph type="secondary">
+        审计为 append-only；这里只读展示，不提供删除或改写。
+      </Typography.Paragraph>
       <Modal
         open={editOpen}
         title="编辑目标"

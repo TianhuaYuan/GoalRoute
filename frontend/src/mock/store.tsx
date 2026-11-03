@@ -218,6 +218,11 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       },
       getStats: async (goalId) => statsForGoal(stateRef.current, goalId),
       getCalendar: async (goalId) => calendarForGoal(stateRef.current, goalId),
+      getAudits: async (goalId) => ({
+        goalId,
+        sourceVersion: stateRef.current.goals.find((goal) => goal.goalId === goalId)?.sourceVersion ?? 'sv-0',
+        items: [],
+      }),
       reset: async () => commit(createSeedState()),
       updateDraft: (proposalId, draft) => {
         const current = stateRef.current;
