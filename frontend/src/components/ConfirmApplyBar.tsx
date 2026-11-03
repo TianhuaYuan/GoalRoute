@@ -1,4 +1,5 @@
-import { Button, Flex, Typography } from 'antd';
+import { Alert, Button, Flex, Tag, Typography } from 'antd';
+import { MOCK_CONFIRM_DESCRIPTION, MOCK_CONFIRM_TITLE, MOCK_TAG_TEXT } from '../labels';
 
 interface ConfirmApplyBarProps {
   confirmDisabled: boolean;
@@ -17,7 +18,10 @@ export function ConfirmApplyBar({
 }: ConfirmApplyBarProps) {
   return (
     <Flex vertical gap={8} style={{ marginTop: 16 }}>
-      <Flex gap={8} wrap>
+      <Flex gap={8} wrap align="center">
+        <Tag color="gold" style={{ marginInlineEnd: 0 }}>
+          {MOCK_TAG_TEXT}
+        </Tag>
         <Button danger disabled={rejectDisabled} onClick={onReject}>
           拒绝方案
         </Button>
@@ -25,10 +29,7 @@ export function ConfirmApplyBar({
           确认并应用（原型模拟）
         </Button>
       </Flex>
-      <Typography.Text type="secondary">
-        真实确认应用（Confirm Apply）仍为 BLOCK。此按钮只合并当前已展示的差异到浏览器里的演示事实，不会调用 POST
-        /api/v1/proposals/&#123;proposalId&#125;/confirm，也不会产生 FormalReadback。
-      </Typography.Text>
+      <Alert type="warning" showIcon title={MOCK_CONFIRM_TITLE} description={MOCK_CONFIRM_DESCRIPTION} />
       {disabledReason ? <Typography.Text type="secondary">{disabledReason}</Typography.Text> : null}
     </Flex>
   );
