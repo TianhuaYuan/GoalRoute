@@ -13,11 +13,13 @@
 | 迁移 | Alembic `0001`～`0004`，`head` 11 张表（含 `alembic_version`） | `backend/alembic/versions/` |
 | 编排 | Docker Compose：`db` / `backend` / `frontend`(profile) / `frontend-dev`(profile) | `docker-compose.yml` |
 | 配置 | 环境变量样例；密钥只在 `.env`（已 gitignore） | `.env.example`、`docs/dev/docker.md` |
-| 测试 | 后端 79 条（容器内，真实 PostgreSQL）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| 测试 | 后端 87 条（容器内，真实 PostgreSQL，含契约与安全负向用例）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| 契约 | OpenAPI 路由集合等值断言（24 路径 / 31 操作）+ 错误码总表 | `backend/tests/api/test_openapi_contract.py`、`docs/design/api-skeleton.md` §14 |
+| 安全证据 | CSRF/会话/跨账号隔离用例；`pip-audit`、`npm audit` 输出 | `backend/tests/api/test_security_negative.py`、证据包 §12 |
 | CI | GitHub Actions：仅测试与构建，不部署、不接付费服务 | `.github/workflows/ci.yml` |
 | 演示 | 端到端可复跑脚本（含 U-10 更正与可观测性自检） | `docs/demo/end-to-end-demo.md` |
 | 证据 | 单元/接口/真实 HTTP/自动化 UI 走查/覆盖率/迁移可逆 | `docs/testing/` |
-| 论文素材 | 架构、数据模型、生成引擎、评测、测试证据索引 | `docs/thesis/` |
+| 论文素材 | 完整草稿 `00-thesis-draft.md` + 架构、数据模型、生成引擎、评测、测试证据索引 | `docs/thesis/` |
 | 决策 | 代决记录（含 U-08 阈值、U-10 纠错、可观测性、CI） | `docs/ai/DECISIONS.md` |
 
 ## 2. 一键复现（评审方按顺序执行）
@@ -27,7 +29,7 @@ Copy-Item .env.example .env            # 把 POSTGRES_PASSWORD 改成自己的�
 docker compose up -d db backend
 docker compose exec -T backend alembic upgrade head
 docker compose exec -T backend alembic current          # 0004_execution_log_idempotency (head)
-docker compose exec -T backend python -m pytest -q      # 82 passed
+docker compose exec -T backend python -m pytest -q      # 87 passed
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready    # {"status":"ok"}
 
 docker compose --profile frontend run --rm frontend npm ci
@@ -100,3 +102,25 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 2. 不承诺生产可用性：无部署目标、TLS、密钥托管与容量评估，生产/共享保持 BLOCK。
 3. 不把本地诊断缓冲当监控：进程重启即清空，不落库、不外发。
 4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。
+
+## 7. 新主 Agent 30 分钟接手验证
+
+> 目标：不读全部历史，也能在 30 分钟内确认「环境可跑、测试真实、边界清楚」。
+> 开始前：Docker Desktop 已启动；仓库在 `main` 且 `git status` 干净。**不要**改 `.env` 之外的密钥，不强推、不改历史、不删数据。
+
+| 分钟 | 动作 | 通过标准 |
+| --- | --- | --- |
+| 0–5 | 依次读 `AGENTS.md`、`docs/PROJECT_STATUS.md` §7 最近 5 条、`docs/ai/DECISIONS.md` 最近 5 条、本清单 | 能说出「已实现 / BLOCK / 未验证」各一项 |
+| 5–10 | `git log --oneline -3`、`git rev-parse HEAD`、`git rev-parse origin/main` | 三者与 GitHub `main` 一致；工作区干净 |
+| 10–15 | `Copy-Item .env.example .env`（若无 `.env`）；`docker compose up -d db backend`；等 `docker inspect --format '{{.State.Health.Status}}' goalroute-db` 为 `healthy`；`alembic current` | 输出 `0004_execution_log_idempotency (head)`；`Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready` 返回 `{"status":"ok"}` |
+| 15–20 | `docker compose exec -T backend python -m pytest -q`；`docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py tests/api/test_security_negative.py` | 全量 `87 passed`；契约 `2 passed` + 安全 `3 passed` |
+| 20–25 | 对照 `docs/design/api-skeleton.md` §14 数路径：`(Invoke-RestMethod http://localhost:8000/openapi.json).paths.PSObject.Properties.Count` | `24`；新增/删除路由必须同步 §14 与契约测试 |
+| 25–30 | 按 `docs/demo/end-to-end-demo.md` 跑到「生成方案 → 确认」段；前端 `docker compose --profile frontend run --rm frontend npm ci` + `npm run build` | 方案确认返回 `APPLIED`；构建退出码 `0` |
+
+接手后必须知道的边界：
+
+- **BLOCK**：生产/共享环境（缺主机、域名、TLS、密钥管理），不得声称可部署。
+- **待 key**：真实模型评测未做；`planner-eval` 的数字是 mock，只证明链路可复跑。
+- **Not Verified**：人工 UI 点检、读屏/Tab 顺序/axe 扫描。
+- 后端改代码后必须 `docker compose restart backend`（容器内 uvicorn 不热重载）。
+- 密钥只在本机 `.env`；提交前确认 `git status` 不含 `.env`。

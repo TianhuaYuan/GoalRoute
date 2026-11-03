@@ -412,3 +412,19 @@ $ grep -r "@ant-design/pro-components" frontend/package.json frontend/src   # �
 | §6.6 | `2212 modules`、`19.55s`；9 步 UI 探针 | `npm run build`；本文件 §6.1 |
 
 标注纪律：mock 数字旁均写「Mock，不代表真实模型效果」；真实模型评测、生产部署、人工可用性分别列在 §6.7「未验证项」。未编造任何质量/延迟/用户研究数据。
+
+## 15. 交付收尾：README 与 30 分钟接手验证（2026-11-04）
+
+**改动范围**：仅文档（`README.md`、`docs/demo/delivery-checklist.md`），未改代码与依赖。
+
+| 项 | 之前 | 之后 |
+| --- | --- | --- |
+| README 测试期望 | `82 passed` | `87 passed`（含契约与安全负向用例） |
+| 路由表 | 缺审计行 | 补 `GET /goals/{goalId}/audits` |
+| 错误码/接口指针 | 指向 `docs/dev/docker.md`；`500` 标「待契约评审」 | 指向 `api-skeleton.md` §14；`500 INTERNAL_ERROR` 为既定契约 |
+| 复现证据 | 无接手步骤 | 补契约测试、安全负向用例、依赖扫描、论文草稿、接手验证 |
+| 交付清单 | 无接管流程 | 新增 §7：0–5 读文档、5–10 校验 main 一致、10–15 起环境、15–20 跑测试、20–25 数路由、25–30 跑演示 + 前端构建 |
+
+§7 的通过标准均为本机真实执行过的值：`87 passed`、契约 `2 passed`、安全 `3 passed`、`24` 路径、`APPLIED`、构建退出码 `0`。§7 同时写明四条边界：生产/共享 BLOCK、真实模型待 key、人工 UI `Not Verified`、后端改动需 `restart backend`。
+
+未覆盖：按 §7 从零机器实际走一遍（本次在同一台已就绪机器上核对命令与输出）。
