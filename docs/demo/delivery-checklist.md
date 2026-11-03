@@ -13,10 +13,11 @@
 | 迁移 | Alembic `0001`～`0004`，`head` 11 张表（含 `alembic_version`） | `backend/alembic/versions/` |
 | 编排 | Docker Compose：`db` / `backend` / `frontend`(profile) / `frontend-dev`(profile) | `docker-compose.yml` |
 | 配置 | 环境变量样例；密钥只在 `.env`（已 gitignore） | `.env.example`、`docs/dev/docker.md` |
-| 测试 | 后端 102 条（容器内，真实 PostgreSQL，含契约、安全负向、常规边界、硬日历边界、315 任务规模与并发用例）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| 测试 | 后端 105 条（容器内，真实 PostgreSQL，含契约、安全负向、常规边界、硬日历边界、315 任务规模与 8 条并发用例）；前端 Vitest 33 条 + `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| 质量门槛 | `ruff check app tests` 与 `mypy`（`app`，42 文件）均 `0` 错误 | `backend/pyproject.toml`、证据包 §23 |
 | 契约 | OpenAPI 路由集合等值断言（24 路径 / 31 操作）+ 错误码总表 | `backend/tests/api/test_openapi_contract.py`、`docs/design/api-skeleton.md` §14 |
 | 安全证据 | CSRF/会话/跨账号隔离用例；`pip-audit`、`npm audit` 输出 | `backend/tests/api/test_security_negative.py`、证据包 §12 |
-| CI | GitHub Actions：仅测试与构建，不部署、不接付费服务 | `.github/workflows/ci.yml` |
+| CI | GitHub Actions：后端测试 + ruff/mypy，前端单测 + 构建；不部署、不接付费服务 | `.github/workflows/ci.yml` |
 | 演示 | 端到端可复跑脚本（含 U-10 更正与可观测性自检） | `docs/demo/end-to-end-demo.md` |
 | 证据 | 单元/接口/真实 HTTP/自动化 UI 走查/覆盖率/迁移可逆 | `docs/testing/` |
 | 论文素材 | 完整草稿 `00-thesis-draft.md` + 架构、数据模型、生成引擎、评测、测试证据索引 | `docs/thesis/` |
@@ -29,10 +30,14 @@ Copy-Item .env.example .env            # 把 POSTGRES_PASSWORD 改成自己的�
 docker compose up -d db backend
 docker compose exec -T backend alembic upgrade head
 docker compose exec -T backend alembic current          # 0004_execution_log_idempotency (head)
-docker compose exec -T backend python -m pytest -q      # 102 passed
+docker compose exec -T backend python -m pytest -q      # 105 passed
+# 静态检查（CI 在 pip install -e ".[dev]" 后执行；本地镜像未内置这两个工具）
+ruff check backend/app backend/tests                    # All checks passed!
+mypy --config-file backend/pyproject.toml               # Success: no issues found
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready    # {"status":"ok"}
 
 docker compose --profile frontend run --rm frontend npm ci
+docker compose --profile frontend run --rm frontend npm test   # 33 passed
 docker compose --profile frontend run --rm frontend npm run build
 ```
 
@@ -55,6 +60,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 执行记录追加 + 24h 限窗更正 + 审计 | 已实现 | `test_tasks_execution.py`（U-10） |
 | 统计（U-12）与日历投影（U-08 阈值 3 天，可配） | 已实现 | 同上；日历 `dueSoonDays`/`isDueSoon` |
 | 前端 api 模式写入闭环 | 已实现 | PR #55；自动化 UI 走查 PASS（`D-2026-11-04-12`） |
+| 前端单元测试（adapter / client / store / 降级） | 已实现 | `frontend/src/api/*.test.*`：3 文件 / 33 条，约 `5.1s`；证据 §25 |
 | 可观测性（JSON 日志 / `X-Request-ID` / 本地错误收件箱 / 安全头） | 已实现 | `test_observability.py`（10）；PR #57 |
 | 最小指标端点（进程内计数，仅本地） | 已实现 | `test_observability.py`；`GET /api/v1/diagnostics/metrics`（`D-2026-11-04-15`） |
 | 审计查询 + 账号隔离 | 已实现 | `GET /api/v1/goals/{goalId}/audits`；`test_tasks_execution.py`（`D-2026-11-04-16`） |
@@ -65,9 +71,10 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 边界用例 | 已验证 | `test_boundary_cases.py`（跨周、10 年视界、跨时区、空目标、63 任务）；证据 §18 |
 | 硬日历边界（DST / 闰日 / 跨年） | 已验证 | `test_hard_boundaries.py` 4 条；周归属与周负载真实数值见证据 §19；未改应用代码 |
 | 规模（单目标 315 任务） | 已验证 | `test_scale_315_tasks_stats_and_calendar`；`stats 8.94/9.70/15.93ms`、`calendar 10.31/10.84/16.85ms`；315 事件 / 0 未排期；证据 §20 |
-| 并发写入（单进程 ≤10 并发） | 已验证并修复 | `test_concurrency.py` 5 条；修复 `tasks.py::_lock_goal` 的 stale revision；分布见证据 §21；无 5xx / 死锁 / 重复应用 |
-| 浏览器端到端（登录 + 主链路） | **Not Verified** | 容器无外网无法装 Playwright；宿主 Chrome 可启动但完整链路未跑通，共享库写入被策略拒绝；证据 §22；不记通过 |
-| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2177 stmts / 197 miss / 91%）；本轮复测 `102 passed` |
+| 并发写入（单进程 ≤10 并发） | 已验证并修复 | `test_concurrency.py` 8 条；修复 `tasks.py::_lock_goal` 的 stale revision；含跨目标、过期租约接管、连续失败回滚；3 轮均 `8 passed`（`2.90/2.83/2.68s`）；证据 §21、§24；无 5xx / 死锁 / 重复应用 |
+| 后端静态质量门槛 | 已验证 | `ruff` 2→0、`mypy` 36→0；修复仅类型收窄；CI backend job 已接入；证据 §23 |
+| 浏览器端到端（登录 + 主链路） | **Not Verified** | 容器无外网无法装 Playwright；宿主 Chrome 可启动但完整链路未跑通，共享库写入被策略拒绝；解除需外网/预装浏览器 + 隔离测试库写入授权；证据 §22；不记通过 |
+| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2177 stmts / 197 miss / 91%）；本轮复测 `105 passed` |
 | CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
 | 看板页 | 未实现 | 不在 11-13 范围（`D-2026-11-03-09`） |
@@ -92,9 +99,10 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 
 ## 5. 交付前检查清单
 
-- [x] 容器内 `pytest -q` 全绿（102 passed）
+- [x] 容器内 `pytest -q` 全绿（105 passed）
 - [x] `alembic current` = `0004_execution_log_idempotency (head)`
-- [x] 前端 `npm ci` + `npm run build` 通过（CI job `frontend` pass）
+- [x] `ruff check app tests` 与 `mypy` 均 `0` 错误
+- [x] 前端 `npm ci` + `npm test`（33 passed）+ `npm run build` 通过（CI job `frontend` pass）
 - [x] CI 两次 PR 运行均为 `success`
 - [x] 证据包含命令与真实输出，失败/未做项单独标注
 - [x] 密钥只在 `.env`，仓库未含明文口令
@@ -110,7 +118,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 3. 不把本地诊断缓冲当监控：进程重启即清空，不落库、不外发。
 4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。
 5. 不把本机单用户性能数字当生产容量：样本 8–20、串行请求、数据量为默认种子方案；并发仅覆盖单进程 ≤10 线程，无 P99、无多实例、无长稳。
-6. 不把浏览器端到端当已通过：本轮 `Not Verified`（容器无外网、宿主完整链路未跑通），不以截图或局部步骤替代。
+6. 不把浏览器端到端当已通过：本轮 `Not Verified`（容器无外网、宿主完整链路未跑通），不以截图或局部步骤替代；解除需同时满足：可访问外网或预装 Playwright、获准写入隔离测试库、完整链路跑通并留日志。
 
 ## 7. 新主 Agent 30 分钟接手验证
 
@@ -122,15 +130,15 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 0–5 | 依次读 `AGENTS.md`、`docs/PROJECT_STATUS.md` §7 最近 5 条、`docs/ai/DECISIONS.md` 最近 5 条、本清单 | 能说出「已实现 / BLOCK / 未验证」各一项 |
 | 5–10 | `git log --oneline -3`、`git rev-parse HEAD`、`git rev-parse origin/main` | 三者与 GitHub `main` 一致；工作区干净 |
 | 10–15 | `Copy-Item .env.example .env`（若无 `.env`）；`docker compose up -d db backend`；等 `docker inspect --format '{{.State.Health.Status}}' goalroute-db` 为 `healthy`；`alembic current` | 输出 `0004_execution_log_idempotency (head)`；`Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready` 返回 `{"status":"ok"}` |
-| 15–20 | `docker compose exec -T backend python -m pytest -q`；`docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py tests/api/test_security_negative.py` | 全量 `102 passed`；契约 `2 passed` + 安全 `3 passed` |
+| 15–20 | `docker compose exec -T backend python -m pytest -q`；`docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py tests/api/test_security_negative.py` | 全量 `105 passed`；契约 `2 passed` + 安全 `3 passed` |
 | 20–25 | 对照 `docs/design/api-skeleton.md` §14 数路径：`(Invoke-RestMethod http://localhost:8000/openapi.json).paths.PSObject.Properties.Count` | `24`；新增/删除路由必须同步 §14 与契约测试 |
-| 25–30 | 按 `docs/demo/end-to-end-demo.md` 跑到「生成方案 → 确认」段；前端 `docker compose --profile frontend run --rm frontend npm ci` + `npm run build` | 方案确认返回 `APPLIED`；构建退出码 `0` |
+| 25–30 | 按 `docs/demo/end-to-end-demo.md` 跑到「生成方案 → 确认」段；前端 `docker compose --profile frontend run --rm frontend npm ci` + `npm test` + `npm run build` | 方案确认返回 `APPLIED`；单测 `33 passed`；构建退出码 `0` |
 
 接手后必须知道的边界：
 
 - **BLOCK**：生产/共享环境（缺主机、域名、TLS、密钥管理），不得声称可部署。
 - **待 key**：真实模型评测未做；`planner-eval` 的数字是 mock，只证明链路可复跑。
-- **Not Verified**：人工 UI 点检、读屏/Tab 顺序/axe 扫描。
+- **Not Verified**：人工 UI 点检、读屏/Tab 顺序/axe 扫描；浏览器端到端（解除前置条件见 §6 第 6 条）。
 - 后端改代码后必须 `docker compose restart backend`（容器内 uvicorn 不热重载）。
 - 备份/恢复只走 `scripts/backup.ps1` / `scripts/restore.ps1`（只写新建临时库，拒绝覆盖开发库）；发布回滚口径见 `docs/dev/release-and-rollback.md`，不适用于生产。
 - 密钥只在本机 `.env`；提交前确认 `git status` 不含 `.env`。

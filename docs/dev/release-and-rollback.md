@@ -1,4 +1,4 @@
-# 本机 Docker 发布与回滚
+﻿# 本机 Docker 发布与回滚
 
 > 适用范围：**仅本机开发**（Docker Compose + `goalroute-db` 容器 + 本地数据卷）。
 > 不承诺生产：没有 TLS、没有多副本、没有零停机、没有备份异地存放，也没有监控告警。
@@ -21,7 +21,7 @@
 | 工作区干净 | `git status --short` | 无输出（或只有明确知道来源的临时文件） |
 | 当前提交 | `git log --oneline -1` | 与要发布的提交一致 |
 | 迁移状态 | `docker compose exec -T backend alembic current` | `0004_execution_log_idempotency (head)` |
-| 后端测试 | `docker compose exec -T backend python -m pytest -q` | `102 passed`（以本轮实际输出为准） |
+| 后端测试 | `docker compose exec -T backend python -m pytest -q` | `105 passed`（以本轮实际输出为准） |
 | 前端构建 | `docker compose --profile frontend run --rm frontend npm run build` | 构建成功（退出码 0） |
 | 数据库健康 | `docker inspect --format '{{.State.Health.Status}}' goalroute-db` | `healthy` |
 | 发布前备份 | `scripts/backup.ps1` | 退出码 0，打印 `file=` / `bytes=` / `sha256=` |

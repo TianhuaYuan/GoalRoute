@@ -660,3 +660,30 @@ $ docker compose exec -T backend python -m pytest -q
 - 同目标 8 线程同版本写、跨目标并发、同方案并发确认在修复后复跑均保持「恰好一次生效」；
   未观察到 5xx、死锁或重复写入。
 - 全套回归：`105 passed, 1 warning in 27.58s`（原 102 + 新增 3）。
+
+## 25. 前端单元测试（2026-11-04，Vitest）
+
+环境：宿主 Node 24 / npm 11（依赖经本地代理安装进 `package-lock.json`；CI 由 `npm ci` 安装）。
+容器内无外网，不依赖浏览器下载。
+
+### 25.1 运行结果
+
+```text
+$ cd frontend && npm test        # vitest run
+Test Files  3 passed (3)
+Tests       33 passed (33)
+Duration    5.14s
+```
+
+| 文件 | 用例数 | 覆盖 |
+| --- | --- | --- |
+| `src/api/adapter.test.ts` | 13 | DTO→视图映射（缺字段/未知优先级/未知状态）、执行记录 `blockedReason`、差异→命令（跳过 DELETE、KEEP 不带 `after`）、方案默认摘要与草稿独立、确认文案 |
+| `src/api/client.test.ts` | 12 | CSRF 双提交（无 Cookie 先取 token、写请求带 `X-XSRF-TOKEN`）、错误信封→`HttpError`（code/details/requestId）、非 JSON 502、204、日历时区参数、`newIdempotencyKey` 为 UUID |
+| `src/api/store.test.tsx` | 8 | 首屏映射、单任务执行记录 500 不整页失败、stats/calendar 独立降级、生成成功/失败、草稿 dirty/放弃、重算修订 2 与差异 2、`INVALID_PROPOSAL` 结构错误、dirty/无非空变更时拒绝确认、确认成功读回 2 任务、确认 409 保留待审、拒绝→REJECTED |
+
+### 25.2 接入与回归
+
+- `frontend/vitest.config.ts`：`jsdom` 环境 + `__DATA_SOURCE__=api`；测试文件从 `tsconfig.app.json` 排除，`tsc -b` 不受影响。
+- `frontend/package.json`：`"test": "vitest run"`；Vitest/jsdom/Testing Library 仅进 `devDependencies`。
+- `.github/workflows/ci.yml` frontend job 在 `npm ci` 后新增 `npm test`，再 `npm run build`。
+- `npm run build` 仍通过（`2212` 模块，约 `19.55s`）。
