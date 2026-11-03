@@ -13,9 +13,10 @@
 - Repository: https://github.com/TianhuaYuan/GoalRoute
 - Branch: `cursor/api-skeleton-conditional-confirm-7f94`
 - Base: `main`（含治理包与上一版 api-skeleton）
-- HEAD Commit: 本交接与 `api-skeleton.md` 修订在同一提交；推送后以该分支 `git log -1` 为准
-- Working Tree: 提交后 clean
-- Remote Sync Status: 推送后与该分支的文档 PR 同步（PR URL 见本文件末次更新；若尚未写入，以 GitHub 上该分支的开放 PR 为准）
+- PR: https://github.com/TianhuaYuan/GoalRoute/pull/8
+- HEAD Commit: 内容提交 `5228660687b87404c98574fbf92d08a9efe54d23`；本文件补记 PR URL 的提交在其之后，以分支 `git log -1` 为准
+- Working Tree: 补记提交后 clean
+- Remote Sync Status: 与 `origin/cursor/api-skeleton-conditional-confirm-7f94` 及 PR #8 同步
 
 ## 3. Task Objective
 
@@ -78,7 +79,7 @@ ALLOW `backend/` 壳、任何路由注册、正式 Alembic、Proposal 持久化�
 
 ## 8. Next Steps
 
-1. Hua 审这份文档 PR（已确认 vs 待裁定见 api-skeleton §11）
+1. Hua 审 https://github.com/TianhuaYuan/GoalRoute/pull/8（已确认 vs 待裁定见 api-skeleton §11）
 2. 未得 Hua/产品发令前，不要在任何代码 PR 注册 §5.2 路由
 3. ALLOW `backend/` 壳另开，且只在 Hua 发令后；不要把 §5.2 塞进壳 PR
 4. 认证失败码与 Cookie/CSRF 机制另案，选定前不要写进实现
