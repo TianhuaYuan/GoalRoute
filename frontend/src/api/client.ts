@@ -3,10 +3,13 @@ import type {
   CommandPayload,
   ConfirmationDto,
   ConfirmPayload,
+  ExecutionLogCorrectDto,
   ExecutionLogCreateDto,
   ExecutionLogListDto,
+  GoalCalendarDto,
   GoalDetailDto,
   GoalDto,
+  GoalStatsDto,
   ProposalDto,
   ProposalUpdatePayload,
   TaskStatusUpdateDto,
@@ -165,6 +168,22 @@ export function createAttempt(
   });
 }
 
+export function getGoalStats(goalId: string): Promise<GoalStatsDto> {
+  return request<GoalStatsDto>(`/goals/${encodeURIComponent(goalId)}/stats`);
+}
+
+export function getGoalCalendar(
+  goalId: string,
+  timezone?: string,
+): Promise<GoalCalendarDto> {
+  const query = timezone ? `?timezone=${encodeURIComponent(timezone)}` : '';
+  return request<GoalCalendarDto>(`/goals/${encodeURIComponent(goalId)}/calendar${query}`);
+}
+
+export function listGoalProposals(goalId: string): Promise<ProposalDto[]> {
+  return request<ProposalDto[]>(`/goals/${encodeURIComponent(goalId)}/proposals`);
+}
+
 export function getProposal(proposalId: string): Promise<ProposalDto> {
   return request<ProposalDto>(`/proposals/${encodeURIComponent(proposalId)}`);
 }
@@ -224,6 +243,17 @@ export function createExecutionLog(
     body: payload,
     headers: { 'Idempotency-Key': idempotencyKey },
   });
+}
+
+export function correctExecutionLog(
+  taskId: string,
+  logId: string,
+  payload: { actualMinutes: number; content: string },
+): Promise<ExecutionLogCorrectDto> {
+  return request<ExecutionLogCorrectDto>(
+    `/tasks/${encodeURIComponent(taskId)}/execution-logs/${encodeURIComponent(logId)}`,
+    { method: 'PATCH', body: payload },
+  );
 }
 
 export type { CommandPayload };

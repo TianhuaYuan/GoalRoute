@@ -369,3 +369,16 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 - 容器内 `pytest` 41 passed（含 `test_planning_proposals.py` 8、`test_confirm.py` 9 的真实 PostgreSQL 实验：同键/不同键并发、租约过期、advisory lock 占用、读回补算、失败重放）。
 - 本机 HTTP 实测流程（注册 → 目标 → 尝试 → 方案 → 确认 → 重放 → 读回）：`201/201/201/200/200 APPLIED sv-2/200 replayed=true/200 APPLIED`。
 - 不表示生产部署、安全验收或模型生成已完成。
+
+### 13.5 2026-11-04 增补路径（本机开发）
+
+| 方法与路径 | 行为 | 决策 |
+| --- | --- | --- |
+| `PATCH /api/v1/tasks/{taskId}` | 任务状态写入；`sourceVersion` 必须匹配 | `D-2026-11-03-13`（PR #42） |
+| `GET/POST /api/v1/tasks/{taskId}/execution-logs` | 执行记录读取/追加；`Idempotency-Key` 去重 | `D-2026-11-03-13`（PR #42） |
+| `PATCH /api/v1/tasks/{taskId}/execution-logs/{logId}` | 仅本人、24 小时内、仅 `actualMinutes`+`content`；写审计 | `D-2026-11-04-10` |
+| `GET /api/v1/goals/{goalId}/stats` | U-12 只读统计 | `D-2026-11-04-05` |
+| `GET /api/v1/goals/{goalId}/calendar?timezone=` | 只读日历投影；`dueSoonDays`/`isDueSoon` 为 U-08 | `D-2026-11-04-07`、`D-2026-11-04-09` |
+| `GET /api/v1/goals/{goalId}/proposals?status=&limit=` | 本人该目标的方案只读列表（新→旧），供前端跨刷新发现 | `D-2026-11-04-11` |
+
+以上路径不改变 §5.2 冻结的写语义，也不解除生产/共享 BLOCK。

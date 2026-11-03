@@ -1,16 +1,17 @@
 """Task status and execution-log writes (D-2026-11-03-13, DEC-01 … DEC-07).
 
 Local development only. Every read and write is scoped to the session user via
-`goals.user_id`; the client never supplies `userId`. Task status changes and
-execution-log appends bump `goals.revision` in the same transaction and write a
-`goal_audits` row. Execution logs stay append-only (U-10 is still open).
+`goals.user_id`; the client never supplies `userId`. Task status changes,
+execution-log appends and U-10 corrections bump `goals.revision` in the same
+transaction and write a `goal_audits` row. Appends are append-only; correction
+is limited to the log owner, a configurable window and two fields.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -25,6 +26,8 @@ from app.core.errors import ApiError
 from app.models.entities import ExecutionLog, Goal, GoalAudit, Stage, Task, User
 from app.schemas.goals import TaskOut
 from app.schemas.tasks import (
+    ExecutionLogCorrectRequest,
+    ExecutionLogCorrectResponse,
     ExecutionLogCreateRequest,
     ExecutionLogCreateResponse,
     ExecutionLogListResponse,
@@ -146,6 +149,16 @@ def _log_out(log: ExecutionLog, task: Task, goal: Goal) -> ExecutionLogOut:
         recordedAt=log.recorded_at,
         createdAt=log.created_at,
     )
+
+
+def _owned_log(session, task: Task, log_public_id: str, user: User) -> ExecutionLog:
+    log = session.execute(
+        select(ExecutionLog).where(ExecutionLog.public_id == log_public_id)
+    ).scalar_one_or_none()
+    # Ownership is checked through the task goal; a foreign log is a 404.
+    if log is None or log.task_id != task.id or log.user_id != user.id:
+        raise ApiError(404, "RESOURCE_NOT_FOUND", "The execution log does not exist.")
+    return log
 
 
 def _fingerprint(task_id: str, payload: ExecutionLogCreateRequest) -> str:
@@ -354,4 +367,99 @@ def create_execution_log(
                     replayed=False,
                 )
             ),
+        )
+
+
+@router.patch(
+    "/{taskId}/execution-logs/{logId}",
+    response_model=ExecutionLogCorrectResponse,
+)
+def correct_execution_log(
+    taskId: str,
+    logId: str,
+    payload: ExecutionLogCorrectRequest,
+    request: Request,
+    user: User = Depends(require_user_with_csrf),
+):
+    """U-10 (D-2026-11-04-10): narrow correction, owner-only and time-boxed.
+
+    Only `actualMinutes` and the note (`content`) are editable; `extra="forbid"`
+    rejects every other field with `422 INVALID_REQUEST`. A log older than
+    `EXECUTION_LOG_EDIT_WINDOW_HOURS` cannot be corrected. Each successful
+    correction bumps the goal revision and writes an audited `UPDATE`.
+    """
+
+    window = request.app.state.settings.execution_log_edit_window_hours
+
+    with session_scope(request.app.state.session_factory) as session:
+        task, _ = _owned_task(session, taskId, user)
+        log = _owned_log(session, task, logId, user)
+        goal = _lock_goal(session, task.goal_id, user.id)
+
+        created_at = log.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=UTC)
+        if datetime.now(UTC) - created_at > timedelta(hours=window):
+            raise ApiError(
+                422,
+                "INVALID_REQUEST",
+                "The execution log is past its correction window.",
+                details={
+                    "violations": [
+                        {
+                            "path": "logId",
+                            "code": "EDIT_WINDOW_EXPIRED",
+                            "message": (
+                                f"Execution logs can only be corrected within {window} "
+                                "hours of creation."
+                            ),
+                        }
+                    ]
+                },
+            )
+
+        if payload.actualMinutes == log.actual_minutes and payload.content == log.content:
+            raise ApiError(
+                422,
+                "INVALID_REQUEST",
+                "The correction does not change anything.",
+                details={
+                    "violations": [
+                        {
+                            "path": "actualMinutes",
+                            "code": "NO_CHANGE",
+                            "message": "actualMinutes and content are unchanged.",
+                        }
+                    ]
+                },
+            )
+
+        before = {"actualMinutes": log.actual_minutes, "content": log.content}
+        revision_before = goal.revision
+        log.actual_minutes = payload.actualMinutes
+        log.content = payload.content
+        goal.revision = revision_before + 1
+        session.add(
+            GoalAudit(
+                user_id=user.id,
+                goal_id=goal.id,
+                entity_type="EXECUTION_LOG",
+                entity_public_id=log.public_id,
+                operation="UPDATE",
+                before_snapshot=before,
+                after_snapshot={
+                    "actualMinutes": payload.actualMinutes,
+                    "content": payload.content,
+                },
+                source_version_before=revision_before,
+                source_version_after=goal.revision,
+                actor="USER",
+            )
+        )
+        session.commit()
+        session.refresh(log)
+
+        return ExecutionLogCorrectResponse(
+            log=_log_out(log, task, goal),
+            sourceVersion=_source_version(goal.revision),
         )

@@ -18,31 +18,29 @@ import type { ChangeCommand, DemoState, MockProposal } from '../types';
 
 const EMPTY_STATE: DemoState = { goals: [], stages: [], tasks: [], logs: [], proposals: [] };
 
-const proposalKey = (goalId: string) => `goalroute.api.proposal.${goalId}`;
-const confirmKeyOf = (proposalId: string, revision: number) => `goalroute.api.confirm.${proposalId}.${revision}`;
+/** 确认幂等键按「方案 + 修订」复用，避免一次重试生成第二条确认。 */
+const confirmKeys = new Map<string, string>();
+const confirmKeyOf = (proposalId: string, revision: number) => `${proposalId}.${revision}`;
 
 function byUpdatedAt(a: MockProposal, b: MockProposal): number {
   return b.updatedAt.localeCompare(a.updatedAt);
 }
 
+/**
+ * 方案发现走只读 `GET /goals/{goalId}/proposals`，不再把 proposalId 缓存进
+ * localStorage；刷新后仍能从服务端重新读回最近方案。
+ */
 async function loadProposals(goalIds: string[], previous: MockProposal[]): Promise<MockProposal[]> {
-  const loaded: MockProposal[] = [];
-  for (const goalId of goalIds) {
-    const storedId = localStorage.getItem(proposalKey(goalId));
-    if (!storedId) continue;
-    try {
-      const dto = await api.getProposal(storedId);
-      const mapped = toProposal(dto);
-      const prior = previous.find((item) => item.proposalId === dto.proposalId);
-      // 刷新会重建整份状态；把本会话里刚写下的提示带回去，避免界面跳变。
-      if (prior?.localNotice && prior.status === mapped.status) mapped.localNotice = prior.localNotice;
-      loaded.push(mapped);
-    } catch (error) {
-      if (error instanceof HttpError && error.status === 404) {
-        localStorage.removeItem(proposalKey(goalId));
-      }
-    }
-  }
+  const lists = await Promise.all(
+    goalIds.map((goalId) => api.listGoalProposals(goalId).catch(() => [] as ProposalDto[])),
+  );
+  const loaded = lists.flat().map((dto) => {
+    const mapped = toProposal(dto);
+    const prior = previous.find((item) => item.proposalId === dto.proposalId);
+    // 刷新会重建整份状态；把本会话里刚写下的提示带回去，避免界面跳变。
+    if (prior?.localNotice && prior.status === mapped.status) mapped.localNotice = prior.localNotice;
+    return mapped;
+  });
   const merged = [...loaded];
   for (const item of previous) {
     if (!goalIds.includes(item.goalId)) continue;
@@ -69,7 +67,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         stateRef.current.proposals,
       );
       const taskDtos = details.flatMap((detail) => detail.tasks);
-      // 执行记录按任务读取；单个任务失败不整页失败（U-10 只读，无纠错入口）。
+      // 执行记录按任务读取；单个任务失败不整页失败。
       const logLists = await Promise.all(
         taskDtos.map((task) =>
           api
@@ -152,7 +150,6 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           return fail(`生成未产出待审方案：${attempt.status}${failure}。正式任务未改变。`);
         }
         const dto = await api.getProposal(attempt.proposalId);
-        localStorage.setItem(proposalKey(goalId), dto.proposalId);
         upsertProposal(toProposal(dto));
         return ok(`已生成待审方案 ${dto.proposalId}（修订 ${dto.proposalRevision}）。正式任务未改变。`);
       } catch (caught) {
@@ -162,10 +159,10 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
 
     const idempotencyKey = (proposal: MockProposal): string => {
       const storageKey = confirmKeyOf(proposal.proposalId, proposal.proposalRevision);
-      const stored = localStorage.getItem(storageKey);
+      const stored = confirmKeys.get(storageKey);
       if (stored) return stored;
       const key = api.newIdempotencyKey();
-      localStorage.setItem(storageKey, key);
+      confirmKeys.set(storageKey, key);
       return key;
     };
 
@@ -228,6 +225,17 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           return fail(api.messageOf(caught));
         }
       },
+      correctLog: async (taskId, logId, input) => {
+        try {
+          const result = await api.correctExecutionLog(taskId, logId, input);
+          await refresh();
+          return ok(`已更正执行记录 ${result.log.logId}；目标来源版本 ${result.sourceVersion}。`);
+        } catch (caught) {
+          return fail(api.messageOf(caught));
+        }
+      },
+      getStats: (goalId) => api.getGoalStats(goalId),
+      getCalendar: (goalId) => api.getGoalCalendar(goalId),
       reset: async () => {
         await refresh();
       },

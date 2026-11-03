@@ -1,7 +1,14 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEMO_USER_LABEL, MOCK_CONFIRM_SUCCESS } from '../labels';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
-import type { DemoState, Goal, MockProposal } from '../types';
+import type {
+  DemoState,
+  Goal,
+  GoalCalendar,
+  GoalStats,
+  MockProposal,
+  TaskStatus,
+} from '../types';
 import {
   buildAdjustmentCommands,
   cloneCommands,
@@ -17,6 +24,97 @@ function replaceProposal(state: DemoState, proposalId: string, next: MockProposa
   return {
     ...state,
     proposals: state.proposals.map((item) => (item.proposalId === proposalId ? next : item)),
+  };
+}
+
+/** 与后端一致地取「今天」：日历日期按 Asia/Shanghai 计算。 */
+function todayInShanghai(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
+}
+
+function shiftDate(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return shifted.toISOString().slice(0, 10);
+}
+
+/** U-12 统计口径的本地实现，供 mock 模式与 api 模式共用同一页面组件。 */
+function statsForGoal(state: DemoState, goalId: string): GoalStats {
+  const goal = state.goals.find((item) => item.goalId === goalId);
+  const tasks = state.tasks.filter((task) => task.goalId === goalId);
+  const logs = state.logs.filter((log) => log.goalId === goalId);
+  const today = todayInShanghai();
+  const counts: Record<TaskStatus, number> = { TODO: 0, IN_PROGRESS: 0, BLOCKED: 0, COMPLETED: 0 };
+  for (const task of tasks) counts[task.status] += 1;
+  const completed = counts.COMPLETED;
+  return {
+    goalId,
+    sourceVersion: goal?.sourceVersion ?? 'sv-1',
+    totalTasks: tasks.length,
+    completedTasks: completed,
+    completionRate: tasks.length === 0 ? null : Math.round((completed / tasks.length) * 10000) / 10000,
+    plannedMinutes: tasks.reduce((sum, task) => sum + task.plannedMinutes, 0),
+    actualMinutes: logs.reduce((sum, log) => sum + log.actualMinutes, 0),
+    plannedActualDifference: logs.length === 0 ? null : logs.reduce((sum, log) => sum + log.actualMinutes, 0) - tasks.reduce((sum, task) => sum + task.plannedMinutes, 0),
+    overdueTasks: tasks.filter(
+      (task) => task.dueDate !== null && task.dueDate < today && task.status !== 'COMPLETED',
+    ).length,
+    statusCounts: counts,
+  };
+}
+
+/** 只读日历投影的本地实现；不建日历副本，待审方案不计入。 */
+function calendarForGoal(state: DemoState, goalId: string): GoalCalendar {
+  const goal = state.goals.find((item) => item.goalId === goalId);
+  const tasks = state.tasks.filter((task) => task.goalId === goalId);
+  const today = todayInShanghai();
+  const dueSoonDays = 3;
+  const cutoff = shiftDate(today, dueSoonDays);
+  const scheduled = tasks.filter((task) => task.dueDate !== null);
+  const events = scheduled
+    .map((task) => ({
+      taskId: task.taskId,
+      stageId: task.stageId,
+      title: task.title,
+      status: task.status,
+      dueDate: task.dueDate as string,
+      plannedMinutes: task.plannedMinutes,
+      isCompleted: task.status === 'COMPLETED',
+      isOverdue: (task.dueDate as string) < today && task.status !== 'COMPLETED',
+      isDueSoon:
+        task.status !== 'COMPLETED' && today <= (task.dueDate as string) && (task.dueDate as string) <= cutoff,
+    }))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+  const capacity = goal && goal.weeklyAvailableMinutes > 0 ? goal.weeklyAvailableMinutes : null;
+  const weekTotals = new Map<string, number>();
+  for (const task of scheduled) {
+    if (task.status === 'COMPLETED') continue;
+    const due = task.dueDate as string;
+    const weekday = new Date(`${due}T00:00:00Z`).getUTCDay();
+    const weekStart = shiftDate(due, -((weekday + 6) % 7));
+    weekTotals.set(weekStart, (weekTotals.get(weekStart) ?? 0) + task.plannedMinutes);
+  }
+  const weeks = [...weekTotals.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([weekStart, plannedMinutes]) => ({
+      weekStart,
+      weekEnd: shiftDate(weekStart, 6),
+      plannedMinutes,
+      capacityMinutes: capacity,
+      loadRate: capacity === null ? null : Math.round((plannedMinutes / capacity) * 10) / 10,
+    }));
+
+  return {
+    goalId,
+    sourceVersion: goal?.sourceVersion ?? 'sv-1',
+    timezone: 'Asia/Shanghai',
+    timezoneSource: 'default',
+    today,
+    dueSoonDays,
+    events,
+    weeks,
+    unscheduledTaskCount: tasks.length - scheduled.length,
   };
 }
 
@@ -67,6 +165,34 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         commit({ ...current, logs: [log, ...current.logs] });
         return { ok: true, message: '已写入演示事实中的执行记录。系统没有验证现实学习成果。' };
       },
+      correctLog: async (taskId, logId, input) => {
+        const current = stateRef.current;
+        const log = current.logs.find((item) => item.logId === logId && item.taskId === taskId);
+        if (!log || !current.goals.some((goal) => goal.goalId === log.goalId)) {
+          return { ok: false, message: '找不到这条执行记录。' };
+        }
+        const created = Date.parse(log.recordedAt);
+        if (!Number.isNaN(created) && Date.now() - created > 24 * 60 * 60 * 1000) {
+          return { ok: false, message: '这条记录已超过 24 小时，不能再更正。' };
+        }
+        if (input.content.trim() === '') {
+          return { ok: false, message: '备注不能为空。' };
+        }
+        if (input.actualMinutes === log.actualMinutes && input.content === log.note) {
+          return { ok: false, message: '更正内容与原来一致，没有任何变化。' };
+        }
+        commit({
+          ...current,
+          logs: current.logs.map((item) =>
+            item.logId === logId
+              ? { ...item, actualMinutes: input.actualMinutes, note: input.content }
+              : item,
+          ),
+        });
+        return { ok: true, message: '已更正执行记录（仅实际分钟数与备注）。' };
+      },
+      getStats: async (goalId) => statsForGoal(stateRef.current, goalId),
+      getCalendar: async (goalId) => calendarForGoal(stateRef.current, goalId),
       reset: async () => commit(createSeedState()),
       updateDraft: (proposalId, draft) => {
         const current = stateRef.current;

@@ -1,15 +1,38 @@
 import { Button, Descriptions, Flex, Spin, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { GoalProgressSummary } from '../components/GoalProgressSummary';
 import { PageContainer } from '../components/PageContainer';
 import { useDemoStore } from '../store';
+import type { GoalStats } from '../types';
 
 export function GoalDetailPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, loading, mode } = useDemoStore();
+  const { state, loading, mode, getStats } = useDemoStore();
   const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
+  const [stats, setStats] = useState<GoalStats | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!goalId) return;
+    let cancelled = false;
+    setStatsError(null);
+    getStats(goalId)
+      .then((data) => {
+        if (!cancelled) setStats(data);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setStats(null);
+          setStatsError(caught instanceof Error ? caught.message : String(caught));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [goalId, getStats]);
 
   if (loading) {
     return (
@@ -61,13 +84,16 @@ export function GoalDetailPage() {
         </Button>
       }
     >
-      <GoalProgressSummary goal={goal} tasks={tasks} logs={logs} />
+      <GoalProgressSummary goal={goal} tasks={tasks} logs={logs} stats={stats} />
+      {statsError ? (
+        <Typography.Paragraph type="danger" style={{ marginTop: 12 }}>
+          统计接口读取失败：{statsError}
+        </Typography.Paragraph>
+      ) : null}
       <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
         {pending
           ? '方案预览里有待审建议。这里的进度摘要不含那些尚未生效的阶段和任务。'
-          : real
-            ? '进度摘要与任务列表读取同一份已确认数据。执行记录接口尚未对接，这里按 0 条显示。'
-            : '进度摘要与任务列表读取同一份已确认数据。'}
+          : '进度摘要、任务列表、日历与任务详情读取同一份已确认数据。'}
       </Typography.Paragraph>
       <Descriptions column={1} style={{ marginTop: 8 }} bordered size="small">
         <Descriptions.Item label="归属">{goal.ownerLabel}</Descriptions.Item>

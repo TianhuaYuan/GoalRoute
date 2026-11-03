@@ -23,6 +23,7 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/goals/{goalId}",
     "/api/v1/goals/{goalId}/stats",
     "/api/v1/goals/{goalId}/calendar",
+    "/api/v1/goals/{goalId}/proposals",
     "/api/v1/goals/{goalId}/planning-attempts",
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}",
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel",
@@ -32,6 +33,7 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/proposals/{proposalId}/confirmation",
     "/api/v1/tasks/{taskId}",
     "/api/v1/tasks/{taskId}/execution-logs",
+    "/api/v1/tasks/{taskId}/execution-logs/{logId}",
 }
 
 EXPECTED_METHODS = {
@@ -47,6 +49,7 @@ EXPECTED_METHODS = {
     "/api/v1/goals/{goalId}": {"get"},
     "/api/v1/goals/{goalId}/stats": {"get"},
     "/api/v1/goals/{goalId}/calendar": {"get"},
+    "/api/v1/goals/{goalId}/proposals": {"get"},
     "/api/v1/goals/{goalId}/planning-attempts": {"get", "post"},
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}": {"get"},
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel": {"post"},
@@ -56,6 +59,7 @@ EXPECTED_METHODS = {
     "/api/v1/proposals/{proposalId}/confirmation": {"get"},
     "/api/v1/tasks/{taskId}": {"patch"},
     "/api/v1/tasks/{taskId}/execution-logs": {"get", "post"},
+    "/api/v1/tasks/{taskId}/execution-logs/{logId}": {"patch"},
 }
 
 # These business areas are not registered in this revision (no 501 stubs).

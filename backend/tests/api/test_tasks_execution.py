@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Iterator
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -500,6 +500,217 @@ def test_goal_calendar_projects_monday_weeks_and_timezone(
     assert [event["dueDate"] for event in positive["events"]] == [
         event["dueDate"] for event in negative["events"]
     ]
+
+
+def test_goal_calendar_applies_due_soon_window(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, _tasks = _confirmed_goal(client)
+
+    payload = client.get(
+        f"/api/v1/goals/{goal_id}/calendar", headers=_headers(client)
+    ).json()
+    # U-08 default comes from settings (DUE_SOON_DAYS, default 3).
+    assert payload["dueSoonDays"] == 3
+    today = date.fromisoformat(payload["today"])
+    cutoff = today + timedelta(days=3)
+    for event in payload["events"]:
+        due = date.fromisoformat(event["dueDate"])
+        expected = not event["isCompleted"] and today <= due <= cutoff
+        assert event["isDueSoon"] is expected, event
+
+
+def test_goal_proposals_listing_is_read_only_and_owner_scoped(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = client.post(
+        "/api/v1/goals",
+        json={
+            "title": "Proposal listing",
+            "priority": "NORMAL",
+            "weeklyAvailableMinutes": 600,
+            "completionCriteria": "List proposals.",
+        },
+        headers=_headers(client),
+    ).json()
+    attempt = client.post(
+        f"/api/v1/goals/{goal['goalId']}/planning-attempts",
+        json={"clientRequestId": str(uuid.uuid4()), "mode": "INITIAL"},
+        headers=_headers(client),
+    ).json()
+
+    listed = client.get(
+        f"/api/v1/goals/{goal['goalId']}/proposals", headers=_headers(client)
+    )
+    assert listed.status_code == 200, listed.text
+    items = listed.json()
+    assert [item["proposalId"] for item in items] == [attempt["proposalId"]]
+    assert items[0]["status"] == "PENDING_REVIEW"
+    assert items[0]["diffs"]
+
+    filtered = client.get(
+        f"/api/v1/goals/{goal['goalId']}/proposals?status=APPLIED", headers=_headers(client)
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert filtered.json() == []
+
+    missing = client.get(
+        "/api/v1/goals/goal_missing/proposals", headers=_headers(client)
+    )
+    assert missing.status_code == 404, missing.text
+    assert missing.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+
+    # A second account must not see the first account's goal or proposals.
+    other = TestClient(client.app)
+    other_emails: list[str] = []
+    try:
+        _register(other, other_emails)
+        foreign = other.get(
+            f"/api/v1/goals/{goal['goalId']}/proposals", headers=_headers(other)
+        )
+        assert foreign.status_code == 404, foreign.text
+        assert foreign.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+    finally:
+        with session_scope(client.app.state.session_factory) as session:
+            for email in other_emails:
+                ids = [
+                    row[0]
+                    for row in session.execute(
+                        text("SELECT id FROM users WHERE lower(email) = :email"),
+                        {"email": email},
+                    ).all()
+                ]
+                if not ids:
+                    continue
+                for table in (
+                    "execution_logs",
+                    "goal_audits",
+                    "confirmation_executions",
+                    "proposals",
+                    "planning_attempts",
+                ):
+                    session.execute(
+                        text(f"DELETE FROM {table} WHERE user_id = ANY(:ids)"), {"ids": ids}
+                    )
+                session.execute(
+                    text("DELETE FROM tasks WHERE goal_id IN "
+                         "(SELECT id FROM goals WHERE user_id = ANY(:ids))"),
+                    {"ids": ids},
+                )
+                session.execute(
+                    text("DELETE FROM stages WHERE goal_id IN "
+                         "(SELECT id FROM goals WHERE user_id = ANY(:ids))"),
+                    {"ids": ids},
+                )
+                session.execute(
+                    text("DELETE FROM goals WHERE user_id = ANY(:ids)"), {"ids": ids}
+                )
+                session.execute(text("DELETE FROM users WHERE id = ANY(:ids)"), {"ids": ids})
+            session.commit()
+        other.close()
+
+
+def test_execution_log_correction_window_and_audit(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+    task_id = tasks[0]["taskId"]
+
+    created = client.post(
+        f"/api/v1/tasks/{task_id}/execution-logs",
+        json={"actualMinutes": 45, "content": "First note."},
+        headers={**_headers(client), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert created.status_code == 201, created.text
+    log_id = created.json()["log"]["logId"]
+    assert created.json()["sourceVersion"] == "sv-3"
+
+    corrected = client.patch(
+        f"/api/v1/tasks/{task_id}/execution-logs/{log_id}",
+        json={"actualMinutes": 60, "content": "Corrected note."},
+        headers=_headers(client),
+    )
+    assert corrected.status_code == 200, corrected.text
+    payload = corrected.json()
+    assert payload["sourceVersion"] == "sv-4"
+    assert payload["log"]["actualMinutes"] == 60
+    assert payload["log"]["content"] == "Corrected note."
+
+    listed = client.get(
+        f"/api/v1/tasks/{task_id}/execution-logs", headers=_headers(client)
+    ).json()
+    assert listed["items"][0]["actualMinutes"] == 60
+    assert listed["items"][0]["content"] == "Corrected note."
+
+    # U-10: only actualMinutes and content are editable.
+    extra = client.patch(
+        f"/api/v1/tasks/{task_id}/execution-logs/{log_id}",
+        json={"actualMinutes": 61, "content": "x", "blockedReason": "reason"},
+        headers=_headers(client),
+    )
+    assert extra.status_code == 422, extra.text
+    assert extra.json()["error"]["code"] == "INVALID_REQUEST"
+
+    unchanged = client.patch(
+        f"/api/v1/tasks/{task_id}/execution-logs/{log_id}",
+        json={"actualMinutes": 60, "content": "Corrected note."},
+        headers=_headers(client),
+    )
+    assert unchanged.status_code == 422, unchanged.text
+    violation = unchanged.json()["error"]["details"]["violations"][0]
+    assert violation["code"] == "NO_CHANGE"
+
+    # Backdate the log past the 24 h window; correction must be refused.
+    with session_scope(client.app.state.session_factory) as session:
+        session.execute(
+            text(
+                "UPDATE execution_logs SET created_at = :created "
+                "WHERE public_id = :log_id"
+            ),
+            {"created": datetime.now(UTC) - timedelta(hours=25), "log_id": log_id},
+        )
+        session.commit()
+
+    expired = client.patch(
+        f"/api/v1/tasks/{task_id}/execution-logs/{log_id}",
+        json={"actualMinutes": 90, "content": "Too late."},
+        headers=_headers(client),
+    )
+    assert expired.status_code == 422, expired.text
+    violation = expired.json()["error"]["details"]["violations"][0]
+    assert violation["code"] == "EDIT_WINDOW_EXPIRED"
+
+    with session_scope(client.app.state.session_factory) as session:
+        operations = [
+            row[0]
+            for row in session.execute(
+                text(
+                    "SELECT operation FROM goal_audits WHERE entity_public_id = :id "
+                    "ORDER BY id"
+                ),
+                {"id": log_id},
+            ).all()
+        ]
+        stored = session.execute(
+            text(
+                "SELECT actual_minutes, content FROM execution_logs WHERE public_id = :id"
+            ),
+            {"id": log_id},
+        ).one()
+    assert operations == ["LOG", "UPDATE"]
+    assert stored[0] == 60
+    assert stored[1] == "Corrected note."
+
+    # Every successful write bumped the goal revision; refused writes did not.
+    detail = client.get(f"/api/v1/goals/{goal_id}/stats", headers=_headers(client)).json()
+    assert detail["sourceVersion"] == "sv-4"
+    assert detail["actualMinutes"] == 60
 
 
 def test_goal_calendar_empty_goal_and_invalid_timezone(

@@ -15,7 +15,8 @@ from sqlalchemy import select
 from app.api.deps import require_user_with_csrf
 from app.core.db import session_scope
 from app.core.errors import ApiError
-from app.models.entities import TASK_STATUSES, ExecutionLog, Goal, Stage, Task, User
+from app.models.entities import TASK_STATUSES, ExecutionLog, Goal, Proposal, Stage, Task, User
+from app.schemas.proposals import ProposalOut
 from app.schemas.goals import (
     CalendarEvent,
     CalendarWeek,
@@ -186,10 +187,12 @@ def get_goal_calendar(
 
     Dates are stored as calendar dates, so projection only changes which day
     counts as "today" and how dates fall into weeks. Pending proposals are
-    excluded because they have no confirmed tasks. U-08 is not applied.
+    excluded because they have no confirmed tasks. `isDueSoon` applies U-08
+    with the configurable `DUE_SOON_DAYS` window.
     """
 
     zone, timezone_source = _resolve_timezone(timezone, user)
+    due_soon_days = request.app.state.settings.due_soon_days
     with session_scope(request.app.state.session_factory) as session:
         goal = session.execute(
             select(Goal).where(Goal.public_id == goalId, Goal.user_id == user.id)
@@ -205,6 +208,7 @@ def get_goal_calendar(
 
     stage_ids = {stage.id: stage.public_id for stage in stages}
     today = datetime.now(zone).date()
+    due_soon_cutoff = today + timedelta(days=due_soon_days)
     scheduled = [task for task in tasks if task.due_date is not None]
     events = [
         CalendarEvent(
@@ -216,6 +220,10 @@ def get_goal_calendar(
             plannedMinutes=task.planned_minutes,
             isCompleted=task.status == "COMPLETED",
             isOverdue=task.due_date < today and task.status != "COMPLETED",
+            isDueSoon=(
+                task.status != "COMPLETED"
+                and today <= task.due_date <= due_soon_cutoff
+            ),
         )
         for task in sorted(scheduled, key=lambda task: (task.due_date, task.id))
     ]
@@ -248,7 +256,41 @@ def get_goal_calendar(
         events=events,
         weeks=weeks,
         unscheduledTaskCount=len(tasks) - len(scheduled),
+        dueSoonDays=due_soon_days,
     )
+
+
+@router.get("/{goalId}/proposals", response_model=list[ProposalOut])
+def list_goal_proposals(
+    goalId: str,
+    request: Request,
+    status: str | None = Query(default=None),
+    limit: int = Query(default=5, ge=1, le=50),
+    user: User = Depends(require_user_with_csrf),
+) -> list[ProposalOut]:
+    """Newest-first proposal list for one goal (read-only discovery).
+
+    The frontend needs this instead of caching `proposalId` in localStorage;
+    it only reads rows the user already owns and never writes.
+    """
+
+    from app.api.routes.proposals import proposal_out
+
+    with session_scope(request.app.state.session_factory) as session:
+        goal = session.execute(
+            select(Goal).where(Goal.public_id == goalId, Goal.user_id == user.id)
+        ).scalar_one_or_none()
+        if goal is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
+        query = select(Proposal).where(
+            Proposal.goal_id == goal.id, Proposal.user_id == user.id
+        )
+        if status:
+            query = query.where(Proposal.status == status)
+        proposals = session.execute(
+            query.order_by(Proposal.created_at.desc(), Proposal.id.desc()).limit(limit)
+        ).scalars().all()
+        return [proposal_out(session, proposal, goal) for proposal in proposals]
 
 
 @router.get("/{goalId}", response_model=GoalDetail)
