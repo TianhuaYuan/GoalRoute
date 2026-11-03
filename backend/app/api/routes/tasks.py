@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import require_user_with_csrf
+from app.api.deps import require_user, require_user_with_csrf
 from app.core.db import session_scope
 from app.core.errors import ApiError
 from app.models.entities import ExecutionLog, Goal, GoalAudit, Stage, Task, User
@@ -244,7 +244,7 @@ def update_task_status(
 def list_execution_logs(
     taskId: str,
     request: Request,
-    user: User = Depends(require_user_with_csrf),
+    user: User = Depends(require_user),
 ) -> ExecutionLogListResponse:
     with session_scope(request.app.state.session_factory) as session:
         task, goal = _owned_task(session, taskId, user)

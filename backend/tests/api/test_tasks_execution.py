@@ -309,6 +309,10 @@ def test_execution_logs_replay_and_conflicts(
     assert listed.status_code == 200, listed.text
     assert [item["logId"] for item in listed.json()["items"]] == [log_id]
 
+    # The frontend sends CSRF headers only on writes; reads must work without them.
+    listed_without_csrf = client.get(f"/api/v1/tasks/{task_id}/execution-logs")
+    assert listed_without_csrf.status_code == 200, listed_without_csrf.text
+
     stale = client.patch(
         f"/api/v1/tasks/{task_id}",
         json={"status": "IN_PROGRESS", "sourceVersion": "sv-2"},
