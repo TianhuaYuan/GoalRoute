@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-06 最小 GitHub Actions CI：只跑测试与构建
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「CI 我代决授权」，依既有「一直做到完成」「小事代我决定」授权） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增 `.github/workflows/ci.yml`：`pull_request` 与 `push` 到 `main` 时运行。① **backend**：`ubuntu-latest` 免费托管 runner + `postgres:16` 服务容器（一次性 CI 口令，仅存在于 workflow 内），`pip install -e ".[dev]"` → `alembic upgrade head` → `alembic current` → `python -m pytest -q`；② **frontend**：`ubuntu-latest` + Node 22，`npm ci` → `npm run build`（`tsc -b && vite build`）。只读权限 `contents: read` |
+| 依据 | 用户书面授权；CI 只验证测试与构建，不改变产品行为、不写生产数据 |
+| 明确不做 | **不部署、不发布镜像/包、不接任何付费服务或第三方 SaaS**、不写入任何真实密钥（CI 用的 PostgreSQL 口令是临时服务容器占位）、不解除生产/共享 BLOCK、不把 CI 通过当作闸门关闭证据（闸门仍以本机开发环境实测为准） |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户书面要求删除或替换 CI；撤销时新增条目并移除 workflow，不回写历史 |
+| 证据位置 | `.github/workflows/ci.yml`；`TASK_LEDGER.md` `GR-T-055`；首次 Actions 运行结果（若无远端运行，则仅记录 workflow 语法与本机等效命令输出） |
+
 ### D-2026-11-04-05 只读进度统计接口（U-12 口径）
 
 | 字段 | 内容 |
