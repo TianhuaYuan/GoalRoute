@@ -61,13 +61,13 @@ docker exec goalroute-db psql -U postgres -d goalroute_dev -c "SELECT version_nu
 
 回滚一档：`docker compose run --rm backend alembic downgrade -1`。
 
-当前修订：`0001_baseline`（空基线）→ `0002_business_schema`（`docs/design/02-data-model.md` 的 10 张业务表）。迁移前确认库为空或先备份（仅本机开发库）：
+当前修订：`0001_baseline`（空基线）→ `0002_business_schema`（`docs/design/02-data-model.md` 的 10 张业务表）→ `0003_goal_completion_criteria`（追加 `goals.completion_criteria TEXT NULL` 及 ≤ 2000 的 CHECK）。迁移前确认库为空或先备份（仅本机开发库）：
 
 ```powershell
 docker exec goalroute-db pg_dump -U postgres -d goalroute_dev > backup.sql
 ```
 
-`0002_business_schema` 的升降级已在容器内验证（降级后只剩 `alembic_version`，再 `upgrade head` 回到 `0002_business_schema`）。
+`0002_business_schema` 的升降级已在容器内验证（降级后只剩 `alembic_version`，再 `upgrade head` 回到 `0002_business_schema`）。`0003_goal_completion_criteria` 只做 `ADD COLUMN` + CHECK，`upgrade head` 后 `alembic current` 应为 `0003_goal_completion_criteria`。
 
 ## 5. 测试
 
@@ -86,6 +86,40 @@ Invoke-WebRequest http://127.0.0.1:8000/api/v1/ready -UseBasicParsing # 真实�
 ```
 
 `/api/v1/ready` 走真实 PostgreSQL 连接，返回 `ok` 才算数据库链路通。
+
+### 5.1 认证与目标接口（PowerShell 示例）
+
+Cookie 为 `goalroute_session`（HttpOnly）与 `XSRF-TOKEN`（可读）。所有 POST/PUT/PATCH/DELETE 都要带 `X-XSRF-TOKEN` 头，值等于 `XSRF-TOKEN` Cookie。PowerShell 用同一个 `-WebSession` 复用 Cookie：
+
+```powershell
+$s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/auth/csrf -WebSession $s          # 204，先拿 CSRF Cookie
+$csrf = ($s.Cookies.GetCookies("http://127.0.0.1:8000") | Where-Object Name -eq "XSRF-TOKEN").Value
+$headers = @{ "X-XSRF-TOKEN" = $csrf }
+
+$body = @{ email = "dev-$([guid]::NewGuid().ToString('N'))@example.com"; password = "<本地口令>"; displayName = "Dev" } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/auth/register -Method Post -ContentType "application/json" -Body $body -Headers $headers -WebSession $s   # 201
+# 注册/登录会轮换 CSRF Cookie，后续请求重新读取：
+$csrf = ($s.Cookies.GetCookies("http://127.0.0.1:8000") | Where-Object Name -eq "XSRF-TOKEN").Value
+$headers = @{ "X-XSRF-TOKEN" = $csrf }
+
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/auth/me -WebSession $s            # 200
+$goal = @{ title = "示例目标"; priority = "NORMAL"; dueDate = "2026-12-31"; weeklyAvailableMinutes = 600 } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/goals -Method Post -ContentType "application/json" -Body $goal -Headers $headers -WebSession $s  # 201，sourceVersion = sv-1
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/goals -WebSession $s             # 200，仅当前用户
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/auth/logout -Method Post -Headers $headers -WebSession $s  # 204
+```
+
+登录（轮换并撤销该用户其他 Session）：
+
+```powershell
+$login = @{ email = "同上"; password = "<本地口令>" } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/auth/login -Method Post -ContentType "application/json" -Body $login -Headers $headers -WebSession $s
+```
+
+错误体固定为 `{ "error": { "code", "message", "requestId"? } }`：缺失/不匹配 CSRF 为 `403 CSRF_TOKEN_INVALID`，未登录为 `401 AUTH_REQUIRED`，登录失败为 `401 INVALID_CREDENTIALS`，邮箱重复为 `409 EMAIL_ALREADY_REGISTERED`，目标不存在或跨账号为 `404 RESOURCE_NOT_FOUND`。示例中的口令只写在本地命令里，不要提交或贴进日志。
+
+认证与目标接口不在 Contract v0.1 冻结范围内（见 `docs/design/api-skeleton.md` §12）。
 
 ## 6. 前端
 

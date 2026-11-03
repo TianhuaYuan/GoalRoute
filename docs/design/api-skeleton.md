@@ -274,3 +274,54 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 **待裁定**（未确认）：目标/任务优先级枚举；除显式重开外的完整状态转换矩阵（U-03 其余）；目标状态是否存在（U-10）；Cookie 过期 / Session 清理 / CSRF 机制（U-13 参数）；统计与排期公式（U-12）。认证失败的状态与错误码只有 §5.4 提案，没有冻结。
 
 **仍 BLOCK、且本确认不放开**：正式 Alembic、Proposal 持久化、Confirm Apply、revision 与语义审计同事务的正式写入、执行记录写入、阶段/任务写入、用户显式重开的注册。ALLOW `backend/` 壳保持独立，须程序总负责人另行发令。
+
+## 12. 认证与目标接口（本机开发，2026-11-03）
+
+> 状态：**本机开发实现记录（D-2026-11-03-10）**。认证与目标接口**不在 Contract v0.1 冻结范围内**；本节的路径、Cookie/CSRF 细节与错误码只描述本机开发实现，不构成新的冻结契约，也不改变 §5.4 的「未冻结」结论（实现采用 U-13 参数定稿中的取值）。
+
+### 12.1 已注册路径
+
+| 方法与路径 | 行为 | 正常响应 |
+| --- | --- | --- |
+| `GET /api/v1/auth/csrf` | 设置可读 CSRF Cookie，供登录前引导 | `204` |
+| `POST /api/v1/auth/register` | `{email,password,displayName?}` 建用户 + Session，邮箱小写唯一 | `201` + `{userId,email,displayName,timezone}` |
+| `POST /api/v1/auth/login` | `{email,password}`；成功撤销该用户其他 Session（`rotated_from_id` 记录旧 id） | `200` + 同上 |
+| `POST /api/v1/auth/logout` | 撤销当前 Session 并清 Cookie（幂等） | `204` |
+| `GET /api/v1/auth/me` | 当前用户 | `200` + 同上 |
+| `POST /api/v1/goals` | `{title,description?,category?,priority,dueDate?,weeklyAvailableMinutes?,completionCriteria?}` | `201` + `Goal`（含 `sourceVersion`） |
+| `GET /api/v1/goals` | 当前用户目标，按 `createdAt` 降序 | `200` + `Goal[]` |
+| `GET /api/v1/goals/{goalId}` | `{goal,stages:[{stageId,goalId,title,order}],tasks:[{taskId,goalId,stageId,parentTaskId,title,status,dueDate,priority,plannedMinutes,completionCriteria}]}` | `200` |
+
+`sourceVersion` 由服务端按 `goals.revision` 编码为 `sv-<revision>`，客户端只回传、不解析。目标详情按 `goal.revision` 生成该令牌，供后续方案使用。任务、阶段、执行记录、生成尝试、方案与 Confirm 路由**仍未注册**，不存在 501 stub。
+
+### 12.2 Cookie 与 CSRF（U-13 参数）
+
+| 项 | 实现 |
+| --- | --- |
+| Session Cookie | `goalroute_session`：`HttpOnly`、`SameSite=Lax`、`Path=/`、12 小时**绝对**过期；`Secure` 仅当 `SESSION_COOKIE_SECURE=true`（本机 http 为 false） |
+| CSRF Cookie | `XSRF-TOKEN`：可读（非 HttpOnly）、同 `Path=/` 与同过期 |
+| 令牌存储 | 服务端只存 SHA-256（`auth_sessions.token_hash` / `csrf_token_hash`），不存原文 |
+| 校验范围 | 所有 POST/PUT/PATCH/DELETE，含 register/login/logout |
+| 校验规则 | Cookie 与 `X-XSRF-TOKEN` 头完全相同；存在 Session 时还需与该 Session 的 `csrf_token_hash` 匹配 |
+| 登录轮换 | 登录成功撤销该用户其他未撤销 Session，新 Session 的 `rotated_from_id` 指向旧 id |
+| Session 清理 | 单实例进程内 asyncio 任务，每小时删除 `expires_at < now()`；不引入 Redis |
+
+### 12.3 错误码（本机开发）
+
+| HTTP | `error.code` | 场景 |
+| --- | --- | --- |
+| `401` | `AUTH_REQUIRED` | 无有效 Session（缺失、已撤销或已过期） |
+| `401` | `INVALID_CREDENTIALS` | 登录邮箱或密码不匹配，不区分字段 |
+| `403` | `CSRF_TOKEN_INVALID` | CSRF Cookie/头缺失、彼此不一致，或与 Session 绑定的哈希不符 |
+| 校验顺序 | `/auth/*` 的不安全方法先校验 CSRF；`/goals` 等业务路由先解析身份（未登录先返回 `401 AUTH_REQUIRED`，遵循 Contract §5.1.1），再校验 CSRF |
+| `409` | `EMAIL_ALREADY_REGISTERED` | 邮箱（小写后）已存在 |
+| `404` | `RESOURCE_NOT_FOUND` | 目标不存在或属于其他用户，不区分归属 |
+| `422` | `INVALID_REQUEST` | 请求体字段/类型不合格或含未知字段 |
+
+错误体统一 `{ "error": { "code", "message", "requestId"? } }`。归属只来自服务端 Session，不接受客户端 `userId`。
+
+### 12.4 边界
+
+- 本节路径与错误码不在冻结 Contract 内；契约变更申请或决策记录若另行定稿，以新决定为准。
+- 未做 `PATCH/PUT` 目标、阶段与任务写入、执行记录写入、Proposal 与 Confirm。
+- 本机验证只覆盖真实 PostgreSQL 上的注册/登录/退出、CSRF、目标创建/列表/详情与跨用户隔离；不表示生产部署或安全验收已完成。

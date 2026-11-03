@@ -19,6 +19,7 @@ _ENV_FIELDS = {
     "MODEL_PROVIDER": "model_provider",
     "MODEL_BASE_URL": "model_base_url",
     "MODEL_NAME": "model_name",
+    "SESSION_COOKIE_SECURE": "session_cookie_secure",
 }
 
 
@@ -30,6 +31,10 @@ class Settings(BaseModel):
     model_provider: str = ""
     model_base_url: str = ""
     model_name: str = ""
+    # U-13: 12-hour absolute session expiry; plain HTTP locally means no Secure.
+    session_ttl_hours: int = Field(default=12, ge=1)
+    session_cookie_secure: bool = False
+    session_cleanup_interval_seconds: int = Field(default=3600, ge=60)
 
     @field_validator("database_url")
     @classmethod
