@@ -8,6 +8,7 @@
 
 | 文件 | 论文对应章节（通用结构） | 主要内容 | 状态 |
 | --- | --- | --- | --- |
+| [`00-thesis-draft.md`](00-thesis-draft.md) | 全文 | 摘要、绪论、相关工作、系统设计、关键机制、实现、评测、局限、结论、证据索引 | 完整草稿（2026-11-04），数字已逐条核对 |
 | [`01-architecture.md`](01-architecture.md) | 第 3 章 系统设计 | 总体架构、技术选型、模块边界、部署形态 | 事实已核对 |
 | [`02-data-model.md`](02-data-model.md) | 第 3/4 章 数据设计 | 实体、约束、迁移、幂等与审计 | 事实已核对 |
 | [`03-generation-engine.md`](03-generation-engine.md) | 第 5 章 关键设计 | 生成引擎、provider 抽象、结构化校验、回退 | 事实已核对 |
@@ -24,11 +25,14 @@
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
 | 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `82 passed, 1 warning in 11.86s`（2026-11-04） |
+| 全量测试 | 容器内 `87 passed, 1 warning in 13.47s`（2026-11-04，含安全负向用例） |
 | 覆盖率基线 | `2177 statements / 199 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
+| 接口契约 | OpenAPI 实测 24 路径 / 31 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
+| 安全验证 | CSRF 先于资源解析、Session 篡改/登出重放、跨账号 12 条路径 `404`（`D-2026-11-04-18`） |
+| 依赖扫描 | `npm audit` 0 漏洞（198 依赖）；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
 | 审计查询 | 只读 `GET /goals/{goalId}/audits?since=&until=&entityType=&limit=`（本人、新→旧、时间含边界，`D-2026-11-04-16`） |
-| CI | GitHub Actions 仅测试与构建；最近一次 PR #59 运行 `41691008030` 为 `success`（backend 49s / frontend 44s） |
+| CI | GitHub Actions 仅测试与构建；最近一次 PR #65 运行 `41699668741` 为 `success`（backend 1m2s / frontend 45s） |
 | 闸门 | 闸 1～3 已签关闭（本机开发）；闸 4 条件关闭（替代证据） |
 | 真实模型 | 未接 key；provider 可插拔 + 确定性回退已实现 |
 
