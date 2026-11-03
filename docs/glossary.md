@@ -10,7 +10,7 @@
 | 需求条目 | Requirement | **R1–R12** | 12 条功能需求，R1 账号与隔离 … R12 会话历史 | `docs/requirements.md` §2 |
 | 验收用例 | Acceptance Case | **CA-xxx** | 验收用例编号（如 `CA-CONF-01`、`CA-KEEP-01`） | `docs/testing/cases/R-core.md` |
 | 原型走查步骤 | Prototype Walkthrough Step | **P-01–P-11** | 2026-11-13 原型演示的 11 个可观察步骤 | `docs/testing/cases/prototype-11-13.md` |
-| 架构决策记录 | Architecture Decision Record | **ADR-0001–0005** | 已接受的架构决策 | `docs/decisions/0001`–`0005` |
+| 架构决策记录 | Architecture Decision Record | **ADR-0001–0012** | 已接受的架构决策（`0001`–`0012`） | `docs/decisions/` |
 | 决策记录 | Decision Log Entry | **D-YYYY-MM-DD-NN** | 按日期编号的决策/裁定，含代决授权 | `docs/ai/DECISIONS.md` |
 | 待裁定参数 | Open Parameter | **U-xx** | 设计期需项目负责人裁定的参数；未关闭项在 `docs/decisions/detailed-design-decision-log.md` 标注状态 | 同上 |
 | 评审发现 | Reviewer Finding | **I-xx** | 独立设计审查发现；P1 为 I-01–I-09，P2 为 I-10/I-11 | `docs/decisions/p1-closure-gaps.md` |

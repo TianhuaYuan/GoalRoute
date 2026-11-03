@@ -1,7 +1,7 @@
 # 文档总编校对报告
 
 > 角色：文档总编 agent（仅改 `docs/`，不改业务代码，不自行合入 `main`）。
-> 工作树：`GoalRoute-wt-editor`，分支 `docs/editorial-consistency`，基线 `origin/main` `3daa694`。
+> 工作树：`GoalRoute-wt-editor`，分支 `docs/editorial-consistency`，基线 `origin/main` `d673bbb`（校对开始时为 `3daa694`，期间主干前进 9 个提交 #88–#98，已 rebase 并重新实测）。
 > 校对日期：2026-11-04（Asia/Shanghai）。
 > 口径约束（用户 2026-11-04 追加）：**不删减任何功能描述、章节、证据或历史文件**；只修错误数字、失效链接、过期表述；重复状态快照保留并在最新一份顶部加标注。
 
@@ -19,12 +19,12 @@
 | OpenAPI | `GET http://127.0.0.1:8000/openapi.json` | `26 paths / 31 operations` |
 | 前端用例（静态） | 正则统计 `frontend/src/**/*.test.ts*` 的 `it/test(` | `9 files / 53 cases` |
 | 覆盖率 | 容器内无 `coverage` 模块，无法复测 | 沿用基线记录 `2177 / 197 / 91%` |
-| 链接扫描 | `docs/` + `README.md` 共 513 条 Markdown 相对链接（其中 `docs/` 490 条），逐个 `Test-Path` | 初始断链 7 条，修后剩 4 条（见 §5） |
-| 文档规模 | `docs/**/*.md` | 校对前 77 个；新增 2 个后 79 个 |
+| 链接扫描 | `docs/` + `README.md` 共 556 条 Markdown 相对链接，逐个 `Test-Path` | 初始断链 7 条，修后剩 3 条（见 §5） |
+| 文档规模 | `docs/**/*.md` | 校对前 91 个；新增 2 个后 93 个 |
 
 ## 2. 检查项与结果
 
-共 **40 项**，全部有结论；其中「通过」32 项、「修正」6 项（对应 §3 的八例）、「打回/待其他线」2 类（治理条目与占用文件，见 §8）。
+共 **40 项**，全部有结论；其中「通过」30 项、「修正」8 项（对应 §3 的八例）、「打回/待其他线」2 类（治理条目与占用文件，见 §8）。
 
 ### A. 数字一致性（12 项）
 
@@ -146,14 +146,14 @@
 
 ## 5. 链接检查结果
 
-扫描 `docs/` + `README.md` 共 513 条相对链接，初始断链 7 条；本次处理 3 条，剩 4 条：
+扫描 `docs/` + `README.md` 共 556 条相对链接，初始断链 7 条；本次修复 4 条（3 条自行修复 + 1 条随主干 #91 合入自然恢复），剩 3 条：
 
 | 位置 | 目标 | 处理 |
 | --- | --- | --- |
 | `docs/ai/prompts/planner-v1.md` | `backend/app/services/providers.py`、`plan_cases.json`（两处） | **已修**（层级 `../../` → `../../../`，共 3 条断链） |
-| `docs/testing/README.md`、`docs/testing/cases/R-core.md` | `../EDITORIAL_REPORT.md` | **已修**（本文件建立后自然可达） |
+| `docs/testing/README.md`（`../`）、`docs/testing/cases/R-core.md`（`../../`） | `docs/EDITORIAL_REPORT.md` | **已修**（本文件建立后自然可达） |
 | `docs/00-project-brief.md` | `GitHub参考项目清单_v7.md`、形成性评价 `.xlsx` | 保留，已标注「未入库」 |
-| `docs/ai/USER_REQUIREMENTS_REGISTER.md` | `oss-reuse-audit.md` | 文件在 `feat/backend-oss-audit` 分支未合入，待该线合入后自然可达 |
+| `docs/ai/USER_REQUIREMENTS_REGISTER.md` | `oss-reuse-audit.md` | 校对开始时该文件未合入；**主干 #91 合入后已可达**，无需改链接 |
 | `docs/testing/evidence/2026-11-03-gates/README.md` | `../../backend/app/api/routes/auth.py` | 层级应为 `../../../`；该文件由 `chore/backend-quality-gate` 占用，打回（§8） |
 
 ## 6. 术语与编号结论
