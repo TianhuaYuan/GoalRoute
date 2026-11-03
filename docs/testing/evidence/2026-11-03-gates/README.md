@@ -1,4 +1,4 @@
-# 2026-11-03 闸门证据：生成生命周期 / 确认恢复 / 迁移可逆
+﻿# 2026-11-03 闸门证据：生成生命周期 / 确认恢复 / 迁移可逆
 
 > 环境：Docker Compose 本机开发（`postgres:16` + backend），密钥只在 `.env`。
 > 关联：PR #46（provider）、PR #47（本轮测试与文档）；签字条目 `D-2026-11-03-16`。
@@ -593,6 +593,41 @@ race_goal_create statuses=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]
 - 旧的非 compose 容器 `goalroute-frontend-dev-run-...`（`VITE_DATA_SOURCE=mock`，占用 5173）已停止并删除；`frontend-dev` 曾以 `VITE_DATA_SOURCE=api` 重建验证页面可达（`HTTP 200`），随后停止，恢复原状态。
 
 **未验证**：真实登录后的完整主链路、错误路径的界面表现、跨浏览器兼容性、移动端布局。
+
+## 23. 后端质量门槛（2026-11-04，ruff + mypy）
+
+环境说明：容器镜像内未装 ruff/mypy，且容器无外网无法 `pip install`；本轮在宿主已装的
+`ruff 0.8.6` / `mypy 1.20.2` 上执行，命令与版本已写入 `backend/pyproject.toml` 的 dev 依赖，
+CI 由 `pip install -e ".[dev]"` 安装同一组工具。
+
+### 23.1 基线 → 修复后
+
+| 检查 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `ruff check app tests` | `Found 2 errors`（`entities.py` 未使用 `Boolean`、`relationship`） | `All checks passed!` |
+| `mypy`（`app`，42 个文件） | `Found 36 errors in 6 files` | `Success: no issues found in 42 source files` |
+
+mypy 错误分布（修复前）：`confirm.py` 18、`goals.py` 10、`proposals.py` 5、
+`routes/planning.py` 3、`planning.py` 2、`tasks.py` 2。
+
+### 23.2 修复方式
+
+- 只做类型收窄，不改业务语义：对已由前置校验保证非空的查询结果使用 `cast`；
+  `UPDATE ... RETURNING` 的 `rowcount` 通过 `cast(Any, ...)` 读取（运行时行为不变）。
+- `planning.py` 在 `failed` 分支 `continue` 后增加 `assert after is not None`，仅用于收窄。
+- `entities.py` 删除两个未使用的导入；`ruff --fix` 整理 3 处导入顺序。
+
+### 23.3 回归
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+102 passed, 1 warning in 26.66s   # 该测量时点为 102 条用例；并入 §24 后全量为 105
+```
+
+### 23.4 CI
+
+`.github/workflows/ci.yml` backend job 在 `pip install` 后新增 `ruff check app tests`
+与 `mypy`，早于迁移与测试执行。
 
 ## 24. 并发第二轮（2026-11-04，跨目标 / 租约 / 连续失败）
 
