@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-13 可观测性：结构化日志、请求追踪与本地错误收件箱（不接付费服务）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「安全与可观测性（日志、请求追踪、错误上报不接付费服务）」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① 日志：每行一条 JSON 到 stdout（`LOG_LEVEL`、`LOG_JSON` 可配），字段 `ts/level/logger/message/event/requestId/method/path/statusCode/durationMs/userId`；`path` 用路由模板（未匹配为 `<unmatched>`），**不记录查询串、请求体、Cookie、口令或模型 key**。② 请求追踪：入口生成 `requestId`，写入响应头 `X-Request-ID`（CORS 已暴露该头）与错误信封 `error.requestId`，与日志行同值。③ 错误上报：进程内有界环形缓冲 `ErrorInbox`（`ERROR_BUFFER_SIZE` 默认 50），只保存 5xx 的 requestId/方法/模板路径/状态码/错误码/异常类型/公共文案；重启即清空，不落库、不外发。④ 新增只读 `GET /api/v1/diagnostics/errors?limit=`，仅在 `APP_ENV=local` 返回缓冲内容，其他环境一律 `404 RESOURCE_NOT_FOUND`。⑤ 未捕获异常统一返回 `500 INTERNAL_ERROR` 信封（替换框架默认纯文本 500）；框架 `404`/`405` 也改为信封（`RESOURCE_NOT_FOUND` / `METHOD_NOT_ALLOWED`）。⑥ 安全加固：所有响应加 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Cache-Control: no-store`；日志文案先经 `sanitize_text` 去掉 DSN 与 `password=/api_key=/token=` 片段 |
+| 依据 | 用户明确要求；只用标准库与进程内缓冲，不引入 Sentry 等第三方错误上报或付费 APM。`INTERNAL_ERROR` 是本轮新增的本地开发错误码，尚未进入冻结契约 §3.1，需在契约评审时对齐；不修改任何既有错误码语义 |
+| 明确不做 | 不接入第三方/付费错误上报；不把日志或错误事件写进业务库；不记录请求体、查询串、Cookie、口令、模型 key；不对 4xx 业务错误做自动上报；不新增数据库迁移；不把本地 diagnostics 当作生产监控；不解除生产/共享 BLOCK |
+| 证据 | 容器内 `pytest -q` → `77 passed, 1 warning`；`tests/api/test_observability.py` 8 条用例（成功响应头/404 信封/405 信封/500 信封与收件箱/日志携带模板路径与状态/diagnostics 仅本地/环形缓冲/脱敏）；真实 HTTP：`GET /api/v1/health` → `200` + `X-Request-ID` + 四个安全头；`GET /api/v1/nope` → `404` 信封且 `requestId` 与响应头同值；`GET /api/v1/diagnostics/errors` → `200 {"capacity":50,"count":0}`；容器日志为单行 JSON（`path=/health`、`path=<unmatched>`）。证据节见 [`evidence/2026-11-03-gates/README.md` §7](../testing/evidence/2026-11-03-gates/README.md) |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户或契约评审调整日志字段、错误码或诊断接口；撤销另立记录，不改写已产生的日志与证据 |
+
 ### D-2026-11-04-12 api 模式自动化浏览器 UI 走查通过（仍非人工点检）
 
 | 字段 | 内容 |

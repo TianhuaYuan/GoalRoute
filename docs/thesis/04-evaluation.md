@@ -29,8 +29,9 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `66 passed, 1 warning in 9.29s` | 2026-11-04 容器内 pytest |
-| 覆盖率基线 | `1898 statements, 184 missed, 90%`（不设门槛） | `docs/testing/coverage-baseline.md` |
+| 后端全量测试 | `77 passed, 1 warning in 10.87s` | 2026-11-04 容器内 pytest（含可观测性 8 条） |
+| 覆盖率基线 | `2088 statements, 200 missed, 90%`（不设门槛） | `docs/testing/coverage-baseline.md` |
+| 可观测性 | `X-Request-ID` 与错误信封 `requestId` 同值；404/405/500 均为契约信封；本地诊断接口仅 `APP_ENV=local` 可达 | `backend/tests/api/test_observability.py`；[证据 §7](../testing/evidence/2026-11-03-gates/README.md) |
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
 | 日历投影 | 周一周边界、周负载排除已完成、容量 0 时 `loadRate=null`、非法时区 422 | 同上，2 条新用例 |
 | provider 专项 | `14 passed` | `backend/tests/test_planning_provider.py` |

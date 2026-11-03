@@ -34,6 +34,7 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/tasks/{taskId}",
     "/api/v1/tasks/{taskId}/execution-logs",
     "/api/v1/tasks/{taskId}/execution-logs/{logId}",
+    "/api/v1/diagnostics/errors",
 }
 
 EXPECTED_METHODS = {
@@ -60,6 +61,7 @@ EXPECTED_METHODS = {
     "/api/v1/tasks/{taskId}": {"patch"},
     "/api/v1/tasks/{taskId}/execution-logs": {"get", "post"},
     "/api/v1/tasks/{taskId}/execution-logs/{logId}": {"patch"},
+    "/api/v1/diagnostics/errors": {"get"},
 }
 
 # These business areas are not registered in this revision (no 501 stubs).
@@ -130,6 +132,7 @@ def test_route_modules_follow_the_allow_list() -> None:
         "__init__.py",
         "auth.py",
         "confirm.py",
+        "diagnostics.py",
         "goals.py",
         "health.py",
         "planning.py",

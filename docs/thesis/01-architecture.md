@@ -28,11 +28,11 @@ GoalRoute 面向「有明确截止时间、需要拆解执行」的个人目标�
 
 | 模块 | 职责 | 关键文件 |
 | --- | --- | --- |
-| `api/routes` | HTTP 路由与依赖装配 | `auth.py`、`goals.py`、`planning.py`、`proposals.py`、`tasks.py` |
+| `api/routes` | HTTP 路由与依赖装配 | `auth.py`、`goals.py`、`planning.py`、`proposals.py`、`tasks.py`、`diagnostics.py` |
 | `services` | 业务事务与幂等 | `planning.py`、`confirm.py`、`providers.py`、`auth.py` |
 | `models` | ORM 实体 | `entities.py` |
 | `schemas` | 请求/响应契约 | `*.py` |
-| `core` | 配置、数据库、错误信封 | `config.py`、`database.py`、`errors.py` |
+| `core` | 配置、数据库、错误信封、可观测性 | `config.py`、`database.py`、`errors.py`、`observability.py` |
 
 前端位于 `frontend/src/`：`pages`（目标/规划/详情）、`api`（真实接口适配）、`mock`（演示数据）、`components`、`data`。`VITE_DATA_SOURCE=mock|api` 切换数据源。
 
@@ -42,8 +42,9 @@ GoalRoute 面向「有明确截止时间、需要拆解执行」的个人目标�
 2. **确认幂等**：`Idempotency-Key` + 请求指纹 + `confirmation_executions` 记录，重放返回原结果并标 `replayed=true`。
 3. **确认互斥与恢复**：`pg_try_advisory_xact_lock` + 60 s 租约（不续租）+ `INTERRUPTED_UNCERTAIN` / `FAILED_ROLLED_BACK` 收敛（`docs/decisions/2026-11-03-u-parameters-finalization.md`）。
 4. **Proposal 版本锚定**：提案记录来源版本 `sourceVersion` 与 `proposalRevision`，确认时校验，过期返回 `409 SOURCE_VERSION_CONFLICT`。
-5. **任务写入最小化**：`PATCH /tasks/{taskId}` 只做受控状态转换；执行记录只增不改不删（`D-2026-11-03-13` DEC-07，U-10 未开放）。
-6. **错误信封统一**：业务错误沿用既有信封与错误码，不因实现便利新增公共码。
+5. **任务写入最小化**：`PATCH /tasks/{taskId}` 只做受控状态转换；执行记录以追加为主，仅本人可在创建后 24 小时内更正 `actualMinutes` 与备注并写审计（`D-2026-11-03-13`、`D-2026-11-04-10`）。
+6. **错误信封统一**：业务错误沿用既有信封与错误码，不因实现便利新增公共码；框架 404/405 与未捕获异常也走同一信封（`D-2026-11-04-13`）。
+7. **可观测性不依赖第三方**：单行 JSON 日志、`requestId` 贯穿（响应头 `X-Request-ID` 与错误信封同值）、进程内有界错误收件箱；重启清空、不落库、不外发，只在本地开发环境可读（`D-2026-11-04-13`）。
 
 ## 5. 部署形态
 
@@ -56,3 +57,4 @@ GoalRoute 面向「有明确截止时间、需要拆解执行」的个人目标�
 - 为什么把模型输出限制为「结构化命令 + 服务端校验」而非自由文本。
 - 为什么确认应用要用数据库级锁与租约，而非仅应用层互斥。
 - 双数据源（mock/api）对演示、联调与验收边界的作用。
+- 为何「本地可观测、但不外发」：错误上报的可用性与隐私/成本之间的取舍。

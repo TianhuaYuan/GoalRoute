@@ -41,6 +41,10 @@ services:
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/goalroute_dev
       DB_CONNECT_TIMEOUT_SECONDS: "3"
       CORS_ORIGINS: http://localhost:5173
+      # Observability (D-2026-11-04-13); defaults match Settings.
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_JSON: ${LOG_JSON:-true}
+      ERROR_BUFFER_SIZE: ${ERROR_BUFFER_SIZE:-50}
     depends_on:
       db:
         condition: service_healthy
