@@ -58,7 +58,7 @@ docker compose --profile frontend run --rm frontend npm run build
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：77 passed
+# 期望：79 passed
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
@@ -91,6 +91,7 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 | GET/POST | `/api/v1/tasks/{taskId}/execution-logs` | 执行记录（只增不改不删） |
 | PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 24 小时内更正 `actualMinutes` 与备注（写审计） |
 | GET | `/api/v1/diagnostics/errors?limit=` | 最近 5xx（仅 `APP_ENV=local`，重启即清空） |
+| GET | `/api/v1/diagnostics/metrics` | 进程内计数（请求数/状态码分布/5xx/耗时均值），仅 `APP_ENV=local` |
 
 错误信封固定为 `{"error":{"code","message","requestId","details"?}}`。接口细节与实测输出见 [`docs/dev/docker.md`](docs/dev/docker.md)。
 
@@ -99,6 +100,7 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 - **日志**：每行一条 JSON 到 stdout，`LOG_LEVEL` / `LOG_JSON` 可配。字段含 `requestId`、方法、路由模板（未匹配为 `<unmatched>`）、状态码、耗时、`userId`；不记录查询串、请求体、Cookie、口令或模型 key。查看：`docker compose logs -f backend`。
 - **请求追踪**：每个响应带 `X-Request-ID`，错误信封的 `error.requestId` 与之同值；按该值在日志里定位一次请求。
 - **错误上报**：进程内有界环形缓冲（`ERROR_BUFFER_SIZE`，默认 50）只存 5xx 的元数据，`GET /api/v1/diagnostics/errors` 仅在 `APP_ENV=local` 可读。重启清空、不落库、不外发（`D-2026-11-04-13`）。
+- **指标**：`GET /api/v1/diagnostics/metrics` 返回进程内计数（总请求、状态码分布、5xx 数、耗时均值/最大值）；不做百分位、不接指标存储（`D-2026-11-04-15`）。
 - **安全响应头**：所有响应带 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Cache-Control: no-store`。
 - 未捕获异常返回 `500` 信封（`INTERNAL_ERROR`，待契约评审对齐），框架 404/405 也走信封；证据见 [`docs/testing/evidence/2026-11-03-gates/README.md` §7](docs/testing/evidence/2026-11-03-gates/README.md)。
 

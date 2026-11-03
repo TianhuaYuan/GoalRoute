@@ -13,6 +13,7 @@
 | [`03-generation-engine.md`](03-generation-engine.md) | 第 5 章 关键设计 | 生成引擎、provider 抽象、结构化校验、回退 | 事实已核对 |
 | [`04-evaluation.md`](04-evaluation.md) | 第 6 章 实验与评测 | 指标口径、现有结果、待补实验 | 部分结果待 key |
 | [`05-test-evidence-index.md`](05-test-evidence-index.md) | 第 7 章 测试与验证 | 测试清单、命令、真实输出、证据位置 | 事实已核对 |
+| [`06-diagrams.md`](06-diagrams.md) | 第 3/5 章 图 | 部署拓扑、确认时序、数据模型、可观测链路（Mermaid 源码） | 待校方模板校准 |
 | [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md) | 附录 可复现演示 | 从零跑通真实后端的命令与实测输出 | 事实已复跑 |
 
 ## 2. 已有可引用的工程事实
@@ -23,10 +24,10 @@
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
 | 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `77 passed, 1 warning in 10.87s`（2026-11-04） |
-| 覆盖率基线 | `2088 statements / 200 missed / 90%`，不设门槛（`D-2026-11-04-08`） |
-| 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱（`D-2026-11-04-13`） |
-| CI | GitHub Actions 仅测试与构建；`41675690318` / `41675718580` 均 `success` |
+| 全量测试 | 容器内 `79 passed, 1 warning in 10.93s`（2026-11-04） |
+| 覆盖率基线 | `2129 statements / 200 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
+| 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
+| CI | GitHub Actions 仅测试与构建；最近一次 PR #57 运行 `41688478657` 为 `success` |
 | 闸门 | 闸 1～3 已签关闭（本机开发）；闸 4 条件关闭（替代证据） |
 | 真实模型 | 未接 key；provider 可插拔 + 确定性回退已实现 |
 

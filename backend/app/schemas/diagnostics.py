@@ -20,3 +20,13 @@ class RecentErrorsOut(BaseModel):
     capacity: int
     count: int
     items: list[RecentErrorOut]
+
+
+class MetricsOut(BaseModel):
+    startedAt: str
+    uptimeSeconds: float
+    totalRequests: int
+    statusCounts: dict[str, int]
+    serverErrorCount: int
+    averageDurationMs: float
+    maxDurationMs: float

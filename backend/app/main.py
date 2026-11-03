@@ -22,7 +22,7 @@ from app.api.router import register_routes
 from app.core.config import Settings
 from app.core.db import create_engine_from_settings, create_session_factory, session_scope
 from app.core.errors import ApiError, error_body
-from app.core.observability import ErrorInbox, configure_logging
+from app.core.observability import ErrorInbox, RequestMetrics, configure_logging
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.executor_owner = str(uuid4())
     # Process-local diagnostics buffer; cleared by a restart (D-2026-11-04-13).
     app.state.error_inbox = ErrorInbox(settings.error_buffer_size)
+    app.state.metrics = RequestMetrics()
 
     def record_failure(
         request: Request,
@@ -195,6 +196,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 code, message = parsed if parsed else (f"HTTP_{response.status_code}", "")
                 record_failure(request, request_id, code, message, response.status_code)
 
+        app.state.metrics.observe(response.status_code, duration_ms)
         response.headers["X-Request-ID"] = request_id
         for header, value in _SECURITY_HEADERS.items():
             response.headers.setdefault(header, value)

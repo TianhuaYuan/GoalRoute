@@ -12,12 +12,12 @@
 | 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、终态守卫、确认前校验、版本冲突 | `12 passed` |
 | 确认与恢复 | `backend/tests/api/test_confirm.py` | 幂等重放、租约、锁终止、收敛状态 | `10 passed` |
 | 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等、进度统计、日历投影、U-08 阈值、U-10 限窗更正 | `9 passed` |
-| 可观测性 | `backend/tests/api/test_observability.py` | `X-Request-ID`、安全头、404/405/500 信封、日志字段、错误收件箱、脱敏、诊断接口本地限定 | `8 passed` |
+| 可观测性 | `backend/tests/api/test_observability.py` | `X-Request-ID`、安全头、404/405/500 信封、日志字段、错误收件箱、脱敏、诊断/指标接口本地限定 | `10 passed` |
 | 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `6 passed` |
 | provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
 
-全量：`77 passed, 1 warning in 10.87s`（2026-11-04，容器内）。覆盖率基线 `2088 stmts / 200 miss / 90%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。
+全量：`79 passed, 1 warning in 10.93s`（2026-11-04，容器内）。覆盖率基线 `2129 stmts / 200 miss / 91%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。
 
 ## 2. 关键验证点与证据位置
 
