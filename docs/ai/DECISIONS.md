@@ -17,6 +17,20 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-35 文档数字回填与接口计数更正
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 批次指令第 4 项：数字回填论文与交付清单，缺口表进 `docs/ai/`） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 以实测值更新 `docs/thesis/00-thesis-draft.md`、`docs/thesis/README.md`、`docs/demo/delivery-checklist.md`、`docs/testing/coverage-baseline.md`、`docs/testing/evidence/2026-11-03-gates/README.md`（新增 §26）、`docs/PROJECT_STATUS.md`、`docs/ai/TASK_LEDGER.md`、`docs/ai/GRADUATION_COMPLETION_PLAN.md`：后端 `109 passed`、前端 `9 files / 52 passed`、PR #81–#84。 |
+| 依据 | 容器内 `pytest -q` -> `109 passed, 1 warning in 31.52s`；宿主 `npm test` -> `Test Files 9 passed (9) / Tests 52 passed (52)`；重启 backend 后 `/openapi.json` 实测 **26 paths / 31 operations**。 |
+| 更正 | `api-skeleton.md` §14 此前记「24 路径 / 31 操作」与实际不符：现补 `PATCH /goals/{goalId}` 行并改为 26/31；同时把 `README.md`、`thesis/README.md`、证据包复现命令的路径计数同步为 26。旧记录不删除，按本条目说明更正。 |
+| 明确不做 | 不重测覆盖率（仍标 `2177 / 197 / 91%`）；不改代码、不改闸门；不把页面级用例写成人工 UI 点检；不解除生产/共享 BLOCK。 |
+| 证据 | `docs/ai/requirements-gap-audit.md`（R1–R12 四态表）；证据包 §26；PR 记录 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若后续重跑覆盖率或路由集合变化，以新实测值覆盖本条目数字并在台账登记 |
+
 ### D-2026-11-04-34 前端页面级测试补齐
 
 | 字段 | 内容 |
@@ -24,7 +38,7 @@
 | 授权人 | 用户 Tianhua（2026-11-04 批次指令第 3 项：主要页面组件加 Vitest + Testing Library 用例，渲染、空态、错误态、交互回调） |
 | 执行签人 | 程序总负责人（代决） |
 | 范围 | 新增页面级用例：`TasksPage`（提醒/降级/空态/状态回调）、`GoalDetailPage`（字段与审计/编辑回调/审计失败/不存在）、`GoalsPage`（列表/筛选/空筛选/导航/错误）、`ExecutionPage`（空任务/记录与更正回调/taskId 警示）、`LoginPage`（演示入口/离开）、`PlanningPage`（空起点生成回调/待审横幅/目标不存在）。全部通过现有 `npm test` 与 CI frontend job，不新增依赖。 |
-| 依据 | `npm test` -> 9 files / 52 passed；`npx tsc -b && npx vite build` 通过。 |
+| 依据 | `npm test` -> 9 files / 52 passed；`npx tsc -b && npx vite build` 通过；CI 首轮 `frontend` 因页面用例超出默认 5s 超时失败，`vitest.config.ts` 设 `testTimeout: 20000`（只放宽超时，不改断言）后 `backend` / `frontend` 双 job 通过（PR #84，`2a00562`）。 |
 | 明确不做 | 不引入 `@testing-library/jest-dom`/`user-event` 等新依赖；不写只跑 mock adapter 的占位用例；不改变页面业务行为。 |
 | 证据 | `frontend/src/pages/*.test.tsx`；PR 记录 |
 | 生效日期 | 2026-11-04 |

@@ -297,7 +297,7 @@ $ docker compose exec -T backend python -m pytest -q
 
 ```text
 $ docker compose restart backend
-$ curl http://localhost:8000/openapi.json     # 24 paths / 31 operations
+$ curl http://localhost:8000/openapi.json     # 26 paths / 31 operations
 $ docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py
 2 passed, 1 warning in 0.42s
 $ docker compose exec -T backend python -m pytest -q
@@ -689,3 +689,42 @@ Duration    5.14s
 - `frontend/package.json`：`"test": "vitest run"`；Vitest/jsdom/Testing Library 仅进 `devDependencies`。
 - `.github/workflows/ci.yml` frontend job 在 `npm ci` 后新增 `npm test`，再 `npm run build`。
 - `npm run build` 仍通过（`2212` 模块，约 `19.55s`）。
+
+## 26. 需求缺口审计与页面级测试（2026-11-04，`D-2026-11-04-31`～`-34`）
+
+**口径**：按 `docs/requirements.md` R1–R12、`requirements-gap.md`、`docs/design/frontend-ia.md` 逐条对照实际实现；只列事实，不新增需求。缺口表见 `docs/ai/requirements-gap-audit.md`。
+
+### 26.1 缺口审计结论
+
+| 状态 | 条目 |
+| --- | --- |
+| 已实现 | R1、R2、R4、R6、R7、R9 |
+| 部分实现 | R3（任务期限/优先级/预计/完成条件无写路径）、R5（无工具调用轨迹）、R8（看板明确不做）、R10（统计端点有，仪表盘仍占位）、R11（审计时间线已补，方案/拒绝历史仍无 UI） |
+| 未实现 | R12（无 `agent_sessions` 与会话接口） |
+| 明确不做 / 待裁定 | 看板、后台推送、移动端/团队协作/自动采集/游戏化/外部日历同步、导出/通知/多语言、服务端目标筛选下移、真实模型端到端、生产/共享 |
+
+### 26.2 本批实现（每个缺口一个 PR）
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+109 passed, 1 warning in 31.52s
+```
+
+- PR #81（`D-2026-11-04-31`）：`PATCH /api/v1/goals/{goalId}`，字段级更新 + `sourceVersion` 冲突 `409` + `GoalAudit(GOAL/UPDATE)`；4 条新用例（持久化 + 审计、过期版本、空更新/无变化、跨账号 404）。
+- PR #82（`D-2026-11-04-32`）：阶段任务页新增「提醒」列与汇总（逾期 / 即将到期 / 受阻），日历读取失败时降级并明确不造提醒。
+- PR #83（`D-2026-11-04-33`）：目标详情页只读「变更历史」，读取 `GET /goals/{goalId}/audits`，展示对象/操作/变更/关联。
+- 契约同步：`api-skeleton.md` §14 补 `PATCH /goals/{goalId}`，实测计数更正为 **26 路径 / 31 操作**（此前文档写的 24/31 与实际不符）；`test_health.py`、`test_openapi_contract.py` 已含该路由。
+
+### 26.3 前端页面级用例
+
+```text
+$ cd frontend && npm test        # vitest run
+Test Files  9 passed (9)
+     Tests  52 passed (52)
+```
+
+新增：`GoalsPage.test.tsx`（4）、`GoalDetailPage.test.tsx`（3）、`TasksPage.test.tsx`（4）、`ExecutionPage.test.tsx`（3）、`LoginPage.test.tsx`（2）、`PlanningPage.test.tsx`（3）；覆盖渲染、空态、错误态与交互回调。CI 首轮 `frontend` 因页面用例超过默认 5s 超时（本地约 3s）失败；`vitest.config.ts` 将 `testTimeout` 放宽至 `20s`（只给渲染余量，不改断言），复跑 CI 双 job 通过后合并。
+
+### 26.4 数字回填
+
+论文 §6.1/§6.2/§6.7/§6.9/§6.11、交付清单、覆盖率基线、状态页与任务台账已更新为：后端 `109 passed`、前端 `9 files / 52 passed`、OpenAPI `26 路径 / 31 操作`、PR #81–#84。覆盖率未随新增用例重测，仍标注 `2177 / 197 / 91%`。

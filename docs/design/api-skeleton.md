@@ -392,7 +392,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 > 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
 
-### 14.1 实测路由表（24 条路径 / 31 个操作）
+### 14.1 实测路由表（26 条路径 / 31 个操作）
 
 「认证」指服务端 Session；「CSRF」只对 POST/PUT/PATCH/DELETE 生效（GET 跳过）。身份只来自 Cookie，客户端 `userId` 一律不采信。
 
@@ -409,6 +409,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | GET | `/api/v1/goals` | 是 | — | `200`，按 `createdAt` 降序 |
 | POST | `/api/v1/goals` | 是 | 是 | `201`，含 `sourceVersion` |
 | GET | `/api/v1/goals/{goalId}` | 是 | — | `200` 内嵌 `stages[]` 与 `tasks[]` |
+| PATCH | `/api/v1/goals/{goalId}` | 是 | 是 | 字段级更新；`sourceVersion` 必须匹配，写 `GOAL/UPDATE` 审计（`D-2026-11-04-31`） |
 | GET | `/api/v1/goals/{goalId}/stats` | 是 | — | U-12 只读统计（`D-2026-11-04-05`） |
 | GET | `/api/v1/goals/{goalId}/calendar?timezone=` | 是 | — | U-08 `dueSoonDays`（`D-2026-11-04-07/-09`） |
 | GET | `/api/v1/goals/{goalId}/proposals?status=&limit=` | 是 | — | 新→旧（`D-2026-11-04-11`） |
@@ -479,7 +480,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 $ docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py
 2 passed, 1 warning in 0.42s
 
-$ curl http://localhost:8000/openapi.json   # 24 paths / 31 operations
+$ curl http://localhost:8000/openapi.json   # 26 paths / 31 operations
 ```
 
 发现过程记录：首次实测缺 `GET /goals/{goalId}/audits`，原因是运行中的 uvicorn 未随源码重载；`docker compose restart backend` 后一致。该现象只影响本机开发容器，不是代码缺失。

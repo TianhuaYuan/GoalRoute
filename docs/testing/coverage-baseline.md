@@ -64,7 +64,20 @@ $ docker compose exec -T backend python -m pytest -q
 105 passed, 1 warning in 27.58s
 ```
 
-`test_concurrency.py` 增至 8 条（跨目标、过期租约接管、连续失败回滚）；覆盖率口径不变（上次测得 `2177 / 197 / 91%`）。前端 Vitest `33 passed`，不计入后端覆盖率。
+**2026-11-04 复测（目标编辑 + 提醒 + 审计展示 + 页面级测试，`D-2026-11-04-31`～`-34`，未重测覆盖率）：**
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+109 passed, 1 warning in 31.52s
+
+$ cd frontend && npm test
+Test Files  9 passed (9)
+     Tests  52 passed (52)
+```
+
+后端新增 `PATCH /goals/{goalId}` 的 4 条用例（持久化字段 + 审计、过期来源版本 409、空更新/无变化 422、跨账号 404）；`--cov` 未重跑，语句总数与 91% 基线不变（新增用例只覆盖既有代码路径，`goals.py` 的 PATCH 分支使 `app/api/routes/goals.py` 覆盖率上升，但未重新记录精确百分比）。前端页面级用例从 3 文件 / 33 条扩到 9 文件 / 52 条，CI `frontend` job 通过。
+
+`test_concurrency.py` 增至 8 条（跨目标、过期租约接管、连续失败回滚）；覆盖率口径不变（上次测得 `2177 / 197 / 91%`）。前端 Vitest 现为 `9 files / 52 passed`，不计入后端覆盖率。
 
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 
