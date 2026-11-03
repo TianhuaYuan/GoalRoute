@@ -468,3 +468,19 @@ $ grep -r "@ant-design/pro-components" frontend/package.json frontend/src   # �
 **清理记录**：`DELETE execution_logs 15 / goal_audits 107 / confirmation_executions 18 / proposals 38 / planning_attempts 38 / tasks 54 / stages 18 / goals 36 / auth_sessions 32 / users 2`，剩余 `perf-*` 用户 0。
 
 **未验证**：大任务量（数百任务）下的 stats/calendar 放大行为（转入边界用例批次）；并发/多实例；P99 与长时间漂移；前端端到端时延。
+
+## 18. 边界用例（2026-11-04）
+
+**测试文件**：`backend/tests/api/test_boundary_cases.py`（5 条，全部走真实 API + 真实 PostgreSQL；夹具按 `users → auth → goals → ...` 顺序自清理，未重置/删除既有数据）。
+
+| 用例 | 构造 | 真实结果 |
+| --- | --- | --- |
+| 跨周排期 | 目标 `dueDate=今天+28`、每周 `300` 分钟，确认一次生成 3 个任务（`+7/+16/+26` 天） | 3 个事件、`unscheduledTaskCount=0`；每个 `weekStart` 为周一、`weekEnd=weekStart+6`、`capacityMinutes=300`、`loadRate=planned/300`；所有事件 `dueDate` 落在返回的周内；周计划分钟合计等于事件合计 |
+| 超长目标周期 | `dueDate=今天+3650` 天 | 3 个任务按时间升序，全部 `今天 ≤ dueDate ≤ 目标截止`，最后一个任务 `> 今天+3000` 天；日历 3 个事件、无未排期 |
+| 跨时区日历 | 同一目标依次用 `Pacific/Kiritimati`、`Pacific/Pago_Pago` 查询，再查 `Mars/Olympus_Mons` | `today` 分别等于 `datetime.now(ZoneInfo(zone)).date()`；`timezoneSource=query`；两个时区的事件列表完全一致；`isOverdue == (dueDate < today and status != COMPLETED)`；非法时区 → `422`，`error.code=INVALID_REQUEST`、`violations[0].code=INVALID_TIMEZONE` |
+| 空目标 | 只建目标、不确认 | `totalTasks=0`、`completedTasks=0`、`completionRate=null`、`plannedMinutes=0`、`actualMinutes=0`、`plannedActualDifference=null`、四种状态计数全 0；日历 `events=[]`、`weeks=[]`、`unscheduledTaskCount=0`；详情 `stages=[]`、`tasks=[]` |
+| 极多任务 | 同一目标连续 21 次「生成方案 + 确认」 | 63 个任务全部 `TODO` 且有截止日；`totalTasks=63`、`completionRate=0`、`plannedMinutes` 与任务合计一致；日历 63 个事件、无未排期、周合计与统计一致；耗时 `stats 11.57ms`、`calendar 16.91ms`（3 任务基线 p95 为 `10.94ms` / `8.50ms`），仍低于 1s 降级护栏 |
+
+全量回归：`docker compose exec -T backend python -m pytest -q` → `92 passed, 1 warning in 16.62s`。
+
+**未验证**：真实跨年/闰年边界（仅验证了 10 年视界内的日期排序与上限）；DST 切换当天的 `today` 翻转（只验证查询时区与系统时区日期一致）；数百任务以上（本轮 63）。
