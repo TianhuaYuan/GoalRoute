@@ -24,7 +24,7 @@ _ENV_FIELDS = {
 
 class Settings(BaseModel):
     app_env: str = "local"
-    database_url: str = "mysql+pymysql://goalroute:goalroute@127.0.0.1:3306/goalroute"
+    database_url: str = "postgresql+psycopg://postgres:postgres@127.0.0.1:5432/goalroute_dev"
     db_connect_timeout_seconds: int = Field(default=3, ge=1, le=5)
     cors_origins: str = "http://localhost:5173"
     model_provider: str = ""
@@ -33,9 +33,9 @@ class Settings(BaseModel):
 
     @field_validator("database_url")
     @classmethod
-    def database_url_uses_mysql_driver(cls, value: str) -> str:
-        if not value.startswith("mysql+pymysql://"):
-            raise ValueError("DATABASE_URL must use the mysql+pymysql driver")
+    def database_url_uses_psycopg_driver(cls, value: str) -> str:
+        if not value.startswith("postgresql+psycopg://"):
+            raise ValueError("DATABASE_URL must use the postgresql+psycopg driver")
         return value
 
     @classmethod
