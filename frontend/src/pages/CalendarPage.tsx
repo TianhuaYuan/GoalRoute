@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
 import { tasksForGoal } from '../mock/engine';
-import { useDemoStore } from '../mock/store';
+import { useDemoStore } from '../store';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
 import zhCnLocale from '@fullcalendar/react/locales/zh-cn';
@@ -56,7 +56,7 @@ export function CalendarPage() {
       <FullCalendar
         plugins={[dayGridPlugin]}
         initialView="dayGridMonth"
-        initialDate={events[0]?.start ?? goal.dueDate}
+        initialDate={events[0]?.start ?? (goal.dueDate || undefined)}
         height="auto"
         locales={[zhCnLocale]}
         locale="zh-cn"

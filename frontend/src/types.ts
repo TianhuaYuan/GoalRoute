@@ -54,6 +54,16 @@ export interface ProposalDiff {
   reason: string | null;
 }
 
+/** 新建目标时页面提交的字段（Mock 与真实接口共用）。 */
+export interface GoalInput {
+  title: string;
+  category: string;
+  priority: PriorityLabel;
+  dueDate: string;
+  weeklyAvailableMinutes: number;
+  completionCriteria: string;
+}
+
 export interface Goal {
   goalId: string;
   ownerLabel: string;

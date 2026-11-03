@@ -177,6 +177,25 @@ docker compose --profile frontend-dev up frontend-dev   # http://localhost:5173
 
 源码是 bind mount，改文件即时生效；但 `npm ci` 结果留在卷里，换分支后要重新跑一次。
 
+### 6.1 数据源开关（Mock / 真实 API）
+
+默认 `mock`，11-13 演示行为不变。切到本机后端：
+
+```powershell
+$env:VITE_DATA_SOURCE = "api"
+docker compose --profile frontend-dev up -d frontend-dev   # 重建容器才会读新变量
+# http://localhost:5173 → 登录页出现「真实 API」；Vite 把 /api 代理到 http://backend:8000
+```
+
+`VITE_DATA_SOURCE` 在构建期注入（`frontend/vite.config.ts` 的 `define`），一次性 `frontend` 构建同样读取。`VITE_API_PROXY_TARGET` 只给 Vite 代理用；在宿主机直接跑 `npm run dev` 时要改成 `http://localhost:8000`。
+
+API 模式已对接：注册/登录/退出、目标列表/详情/创建、生成尝试、Proposal 读取/重算/拒绝、Confirm Apply 与读回展示。**未对接**（页面只读并明确标注）：任务状态写入、执行记录、统计公式——这些接口不在 §13 范围内。
+
+两处 UI 本地缓存（不是新增契约）：
+
+- `goalroute.api.proposal.<goalId>`：契约 §5 没有「按目标列 Proposal」的接口，页面只能记住最近一次 `proposalId`，刷新后用 `GET /proposals/{id}` 复原待审/已应用状态。
+- `goalroute.api.confirm.<proposalId>.<revision>`：确认幂等键按方案修订保存；刷新页面或失败重试都会复用原键，因此同一次确认会得到 `replayed=true` 而不是二次写入。
+
 ## 7. 常用命令
 
 ```powershell

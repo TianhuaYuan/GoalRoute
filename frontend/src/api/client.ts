@@ -1,0 +1,195 @@
+import type {
+  AttemptDto,
+  CommandPayload,
+  ConfirmationDto,
+  ConfirmPayload,
+  GoalDetailDto,
+  GoalDto,
+  ProposalDto,
+  ProposalUpdatePayload,
+} from './adapter';
+
+const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1').replace(/\/$/, '');
+const CSRF_COOKIE = 'XSRF-TOKEN';
+const CSRF_HEADER = 'X-XSRF-TOKEN';
+
+export interface AuthUserDto {
+  userId: string;
+  email: string;
+  displayName: string;
+  timezone: string;
+}
+
+/** 后端错误信封 `{error:{code,message,details?,requestId?}}`。 */
+export class HttpError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: unknown;
+  readonly requestId: string | undefined;
+
+  constructor(status: number, code: string, message: string, details?: unknown, requestId?: string) {
+    super(message);
+    this.name = 'HttpError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+    this.requestId = requestId;
+  }
+}
+
+function readCookie(name: string): string | null {
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split('; ')) {
+    if (part.startsWith(prefix)) return decodeURIComponent(part.slice(prefix.length));
+  }
+  return null;
+}
+
+async function ensureCsrfToken(): Promise<string | null> {
+  const existing = readCookie(CSRF_COOKIE);
+  if (existing) return existing;
+  await fetch(`${BASE_URL}/auth/csrf`, { credentials: 'include', headers: { Accept: 'application/json' } });
+  return readCookie(CSRF_COOKIE);
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT';
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET';
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
+  if (method !== 'GET') {
+    const token = await ensureCsrfToken();
+    if (token) headers[CSRF_HEADER] = token;
+  }
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+
+  if (response.status === 204) return undefined as T;
+
+  const text = await response.text();
+  let payload: unknown = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const envelope = payload as { error?: { code?: string; message?: string; details?: unknown; requestId?: string } } | null;
+    throw new HttpError(
+      response.status,
+      envelope?.error?.code ?? `HTTP_${response.status}`,
+      envelope?.error?.message ?? (text || response.statusText),
+      envelope?.error?.details,
+      envelope?.error?.requestId,
+    );
+  }
+
+  return payload as T;
+}
+
+export function isAuthError(error: unknown): boolean {
+  return error instanceof HttpError && error.status === 401;
+}
+
+export function messageOf(error: unknown): string {
+  if (error instanceof HttpError) {
+    return `${error.code}：${error.message}`;
+  }
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+export function newIdempotencyKey(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+export function login(email: string, password: string): Promise<AuthUserDto> {
+  return request<AuthUserDto>('/auth/login', { method: 'POST', body: { email, password } });
+}
+
+export function register(email: string, password: string, displayName: string): Promise<AuthUserDto> {
+  return request<AuthUserDto>('/auth/register', {
+    method: 'POST',
+    body: { email, password, displayName },
+  });
+}
+
+export function logout(): Promise<void> {
+  return request<void>('/auth/logout', { method: 'POST' });
+}
+
+export function me(): Promise<AuthUserDto> {
+  return request<AuthUserDto>('/auth/me');
+}
+
+export function listGoals(): Promise<GoalDto[]> {
+  return request<GoalDto[]>('/goals');
+}
+
+export function getGoal(goalId: string): Promise<GoalDetailDto> {
+  return request<GoalDetailDto>(`/goals/${encodeURIComponent(goalId)}`);
+}
+
+export function createGoal(payload: {
+  title: string;
+  category: string;
+  priority: string;
+  dueDate: string;
+  weeklyAvailableMinutes: number;
+  completionCriteria: string;
+}): Promise<GoalDto> {
+  return request<GoalDto>('/goals', { method: 'POST', body: payload });
+}
+
+export function createAttempt(
+  goalId: string,
+  payload: { clientRequestId: string; mode: 'INITIAL' | 'ADJUSTMENT' },
+): Promise<AttemptDto> {
+  return request<AttemptDto>(`/goals/${encodeURIComponent(goalId)}/planning-attempts`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function getProposal(proposalId: string): Promise<ProposalDto> {
+  return request<ProposalDto>(`/proposals/${encodeURIComponent(proposalId)}`);
+}
+
+export function updateProposal(proposalId: string, payload: ProposalUpdatePayload): Promise<ProposalDto> {
+  return request<ProposalDto>(`/proposals/${encodeURIComponent(proposalId)}`, { method: 'PUT', body: payload });
+}
+
+export function rejectProposal(
+  proposalId: string,
+  payload: { proposalRevision: number; reason: string | null },
+): Promise<ProposalDto> {
+  return request<ProposalDto>(`/proposals/${encodeURIComponent(proposalId)}/reject`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function confirmProposal(
+  proposalId: string,
+  payload: ConfirmPayload,
+  idempotencyKey: string,
+): Promise<ConfirmationDto> {
+  return request<ConfirmationDto>(`/proposals/${encodeURIComponent(proposalId)}/confirm`, {
+    method: 'POST',
+    body: payload,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}
+
+export type { CommandPayload };

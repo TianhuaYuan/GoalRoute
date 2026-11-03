@@ -1,0 +1,315 @@
+import type {
+  ChangeCommand,
+  DiffOperation,
+  EntityType,
+  Goal,
+  MockProposal,
+  PriorityLabel,
+  ProposalDiff,
+  ProposalMode,
+  ProposalStatus,
+  Snapshot,
+  Stage,
+  Task,
+  TaskStatus,
+} from '../types';
+
+/** 后端 DTO 形状（camelCase），与 `backend/app/schemas/proposals.py` 对齐。 */
+
+export interface GoalDto {
+  goalId: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  priority: string;
+  dueDate: string | null;
+  weeklyAvailableMinutes: number | null;
+  completionCriteria: string | null;
+  sourceVersion: string;
+  createdAt: string;
+}
+
+export interface StageDto {
+  stageId: string;
+  goalId: string;
+  title: string;
+  order: number;
+}
+
+export interface TaskDto {
+  taskId: string;
+  goalId: string;
+  stageId: string;
+  parentTaskId: string | null;
+  title: string;
+  status: string;
+  dueDate: string | null;
+  priority: string;
+  plannedMinutes: number;
+  completionCriteria: string;
+}
+
+export interface GoalDetailDto {
+  goal: GoalDto;
+  stages: StageDto[];
+  tasks: TaskDto[];
+}
+
+export interface AttemptDto {
+  attemptId: string;
+  goalId: string;
+  clientRequestId: string;
+  mode: ProposalMode;
+  status: 'RUNNING' | 'PENDING_REVIEW' | 'FAILED' | 'TIMED_OUT' | 'CANCELLED';
+  proposalId: string | null;
+  startedAt: string;
+  deadlineAt: string;
+  finishedAt: string | null;
+  failure: { code: string; message: string } | null;
+}
+
+export interface DiffDto {
+  operation: DiffOperation;
+  entityType: EntityType;
+  targetId: string | null;
+  localRef: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  fieldChanges: { path: string; before: unknown; after: unknown }[];
+  reason: string | null;
+}
+
+export interface ProposalDto {
+  proposalId: string;
+  attemptId: string;
+  goalId: string;
+  mode: ProposalMode;
+  status: ProposalStatus;
+  proposalRevision: number;
+  sourceVersion: string;
+  sourceCapturedAt: string;
+  summary: string | null;
+  diffs: DiffDto[];
+  isStale: boolean;
+  createdAt: string;
+  updatedAt: string;
+  confirmation: { confirmationId: string; status: 'APPLIED' | 'RESULT_PENDING_CHECK' } | null;
+}
+
+export interface ReadbackStageDto {
+  stageId: string;
+  title: string;
+  order: number;
+}
+
+export interface ReadbackTaskDto {
+  taskId: string;
+  title: string;
+  stageRef: string;
+  parentTaskRef: string | null;
+  status: string;
+  dueDate: string | null;
+  priority: string;
+  plannedMinutes: number;
+  completionCriteria: string;
+}
+
+export interface ConfirmationDto {
+  confirmationId: string;
+  proposalId: string;
+  status:
+    | 'PROCESSING'
+    | 'APPLIED'
+    | 'RESULT_PENDING_CHECK'
+    | 'BUSINESS_FAILED'
+    | 'FAILED_ROLLED_BACK'
+    | 'INTERRUPTED_UNCERTAIN';
+  replayed: boolean;
+  appliedAt: string | null;
+  sourceVersion: string | null;
+  currentVersion: string | null;
+  appliedEntities: { entityType: EntityType; operation: 'CREATE' | 'UPDATE'; targetId: string; localRef?: string | null }[] | null;
+  savedError: { code: string; message: string; details: Record<string, unknown> | null } | null;
+  readback: { goalId: string; stages: ReadbackStageDto[]; tasks: ReadbackTaskDto[] } | null;
+  retryAfterSeconds: number | null;
+}
+
+export interface CommandPayload {
+  operation: DiffOperation;
+  entityType: EntityType;
+  targetId: string | null;
+  localRef: string | null;
+  after: Record<string, unknown> | null;
+  reason: string | null;
+}
+
+export interface ProposalUpdatePayload {
+  proposalRevision: number;
+  summary: string | null;
+  commands: CommandPayload[];
+}
+
+export interface ConfirmPayload {
+  proposalRevision: number;
+  sourceVersion: string;
+  summary: string | null;
+  commands: CommandPayload[];
+}
+
+function toPriority(value: string): PriorityLabel {
+  return value === '高' || value === '中' || value === '低' ? value : '中';
+}
+
+function toStatus(value: string): TaskStatus {
+  return value === 'IN_PROGRESS' || value === 'BLOCKED' || value === 'COMPLETED' ? value : 'TODO';
+}
+
+export function toGoal(dto: GoalDto): Goal {
+  return {
+    goalId: dto.goalId,
+    ownerLabel: '当前账号',
+    title: dto.title,
+    category: dto.category ?? '未分类',
+    priority: toPriority(dto.priority),
+    dueDate: dto.dueDate ?? '',
+    weeklyAvailableMinutes: dto.weeklyAvailableMinutes ?? 0,
+    completionCriteria: dto.completionCriteria ?? '',
+    sourceVersion: dto.sourceVersion,
+    createdAt: dto.createdAt,
+  };
+}
+
+export function toStage(dto: StageDto): Stage {
+  return { stageId: dto.stageId, goalId: dto.goalId, title: dto.title, order: dto.order };
+}
+
+export function toTask(dto: TaskDto): Task {
+  return {
+    taskId: dto.taskId,
+    goalId: dto.goalId,
+    stageId: dto.stageId,
+    parentTaskId: dto.parentTaskId,
+    title: dto.title,
+    status: toStatus(dto.status),
+    dueDate: dto.dueDate,
+    priority: toPriority(dto.priority),
+    plannedMinutes: dto.plannedMinutes,
+    completionCriteria: dto.completionCriteria,
+  };
+}
+
+function toSnapshot(value: Record<string, unknown> | null): Snapshot | null {
+  return value === null ? null : (value as unknown as Snapshot);
+}
+
+export function toDiff(dto: DiffDto): ProposalDiff {
+  return {
+    operation: dto.operation,
+    entityType: dto.entityType,
+    targetId: dto.targetId,
+    localRef: dto.localRef,
+    before: toSnapshot(dto.before),
+    after: toSnapshot(dto.after),
+    fieldChanges: dto.fieldChanges,
+    reason: dto.reason,
+  };
+}
+
+/**
+ * 后端 `ProposalOut` 只返回 diffs，不返回 commands；待审编辑与确认都需要
+ * 完整命令，所以这里从已展示的差异重建命令列表。KEEP 按契约 §3.4 不能带 after。
+ */
+export function commandsFromDiffs(diffs: ProposalDiff[]): ChangeCommand[] {
+  const commands: ChangeCommand[] = [];
+  for (const diff of diffs) {
+    if (diff.operation === 'DELETE') continue;
+    const reason = diff.reason ?? undefined;
+    if (diff.operation === 'KEEP') {
+      if (diff.targetId) commands.push({ operation: 'KEEP', entityType: diff.entityType, targetId: diff.targetId, reason });
+      continue;
+    }
+    if (diff.operation === 'CREATE') {
+      if (diff.localRef && diff.after) {
+        commands.push({
+          operation: 'CREATE',
+          entityType: diff.entityType,
+          localRef: diff.localRef,
+          after: diff.after,
+          reason,
+        });
+      }
+      continue;
+    }
+    if (diff.targetId && diff.after) {
+      const command: ChangeCommand = {
+        operation: 'UPDATE',
+        entityType: diff.entityType,
+        targetId: diff.targetId,
+        after: diff.after,
+        reason,
+      };
+      commands.push(command);
+    }
+  }
+  return commands;
+}
+
+export function toProposal(dto: ProposalDto): MockProposal {
+  const diffs = dto.diffs.map(toDiff);
+  const commands = commandsFromDiffs(diffs);
+  const summary = dto.summary ?? '（服务端未返回摘要）';
+  return {
+    proposalId: dto.proposalId,
+    goalId: dto.goalId,
+    mode: dto.mode,
+    status: dto.status,
+    proposalRevision: dto.proposalRevision,
+    sourceVersion: dto.sourceVersion,
+    sourceCapturedAt: dto.sourceCapturedAt,
+    summary,
+    diffs,
+    commands,
+    draftSummary: summary,
+    draftCommands: structuredClone(commands),
+    draftDirty: false,
+    structureError: null,
+    messages: [
+      {
+        id: `${dto.proposalId}-msg-1`,
+        text: '真实接口已生成并持久化待审方案（确定性 dev planner，不是模型调用）。',
+      },
+      { id: `${dto.proposalId}-msg-2`, text: '已给出待审方案。消息结束不等于任务已更新。' },
+    ],
+    localNotice: null,
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
+  };
+}
+
+export function toCommandPayload(command: ChangeCommand): CommandPayload {
+  return {
+    operation: command.operation,
+    entityType: command.entityType,
+    targetId: command.targetId ?? null,
+    localRef: command.localRef ?? null,
+    after: command.after ? (command.after as unknown as Record<string, unknown>) : null,
+    reason: command.reason ?? null,
+  };
+}
+
+/** 确认结果的一句话摘要，用于页面提示；不夸大未证明的部分。 */
+export function describeConfirmation(dto: ConfirmationDto): string {
+  if (dto.status === 'APPLIED') {
+    const stages = dto.readback?.stages.length ?? 0;
+    const tasks = dto.readback?.tasks.length ?? 0;
+    return [
+      `${dto.replayed ? '已重放' : '已应用'}确认：${dto.confirmationId}`,
+      `来源版本 ${dto.sourceVersion ?? '?'} → 当前版本 ${dto.currentVersion ?? '?'}`,
+      `读回 ${stages} 个阶段 / ${tasks} 项任务`,
+    ].join('；');
+  }
+  if (dto.status === 'RESULT_PENDING_CHECK') {
+    return `已提交，但新会话读回失败（202 RESULT_PENDING_CHECK）：${dto.confirmationId}。不自动回滚，请用同一 Idempotency-Key 查询。`;
+  }
+  return `确认未完成（${dto.status}）：${dto.savedError?.code ?? '无错误码'} ${dto.savedError?.message ?? ''}${dto.confirmationId ? `；${dto.confirmationId}` : ''}`;
+}

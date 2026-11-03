@@ -9,6 +9,7 @@ import {
   InputNumber,
   List,
   Select,
+  Spin,
   Tag,
   Typography,
 } from 'antd';
@@ -19,9 +20,9 @@ import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
 import { PageContainer } from '../components/PageContainer';
 import { PendingProposalBanner } from '../components/PendingProposalBanner';
 import { ProposalDiffView } from '../components/ProposalDiffView';
-import { ENTITY_LABEL, MOCK_TAG_TEXT, MODE_LABEL, OPERATION_LABEL } from '../labels';
+import { API_TAG_TEXT, ENTITY_LABEL, MOCK_TAG_TEXT, MODE_LABEL, OPERATION_LABEL } from '../labels';
 import { hasEffectiveChange, isTaskDraft, stagesForGoal, tasksForGoal } from '../mock/engine';
-import { useDemoStore } from '../mock/store';
+import { useDemoStore } from '../store';
 import type { ChangeCommand, PriorityLabel, ProposalDiff, TaskDraft } from '../types';
 
 function patchCommand(commands: ChangeCommand[], index: number, next: ChangeCommand): ChangeCommand[] {
@@ -33,8 +34,18 @@ export function PlanningPage() {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const store = useDemoStore();
+  const real = store.mode === 'api';
   const [generating, setGenerating] = useState(false);
+  const [busy, setBusy] = useState(false);
   const goal = store.state.goals.find((item) => item.goalId === goalId);
+
+  if (store.loading) {
+    return (
+      <PageContainer title="正在读取方案" breadcrumb={[{ title: '目标列表' }]}>
+        <Spin description="正在读取目标与方案" />
+      </PageContainer>
+    );
+  }
 
   if (!goal) {
     return (
@@ -58,14 +69,12 @@ export function PlanningPage() {
     return diff.after?.title;
   };
 
-  const runGenerate = (kind: 'initial' | 'adjustment') => {
+  const runGenerate = async (kind: 'initial' | 'adjustment') => {
     setGenerating(true);
-    window.setTimeout(() => {
-      const result = kind === 'initial' ? store.generateInitial(goal.goalId) : store.generateAdjustment(goal.goalId);
-      setGenerating(false);
-      if (result.ok) message.success(result.message);
-      else message.error(result.message);
-    }, 500);
+    const result = kind === 'initial' ? await store.generateInitial(goal.goalId) : await store.generateAdjustment(goal.goalId);
+    setGenerating(false);
+    if (result.ok) message.success(result.message);
+    else message.error(result.message);
   };
 
   return (
@@ -81,26 +90,38 @@ export function PlanningPage() {
           <Button
             type="primary"
             disabled={generating}
-            onClick={() => runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
+            onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
           >
-            {tasks.length === 0 ? '生成初始计划（原型模拟）' : '生成调整建议（原型模拟）'}
+            {tasks.length === 0
+              ? real
+                ? '生成初始计划（真实接口）'
+                : '生成初始计划（原型模拟）'
+              : real
+                ? '生成调整建议（真实接口）'
+                : '生成调整建议（原型模拟）'}
           </Button>
         )
       }
     >
       <Typography.Paragraph type="secondary">
-        正式系统还会核对幂等键、来源版本冲突，并可能返回 202 回读。那些状态见冻结契约第 7 节。本页不做会改写演示事实的假接口。
+        {real
+          ? '本页调用本机后端：生成尝试 → 服务端持久化的待审方案 → 重算 → 确认。幂等键、来源版本冲突与 202 回读的状态见冻结契约第 7 节。'
+          : '正式系统还会核对幂等键、来源版本冲突，并可能返回 202 回读。那些状态见冻结契约第 7 节。本页不做会改写演示事实的假接口。'}
       </Typography.Paragraph>
 
       {generating ? (
         <List
           header="生成说明"
-          dataSource={['正在生成（原型模拟）。没有调用模型，正式任务尚未更新。']}
+          dataSource={[
+            real
+              ? '正在调用 planning-attempts（确定性 dev planner，不是模型调用）。正式任务尚未更新。'
+              : '正在生成（原型模拟）。没有调用模型，正式任务尚未更新。',
+          ]}
           renderItem={(text) => <List.Item>{text}</List.Item>}
         />
       ) : null}
 
-      {!pending && latest?.status === 'REJECTED' ? <PendingProposalBanner status="REJECTED" /> : null}
+      {!pending && latest?.status === 'REJECTED' ? <PendingProposalBanner status="REJECTED" mode={store.mode} /> : null}
       {!pending && latest?.localNotice ? (
         <Flex vertical gap={8} style={{ marginTop: 12 }}>
           <Alert
@@ -109,14 +130,20 @@ export function PlanningPage() {
             title={latest.localNotice}
             description={
               latest.status === 'APPLIED'
-                ? '演示事实已在浏览器内更新。下面三个视图都读取同一份已确认任务，可以直接走下一步。'
+                ? real
+                  ? '服务端已应用并读回。下面三个视图读取同一份已确认任务，可以直接走下一步。'
+                  : '演示事实已在浏览器内更新。下面三个视图都读取同一份已确认任务，可以直接走下一步。'
                 : undefined
             }
           />
           {latest.status === 'APPLIED' ? (
             <Flex gap={8} wrap>
-              <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>去阶段任务改状态</Button>
-              <Button onClick={() => navigate(`/goals/${goal.goalId}/execution`)}>去执行记录记一笔</Button>
+              <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>
+                {real ? '查看阶段任务' : '去阶段任务改状态'}
+              </Button>
+              {real ? null : (
+                <Button onClick={() => navigate(`/goals/${goal.goalId}/execution`)}>去执行记录记一笔</Button>
+              )}
               <Button onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>看日历联动</Button>
             </Flex>
           ) : null}
@@ -125,18 +152,20 @@ export function PlanningPage() {
       {!pending && !generating ? (
         <Typography.Paragraph style={{ marginTop: 16 }}>
           {tasks.length === 0
-            ? '当前没有待审方案，也没有已确认任务。生成初始计划后，任务列表在模拟确认前仍应为空。'
+            ? real
+              ? '当前没有待审方案，也没有已确认任务。生成初始计划后，任务列表在确认应用前仍应为空。'
+              : '当前没有待审方案，也没有已确认任务。生成初始计划后，任务列表在模拟确认前仍应为空。'
             : '当前没有待审方案。可以按已确认任务生成一份调整建议：已完成任务会保留，并可以新增复习任务。原执行记录不会被清掉。'}
         </Typography.Paragraph>
       ) : null}
 
       {pending ? (
         <Flex vertical gap={16} style={{ marginTop: 8 }}>
-          <PendingProposalBanner status="PENDING_REVIEW" />
+          <PendingProposalBanner status="PENDING_REVIEW" mode={store.mode} />
           <div>
             <Flex gap={8} wrap align="center">
               <Tag>{MODE_LABEL[pending.mode]}</Tag>
-              <Tag color="gold">{MOCK_TAG_TEXT}</Tag>
+              <Tag color={real ? 'blue' : 'gold'}>{real ? API_TAG_TEXT : MOCK_TAG_TEXT}</Tag>
               <Typography.Text type="secondary">
                 方案修订 {pending.proposalRevision} · 来源版本（不透明）{pending.sourceVersion}
               </Typography.Text>
@@ -171,7 +200,9 @@ export function PlanningPage() {
             <ProposalDiffView diffs={pending.diffs} labelFor={diffLabel} />
             <Typography.Title level={5}>编辑命令</Typography.Title>
             <Typography.Paragraph type="secondary">
-              改完后要点「提交修改并重算差异（原型模拟）」。这是将来更新待审方案的本地替身，会递增方案修订。
+              {real
+                ? '改完后要点「提交修改并重算差异（真实接口）」。这会 PUT /proposals/{proposalId}，由服务端重算差异并递增方案修订。'
+                : '改完后要点「提交修改并重算差异（原型模拟）」。这是将来更新待审方案的本地替身，会递增方案修订。'}
             </Typography.Paragraph>
             <Typography.Text>说明</Typography.Text>
             <Input.TextArea
@@ -298,31 +329,37 @@ export function PlanningPage() {
             </Flex>
             <Flex gap={8} wrap style={{ marginTop: 16 }}>
               <Button
-                disabled={!pending.draftDirty}
+                disabled={!pending.draftDirty || busy}
                 onClick={() => {
-                  const result = store.recalculate(pending.proposalId);
-                  if (result.ok) message.success(result.message);
-                  else message.error(result.message);
+                  void (async () => {
+                    setBusy(true);
+                    const result = await store.recalculate(pending.proposalId);
+                    setBusy(false);
+                    if (result.ok) message.success(result.message);
+                    else message.error(result.message);
+                  })();
                 }}
               >
-                提交修改并重算差异（原型模拟）
+                {real ? '提交修改并重算差异（真实接口）' : '提交修改并重算差异（原型模拟）'}
               </Button>
-              <Button disabled={!pending.draftDirty} onClick={() => store.abandonDraft(pending.proposalId)}>
+              <Button disabled={!pending.draftDirty || busy} onClick={() => store.abandonDraft(pending.proposalId)}>
                 放弃未重算的修改
               </Button>
               <Button
-                disabled={pending.mode === 'INITIAL'}
+                disabled={pending.mode === 'INITIAL' || busy}
                 onClick={() => {
-                  const result = store.omitOneExistingTask(pending.proposalId);
-                  message.info(result);
+                  void store.omitOneExistingTask(pending.proposalId).then((text) => message.info(text));
                 }}
               >
                 模拟遗漏一项已有任务（看结构错误）
               </Button>
             </Flex>
             <ConfirmApplyBar
-              confirmDisabled={pending.draftDirty || Boolean(pending.structureError) || !hasEffectiveChange(pending.diffs)}
-              rejectDisabled={false}
+              mode={store.mode}
+              confirmDisabled={
+                busy || pending.draftDirty || Boolean(pending.structureError) || !hasEffectiveChange(pending.diffs)
+              }
+              rejectDisabled={busy}
               disabledReason={
                 pending.draftDirty
                   ? '确认按钮读取的是已展示差异。请先重算，或放弃未重算的修改。'
@@ -333,14 +370,22 @@ export function PlanningPage() {
                       : undefined
               }
               onReject={() => {
-                const result = store.rejectPending(pending.proposalId);
-                if (result.ok) message.info(result.message);
-                else message.error(result.message);
+                void (async () => {
+                  setBusy(true);
+                  const result = await store.rejectPending(pending.proposalId);
+                  setBusy(false);
+                  if (result.ok) message.info(result.message);
+                  else message.error(result.message);
+                })();
               }}
               onConfirm={() => {
-                const result = store.confirmShownDiffs(pending.proposalId);
-                if (result.ok) message.success(result.message);
-                else message.error(result.message);
+                void (async () => {
+                  setBusy(true);
+                  const result = await store.confirmShownDiffs(pending.proposalId);
+                  setBusy(false);
+                  if (result.ok) message.success(result.message);
+                  else message.error(result.message);
+                })();
               }}
             />
           </Card>

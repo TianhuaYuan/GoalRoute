@@ -1,10 +1,10 @@
-import { Alert, App, Button, Flex, Table, Typography } from 'antd';
+import { Alert, App, Button, Flex, Spin, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExecutionLogForm } from '../components/ExecutionLogForm';
 import { PageContainer } from '../components/PageContainer';
 import { createId, tasksForGoal } from '../mock/engine';
-import { useDemoStore } from '../mock/store';
+import { useDemoStore } from '../store';
 import type { ExecutionLog } from '../types';
 
 export function ExecutionPage() {
@@ -12,9 +12,18 @@ export function ExecutionPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { message } = App.useApp();
-  const { state, addLog } = useDemoStore();
+  const { state, addLog, mode, loading } = useDemoStore();
+  const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
   const taskId = searchParams.get('taskId') ?? undefined;
+
+  if (loading) {
+    return (
+      <PageContainer title="正在读取目标" breadcrumb={[{ title: '目标列表' }]}>
+        <Spin description="正在读取目标" />
+      </PageContainer>
+    );
+  }
 
   if (!goal) {
     return (
@@ -59,19 +68,26 @@ export function ExecutionPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        title="记录时间以你填写的为准。系统不验证现实中的学习成果。"
+        title={real ? '真实接口模式下执行记录尚未对接' : '记录时间以你填写的为准。系统不验证现实中的学习成果。'}
+        description={
+          real
+            ? '本机后端没有执行记录写入与查询接口；此页只读展示目标与任务，不产生任何写入。'
+            : undefined
+        }
       />
       {!knownTask ? (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="地址里的 taskId 不是本目标的已确认任务。" />
       ) : null}
-      {tasks.length === 0 ? (
+      {real ? (
+        <Typography.Paragraph type="secondary">执行记录功能在当前接口范围内不可用。</Typography.Paragraph>
+      ) : tasks.length === 0 ? (
         <Typography.Paragraph>还没有已确认的任务，暂时不能追加执行记录。</Typography.Paragraph>
       ) : (
         <ExecutionLogForm
           tasks={tasks}
           initialTaskId={knownTask ? taskId : undefined}
           onSubmit={(values) => {
-            addLog({
+            void addLog({
               logId: createId('log'),
               goalId: goal.goalId,
               taskId: values.taskId,
@@ -79,8 +95,10 @@ export function ExecutionPage() {
               outcome: values.outcome,
               note: values.note,
               recordedAt: values.recordedAt,
+            }).then((result) => {
+              if (result.ok) message.success(result.message);
+              else message.error(result.message);
             });
-            message.success('已写入演示事实中的执行记录。系统没有验证现实学习成果。');
           }}
         />
       )}

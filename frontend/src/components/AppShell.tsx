@@ -1,8 +1,8 @@
-import { Button, Drawer, Flex, Layout, Menu, Typography, theme } from 'antd';
+import { Button, Drawer, Flex, Layout, Menu, Tag, Typography, theme } from 'antd';
 import type { MenuProps } from 'antd';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
-import { DEMO_USER_LABEL } from '../labels';
+import { API_TAG_TEXT, MOCK_TAG_TEXT } from '../labels';
 import { useDemoSession } from '../session';
 
 const { Header, Sider, Content } = Layout;
@@ -49,7 +49,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
-  const { leave } = useDemoSession();
+  const { leave, userLabel, mode } = useDemoSession();
   const { token } = theme.useToken();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 767px)').matches);
@@ -107,13 +107,16 @@ export function AppShell() {
                 菜单
               </Button>
             ) : null}
-            <Typography.Text strong>{narrow ? 'GoalRoute' : '演示'}</Typography.Text>
+            <Typography.Text strong>{narrow ? 'GoalRoute' : mode === 'api' ? '正式接口开发环境' : '演示'}</Typography.Text>
           </Flex>
           <Flex align="center" gap={12}>
-            <Typography.Text>{DEMO_USER_LABEL}</Typography.Text>
+            <Tag color={mode === 'api' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
+              {mode === 'api' ? API_TAG_TEXT : MOCK_TAG_TEXT}
+            </Tag>
+            <Typography.Text>{userLabel}</Typography.Text>
             <Button
               onClick={() => {
-                leave();
+                void leave();
                 navigate('/login', { replace: true });
               }}
             >
