@@ -2,6 +2,7 @@
 
 > 状态日期：2026-11-03（Asia/Shanghai）。汇总人：程序总负责人。
 > 本页只记录当前仓库事实与已归档决策，不新增产品范围。细则与站立规则见 [`docs/ai/GOVERNANCE.md`](ai/GOVERNANCE.md)。交接注记见 §7。
+> 当前任务与 PR 状态以 [`docs/ai/TASK_LEDGER.md`](ai/TASK_LEDGER.md) 为准；§1 的 `main` 快照是撰写时记录，接手时用 `git rev-parse HEAD` 对齐。
 
 ## 1. 当前阶段
 
@@ -75,4 +76,5 @@ Confirm Apply 保持 **BLOCK**。允许继续的是文档、Mock，以及经审�
 - #23 审查结论：仅改 `frontend/`，antd 6.6.8，未引入 `@ant-design/pro-components` 或 Umi，确认按钮只写浏览器内存并标注 Mock，`npm run build` 通过；按节点规则不由程序总负责人合入。
 - Issue #1 已关闭：M0 文档交付物（#2–#9）均已在 `main`，无剩余工作。
 - 已合入的远端分支已清理（#2–#17、#19–#20、#22 对应分支）；保留 `docs/prototype-demo-script`、`docs/testing-refresh`、`feat/prototype-mock-flow` 与 `main`。
+- Notion 历史记录：Notion 已于 2026-11-03 停用；当前任务状态见 [`docs/ai/TASK_LEDGER.md`](ai/TASK_LEDGER.md)，本节不再表示 Notion 仍在用。
 - 程序总负责人交接文件：[`docs/handoffs/2026-11-03-program-owner-transfer.md`](handoffs/2026-11-03-program-owner-transfer.md)。
