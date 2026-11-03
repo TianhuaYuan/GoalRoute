@@ -1,6 +1,6 @@
 # 数据字典（as-built，v1.0）
 
-> 用途：论文附录、联调字段对照、迁移评审。依据 `backend/app/models/entities.py`、迁移 `0001`–`0005` 与 `goalroute_dev` 实际库结构（2026-11-04）逐字段整理。
+> 用途：论文附录、联调字段对照、迁移评审。依据 `backend/app/models/entities.py`、迁移 `0001`–`0004`、R5 分支的 `0005_planning_trace`、R12 分支的 `0006_agent_sessions` 与 `goalroute_dev` 实际库结构（2026-11-04）逐字段整理。
 >
 > 示例值均为演示数据，不含真实用户信息、口令或密钥。
 
@@ -202,7 +202,25 @@
 | `actor` | TEXT | 否 | `USER`/`CONFIRMATION` | `USER` | 操作来源 |
 | `created_at` | TIMESTAMPTZ | 否 | 默认 `now()` | `2026-11-04 11:00:00+08` | 发生时刻 |
 
-## 12. `agent_sessions`（产品级会话，0005）
+## 12. `planning_traces`（规划步骤轨迹，R5 / 0005）
+
+| 字段 | 类型 | 可空 | 取值/约束 | 示例 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `id` / `public_id` | BIGINT / VARCHAR(32) | 否 | 通用约定 | `30` / `01JCX...` | 主键/对外 ID |
+| `user_id` | BIGINT | 否 | FK→`users.id` | `42` | 归属用户 |
+| `goal_id` | BIGINT | 否 | FK→`goals.id` | `7` | 归属目标 |
+| `attempt_id` | BIGINT | 否 | FK→`planning_attempts.id`，级联删除 | `9` | 所属尝试 |
+| `sequence` | INT | 否 | ≥1，尝试内唯一 | `1` | 步骤顺序 |
+| `step` | TEXT | 否 | 6 值，≤32 | `PROVIDER_PLAN` | 步骤名 |
+| `status` | TEXT | 否 | `OK`/`FALLBACK`/`FAILED`，默认 `OK` | `OK` | 步骤结果 |
+| `provider` | TEXT | 是 | ≤32 | `deterministic` | provider 标签 |
+| `duration_ms` | INT | 否 | ≥0，默认 0 | `35` | 步骤耗时 |
+| `detail` | JSONB | 是 | 仅摘要 | `{"commandCount":6}` | 计数/原因码 |
+| `created_at` | TIMESTAMPTZ | 否 | 默认 `now()` | `2026-11-04 09:00:00+08` | 落库时间 |
+
+**步骤取值**：`SNAPSHOT`、`PROVIDER_SELECT`、`PROVIDER_PLAN`、`VALIDATE_COMMANDS`、`EVALUATE_DIFFS`、`PERSIST_PROPOSAL`。
+
+## 13. `agent_sessions`（产品级会话，R12 / 0006）
 
 | 字段 | 类型 | 可空 | 取值/约束 | 示例 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -218,7 +236,7 @@
 
 **状态取值**：`ACTIVE` 活跃、`CLOSED` 已关闭（关闭后不再追加消息）。
 
-## 13. `agent_messages`（会话消息，0005）
+## 14. `agent_messages`（会话消息，R12 / 0006）
 
 | 字段 | 类型 | 可空 | 取值/约束 | 示例 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -235,26 +253,6 @@
 
 **角色取值**：`USER` 用户、`ASSISTANT` 助手、`TOOL` 工具结果、`SYSTEM` 系统提示（仅存摘要）。禁止写入凭据与完整模型上下文。
 
-## 14. `planning_tool_invocations`（只读工具轨迹，0005）
-
-| 字段 | 类型 | 可空 | 取值/约束 | 示例 | 说明 |
-| --- | --- | --- | --- | --- | --- |
-| `id` / `public_id` | BIGINT / VARCHAR(32) | 否 | 通用约定 | `23` / `01JCX...` | 主键/对外 ID |
-| `user_id` | BIGINT | 否 | FK→`users.id` | `42` | 触发用户 |
-| `goal_id` | BIGINT | 否 | FK→`goals.id` | `7` | 轨迹归属目标 |
-| `attempt_id` | BIGINT | 否 | FK→`planning_attempts.id` | `9` | 所属尝试 |
-| `sequence_no` | INT | 否 | ≥1，尝试内唯一 | `1` | 调用顺序 |
-| `tool_name` | TEXT | 否 | ≤100 | `get_goal_snapshot` | 工具名 |
-| `status` | TEXT | 否 | `SUCCEEDED`/`FAILED`，默认 `SUCCEEDED` | `SUCCEEDED` | 调用结果 |
-| `request_digest` | VARCHAR(64) | 是 | SHA-256 | `e3b0...` | 参数摘要 |
-| `arguments` | JSONB | 是 | 已授权字段 | `{"goalPublicId":"01JCX...","windowDays":7}` | 参数摘要 |
-| `result_summary` | JSONB | 是 | 摘要 | `{"taskCount":6,"overdueCount":1}` | 结果摘要 |
-| `error_code` | TEXT | 是 | ≤100 | `TOOL_TIMEOUT` | 失败码 |
-| `started_at` | TIMESTAMPTZ | 否 | — | `2026-11-04 09:00:00+08` | 开始时刻 |
-| `finished_at` | TIMESTAMPTZ | 是 | — | `2026-11-04 09:00:00.120+08` | 结束时刻 |
-| `duration_ms` | INT | 是 | ≥0 | `120` | 耗时毫秒 |
-| `created_at` | TIMESTAMPTZ | 否 | 默认 `now()` | `2026-11-04 09:00:00+08` | 入库时间 |
-
 ## 15. 枚举汇总
 
 | 枚举 | 取值 | 落库约束 |
@@ -270,7 +268,8 @@
 | `goal_audits.actor` | `USER`、`CONFIRMATION` | `ck_goal_audits_actor_allowed` |
 | `agent_sessions.status` | `ACTIVE`、`CLOSED` | `ck_agent_sessions_status_allowed`（内部值） |
 | `agent_messages.role` | `USER`、`ASSISTANT`、`TOOL`、`SYSTEM` | `ck_agent_messages_role_allowed`（内部值） |
-| `planning_tool_invocations.status` | `SUCCEEDED`、`FAILED` | `ck_planning_tool_invocations_status_allowed`（内部值） |
+| `planning_traces.step` | `SNAPSHOT`、`PROVIDER_SELECT`、`PROVIDER_PLAN`、`VALIDATE_COMMANDS`、`EVALUATE_DIFFS`、`PERSIST_PROPOSAL` | `ck_planning_traces_step_allowed` |
+| `planning_traces.status` | `OK`、`FALLBACK`、`FAILED` | `ck_planning_traces_status_allowed` |
 
 **未设 CHECK 的字段**：`goals.priority`、`goals.category`、`tasks.priority`。这些取值仍待裁定，库层不锁定，应用层按当前 DTO 校验。
 
@@ -289,10 +288,9 @@
 | 目标方案列表 | `ix_proposals_user_id_goal_id_status`、`ix_proposals_goal_id_created_at` |
 | 确认恢复/租约 | `ix_confirmation_executions_status_lease_expires_at` |
 | 目标审计时间线 | `ix_goal_audits_goal_id_created_at` |
+| 尝试规划轨迹 | `ix_planning_traces_attempt_id` |
 | 用户会话列表 | `ix_agent_sessions_user_id_last_activity_at` |
 | 会话消息时间线 | `ix_agent_messages_session_id_created_at` |
-| 尝试工具轨迹 | `ix_planning_tool_invocations_attempt_id_started_at` |
-| 目标工具轨迹 | `ix_planning_tool_invocations_goal_id_started_at` |
 
 ## 17. 数据保留与删除（当前事实）
 
@@ -300,4 +298,4 @@
 - `auth_sessions` 是唯一带 `ON DELETE CASCADE` 的表（随用户删除）；其余业务表无级联删除。
 - `proposals` 过期只返回冲突/只读处理，不物理删除。
 - `execution_logs` 不删除；24 小时内可更正 `actual_minutes`、`content`。
-- `goal_audits`、`agent_messages`、`planning_tool_invocations` 只追加。
+- `goal_audits`、`agent_messages`、`planning_traces` 只追加；`planning_traces` 随所属尝试级联删除。

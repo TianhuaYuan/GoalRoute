@@ -206,23 +206,6 @@ def test_only_one_successful_confirmation_per_proposal(conn: Connection) -> None
     conn.rollback()
 
 
-def _attempt(conn: Connection, user_id: int, goal_id: int, request_id: str) -> int:
-    return _insert(
-        conn,
-        TABLES["planning_attempts"],
-        user_id=user_id,
-        goal_id=goal_id,
-        client_request_id=request_id,
-        request_fingerprint="f" * 64,
-        mode="INITIAL",
-        source_version=1,
-        started_at=text("now()"),
-        deadline_at=text("now() + interval '120 seconds'"),
-        executor_owner="77777777-7777-7777-7777-777777777777",
-        lease_expires_at=text("now() + interval '30 seconds'"),
-    )
-
-
 def test_agent_message_sequence_is_unique_per_session(conn: Connection) -> None:
     user_id = _user(conn, "session-sequence@example.com")
     goal_id = _goal(conn, user_id, "G")
@@ -267,52 +250,15 @@ def test_agent_message_role_is_limited(conn: Connection) -> None:
     conn.rollback()
 
 
-def test_tool_invocation_sequence_is_unique_per_attempt(conn: Connection) -> None:
-    user_id = _user(conn, "tool-sequence@example.com")
-    goal_id = _goal(conn, user_id, "G")
-    attempt_id = _attempt(conn, user_id, goal_id, "88888888-8888-8888-8888-888888888888")
-    _insert(
-        conn,
-        TABLES["planning_tool_invocations"],
-        user_id=user_id,
-        goal_id=goal_id,
-        attempt_id=attempt_id,
-        sequence_no=1,
-        tool_name="get_goal_snapshot",
-        started_at=text("now()"),
-        duration_ms=12,
-    )
+def test_agent_session_status_is_limited(conn: Connection) -> None:
+    user_id = _user(conn, "session-status@example.com")
 
-    with pytest.raises(IntegrityError, match="uq_planning_tool_invocations_sequence"):
+    with pytest.raises(IntegrityError, match="ck_agent_sessions_status_allowed"):
         _insert(
             conn,
-            TABLES["planning_tool_invocations"],
+            TABLES["agent_sessions"],
             user_id=user_id,
-            goal_id=goal_id,
-            attempt_id=attempt_id,
-            sequence_no=1,
-            tool_name="get_goal_snapshot",
-            started_at=text("now()"),
-        )
-    conn.rollback()
-
-
-def test_tool_invocation_duration_is_non_negative(conn: Connection) -> None:
-    user_id = _user(conn, "tool-duration@example.com")
-    goal_id = _goal(conn, user_id, "G")
-    attempt_id = _attempt(conn, user_id, goal_id, "99999999-9999-9999-9999-999999999999")
-
-    with pytest.raises(IntegrityError, match="ck_planning_tool_invocations_duration_non_negative"):
-        _insert(
-            conn,
-            TABLES["planning_tool_invocations"],
-            user_id=user_id,
-            goal_id=goal_id,
-            attempt_id=attempt_id,
-            sequence_no=1,
-            tool_name="get_goal_snapshot",
-            started_at=text("now()"),
-            duration_ms=-1,
+            status="PAUSED",
         )
     conn.rollback()
 

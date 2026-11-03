@@ -40,12 +40,12 @@ CONFIRMATION_STATUSES = (
     "FAILED_ROLLED_BACK",
     "INTERRUPTED_UNCERTAIN",
 )
-# Internal values added by 0005 for R12/R5. They are not public Contract enums;
+# Internal values added by 0006 for R12. They are not public Contract enums;
 # the CHECK clauses keep the persisted rows inside the documented set while the
-# API layer remains free to present them differently.
+# API layer remains free to present them differently. R5 traces are owned by
+# the backend planning line (planning_traces, revision 0005_planning_trace).
 AGENT_SESSION_STATUSES = ("ACTIVE", "CLOSED")
 AGENT_MESSAGE_ROLES = ("USER", "ASSISTANT", "TOOL", "SYSTEM")
-TOOL_INVOCATION_STATUSES = ("SUCCEEDED", "FAILED")
 
 
 def _in_list(column: str, values: tuple[str, ...]) -> str:
@@ -514,46 +514,3 @@ class AgentMessage(IdMixin, Base):
     )
 
 
-class PlanningToolInvocation(IdMixin, Base):
-    """Read-only tool call trace for a planning attempt (R5).
-
-    One row per tool invocation, ordered by ``sequence_no``. Arguments and
-    result summaries keep only fields authorised for diagnostics; no secrets,
-    no other users' data, no full model prompt (03 §7).
-    """
-
-    __tablename__ = "planning_tool_invocations"
-
-    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
-    goal_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("goals.id"), nullable=False)
-    attempt_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("planning_attempts.id"), nullable=False
-    )
-    sequence_no: Mapped[int] = mapped_column(Integer, nullable=False)
-    tool_name: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(
-        Text, nullable=False, server_default=text("'SUCCEEDED'")
-    )
-    request_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    arguments: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    result_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-    error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=text("now()")
-    )
-
-    __table_args__ = (
-        UniqueConstraint("attempt_id", "sequence_no", name="uq_planning_tool_invocations_sequence"),
-        CheckConstraint(_in_list("status", TOOL_INVOCATION_STATUSES), name="status_allowed"),
-        CheckConstraint("char_length(tool_name) <= 100", name="tool_name_length"),
-        CheckConstraint(
-            "error_code IS NULL OR char_length(error_code) <= 100", name="error_code_length"
-        ),
-        CheckConstraint("sequence_no >= 1", name="sequence_positive"),
-        CheckConstraint("duration_ms IS NULL OR duration_ms >= 0", name="duration_non_negative"),
-        Index("ix_planning_tool_invocations_attempt_id_started_at", "attempt_id", "started_at"),
-        Index("ix_planning_tool_invocations_goal_id_started_at", "goal_id", "started_at"),
-    )

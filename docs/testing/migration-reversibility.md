@@ -45,26 +45,28 @@ docker compose exec -T db psql -U postgres -d postgres -c "DROP DATABASE goalrou
 
 不要在 `goalroute_dev` 上执行 `downgrade base`。
 
-## 0005 增补复查（2026-11-04）
+## 0006 增补复查（2026-11-04）
 
-`0005_agent_sessions_traces` 追加 R12/R5 三张表（`agent_sessions`、`agent_messages`、`planning_tool_invocations`），同样在独立 scratch 库 `goalroute_migcheck_0005` 往返：
+最终方案为 `0005_planning_trace`（后端 R5，建 `planning_traces`）+ `0006_agent_sessions`（数据线 R12，建 `agent_sessions`、`agent_messages`）。数据线不再创建工具轨迹表，避免与 R5 重复。`0006.down_revision = 0005_planning_trace`，因此必须在 R5 之后合入。
+
+在独立 scratch 库 `goalroute_migcheck_0006`（含临时检出的 R5 迁移）实测：
 
 ```text
-# 降级到空
+alembic upgrade head
+0006_agent_sessions (head)
+
 alembic downgrade base
 DOWNGRADE_OK
 # 降级后 public 表清单
 alembic_version                      # 仅此一张
 
-# 再次升级
 alembic upgrade head
-0005_agent_sessions_traces (head)
-UPGRADE_OK
+0006_agent_sessions (head)
 # 升级后 public 表数量
 14                                   # 13 张业务表 + alembic_version
 agent_messages
 agent_sessions
-planning_tool_invocations            # 三张新表均存在
+planning_traces                     # 三张新表均存在
 ```
 
 约束与索引名称核对（`pg_constraint` / `pg_indexes`）与 ORM 一致，例如：
@@ -72,16 +74,20 @@ planning_tool_invocations            # 三张新表均存在
 ```text
 ck_agent_messages_role_allowed
 ck_agent_sessions_status_allowed
-ck_planning_tool_invocations_duration_non_negative
+ck_agent_sessions_title_length
 uq_agent_messages_session_sequence
-uq_planning_tool_invocations_sequence
 ix_agent_sessions_user_id_last_activity_at
-ix_planning_tool_invocations_attempt_id_started_at
+ix_agent_messages_session_id_created_at
 ```
 
-约束测试真实输出：`pytest tests/db/test_schema_constraints.py -q` → `11 passed`（含新增 4 条会话/轨迹约束用例）；全量 `pytest -q` → `114 passed`。
+测试真实输出（scratch 链为 head 时运行）：
 
-ORM 与迁移漂移检查：在全新 scratch 库执行 `alembic upgrade head && alembic check` → `No new upgrade operations detected.`（检查后该库已删除）。
+```text
+pytest tests/db/test_schema_constraints.py -q  ->  10 passed
+pytest -q                                      ->  113 passed, 1 warning
+```
 
-开发库 `goalroute_dev` 在迁移前已用 `scripts/backup.ps1` 备份（`goalroute_dev-20261104-073026.dump`，228394 字节，sha256 前缀 `7bc21c63…`），随后升级到 `0005`；scratch 库用完已删除。
+`2026-11-04` 迁移前已用 `scripts/backup.ps1` 备份 `goalroute_dev`（`goalroute_dev-20261104-073026.dump`，228394 字节，sha256 前缀 `7bc21c63…`）。
+
+**开发库现状（需合并入口处理）**：本轮早期曾把 `goalroute_dev` 升到已废弃的 `0005_agent_sessions_traces`，三张临时表（`agent_sessions`、`agent_messages`、`planning_tool_invocations`）均为 0 行，业务数据未受影响（核对 `users=6`、`goals=193`、`tasks=1468`）。随后回退到 `0004` 的 `alembic downgrade` 操作被环境策略拦截，未执行；当前开发库仍停在孤儿版本 `0005_agent_sessions_traces`。合入时应从备份恢复，或在获得用户批准后按备份回退到 `0004`，再按 `0005_planning_trace → 0006_agent_sessions` 顺序升级。
 

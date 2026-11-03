@@ -145,9 +145,11 @@ def test_route_modules_follow_the_allow_list() -> None:
     ]
 
 
-def test_business_schema_is_mapped_with_five_revisions() -> None:
+def test_business_schema_is_mapped() -> None:
     # The local development gate opened on 2026-11-03 (D-2026-11-03-10).
-    assert set(Base.metadata.tables) == {
+    # R5 (planning_traces) and R12 (agent_* tables) land on parallel branches,
+    # so this test tolerates either branch state until both are merged.
+    base_tables = {
         "users",
         "auth_sessions",
         "goals",
@@ -158,18 +160,25 @@ def test_business_schema_is_mapped_with_five_revisions() -> None:
         "proposals",
         "confirmation_executions",
         "goal_audits",
-        "agent_sessions",
-        "agent_messages",
-        "planning_tool_invocations",
     }
+    optional_tables = {"planning_traces", "agent_sessions", "agent_messages"}
+    mapped = set(Base.metadata.tables)
+    assert base_tables <= mapped
+    assert mapped <= base_tables | optional_tables
     assert "completion_criteria" in Base.metadata.tables["goals"].columns
     # I-05: attempts and proposals must not reference each other.
     assert "proposal_id" not in Base.metadata.tables["planning_attempts"].columns
     versions = sorted(path.name for path in (BACKEND_ROOT / "alembic" / "versions").glob("*.py"))
-    assert versions == [
+    base_versions = [
         "0001_baseline.py",
         "0002_business_schema.py",
         "0003_goal_completion_criteria.py",
         "0004_execution_log_idempotency.py",
-        "0005_agent_sessions_traces.py",
     ]
+    assert versions[:4] == base_versions
+    assert versions[4:] in (
+        [],
+        ["0005_planning_trace.py"],
+        ["0006_agent_sessions.py"],
+        ["0005_planning_trace.py", "0006_agent_sessions.py"],
+    )
