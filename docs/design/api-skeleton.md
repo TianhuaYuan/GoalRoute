@@ -380,6 +380,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `GET /api/v1/goals/{goalId}/stats` | U-12 只读统计 | `D-2026-11-04-05` |
 | `GET /api/v1/goals/{goalId}/calendar?timezone=` | 只读日历投影；`dueSoonDays`/`isDueSoon` 为 U-08 | `D-2026-11-04-07`、`D-2026-11-04-09` |
 | `GET /api/v1/goals/{goalId}/proposals?status=&limit=` | 本人该目标的方案只读列表（新→旧），供前端跨刷新发现 | `D-2026-11-04-11` |
+| `GET /api/v1/goals/{goalId}/audits?since=&until=&entityType=&limit=` | 本人该目标的审计只读列表（新→旧）；`since`/`until` 为包含边界，`entityType` 限四类，`limit` 1–100 | `D-2026-11-04-16` |
 | `GET /api/v1/diagnostics/errors?limit=` | 最近 5xx 元数据（进程内有界缓冲）；仅 `APP_ENV=local`，其他环境 `404` | `D-2026-11-04-13` |
 | `GET /api/v1/diagnostics/metrics` | 进程内计数（请求数/状态码分布/5xx/耗时均值与最大）；仅 `APP_ENV=local` | `D-2026-11-04-15` |
 

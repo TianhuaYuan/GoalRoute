@@ -6,7 +6,7 @@ Every query is filtered by the session user; the client never supplies userId.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -15,11 +15,23 @@ from sqlalchemy import select
 from app.api.deps import require_user_with_csrf
 from app.core.db import session_scope
 from app.core.errors import ApiError
-from app.models.entities import TASK_STATUSES, ExecutionLog, Goal, Proposal, Stage, Task, User
+from app.models.entities import (
+    TASK_STATUSES,
+    ConfirmationExecution,
+    ExecutionLog,
+    Goal,
+    GoalAudit,
+    Proposal,
+    Stage,
+    Task,
+    User,
+)
 from app.schemas.proposals import ProposalOut
 from app.schemas.goals import (
     CalendarEvent,
     CalendarWeek,
+    GoalAuditItem,
+    GoalAuditsOut,
     GoalCalendar,
     GoalCreateRequest,
     GoalDetail,
@@ -31,6 +43,7 @@ from app.schemas.goals import (
 )
 
 USER_TIMEZONE = ZoneInfo("Asia/Shanghai")
+AUDIT_ENTITY_TYPES = ("GOAL", "STAGE", "TASK", "EXECUTION_LOG")
 
 router = APIRouter(prefix="/goals", tags=["goals"])
 
@@ -39,6 +52,14 @@ NOT_FOUND = "The goal does not exist."
 
 def _source_version(revision: int) -> str:
     return f"sv-{revision}"
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    """Naive query timestamps are treated as UTC to keep comparisons stable."""
+
+    if value is None or value.tzinfo is not None:
+        return value
+    return value.replace(tzinfo=UTC)
 
 
 def _resolve_timezone(raw: str | None, user: User) -> tuple[ZoneInfo, str]:
@@ -291,6 +312,125 @@ def list_goal_proposals(
             query.order_by(Proposal.created_at.desc(), Proposal.id.desc()).limit(limit)
         ).scalars().all()
         return [proposal_out(session, proposal, goal) for proposal in proposals]
+
+
+@router.get("/{goalId}/audits", response_model=GoalAuditsOut)
+def list_goal_audits(
+    goalId: str,
+    request: Request,
+    since: datetime | None = Query(default=None),
+    until: datetime | None = Query(default=None),
+    entityType: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+    user: User = Depends(require_user_with_csrf),
+) -> GoalAuditsOut:
+    """Read-only audit history for one goal: who changed what, and when.
+
+    Rows are append-only and filtered by both goal owner and the session user,
+    so a foreign goal id still yields 404. Time bounds are inclusive; a naive
+    timestamp is interpreted as UTC so the database comparison stays stable.
+    """
+
+    if entityType is not None and entityType not in AUDIT_ENTITY_TYPES:
+        raise ApiError(
+            422,
+            "INVALID_REQUEST",
+            "entityType must be one of GOAL, STAGE, TASK or EXECUTION_LOG.",
+            details={
+                "violations": [
+                    {
+                        "path": "entityType",
+                        "code": "INVALID_ENTITY_TYPE",
+                        "message": f"{entityType!r} is not a supported audit entity type.",
+                    }
+                ]
+            },
+        )
+    start, end = _as_utc(since), _as_utc(until)
+    if start is not None and end is not None and start > end:
+        raise ApiError(
+            422,
+            "INVALID_REQUEST",
+            "`since` must not be later than `until`.",
+            details={
+                "violations": [
+                    {
+                        "path": "since",
+                        "code": "INVALID_TIME_RANGE",
+                        "message": "`since` must not be later than `until`.",
+                    }
+                ]
+            },
+        )
+
+    with session_scope(request.app.state.session_factory) as session:
+        goal = session.execute(
+            select(Goal).where(Goal.public_id == goalId, Goal.user_id == user.id)
+        ).scalar_one_or_none()
+        if goal is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
+        query = select(GoalAudit).where(
+            GoalAudit.goal_id == goal.id, GoalAudit.user_id == user.id
+        )
+        if entityType is not None:
+            query = query.where(GoalAudit.entity_type == entityType)
+        if start is not None:
+            query = query.where(GoalAudit.created_at >= start)
+        if end is not None:
+            query = query.where(GoalAudit.created_at <= end)
+        audits = session.execute(
+            query.order_by(GoalAudit.created_at.desc(), GoalAudit.id.desc()).limit(limit)
+        ).scalars().all()
+
+        proposal_ids = {audit.proposal_id for audit in audits if audit.proposal_id is not None}
+        confirmation_ids = {
+            audit.confirmation_id for audit in audits if audit.confirmation_id is not None
+        }
+        proposal_ids_map = {
+            row.id: row.public_id
+            for row in session.execute(
+                select(Proposal.id, Proposal.public_id).where(Proposal.id.in_(proposal_ids))
+            )
+        }
+        confirmation_ids_map = {
+            row.id: row.public_id
+            for row in session.execute(
+                select(ConfirmationExecution.id, ConfirmationExecution.public_id).where(
+                    ConfirmationExecution.id.in_(confirmation_ids)
+                )
+            )
+        }
+
+    return GoalAuditsOut(
+        goalId=goal.public_id,
+        sourceVersion=_source_version(goal.revision),
+        items=[
+            GoalAuditItem(
+                auditId=audit.public_id,
+                entityType=audit.entity_type,
+                entityId=audit.entity_public_id,
+                operation=audit.operation,
+                actor=audit.actor,
+                sourceVersionBefore=_source_version(audit.source_version_before),
+                sourceVersionAfter=_source_version(audit.source_version_after),
+                reason=audit.reason,
+                beforeSnapshot=audit.before_snapshot,
+                afterSnapshot=audit.after_snapshot,
+                proposalId=(
+                    proposal_ids_map.get(audit.proposal_id)
+                    if audit.proposal_id is not None
+                    else None
+                ),
+                confirmationId=(
+                    confirmation_ids_map.get(audit.confirmation_id)
+                    if audit.confirmation_id is not None
+                    else None
+                ),
+                createdAt=audit.created_at,
+            )
+            for audit in audits
+        ],
+    )
 
 
 @router.get("/{goalId}", response_model=GoalDetail)

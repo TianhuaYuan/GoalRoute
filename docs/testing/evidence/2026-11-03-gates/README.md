@@ -171,3 +171,49 @@ GET /api/v1/diagnostics/metrics（同一进程，第二次）
 | 指标百分位/持久化 | 不做 | 只有总数、状态码计数、5xx 与耗时和/最大值；百分位需要指标存储，明确不做（`D-2026-11-04-15`） |
 | 生产/共享环境的诊断接口 | 不签 | `APP_ENV!=local` 一律 `404`；无目标环境与密钥管理方式 |
 
+## 8. 审计查询与账号隔离（2026-11-04，`D-2026-11-04-16`）
+
+**口径：只记录实际执行过的命令与输出；审计只读，不新增写入路径，不暴露内部自增 ID。**
+
+新增只读 `GET /api/v1/goals/{goalId}/audits?since=&until=&entityType=&limit=`（本人该目标、新→旧、`since`/`until` 含边界、`entityType` 限 `GOAL/STAGE/TASK/EXECUTION_LOG`、`limit` 1–100）。
+
+```text
+$ docker compose exec -T backend python -m pytest -q tests/api/test_tasks_execution.py -k "goal_audits"
+2 passed, 9 deselected, 1 warning in 1.22s
+```
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+81 passed, 1 warning in 11.72s
+```
+
+```text
+$ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
+TOTAL  2177 statements  199 missed  91% coverage
+81 passed, 1 warning in 24.05s
+```
+
+用例断言要点：
+
+| 用例 | 覆盖 |
+| --- | --- |
+| `test_goal_audits_list_confirmation_and_task_writes` | 确认写入的审计（`actor=CONFIRMATION`、带 `proposalId`/`confirmationId`、`sv-1 → sv-2`）与任务状态写入（`actor=USER`、`sv-2 → sv-3`、前后快照 `TODO → IN_PROGRESS`）；新→旧排序；`limit=1`；`entityType=TASK` 过滤；非法 `entityType` → `422 INVALID_ENTITY_TYPE` |
+| `test_goal_audits_time_range_and_account_isolation` | `until` 早于创建 → 空列表；`since` → 命中；`since > until` → `422 INVALID_TIME_RANGE`；不存在目标 → `404` |
+
+账号隔离（同一用例内第二账号）：
+
+| 请求 | 结果 |
+| --- | --- |
+| `GET /goals/{id}`、`/stats`、`/calendar`、`/proposals`、`/audits` | 全部 `404 RESOURCE_NOT_FOUND` |
+| `PATCH /tasks/{id}`（合法转换） | `404` |
+| `POST /tasks/{id}/execution-logs` | `404` |
+| 被拒写入后的目标版本 | 仍 `sv-2`，审计条数不变 |
+
+未覆盖 / 不当作通过：
+
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+| 前端审计历史页 | 未实现 | 本项只增加读取接口；页面不在 11-13 范围 |
+| 审计分页游标 / 导出 | 不做 | 固定 `limit` 上限 100，未做游标（`D-2026-11-04-16`） |
+| 人工浏览器 UI 点检 | 仍未做 | 闸 4 口径不变（`D-2026-11-04-01`） |
+

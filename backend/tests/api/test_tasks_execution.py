@@ -753,3 +753,131 @@ def test_goal_calendar_empty_goal_and_invalid_timezone(
     assert missing.status_code == 404, missing.text
     assert missing.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
 
+
+def test_goal_audits_list_confirmation_and_task_writes(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+    task_id = tasks[0]["taskId"]
+
+    started = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"status": "IN_PROGRESS", "sourceVersion": "sv-2"},
+        headers=_headers(client),
+    )
+    assert started.status_code == 200, started.text
+
+    response = client.get(f"/api/v1/goals/{goal_id}/audits", headers=_headers(client))
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["goalId"] == goal_id
+    assert payload["sourceVersion"] == "sv-3"
+    items = payload["items"]
+
+    # Newest first: the task-status write done just above.
+    assert items[0]["entityType"] == "TASK"
+    assert items[0]["entityId"] == task_id
+    assert items[0]["operation"] == "UPDATE"
+    assert items[0]["actor"] == "USER"
+    assert items[0]["sourceVersionBefore"] == "sv-2"
+    assert items[0]["sourceVersionAfter"] == "sv-3"
+    assert items[0]["proposalId"] is None
+    assert items[0]["confirmationId"] is None
+    assert items[0]["beforeSnapshot"]["status"] == "TODO"
+    assert items[0]["afterSnapshot"]["status"] == "IN_PROGRESS"
+
+    confirmation_rows = [item for item in items if item["actor"] == "CONFIRMATION"]
+    assert confirmation_rows
+    assert all(row["confirmationId"] for row in confirmation_rows)
+    assert all(row["proposalId"] for row in confirmation_rows)
+    assert all(row["sourceVersionAfter"] == "sv-2" for row in confirmation_rows)
+    assert items[-1]["operation"] == "CREATE"
+
+    limited = client.get(
+        f"/api/v1/goals/{goal_id}/audits?limit=1", headers=_headers(client)
+    ).json()
+    assert len(limited["items"]) == 1
+    assert limited["items"][0]["auditId"] == items[0]["auditId"]
+
+    task_only = client.get(
+        f"/api/v1/goals/{goal_id}/audits?entityType=TASK", headers=_headers(client)
+    ).json()
+    assert {item["entityType"] for item in task_only["items"]} == {"TASK"}
+    assert {item["operation"] for item in task_only["items"]} == {"CREATE", "UPDATE"}
+
+    invalid = client.get(
+        f"/api/v1/goals/{goal_id}/audits?entityType=PROPOSAL", headers=_headers(client)
+    )
+    assert invalid.status_code == 422, invalid.text
+    assert invalid.json()["error"]["code"] == "INVALID_REQUEST"
+    violation = invalid.json()["error"]["details"]["violations"][0]
+    assert violation["path"] == "entityType"
+    assert violation["code"] == "INVALID_ENTITY_TYPE"
+
+
+def test_goal_audits_time_range_and_account_isolation(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+    task_id = tasks[0]["taskId"]
+
+    empty = client.get(
+        f"/api/v1/goals/{goal_id}/audits?until=2000-01-01T00:00:00Z",
+        headers=_headers(client),
+    ).json()
+    assert empty["items"] == []
+
+    recent = client.get(
+        f"/api/v1/goals/{goal_id}/audits?since=2026-11-01T00:00:00Z",
+        headers=_headers(client),
+    ).json()
+    assert len(recent["items"]) >= 2
+
+    reversed_range = client.get(
+        f"/api/v1/goals/{goal_id}/audits"
+        "?since=2026-11-05T00:00:00Z&until=2026-11-01T00:00:00Z",
+        headers=_headers(client),
+    )
+    assert reversed_range.status_code == 422, reversed_range.text
+    violation = reversed_range.json()["error"]["details"]["violations"][0]
+    assert violation["code"] == "INVALID_TIME_RANGE"
+
+    missing = client.get("/api/v1/goals/goal_missing/audits", headers=_headers(client))
+    assert missing.status_code == 404, missing.text
+
+    other = TestClient(client.app)
+    try:
+        _register(other, emails)
+        for path in (
+            f"/api/v1/goals/{goal_id}",
+            f"/api/v1/goals/{goal_id}/stats",
+            f"/api/v1/goals/{goal_id}/calendar",
+            f"/api/v1/goals/{goal_id}/proposals",
+            f"/api/v1/goals/{goal_id}/audits",
+        ):
+            foreign = other.get(path, headers=_headers(other))
+            assert foreign.status_code == 404, f"{path}: {foreign.text}"
+            assert foreign.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+        foreign_write = other.patch(
+            f"/api/v1/tasks/{task_id}",
+            json={"status": "COMPLETED", "sourceVersion": "sv-2"},
+            headers=_headers(other),
+        )
+        assert foreign_write.status_code == 404, foreign_write.text
+        foreign_log = other.post(
+            f"/api/v1/tasks/{task_id}/execution-logs",
+            json={"actualMinutes": 10, "content": "Should not be accepted."},
+            headers={**_headers(other), "Idempotency-Key": str(uuid.uuid4())},
+        )
+        assert foreign_log.status_code == 404, foreign_log.text
+    finally:
+        other.close()
+
+    untouched = client.get(f"/api/v1/goals/{goal_id}/audits", headers=_headers(client)).json()
+    assert len(untouched["items"]) == len(recent["items"])
+    assert untouched["sourceVersion"] == "sv-2"
+

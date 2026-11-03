@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -126,3 +127,29 @@ class GoalCalendar(BaseModel):
     unscheduledTaskCount: int
     # U-08 window applied to `isDueSoon`; configurable via DUE_SOON_DAYS.
     dueSoonDays: int
+
+
+class GoalAuditItem(BaseModel):
+    """One append-only `goal_audits` row exposed for read-only review."""
+
+    auditId: str
+    entityType: str
+    entityId: str
+    operation: str
+    actor: str
+    sourceVersionBefore: str
+    sourceVersionAfter: str
+    reason: str | None
+    beforeSnapshot: dict[str, Any] | None
+    afterSnapshot: dict[str, Any] | None
+    proposalId: str | None
+    confirmationId: str | None
+    createdAt: datetime
+
+
+class GoalAuditsOut(BaseModel):
+    """Newest-first audit page for one goal; no pagination cursor yet."""
+
+    goalId: str
+    sourceVersion: str
+    items: list[GoalAuditItem]

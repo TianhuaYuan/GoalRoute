@@ -160,8 +160,8 @@ goal-detail 200 sv-2 stages=1 tasks=3
 业务校验失败 → `BUSINESS_FAILED`；新会话读回失败 → `202 RESULT_PENDING_CHECK`，不自动回滚。
 幂等键同键不同请求 → `409 IDEMPOTENCY_KEY_REUSED`；同方案已被其他键应用 → `409 PROPOSAL_ALREADY_APPLIED`。
 
-容器内测试：`tests/api/test_planning_proposals.py` 12 项、`tests/api/test_confirm.py` 10 项、`tests/api/test_tasks_execution.py` 9 项、`tests/api/test_observability.py` 10 项，含并发、中断恢复、日历投影与请求追踪；
-全量 `docker compose exec -T backend python -m pytest -q` → **79 passed**。
+容器内测试：`tests/api/test_planning_proposals.py` 12 项、`tests/api/test_confirm.py` 10 项、`tests/api/test_tasks_execution.py` 11 项、`tests/api/test_observability.py` 10 项，含并发、中断恢复、日历投影、请求追踪、审计查询与账号隔离；
+全量 `docker compose exec -T backend python -m pytest -q` → **81 passed**。
 
 可观测性（`D-2026-11-04-13`）：`LOG_LEVEL`/`LOG_JSON`/`ERROR_BUFFER_SIZE` 走 `.env`；日志为单行 JSON，`docker compose logs -f backend` 直接可读；每个响应带 `X-Request-ID`；
 `GET /api/v1/diagnostics/errors` 只在 `APP_ENV=local` 返回进程内最近 5xx（重启清空，不落库）；
