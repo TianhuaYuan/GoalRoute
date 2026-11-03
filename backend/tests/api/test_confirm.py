@@ -310,6 +310,14 @@ def test_stale_confirm_fails_and_replays_the_saved_error(
         )
         session.commit()
 
+    stale_read = client.get(
+        f"/api/v1/proposals/{proposal['proposalId']}", headers=_headers(client)
+    )
+    assert stale_read.status_code == 200, stale_read.text
+    assert stale_read.json()["status"] == "PENDING_REVIEW"
+    assert stale_read.json()["isStale"] is True
+    assert stale_read.json()["diffs"]
+
     key = str(uuid.uuid4())
     stale = _confirm(client, proposal, key)
     assert stale.status_code == 409, stale.text

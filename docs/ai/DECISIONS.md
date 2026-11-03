@@ -17,6 +17,20 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-04 Proposal 生命周期口径：终态守卫与「过期不物理清理」
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（同一「继续做，不要停下来等」授权） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① 口径澄清：契约只有 `INITIAL` / `ADJUSTMENT` 两种生成 mode；用户所说的 **「UPDATE」对应 `PUT` 编辑**（`proposalRevision+1`），**「REOPEN」对应任务状态重开**（`PATCH /tasks/{id}`，`COMPLETED → TODO`，PR #42），**都不是第三种 proposal mode**；② `REJECTED` / `APPLIED` 为终态：不可再编辑、不可再拒绝、不可再确认；拒绝后可新建 attempt 重新生成；③ 过期**不新增终态、不做物理删除**：读取仍返回 `PENDING_REVIEW` + `isStale=true` + 原差异，确认返回 `409 SOURCE_VERSION_CONFLICT` |
+| 依据 | 冻结契约 §3.3 明确「过期不需要额外持久状态」，过期终态「留待数据模型评审」；U-09 保留期未决；用户约束「不删数据」 |
+| 证据 | 新增 `test_terminal_proposal_guards`（拒绝后编辑/确认 409、应用后编辑/拒绝 409、GET 终态）；`test_stale_confirm_fails_and_replays_the_saved_error` 增补 `isStale=true` 与差异可读断言；容器内 `pytest -q tests/api/test_planning_proposals.py tests/api/test_confirm.py` → `22 passed, 1 warning in 5.53s`；全量 `62 passed, 1 warning in 8.63s` |
+| 明确不做 | 不新增公共状态或错误码；不实现定时清理任务/删除脚本；不改写已拒绝或已应用的提案历史；不解除生产/共享 BLOCK |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | U-09 或契约变更明确保留期与过期终态后，另立条目并实现清理；本条目保留历史 |
+| 证据位置 | `backend/tests/api/test_planning_proposals.py`、`backend/tests/api/test_confirm.py`；`TASK_LEDGER.md` `GR-T-053` |
+
 ### D-2026-11-04-01 闸 4 以接口级证据替代浏览器 UI 走查（条件关闭）
 
 | 字段 | 内容 |

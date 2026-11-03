@@ -9,14 +9,14 @@
 | --- | --- | --- | --- |
 | 健康检查 | `backend/tests/api/test_health.py` | `/health`、`/api/v1/health`、`/api/v1/ready` | 随全量通过 |
 | 认证与目标 | `backend/tests/api/test_auth_goals.py` | Session/CSRF、目标读写、完成条件 | 随全量通过 |
-| 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、确认前校验、版本冲突 | `11 passed` |
+| 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、终态守卫、确认前校验、版本冲突 | `12 passed` |
 | 确认与恢复 | `backend/tests/api/test_confirm.py` | 幂等重放、租约、锁终止、收敛状态 | `10 passed` |
 | 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等 | 随全量通过（PR #42 全量 `43 passed`） |
 | 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `6 passed` |
 | provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
 
-全量：`61 passed, 1 warning in 8.56s`（2026-11-03，容器内）。
+全量：`62 passed, 1 warning in 8.63s`（2026-11-04，容器内）。
 
 ## 2. 关键验证点与证据位置
 
@@ -25,6 +25,8 @@
 | 生成幂等（同 `clientRequestId` 重放/冲突） | `test_planning_proposals.py` |
 | 提案编辑与 `proposalRevision` | 同上 |
 | 拒绝为终态、终态不可确认 | 同上 |
+| 终态守卫：拒绝/应用后不可编辑或再拒绝 | `test_terminal_proposal_guards` |
+| 过期读取 `isStale=true` 且差异可读 | `test_stale_confirm_fails_and_replays_the_saved_error` |
 | 确认幂等与 `replayed=true` | `test_confirm.py` |
 | 60 s 租约不续租 | `test_confirm.py` |
 | `pg_try_advisory_xact_lock` 与终止数据库后端后释放 | `test_confirm.py` 专项（PR #47） |

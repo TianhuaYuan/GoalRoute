@@ -49,11 +49,12 @@ POST /api/v1/proposals/{proposalId}/confirm → 校验 sourceVersion / proposalR
 
 | 动作 | 状态变化 | 已实现 | 证据 |
 | --- | --- | --- | --- |
-| 生成 | — → `PENDING_REVIEW` | 是 | `test_planning_proposals.py` 11 passed |
+| 生成 | — → `PENDING_REVIEW` | 是 | `test_planning_proposals.py` 12 passed |
 | 编辑（PUT） | `PENDING_REVIEW`，`proposalRevision+1` | 是 | 同上 |
 | 拒绝 | `PENDING_REVIEW` → `REJECTED`（终态） | 是 | 同上 |
 | 确认 | `PENDING_REVIEW` → `APPLIED` | 是 | `test_confirm.py` 10 passed |
-| 过期 | 无新增终态；读取仍可、确认冲突 | 是（契约口径） | 契约 §3.3；`409 SOURCE_VERSION_CONFLICT` |
+| 终态守卫 | `REJECTED` / `APPLIED` 不可编辑、不可拒绝、不可再确认 | 是 | `test_terminal_proposal_guards` |
+| 过期 | 无新增终态；读取返回 `isStale=true` 且差异可读、确认冲突 | 是（契约口径，`D-2026-11-04-04`） | 契约 §3.3；`409 SOURCE_VERSION_CONFLICT` |
 | 过期的物理清理 | 不实现 | 否 | U-09 未定；不删数据 |
 
 ## 6. 可写入论文的分析点

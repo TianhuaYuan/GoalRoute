@@ -474,6 +474,94 @@ def test_reject_is_terminal(
     assert again.json()["error"]["code"] == "PROPOSAL_NOT_PENDING"
 
 
+def test_terminal_proposal_guards(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    """Rejected and applied proposals are terminal: no edit and no confirm again."""
+
+    client, emails = app_client
+    _register(client, emails)
+
+    goal = _create_goal(client)
+    attempt = _attempt(client, goal["goalId"]).json()
+    proposal = _proposal(client, attempt)
+
+    rejected = client.post(
+        f"/api/v1/proposals/{proposal['proposalId']}/reject",
+        json={"proposalRevision": proposal["proposalRevision"], "reason": "Try another plan."},
+        headers=_headers(client),
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "REJECTED"
+
+    read_after_reject = _proposal(client, attempt)
+    assert read_after_reject["status"] == "REJECTED"
+    assert read_after_reject["confirmation"] is None
+
+    edit_rejected = client.put(
+        f"/api/v1/proposals/{proposal['proposalId']}",
+        json={
+            "proposalRevision": proposal["proposalRevision"],
+            "commands": _commands(proposal),
+        },
+        headers=_headers(client),
+    )
+    assert edit_rejected.status_code == 409, edit_rejected.text
+    assert edit_rejected.json()["error"]["code"] == "PROPOSAL_NOT_PENDING"
+
+    confirm_rejected = client.post(
+        f"/api/v1/proposals/{proposal['proposalId']}/confirm",
+        json={
+            "proposalRevision": proposal["proposalRevision"],
+            "sourceVersion": proposal["sourceVersion"],
+            "summary": proposal["summary"],
+            "commands": _commands(proposal),
+        },
+        headers={**_headers(client), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert confirm_rejected.status_code == 409, confirm_rejected.text
+    assert confirm_rejected.json()["error"]["code"] == "PROPOSAL_NOT_PENDING"
+
+    second_goal = _create_goal(client)
+    second_attempt = _attempt(client, second_goal["goalId"]).json()
+    applied = _proposal(client, second_attempt)
+    confirmed = client.post(
+        f"/api/v1/proposals/{applied['proposalId']}/confirm",
+        json={
+            "proposalRevision": applied["proposalRevision"],
+            "sourceVersion": applied["sourceVersion"],
+            "summary": applied["summary"],
+            "commands": _commands(applied),
+        },
+        headers={**_headers(client), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["status"] == "APPLIED"
+
+    read_after_apply = _proposal(client, second_attempt)
+    assert read_after_apply["status"] == "APPLIED"
+    assert read_after_apply["confirmation"]["status"] == "APPLIED"
+
+    edit_applied = client.put(
+        f"/api/v1/proposals/{applied['proposalId']}",
+        json={
+            "proposalRevision": applied["proposalRevision"],
+            "commands": _commands(applied),
+        },
+        headers=_headers(client),
+    )
+    assert edit_applied.status_code == 409, edit_applied.text
+    assert edit_applied.json()["error"]["code"] == "PROPOSAL_NOT_PENDING"
+
+    reject_applied = client.post(
+        f"/api/v1/proposals/{applied['proposalId']}/reject",
+        json={"proposalRevision": applied["proposalRevision"]},
+        headers=_headers(client),
+    )
+    assert reject_applied.status_code == 409, reject_applied.text
+    assert reject_applied.json()["error"]["code"] == "PROPOSAL_NOT_PENDING"
+
+
 def _seed_running_attempt(
     client: TestClient,
     goal_id: str,
