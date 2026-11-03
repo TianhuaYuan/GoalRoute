@@ -6,11 +6,15 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { AppRoutes } from './App';
+import { ApiStoreProvider } from './api/store';
+import { DATA_SOURCE } from './data/source';
 import { DemoStoreProvider } from './mock/store';
 import { DemoSessionProvider } from './session';
 import './index.css';
 
 dayjs.locale('zh-cn');
+
+const StoreProvider = DATA_SOURCE === 'api' ? ApiStoreProvider : DemoStoreProvider;
 
 const root = document.getElementById('root');
 if (!root) {
@@ -22,11 +26,11 @@ createRoot(root).render(
     <ConfigProvider locale={zhCN}>
       <AntdApp>
         <DemoSessionProvider>
-          <DemoStoreProvider>
+          <StoreProvider>
             <BrowserRouter>
               <AppRoutes />
             </BrowserRouter>
-          </DemoStoreProvider>
+          </StoreProvider>
         </DemoSessionProvider>
       </AntdApp>
     </ConfigProvider>

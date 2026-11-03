@@ -1,15 +1,16 @@
-import { Alert, Button, Flex, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
 import { TASK_STATUS_LABEL } from '../labels';
-import { useDemoStore } from '../mock/store';
+import { useDemoStore } from '../store';
 import type { Goal, PriorityLabel } from '../types';
 
 export function GoalsPage() {
   const navigate = useNavigate();
-  const { state, reset } = useDemoStore();
+  const { state, reset, mode, loading, error } = useDemoStore();
+  const real = mode === 'api';
   const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState<string>('全部');
   const [priority, setPriority] = useState<PriorityLabel | '全部'>('全部');
@@ -44,7 +45,7 @@ export function GoalsPage() {
       width: 140,
       render: (value: PriorityLabel) => <Tag>{value}</Tag>,
     },
-    { title: '截止日', dataIndex: 'dueDate', width: 120 },
+    { title: '截止日', dataIndex: 'dueDate', width: 120, render: (value: string) => value || '未设置' },
     {
       title: '每周可投入（分钟）',
       dataIndex: 'weeklyAvailableMinutes',
@@ -64,9 +65,13 @@ export function GoalsPage() {
       breadcrumb={[{ title: '目标列表' }]}
       extra={
         <Space wrap>
-          <Button danger onClick={() => setResetOpen(true)}>
-            清空演示数据
-          </Button>
+          {real ? (
+            <Button onClick={() => void reset()}>重新拉取</Button>
+          ) : (
+            <Button danger onClick={() => setResetOpen(true)}>
+              清空演示数据
+            </Button>
+          )}
           <Button type="primary" onClick={() => navigate('/goals/new')}>
             新建目标
           </Button>
@@ -77,9 +82,15 @@ export function GoalsPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        title="八周学习目标走查"
-        description="种子目标「八周 Python 基础」一开始没有已确认任务，方案预览里有一份待审初始计划。建议顺序：详情看进度摘要，方案预览里模拟确认，再到阶段任务和执行记录，然后生成调整建议并再次模拟确认。刷新页面会回到这份种子。任务状态示例：待办、进行中、受阻、已完成。"
+        title={real ? '数据来自本机后端' : '八周学习目标走查'}
+        description={
+          real
+            ? '目标、阶段与任务来自 GET /api/v1/goals 与详情接口；本页计数只含已确认任务。新建目标会真实写入本机开发数据库。'
+            : '种子目标「八周 Python 基础」一开始没有已确认任务，方案预览里有一份待审初始计划。建议顺序：详情看进度摘要，方案预览里模拟确认，再到阶段任务和执行记录，然后生成调整建议并再次模拟确认。刷新页面会回到这份种子。任务状态示例：待办、进行中、受阻、已完成。'
+        }
       />
+      {error ? <Alert type="error" showIcon style={{ marginBottom: 16 }} title="读取失败" description={error} /> : null}
+      {loading ? <Spin style={{ marginBlock: 32 }} description="正在读取目标" /> : null}
       <Flex gap={12} wrap style={{ marginBottom: 16 }}>
         <Input
           allowClear
@@ -123,7 +134,7 @@ export function GoalsPage() {
         open={resetOpen}
         onCancel={() => setResetOpen(false)}
         onOk={() => {
-          reset();
+          void reset();
           setResetOpen(false);
         }}
         okText="清空"

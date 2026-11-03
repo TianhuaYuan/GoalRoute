@@ -1,13 +1,7 @@
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MOCK_CONFIRM_SUCCESS } from '../labels';
-import type {
-  ChangeCommand,
-  DemoState,
-  ExecutionLog,
-  Goal,
-  MockProposal,
-  TaskStatus,
-} from '../types';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { DEMO_USER_LABEL, MOCK_CONFIRM_SUCCESS } from '../labels';
+import { StoreContext, type OperationResult, type StoreApi } from '../store';
+import type { DemoState, Goal, MockProposal } from '../types';
 import {
   buildAdjustmentCommands,
   cloneCommands,
@@ -18,25 +12,6 @@ import {
   recalculateDiffs,
 } from './engine';
 import { createSeedState, initialPlanFor } from './seed';
-
-interface StoreApi {
-  state: DemoState;
-  createGoal: (goal: Goal) => void;
-  setTaskStatus: (taskId: string, status: TaskStatus) => void;
-  addLog: (log: ExecutionLog) => void;
-  reset: () => void;
-  updateDraft: (proposalId: string, draft: { summary?: string; commands?: ChangeCommand[] }) => void;
-  abandonDraft: (proposalId: string) => void;
-  omitOneExistingTask: (proposalId: string) => string;
-  removeCreateCommand: (proposalId: string, localRef: string) => void;
-  recalculate: (proposalId: string) => { ok: boolean; message: string };
-  confirmShownDiffs: (proposalId: string) => { ok: boolean; message: string };
-  rejectPending: (proposalId: string) => { ok: boolean; message: string };
-  generateInitial: (goalId: string) => { ok: boolean; message: string };
-  generateAdjustment: (goalId: string) => { ok: boolean; message: string };
-}
-
-const StoreContext = createContext<StoreApi | null>(null);
 
 function replaceProposal(state: DemoState, proposalId: string, next: MockProposal): DemoState {
   return {
@@ -57,23 +32,42 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<StoreApi>(() => {
     return {
+      mode: 'mock',
+      loading: false,
+      error: null,
       state,
-      createGoal: (goal) => {
+      refresh: async () => {},
+      createGoal: async (input): Promise<OperationResult> => {
         const current = stateRef.current;
+        const goal: Goal = {
+          goalId: createId('goal'),
+          ownerLabel: DEMO_USER_LABEL,
+          title: input.title,
+          category: input.category,
+          priority: input.priority,
+          dueDate: input.dueDate,
+          weeklyAvailableMinutes: input.weeklyAvailableMinutes,
+          completionCriteria: input.completionCriteria,
+          sourceVersion: 'sv-1',
+          createdAt: nowStamp(),
+        };
         commit({ ...current, goals: [goal, ...current.goals] });
+        return { ok: true, message: '已写入演示目标列表。' };
       },
-      setTaskStatus: (taskId, status) => {
+      setTaskStatus: async (taskId, status) => {
         const current = stateRef.current;
         commit({
           ...current,
           tasks: current.tasks.map((task) => (task.taskId === taskId ? { ...task, status } : task)),
         });
+        return { ok: true, message: '已更新演示事实中的任务状态。进度摘要会读取同一份数据。' };
       },
-      addLog: (log) => {
+      addLog: async (log) => {
         const current = stateRef.current;
         commit({ ...current, logs: [log, ...current.logs] });
+        return { ok: true, message: '已写入演示事实中的执行记录。系统没有验证现实学习成果。' };
       },
-      reset: () => commit(createSeedState()),
+      reset: async () => commit(createSeedState()),
       updateDraft: (proposalId, draft) => {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
@@ -101,7 +95,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
           }),
         );
       },
-      omitOneExistingTask: (proposalId) => {
+      omitOneExistingTask: async (proposalId) => {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         if (!proposal || proposal.status !== 'PENDING_REVIEW') {
@@ -137,7 +131,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
           }),
         );
       },
-      recalculate: (proposalId) => {
+      recalculate: async (proposalId) => {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         if (!proposal || proposal.status !== 'PENDING_REVIEW') {
@@ -171,7 +165,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         );
         return { ok: true, message: `已重算。方案修订现为 ${revision}。差异表已换成这份演示用服务端差异。` };
       },
-      confirmShownDiffs: (proposalId) => {
+      confirmShownDiffs: async (proposalId) => {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         const goal = current.goals.find((item) => item.goalId === proposal?.goalId);
@@ -214,7 +208,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         });
         return { ok: true, message: MOCK_CONFIRM_SUCCESS };
       },
-      rejectPending: (proposalId) => {
+      rejectPending: async (proposalId) => {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         if (!proposal || proposal.status !== 'PENDING_REVIEW') {
@@ -231,7 +225,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         );
         return { ok: true, message: notice };
       },
-      generateInitial: (goalId) => {
+      generateInitial: async (goalId) => {
         const current = stateRef.current;
         const goal = current.goals.find((item) => item.goalId === goalId);
         if (!goal) return { ok: false, message: '找不到目标。' };
@@ -273,7 +267,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         commit({ ...current, proposals: [proposal, ...current.proposals] });
         return { ok: true, message: '已给出待审的初始计划。正式任务列表仍然为空。' };
       },
-      generateAdjustment: (goalId) => {
+      generateAdjustment: async (goalId) => {
         const current = stateRef.current;
         const goal = current.goals.find((item) => item.goalId === goalId);
         if (!goal) return { ok: false, message: '找不到目标。' };
@@ -324,12 +318,4 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   }, [state]);
 
   return <StoreContext.Provider value={api}>{children}</StoreContext.Provider>;
-}
-
-export function useDemoStore(): StoreApi {
-  const value = useContext(StoreContext);
-  if (!value) {
-    throw new Error('演示存储尚未就绪');
-  }
-  return value;
 }

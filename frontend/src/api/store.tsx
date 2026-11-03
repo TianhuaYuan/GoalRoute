@@ -1,0 +1,327 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import * as api from './client';
+import { HttpError } from './client';
+import {
+  describeConfirmation,
+  toGoal,
+  toCommandPayload,
+  toProposal,
+  toStage,
+  toTask,
+  type ProposalDto,
+} from './adapter';
+import { hasEffectiveChange } from '../mock/engine';
+import { useDemoSession } from '../session';
+import { StoreContext, type OperationResult, type StoreApi } from '../store';
+import type { ChangeCommand, DemoState, MockProposal } from '../types';
+
+const EMPTY_STATE: DemoState = { goals: [], stages: [], tasks: [], logs: [], proposals: [] };
+
+const proposalKey = (goalId: string) => `goalroute.api.proposal.${goalId}`;
+const confirmKeyOf = (proposalId: string, revision: number) => `goalroute.api.confirm.${proposalId}.${revision}`;
+
+function byUpdatedAt(a: MockProposal, b: MockProposal): number {
+  return b.updatedAt.localeCompare(a.updatedAt);
+}
+
+async function loadProposals(goalIds: string[], previous: MockProposal[]): Promise<MockProposal[]> {
+  const loaded: MockProposal[] = [];
+  for (const goalId of goalIds) {
+    const storedId = localStorage.getItem(proposalKey(goalId));
+    if (!storedId) continue;
+    try {
+      const dto = await api.getProposal(storedId);
+      const mapped = toProposal(dto);
+      const prior = previous.find((item) => item.proposalId === dto.proposalId);
+      // 刷新会重建整份状态；把本会话里刚写下的提示带回去，避免界面跳变。
+      if (prior?.localNotice && prior.status === mapped.status) mapped.localNotice = prior.localNotice;
+      loaded.push(mapped);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) {
+        localStorage.removeItem(proposalKey(goalId));
+      }
+    }
+  }
+  const merged = [...loaded];
+  for (const item of previous) {
+    if (!goalIds.includes(item.goalId)) continue;
+    if (merged.some((candidate) => candidate.proposalId === item.proposalId)) continue;
+    merged.push(item);
+  }
+  return merged.sort(byUpdatedAt);
+}
+
+export function ApiStoreProvider({ children }: { children: ReactNode }) {
+  const { entered } = useDemoSession();
+  const [state, setState] = useState<DemoState>(EMPTY_STATE);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const refresh = useCallback(async () => {
+    try {
+      const goals = await api.listGoals();
+      const details = await Promise.all(goals.map((goal) => api.getGoal(goal.goalId)));
+      const proposals = await loadProposals(
+        details.map((detail) => detail.goal.goalId),
+        stateRef.current.proposals,
+      );
+      const next: DemoState = {
+        goals: details.map((detail) => toGoal(detail.goal)),
+        stages: details.flatMap((detail) => detail.stages.map(toStage)),
+        tasks: details.flatMap((detail) => detail.tasks.map(toTask)),
+        logs: [],
+        proposals,
+      };
+      stateRef.current = next;
+      setState(next);
+      setError(null);
+    } catch (caught) {
+      setError(api.messageOf(caught));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!entered) {
+      stateRef.current = EMPTY_STATE;
+      setState(EMPTY_STATE);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    void refresh();
+  }, [entered, refresh]);
+
+  const apiSurface = useMemo<StoreApi>(() => {
+    const commit = (next: DemoState) => {
+      stateRef.current = next;
+      setState(next);
+    };
+
+    const patchProposal = (proposalId: string, patch: Partial<MockProposal>) => {
+      const current = stateRef.current;
+      commit({
+        ...current,
+        proposals: current.proposals.map((item) =>
+          item.proposalId === proposalId ? { ...item, ...patch } : item,
+        ),
+      });
+    };
+
+    const upsertProposal = (proposal: MockProposal) => {
+      const current = stateRef.current;
+      commit({
+        ...current,
+        proposals: [proposal, ...current.proposals.filter((item) => item.proposalId !== proposal.proposalId)].sort(
+          byUpdatedAt,
+        ),
+      });
+    };
+
+    const findProposal = (proposalId: string) =>
+      stateRef.current.proposals.find((item) => item.proposalId === proposalId);
+
+    const fail = (message: string): OperationResult => ({ ok: false, message });
+    const ok = (message: string): OperationResult => ({ ok: true, message });
+
+    const runGeneration = async (
+      goalId: string,
+      mode: 'INITIAL' | 'ADJUSTMENT',
+    ): Promise<OperationResult> => {
+      try {
+        const attempt = await api.createAttempt(goalId, {
+          clientRequestId: api.newIdempotencyKey(),
+          mode,
+        });
+        if (attempt.status !== 'PENDING_REVIEW' || !attempt.proposalId) {
+          const failure = attempt.failure ? `（${attempt.failure.code}）` : '';
+          return fail(`生成未产出待审方案：${attempt.status}${failure}。正式任务未改变。`);
+        }
+        const dto = await api.getProposal(attempt.proposalId);
+        localStorage.setItem(proposalKey(goalId), dto.proposalId);
+        upsertProposal(toProposal(dto));
+        return ok(`已生成待审方案 ${dto.proposalId}（修订 ${dto.proposalRevision}）。正式任务未改变。`);
+      } catch (caught) {
+        return fail(api.messageOf(caught));
+      }
+    };
+
+    const idempotencyKey = (proposal: MockProposal): string => {
+      const storageKey = confirmKeyOf(proposal.proposalId, proposal.proposalRevision);
+      const stored = localStorage.getItem(storageKey);
+      if (stored) return stored;
+      const key = api.newIdempotencyKey();
+      localStorage.setItem(storageKey, key);
+      return key;
+    };
+
+    return {
+      mode: 'api',
+      loading,
+      error,
+      state,
+      refresh,
+      createGoal: async (input) => {
+        try {
+          const goal = await api.createGoal({
+            title: input.title,
+            category: input.category,
+            priority: input.priority,
+            dueDate: input.dueDate,
+            weeklyAvailableMinutes: input.weeklyAvailableMinutes,
+            completionCriteria: input.completionCriteria,
+          });
+          await refresh();
+          return ok(`已写入正式目标 ${goal.goalId}（sourceVersion ${goal.sourceVersion}）。`);
+        } catch (caught) {
+          return fail(api.messageOf(caught));
+        }
+      },
+      setTaskStatus: async () =>
+        fail('本机后端未提供任务状态写入接口；正式事实未改变（见 api-skeleton §13 的接口范围）。'),
+      addLog: async () =>
+        fail('本机后端未提供执行记录写入接口；正式事实未改变（见 api-skeleton §13 的接口范围）。'),
+      reset: async () => {
+        await refresh();
+      },
+      updateDraft: (proposalId, draft) => {
+        const proposal = findProposal(proposalId);
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return;
+        patchProposal(proposalId, {
+          draftSummary: draft.summary ?? proposal.draftSummary,
+          draftCommands: draft.commands ?? proposal.draftCommands,
+          draftDirty: true,
+        });
+      },
+      abandonDraft: (proposalId) => {
+        const proposal = findProposal(proposalId);
+        if (!proposal) return;
+        patchProposal(proposalId, {
+          draftSummary: proposal.summary,
+          draftCommands: structuredClone(proposal.commands),
+          draftDirty: false,
+          structureError: null,
+        });
+      },
+      omitOneExistingTask: async (proposalId) => {
+        const proposal = findProposal(proposalId);
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return '找不到待审方案。';
+        const index = proposal.draftCommands.findIndex(
+          (command: ChangeCommand) =>
+            command.entityType === 'TASK' &&
+            (command.operation === 'KEEP' || command.operation === 'UPDATE') &&
+            Boolean(command.targetId),
+        );
+        if (index < 0) return '当前没有可遗漏的已有任务。初始计划里的任务都还是新增。';
+        patchProposal(proposalId, {
+          draftCommands: proposal.draftCommands.filter((_, itemIndex) => itemIndex !== index),
+          draftDirty: true,
+        });
+        return '已从命令草稿去掉一项已有任务。差异表尚未更新，请提交修改并重算。';
+      },
+      removeCreateCommand: (proposalId, localRef) => {
+        const proposal = findProposal(proposalId);
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return;
+        patchProposal(proposalId, {
+          draftCommands: proposal.draftCommands.filter(
+            (command) => !(command.operation === 'CREATE' && command.localRef === localRef),
+          ),
+          draftDirty: true,
+        });
+      },
+      recalculate: async (proposalId) => {
+        const proposal = findProposal(proposalId);
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待审方案。');
+        try {
+          const dto: ProposalDto = await api.updateProposal(proposal.proposalId, {
+            proposalRevision: proposal.proposalRevision,
+            summary: proposal.draftSummary,
+            commands: proposal.draftCommands.map(toCommandPayload),
+          });
+          const next = toProposal(dto);
+          next.draftSummary = proposal.draftSummary;
+          upsertProposal(next);
+          return ok(`已重算。方案修订现为 ${dto.proposalRevision}，差异由服务端生成。`);
+        } catch (caught) {
+          if (caught instanceof HttpError && caught.code === 'INVALID_PROPOSAL') {
+            const violations =
+              (caught.details as { violations?: { code: string; message: string }[] } | undefined)?.violations ?? [];
+            const text = violations.length
+              ? violations.map((item) => `${item.code}：${item.message}`).join(' ')
+              : api.messageOf(caught);
+            patchProposal(proposalId, { structureError: text });
+            return fail(text);
+          }
+          return fail(api.messageOf(caught));
+        }
+      },
+      confirmShownDiffs: async (proposalId) => {
+        const proposal = findProposal(proposalId);
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待审方案。');
+        if (proposal.draftDirty) {
+          return fail('命令已修改但尚未重算。请先提交修改并重算差异，再确认当前展示的差异。');
+        }
+        if (proposal.structureError) {
+          return fail('上一轮重算没有通过，不能确认。正式事实未改变。');
+        }
+        if (!hasEffectiveChange(proposal.diffs)) {
+          return fail('这份已展示的差异没有可应用的变更。请修改命令并重算，或拒绝该方案。没有请求后端。');
+        }
+        try {
+          const result = await api.confirmProposal(
+            proposal.proposalId,
+            {
+              proposalRevision: proposal.proposalRevision,
+              sourceVersion: proposal.sourceVersion,
+              summary: proposal.draftSummary,
+              commands: proposal.commands.map(toCommandPayload),
+            },
+            idempotencyKey(proposal),
+          );
+          const notice = describeConfirmation(result);
+          patchProposal(proposalId, {
+            status: result.status === 'APPLIED' ? 'APPLIED' : proposal.status,
+            localNotice: notice,
+          });
+          await refresh();
+          const dto = await api.getProposal(proposalId).catch(() => null);
+          if (dto) {
+            patchProposal(proposalId, {
+              status: dto.status,
+              proposalRevision: dto.proposalRevision,
+              localNotice: notice,
+            });
+          }
+          return { ok: result.status === 'APPLIED', message: notice };
+        } catch (caught) {
+          const message = api.messageOf(caught);
+          patchProposal(proposalId, { localNotice: `确认未成功：${message}` });
+          return fail(message);
+        }
+      },
+      rejectPending: async (proposalId) => {
+        const proposal = findProposal(proposalId);
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待审方案。');
+        try {
+          const dto = await api.rejectProposal(proposal.proposalId, {
+            proposalRevision: proposal.proposalRevision,
+            reason: proposal.draftSummary || null,
+          });
+          const next = toProposal(dto);
+          next.localNotice = '已拒绝，尚未生效。正式任务保持原样。';
+          upsertProposal(next);
+          return ok(next.localNotice);
+        } catch (caught) {
+          return fail(api.messageOf(caught));
+        }
+      },
+      generateInitial: (goalId) => runGeneration(goalId, 'INITIAL'),
+      generateAdjustment: (goalId) => runGeneration(goalId, 'ADJUSTMENT'),
+    };
+  }, [state, loading, error, refresh]);
+
+  return <StoreContext.Provider value={apiSurface}>{children}</StoreContext.Provider>;
+}

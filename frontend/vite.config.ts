@@ -1,10 +1,22 @@
-import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    host: '0.0.0.0',
-    port: 5173,
-  },
+export default defineConfig(({ mode }) => {
+  // loadEnv 同时合并容器注入的 process.env（前缀 VITE_）。
+  const env = loadEnv(mode, '.', 'VITE_');
+  const dataSource = env.VITE_DATA_SOURCE ?? 'mock';
+  const proxyTarget = env.VITE_API_PROXY_TARGET ?? 'http://backend:8000';
+  return {
+    plugins: [react()],
+    define: {
+      __DATA_SOURCE__: JSON.stringify(dataSource === 'api' ? 'api' : 'mock'),
+    },
+    server: {
+      host: '0.0.0.0',
+      port: 5173,
+      proxy: {
+        '/api': { target: proxyTarget, changeOrigin: true },
+      },
+    },
+  };
 });

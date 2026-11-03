@@ -15,12 +15,14 @@ const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => 
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
 
 function HomeGate() {
-  const { entered } = useDemoSession();
+  const { entered, checking } = useDemoSession();
+  if (checking) return <Spin style={{ margin: 48 }} description="正在检查会话" />;
   return <Navigate to={entered ? '/goals' : '/login'} replace />;
 }
 
 function RequireSession() {
-  const { entered } = useDemoSession();
+  const { entered, checking } = useDemoSession();
+  if (checking) return <Spin style={{ margin: 48 }} description="正在检查会话" />;
   if (!entered) return <Navigate to="/login" replace />;
   return <AppShell />;
 }

@@ -50,3 +50,10 @@ export const MOCK_TAG_TEXT = 'Mock 演示';
 export const MOCK_CONFIRM_TITLE = '只做演示，不产生正式写入';
 export const MOCK_CONFIRM_DESCRIPTION =
   '此按钮只把当前已展示的差异合并到浏览器内存里的演示事实。真实确认应用（Confirm Apply）仍为 BLOCK；不会请求后端，也不会产生 FormalReadback。';
+
+/** 真实接口模式的数据源标识与确认边界文案。 */
+export const API_TAG_TEXT = '真实 API';
+export const API_CONFIRM_TITLE = '会写入本机开发数据库';
+export const API_CONFIRM_DESCRIPTION =
+  'POST /api/v1/proposals/{proposalId}/confirm，带 Idempotency-Key。成功与否以服务端状态和 FormalReadback 为准；本机开发环境之外仍为 BLOCK。';
+

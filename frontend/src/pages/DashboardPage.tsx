@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
 import { TASK_STATUS_LABEL } from '../labels';
-import { useDemoStore } from '../mock/store';
+import { useDemoStore } from '../store';
 import type { TaskStatus } from '../types';
 
 const ORDER: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
@@ -46,10 +46,10 @@ export function DashboardPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        title="演示占位，公式未批准。"
+        title={state.goals.length > 0 ? '演示占位，公式未批准。' : '还没有已确认任务。'}
         description="柱高只是已确认任务按状态的计数，不是完成率、逾期或每周排期。待审建议不计入。"
       />
-      <Typography.Paragraph type="secondary">当前演示事实中的已确认任务共 {state.tasks.length} 项。</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">当前已确认任务共 {state.tasks.length} 项。</Typography.Paragraph>
       <div ref={host} style={{ width: '100%', height: 320 }} />
     </PageContainer>
   );
