@@ -26,21 +26,23 @@
 
 断言、路由、耗时、网络与 console 记录都在 [`walkthrough.json`](walkthrough.json) 中（机器可读）。复现时按同一 SPA 会话顺序执行，避免刷新导致 Mock 事实重置。
 
+同一脚本在同一构建上**独立复跑两次**（2026-11-03），两次结果一致：73 条断言、72 条通过，`/api/` 与 `xhr/fetch` 均为 0，`pageerror` 为 0。下表的耗时取第二次复跑。
+
 ## 3. 逐步执行结果
 
 | 步骤 | 路由 | 实际操作 | 结果 | 耗时 | 截图 |
 | --- | --- | --- | --- | --- | --- |
-| 0 | `/login` → `/goals` | 点「进入演示」，核对演示身份与种子目标 | Pass（Mock 入口） | 1106 ms | `00-login.png`、`01-goals-list.png` |
-| 1 | `/goals/new` → `/goals` | 填写标题/分类/优先级/截止日/每周分钟/完成标准并保存 | Pass（Mock） | 2456 ms | `02-goal-new-empty.png`、`03-goal-new-filled.png`、`04-goals-after-create.png` |
-| 2 | `/goals/:goalId` | 打开新目标，回看六个字段与空起点 | Pass（Mock） | 387 ms | `05-goal-detail-empty.png` |
-| 3 | `/goals/:goalId/planning` | 点「生成初始计划（原型模拟）」 | Pass（Mock） | 3294 ms | `06-planning-before-generate.png`、`07-planning-initial-pending.png`、`08-tasks-still-empty.png` |
-| 4 | 同页 | 逐条核对差异表 | Pass（Mock） | 499 ms | `09-diff-table.png` |
-| 5 | 同页 | 点「确认并应用（原型模拟）」 | Pass（Mock） | 734 ms | `10-after-mock-confirm.png` |
+| 0 | `/login` → `/goals` | 点「进入演示」，核对演示身份与种子目标 | Pass（Mock 入口） | 944 ms | `00-login.png`、`01-goals-list.png` |
+| 1 | `/goals/new` → `/goals` | 填写标题/分类/优先级/截止日/每周分钟/完成标准并保存 | Pass（Mock） | 2496 ms | `02-goal-new-empty.png`、`03-goal-new-filled.png`、`04-goals-after-create.png` |
+| 2 | `/goals/:goalId` | 打开新目标，回看六个字段与空起点 | Pass（Mock） | 395 ms | `05-goal-detail-empty.png` |
+| 3 | `/goals/:goalId/planning` | 点「生成初始计划（原型模拟）」 | Pass（Mock） | 3215 ms | `06-planning-before-generate.png`、`07-planning-initial-pending.png`、`08-tasks-still-empty.png` |
+| 4 | 同页 | 逐条核对差异表 | Pass（Mock） | 443 ms | `09-diff-table.png` |
+| 5 | 同页 | 点「确认并应用（原型模拟）」 | Pass（Mock） | 723 ms | `10-after-mock-confirm.png` |
 | 6 | `/goals/:goalId/tasks` | 打开任务页 | Pass（Mock） | 498 ms | `11-tasks-after-confirm.png` |
-| 7 | `/goals/:goalId/tasks` → `/execution` → 概览 | 标记一项已完成，写一条执行记录，看进度摘要 | 1 项 Fail（D-01），其余 Pass（Mock） | 6021 ms | `12-task-marked-completed.png`、`13-execution-form.png`、`14-execution-filled.png`、`15-execution-saved.png`、`16-detail-after-log.png` |
-| 8 | `/goals/:goalId/planning` | 点「生成调整建议（原型模拟）」 | Pass（Mock） | 2034 ms | `17-adjustment-diff.png` |
-| 9 | 同页 → 任务页 → 概览 → 执行记录 → 日历 | 再次原型模拟确认，核对多视图同源 | Pass（Mock） | 5185 ms | `18-after-adjustment-confirm.png`、`19-tasks-after-adjustment.png`、`20-detail-after-adjustment.png`、`21-execution-after-adjustment.png`、`22-calendar-after-adjustment.png`、`22b-calendar-next-month.png` |
-| 10 | `/goals/:goalId/calendar`、`/dashboard` | 打开可选视图 | Pass（Mock 占位） | 1431 ms | `23-calendar.png`、`24-dashboard.png` |
+| 7 | `/goals/:goalId/tasks` → `/execution` → 概览 | 标记一项已完成，写一条执行记录，看进度摘要 | 1 项 Fail（D-01），其余 Pass（Mock） | 5884 ms | `12-task-marked-completed.png`、`13-execution-form.png`、`14-execution-filled.png`、`15-execution-saved.png`、`16-detail-after-log.png` |
+| 8 | `/goals/:goalId/planning` | 点「生成调整建议（原型模拟）」 | Pass（Mock） | 1897 ms | `17-adjustment-diff.png` |
+| 9 | 同页 → 任务页 → 概览 → 执行记录 → 日历 | 再次原型模拟确认，核对多视图同源 | Pass（Mock） | 5302 ms | `18-after-adjustment-confirm.png`、`19-tasks-after-adjustment.png`、`20-detail-after-adjustment.png`、`21-execution-after-adjustment.png`、`22-calendar-after-adjustment.png`、`22b-calendar-next-month.png` |
+| 10 | `/goals/:goalId/calendar`、`/dashboard` | 打开可选视图 | Pass（Mock 占位） | 1382 ms | `23-calendar.png`、`24-dashboard.png` |
 | 11 | — | R11/R12 无页面 | Not Verified | — | — |
 
 关键观察（均来自上述截图与 `walkthrough.json`）：

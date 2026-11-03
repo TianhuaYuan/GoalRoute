@@ -13,7 +13,7 @@
 5. `阻塞` 必须写阻塞 ID（`BLOCK-01`～`BLOCK-04`）或待定决策 ID（`U-xx`）。
 6. 最近更新日期按 Asia/Shanghai 日历日。
 7. 不确定的事实标 `待确认`，不编造 PR、提交或完成状态。
-8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时为 `2c25a40`（PR #23 squash，2026-11-03）。之后以 `git rev-parse HEAD` 与 GitHub `main` 为准。
+8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时为 `f6ca187`（PR #28 squash，2026-11-03）。之后以 `git rev-parse HEAD` 与 GitHub `main` 为准。
 
 ## 2. 任务表
 
@@ -39,7 +39,10 @@
 | **GR-T-024** | 前端 | 日历快捷入口标注「可选桩」（`GoalDetailPage.tsx`，对齐 `docs/design/frontend-ia.md` §3） | 待办 | 无 | ALLOW | 入口文案或 README 明示可选桩；不影响主流程 | 2026-11-03 |
 | **GR-T-025** | 前端 | 对齐三视图文案与「去执行记录记一笔」动作语义（`PlanningPage.tsx`） | 待办 | 无 | ALLOW | 文案改为「三个入口都基于同一份已确认任务」 | 2026-11-03 |
 | **GR-T-026** | 前端 | `ProposalDiffView` 的 columns 后置 `useMemo` | 待办 | 无 | ALLOW | 行为不变；差异表体量增大时再优化 | 2026-11-03 |
-| **GR-T-011** | 前端 / 产品文档 | 2026-11-13 软件原型（八周学习目标主流程页面与交互） | 在办 | Mock 骨架 #11、演示脚本 #18、测试走查 #21、前端打磨 #23 均已合入；待走查证据包 | ALLOW（Mock 允许） | 主流程页面可点击演示；Mock 标注清楚；按脚本走查并留证据包 | 2026-11-03 |
+| **GR-T-027** | 前端 | 走查缺陷 D-01：执行记录列表「记录时间」渲染 ISO 字符串 | 待审（用户） | [#29](https://github.com/TianhuaYuan/GoalRoute/pull/29) | ALLOW（仅显示） | 该列显示 `YYYY-MM-DD HH:mm`；`npm run build` 通过；不改数据与接口 | 2026-11-03 |
+| **GR-T-028** | 前端 | 走查缺陷 D-02：antd 6.6.8 报 `List` 已弃用（建议 `Listy`） | 待办 | 无 | ALLOW（仅视觉组件） | 节点前不迁移；迁移时保持视觉与交互等价，`npm run build` 通过 | 2026-11-03 |
+| **GR-T-029** | 前端 | 走查缺陷 D-03：`/favicon.ico` 404（`index.html` 未声明图标） | 待办 | 无 | ALLOW | 声明图标后页面加载无该 404；不影响主流程 | 2026-11-03 |
+| **GR-T-011** | 前端 / 产品文档 / 测试 | 2026-11-13 软件原型（八周学习目标主流程页面与交互） | 待审（用户） | 证据包 [#30](https://github.com/TianhuaYuan/GoalRoute/pull/30)；Mock 骨架 #11、演示脚本 #18、测试走查 #21、前端打磨 #23 已合入 | ALLOW（Mock 允许） | 主流程页面可点击演示；Mock 标注清楚；按脚本走查并留证据包（2026-11-03 已走查：73 断言 / 72 通过；事务类仍 Pending）；节点最终验收由用户确认 | 2026-11-03 |
 | **GR-T-012** | 程序总负责人 | 可交接的 agent 规范文档体系（本手册、台账、决策、模板、五角色规范） | 已合入 | [#25](https://github.com/TianhuaYuan/GoalRoute/pull/25) | ALLOW | 五份文件齐全；命令可用；无 BLOCK 解除、无业务代码、无 11-13 节点改动 | 2026-11-03 |
 | **GR-T-013** | 产品文档 / 程序总负责人 | Issue #1「企业级流程文档 + 专项文档入库」 | 已合入 | [Issue #1](https://github.com/TianhuaYuan/GoalRoute/issues/1)（已关闭） | ALLOW | 仓内交付物已合入；用户 2026-11-03 关闭，无剩余排期 | 2026-11-03 |
 | **GR-T-014** | 全角色 | 2026-12-18 一期：账号隔离、持久化、建议 → 确认 → 写入闭环 | 阻塞 | 无 | BLOCK（`BLOCK-01`～`BLOCK-03`） | 设计 P1 关闭、用户解除对应 BLOCK 后才可开工 | 2026-11-03 |

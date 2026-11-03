@@ -1,12 +1,12 @@
 {
   "base": "http://127.0.0.1:5175",
-  "generatedAt": "2026-11-03T13:50:58",
+  "generatedAt": "2026-11-03T14:12:16",
   "records": [
     {
       "step": "0",
       "title": "打开演示入口",
       "intent": "进入 /login 并点击进入演示",
-      "at": "2026-11-03T13:50:34",
+      "at": "2026-11-03T14:11:53",
       "open": false,
       "checks": [
         {
@@ -44,14 +44,14 @@
         "00-login.png",
         "01-goals-list.png"
       ],
-      "ms": 1106,
+      "ms": 944,
       "url": "http://127.0.0.1:5175/goals"
     },
     {
       "step": "1",
       "title": "创建目标",
       "intent": "填写六个字段并保存",
-      "at": "2026-11-03T13:50:35",
+      "at": "2026-11-03T14:11:54",
       "open": false,
       "checks": [
         {
@@ -75,14 +75,14 @@
         "03-goal-new-filled.png",
         "04-goals-after-create.png"
       ],
-      "ms": 2456,
+      "ms": 2496,
       "url": "http://127.0.0.1:5175/goals"
     },
     {
       "step": "2",
       "title": "查看新目标空起点",
       "intent": "打开新目标详情并核对字段回看",
-      "at": "2026-11-03T13:50:38",
+      "at": "2026-11-03T14:11:56",
       "open": false,
       "checks": [
         {
@@ -134,14 +134,14 @@
       "shots": [
         "05-goal-detail-empty.png"
       ],
-      "ms": 387,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd"
+      "ms": 395,
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858"
     },
     {
       "step": "3",
       "title": "生成初始计划",
       "intent": "在方案预览点击生成初始计划（原型模拟）",
-      "at": "2026-11-03T13:50:38",
+      "at": "2026-11-03T14:11:57",
       "open": false,
       "checks": [
         {
@@ -185,14 +185,14 @@
         "07-planning-initial-pending.png",
         "08-tasks-still-empty.png"
       ],
-      "ms": 3294,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+      "ms": 3215,
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858/planning"
     },
     {
       "step": "4",
       "title": "查看差异",
       "intent": "逐条核对操作类型、前后值与原因",
-      "at": "2026-11-03T13:50:42",
+      "at": "2026-11-03T14:12:00",
       "open": false,
       "checks": [
         {
@@ -224,14 +224,14 @@
       "shots": [
         "09-diff-table.png"
       ],
-      "ms": 499,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+      "ms": 443,
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858/planning"
     },
     {
       "step": "5",
       "title": "模拟确认（仅交互位置）",
       "intent": "点击确认并应用（原型模拟）",
-      "at": "2026-11-03T13:50:42",
+      "at": "2026-11-03T14:12:01",
       "open": false,
       "checks": [
         {
@@ -273,14 +273,14 @@
       "shots": [
         "10-after-mock-confirm.png"
       ],
-      "ms": 734,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+      "ms": 723,
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858/planning"
     },
     {
       "step": "6",
       "title": "查看任务",
       "intent": "核对只出现已确认任务与阶段层级",
-      "at": "2026-11-03T13:50:43",
+      "at": "2026-11-03T14:12:01",
       "open": false,
       "checks": [
         {
@@ -308,13 +308,13 @@
         "11-tasks-after-confirm.png"
       ],
       "ms": 498,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/tasks"
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858/tasks"
     },
     {
       "step": "7",
       "title": "记录执行",
       "intent": "标记一项已完成并写一条执行记录",
-      "at": "2026-11-03T13:50:43",
+      "at": "2026-11-03T14:12:02",
       "open": false,
       "checks": [
         {
@@ -360,25 +360,25 @@
         "15-execution-saved.png",
         "16-detail-after-log.png"
       ],
-      "ms": 6021,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd"
+      "ms": 5884,
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858"
     },
     {
       "step": "8",
       "title": "提出调整",
       "intent": "生成调整建议并核对已完成任务只 KEEP",
-      "at": "2026-11-03T13:50:49",
+      "at": "2026-11-03T14:12:08",
       "open": false,
       "checks": [
         {
           "label": "已完成任务只出现 KEEP",
           "ok": true,
-          "detail": "已完成任务行=[('保留', '任务', '拆出第一步并对照完成标准\\ntask-85c014f2-2883-462f-b64a-c165c542ef27', '无')]"
+          "detail": "已完成任务行=[('保留', '任务', '拆出第一步并对照完成标准\\ntask-5e485caa-3cf9-4f02-96f6-8dbf03d5f253', '无')]"
         },
         {
           "label": "后续任务出现修改",
           "ok": true,
-          "detail": "表体=[('保留', '阶段', '起步\\nstage-6c91167b-93de-445d-8f46-0dbf7de6e965', '无'), ('保留', '阶段', '收尾\\nstage-d9e409ad-9557-4441-9897-bd344417dba5', '无'), ('保留', '任务', '拆出第一步并对照完成标准\\ntask-85c014f2-2883-462f-b64a-c165c542ef27', '无'), ('修改', '任务', '完成一次练习\\ntask-cb587cf2-a4db-441a-aadd-1e8cd2b9769d', '期限：2026-12-08 → 2026-12-15'), ('保留', '任务', '对照完成标准复盘\\ntask-2f8149fc-a369-4c75-9b41-814332bfe78c', '无'), ('新增', '任务', '复习错题\\nnew-task-review', '无')]"
+          "detail": "表体=[('保留', '阶段', '起步\\nstage-4978469d-7fdb-41a2-bdb7-c15685a76059', '无'), ('保留', '阶段', '收尾\\nstage-bd3c4428-97aa-4505-ba26-b5aa771fb2ca', '无'), ('保留', '任务', '拆出第一步并对照完成标准\\ntask-5e485caa-3cf9-4f02-96f6-8dbf03d5f253', '无'), ('修改', '任务', '完成一次练习\\ntask-9d02314e-258d-4626-bf39-25724308d209', '期限：2026-12-08 → 2026-12-15'), ('保留', '任务', '对照完成标准复盘\\ntask-4a2db191-c6f8-42ef-b92c-cd6b58b6ff9f', '无'), ('新增', '任务', '复习错题\\nnew-task-review', '无')]"
         },
         {
           "label": "出现新增复习任务",
@@ -404,14 +404,14 @@
       "shots": [
         "17-adjustment-diff.png"
       ],
-      "ms": 2034,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+      "ms": 1897,
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858/planning"
     },
     {
       "step": "9",
       "title": "模拟确认调整",
       "intent": "再次原型模拟确认并核对三视图同源",
-      "at": "2026-11-03T13:50:51",
+      "at": "2026-11-03T14:12:10",
       "open": false,
       "checks": [
         {
@@ -488,20 +488,20 @@
         "22-calendar-after-adjustment.png",
         "22b-calendar-next-month.png"
       ],
-      "ms": 5185,
-      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/calendar"
+      "ms": 5302,
+      "url": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858/calendar"
     },
     {
       "step": "10",
       "title": "可选视图",
       "intent": "打开日历与统计页，核对演示占位标注",
-      "at": "2026-11-03T13:50:57",
+      "at": "2026-11-03T14:12:15",
       "open": false,
       "checks": [
         {
           "label": "日历页可达",
           "ok": true,
-          "detail": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/calendar"
+          "detail": "http://127.0.0.1:5175/goals/goal-e11ac78e-ca80-4258-9671-d9c68538c858/calendar"
         },
         {
           "label": "日历事件来自任务期限",
@@ -533,14 +533,14 @@
         "23-calendar.png",
         "24-dashboard.png"
       ],
-      "ms": 1431,
+      "ms": 1382,
       "url": "http://127.0.0.1:5175/dashboard"
     },
     {
       "step": "11",
       "title": "会话历史",
       "intent": "R11/R12 不演示",
-      "at": "2026-11-03T13:50:58",
+      "at": "2026-11-03T14:12:16",
       "open": false,
       "checks": [],
       "shots": [],
@@ -553,12 +553,12 @@
     {
       "type": "error",
       "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-      "at": "2026-11-03T13:50:35"
+      "at": "2026-11-03T14:11:53"
     },
     {
       "type": "error",
       "text": "Warning: [antd: List] The `List` component is deprecated and will be removed in the next major version. If you're using version 6.6.0 or later, please use `Listy` instead.",
-      "at": "2026-11-03T13:50:39"
+      "at": "2026-11-03T14:11:57"
     }
   ],
   "pageErrors": [],
