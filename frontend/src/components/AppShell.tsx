@@ -130,7 +130,7 @@ export function AppShell() {
         placement="left"
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={280}
+        size={280}
         destroyOnHidden
       >
         {menu}

@@ -46,7 +46,7 @@ export function DashboardPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="演示占位，公式未批准。"
+        title="演示占位，公式未批准。"
         description="柱高只是已确认任务按状态的计数，不是完成率、逾期或每周排期。待审建议不计入。"
       />
       <Typography.Paragraph type="secondary">当前演示事实中的已确认任务共 {state.tasks.length} 项。</Typography.Paragraph>

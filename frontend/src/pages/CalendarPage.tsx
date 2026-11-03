@@ -50,7 +50,7 @@ export function CalendarPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="只读薄桩。事件来自本目标已确认任务的期限，没有单独的日历副本。待审方案中的期限不会出现。"
+        title="只读薄桩。事件来自本目标已确认任务的期限，没有单独的日历副本。待审方案中的期限不会出现。"
       />
       {events.length === 0 ? <Typography.Paragraph>还没有带期限的已确认任务。</Typography.Paragraph> : null}
       <FullCalendar

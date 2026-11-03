@@ -11,7 +11,7 @@ export function PendingProposalBanner({ status }: PendingProposalBannerProps) {
       <Alert
         type="warning"
         showIcon
-        message={PENDING_BANNER_TEXT}
+        title={PENDING_BANNER_TEXT}
         description="这些差异还没有进入目标详情、任务列表、进度或日历。"
       />
     );
@@ -20,7 +20,7 @@ export function PendingProposalBanner({ status }: PendingProposalBannerProps) {
     <Alert
       type="info"
       showIcon
-      message={REJECTED_BANNER_TEXT}
+      title={REJECTED_BANNER_TEXT}
       description="演示事实保持确认前的样子。拒绝只改变了这份待审方案的本地状态。"
     />
   );

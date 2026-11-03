@@ -98,7 +98,7 @@ export function PlanningPage() {
 
       {!pending && latest?.status === 'REJECTED' ? <PendingProposalBanner status="REJECTED" /> : null}
       {!pending && latest?.localNotice ? (
-        <Alert style={{ marginTop: 12 }} type={latest.status === 'APPLIED' ? 'success' : 'info'} showIcon message={latest.localNotice} />
+        <Alert style={{ marginTop: 12 }} type={latest.status === 'APPLIED' ? 'success' : 'info'} showIcon title={latest.localNotice} />
       ) : null}
       {!pending && !generating ? (
         <Typography.Paragraph style={{ marginTop: 16 }}>
@@ -130,7 +130,7 @@ export function PlanningPage() {
                 type="error"
                 showIcon
                 style={{ marginBottom: 16 }}
-                message="结构错误"
+                title="结构错误"
                 description={pending.structureError}
               />
             ) : null}
@@ -139,7 +139,7 @@ export function PlanningPage() {
                 type="warning"
                 showIcon
                 style={{ marginBottom: 16 }}
-                message="命令已修改，尚未重算"
+                title="命令已修改，尚未重算"
                 description="差异表仍是上一份已重算的结果。未重算的草稿不会画成前后对比。"
               />
             ) : null}
