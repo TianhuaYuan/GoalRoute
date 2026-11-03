@@ -57,6 +57,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 最小指标端点（进程内计数，仅本地） | 已实现 | `test_observability.py`；`GET /api/v1/diagnostics/metrics`（`D-2026-11-04-15`） |
 | 审计查询 + 账号隔离 | 已实现 | `GET /api/v1/goals/{goalId}/audits`；`test_tasks_execution.py`（`D-2026-11-04-16`） |
 | 迁移可逆 | 已验证 | `docs/testing/migration-reversibility.md` |
+| 备份与恢复演练 | 已验证 | `pg_dump` → scratch 库 `pg_restore` → 11 表行数一致；证据 §9 |
 | 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2177 stmts / 199 miss / 91%） |
 | CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
