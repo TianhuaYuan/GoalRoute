@@ -55,7 +55,7 @@
 
 ## 5. 当前基线里没有、但文档集要求存在的项
 
-截至 `main` `cb049ba`（PR #26 squash；接手时以 `git rev-parse HEAD` 为准）：
+截至 `main` `be51194`（PR #25 squash；接手时以 `git rev-parse HEAD` 为准）：
 
 - `docs/testing/` 已有测试策略、验收清单与用例；未执行项仍标 Pending 或 Not Verified。
 - 已有 ALLOW 范围内的前端 Mock 骨架，以及只做健康检查的 FastAPI 工程壳；没有正式 Alembic 修订，也没有业务 ORM 写入路径。这符合闸门，不是文档遗漏。
