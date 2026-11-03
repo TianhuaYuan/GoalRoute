@@ -5,14 +5,16 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 
 from app.core.config import Settings
 from app.core.db import session_scope
 from app.main import create_app
+from app.models.entities import Goal, PlanningAttempt
 
 CSRF_COOKIE = "XSRF-TOKEN"
 CSRF_HEADER = "X-XSRF-TOKEN"
@@ -188,6 +190,7 @@ def test_attempt_creates_a_persisted_proposal(
 
     proposal = _proposal(client, attempt)
     assert proposal["status"] == "PENDING_REVIEW"
+    assert proposal["summary"] == "Planner output via provider=mock."
     assert proposal["proposalRevision"] == 1
     assert proposal["sourceVersion"] == goal["sourceVersion"]
     assert proposal["isStale"] is False
@@ -469,3 +472,99 @@ def test_reject_is_terminal(
     )
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "PROPOSAL_NOT_PENDING"
+
+
+def _seed_running_attempt(
+    client: TestClient,
+    goal_id: str,
+    *,
+    lease_seconds: int = 30,
+    deadline_seconds: int = 120,
+    cancel_requested: bool = False,
+) -> str:
+    """Insert a RUNNING attempt as a crashed generator would leave it behind."""
+
+    factory = client.app.state.session_factory
+    request_id = str(uuid.uuid4())
+    with session_scope(factory) as session:
+        goal = session.execute(
+            select(Goal).where(Goal.public_id == goal_id)
+        ).scalar_one()
+        now = datetime.now(UTC)
+        session.add(
+            PlanningAttempt(
+                user_id=goal.user_id,
+                goal_id=goal.id,
+                client_request_id=request_id,
+                request_fingerprint="seeded",
+                mode="INITIAL",
+                status="RUNNING",
+                source_version=goal.revision,
+                started_at=now - timedelta(seconds=60),
+                deadline_at=now + timedelta(seconds=deadline_seconds),
+                executor_owner=str(uuid.uuid4()),
+                executor_epoch=1,
+                lease_expires_at=now + timedelta(seconds=lease_seconds),
+                cancel_requested_at=now if cancel_requested else None,
+            )
+        )
+        session.commit()
+    return request_id
+
+
+def _find_attempt(client: TestClient, goal_id: str, request_id: str) -> dict:
+    response = client.get(
+        f"/api/v1/goals/{goal_id}/planning-attempts",
+        params={"clientRequestId": request_id},
+        headers=_headers(client),
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_cancel_converges_running_attempt_to_cancelled(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    request_id = _seed_running_attempt(client, goal["goalId"])
+
+    attempt = _find_attempt(client, goal["goalId"], request_id)
+    cancelled = client.post(
+        f"/api/v1/goals/{goal['goalId']}/planning-attempts/{attempt['attemptId']}/cancel",
+        headers=_headers(client),
+    )
+    assert cancelled.status_code == 202, cancelled.text
+    body = cancelled.json()
+    assert body["status"] == "CANCELLED"
+    assert body["proposalId"] is None
+    assert body["finishedAt"] is not None
+
+
+def test_expired_lease_is_taken_over_as_interrupted(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    request_id = _seed_running_attempt(client, goal["goalId"], lease_seconds=-5)
+
+    body = _find_attempt(client, goal["goalId"], request_id)
+    assert body["status"] == "FAILED"
+    assert body["failure"]["code"] == "INTERRUPTED"
+    assert body["proposalId"] is None
+
+
+def test_past_deadline_converges_to_timed_out(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    request_id = _seed_running_attempt(client, goal["goalId"], deadline_seconds=-5)
+
+    body = _find_attempt(client, goal["goalId"], request_id)
+    assert body["status"] == "TIMED_OUT"
+    assert body["failure"] is None
+    assert body["proposalId"] is None
