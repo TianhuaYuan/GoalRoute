@@ -1,0 +1,170 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  HttpError,
+  confirmProposal,
+  getGoalCalendar,
+  getGoalStats,
+  isAuthError,
+  login,
+  messageOf,
+  me,
+  newIdempotencyKey,
+  updateTaskStatus,
+} from './client';
+
+interface RecordedCall {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body: string | null;
+}
+
+function installFetch(
+  handler: (call: RecordedCall) => Response | Promise<Response>,
+): RecordedCall[] {
+  const calls: RecordedCall[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const call: RecordedCall = {
+        url: String(input),
+        method: init?.method ?? 'GET',
+        headers: (init?.headers as Record<string, string>) ?? {},
+        body: typeof init?.body === 'string' ? init.body : null,
+      };
+      calls.push(call);
+      return handler(call);
+    }),
+  );
+  return calls;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+beforeEach(() => {
+  document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/';
+  document.cookie = 'XSRF-TOKEN=csrf-token; path=/';
+});
+
+describe('请求与错误信封', () => {
+  it('GET 不带 CSRF，凭据随请求', async () => {
+    const calls = installFetch(() => json({ userId: 'u1', email: 'a@b.c', displayName: 'A', timezone: 'Asia/Shanghai' }));
+    const user = await me();
+    expect(user.userId).toBe('u1');
+    expect(calls[0].method).toBe('GET');
+    expect(calls[0].url).toBe('/api/v1/auth/me');
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBeUndefined();
+  });
+
+  it('写请求带 CSRF 头与 JSON Content-Type', async () => {
+    const calls = installFetch(() => json({ userId: 'u1', email: 'a@b.c', displayName: 'A', timezone: 'UTC' }));
+    await login('a@b.c', 'secret');
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(calls[0].headers['Content-Type']).toBe('application/json');
+    expect(calls[0].body).toBe(JSON.stringify({ email: 'a@b.c', password: 'secret' }));
+  });
+
+  it('无 CSRF Cookie 时写请求先取一次 /auth/csrf', async () => {
+    document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/';
+    const calls = installFetch((call) => {
+      if (call.url.endsWith('/auth/csrf')) {
+        document.cookie = 'XSRF-TOKEN=fresh; path=/';
+        return json({});
+      }
+      return json({ task: { taskId: 't1' }, sourceVersion: 'sv-2' });
+    });
+    await updateTaskStatus('t1', { status: 'IN_PROGRESS', sourceVersion: 'sv-1' });
+    expect(calls.map((call) => call.url)).toEqual(['/api/v1/auth/csrf', '/api/v1/tasks/t1']);
+    expect(calls[1].headers['X-XSRF-TOKEN']).toBe('fresh');
+  });
+
+  it('409 错误信封映射为 HttpError，保留 code/details/requestId', async () => {
+    installFetch(() =>
+      json(
+        {
+          error: {
+            code: 'PROPOSAL_ALREADY_APPLIED',
+            message: '方案已应用',
+            details: { proposalId: 'p1' },
+            requestId: 'r1',
+          },
+        },
+        409,
+      ),
+    );
+    await expect(confirmProposal('p1', { proposalRevision: 1, sourceVersion: 'sv-1', summary: null, commands: [] }, 'key-1')).rejects.toMatchObject({
+      name: 'HttpError',
+      status: 409,
+      code: 'PROPOSAL_ALREADY_APPLIED',
+      requestId: 'r1',
+      details: { proposalId: 'p1' },
+    });
+  });
+
+  it('非 JSON 错误体回退到状态码与原文', async () => {
+    installFetch(() => new Response('<html>bad gateway</html>', { status: 502, statusText: 'Bad Gateway' }));
+    const caught = await getGoalCalendar('g1').catch((error: unknown) => error);
+    expect(caught).toBeInstanceOf(HttpError);
+    expect((caught as HttpError).code).toBe('HTTP_502');
+    expect((caught as HttpError).message).toBe('<html>bad gateway</html>');
+  });
+
+  it('204 返回 undefined', async () => {
+    installFetch(() => new Response(null, { status: 204 }));
+    await expect(me()).resolves.toBeUndefined();
+  });
+
+  it('任务写入带来源版本', async () => {
+    const calls = installFetch(() =>
+      json({
+        task: { taskId: 't1' },
+        sourceVersion: 'sv-2',
+      }),
+    );
+    await updateTaskStatus('t1', { status: 'IN_PROGRESS', sourceVersion: 'sv-1' });
+    expect(calls[0].url).toBe('/api/v1/tasks/t1');
+    expect(calls[0].body).toBe(JSON.stringify({ status: 'IN_PROGRESS', sourceVersion: 'sv-1' }));
+  });
+
+  it('日历时区按查询参数编码', async () => {
+    const calls = installFetch(() =>
+      json({
+        goalId: 'g1',
+        sourceVersion: 'sv-1',
+        timezone: 'Asia/Shanghai',
+        timezoneSource: 'query',
+        today: '2026-11-04',
+        dueSoonDays: 3,
+        events: [],
+        weeks: [],
+        unscheduledTaskCount: 0,
+      }),
+    );
+    await getGoalCalendar('g1', 'Asia/Shanghai');
+    expect(calls[0].url).toBe('/api/v1/goals/g1/calendar?timezone=Asia%2FShanghai');
+  });
+});
+
+describe('错误文案与幂等键', () => {
+  it('messageOf 拼接 code 与消息，非 HttpError 走 Error/字符串', () => {
+    expect(messageOf(new HttpError(409, 'SOURCE_VERSION_CONFLICT', '版本过期'))).toBe('SOURCE_VERSION_CONFLICT：版本过期');
+    expect(messageOf(new Error('网络失败'))).toBe('网络失败');
+    expect(messageOf('纯文本')).toBe('纯文本');
+  });
+
+  it('isAuthError 只认 401', () => {
+    expect(isAuthError(new HttpError(401, 'UNAUTHENTICATED', '未登录'))).toBe(true);
+    expect(isAuthError(new HttpError(403, 'FORBIDDEN', '无权'))).toBe(false);
+    expect(isAuthError(new Error('401'))).toBe(false);
+  });
+
+  it('newIdempotencyKey 返回 UUID', () => {
+    expect(newIdempotencyKey()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(newIdempotencyKey()).not.toBe(newIdempotencyKey());
+  });
+});
