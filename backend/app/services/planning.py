@@ -297,6 +297,7 @@ def evaluate_commands(
         after, failed = _parse_after(command, index, violations)
         if failed:
             continue
+        assert after is not None  # failed=True 时已 continue；这里只为类型收窄。
         fields = STAGE_FIELDS if entity_type == "STAGE" else TASK_FIELDS
         field_changes = [
             {"path": key, "before": before[key], "after": after[key]}

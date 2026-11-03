@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from typing import cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -300,7 +301,7 @@ def create_execution_log(
         if existing is not None:
             if existing.request_fingerprint != fingerprint:
                 raise ApiError(409, "IDEMPOTENCY_KEY_REUSED", IDEMPOTENCY_KEY_REUSED)
-            return _replay(existing, task, session.get(Goal, task.goal_id))
+            return _replay(existing, task, cast(Goal, session.get(Goal, task.goal_id)))
 
         goal = _lock_goal(session, task.goal_id, user.id)
         now = datetime.now(UTC)
@@ -334,7 +335,7 @@ def create_execution_log(
                 raise
             if existing.request_fingerprint != fingerprint:
                 raise ApiError(409, "IDEMPOTENCY_KEY_REUSED", IDEMPOTENCY_KEY_REUSED) from None
-            goal = session.get(Goal, task.goal_id)
+            goal = cast(Goal, session.get(Goal, task.goal_id))
             return _replay(existing, task, goal)
 
         goal.revision = revision_before + 1
