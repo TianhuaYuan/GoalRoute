@@ -1,0 +1,188 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App as AntApp } from 'antd';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { StoreContext, type OperationResult, type StoreApi } from '../store';
+import type { DemoState, Goal, GoalStats } from '../types';
+import { DashboardPage } from './DashboardPage';
+
+vi.mock('echarts', () => ({
+  init: () => ({
+    setOption: () => {},
+    resize: () => {},
+    dispose: () => {},
+  }),
+}));
+
+beforeAll(() => {
+  if (!window.matchMedia) {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  }
+  if (!window.ResizeObserver) {
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const goalA: Goal = {
+  goalId: 'g1',
+  ownerLabel: '演示用户',
+  title: '八周 Python 基础',
+  category: '学习',
+  priority: '中',
+  dueDate: '2026-12-31',
+  weeklyAvailableMinutes: 240,
+  completionCriteria: '能独立写脚本',
+  sourceVersion: 'sv-2',
+  createdAt: '2026-11-01T00:00:00Z',
+};
+
+const goalB: Goal = {
+  ...goalA,
+  goalId: 'g2',
+  title: '算法复习',
+};
+
+const statsA: GoalStats = {
+  goalId: 'g1',
+  sourceVersion: 'sv-2',
+  totalTasks: 4,
+  completedTasks: 1,
+  completionRate: 0.25,
+  statusCounts: { TODO: 2, IN_PROGRESS: 1, BLOCKED: 0, COMPLETED: 1 },
+  overdueTasks: 1,
+  plannedMinutes: 240,
+  actualMinutes: 60,
+  plannedActualDifference: -180,
+};
+
+const statsB: GoalStats = {
+  goalId: 'g2',
+  sourceVersion: 'sv-3',
+  totalTasks: 2,
+  completedTasks: 2,
+  completionRate: 1,
+  statusCounts: { TODO: 0, IN_PROGRESS: 0, BLOCKED: 0, COMPLETED: 2 },
+  overdueTasks: 0,
+  plannedMinutes: 120,
+  actualMinutes: 150,
+  plannedActualDifference: 30,
+};
+
+const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
+
+const state: DemoState = { goals: [goalA, goalB], stages: [], tasks: [], logs: [], proposals: [] };
+
+function makeStore(getStats: StoreApi['getStats']): StoreApi {
+  return {
+    mode: 'mock',
+    loading: false,
+    error: null,
+    state,
+    refresh: async () => {},
+    createGoal: () => ok(),
+    updateGoal: () => ok(),
+    setTaskStatus: () => ok(),
+    updateTask: () => ok(),
+    addLog: () => ok(),
+    correctLog: () => ok(),
+    getStats,
+    getCalendar: async () => ({
+      goalId: 'g1',
+      sourceVersion: 'sv-2',
+      timezone: 'Asia/Shanghai',
+      timezoneSource: 'default',
+      today: '2026-11-04',
+      dueSoonDays: 3,
+      events: [],
+      weeks: [],
+      unscheduledTaskCount: 0,
+    }),
+    getAudits: async () => ({ goalId: 'g1', sourceVersion: 'sv-2', items: [] }),
+    reset: async () => {},
+    updateDraft: () => {},
+    abandonDraft: () => {},
+    omitOneExistingTask: async () => '',
+    removeCreateCommand: () => {},
+    recalculate: () => ok(),
+    confirmShownDiffs: () => ok(),
+    rejectPending: () => ok(),
+    generateInitial: () => ok(),
+    generateAdjustment: () => ok(),
+  };
+}
+
+function renderPage(store: StoreApi) {
+  return render(
+    <AntApp>
+      <StoreContext.Provider value={store}>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <DashboardPage />
+        </MemoryRouter>
+      </StoreContext.Provider>
+    </AntApp>,
+  );
+}
+
+describe('DashboardPage 真实统计', () => {
+  it('把 stats 聚合成总量、每目标完成率与计划/实际差', async () => {
+    renderPage(
+      makeStore(async (goalId) => (goalId === 'g1' ? statsA : statsB)),
+    );
+
+    await screen.findByText('各目标完成率');
+    expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('25%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
+    expect(screen.getByText('1 / 4')).toBeTruthy();
+    expect(screen.getByText('2 / 2')).toBeTruthy();
+    expect(screen.getByText('-150')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /各目标完成率：八周 Python 基础 25%，算法复习 100%/ })).toBeTruthy();
+  });
+
+  it('统计失败时显示错误并给出重试，不用本地数字替代', async () => {
+    let attempt = 0;
+    const getStats = vi.fn(async (goalId: string) => {
+      attempt += 1;
+      if (attempt === 1) throw new Error('stats unavailable');
+      return goalId === 'g1' ? statsA : statsB;
+    });
+    renderPage(makeStore(getStats));
+
+    expect((await screen.findAllByText(/统计读取失败/)).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/stats unavailable/)).toBeTruthy();
+    expect(screen.queryByText('各目标完成率')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
+
+    await waitFor(() => expect(screen.getByText('各目标完成率')).toBeTruthy());
+    expect(getStats).toHaveBeenCalledTimes(4);
+  });
+
+  it('没有目标时显示空态，不请求统计', async () => {
+    const getStats = vi.fn(async () => statsA);
+    renderPage(
+      { ...makeStore(getStats), state: { goals: [], stages: [], tasks: [], logs: [], proposals: [] } },
+    );
+
+    expect(await screen.findByText(/还没有目标/)).toBeTruthy();
+    expect(getStats).not.toHaveBeenCalled();
+  });
+});
