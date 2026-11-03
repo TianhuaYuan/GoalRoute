@@ -11,7 +11,7 @@ from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
+from sqlalchemy import exists, func, select
 
 from app.api.deps import require_user_with_csrf
 from app.core.db import session_scope
@@ -303,34 +303,55 @@ def get_goal_stats(
         ).scalar_one_or_none()
         if goal is None:
             raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
-        tasks = session.execute(
-            select(Task).where(Task.goal_id == goal.id).order_by(Task.id)
-        ).scalars().all()
-        logs = session.execute(
-            select(ExecutionLog).where(ExecutionLog.goal_id == goal.id)
-        ).scalars().all()
+        today = datetime.now(USER_TIMEZONE).date()
+        has_log = exists(
+            select(1)
+            .select_from(ExecutionLog)
+            .where(
+                ExecutionLog.goal_id == goal.id,
+                ExecutionLog.task_id == Task.id,
+            )
+        )
+        task_rows = session.execute(
+            select(
+                Task.status,
+                func.count(),
+                func.coalesce(func.sum(Task.planned_minutes), 0),
+                func.count().filter(
+                    Task.due_date.is_not(None),
+                    Task.due_date < today,
+                    Task.status != "COMPLETED",
+                ),
+                func.count().filter(has_log),
+                func.coalesce(func.sum(Task.planned_minutes).filter(has_log), 0),
+            )
+            .where(Task.goal_id == goal.id)
+            .group_by(Task.status)
+        ).all()
+        log_row = session.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(ExecutionLog.actual_minutes), 0),
+            ).where(ExecutionLog.goal_id == goal.id)
+        ).one()
 
-    total_tasks = len(tasks)
-    completed_tasks = sum(1 for task in tasks if task.status == "COMPLETED")
-    completion_rate = completed_tasks / total_tasks if total_tasks else None
-    planned_minutes = sum(task.planned_minutes for task in tasks)
-    actual_minutes = sum(log.actual_minutes for log in logs)
-    logged_task_ids = {log.task_id for log in logs}
-    planned_logged = sum(
-        task.planned_minutes for task in tasks if task.id in logged_task_ids
-    )
-    difference = actual_minutes - planned_logged if logged_task_ids else None
-    today = datetime.now(USER_TIMEZONE).date()
-    overdue_tasks = sum(
-        1
-        for task in tasks
-        if task.due_date is not None
-        and task.due_date < today
-        and task.status != "COMPLETED"
-    )
     counts = {status: 0 for status in TASK_STATUSES}
-    for task in tasks:
-        counts[task.status] += 1
+    total_tasks = 0
+    planned_minutes = 0
+    overdue_tasks = 0
+    logged_tasks = 0
+    planned_logged = 0
+    for status, count, planned, overdue, logged, planned_in_logged in task_rows:
+        counts[status] += count
+        total_tasks += count
+        planned_minutes += planned
+        overdue_tasks += overdue
+        logged_tasks += logged
+        planned_logged += planned_in_logged
+    completed_tasks = counts["COMPLETED"]
+    completion_rate = completed_tasks / total_tasks if total_tasks else None
+    actual_minutes = log_row[1]
+    difference = actual_minutes - planned_logged if logged_tasks else None
 
     return GoalStats(
         goalId=goal.public_id,
