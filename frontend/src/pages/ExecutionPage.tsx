@@ -38,7 +38,12 @@ export function ExecutionPage() {
     { title: '记下的是', dataIndex: 'outcome', width: 120 },
     { title: '内容', dataIndex: 'note' },
     { title: '实际分钟', dataIndex: 'actualMinutes', width: 110 },
-    { title: '记录时间', dataIndex: 'recordedAt', width: 180 },
+    {
+      title: '记录时间',
+      dataIndex: 'recordedAt',
+      width: 180,
+      render: (value: string) => (value ? value.replace('T', ' ').slice(0, 16) : '—'),
+    },
   ];
 
   return (
