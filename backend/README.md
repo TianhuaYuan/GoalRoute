@@ -20,7 +20,7 @@ FastAPI + Pydantic v2 + SQLAlchemy 2 + Alembic，运行在 Python 3.12 容器内
 ```powershell
 docker compose up -d db backend
 docker compose exec -T backend alembic upgrade head
-docker compose exec -T backend python -m pytest -q                 # 82 passed
+docker compose exec -T backend python -m pytest -q                 # 92 passed
 docker compose exec -T backend python -m pytest -q --cov=app        # 基线见 docs/testing/coverage-baseline.md
 ```
 

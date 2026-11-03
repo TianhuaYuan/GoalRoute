@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-24 边界用例：只测既有行为，不造新能力
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「边界用例：跨周排期、超长目标周期、跨时区日历、空目标、极多任务下的统计与日历降级行为；只用真实接口」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增 `backend/tests/api/test_boundary_cases.py` 5 条，全部经 FastAPI 真实路由 + 真实 PostgreSQL，夹具按序自清理。覆盖：① 跨周排期（`dueDate=今天+28`、300 分钟/周，3 任务跨周，周一/周日边界、周容量、负载率、合计守恒）；② 超长周期（`+3650` 天，任务日期升序且不越过截止）；③ 跨时区日历（`Pacific/Kiritimati`、`Pacific/Pago_Pago` 的 `today` 对齐 `ZoneInfo`，事件一致，非法时区 422 `INVALID_TIMEZONE`）；④ 空目标（统计全 0、`completionRate`/`plannedActualDifference` 为 `null`、日历与详情为空）；⑤ 63 任务（21 次确认，统计/日历完整一致，耗时护栏 < 1s）。同步 README/交付清单/`release-and-rollback.md` 的测试期望为 `92 passed`。 |
+| 依据 | 容器内实测：`test_boundary_cases.py` → `5 passed`；全量 → `92 passed, 1 warning in 16.62s`；63 任务时 `stats 11.57ms`、`calendar 16.91ms`（3 任务 p95 基线 `10.94`/`8.50ms`）；非法时区返回 `error.code=INVALID_REQUEST` / `violations[0].code=INVALID_TIMEZONE` |
+| 明确不做 | 不改应用代码/索引/依赖；不造“跨年闰年”或 DST 翻转日专项用例（仅记录未验证）；不把 63 任务护栏当生产 SLO；不扩大 OpenAPI 路径面 |
+| 证据 | 证据包 §18 用例表与真实结果；`backend/tests/api/test_boundary_cases.py` 可复跑 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 日历/统计语义变更或新增时间维度参数时，重写对应用例并另立记录 |
+
 ### D-2026-11-04-23 性能基线：先测量、不凭感觉优化
 
 | 字段 | 内容 |
