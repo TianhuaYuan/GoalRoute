@@ -95,7 +95,7 @@ export function TasksPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="看板在 11-13 之后，与列表共用同一份任务。"
+        title="看板在 11-13 之后，与列表共用同一份任务。"
         description="本页只显示已确认的阶段和任务。待审方案里的新增或修改不会出现在表中。"
       />
       {tasks.length === 0 ? (

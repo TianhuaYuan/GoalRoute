@@ -77,7 +77,7 @@ export function GoalsPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="八周学习目标走查"
+        title="八周学习目标走查"
         description="种子目标「八周 Python 基础」一开始没有已确认任务，方案预览里有一份待审初始计划。建议顺序：详情看进度摘要，方案预览里模拟确认，再到阶段任务和执行记录，然后生成调整建议并再次模拟确认。刷新页面会回到这份种子。任务状态示例：待办、进行中、受阻、已完成。"
       />
       <Flex gap={12} wrap style={{ marginBottom: 16 }}>

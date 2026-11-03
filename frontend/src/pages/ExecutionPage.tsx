@@ -53,10 +53,10 @@ export function ExecutionPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="记录时间以你填写的为准。系统不验证现实中的学习成果。"
+        title="记录时间以你填写的为准。系统不验证现实中的学习成果。"
       />
       {!knownTask ? (
-        <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="地址里的 taskId 不是本目标的已确认任务。" />
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="地址里的 taskId 不是本目标的已确认任务。" />
       ) : null}
       {tasks.length === 0 ? (
         <Typography.Paragraph>还没有已确认的任务，暂时不能追加执行记录。</Typography.Paragraph>
