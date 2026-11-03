@@ -36,15 +36,19 @@ function Probe() {
 }
 
 describe('theme tokens', () => {
-  it('浅色与深色使用同一主色语义，并切换 antd 算法', () => {
+  it('浅色与深色按设计 token T01/T13/T55/T65 映射并切换 antd 算法', () => {
     const light = buildTheme(false);
     const dark = buildTheme(true);
     expect(light.algorithm).toBe(antdTheme.defaultAlgorithm);
     expect(dark.algorithm).toBe(antdTheme.darkAlgorithm);
     expect(light.token?.colorPrimary).toBe(BRAND.accent);
     expect(dark.token?.colorPrimary).toBe(BRAND.accentDark);
-    expect(light.token?.colorBgLayout).toBe(BRAND.warmCanvas);
-    expect(dark.token?.colorBgLayout).toBe(BRAND.darkCanvas);
+    expect(light.token?.colorBgLayout).toBe('#F5F2EC');
+    expect(dark.token?.colorBgLayout).toBe('#121417');
+    expect(light.token?.borderRadius).toBe(6);
+    expect(light.token?.borderRadiusLG).toBe(10);
+    expect(light.token?.controlHeight).toBe(32);
+    expect(light.token?.motionDurationMid).toBe('180ms');
   });
 });
 

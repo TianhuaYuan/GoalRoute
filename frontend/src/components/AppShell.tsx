@@ -71,6 +71,7 @@ export function AppShell() {
 
   const menu = (
     <Menu
+      className="app-menu"
       mode="inline"
       selectedKeys={[selectedKey]}
       items={items}
@@ -80,7 +81,7 @@ export function AppShell() {
           setDrawerOpen(false);
         }
       }}
-      style={{ borderInlineEnd: 0 }}
+      style={{ borderInlineEnd: 0, background: 'transparent' }}
     />
   );
 
@@ -90,14 +91,14 @@ export function AppShell() {
         跳到主要内容
       </a>
       {narrow ? null : (
-        <Sider width={232} theme="light" style={{ borderInlineEnd: `1px solid ${token.colorBorderSecondary}` }}>
-          <Flex align="center" gap={10} style={{ height: 64, paddingInline: 18 }}>
+        <Sider width={232} theme="light" className="app-sider" style={{ borderInlineEnd: `1px solid ${token.colorBorderSecondary}` }}>
+          <Flex align="center" gap={8} style={{ height: 64, paddingInline: 16 }}>
             <span
               aria-hidden
               style={{
                 width: 10,
                 height: 10,
-                borderRadius: 3,
+                borderRadius: 4,
                 background: token.colorPrimary,
                 transform: 'rotate(45deg)',
                 flex: '0 0 auto',
@@ -133,7 +134,7 @@ export function AppShell() {
                 style={{
                   width: 9,
                   height: 9,
-                  borderRadius: 3,
+                  borderRadius: 4,
                   background: token.colorPrimary,
                   transform: 'rotate(45deg)',
                 }}
@@ -169,7 +170,7 @@ export function AppShell() {
           role="main"
           aria-busy={loading}
           tabIndex={-1}
-          style={{ padding: 'clamp(16px, 2.2vw, 28px)', background: token.colorBgLayout }}
+          style={{ background: token.colorBgLayout }}
         >
           {error ? (
             <Alert
