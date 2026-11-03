@@ -1,0 +1,418 @@
+"""Persistence model for docs/design/02-data-model.md (revision 0002).
+
+Only enums frozen by Contract v0.1 and the approved U-items are constrained
+with CHECK clauses. Values that are still pending (priority, goal status,
+full task transition matrix) deliberately have no enum CHECK.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Identity,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import Base, new_public_id
+
+TASK_STATUSES = ("TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED")
+ATTEMPT_STATUSES = ("RUNNING", "PENDING_REVIEW", "FAILED", "TIMED_OUT", "CANCELLED")
+PROPOSAL_STATUSES = ("PENDING_REVIEW", "APPLIED", "REJECTED")
+CONFIRMATION_STATUSES = (
+    "PROCESSING",
+    "SUCCEEDED",
+    "BUSINESS_FAILED",
+    "FAILED_ROLLED_BACK",
+    "INTERRUPTED_UNCERTAIN",
+)
+
+
+def _in_list(column: str, values: tuple[str, ...]) -> str:
+    joined = ", ".join(f"'{value}'" for value in values)
+    return f"{column} IN ({joined})"
+
+
+class IdMixin:
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    public_id: Mapped[str] = mapped_column(
+        String(32), nullable=False, unique=True, default=new_public_id
+    )
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
+        onupdate=text("now()"),
+    )
+
+
+class User(IdMixin, TimestampMixin, Base):
+    __tablename__ = "users"
+
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    display_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    timezone: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'Asia/Shanghai'")
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "display_name IS NULL OR char_length(display_name) <= 100",
+            name="display_name_length",
+        ),
+        Index("ix_users_email_lower", text("lower(email)"), unique=True),
+    )
+
+
+class AuthSession(IdMixin, Base):
+    __tablename__ = "auth_sessions"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    csrf_token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rotated_from_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("auth_sessions.id"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        Index("ix_auth_sessions_user_id", "user_id"),
+        Index("ix_auth_sessions_expires_at", "expires_at"),
+    )
+
+
+class Goal(IdMixin, TimestampMixin, Base):
+    __tablename__ = "goals"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str | None] = mapped_column(Text, nullable=True)
+    priority: Mapped[str] = mapped_column(Text, nullable=False)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    weekly_available_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    revision: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, server_default=text("1")
+    )
+
+    __table_args__ = (
+        CheckConstraint("char_length(title) <= 200", name="title_length"),
+        CheckConstraint(
+            "description IS NULL OR char_length(description) <= 2000",
+            name="description_length",
+        ),
+        CheckConstraint("char_length(priority) <= 32", name="priority_length"),
+        CheckConstraint(
+            "weekly_available_minutes IS NULL OR weekly_available_minutes >= 0",
+            name="weekly_available_minutes_non_negative",
+        ),
+        CheckConstraint("revision >= 1", name="revision_positive"),
+        Index("ix_goals_user_id", "user_id"),
+    )
+
+
+class Stage(IdMixin, TimestampMixin, Base):
+    __tablename__ = "stages"
+
+    goal_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("goals.id"), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("goal_id", "id", name="uq_stages_goal_id_id"),
+        CheckConstraint("char_length(title) <= 200", name="title_length"),
+        CheckConstraint("order_index >= 1", name="order_index_positive"),
+        Index("ix_stages_goal_id_order_index", "goal_id", "order_index"),
+    )
+
+
+class Task(IdMixin, TimestampMixin, Base):
+    __tablename__ = "tasks"
+
+    goal_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    stage_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    parent_task_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'TODO'"))
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    priority: Mapped[str] = mapped_column(Text, nullable=False)
+    planned_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    completion_criteria: Mapped[str] = mapped_column(Text, nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        ForeignKeyConstraint(["goal_id"], ["goals.id"], name="fk_tasks_goal_id_goals"),
+        ForeignKeyConstraint(
+            ["goal_id", "stage_id"], ["stages.goal_id", "stages.id"],
+            name="fk_tasks_goal_id_stage_id_stages",
+        ),
+        ForeignKeyConstraint(
+            ["goal_id", "stage_id", "parent_task_id"],
+            ["tasks.goal_id", "tasks.stage_id", "tasks.id"],
+            name="fk_tasks_goal_id_stage_id_parent_task_id_tasks",
+        ),
+        UniqueConstraint("goal_id", "id", name="uq_tasks_goal_id_id"),
+        UniqueConstraint("goal_id", "stage_id", "id", name="uq_tasks_goal_id_stage_id_id"),
+        CheckConstraint("char_length(title) <= 200", name="title_length"),
+        CheckConstraint(_in_list("status", TASK_STATUSES), name="status_allowed"),
+        CheckConstraint("char_length(priority) <= 32", name="priority_length"),
+        CheckConstraint("planned_minutes >= 0", name="planned_minutes_non_negative"),
+        CheckConstraint("char_length(completion_criteria) <= 2000", name="criteria_length"),
+        CheckConstraint(
+            "parent_task_id IS NULL OR parent_task_id <> id", name="parent_not_self"
+        ),
+        CheckConstraint(
+            "completed_at IS NULL OR status = 'COMPLETED'", name="completed_at_requires_completed"
+        ),
+        Index("ix_tasks_goal_id_status_due_date", "goal_id", "status", "due_date"),
+    )
+
+
+class ExecutionLog(IdMixin, Base):
+    __tablename__ = "execution_logs"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    task_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    actual_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["goal_id", "task_id"], ["tasks.goal_id", "tasks.id"],
+            name="fk_execution_logs_goal_id_task_id_tasks",
+        ),
+        CheckConstraint("actual_minutes >= 0", name="actual_minutes_non_negative"),
+        CheckConstraint("char_length(content) <= 2000", name="content_length"),
+        CheckConstraint(
+            "blocked_reason IS NULL OR char_length(blocked_reason) <= 1000",
+            name="blocked_reason_length",
+        ),
+        Index("ix_execution_logs_task_id_recorded_at", "task_id", "recorded_at"),
+        Index("ix_execution_logs_goal_id_recorded_at", "goal_id", "recorded_at"),
+    )
+
+
+class PlanningAttempt(IdMixin, Base):
+    __tablename__ = "planning_attempts"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("goals.id"), nullable=False)
+    client_request_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
+    request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    mode: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'RUNNING'"))
+    source_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    failure_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    failure_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    executor_owner: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
+    executor_epoch: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, server_default=text("1")
+    )
+    lease_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("goal_id", "client_request_id", name="uq_planning_attempts_request"),
+        CheckConstraint("mode IN ('INITIAL', 'ADJUSTMENT')", name="mode_allowed"),
+        CheckConstraint(_in_list("status", ATTEMPT_STATUSES), name="status_allowed"),
+        CheckConstraint(
+            "failure_message IS NULL OR char_length(failure_message) <= 500",
+            name="failure_message_length",
+        ),
+        CheckConstraint("executor_epoch >= 1", name="executor_epoch_positive"),
+        Index("ix_planning_attempts_status_lease_expires_at", "status", "lease_expires_at"),
+        Index("ix_planning_attempts_goal_id_status", "goal_id", "status"),
+    )
+
+
+class Proposal(IdMixin, TimestampMixin, Base):
+    __tablename__ = "proposals"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("goals.id"), nullable=False)
+    attempt_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("planning_attempts.id"), nullable=False, unique=True
+    )
+    mode: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'PENDING_REVIEW'")
+    )
+    proposal_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("1")
+    )
+    source_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    source_captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    source_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    commands: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    diffs: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("mode IN ('INITIAL', 'ADJUSTMENT')", name="mode_allowed"),
+        CheckConstraint(_in_list("status", PROPOSAL_STATUSES), name="status_allowed"),
+        CheckConstraint("proposal_revision >= 1", name="proposal_revision_positive"),
+        CheckConstraint(
+            "status <> 'APPLIED' OR decided_at IS NOT NULL", name="applied_requires_decided_at"
+        ),
+        CheckConstraint(
+            "status <> 'REJECTED' OR decided_at IS NOT NULL", name="rejected_requires_decided_at"
+        ),
+        CheckConstraint(
+            "summary IS NULL OR char_length(summary) <= 2000", name="summary_length"
+        ),
+        CheckConstraint(
+            "rejection_reason IS NULL OR char_length(rejection_reason) <= 500",
+            name="rejection_reason_length",
+        ),
+        Index("ix_proposals_user_id_goal_id_status", "user_id", "goal_id", "status"),
+        Index("ix_proposals_goal_id_created_at", "goal_id", "created_at"),
+    )
+
+
+class ConfirmationExecution(IdMixin, TimestampMixin, Base):
+    __tablename__ = "confirmation_executions"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    proposal_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("proposals.id"), nullable=False
+    )
+    operation: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'CONFIRM'")
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    request_body: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'PROCESSING'")
+    )
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    saved_error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    saved_error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    saved_error_details: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_version: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    current_version: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    applied_entities: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
+    readback: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    lease_owner: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
+    lease_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    executor_backend_pid: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "proposal_id", "operation", "idempotency_key",
+            name="uq_confirmation_executions_idempotency",
+        ),
+        CheckConstraint("operation = 'CONFIRM'", name="operation_allowed"),
+        CheckConstraint(_in_list("status", CONFIRMATION_STATUSES), name="status_allowed"),
+        CheckConstraint(
+            "saved_error_message IS NULL OR char_length(saved_error_message) <= 300",
+            name="saved_error_message_length",
+        ),
+        CheckConstraint(
+            "status <> 'SUCCEEDED' OR (applied_at IS NOT NULL AND current_version IS NOT NULL)",
+            name="succeeded_requires_result",
+        ),
+        CheckConstraint(
+            "status NOT IN ('BUSINESS_FAILED', 'FAILED_ROLLED_BACK') OR "
+            "(http_status IS NOT NULL AND saved_error_code IS NOT NULL)",
+            name="failure_requires_saved_error",
+        ),
+        CheckConstraint(
+            "status <> 'BUSINESS_FAILED' OR saved_error_message IS NOT NULL",
+            name="business_failure_requires_message",
+        ),
+        Index("ix_confirmation_executions_proposal_id_created_at", "proposal_id", "created_at"),
+        Index(
+            "ix_confirmation_executions_status_lease_expires_at", "status", "lease_expires_at"
+        ),
+        Index(
+            "uq_confirmation_executions_success_per_proposal",
+            "proposal_id",
+            unique=True,
+            postgresql_where=text("status = 'SUCCEEDED'"),
+        ),
+    )
+
+
+class GoalAudit(IdMixin, Base):
+    __tablename__ = "goal_audits"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("goals.id"), nullable=False)
+    entity_type: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_public_id: Mapped[str] = mapped_column(Text, nullable=False)
+    operation: Mapped[str] = mapped_column(Text, nullable=False)
+    before_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    after_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_version_before: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    source_version_after: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    proposal_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("proposals.id"), nullable=True
+    )
+    confirmation_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("confirmation_executions.id"), nullable=True
+    )
+    actor: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "entity_type IN ('GOAL', 'STAGE', 'TASK', 'EXECUTION_LOG')",
+            name="entity_type_allowed",
+        ),
+        CheckConstraint(
+            "operation IN ('CREATE', 'UPDATE', 'REOPEN', 'LOG')", name="operation_allowed"
+        ),
+        CheckConstraint("actor IN ('USER', 'CONFIRMATION')", name="actor_allowed"),
+        CheckConstraint("reason IS NULL OR char_length(reason) <= 500", name="reason_length"),
+        Index("ix_goal_audits_goal_id_created_at", "goal_id", "created_at"),
+        Index("ix_goal_audits_confirmation_id", "confirmation_id"),
+        Index("ix_goal_audits_proposal_id", "proposal_id"),
+    )

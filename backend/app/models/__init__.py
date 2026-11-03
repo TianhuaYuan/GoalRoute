@@ -1,11 +1,11 @@
-"""SQLAlchemy 2.0 declarative base.
+"""ORM models for the local development schema (docs/design/02-data-model.md).
 
-No tables are mapped. Formal Alembic revisions and production schema are
-BLOCK. Do not treat this base as a migrated business schema.
+Importing this package registers every table on ``Base.metadata`` so Alembic
+autogenerate sees the full schema. Table and column definitions live in
+``app.models.entities``.
 """
 
-from sqlalchemy.orm import DeclarativeBase
+from app.models.base import Base, new_public_id
+from app.models import entities  # noqa: F401  (registers tables on Base.metadata)
 
-
-class Base(DeclarativeBase):
-    """Empty declarative base. metadata.tables stays empty in this shell."""
+__all__ = ["Base", "new_public_id"]
