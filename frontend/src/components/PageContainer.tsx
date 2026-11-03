@@ -11,10 +11,10 @@ interface PageContainerProps {
 
 export function PageContainer({ title, breadcrumb, extra, children }: PageContainerProps) {
   return (
-    <div style={{ maxWidth: 1080, margin: '0 auto' }}>
+    <div className="page-container">
       <Breadcrumb items={breadcrumb} />
-      <Flex justify="space-between" align="flex-start" gap={12} wrap style={{ margin: '12px 0 16px' }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
+      <Flex justify="space-between" align="flex-start" gap={16} wrap className="page-heading">
+        <Typography.Title level={2} className="page-title">
           {title}
         </Typography.Title>
         {extra}
