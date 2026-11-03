@@ -19,6 +19,7 @@ from app.core.config import Settings
 from app.core.db import session_scope
 from app.core.errors import ApiError
 from app.core.security import (
+    CSRF_COOKIE_NAME,
     SESSION_COOKIE_NAME,
     clear_auth_cookies,
     hash_password,

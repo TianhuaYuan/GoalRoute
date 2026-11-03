@@ -315,3 +315,59 @@ $ docker compose exec -T backend python -m pytest -q
 | 实测异常 | 首次实测缺 `GET /goals/{goalId}/audits`：uvicorn 未随源码重载；重启后一致。非代码缺失 |
 
 未覆盖：人工 UI 点检、生产/共享环境验证（BLOCK）。
+
+## 12. 安全：依赖扫描 + 负向用例（2026-11-04）
+
+**口径**：本机开发容器 + 真实 PostgreSQL；扫描只报告，不改依赖版本。
+
+### 12.1 依赖漏洞扫描
+
+```text
+$ docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= backend pip-audit --progress-spinner off
+Found 12 known vulnerabilities in 1 package
+Name Version ID              Fix Versions
+pip  25.0.1  PYSEC-2026-1795 25.3
+pip  25.0.1  PYSEC-2026-1796 26.0
+pip  25.0.1  PYSEC-2026-2875 26.1
+pip  25.0.1  PYSEC-2026-2876 26.1
+pip  25.0.1  PYSEC-2026-196  26.1.2
+pip  25.0.1  PYSEC-2026-3721 26.2
+（同一 ID 因多条目重复列出，唯一 ID 共 6 个）
+Name              Skip Reason
+goalroute-backend Dependency not found on PyPI and could not be audited
+
+$ npm audit --json     # frontend/，npm_config_proxy 指向本机代理
+{ "auditReportVersion": 3, "vulnerabilities": {}, "metadata": {
+    "vulnerabilities": { "info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0, "total": 0 },
+    "dependencies": { "prod": 83, "dev": 116, "total": 198 } } }
+```
+
+结论与处置：
+
+| 项 | 结果 | 处置 |
+| --- | --- | --- |
+| 应用运行时依赖（FastAPI / Pydantic / SQLAlchemy / psycopg / Alembic / cryptography / uvicorn / argon2-cffi 等） | 0 漏洞 | 无需改动 |
+| 基础镜像 `pip 25.0.1` | 6 个唯一告警（12 条重复），修复版 25.3–26.2 | **只报告**：`pip` 不是应用运行时依赖，升级会改动镜像构建链；留作后续镜像维护项 |
+| 前端 198 个依赖（prod 83 / dev 116） | 0 漏洞 | 无需改动 |
+| 本地包 `goalroute-backend` | 非 PyPI 包，无法审计 | 预期跳过 |
+
+### 12.2 负向用例（`backend/tests/api/test_security_negative.py`）
+
+```text
+$ docker compose exec -T backend python -m pytest -q tests/api/test_security_negative.py
+3 passed, 1 warning in 1.02s
+$ docker compose exec -T backend python -m pytest -q
+87 passed, 1 warning in 13.47s
+```
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_csrf_guard_precedes_resource_lookup` | 9 条写路径（建目标、生成/取消、方案 PUT/reject/confirm、任务状态、执行记录 POST/PATCH）在缺 CSRF 头时全部 `403 CSRF_TOKEN_INVALID`，且响应 `requestId` 与 `X-Request-ID` 一致；错误令牌值同样 `403`。证明 CSRF 校验先于资源解析，不泄露资源是否存在 |
+| `test_session_cookie_flags_tampering_and_reuse_after_logout` | Session Cookie 带 `HttpOnly` + `SameSite=Lax`（本机 http 无 `Secure`），CSRF Cookie 可读；篡改令牌 → `401 AUTH_REQUIRED`；登出后重放旧令牌 → `401`（读写均然） |
+| `test_cross_account_reads_and_writes_return_404` | 第二账号访问第一账号 12 条路径（目标 detail/stats/calendar/proposals/audits、方案 GET/PUT/reject、任务 PATCH、执行记录 GET/POST/PATCH）全部 `404 RESOURCE_NOT_FOUND`；第二账号自建目标 `stats` 仍 `200`，证明不是整体故障 |
+
+### 12.3 本轮修掉的真实缺陷
+
+`GET /api/v1/auth/csrf` 在请求已携带 Session Cookie 时抛 `NameError: CSRF_COOKIE_NAME` → `500`（[auth.py](../../backend/app/api/routes/auth.py) 缺常量导入）。已补导入；此前测试只在无 Cookie 时调用该端点，所以未暴露。该分支用于「已有会话但 CSRF 缺失」时轮换令牌，属正常路径。
+
+未覆盖：渗透测试、生产/共享环境验证（BLOCK）。
