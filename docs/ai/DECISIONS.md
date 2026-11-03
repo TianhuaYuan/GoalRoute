@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-18 安全负向用例 + 依赖扫描（只报告，不改依赖版本）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「安全：依赖漏洞扫描（pip-audit / npm audit，只报告不改依赖到不兼容版本）、会话与 CSRF 负向用例、越权访问单一账号隔离用例」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① **修真实缺陷**：`GET /api/v1/auth/csrf` 在请求已带 Session Cookie 时抛 `NameError: CSRF_COOKIE_NAME` → 500；`auth.py` 补导入常量，CSRF 轮换分支恢复可用（此前后端测试只在无 Cookie 时调用该端点，未覆盖）。② 新增 `backend/tests/api/test_security_negative.py`：CSRF 先于资源解析（9 条写路径 + 一条错误令牌值）、Session Cookie 属性（Session HttpOnly / CSRF 可读 / SameSite=Lax / 本地无 Secure）、篡改与登出后重放 Session 一律 `401`、跨账号读与写一律 `404 RESOURCE_NOT_FOUND`（12 条路径，含 tasks 状态、执行记录读写、方案 GET/PUT/reject、目标 stats/calendar/proposals/audits）。③ 依赖扫描仅记录，不升级任何运行时依赖。 |
+| 依据 | 用户本轮第二批「安全」；扫描结果：`pip-audit` 对应用依赖 0 漏洞，唯一命中的是基础镜像的 `pip 25.0.1`（12 条告警 / 6 个唯一 ID，修复版 25.3–26.2）；`npm audit` 0 漏洞（prod 83 / dev 116 / 合计 198）。 |
+| 明确不做 | 不把 `pip` 升到 26.x（会改动基础镜像构建链，且 `pip` 不是应用运行时依赖，仅报告）；不改动任何 `pyproject.toml` / `package.json` 版本约束；不做渗透测试、不接付费扫描服务；生产/共享仍 BLOCK。 |
+| 证据 | 容器内 `pytest -q` → `87 passed, 1 warning in 13.47s`；新文件单独跑 → `3 passed`；证据包 §12 记录扫描命令与输出。 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户要求升级基础镜像 `pip`（如重建 Dockerfile）或引入 CI 依赖扫描门禁；撤销另立记录 |
+
 ### D-2026-11-04-17 OpenAPI 路由集合断言与错误码总表（文档 + 测试）
 
 | 字段 | 内容 |
