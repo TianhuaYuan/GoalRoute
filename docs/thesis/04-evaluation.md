@@ -29,9 +29,9 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `61 passed, 1 warning in 8.56s` | 2026-11-03 容器内 pytest |
+| 后端全量测试 | `62 passed, 1 warning in 8.63s` | 2026-11-04 容器内 pytest |
 | provider 专项 | `14 passed` | `backend/tests/test_planning_provider.py` |
-| 提案生命周期 | `11 passed, 1 warning in 2.94s` | `backend/tests/api/test_planning_proposals.py` |
+| 提案生命周期 | `12 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py`；2026-11-04 与 confirm 合并跑 `22 passed` |
 | 确认与恢复 | `10 passed, 1 warning in 3.07s` | `backend/tests/api/test_confirm.py` |
 | 真实库约束负例 | `6 passed` | `backend/tests/db/test_schema_constraints.py` |
 | 迁移可逆 | scratch 库 `head → 0003 → 0002 → 0001 → head` 每步版本正确 | 真实 PostgreSQL |

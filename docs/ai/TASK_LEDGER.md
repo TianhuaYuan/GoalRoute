@@ -62,9 +62,10 @@
 | **GR-T-047** | 后端 / 程序总负责人 | 可插拔 plan provider（mock / 确定性 / OpenAI 兼容）、结构化校验、失败回退、prompt 与评测集入库 | 已合入 | [#46](https://github.com/TianhuaYuan/GoalRoute/pull/46) | ALLOW（本机开发；无 key 用 mock） | `pytest tests/test_planning_provider.py -q` → `14 passed`；全量 `57 passed`；`MODEL_PROVIDER=openai` 缺 key 时回退确定性 planner，提案 summary 记 `provider=deterministic(fallback=...)`；key 仅 `.env` | 2026-11-03 |
 | **GR-T-048** | 测试 / 后端 | 生成生命周期与确认恢复证据：取消收敛、租约接管、截止超时、终止持锁连接 | 已合入 | [#47](https://github.com/TianhuaYuan/GoalRoute/pull/47) | 本机开发（BLOCK-01/03 已开启） | `test_planning_proposals.py` 11 passed（新增 3 个收敛用例 + provider 摘要断言）；`test_confirm.py` 10 passed（新增 `pg_terminate_backend` 后锁释放并收敛 `FAILED_ROLLED_BACK`）；专项 5 passed | 2026-11-03 |
 | **GR-T-049** | 程序总负责人 | 四道闸路线图、P1 三态复核与代审签字（`GATE_CLOSURE_ROADMAP.md` / `p1-closure-gaps.md` §10 / `DECISIONS.md` D-16） | 已合入 | [#47](https://github.com/TianhuaYuan/GoalRoute/pull/47) | ALLOW | 闸 1～3 签「已关闭（本机开发）」；闸 4 待证据；P1 单项 7 关闭 / 2 需拍板 / 2 系列待证据；生产不签 | 2026-11-03 |
-| **GR-T-050** | 程序总负责人 | 闸 4 代决签：接口级证据替代 UI 走查（条件关闭），同步路线图/证据包/状态页 | 待审（主 Agent） | 本轮文档 PR | ALLOW（依用户「继续做，不要停下来等」授权，`D-2026-11-04-01`） | 记录与证据包显式写「替代证据、未做人工 UI 点检」；不表述为完成 UI 联调；生产/共享仍 BLOCK；人工点检后追加「已人工复核」 | 2026-11-04 |
-| **GR-T-051** | 程序总负责人 | 模型 provider 接入说明（配置键、OpenAI 兼容示例、回退与安全边界） | 待审（主 Agent） | 本轮文档 PR | ALLOW（`D-2026-11-04-02`） | `docs/ai/MODEL_PROVIDER_SETUP.md` 写清五个变量与验证步骤；不写入任何 key 值；无 key 继续 mock 全链路 | 2026-11-04 |
-| **GR-T-052** | 程序总负责人 | 论文素材按通用工程结构先起草（`docs/thesis/`） | 待审（主 Agent） | 本轮文档 PR | ALLOW（`D-2026-11-04-03`） | README + 架构/数据模型/生成引擎/评测/测试证据索引；只用已发生事实；标注待校方模板校准；不把 mock 写成模型质量结论 | 2026-11-04 |
+| **GR-T-050** | 程序总负责人 | 闸 4 代决签：接口级证据替代 UI 走查（条件关闭），同步路线图/证据包/状态页 | 已合入 | [#48](https://github.com/TianhuaYuan/GoalRoute/pull/48) | ALLOW（依用户「继续做，不要停下来等」授权，`D-2026-11-04-01`） | 记录与证据包显式写「替代证据、未做人工 UI 点检」；不表述为完成 UI 联调；生产/共享仍 BLOCK；人工点检后追加「已人工复核」 | 2026-11-04 |
+| **GR-T-051** | 程序总负责人 | 模型 provider 接入说明（配置键、OpenAI 兼容示例、回退与安全边界） | 已合入 | [#48](https://github.com/TianhuaYuan/GoalRoute/pull/48) | ALLOW（`D-2026-11-04-02`） | `docs/ai/MODEL_PROVIDER_SETUP.md` 写清五个变量与验证步骤；不写入任何 key 值；无 key 继续 mock 全链路 | 2026-11-04 |
+| **GR-T-052** | 程序总负责人 | 论文素材按通用工程结构先起草（`docs/thesis/`） | 已合入 | [#48](https://github.com/TianhuaYuan/GoalRoute/pull/48) | ALLOW（`D-2026-11-04-03`） | README + 架构/数据模型/生成引擎/评测/测试证据索引；只用已发生事实；标注待校方模板校准；不把 mock 写成模型质量结论 | 2026-11-04 |
+| **GR-T-053** | 测试 / 后端 | Proposal 终态守卫与过期读取口径（`D-2026-11-04-04`） | 待审（主 Agent） | 本轮测试 PR | BLOCK-02（仅本机开发） | `test_terminal_proposal_guards` 覆盖拒绝后编辑/确认 409、应用后编辑/拒绝 409；stale 读取 `isStale=true` 且差异可读；容器内 22 passed；全量 62 passed；不做物理清理、不新增状态/错误码 | 2026-11-04 |
 | **GR-T-011** | 前端 / 产品文档 / 测试 | 2026-11-13 软件原型（八周学习目标主流程页面与交互） | 待审（用户） | 证据包 [#30](https://github.com/TianhuaYuan/GoalRoute/pull/30)；Mock 骨架 #11、演示脚本 #18、测试走查 #21、前端打磨 #23 已合入 | ALLOW（Mock 允许） | 主流程页面可点击演示；Mock 标注清楚；按脚本走查并留证据包（2026-11-03 已走查：73 断言 / 72 通过；事务类仍 Pending）；节点最终验收由用户确认 | 2026-11-03 |
 | **GR-T-012** | 程序总负责人 | 可交接的 agent 规范文档体系（本手册、台账、决策、模板、五角色规范） | 已合入 | [#25](https://github.com/TianhuaYuan/GoalRoute/pull/25) | ALLOW | 五份文件齐全；命令可用；无 BLOCK 解除、无业务代码、无 11-13 节点改动 | 2026-11-03 |
 | **GR-T-013** | 产品文档 / 程序总负责人 | Issue #1「企业级流程文档 + 专项文档入库」 | 已合入 | [Issue #1](https://github.com/TianhuaYuan/GoalRoute/issues/1)（已关闭） | ALLOW | 仓内交付物已合入；用户 2026-11-03 关闭，无剩余排期 | 2026-11-03 |
@@ -88,7 +89,7 @@
 | U-04 / U-06 | 参数/规则已定稿（`D-2026-11-03-11`），验证仍 `PENDING_VALIDATION` | 确认租约 60 秒、不续租、仅在证明原事务终止后接管；不确定结果不自动回滚；真实 PostgreSQL 实验仍缺 |
 | U-05 | `PENDING_VALIDATION` | 生成执行者失效；未获定稿授权，影响正式路径 |
 | U-08 | `PENDING_OWNER_DECISION` | “即将到期”阈值；影响提醒展示 |
-| U-09 | `PENDING_OWNER_DECISION` | 过程记录保留/清理期限；影响清理策略 |
+| U-09 | `PENDING_OWNER_DECISION` | 过程记录保留/清理期限；影响清理策略。当前按 `D-2026-11-04-04` **不做物理清理、不删数据**；过期仅表现为 `isStale=true` 与确认冲突 |
 | U-10 | `PENDING_OWNER_DECISION` | 目标状态、执行记录纠错范围；影响写入 API |
 | U-12 | **`APPROVED`**（`D-2026-11-03-11`） | 完成率/计划实际差异/每周排期/负载率/近期安排公式已定稿；仍需同源查询契约与测试 |
 | U-13 实施参数 | **已定稿**（`D-2026-11-03-11`） | Cookie 12 小时绝对过期、每小时清理、双提交 CSRF、Argon2id 参数；安全测试证据待补 |
