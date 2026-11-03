@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-41 R5 规划轨迹（用户授权，功能不许删减）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「不许删减任何功能，R1–R12 全部要做」「R5 规划轨迹：记录 agent 规划过程（步骤、输入摘要、耗时、使用的 provider、失败回退原因），提供只读查询接口」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 新增只追加表 `planning_traces` 与迁移 `0005_planning_trace`；在 `POST /goals/{goalId}/planning-attempts` 内记录 `SNAPSHOT / PROVIDER_SELECT / PROVIDER_PLAN / VALIDATE_COMMANDS / EVALUATE_DIFFS / PERSIST_PROPOSAL` 六步的耗时、provider 标签、计数摘要与回退原因；新增只读接口 `GET /goals/{goalId}/planning-attempts/{attemptId}/trace`。 |
+| 依据 | `docs/design/05-planning-trace.md`；错误码与权限沿用既有（404 `RESOURCE_NOT_FOUND`）；轨迹写入失败不阻断已成功的生成（可观测性非业务前置）。 |
+| 明确不做 | 不记录系统提示词、模型原始输出或思维链；不做轨迹编辑/删除/导出；不新增公共错误码；不改确认事务与幂等主链路。 |
+| 证据 | `backend/alembic/versions/0005_planning_trace.py`；`backend/app/api/routes/planning.py`；`backend/tests/test_planning_provider.py`、`backend/tests/api/test_planning_proposals.py`；隔离库 `alembic upgrade head` + `120 passed`（2026-11-04） |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若 R12 的 `agent_sessions` 迁移先合入，按线性历史把本迁移顺延并同步 revision；轨迹字段变更需新决策覆盖 |
+
 ### D-2026-11-04-40 开源复用审计与首批采纳（用户授权）
 
 | 字段 | 内容 |

@@ -220,6 +220,44 @@ def test_openai_provider_retries_transport_errors() -> None:
     assert commands[0]["entityType"] == "TASK"
 
 
+def test_generate_plan_records_ordered_trace_without_model_text() -> None:
+    settings = Settings(model_provider="mock")
+    trace: list[dict[str, Any]] = []
+    case = _cases()[0]
+    commands, diffs, label = generate_plan(
+        settings, _goal(case), _snapshot(case), trace=trace
+    )
+    assert label == "mock"
+    assert [item["step"] for item in trace] == [
+        "PROVIDER_SELECT",
+        "PROVIDER_PLAN",
+        "VALIDATE_COMMANDS",
+        "EVALUATE_DIFFS",
+    ]
+    assert trace[0]["provider"] == "mock"
+    assert trace[1]["detail"]["commandCount"] == len(commands)
+    assert trace[3]["detail"]["diffCount"] == len(diffs)
+    assert all(item["durationMs"] >= 0 for item in trace)
+    serialized = json.dumps(trace, ensure_ascii=False)
+    assert "SYSTEM_PROMPT" not in serialized
+    assert "你是 GoalRoute" not in serialized
+
+
+def test_generate_plan_trace_marks_deterministic_fallback() -> None:
+    settings = Settings(model_provider="openai", model_api_key="", model_base_url="", model_name="")
+    trace: list[dict[str, Any]] = []
+    case = _cases()[0]
+    _, _, label = generate_plan(settings, _goal(case), _snapshot(case), trace=trace)
+    assert label.startswith("deterministic(fallback=")
+    assert trace[0]["step"] == "PROVIDER_SELECT"
+    assert trace[0]["status"] == "FAILED"
+    assert trace[1]["step"] == "PROVIDER_PLAN"
+    assert trace[1]["status"] == "FALLBACK"
+    assert trace[1]["provider"] == "deterministic"
+    assert trace[1]["detail"]["reason"]
+    assert trace[-1]["step"] == "EVALUATE_DIFFS"
+
+
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
 def test_deterministic_plan_satisfies_eval_contract(case: dict[str, Any]) -> None:
     settings = Settings(model_provider="mock")
