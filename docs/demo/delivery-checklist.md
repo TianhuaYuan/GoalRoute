@@ -13,7 +13,7 @@
 | 迁移 | Alembic `0001`～`0004`，`head` 11 张表（含 `alembic_version`） | `backend/alembic/versions/` |
 | 编排 | Docker Compose：`db` / `backend` / `frontend`(profile) / `frontend-dev`(profile) | `docker-compose.yml` |
 | 配置 | 环境变量样例；密钥只在 `.env`（已 gitignore） | `.env.example`、`docs/dev/docker.md` |
-| 测试 | 后端 87 条（容器内，真实 PostgreSQL，含契约与安全负向用例）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| 测试 | 后端 92 条（容器内，真实 PostgreSQL，含契约、安全负向与边界用例）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
 | 契约 | OpenAPI 路由集合等值断言（24 路径 / 31 操作）+ 错误码总表 | `backend/tests/api/test_openapi_contract.py`、`docs/design/api-skeleton.md` §14 |
 | 安全证据 | CSRF/会话/跨账号隔离用例；`pip-audit`、`npm audit` 输出 | `backend/tests/api/test_security_negative.py`、证据包 §12 |
 | CI | GitHub Actions：仅测试与构建，不部署、不接付费服务 | `.github/workflows/ci.yml` |
@@ -59,8 +59,11 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 最小指标端点（进程内计数，仅本地） | 已实现 | `test_observability.py`；`GET /api/v1/diagnostics/metrics`（`D-2026-11-04-15`） |
 | 审计查询 + 账号隔离 | 已实现 | `GET /api/v1/goals/{goalId}/audits`；`test_tasks_execution.py`（`D-2026-11-04-16`） |
 | 迁移可逆 | 已验证 | `docs/testing/migration-reversibility.md` |
-| 备份与恢复演练 | 已验证 | `pg_dump` → scratch 库 `pg_restore` → 11 表行数一致；证据 §9 |
-| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2177 stmts / 199 miss / 91%） |
+| 备份与恢复演练 | 已验证（脚本化） | `scripts/backup.ps1` / `scripts/restore.ps1`：备份 `67691` bytes / 归档 124 项；恢复 `tables=11`、`alembicVersion=0004_execution_log_idempotency`，不触碰开发库；证据 §16 |
+| 发布与回滚流程 | 已文档化（仅本机） | `docs/dev/release-and-rollback.md`：发布前检查、代码/迁移/数据回滚、脚本契约与未验证项 |
+| 性能基线（本机） | 已测量 | `backend/scripts/measure_latency.py`；证据 §17：login p95 `73.18ms` 最慢（Argon2），其余端点 p95 ≤ `35.15ms`，未发现 N+1/全表扫描 |
+| 边界用例 | 已验证 | `test_boundary_cases.py`（跨周、10 年视界、跨时区、空目标、63 任务）；证据 §18 |
+| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2177 stmts / 198 miss / 91%）；本轮复测 `92 passed` |
 | CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
 | 看板页 | 未实现 | 不在 11-13 范围（`D-2026-11-03-09`） |
@@ -85,7 +88,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 
 ## 5. 交付前检查清单
 
-- [x] 容器内 `pytest -q` 全绿（77 passed）
+- [x] 容器内 `pytest -q` 全绿（92 passed）
 - [x] `alembic current` = `0004_execution_log_idempotency (head)`
 - [x] 前端 `npm ci` + `npm run build` 通过（CI job `frontend` pass）
 - [x] CI 两次 PR 运行均为 `success`
@@ -102,6 +105,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 2. 不承诺生产可用性：无部署目标、TLS、密钥托管与容量评估，生产/共享保持 BLOCK。
 3. 不把本地诊断缓冲当监控：进程重启即清空，不落库、不外发。
 4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。
+5. 不把本机单用户性能数字当生产容量：样本 8–20、串行请求、数据量为默认种子方案；无并发、无 P99、无长稳。
 
 ## 7. 新主 Agent 30 分钟接手验证
 
@@ -123,4 +127,5 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 - **待 key**：真实模型评测未做；`planner-eval` 的数字是 mock，只证明链路可复跑。
 - **Not Verified**：人工 UI 点检、读屏/Tab 顺序/axe 扫描。
 - 后端改代码后必须 `docker compose restart backend`（容器内 uvicorn 不热重载）。
+- 备份/恢复只走 `scripts/backup.ps1` / `scripts/restore.ps1`（只写新建临时库，拒绝覆盖开发库）；发布回滚口径见 `docs/dev/release-and-rollback.md`，不适用于生产。
 - 密钥只在本机 `.env`；提交前确认 `git status` 不含 `.env`。

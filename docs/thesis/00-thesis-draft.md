@@ -122,7 +122,7 @@
 
 ### 5.3 交付与运维
 
-提供 `docker compose` 一键启动、演示脚本与交付清单；备份采用 `pg_dump -Fc` + `pg_restore` 到临时库比对行数。CI 仅跑测试与构建，不部署。
+提供 `docker compose` 一键启动、演示脚本与交付清单；备份与恢复脚本化为 `scripts/backup.ps1` / `scripts/restore.ps1`，发布与回滚流程见 [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)（仅本机 Docker 口径）。CI 仅跑测试与构建，不部署。
 
 ## 6 评测与验证
 
@@ -132,11 +132,11 @@
 
 ```text
 $ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
-87 passed, 1 warning in 26.59s
-TOTAL  2177 statements  199 missed  91%
+92 passed, 1 warning in 29.85s
+TOTAL  2177 statements  198 missed  91%
 ```
 
-覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点。覆盖率不设门禁（`D-2026-11-04-08`）。
+覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 5 条边界用例（§6.7）。覆盖率不设门禁（`D-2026-11-04-08`）。
 
 ### 6.2 接口契约
 
@@ -170,13 +170,44 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 ### 6.5 备份与恢复
 
-`pg_dump -Fc` 导出 `115112` bytes → 恢复至临时库 → 11 张 `public` 表逐表行数一致（`Compare-Object` 无差异）→ 删除临时库与 dump。开发库未被覆盖或删除。
+早期一次性演练：`pg_dump -Fc` 导出 `115112` bytes → 恢复至临时库 → 11 张 `public` 表逐表行数一致（`Compare-Object` 无差异）→ 删除临时库与 dump。
 
-### 6.6 前端构建与自动化走查
+脚本化后复测（`scripts/backup.ps1` / `scripts/restore.ps1`，证据包 §16）：备份 `67691` bytes、归档 `124` 项、SHA-256 留痕；恢复到新建临时库后 `tables=11`、`alembicVersion=0004_execution_log_idempotency`，临时库默认删除且 `liveDatabaseTouched=false`。拒绝覆盖开发库、拒绝缺失文件、拒绝已存在库三条路径均退出码 `1`。开发库未被覆盖或删除；定时/增量备份与跨机恢复未做。
+
+### 6.6 性能基线（本机，非生产容量）
+
+方法：容器内运行 `backend/scripts/measure_latency.py`，串行同步 `httpx` 请求真实 API 与真实 PostgreSQL，单次计时用 `time.perf_counter()`，样本量 8–20，p50/p90/p95 取最近秩；数据规模为默认种子方案（每目标约 3 任务）。完整表见证据包 §17。
+
+| 端点 | n | p50 (ms) | p95 (ms) |
+| --- | --- | --- | --- |
+| 登录 | 15 | 66.44 | 73.18 |
+| 创建目标 | 10 | 8.77 | 10.56 |
+| 生成方案 | 10 | 17.14 | 20.07 |
+| 确认 | 8 | 30.33 | 35.15 |
+| 任务状态 | 20 | 13.42 | 17.87 |
+| 执行记录 | 15 | 13.42 | 18.87 |
+| 统计 | 20 | 5.69 | 10.94 |
+| 日历 | 20 | 5.99 | 8.50 |
+
+最慢项为登录（p95 `73.18ms`），由 Argon2 口令校验主导，属有意保留的安全成本；其余端点 p95 ≤ `35.15ms`。读路径每次请求固定 2–4 条按 `goal_id`/`user_id` 过滤的查询，对应索引已存在，未发现 N+1 或全表扫描，因此本轮未改代码。该表只描述本机单用户、小数据量下的顺序请求，**不能**当作并发容量或生产 SLO。
+
+### 6.7 边界用例
+
+`backend/tests/api/test_boundary_cases.py` 的 5 条用例全部经真实路由与真实数据库，夹具自清理：
+
+- **跨周排期**：`dueDate=今天+28`、`300` 分钟/周，3 个任务落在不同周；每周 `weekStart` 为周一、`weekEnd=weekStart+6`、`capacityMinutes=300`、`loadRate` 与计划分钟一致，周合计与事件合计守恒。
+- **超长目标周期**：`dueDate=今天+3650` 天；任务日期升序且全部落在 `[今天, 截止日]`，最后一个任务晚于 `今天+3000`，日历仍返回 3 个事件且无未排期。
+- **跨时区日历**：`Pacific/Kiritimati` 与 `Pacific/Pago_Pago` 返回的 `today` 分别等于 `datetime.now(ZoneInfo(zone)).date()`，事件列表一致，`isOverdue` 与该时区的 `today` 一致；非法时区返回 `422 INVALID_TIMEZONE`。
+- **空目标**：未确认时统计全 0，`completionRate` 与 `plannedActualDifference` 为 `null`，四种状态计数为 0，日历 `events=[]`/`weeks=[]`，详情 `stages=[]`/`tasks=[]`。
+- **极多任务**：同一目标连续 21 次生成 + 确认得到 63 个任务；统计与日历仍完整，`plannedMinutes` 与任务合计一致，耗时 `stats 11.57ms` / `calendar 16.91ms`（3 任务基线 p95 为 `10.94` / `8.50ms`），低于 1s 降级护栏。
+
+全量回归 `92 passed`（§6.1）。未验证跨年闰年、DST 翻转日与数百任务以上规模。
+
+### 6.8 前端构建与自动化走查
 
 `npm run build`（`tsc -b && vite build`）通过，`2212` 个模块，约 `19.55s`。此前的自动化浏览器探针在 api 模式跑通 9 步主链路（注册 → 建目标 → 生成 → 确认 → 改状态 → 建记录 → 更正 → 统计 → 日历），证据见 [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §6.1。**该结果不是人工可用性点检**。
 
-### 6.7 未验证项
+### 6.9 未验证项
 
 | 项 | 状态 | 原因 |
 | --- | --- | --- |
@@ -184,6 +215,9 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 | 生产/共享环境部署与性能 | BLOCK | 用户冻结 |
 | 人工 UI 可用性（读屏、Tab、axe） | `Not Verified` | 无前端测试框架，接入 axe 属新增依赖 |
 | 并发压力与长稳 | 未做 | 无压测目标环境 |
+| 数百任务以上、跨年闰年、DST 翻转日 | 未做 | 边界用例本轮止于 63 任务与 10 年视界 |
+| 定时/增量备份、异地存放、跨机恢复 | 未做 | 仅脚本化单机备份与临时库恢复 |
+| 生产发布/回滚演练 | 未做 | `release-and-rollback.md` 仅本机 Docker 口径 |
 
 ## 7 局限与未来工作
 
@@ -202,8 +236,10 @@ GoalRoute 把「AI 生成的计划」处理为需要显式确认的结构化方�
 | 主题 | 位置 |
 | --- | --- |
 | 路由与错误码 | [`../design/api-skeleton.md`](../design/api-skeleton.md) §14 |
-| 测试与安全证据 | [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §1–§13 |
+| 测试与安全证据 | [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §1–§18 |
 | 规划器 mock 基线 | [`../testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md) |
+| 备份/恢复与发布回滚 | [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)、`scripts/backup.ps1`、`scripts/restore.ps1` |
+| 性能基线脚本 | [`../../backend/scripts/measure_latency.py`](../../backend/scripts/measure_latency.py) |
 | 决策记录 | [`../ai/DECISIONS.md`](../ai/DECISIONS.md) |
 | 任务台账 | [`../ai/TASK_LEDGER.md`](../ai/TASK_LEDGER.md) |
 | 演示与交付 | [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md)、[`../demo/delivery-checklist.md`](../demo/delivery-checklist.md) |
