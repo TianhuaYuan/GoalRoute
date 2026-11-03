@@ -1,11 +1,12 @@
 import { Alert, App, Button, Select, Spin, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
-import type { Task, TaskStatus } from '../types';
+import type { GoalCalendar, Task, TaskStatus } from '../types';
 
 const STATUS_OPTIONS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
 
@@ -13,9 +14,31 @@ export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const { state, setTaskStatus, mode, loading } = useDemoStore();
+  const { state, setTaskStatus, mode, loading, getCalendar } = useDemoStore();
   const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
+  const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!goalId) return;
+    let cancelled = false;
+    setCalendar(null);
+    setCalendarError(null);
+    getCalendar(goalId)
+      .then((data) => {
+        if (!cancelled) setCalendar(data);
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setCalendar(null);
+          setCalendarError(caught instanceof Error ? caught.message : String(caught));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [goalId, getCalendar]);
 
   if (loading) {
     return (
@@ -38,6 +61,10 @@ export function TasksPage() {
   const stages = stagesForGoal(state.stages, goal.goalId);
   const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
   const stageTitle = new Map(stages.map((stage) => [stage.stageId, stage.title]));
+  const calendarEvent = new Map((calendar?.events ?? []).map((event) => [event.taskId, event]));
+  const overdueCount = tasks.filter((task) => calendarEvent.get(task.taskId)?.isOverdue).length;
+  const dueSoonCount = tasks.filter((task) => calendarEvent.get(task.taskId)?.isDueSoon).length;
+  const blockedCount = tasks.filter((task) => task.status === 'BLOCKED').length;
 
   const columns: TableColumnsType<Task> = [
     {
@@ -75,6 +102,19 @@ export function TasksPage() {
     },
     { title: '预计分钟', dataIndex: 'plannedMinutes', width: 110 },
     { title: '完成条件', dataIndex: 'completionCriteria' },
+    {
+      title: '提醒',
+      key: 'reminder',
+      width: 130,
+      render: (_, task) => {
+        if (task.status === 'BLOCKED') return <Tag color="warning">受阻</Tag>;
+        const event = calendarEvent.get(task.taskId);
+        if (!event) return <Typography.Text type="secondary">—</Typography.Text>;
+        if (event.isOverdue) return <Tag color="error">已逾期</Tag>;
+        if (event.isDueSoon) return <Tag color="warning">即将到期</Tag>;
+        return <Typography.Text type="secondary">—</Typography.Text>;
+      },
+    },
     {
       title: '操作',
       key: 'action',
@@ -116,6 +156,20 @@ export function TasksPage() {
             : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。本节点用列表和日历验证同一份任务数据，不额外做看板页。'
         }
       />
+      {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}
+          description="提醒只来自本目标的已确认任务与期限，不做后台主动推送；同一任务同时逾期和受阻时会在两处分别计入。"
+        />
+      ) : null}
+      {calendarError ? (
+        <Typography.Paragraph type="secondary">
+          提醒读取失败：{calendarError}（任务表仍按已确认任务显示，不补造提醒标记）。
+        </Typography.Paragraph>
+      ) : null}
       {tasks.length === 0 ? (
         <Typography.Paragraph>
           {real

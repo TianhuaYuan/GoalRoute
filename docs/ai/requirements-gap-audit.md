@@ -20,14 +20,14 @@
 | ID | 状态 | 实际实现（事实） | 缺口（差什么） | 证据位置 |
 | --- | --- | --- | --- | --- |
 | R1 | 已实现 | 注册 `POST /api/v1/auth/register`、登录 `POST /auth/login`、退出 `POST /auth/logout`、当前用户 `GET /auth/me`、CSRF `GET /auth/csrf`；HttpOnly Session Cookie + `XSRF-TOKEN` 双提交；跨账号读写在 404 下收敛。 | 无功能缺口。U-13 的 Cookie 时限、Session 清理与 CSRF 机制验证仍 `PENDING_VALIDATION`（参数风险，不是缺路由）。 | `backend/app/api/routes/auth.py`；`backend/tests/api/test_auth_goals.py`、`test_security_negative.py` |
-| R2 | 部分实现 | `POST /goals`、`GET /goals`、`GET /goals/{goalId}`；字段含分类、优先级、截止日、每周可投入分钟、完成标准；列表页关键字/分类/优先级筛选（前端内存过滤）。 | ① 没有**编辑目标**：无 `PATCH /goals/{goalId}`，前端 store 也无 `updateGoal`；② 筛选只在浏览器内存做，`GET /goals` 无过滤参数；③ 详情页没有单独「近期安排」区块（U-12 口径已批准，但未落成独立视图）。 | `backend/app/api/routes/goals.py`；`frontend/src/pages/GoalsPage.tsx`、`frontend/src/api/store.tsx` |
+| R2 | 已实现（筛选仍在前端） | `POST /goals`、`GET /goals`、`GET /goals/{goalId}`、`PATCH /goals/{goalId}`（`sourceVersion` 乐观锁、字段级更新、`GOAL/UPDATE` 审计）；字段含分类、优先级、截止日、每周可投入分钟、完成标准；列表页关键字/分类/优先级筛选（前端内存过滤）；详情页「编辑目标」弹窗。 | ① `GET /goals` 无服务端过滤参数（数据量级下 UI 内存筛选已满足可观察行为，是否下移待裁定）；② 详情页没有单独「近期安排」区块（U-12 口径已批准，但未落成独立视图）。 | `backend/app/api/routes/goals.py`、`backend/app/schemas/goals.py`；`frontend/src/pages/GoalsPage.tsx`、`GoalDetailPage.tsx`、`frontend/src/api/store.tsx`；`backend/tests/api/test_auth_goals.py` |
 | R3 | 部分实现 | 阶段/任务随已确认方案落库；`GET /goals/{goalId}` 返回 `stages`/`tasks`；`PATCH /tasks/{taskId}` 只改 `status` 并推进 `sourceVersion`；状态集合 `TODO/IN_PROGRESS/BLOCKED/COMPLETED` 与显式重开按 U-03/D-2026-11-03-13 校验。 | 用户不能直接**改期限、优先级、预计投入、完成条件**（请求体 `extra="forbid"`，只允许 `status` + `sourceVersion`）；也没有直接新建阶段/任务的写入口（只能经方案确认）。这些字段的写路径超出已批准 D-2026-11-03-13 的范围。 | `backend/app/api/routes/tasks.py`、`backend/app/schemas/tasks.py`；`frontend/src/pages/TasksPage.tsx` |
 | R4 | 已实现 | 执行记录 `POST/GET /tasks/{taskId}/execution-logs`；24h 内 `PATCH` 可更正实际分钟与备注并写审计（U-10）；服务端时间为准；记录挂在任务下，确认重排不删除。 | 无功能缺口。 | `backend/app/api/routes/tasks.py`；`backend/tests/api/test_tasks_execution.py` |
 | R5 | 部分实现 | `POST /goals/{goalId}/planning-attempts`（`INITIAL`/`ADJUSTMENT`）、`GET`/`cancel`；Proposal 持久化、`GET/PUT /proposals/{id}` 差异与编辑、拒绝；生成过程不写任务。 | 「调用任务查询、可用时间计算、排期检查等**只读工具**」没有工具调用轨迹或工具层；当前是确定性 dev planner（`app/services/planning.py`）加可插拔 provider，真实模型端到端未验证（无 key 时回退确定性）。 | `backend/app/api/routes/planning.py`、`proposals.py`、`backend/app/services/planning.py`、`providers.py` |
 | R6 | 已实现 | `ADJUSTMENT` 模式生成调整方案；已完成任务只允许 `KEEP`；原执行记录保留；确认路径不覆盖已完成任务。 | 无功能缺口。优先级与其余转换矩阵仍未批，属 R3 的字段写路径缺口。 | `backend/app/services/planning.py`、`backend/app/services/confirm.py`；`backend/tests/api/test_planning_proposals.py`、`test_confirm.py` |
 | R7 | 已实现（本机开发） | `POST /proposals/{id}/confirm`：advisory lock、60s 租约、幂等键、崩溃恢复结果、`202 RESULT_PENDING_CHECK`、同事务审计、`FormalReadback` 回读；并发重复确认不重复写入。 | 生产/共享环境仍 BLOCK；U-06 的「事务已终止」证明依赖本机实验，外推未验证。 | `backend/app/services/confirm.py`、`backend/app/api/routes/confirm.py`；`backend/tests/api/test_confirm.py`、`test_concurrency.py` |
 | R8 | 部分实现 | 列表（`GET /goals/{id}` 的 `tasks`）与日历（`GET /goals/{id}/calendar`）读同一批已确认任务；前端任务表与日历页共用 store；无第二份可写任务副本；看板未做。 | **看板**没有页面；`docs/design/frontend-ia.md` 与决策记录已明确把看板放到 11-13 之后，不构成节点缺口。 | `frontend/src/pages/TasksPage.tsx`、`CalendarPage.tsx`；`docs/ai/DECISIONS.md` |
-| R9 | 部分实现 | 日历投影返回 `isOverdue`/`isDueSoon`（U-08 阈值 3 天、可配置，D-2026-11-04-09）；日历页用红/橙标注；目标详情进度摘要显示逾期任务数。 | **任务列表页与详情任务区没有「即将到期 / 已逾期」标记**，也没有受阻任务提醒的展示规则；R9 的页面提醒只落在日历一处。 | `backend/app/api/routes/goals.py`、`backend/app/schemas/goals.py`；`frontend/src/pages/CalendarPage.tsx`、`GoalProgressSummary.tsx` |
+| R9 | 已实现 | 日历投影返回 `isOverdue`/`isDueSoon`（U-08 阈值 3 天、可配置，D-2026-11-04-09）；日历页用红/橙标注；目标详情进度摘要显示逾期任务数；任务列表新增「提醒」列与页面内汇总（已逾期/即将到期/受阻），数据只读自日历投影，日历读取失败时明确提示且不补造标记。 | 无功能缺口。受阻任务的展示规则按状态列直出，不再单独批准阈值。 | `backend/app/api/routes/goals.py`、`backend/app/schemas/goals.py`；`frontend/src/pages/CalendarPage.tsx`、`TasksPage.tsx` |
 | R10 | 部分实现 | `GET /goals/{id}/stats` 按 U-12 输出 `completionRate`、`statusCounts`、`overdueTasks`、`plannedMinutes`、`actualMinutes`、`plannedActualDifference`、`sourceVersion`；目标详情页读取并展示。 | **仪表盘页仍是占位**：只按状态计数画柱状图，文案自述「不是完成率、逾期或每周排期」，未展示 R10 要求的完成率、逾期数与计划/实际投入差。 | `backend/app/api/routes/goals.py`、`backend/app/schemas/goals.py`；`frontend/src/pages/DashboardPage.tsx`、`GoalDetailPage.tsx` |
 | R11 | 部分实现 | 方案列表 `GET /goals/{id}/proposals`、确认结果 `GET /proposals/{id}/confirmation`、审计 `GET /goals/{id}/audits`（可按时间/实体过滤，append-only，含 before/after、actor、proposal/confirmation 关联）；确认与审计同事务。 | 后端可追溯，但**前端没有变更历史/审计查看界面**；工具调用过程记录缺失（与 R5 同一缺口）。 | `backend/app/api/routes/goals.py`、`confirm.py`；`backend/tests/api/test_tasks_execution.py`（audits 用例） |
 | R12 | 未实现 | 只有认证 `auth_sessions`；没有产品级 `agent_sessions` / 会话消息表、没有会话读取接口、没有「新会话从最新业务状态续接」的实现。 | 整条链缺失。上下文截取/摘要规则也尚未细化。 | `backend/app/models/entities.py`；`backend/app/api/routes/`（无会话路由） |
@@ -67,7 +67,7 @@
 
 | 顺序 | 缺口 | 对应 R | 允许范围 | 前置依赖 |
 | --- | --- | --- | --- | --- |
-| 1 | 目标编辑（`PATCH /goals/{goalId}` + 前端表单） | R2 | 目标接口不在冻结 Contract；用户自有数据 | 无 |
-| 2 | 任务列表/详情到期提醒（只读展示） | R9 | U-08 已代决 3 天；只读投影，不写任务 | 1（共享 detail 数据） |
+| 1 | 目标编辑（`PATCH /goals/{goalId}` + 前端表单） | R2 | 目标接口不在冻结 Contract；用户自有数据 | 无 — 已在本批实现 |
+| 2 | 任务列表/详情到期提醒（只读展示） | R9 | U-08 已代决 3 天；只读投影，不写任务 | 1（共享 detail 数据） — 已在本批实现 |
 | 3 | 变更历史查看（只读审计时间线） | R11 | 复用既有 `GET /goals/{id}/audits` | 无 |
 | 4 | 页面级 Vitest 用例与数字回填 | — | 测试与文档 | 1–3 完成后 |

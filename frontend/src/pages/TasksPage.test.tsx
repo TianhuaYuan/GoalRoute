@@ -1,0 +1,250 @@
+﻿import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App as AntApp } from 'antd';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { StoreContext, type OperationResult, type StoreApi } from '../store';
+import type { DemoState, Goal, GoalCalendar, Stage, Task } from '../types';
+import { TasksPage } from './TasksPage';
+
+beforeAll(() => {
+  if (!window.matchMedia) {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  }
+  if (!window.ResizeObserver) {
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const goal: Goal = {
+  goalId: 'g1',
+  ownerLabel: '演示用户',
+  title: '八周 Python 基础',
+  category: '学习',
+  priority: '中',
+  dueDate: '2026-12-31',
+  weeklyAvailableMinutes: 240,
+  completionCriteria: '能独立写脚本',
+  sourceVersion: 'sv-1',
+  createdAt: '2026-11-01T00:00:00Z',
+};
+
+const stage: Stage = { stageId: 's1', goalId: 'g1', title: '阶段一', order: 1 };
+
+const tasks: Task[] = [
+  {
+    taskId: 't1',
+    goalId: 'g1',
+    stageId: 's1',
+    parentTaskId: null,
+    title: '逾期任务',
+    status: 'TODO',
+    dueDate: '2026-11-01',
+    priority: '中',
+    plannedMinutes: 60,
+    completionCriteria: '能运行',
+  },
+  {
+    taskId: 't2',
+    goalId: 'g1',
+    stageId: 's1',
+    parentTaskId: null,
+    title: '临期任务',
+    status: 'TODO',
+    dueDate: '2026-11-06',
+    priority: '中',
+    plannedMinutes: 60,
+    completionCriteria: '能运行',
+  },
+  {
+    taskId: 't3',
+    goalId: 'g1',
+    stageId: 's1',
+    parentTaskId: null,
+    title: '受阻任务',
+    status: 'BLOCKED',
+    dueDate: '2026-11-20',
+    priority: '中',
+    plannedMinutes: 60,
+    completionCriteria: '能运行',
+  },
+];
+
+function calendarFor(events: GoalCalendar['events']): GoalCalendar {
+  return {
+    goalId: 'g1',
+    sourceVersion: 'sv-1',
+    timezone: 'Asia/Shanghai',
+    timezoneSource: 'default',
+    today: '2026-11-04',
+    dueSoonDays: 3,
+    events,
+    weeks: [],
+    unscheduledTaskCount: 0,
+  };
+}
+
+const fullCalendar = calendarFor([
+  {
+    taskId: 't1',
+    stageId: 's1',
+    title: '逾期任务',
+    status: 'TODO',
+    dueDate: '2026-11-01',
+    plannedMinutes: 60,
+    isCompleted: false,
+    isOverdue: true,
+    isDueSoon: false,
+  },
+  {
+    taskId: 't2',
+    stageId: 's1',
+    title: '临期任务',
+    status: 'TODO',
+    dueDate: '2026-11-06',
+    plannedMinutes: 60,
+    isCompleted: false,
+    isOverdue: false,
+    isDueSoon: true,
+  },
+  {
+    taskId: 't3',
+    stageId: 's1',
+    title: '受阻任务',
+    status: 'BLOCKED',
+    dueDate: '2026-11-20',
+    plannedMinutes: 60,
+    isCompleted: false,
+    isOverdue: false,
+    isDueSoon: false,
+  },
+]);
+
+const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
+
+function makeStore(
+  getCalendar: (goalId: string) => Promise<GoalCalendar>,
+  state: DemoState,
+  extra: Partial<StoreApi> = {},
+): StoreApi {
+  return {
+    mode: 'mock',
+    loading: false,
+    error: null,
+    state,
+    refresh: async () => {},
+    createGoal: () => ok(),
+    updateGoal: () => ok(),
+    setTaskStatus: () => ok(),
+    addLog: () => ok(),
+    correctLog: () => ok(),
+    getStats: async () => ({
+      goalId: 'g1',
+      sourceVersion: 'sv-1',
+      totalTasks: 0,
+      completedTasks: 0,
+      completionRate: 0,
+      statusCounts: { TODO: 0, IN_PROGRESS: 0, BLOCKED: 0, COMPLETED: 0 },
+      overdueTasks: 0,
+      plannedMinutes: 0,
+      actualMinutes: 0,
+      plannedActualDifference: 0,
+    }),
+    getCalendar,
+    reset: async () => {},
+    updateDraft: () => {},
+    abandonDraft: () => {},
+    omitOneExistingTask: async () => '',
+    removeCreateCommand: () => {},
+    recalculate: () => ok(),
+    confirmShownDiffs: () => ok(),
+    rejectPending: () => ok(),
+    generateInitial: () => ok(),
+    generateAdjustment: () => ok(),
+    ...extra,
+  };
+}
+
+function renderPage(store: StoreApi) {
+  return render(
+    <AntApp>
+      <StoreContext.Provider value={store}>
+        <MemoryRouter initialEntries={['/goals/g1/tasks']}>
+          <Routes>
+            <Route path="/goals/:goalId/tasks" element={<TasksPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StoreContext.Provider>
+    </AntApp>,
+  );
+}
+
+describe('TasksPage 到期提醒', () => {
+  it('按日历投影标注已逾期、即将到期与受阻，并给出页面内汇总', async () => {
+    renderPage(
+      makeStore(async () => fullCalendar, { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] }),
+    );
+
+    expect((await screen.findAllByText('逾期任务')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('已逾期')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('即将到期')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('受阻')).length).toBeGreaterThan(0);
+    expect(
+      await screen.findByText('提醒：1 项已逾期，1 项即将到期（阈值 3 天），1 项受阻。'),
+    ).toBeTruthy();
+  });
+
+  it('日历失败时只提示提醒读取失败，不用本地猜测补标记', async () => {
+    renderPage(
+      makeStore(
+        () => Promise.reject(new Error('calendar unavailable')),
+        { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] },
+      ),
+    );
+
+    expect((await screen.findAllByText('逾期任务')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/提醒读取失败：calendar unavailable/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('已逾期')).toBeNull();
+    expect(screen.queryByText('即将到期')).toBeNull();
+  });
+
+  it('没有已确认任务时显示空态，且不出提醒汇总', async () => {
+    renderPage(makeStore(async () => calendarFor([]), { goals: [goal], stages: [], tasks: [], logs: [], proposals: [] }));
+
+    expect(await screen.findByText('还没有已确认的任务')).toBeTruthy();
+    expect(screen.queryByText(/已逾期，/)).toBeNull();
+  });
+
+  it('修改任务状态会调用 setTaskStatus，并带上任务与目标', async () => {
+    const setTaskStatus = vi.fn(async () => ({ ok: true, message: '已更新演示事实中的任务状态。' }));
+    renderPage(
+      makeStore(async () => fullCalendar, { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] }, {
+        setTaskStatus,
+      }),
+    );
+
+    await screen.findAllByText('逾期任务');
+    const select = screen.getAllByLabelText('逾期任务的状态')[0];
+    fireEvent.mouseDown(select.closest('.ant-select-selector') ?? select);
+    fireEvent.click((await screen.findAllByTitle('进行中'))[0]);
+
+    await waitFor(() => expect(setTaskStatus).toHaveBeenCalledWith('t1', 'IN_PROGRESS'));
+  });
+});
