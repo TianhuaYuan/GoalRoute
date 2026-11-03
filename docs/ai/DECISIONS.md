@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-07 只读日历投影接口（U-12 时间口径）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「按既定顺序：日历数据接口与跨时区投影」；依既有「继续做」「小事代我决定」授权） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增只读 `GET /api/v1/goals/{goalId}/calendar?timezone=<IANA>`。① 时区来源：查询参数优先，其次用户 `users.timezone`（默认 `Asia/Shanghai`），`timezoneSource` 回写 `query`/`user`/`default`；非法时区 `422 INVALID_REQUEST`，`details.violations[].code=INVALID_TIMEZONE`；② `today` 按解析后的时区计算，`dueDate` 是日历日期、不因时区改变；③ `events` 来自已确认任务（含已完成，带 `isCompleted`/`isOverdue`），`isOverdue = dueDate < today 且非 COMPLETED`；④ `weeks` 按 U-12：周一为一周起点，只汇总未完成任务的 `plannedMinutes`，`capacityMinutes = weeklyAvailableMinutes`，容量为 0 或未设置时 `loadRate=null`（不显示 0%）；⑤ `unscheduledTaskCount` 统计无期限任务；`sourceVersion` 与详情/统计同源 |
+| 依据 | `2026-11-03-u-parameters-finalization.md` §3（每周排期、负载率、时区口径已定稿）；列表/详情/日历/统计同源要求 |
+| 明确不做 | 不实现 U-08「即将到期」阈值（未批，不写死）；不新增写路径、不做日历副本、不新增错误码；不把待审方案计入；不改前端 `CalendarPage` 的 mock 演示口径；不解除生产/共享 BLOCK |
+| 证据 | 容器内 `pytest -q tests/api/test_tasks_execution.py` → `6 passed, 1 warning in 1.80s`（新增 2 条日历用例：周一/周负载/完成排除/跨时区 `today` 差异/空目标/非法时区/404）；全量 `66 passed, 1 warning in 9.29s` |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | U-08 批准或时区口径变更时另立条目；撤销时停止该读路径，不回写历史 |
+
 ### D-2026-11-04-06 最小 GitHub Actions CI：只跑测试与构建
 
 | 字段 | 内容 |

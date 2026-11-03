@@ -6,10 +6,10 @@ Every query is filtered by the session user; the client never supplies userId.
 
 from __future__ import annotations
 
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 
 from app.api.deps import require_user_with_csrf
@@ -17,6 +17,9 @@ from app.core.db import session_scope
 from app.core.errors import ApiError
 from app.models.entities import TASK_STATUSES, ExecutionLog, Goal, Stage, Task, User
 from app.schemas.goals import (
+    CalendarEvent,
+    CalendarWeek,
+    GoalCalendar,
     GoalCreateRequest,
     GoalDetail,
     GoalOut,
@@ -35,6 +38,34 @@ NOT_FOUND = "The goal does not exist."
 
 def _source_version(revision: int) -> str:
     return f"sv-{revision}"
+
+
+def _resolve_timezone(raw: str | None, user: User) -> tuple[ZoneInfo, str]:
+    """Query value wins, then the stored user timezone, then the project default."""
+
+    if raw:
+        name, source = raw, "query"
+    elif user.timezone:
+        name, source = user.timezone, "user"
+    else:
+        name, source = "Asia/Shanghai", "default"
+    try:
+        return ZoneInfo(name), source
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ApiError(
+            422,
+            "INVALID_REQUEST",
+            "The timezone is not a valid IANA timezone.",
+            details={
+                "violations": [
+                    {
+                        "path": "timezone",
+                        "code": "INVALID_TIMEZONE",
+                        "message": f"{name!r} is not a valid IANA timezone.",
+                    }
+                ]
+            },
+        )
 
 
 def _goal_out(goal: Goal) -> GoalOut:
@@ -141,6 +172,82 @@ def get_goal_stats(
         plannedActualDifference=difference,
         overdueTasks=overdue_tasks,
         statusCounts=StatusCounts(**counts),
+    )
+
+
+@router.get("/{goalId}/calendar", response_model=GoalCalendar)
+def get_goal_calendar(
+    goalId: str,
+    request: Request,
+    timezone: str | None = Query(default=None),
+    user: User = Depends(require_user_with_csrf),
+) -> GoalCalendar:
+    """Read-only calendar projection (U-12): due dates plus Monday-based weeks.
+
+    Dates are stored as calendar dates, so projection only changes which day
+    counts as "today" and how dates fall into weeks. Pending proposals are
+    excluded because they have no confirmed tasks. U-08 is not applied.
+    """
+
+    zone, timezone_source = _resolve_timezone(timezone, user)
+    with session_scope(request.app.state.session_factory) as session:
+        goal = session.execute(
+            select(Goal).where(Goal.public_id == goalId, Goal.user_id == user.id)
+        ).scalar_one_or_none()
+        if goal is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
+        stages = session.execute(
+            select(Stage).where(Stage.goal_id == goal.id).order_by(Stage.order_index, Stage.id)
+        ).scalars().all()
+        tasks = session.execute(
+            select(Task).where(Task.goal_id == goal.id).order_by(Task.id)
+        ).scalars().all()
+
+    stage_ids = {stage.id: stage.public_id for stage in stages}
+    today = datetime.now(zone).date()
+    scheduled = [task for task in tasks if task.due_date is not None]
+    events = [
+        CalendarEvent(
+            taskId=task.public_id,
+            stageId=stage_ids.get(task.stage_id, ""),
+            title=task.title,
+            status=task.status,
+            dueDate=task.due_date,
+            plannedMinutes=task.planned_minutes,
+            isCompleted=task.status == "COMPLETED",
+            isOverdue=task.due_date < today and task.status != "COMPLETED",
+        )
+        for task in sorted(scheduled, key=lambda task: (task.due_date, task.id))
+    ]
+
+    week_totals: dict[date, int] = {}
+    for task in scheduled:
+        if task.status == "COMPLETED":
+            continue
+        week_start = task.due_date - timedelta(days=task.due_date.weekday())
+        week_totals[week_start] = week_totals.get(week_start, 0) + task.planned_minutes
+
+    capacity = goal.weekly_available_minutes
+    weeks = [
+        CalendarWeek(
+            weekStart=week_start,
+            weekEnd=week_start + timedelta(days=6),
+            plannedMinutes=planned,
+            capacityMinutes=capacity,
+            loadRate=round(planned / capacity, 1) if capacity and capacity > 0 else None,
+        )
+        for week_start, planned in sorted(week_totals.items())
+    ]
+
+    return GoalCalendar(
+        goalId=goal.public_id,
+        sourceVersion=_source_version(goal.revision),
+        timezone=str(zone),
+        timezoneSource=timezone_source,
+        today=today,
+        events=events,
+        weeks=weeks,
+        unscheduledTaskCount=len(tasks) - len(scheduled),
     )
 
 

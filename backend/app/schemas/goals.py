@@ -81,3 +81,44 @@ class GoalStats(BaseModel):
     plannedActualDifference: int | None
     overdueTasks: int
     statusCounts: StatusCounts
+
+
+class CalendarEvent(BaseModel):
+    """A confirmed task's due date, projected into the requested timezone."""
+
+    taskId: str
+    stageId: str
+    title: str
+    status: str
+    dueDate: date
+    plannedMinutes: int
+    isCompleted: bool
+    # dueDate < today in the requested timezone and the task is not COMPLETED.
+    isOverdue: bool
+
+
+class CalendarWeek(BaseModel):
+    """One Monday-based week from the U-12 schedule formula."""
+
+    weekStart: date
+    weekEnd: date
+    # Sum over unfinished tasks whose dueDate falls inside this week.
+    plannedMinutes: int
+    # null when the goal has no weekly capacity configured.
+    capacityMinutes: int | None
+    # plannedMinutes / capacityMinutes, one decimal; null when capacity <= 0.
+    loadRate: float | None
+
+
+class GoalCalendar(BaseModel):
+    """Read-only calendar projection over confirmed tasks (U-12 time rules)."""
+
+    goalId: str
+    sourceVersion: str
+    timezone: str
+    # "query" | "user" | "default"
+    timezoneSource: str
+    today: date
+    events: list[CalendarEvent]
+    weeks: list[CalendarWeek]
+    unscheduledTaskCount: int
