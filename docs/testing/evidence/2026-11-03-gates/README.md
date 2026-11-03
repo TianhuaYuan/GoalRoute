@@ -395,3 +395,20 @@ $ grep -r "@ant-design/pro-components" frontend/package.json frontend/src   # �
 | 依赖约束 | 未引入 `@ant-design/pro-components`，未新增前端依赖 | `package.json` 未变 |
 
 `Not Verified`：真实读屏（NVDA/VoiceOver）、Tab 顺序逐控件走查、axe 自动扫描、移动端抽屉焦点返回。原因：前端无测试框架，接入 axe-core 属新增依赖，超出本批授权。
+
+## 14. 论文草稿成稿与数字核对（2026-11-04）
+
+**产物**：`docs/thesis/00-thesis-draft.md`（摘要 → 绪论 → 相关工作 → 系统设计 → 关键机制 → 实现 → 评测 → 局限 → 结论 → 附录证据索引）。
+
+数字逐条对照来源：
+
+| 论文处 | 数字 | 来源命令 / 文档 |
+| --- | --- | --- |
+| §6.1 | `87 passed`、`2177 statements / 199 missed / 91%` | `docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term` |
+| §6.2 | `24` 路径 / `31` 操作 | `/openapi.json` + `test_openapi_contract.py` |
+| §6.3 | 3 安全用例；`npm audit` 198 依赖 0 漏洞；`pip-audit` 仅 `pip 25.0.1` | 本文件 §12 |
+| §6.4 | mock：3 用例 / 合法率 `1.0` / 回退 0 / 均值 `0.09ms` / 最大 `0.18ms` | `docs/testing/planner-eval-2026-11-04.md`（标注仅 mock） |
+| §6.5 | dump `115112` bytes、11 表一致 | 本文件 §9 |
+| §6.6 | `2212 modules`、`19.55s`；9 步 UI 探针 | `npm run build`；本文件 §6.1 |
+
+标注纪律：mock 数字旁均写「Mock，不代表真实模型效果」；真实模型评测、生产部署、人工可用性分别列在 §6.7「未验证项」。未编造任何质量/延迟/用户研究数据。
