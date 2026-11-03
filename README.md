@@ -12,6 +12,20 @@
 | 测试 | pytest（后端关键流程） |
 | 智能体 | 可配置大模型接口（结构化输出 + 只读工具调用）；供应商待定 |
 
+## 本地运行前端 Mock
+
+可点击原型在 [`frontend/`](frontend/README.md)。安装与启动：
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+生产构建：`cd frontend && npm run build`。
+
+这是 2026-11-13 的演示骨架。本地模拟确认不会调用确认接口。真实 Confirm Apply、Proposal 持久化与正式 Alembic 仍为 **BLOCK**。
+
 ## 学校里程碑
 
 | 节点 | 交付 |
@@ -48,7 +62,7 @@
 
 ## 当前阶段
 
-**文档与详细设计阶段。** 仓库以必要设计文档与选题材料为基线；正式业务代码、ORM/Alembic 正式迁移、Proposal 持久化与 **Confirm Apply** 仍按决策日志为 **BLOCK**（设计缺口未关闭前不得实现正式写入路径）。允许按已批准技术栈推进前端 Mock / 工程骨架（文档基线尚未搭脚手架）。
+**文档与前端 Mock 骨架。** 仓库以必要设计文档与选题材料为基线，并有 [`frontend/`](frontend/README.md) 可点击 Mock。正式业务写入、ORM/Alembic 正式迁移、Proposal 持久化与 **Confirm Apply** 仍按决策日志为 **BLOCK**（设计缺口未关闭前不得实现正式写入路径）。
 
 ## 协作约定
 

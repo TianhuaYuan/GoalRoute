@@ -1,0 +1,139 @@
+import { Alert, Button, Flex, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
+import type { TableColumnsType } from 'antd';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { PageContainer } from '../components/PageContainer';
+import { TASK_STATUS_LABEL } from '../labels';
+import { useDemoStore } from '../mock/store';
+import type { Goal, PriorityLabel } from '../types';
+
+export function GoalsPage() {
+  const navigate = useNavigate();
+  const { state, reset } = useDemoStore();
+  const [keyword, setKeyword] = useState('');
+  const [category, setCategory] = useState<string>('全部');
+  const [priority, setPriority] = useState<PriorityLabel | '全部'>('全部');
+  const [resetOpen, setResetOpen] = useState(false);
+
+  const categories = useMemo(
+    () => ['全部', ...Array.from(new Set(state.goals.map((goal) => goal.category)))],
+    [state.goals],
+  );
+
+  const data = state.goals.filter((goal) => {
+    const matchesKeyword = goal.title.includes(keyword.trim());
+    const matchesCategory = category === '全部' || goal.category === category;
+    const matchesPriority = priority === '全部' || goal.priority === priority;
+    return matchesKeyword && matchesCategory && matchesPriority;
+  });
+
+  const columns: TableColumnsType<Goal> = [
+    {
+      title: '目标',
+      dataIndex: 'title',
+      render: (title: string, goal) => (
+        <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => navigate(`/goals/${goal.goalId}`)}>
+          {title}
+        </Button>
+      ),
+    },
+    { title: '分类', dataIndex: 'category', width: 100 },
+    {
+      title: '优先级（演示）',
+      dataIndex: 'priority',
+      width: 140,
+      render: (value: PriorityLabel) => <Tag>{value}</Tag>,
+    },
+    { title: '截止日', dataIndex: 'dueDate', width: 120 },
+    {
+      title: '每周可投入（分钟）',
+      dataIndex: 'weeklyAvailableMinutes',
+      width: 160,
+    },
+    {
+      title: '已确认任务',
+      key: 'tasks',
+      width: 120,
+      render: (_, goal) => state.tasks.filter((task) => task.goalId === goal.goalId).length,
+    },
+  ];
+
+  return (
+    <PageContainer
+      title="目标"
+      breadcrumb={[{ title: '目标列表' }]}
+      extra={
+        <Space wrap>
+          <Button danger onClick={() => setResetOpen(true)}>
+            清空演示数据
+          </Button>
+          <Button type="primary" onClick={() => navigate('/goals/new')}>
+            新建目标
+          </Button>
+        </Space>
+      }
+    >
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="八周学习目标走查"
+        description="种子目标「八周 Python 基础」一开始没有已确认任务，方案预览里有一份待审初始计划。建议顺序：详情看进度摘要，方案预览里模拟确认，再到阶段任务和执行记录，然后生成调整建议并再次模拟确认。刷新页面会回到这份种子。任务状态示例：待办、进行中、受阻、已完成。"
+      />
+      <Flex gap={12} wrap style={{ marginBottom: 16 }}>
+        <Input
+          allowClear
+          placeholder="按标题筛选"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+          style={{ width: 220 }}
+        />
+        <Select
+          value={category}
+          onChange={setCategory}
+          style={{ width: 160 }}
+          options={categories.map((item) => ({ value: item, label: item === '全部' ? '全部分类' : item }))}
+        />
+        <Select
+          value={priority}
+          onChange={setPriority}
+          style={{ width: 160 }}
+          options={[
+            { value: '全部', label: '全部优先级' },
+            { value: '高', label: '高（演示）' },
+            { value: '中', label: '中（演示）' },
+            { value: '低', label: '低（演示）' },
+          ]}
+        />
+      </Flex>
+      <Typography.Paragraph type="secondary">
+        列表计数只包含已确认任务。优先级是演示标签，不是已定稿枚举。示例状态名：{TASK_STATUS_LABEL.TODO} /{' '}
+        {TASK_STATUS_LABEL.IN_PROGRESS} / {TASK_STATUS_LABEL.BLOCKED} / {TASK_STATUS_LABEL.COMPLETED}。
+      </Typography.Paragraph>
+      <Table<Goal>
+        rowKey="goalId"
+        columns={columns}
+        dataSource={data}
+        scroll={{ x: 860 }}
+        pagination={{ pageSize: 8, hideOnSinglePage: true }}
+        locale={{ emptyText: '没有符合筛选的目标' }}
+      />
+      <Modal
+        title="清空演示数据"
+        open={resetOpen}
+        onCancel={() => setResetOpen(false)}
+        onOk={() => {
+          reset();
+          setResetOpen(false);
+        }}
+        okText="清空"
+        cancelText="取消"
+        okButtonProps={{ danger: true }}
+      >
+        <Typography.Paragraph style={{ marginBottom: 0 }}>
+          这只把浏览器里的演示事实和待审方案恢复到初始种子。没有请求后端。
+        </Typography.Paragraph>
+      </Modal>
+    </PageContainer>
+  );
+}

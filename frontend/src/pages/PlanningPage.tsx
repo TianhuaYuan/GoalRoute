@@ -1,0 +1,325 @@
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  DatePicker,
+  Flex,
+  Input,
+  InputNumber,
+  List,
+  Select,
+  Tag,
+  Typography,
+} from 'antd';
+import dayjs from 'dayjs';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
+import { PageContainer } from '../components/PageContainer';
+import { PendingProposalBanner } from '../components/PendingProposalBanner';
+import { ProposalDiffView } from '../components/ProposalDiffView';
+import { ENTITY_LABEL, MODE_LABEL, OPERATION_LABEL } from '../labels';
+import { hasEffectiveChange, isTaskDraft, stagesForGoal, tasksForGoal } from '../mock/engine';
+import { useDemoStore } from '../mock/store';
+import type { ChangeCommand, PriorityLabel, TaskDraft } from '../types';
+
+function patchCommand(commands: ChangeCommand[], index: number, next: ChangeCommand): ChangeCommand[] {
+  return commands.map((command, itemIndex) => (itemIndex === index ? next : command));
+}
+
+export function PlanningPage() {
+  const { goalId = '' } = useParams();
+  const navigate = useNavigate();
+  const { message } = App.useApp();
+  const store = useDemoStore();
+  const [generating, setGenerating] = useState(false);
+  const goal = store.state.goals.find((item) => item.goalId === goalId);
+
+  if (!goal) {
+    return (
+      <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
+        <Button type="primary" onClick={() => navigate('/goals')}>
+          返回目标列表
+        </Button>
+      </PageContainer>
+    );
+  }
+
+  const tasks = tasksForGoal(store.state.tasks, store.state.stages, goal.goalId);
+  const pending = store.state.proposals.find(
+    (proposal) => proposal.goalId === goal.goalId && proposal.status === 'PENDING_REVIEW',
+  );
+  const latest = store.state.proposals.find((proposal) => proposal.goalId === goal.goalId);
+  const stageNames = new Map(stagesForGoal(store.state.stages, goal.goalId).map((stage) => [stage.stageId, stage.title]));
+  const taskNames = new Map(tasks.map((task) => [task.taskId, task.title]));
+
+  const runGenerate = (kind: 'initial' | 'adjustment') => {
+    setGenerating(true);
+    window.setTimeout(() => {
+      const result = kind === 'initial' ? store.generateInitial(goal.goalId) : store.generateAdjustment(goal.goalId);
+      setGenerating(false);
+      if (result.ok) message.success(result.message);
+      else message.error(result.message);
+    }, 500);
+  };
+
+  return (
+    <PageContainer
+      title="方案预览"
+      breadcrumb={[
+        { title: <Link to="/goals">目标列表</Link> },
+        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
+        { title: '方案预览' },
+      ]}
+      extra={
+        pending ? null : (
+          <Button
+            type="primary"
+            disabled={generating}
+            onClick={() => runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
+          >
+            {tasks.length === 0 ? '生成初始计划（原型模拟）' : '生成调整建议（原型模拟）'}
+          </Button>
+        )
+      }
+    >
+      <Typography.Paragraph type="secondary">
+        正式系统还会核对幂等键、来源版本冲突，并可能返回 202 回读。那些状态见冻结契约第 7 节。本页不做会改写演示事实的假接口。
+      </Typography.Paragraph>
+
+      {generating ? (
+        <List
+          header="生成说明"
+          dataSource={['正在生成（原型模拟）。没有调用模型，正式任务尚未更新。']}
+          renderItem={(text) => <List.Item>{text}</List.Item>}
+        />
+      ) : null}
+
+      {!pending && latest?.status === 'REJECTED' ? <PendingProposalBanner status="REJECTED" /> : null}
+      {!pending && latest?.localNotice ? (
+        <Alert style={{ marginTop: 12 }} type={latest.status === 'APPLIED' ? 'success' : 'info'} showIcon message={latest.localNotice} />
+      ) : null}
+      {!pending && !generating ? (
+        <Typography.Paragraph style={{ marginTop: 16 }}>
+          {tasks.length === 0
+            ? '当前没有待审方案，也没有已确认任务。生成初始计划后，任务列表在模拟确认前仍应为空。'
+            : '当前没有待审方案。可以按已确认任务生成一份调整建议：已完成任务会保留，并可以新增复习任务。原执行记录不会被清掉。'}
+        </Typography.Paragraph>
+      ) : null}
+
+      {pending ? (
+        <Flex vertical gap={16} style={{ marginTop: 8 }}>
+          <PendingProposalBanner status="PENDING_REVIEW" />
+          <div>
+            <Tag>{MODE_LABEL[pending.mode]}</Tag>
+            <Typography.Text type="secondary">
+              方案修订 {pending.proposalRevision} · 来源版本（不透明）{pending.sourceVersion}
+            </Typography.Text>
+            <Typography.Paragraph style={{ marginTop: 8, marginBottom: 0 }}>{pending.summary}</Typography.Paragraph>
+          </div>
+          <List
+            header="生成说明"
+            dataSource={pending.messages}
+            renderItem={(item) => <List.Item>{item.text}</List.Item>}
+            footer="说明文字不是写入通道。看到「已给出待审方案」也不表示任务已经更新。"
+          />
+          <Card>
+            {pending.structureError ? (
+              <Alert
+                type="error"
+                showIcon
+                style={{ marginBottom: 16 }}
+                message="结构错误"
+                description={pending.structureError}
+              />
+            ) : null}
+            {pending.draftDirty ? (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 16 }}
+                message="命令已修改，尚未重算"
+                description="差异表仍是上一份已重算的结果。未重算的草稿不会画成前后对比。"
+              />
+            ) : null}
+            <ProposalDiffView diffs={pending.diffs} />
+            <Typography.Title level={5}>编辑命令</Typography.Title>
+            <Typography.Paragraph type="secondary">
+              改完后要点「提交修改并重算差异（原型模拟）」。这是将来更新待审方案的本地替身，会递增方案修订。
+            </Typography.Paragraph>
+            <Typography.Text>说明</Typography.Text>
+            <Input.TextArea
+              style={{ margin: '8px 0 16px' }}
+              value={pending.draftSummary}
+              onChange={(event) => store.updateDraft(pending.proposalId, { summary: event.target.value })}
+            />
+            <Flex vertical gap={12}>
+              {pending.draftCommands.map((command, index) => {
+                const taskAfter = command.after && isTaskDraft(command.after) ? command.after : null;
+                const label =
+                  taskAfter?.title ??
+                  (command.after && !isTaskDraft(command.after) ? command.after.title : undefined) ??
+                  (command.targetId
+                    ? (taskNames.get(command.targetId) ?? stageNames.get(command.targetId) ?? command.targetId)
+                    : command.localRef);
+                return (
+                  <div key={`${command.operation}-${command.targetId ?? command.localRef}-${index}`}>
+                    <Flex gap={8} wrap align="center">
+                      <Tag>{OPERATION_LABEL[command.operation]}</Tag>
+                      <Typography.Text>{ENTITY_LABEL[command.entityType]}</Typography.Text>
+                      <Typography.Text type="secondary">{label}</Typography.Text>
+                      {command.operation === 'CREATE' ? (
+                        <Button
+                          onClick={() => {
+                            if (command.localRef) store.removeCreateCommand(pending.proposalId, command.localRef);
+                          }}
+                        >
+                          移出这条新增
+                        </Button>
+                      ) : null}
+                    </Flex>
+                    {taskAfter ? (
+                      <Flex gap={12} wrap style={{ marginTop: 8 }}>
+                        <label style={{ flex: '1 1 200px' }}>
+                          <div>标题</div>
+                          <Input
+                            value={taskAfter.title}
+                            onChange={(event) => {
+                              const after: TaskDraft = { ...taskAfter, title: event.target.value };
+                              store.updateDraft(pending.proposalId, {
+                                commands: patchCommand(pending.draftCommands, index, { ...command, after }),
+                              });
+                            }}
+                          />
+                        </label>
+                        <label style={{ flex: '1 1 160px' }}>
+                          <div>期限</div>
+                          <DatePicker
+                            style={{ width: '100%' }}
+                            value={taskAfter.dueDate ? dayjs(taskAfter.dueDate) : null}
+                            onChange={(value) => {
+                              const after: TaskDraft = { ...taskAfter, dueDate: value ? value.format('YYYY-MM-DD') : null };
+                              store.updateDraft(pending.proposalId, {
+                                commands: patchCommand(pending.draftCommands, index, { ...command, after }),
+                              });
+                            }}
+                          />
+                        </label>
+                        <label style={{ flex: '1 1 120px' }}>
+                          <div>预计分钟</div>
+                          <InputNumber
+                            min={0}
+                            precision={0}
+                            style={{ width: '100%' }}
+                            value={taskAfter.plannedMinutes}
+                            onChange={(value) => {
+                              const after: TaskDraft = { ...taskAfter, plannedMinutes: Number(value ?? 0) };
+                              store.updateDraft(pending.proposalId, {
+                                commands: patchCommand(pending.draftCommands, index, { ...command, after }),
+                              });
+                            }}
+                          />
+                        </label>
+                        <label style={{ flex: '1 1 140px' }}>
+                          <div>优先级（演示）</div>
+                          <Select
+                            style={{ width: '100%' }}
+                            value={taskAfter.priority}
+                            options={[
+                              { value: '高', label: '高（演示）' },
+                              { value: '中', label: '中（演示）' },
+                              { value: '低', label: '低（演示）' },
+                            ]}
+                            onChange={(value: PriorityLabel) => {
+                              const after: TaskDraft = { ...taskAfter, priority: value };
+                              store.updateDraft(pending.proposalId, {
+                                commands: patchCommand(pending.draftCommands, index, { ...command, after }),
+                              });
+                            }}
+                          />
+                        </label>
+                        <label style={{ flex: '1 1 220px' }}>
+                          <div>完成条件</div>
+                          <Input
+                            value={taskAfter.completionCriteria}
+                            onChange={(event) => {
+                              const after: TaskDraft = { ...taskAfter, completionCriteria: event.target.value };
+                              store.updateDraft(pending.proposalId, {
+                                commands: patchCommand(pending.draftCommands, index, { ...command, after }),
+                              });
+                            }}
+                          />
+                        </label>
+                      </Flex>
+                    ) : null}
+                    <label style={{ display: 'block', marginTop: 8 }}>
+                      <div>原因</div>
+                      <Input
+                        value={command.reason ?? ''}
+                        onChange={(event) => {
+                          store.updateDraft(pending.proposalId, {
+                            commands: patchCommand(pending.draftCommands, index, {
+                              ...command,
+                              reason: event.target.value,
+                            }),
+                          });
+                        }}
+                      />
+                    </label>
+                  </div>
+                );
+              })}
+            </Flex>
+            <Flex gap={8} wrap style={{ marginTop: 16 }}>
+              <Button
+                disabled={!pending.draftDirty}
+                onClick={() => {
+                  const result = store.recalculate(pending.proposalId);
+                  if (result.ok) message.success(result.message);
+                  else message.error(result.message);
+                }}
+              >
+                提交修改并重算差异（原型模拟）
+              </Button>
+              <Button disabled={!pending.draftDirty} onClick={() => store.abandonDraft(pending.proposalId)}>
+                放弃未重算的修改
+              </Button>
+              <Button
+                onClick={() => {
+                  const result = store.omitOneExistingTask(pending.proposalId);
+                  message.info(result);
+                }}
+              >
+                从命令中去掉一项已有任务
+              </Button>
+            </Flex>
+            <ConfirmApplyBar
+              confirmDisabled={pending.draftDirty || Boolean(pending.structureError) || !hasEffectiveChange(pending.diffs)}
+              rejectDisabled={false}
+              disabledReason={
+                pending.draftDirty
+                  ? '确认按钮读取的是已展示差异。请先重算，或放弃未重算的修改。'
+                  : pending.structureError
+                    ? '结构错误未消除，不能确认。'
+                    : !hasEffectiveChange(pending.diffs)
+                      ? '已展示的差异没有可应用的变更。'
+                      : undefined
+              }
+              onReject={() => {
+                const result = store.rejectPending(pending.proposalId);
+                if (result.ok) message.info(result.message);
+                else message.error(result.message);
+              }}
+              onConfirm={() => {
+                const result = store.confirmShownDiffs(pending.proposalId);
+                if (result.ok) message.success(result.message);
+                else message.error(result.message);
+              }}
+            />
+          </Card>
+        </Flex>
+      ) : null}
+    </PageContainer>
+  );
+}

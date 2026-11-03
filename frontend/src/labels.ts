@@ -1,0 +1,46 @@
+import type { DiffOperation, EntityType, ProposalMode, TaskStatus } from './types';
+
+export const DEMO_USER_LABEL = '演示用户';
+
+export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
+  TODO: '待办',
+  IN_PROGRESS: '进行中',
+  BLOCKED: '受阻',
+  COMPLETED: '已完成',
+};
+
+export const OPERATION_LABEL: Record<DiffOperation, string> = {
+  CREATE: '新增',
+  UPDATE: '修改',
+  KEEP: '保留',
+  DELETE: '删除',
+};
+
+export const ENTITY_LABEL: Record<EntityType, string> = {
+  STAGE: '阶段',
+  TASK: '任务',
+};
+
+export const MODE_LABEL: Record<ProposalMode, string> = {
+  INITIAL: '初始规划',
+  ADJUSTMENT: '调整',
+};
+
+export const FIELD_LABEL: Record<string, string> = {
+  title: '标题',
+  order: '顺序',
+  stageRef: '所属阶段',
+  parentTaskRef: '父任务',
+  status: '状态',
+  dueDate: '期限',
+  priority: '优先级（演示）',
+  plannedMinutes: '预计分钟',
+  completionCriteria: '完成条件',
+};
+
+/** 模拟确认成功时必须同时说清的四件事。 */
+export const MOCK_CONFIRM_SUCCESS =
+  '原型模拟成功。真实确认应用仍为 BLOCK。没有请求后端。这不是 FormalReadback。';
+
+export const PENDING_BANNER_TEXT = '待审建议，尚未生效';
+export const REJECTED_BANNER_TEXT = '已拒绝，尚未生效';
