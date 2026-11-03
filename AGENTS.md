@@ -23,7 +23,7 @@ GoalRoute 是一个面向个人学习目标和个人项目的目标规划与执�
 ## 当前技术基线
 
 - 前端：React、TypeScript、Vite、Ant Design；FullCalendar 用于日历视图，ECharts 用于统计图表。主版本为 Ant Design 6、FullCalendar 7、ECharts 6（ADR-0001 D2）；不引入 Umi 或 `@ant-design/pro-components`。
-- 后端：Python、FastAPI、Pydantic、SQLAlchemy 2.0、Alembic；MySQL 保存业务数据。不使用 SQLModel（ADR-0001 D1）。正式 Alembic 迁移在决策日志闸门关闭前仍为 BLOCK。
+- 后端：Python 3.12、FastAPI、Pydantic v2、SQLAlchemy 2.0、Alembic；**PostgreSQL 16** 保存业务数据（`D-2026-11-03-10`）。不使用 SQLModel（ADR-0001 D1）。正式 Alembic 迁移已在本机开发环境签关闭（`D-2026-11-03-16`）；生产/共享环境仍 BLOCK。
 - 部署：Docker Compose。
 - 测试：后端关键流程使用 pytest；测试具体命令以仓库实际配置为准。
 - 智能体接入支持结构化输出与工具调用的大模型接口。框架方向已接受为 Pydantic AI（ADR-0001，优先 slim 与所选 provider 扩展）；模型供应商、地址和模型名仍不固定，先比较当前需求和集成代价。
@@ -75,8 +75,8 @@ Agent 必须在开始任务时确认自身角色、当前任务范围及允许�
 
 - 保持 `main` 可理解、可运行；按任务大小采用短分支或直接小步提交，以仓库已形成的工作流为准。
 - 提交应聚焦单一目的，提交说明写清变更内容。不要擅自重写、丢弃或覆盖已有历史与工作区改动。
-- 未经用户明确要求，不创建 GitHub Actions、自动部署或其他 CI 工作流。
-- 专项角色与云端 Agent 经程序总负责人授权，可开设文档与工程脚手架 PR；非关键文档与脚手架由程序总负责人代审合入。关键决策（选题范围、技术基线、冻结契约语义、解除 Confirm Apply / 正式 Alembic 等 BLOCK）仍升级给用户 Tianhua。未经审批不得实现 Confirm Apply 正式写入，不得添加正式 Alembic 迁移或业务 ORM 写入路径。
+- CI：已由用户授权建立最小 GitHub Actions（`.github/workflows/ci.yml`，仅测试与构建，不部署；`D-2026-11-04-06`）。新增部署、发布或付费服务仍需用户明确授权。
+- 专项角色与云端 Agent 经程序总负责人授权，可开设文档与工程脚手架 PR；非关键文档与脚手架由程序总负责人代审合入。关键决策（选题范围、技术基线、冻结契约语义、解除生产/共享 BLOCK）仍升级给用户 Tianhua。Confirm Apply、正式 Alembic、Proposal 持久化已按 `D-2026-11-03-16` 在本机开发环境实现并关闭；生产/共享环境保持 BLOCK，不得据此推断可上线。
 
 ## 验证与交付
 

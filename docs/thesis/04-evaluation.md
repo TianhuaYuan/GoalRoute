@@ -29,15 +29,18 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `64 passed, 1 warning in 9.18s` | 2026-11-04 容器内 pytest |
-| 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` 2 条用例 |
+| 后端全量测试 | `66 passed, 1 warning in 9.29s` | 2026-11-04 容器内 pytest |
+| 覆盖率基线 | `1898 statements, 184 missed, 90%`（不设门槛） | `docs/testing/coverage-baseline.md` |
+| 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
+| 日历投影 | 周一周边界、周负载排除已完成、容量 0 时 `loadRate=null`、非法时区 422 | 同上，2 条新用例 |
 | provider 专项 | `14 passed` | `backend/tests/test_planning_provider.py` |
 | 提案生命周期 | `12 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py`；2026-11-04 与 confirm 合并跑 `22 passed` |
 | 确认与恢复 | `10 passed, 1 warning in 3.07s` | `backend/tests/api/test_confirm.py` |
 | 真实库约束负例 | `6 passed` | `backend/tests/db/test_schema_constraints.py` |
-| 迁移可逆 | scratch 库 `head → 0003 → 0002 → 0001 → head` 每步版本正确 | 真实 PostgreSQL |
-| 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41） |
-| 任务/执行写入 | `200/201/200/409/400/422` 真实响应 | PR #42 |
+| 迁移可逆 | scratch 库 `0004 → base → 0004`；`base` 仅 `alembic_version`，`head` 11 表 | [迁移可逆复查](../testing/migration-reversibility.md) |
+| 最小 CI | PR 与 main 两次运行均 `success` | Actions `41675690318` / `41675718580` |
+| 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED currentVersion=sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41）/ 2026-11-04 复跑 |
+| 任务/执行写入 | `200/201/200/409/400/422` 真实响应；统计 `rate=0.3333/planned=600/actual=90/diff=-110` | PR #42；[端到端演示](../demo/end-to-end-demo.md) |
 
 这些结果说明**工程链路可用与可复现**，不说明模型生成质量。
 

@@ -49,7 +49,7 @@ GoalRoute 面向「有明确截止时间、需要拆解执行」的个人目标�
 
 - 本机开发：Docker Compose 三服务；口令只从 `.env` 注入。
 - 生产/共享/未知环境：**未定义**（缺主机、域名、TLS、密钥管理方式），对应闸门与操作保持 BLOCK。
-- CI：仓库未接流水线；当前回归依赖容器内 pytest 与前端构建。
+- CI：GitHub Actions（`.github/workflows/ci.yml`）：后端 `alembic upgrade head` + `pytest -q`，前端 `npm ci && npm run build`；只用免费托管 runner，不部署。授权记录 `D-2026-11-04-06`。
 
 ## 6. 可在论文中展开的点
 
