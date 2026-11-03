@@ -153,6 +153,73 @@ def test_openai_provider_requires_configuration() -> None:
         build_provider(settings)
 
 
+def _provider_content() -> str:
+    return json.dumps(
+        {
+            "commands": [
+                {
+                    "operation": "CREATE",
+                    "entityType": "TASK",
+                    "targetId": None,
+                    "localRef": "task-1",
+                    "after": {"title": "读文档"},
+                    "reason": "retry test",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+
+
+def _retry_provider(handler: Any) -> OpenAICompatibleProvider:
+    return OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+
+
+def test_openai_provider_retries_transient_status_then_succeeds() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        if calls["count"] < 3:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"choices": [{"message": {"content": _provider_content()}}]})
+
+    commands = _retry_provider(handler).plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 3
+    assert commands[0]["operation"] == "CREATE"
+
+
+def test_openai_provider_stops_after_max_attempts() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        return httpx.Response(503)
+
+    with pytest.raises(ProviderError):
+        _retry_provider(handler).plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 3
+
+
+def test_openai_provider_retries_transport_errors() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        if calls["count"] < 2:
+            raise httpx.ConnectError("connection reset", request=request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": _provider_content()}}]})
+
+    commands = _retry_provider(handler).plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 2
+    assert commands[0]["entityType"] == "TASK"
+
+
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
 def test_deterministic_plan_satisfies_eval_contract(case: dict[str, Any]) -> None:
     settings = Settings(model_provider="mock")
