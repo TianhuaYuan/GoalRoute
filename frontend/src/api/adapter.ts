@@ -12,6 +12,7 @@ import type {
   Stage,
   Task,
   TaskStatus,
+  ExecutionLog,
 } from '../types';
 
 /** 后端 DTO 形状（camelCase），与 `backend/app/schemas/proposals.py` 对齐。 */
@@ -143,6 +144,32 @@ export interface CommandPayload {
   reason: string | null;
 }
 
+export interface ExecutionLogDto {
+  logId: string;
+  taskId: string;
+  goalId: string;
+  actualMinutes: number;
+  content: string;
+  blockedReason: string | null;
+  recordedAt: string;
+  createdAt: string;
+}
+
+export interface ExecutionLogListDto {
+  items: ExecutionLogDto[];
+}
+
+export interface ExecutionLogCreateDto {
+  log: ExecutionLogDto;
+  sourceVersion: string;
+  replayed: boolean;
+}
+
+export interface TaskStatusUpdateDto {
+  task: TaskDto;
+  sourceVersion: string;
+}
+
 export interface ProposalUpdatePayload {
   proposalRevision: number;
   summary: string | null;
@@ -195,6 +222,22 @@ export function toTask(dto: TaskDto): Task {
     priority: toPriority(dto.priority),
     plannedMinutes: dto.plannedMinutes,
     completionCriteria: dto.completionCriteria,
+  };
+}
+
+/**
+ * 后端只存 content 与可选 blockedReason；演示页用 outcome 区分两种记录。
+ * 有 blockedReason 视为「受阻原因」，否则为「完成内容」。
+ */
+export function toExecutionLog(dto: ExecutionLogDto): ExecutionLog {
+  return {
+    logId: dto.logId,
+    goalId: dto.goalId,
+    taskId: dto.taskId,
+    actualMinutes: dto.actualMinutes,
+    outcome: dto.blockedReason ? '受阻原因' : '完成内容',
+    note: dto.content,
+    recordedAt: dto.recordedAt,
   };
 }
 

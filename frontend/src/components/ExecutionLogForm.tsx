@@ -1,4 +1,5 @@
 import { Button, DatePicker, Form, Input, InputNumber, Radio, Select } from 'antd';
+import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useEffect } from 'react';
 import { TASK_STATUS_LABEL } from '../labels';
@@ -23,7 +24,7 @@ interface FormShape {
   actualMinutes: number;
   outcome: LogOutcome;
   note: string;
-  recordedAt: Dayjs;
+  recordedAt: Dayjs | undefined;
 }
 
 export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLogFormProps) {
@@ -47,7 +48,8 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
           actualMinutes: values.actualMinutes,
           outcome: values.outcome,
           note: values.note.trim(),
-          recordedAt: values.recordedAt.format('YYYY-MM-DDTHH:mm:ss'),
+          // 留空时用本地当前时间；真实接口模式下服务端时间仍是正式记录时间。
+          recordedAt: (values.recordedAt ?? dayjs()).format('YYYY-MM-DDTHH:mm:ss'),
         });
         form.resetFields(['actualMinutes', 'note', 'recordedAt']);
         form.setFieldValue('outcome', values.outcome);
@@ -92,10 +94,9 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
       <Form.Item
         label="记录时间"
         name="recordedAt"
-        extra="这个时间由你填写。系统不验证现实中的学习成果。"
-        rules={[{ required: true, message: '请填写记录时间' }]}
+        extra="可留空，留空时用当前时间。真实接口模式下本时间只作参考，服务端记录时间为准。系统不验证现实中的学习成果。"
       >
-        <DatePicker showTime format="YYYY-MM-DD HH:mm" style={{ width: '100%' }} />
+        <DatePicker showTime format="YYYY-MM-DD HH:mm" style={{ width: '100%' }} placeholder="留空则用当前时间" />
       </Form.Item>
       <Button type="primary" htmlType="submit" disabled={tasks.length === 0}>
         保存执行记录

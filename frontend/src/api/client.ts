@@ -3,10 +3,13 @@ import type {
   CommandPayload,
   ConfirmationDto,
   ConfirmPayload,
+  ExecutionLogCreateDto,
+  ExecutionLogListDto,
   GoalDetailDto,
   GoalDto,
   ProposalDto,
   ProposalUpdatePayload,
+  TaskStatusUpdateDto,
 } from './adapter';
 
 const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1').replace(/\/$/, '');
@@ -53,7 +56,7 @@ async function ensureCsrfToken(): Promise<string | null> {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
   body?: unknown;
   headers?: Record<string, string>;
 }
@@ -186,6 +189,37 @@ export function confirmProposal(
   idempotencyKey: string,
 ): Promise<ConfirmationDto> {
   return request<ConfirmationDto>(`/proposals/${encodeURIComponent(proposalId)}/confirm`, {
+    method: 'POST',
+    body: payload,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}
+
+export function updateTaskStatus(
+  taskId: string,
+  payload: { status: string; sourceVersion: string },
+): Promise<TaskStatusUpdateDto> {
+  return request<TaskStatusUpdateDto>(`/tasks/${encodeURIComponent(taskId)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function listExecutionLogs(taskId: string): Promise<ExecutionLogListDto> {
+  return request<ExecutionLogListDto>(`/tasks/${encodeURIComponent(taskId)}/execution-logs`);
+}
+
+export function createExecutionLog(
+  taskId: string,
+  payload: {
+    actualMinutes: number;
+    content: string;
+    blockedReason: string | null;
+    recordedAt: string | null;
+  },
+  idempotencyKey: string,
+): Promise<ExecutionLogCreateDto> {
+  return request<ExecutionLogCreateDto>(`/tasks/${encodeURIComponent(taskId)}/execution-logs`, {
     method: 'POST',
     body: payload,
     headers: { 'Idempotency-Key': idempotencyKey },

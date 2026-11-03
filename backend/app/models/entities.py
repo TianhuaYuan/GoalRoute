@@ -211,6 +211,11 @@ class ExecutionLog(IdMixin, Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Idempotency provenance needed to replay POST /tasks/{taskId}/execution-logs
+    # without inserting a second row (D-2026-11-03-13 DEC-06).
+    idempotency_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_version: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
@@ -228,6 +233,14 @@ class ExecutionLog(IdMixin, Base):
         ),
         Index("ix_execution_logs_task_id_recorded_at", "task_id", "recorded_at"),
         Index("ix_execution_logs_goal_id_recorded_at", "goal_id", "recorded_at"),
+        Index(
+            "uq_execution_logs_idempotency",
+            "user_id",
+            "task_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
     )
 
 

@@ -1,0 +1,325 @@
+"""Task status writes and append-only execution logs (D-2026-11-03-13).
+
+Real PostgreSQL experiments inside the Docker backend container. Rows created
+by each test are removed in the fixture teardown.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from app.core.config import Settings
+from app.core.db import session_scope
+from app.main import create_app
+
+CSRF_COOKIE = "XSRF-TOKEN"
+CSRF_HEADER = "X-XSRF-TOKEN"
+PASSWORD = "correct-horse-battery"
+
+
+def _require_database() -> None:
+    url = os.environ.get("DATABASE_URL", "")
+    if not url.startswith("postgresql"):
+        pytest.skip("DATABASE_URL is not a PostgreSQL URL")
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except Exception:
+        engine.dispose()
+        pytest.skip("PostgreSQL is not reachable")
+    engine.dispose()
+
+
+@pytest.fixture()
+def app_client() -> Iterator[tuple[TestClient, list[str]]]:
+    _require_database()
+    app = create_app(Settings.from_env())
+    emails: list[str] = []
+    with TestClient(app) as client:
+        try:
+            yield client, emails
+        finally:
+            with session_scope(app.state.session_factory) as session:
+                for email in emails:
+                    ids = [
+                        row[0]
+                        for row in session.execute(
+                            text("SELECT id FROM users WHERE lower(email) = :email"),
+                            {"email": email},
+                        ).all()
+                    ]
+                    if not ids:
+                        continue
+                    session.execute(
+                        text("DELETE FROM execution_logs WHERE user_id = ANY(:ids)"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM goal_audits WHERE user_id = ANY(:ids)"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM confirmation_executions WHERE user_id = ANY(:ids)"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM proposals WHERE user_id = ANY(:ids)"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM planning_attempts WHERE user_id = ANY(:ids)"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM tasks WHERE goal_id IN "
+                             "(SELECT id FROM goals WHERE user_id = ANY(:ids))"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM stages WHERE goal_id IN "
+                             "(SELECT id FROM goals WHERE user_id = ANY(:ids))"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM goals WHERE user_id = ANY(:ids)"),
+                        {"ids": ids},
+                    )
+                    session.execute(
+                        text("DELETE FROM users WHERE id = ANY(:ids)"), {"ids": ids}
+                    )
+                session.commit()
+
+
+def _headers(client: TestClient) -> dict[str, str]:
+    if client.cookies.get(CSRF_COOKIE) is None:
+        assert client.get("/api/v1/auth/csrf").status_code == 204
+    return {CSRF_HEADER: client.cookies.get(CSRF_COOKIE) or ""}
+
+
+def _register(client: TestClient, emails: list[str]) -> None:
+    email = f"tasks-{uuid.uuid4().hex}@example.com"
+    emails.append(email)
+    assert (
+        client.post(
+            "/api/v1/auth/register",
+            json={"email": email, "password": PASSWORD, "displayName": "Ada"},
+            headers=_headers(client),
+        ).status_code
+        == 201
+    )
+
+
+def _commands(proposal: dict) -> list[dict]:
+    commands = []
+    for diff in proposal["diffs"]:
+        command = {
+            "operation": diff["operation"],
+            "entityType": diff["entityType"],
+            "reason": diff["reason"],
+        }
+        if diff["operation"] == "CREATE":
+            command["localRef"] = diff["localRef"]
+            command["after"] = dict(diff["after"])
+        else:
+            command["targetId"] = diff["targetId"]
+            if diff["operation"] == "UPDATE":
+                command["after"] = dict(diff["after"])
+        commands.append(command)
+    return commands
+
+
+def _confirmed_goal(client: TestClient) -> tuple[str, list[dict]]:
+    goal = client.post(
+        "/api/v1/goals",
+        json={
+            "title": "Task writes",
+            "description": "Local development goal.",
+            "category": "learning",
+            "priority": "NORMAL",
+            "dueDate": "2026-12-31",
+            "weeklyAvailableMinutes": 600,
+            "completionCriteria": "Ship it.",
+        },
+        headers=_headers(client),
+    ).json()
+    attempt = client.post(
+        f"/api/v1/goals/{goal['goalId']}/planning-attempts",
+        json={"clientRequestId": str(uuid.uuid4()), "mode": "INITIAL"},
+        headers=_headers(client),
+    ).json()
+    proposal = client.get(
+        f"/api/v1/proposals/{attempt['proposalId']}", headers=_headers(client)
+    ).json()
+    confirmed = client.post(
+        f"/api/v1/proposals/{proposal['proposalId']}/confirm",
+        json={
+            "proposalRevision": proposal["proposalRevision"],
+            "sourceVersion": proposal["sourceVersion"],
+            "summary": proposal["summary"],
+            "commands": _commands(proposal),
+        },
+        headers={**_headers(client), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    detail = client.get(f"/api/v1/goals/{goal['goalId']}", headers=_headers(client)).json()
+    return goal["goalId"], detail["tasks"]
+
+
+def test_task_status_writes_reopen_and_guards(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+    task_id = tasks[0]["taskId"]
+    sv = "sv-2"
+
+    started = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"status": "IN_PROGRESS", "sourceVersion": sv},
+        headers=_headers(client),
+    )
+    assert started.status_code == 200, started.text
+    assert started.json()["task"]["status"] == "IN_PROGRESS"
+    assert started.json()["task"]["stageId"]
+    assert started.json()["sourceVersion"] == "sv-3"
+
+    stale = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"status": "COMPLETED", "sourceVersion": sv},
+        headers=_headers(client),
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["error"]["code"] == "SOURCE_VERSION_CONFLICT"
+
+    completed = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"status": "COMPLETED", "sourceVersion": "sv-3"},
+        headers=_headers(client),
+    )
+    assert completed.status_code == 200, completed.text
+    assert completed.json()["sourceVersion"] == "sv-4"
+
+    illegal = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"status": "IN_PROGRESS", "sourceVersion": "sv-4"},
+        headers=_headers(client),
+    )
+    assert illegal.status_code == 422, illegal.text
+    violation = illegal.json()["error"]["details"]["violations"][0]
+    assert violation["code"] == "ILLEGAL_STATUS_TRANSITION"
+
+    reopened = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"status": "TODO", "sourceVersion": "sv-4"},
+        headers=_headers(client),
+    )
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["sourceVersion"] == "sv-5"
+
+    detail = client.get(f"/api/v1/goals/{goal_id}", headers=_headers(client)).json()
+    row = next(item for item in detail["tasks"] if item["taskId"] == task_id)
+    assert row["status"] == "TODO"
+
+    with session_scope(client.app.state.session_factory) as session:
+        operations = [
+            item[0]
+            for item in session.execute(
+                text(
+                    "SELECT operation FROM goal_audits WHERE entity_public_id = :id "
+                    "ORDER BY id"
+                ),
+                {"id": task_id},
+            ).all()
+        ]
+    # Confirm Apply already wrote a CREATE audit for this task entity.
+    assert [item for item in operations if item != "CREATE"] == [
+        "UPDATE",
+        "UPDATE",
+        "REOPEN",
+    ]
+
+
+def test_execution_logs_replay_and_conflicts(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+    task_id = tasks[0]["taskId"]
+    key = str(uuid.uuid4())
+    body = {"actualMinutes": 45, "content": "Finished chapter 1.", "blockedReason": None}
+
+    created = client.post(
+        f"/api/v1/tasks/{task_id}/execution-logs",
+        json=body,
+        headers={**_headers(client), "Idempotency-Key": key},
+    )
+    assert created.status_code == 201, created.text
+    payload = created.json()
+    assert payload["replayed"] is False
+    assert payload["sourceVersion"] == "sv-3"
+    log_id = payload["log"]["logId"]
+    assert payload["log"]["recordedAt"]
+    assert payload["log"]["goalId"] == goal_id
+
+    replay = client.post(
+        f"/api/v1/tasks/{task_id}/execution-logs",
+        json={**body, "recordedAt": None},
+        headers={**_headers(client), "Idempotency-Key": key},
+    )
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["replayed"] is True
+    assert replay.json()["log"]["logId"] == log_id
+
+    different = client.post(
+        f"/api/v1/tasks/{task_id}/execution-logs",
+        json={**body, "content": "Something else."},
+        headers={**_headers(client), "Idempotency-Key": key},
+    )
+    assert different.status_code == 409, different.text
+    assert different.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
+
+    missing = client.post(
+        f"/api/v1/tasks/{task_id}/execution-logs",
+        json=body,
+        headers=_headers(client),
+    )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["error"]["code"] == "MISSING_IDEMPOTENCY_KEY"
+
+    malformed = client.post(
+        f"/api/v1/tasks/{task_id}/execution-logs",
+        json=body,
+        headers={**_headers(client), "Idempotency-Key": "not-a-uuid"},
+    )
+    assert malformed.status_code == 400, malformed.text
+    assert malformed.json()["error"]["code"] == "MALFORMED_REQUEST"
+
+    listed = client.get(
+        f"/api/v1/tasks/{task_id}/execution-logs", headers=_headers(client)
+    )
+    assert listed.status_code == 200, listed.text
+    assert [item["logId"] for item in listed.json()["items"]] == [log_id]
+
+    stale = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"status": "IN_PROGRESS", "sourceVersion": "sv-2"},
+        headers=_headers(client),
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["error"]["code"] == "SOURCE_VERSION_CONFLICT"
+
+    with session_scope(client.app.state.session_factory) as session:
+        logs = session.execute(
+            text("SELECT operation FROM goal_audits WHERE entity_public_id = :id"),
+            {"id": log_id},
+        ).all()
+    assert [row[0] for row in logs] == ["LOG"]
