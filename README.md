@@ -24,27 +24,37 @@
 ## 文档入口
 
 - 协作与边界：[`AGENTS.md`](AGENTS.md)
+- 站立规则：[`docs/ai/GOVERNANCE.md`](docs/ai/GOVERNANCE.md)
+- 角色与 RACI：[`docs/ai/AGENT_ROLES.md`](docs/ai/AGENT_ROLES.md)
+- 必要文档集：[`docs/ai/DOC_SET.md`](docs/ai/DOC_SET.md)
+- 企业级研发流程：[`docs/ai/ENGINEERING_FLOW.md`](docs/ai/ENGINEERING_FLOW.md)
+- 代审清单：[`docs/ai/REVIEW_CHECKLIST.md`](docs/ai/REVIEW_CHECKLIST.md)
+- 当前状态：[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)
 - 项目定义：[`docs/00-project-brief.md`](docs/00-project-brief.md)
 - 需求归档：[`docs/requirements.md`](docs/requirements.md)
 - 架构基线：[`docs/architecture.md`](docs/architecture.md)
-- 开发流程：[`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)
+- Agent 微循环：[`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)
 - ADR / 决策：[`docs/decisions/`](docs/decisions/)
 - 冻结契约：[`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md)
 - 选题原文（docx）：[`docs/毕业设计选题报告_v7.docx`](docs/毕业设计选题报告_v7.docx)
 - GitHub 参考评估：[`docs/research/github-evaluation.md`](docs/research/github-evaluation.md)
 - 本轮借鉴候选：[`docs/research/reference-projects-2026-11.md`](docs/research/reference-projects-2026-11.md)
 
+## 工程过程
+
+程序总负责人 Bot「Hua」维护站立规则，并代审合入非关键文档与脚手架。专项 Bot 按 [`docs/ai/AGENT_ROLES.md`](docs/ai/AGENT_ROLES.md) 的文件所有权工作。阶段顺序见 [`docs/ai/ENGINEERING_FLOW.md`](docs/ai/ENGINEERING_FLOW.md)。当前闸门与里程碑见 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)。Confirm Apply 与正式 Alembic 在设计 P1 关闭前保持 BLOCK。
+
 ## 当前阶段
 
-**文档与详细设计阶段。** 仓库以必要设计文档与选题材料为基线；正式业务代码、ORM/Alembic 正式迁移、Proposal 持久化与 **Confirm Apply** 仍按决策日志为 **BLOCK**（设计缺口未关闭前不得实现正式写入路径）。允许按已批准技术栈推进前端 Mock / 工程骨架（本提交尚未搭脚手架）。
+**文档与详细设计阶段。** 仓库以必要设计文档与选题材料为基线；正式业务代码、ORM/Alembic 正式迁移、Proposal 持久化与 **Confirm Apply** 仍按决策日志为 **BLOCK**（设计缺口未关闭前不得实现正式写入路径）。允许按已批准技术栈推进前端 Mock / 工程骨架（文档基线尚未搭脚手架）。
 
 ## 协作约定
 
 - **Notion**：任务板、交接与进度看板（协作调度）。
 - **本仓库 `docs/` + GitHub**：需求、架构、ADR、契约与实现真相；代码以 Git 为准。
-- 多 Agent 协作遵循 `AGENTS.md` 与 `docs/ai/WORKFLOW.md`；跨会话交接用 `docs/handoffs/TEMPLATE.md`。
+- 多 Agent 协作遵循 `AGENTS.md`、`docs/ai/GOVERNANCE.md` 与 `docs/ai/WORKFLOW.md`；跨会话交接用 `docs/handoffs/TEMPLATE.md`。
 - 智能体不得绕过后端直接改业务数据；未确认、工具失败或校验失败时原数据不变。
 
 ## 仓库状态
 
-私有仓库。当前提交为文档基线重建（原本机 Git worktree 引用已失效，已在主目录重建干净 `main`）。
+私有仓库。文档基线为 `244026e`（原本机 Git worktree 引用已失效，已在主目录重建干净 `main`）。阶段与闸门以 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 为准。
