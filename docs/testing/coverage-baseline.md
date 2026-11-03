@@ -21,6 +21,15 @@ TOTAL  2088 statements  200 missed  90% coverage
 
 新增 `app/core/observability.py` 与 `app/api/routes/diagnostics.py` 后语句数 +190、未覆盖 +16，整体比例仍为 90%。
 
+**2026-11-04 复测（加入最小指标端点，`D-2026-11-04-15`）：**
+
+```text
+TOTAL  2129 statements  200 missed  91% coverage
+79 passed, 1 warning in 21.95s
+```
+
+新增指标端点与两条用例后：`app/core/observability.py` 99%（77 行、1 行未覆盖）、`app/api/routes/diagnostics.py` 100%、`app/schemas/diagnostics.py` 100%；整体升到 91%（未设门槛，仅记录）。
+
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 
 ## 分模块现状

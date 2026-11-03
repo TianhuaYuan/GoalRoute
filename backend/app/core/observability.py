@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
+import time
 from collections import deque
 from datetime import UTC, datetime
 from typing import Any
@@ -131,3 +133,45 @@ class ErrorInbox:
 
     def __len__(self) -> int:
         return len(self._items)
+
+
+class RequestMetrics:
+    """Minimal process-local counters; no external metrics backend.
+
+    Buckets are fixed and cheap on purpose: totals, per-status counts, count of
+    5xx responses and duration sum/max. Percentiles are intentionally omitted
+    because a real histogram would need a metrics store, which is out of scope.
+    """
+
+    def __init__(self) -> None:
+        self.started_at = utc_now()
+        self._monotonic_started = time.monotonic()
+        self._lock = threading.Lock()
+        self._total = 0
+        self._status_counts: dict[str, int] = {}
+        self._server_errors = 0
+        self._duration_sum = 0.0
+        self._duration_max = 0.0
+
+    def observe(self, status_code: int, duration_ms: float) -> None:
+        key = str(status_code)
+        with self._lock:
+            self._total += 1
+            self._status_counts[key] = self._status_counts.get(key, 0) + 1
+            if status_code >= 500:
+                self._server_errors += 1
+            self._duration_sum += duration_ms
+            self._duration_max = max(self._duration_max, duration_ms)
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            average = round(self._duration_sum / self._total, 1) if self._total else 0.0
+            return {
+                "startedAt": self.started_at,
+                "uptimeSeconds": round(time.monotonic() - self._monotonic_started, 1),
+                "totalRequests": self._total,
+                "statusCounts": dict(self._status_counts),
+                "serverErrorCount": self._server_errors,
+                "averageDurationMs": average,
+                "maxDurationMs": round(self._duration_max, 1),
+            }

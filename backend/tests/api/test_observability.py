@@ -109,6 +109,37 @@ def test_diagnostics_is_local_only(client: TestClient) -> None:
     assert hidden.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
 
 
+def test_metrics_counts_requests_and_errors(client: TestClient) -> None:
+    assert client.get("/api/v1/diagnostics/metrics").json()["totalRequests"] == 0
+
+    client.get("/health")
+    after_health = client.get("/api/v1/diagnostics/metrics").json()
+    assert after_health["totalRequests"] == 2
+    assert after_health["statusCounts"] == {"200": 2}
+    assert after_health["serverErrorCount"] == 0
+    assert after_health["averageDurationMs"] >= 0.0
+    assert after_health["uptimeSeconds"] >= 0.0
+
+    client.app.add_api_route("/__boom_metrics", _boom, methods=["GET"])
+    client.get("/__boom_metrics")
+    after_failure = client.get("/api/v1/diagnostics/metrics").json()
+    assert after_failure["serverErrorCount"] == 1
+    assert after_failure["statusCounts"]["500"] == 1
+
+
+def test_metrics_is_local_only() -> None:
+    settings = Settings(
+        app_env="ci",
+        database_url="postgresql+psycopg://postgres:postgres@127.0.0.1:1/goalroute_dev",
+        db_connect_timeout_seconds=1,
+        cors_origins="",
+    )
+    with TestClient(create_app(settings)) as ci_client:
+        hidden = ci_client.get("/api/v1/diagnostics/metrics")
+    assert hidden.status_code == 404
+    assert hidden.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+
+
 def test_error_inbox_is_bounded_and_sanitized() -> None:
     inbox = ErrorInbox(capacity=2)
     for index in range(3):

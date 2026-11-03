@@ -13,7 +13,7 @@
 | 迁移 | Alembic `0001`～`0004`，`head` 11 张表（含 `alembic_version`） | `backend/alembic/versions/` |
 | 编排 | Docker Compose：`db` / `backend` / `frontend`(profile) / `frontend-dev`(profile) | `docker-compose.yml` |
 | 配置 | 环境变量样例；密钥只在 `.env`（已 gitignore） | `.env.example`、`docs/dev/docker.md` |
-| 测试 | 后端 77 条（容器内，真实 PostgreSQL）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| 测试 | 后端 79 条（容器内，真实 PostgreSQL）；前端 `tsc -b && vite build` | `backend/tests/`、`frontend/` |
 | CI | GitHub Actions：仅测试与构建，不部署、不接付费服务 | `.github/workflows/ci.yml` |
 | 演示 | 端到端可复跑脚本（含 U-10 更正与可观测性自检） | `docs/demo/end-to-end-demo.md` |
 | 证据 | 单元/接口/真实 HTTP/自动化 UI 走查/覆盖率/迁移可逆 | `docs/testing/` |
@@ -27,7 +27,7 @@ Copy-Item .env.example .env            # 把 POSTGRES_PASSWORD 改成自己的�
 docker compose up -d db backend
 docker compose exec -T backend alembic upgrade head
 docker compose exec -T backend alembic current          # 0004_execution_log_idempotency (head)
-docker compose exec -T backend python -m pytest -q      # 77 passed
+docker compose exec -T backend python -m pytest -q      # 79 passed
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready    # {"status":"ok"}
 
 docker compose --profile frontend run --rm frontend npm ci
@@ -53,9 +53,10 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 执行记录追加 + 24h 限窗更正 + 审计 | 已实现 | `test_tasks_execution.py`（U-10） |
 | 统计（U-12）与日历投影（U-08 阈值 3 天，可配） | 已实现 | 同上；日历 `dueSoonDays`/`isDueSoon` |
 | 前端 api 模式写入闭环 | 已实现 | PR #55；自动化 UI 走查 PASS（`D-2026-11-04-12`） |
-| 可观测性（JSON 日志 / `X-Request-ID` / 本地错误收件箱 / 安全头） | 已实现 | `test_observability.py`（8）；PR #57 |
+| 可观测性（JSON 日志 / `X-Request-ID` / 本地错误收件箱 / 安全头） | 已实现 | `test_observability.py`（10）；PR #57 |
+| 最小指标端点（进程内计数，仅本地） | 已实现 | `test_observability.py`；`GET /api/v1/diagnostics/metrics`（`D-2026-11-04-15`） |
 | 迁移可逆 | 已验证 | `docs/testing/migration-reversibility.md` |
-| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2088 stmts / 200 miss / 90%） |
+| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2129 stmts / 200 miss / 91%） |
 | CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
 | 看板页 | 未实现 | 不在 11-13 范围（`D-2026-11-03-09`） |

@@ -190,6 +190,10 @@ try { Invoke-WebRequest http://127.0.0.1:8000/api/v1/nope } catch {
 
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/diagnostics/errors
 # 期望：{"capacity":50,"count":0,"items":[]}（只记录 5xx；进程重启清空；APP_ENV!=local 时该路径 404）
+
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/diagnostics/metrics
+# 期望：{"startedAt":"...","uptimeSeconds":..,"totalRequests":N,"statusCounts":{"200":M},"serverErrorCount":0,"averageDurationMs":..,"maxDurationMs":..}
+# 计数自进程启动起累加；重启归零；不做百分位（D-2026-11-04-15）
 ```
 
 按 `requestId` 在日志里定位同一次请求：

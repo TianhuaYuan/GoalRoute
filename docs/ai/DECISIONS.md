@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-15 最小运行指标端点（进程内计数，仅本地）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04「安全与可观测性（日志、请求追踪、错误上报不接付费服务）」的同一授权范围） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增 `RequestMetrics`（进程内计数：总数、按状态码计数、5xx 数、耗时和/最大值）与只读 `GET /api/v1/diagnostics/metrics`，仅在 `APP_ENV=local` 可达，其他环境 `404`。中间件在每次请求结束时记录；重启清零 |
+| 依据 | 完成 `docs/ai/GRADUATION_COMPLETION_PLAN.md` §3 的「最小指标端点」，不引入 Prometheus/付费 APM |
+| 明确不做 | 不做百分位/直方图（需指标存储）；不暴露 `userId` 或路径明细；不落库、不外发；不新增迁移；不解除生产/共享 BLOCK |
+| 证据 | 容器内 `pytest -q` → `79 passed, 1 warning`；`test_observability.py` → `10 passed`；真实 HTTP：重启后首次 `GET /api/v1/diagnostics/metrics` → `totalRequests=0`，再 `GET /api/v1/health` 后同一接口 → `totalRequests=2, statusCounts={"200":2}, averageDurationMs=27.1, maxDurationMs=34.2`；覆盖率 `2129/200/91%` |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户要求改用标准指标协议或接入外部存储；撤销另立记录 |
+
 ### D-2026-11-04-14 交付收口：演示脚本、交付清单与论文素材（文档 only）
 
 | 字段 | 内容 |

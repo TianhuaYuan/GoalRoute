@@ -112,22 +112,22 @@ alembic_version
 - **仍未做人工浏览器点检**；本节记录的是自动化驱动的 UI 走查，不改变 `D-2026-11-04-01` 的「非 UI 联调」原结论。
 - 生产/共享/未知环境不签。
 
-## 7. 可观测性与安全响应头（2026-11-04，`D-2026-11-04-13`）
+## 7. 可观测性与安全响应头（2026-11-04，`D-2026-11-04-13` / `D-2026-11-04-15`）
 
-**口径：只记录实际执行过的命令与输出；不接入第三方错误上报，不落业务库。**
+**口径：只记录实际执行过的命令与输出；不接入第三方错误上报或指标存储，不落业务库。**
 
 容器内全量测试：
 
 ```text
 $ docker compose exec -T backend python -m pytest -q
-77 passed, 1 warning in 10.87s
+79 passed, 1 warning in 10.93s
 ```
 
-专项（8 条用例）：
+专项（10 条用例）：
 
 ```text
 $ docker compose exec -T backend python -m pytest -q tests/api/test_observability.py
-8 passed, 1 warning in 0.46s
+10 passed, 1 warning in 0.56s
 ```
 
 真实 HTTP 探针（`docker compose restart backend` 之后）：
@@ -146,6 +146,13 @@ GET /api/v1/nope
 
 GET /api/v1/diagnostics/errors
   200 {"capacity":50,"count":0,"items":[]}
+
+GET /api/v1/diagnostics/metrics（restart 后第一次）
+  200 {"startedAt":"2026-11-03T18:02:48.066Z","uptimeSeconds":4.4,"totalRequests":0,"statusCounts":{},"serverErrorCount":0,"averageDurationMs":0.0,"maxDurationMs":0.0}
+
+GET /api/v1/health
+GET /api/v1/diagnostics/metrics（同一进程，第二次）
+  200 {"startedAt":"2026-11-03T18:02:48.066Z","uptimeSeconds":4.6,"totalRequests":2,"statusCounts":{"200":2},"serverErrorCount":0,"averageDurationMs":27.1,"maxDurationMs":34.2}
 ```
 
 容器日志（单行 JSON，`path` 用路由模板）：
@@ -161,5 +168,6 @@ GET /api/v1/diagnostics/errors
 | --- | --- | --- |
 | 真实 500 探针 | `Not Verified` | 运行中的本机后端没有可触发未捕获异常的路由；500 信封与收件箱由 `tests/api/test_observability.py` 覆盖（临时注册 `/__boom`） |
 | 外部日志聚合/APM | 不接 | 只用 stdout JSON 与进程内缓冲；用户后续若要接，需另行授权 |
+| 指标百分位/持久化 | 不做 | 只有总数、状态码计数、5xx 与耗时和/最大值；百分位需要指标存储，明确不做（`D-2026-11-04-15`） |
 | 生产/共享环境的诊断接口 | 不签 | `APP_ENV!=local` 一律 `404`；无目标环境与密钥管理方式 |
 
