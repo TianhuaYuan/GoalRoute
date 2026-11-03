@@ -48,6 +48,15 @@ TOTAL  2177 statements  198 missed  91% coverage
 
 新增 `tests/api/test_boundary_cases.py`（5 条）覆盖跨周、10 年视界、跨时区、空目标与 63 任务，未覆盖 -1（`app/services/confirm.py` 部分错误分支仍缺）；语句总数不变，整体维持 91%。`backend/scripts/measure_latency.py` 不在 `--cov=app` 范围内。
 
+**2026-11-04 复测（硬日历边界 + 315 任务 + 并发用例，`D-2026-11-04-26` / `-27` / `-28`）：**
+
+```text
+TOTAL  2177 statements  197 missed  91% coverage
+102 passed, 1 warning in 51.78s
+```
+
+新增 `tests/api/test_hard_boundaries.py`（4）、`test_scale_315_tasks_stats_and_calendar`（1）与 `tests/api/test_concurrency.py`（5），未覆盖由 198 降到 197；语句总数不变，整体维持 91%。`tasks.py::_lock_goal` 的 `populate_existing=True` 修复由并发用例覆盖。`--cov` 下耗时从 `~26s` 增至 `51.78s`。
+
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 
 ## 分模块现状

@@ -12,7 +12,7 @@
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| `main` 快照 | 代码提交 `4a34324`（PR #46 squash，plan provider）；本页/台账/闸门路线图随 PR #47 合入。`feat/planner-provider`、`feat/planning-lifecycle-evidence` 随合并删除 |
+| `main` 快照 | 代码提交 `6a83ccb`（PR #74 squash，并发 stale revision 修复）；此前 PR #72 硬日历边界、#73 315 任务规模已合入。本页随本轮文档 PR 更新；`feat/*` 远端分支随合并删除 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 
@@ -38,7 +38,7 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 
 | 日历日 | 交付 | 相对本页 |
 | --- | --- | --- |
-| 2026-11-13 | 软件原型（主流程页面与交互，可用 Mock） | **Mock 可直接上台**：2026-11-03 单次会话复跑 P-01～P-11 全 PASS，新增 11 张截图（`docs/testing/evidence/2026-11-13-rehearsal-2026-11-03/mock/`）；执行页「记录时间」已放宽。API 演示仅本机真实接口（写入链路 `200/201/409/400/422` 已实证），但**浏览器内写入走查 `Not Verified`**（会话注入被策略拒绝）。节点最终验收仍待用户确认；看板不在范围（`D-2026-11-03-09`） |
+| 2026-11-13 | 软件原型（主流程页面与交互，可用 Mock） | **Mock 可直接上台**：2026-11-03 单次会话复跑 P-01～P-11 全 PASS，新增 11 张截图（`docs/testing/evidence/2026-11-13-rehearsal-2026-11-03/mock/`）；执行页「记录时间」已放宽。API 演示仅本机真实接口（写入链路 `200/201/409/400/422` 已实证）；浏览器端到端仍 **`Not Verified`**（容器无外网无法装 Playwright，宿主完整链路未跑通，见 `D-2026-11-04-29` 与证据 §22）。节点最终验收仍待用户确认；看板不在范围（`D-2026-11-03-09`） |
 | 2026-12-18 | 一期产品（账号隔离、持久化、建议→确认→写入闭环） | 本机开发四闸已开启；PostgreSQL 16 容器就绪，Alembic 到 `0004`，业务表（goals/stages/tasks/proposals/execution_logs/audits）已落地，任务状态与执行记录写入在本机可用（#42）。P1 仍未关闭，账号隔离/路由/Agent 运行时的完整证据待补 |
 | 2027-01-17 | 完整系统（多视图、提醒、统计、历史、部署与测试） | 范围不因阶段排序缩减 |
 | 2027-02-26 | 论文完整初稿 | 材料随设计与测试文档积累 |
@@ -110,6 +110,7 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 - 2026-11-04 追加（运维化，`D-2026-11-04-22`）：新增 `scripts/backup.ps1`（daemon/容器/healthy 前置检查、`pg_dump -Fc`、`pg_restore --list` 校验、`docker cp` 字节数比对与 SHA-256、同名文件拒绝覆盖）与 `scripts/restore.ps1`（只恢复新建临时库、拒绝 `goalroute_dev` 与已存在库、`--exit-on-error`、校验 11 表与 `alembic_version` 后默认删库，失败保留现场）；`docs/dev/release-and-rollback.md` 写清发布前检查、发布、代码/迁移/数据回滚与脚本契约；`.gitignore` 加 `backups/`。本机实测：备份 `67691` bytes / 归档 124 项；恢复 `tables=11`、`alembicVersion=0004_execution_log_idempotency`、`liveDatabaseTouched=false`；三条拒绝路径退出码 1；容器内 `pytest -q` → `87 passed, 1 warning in 13.34s`。仅本机 Docker，不承诺生产。
 - 2026-11-04 追加（交付收尾，`D-2026-11-04-21`）：`README.md` 测试期望改 `87 passed`、补审计路由与错误码表指针、复现证据补契约/安全/论文/接管步骤；`docs/demo/delivery-checklist.md` 新增 §7「新主 Agent 30 分钟接手验证」（逐段命令 + 通过标准 + BLOCK/待 key/`Not Verified` 边界）。仅文档，未改代码与依赖。
 - 2026-11-04 追加（论文完整草稿，`D-2026-11-04-20`）：新增 `docs/thesis/00-thesis-draft.md`，按通用结构写满摘要→结论（背景、相关工作、系统设计、关键机制、实现、评测、局限），附录给证据索引；所有数字来自真实命令输出，mock 基线显式标注「不代表真实模型效果」，真实模型/生产/人工可用性列入未验证项；`docs/thesis/README.md` 事实表同步为 `87 passed` 并补契约/安全/扫描行。未编造任何实验数据。
+- 2026-11-04 追加（硬边界 / 规模 / 并发 / 前端 E2E，`D-2026-11-04-26`/`-27`/`-28`/`-29`）：新增 `test_hard_boundaries.py`（春季/秋季 DST、2028-02-29、跨年，4 条）与 `test_scale_315_tasks_stats_and_calendar`（315 任务，`stats 8.94/9.70/15.93ms`、`calendar 10.31/10.84/16.85ms`）；新增 `test_concurrency.py`（5 条）并修复 `tasks.py::_lock_goal` 锁后未刷新 `revision` 导致的同版本双成功；前端完整 E2E 未跑通，按用户指令标 `Not Verified`，未用截图冒充（容器 DNS/代理不可达；宿主 Chrome 可启动但 Chromium 下载不完整；一次尝试到达目标详情后在生成方案步骤失败），账号/目标已清理（`e2e.*` = 0）。容器内全量 `102 passed, 1 warning in 51.78s`，覆盖率 `2177 / 197 / 91%`。证据 §19–§22。
 - 2026-11-04 追加（前端无障碍与失败重试，`D-2026-11-04-19`）：`AppShell` 加 skip link、`nav` 地标、`role="main"`/`aria-busy`，并把 store `error` 呈现为带「重试」的全局 `Alert`；`CalendarPage` 读取失败文案与重试；`DashboardPage` 图表补 `role="img"`+`aria-label`、无任务时补 `Empty`。未引入 `@ant-design/pro-components`，未新增前端依赖；`npm run build` 通过（2212 modules，19.55s）。读屏/Tab 顺序/axe 扫描仍 `Not Verified`。
 - 2026-11-04 追加（安全负向用例与依赖扫描，`D-2026-11-04-18`）：修复 `GET /api/v1/auth/csrf` 在已带 Session Cookie 时因缺 `CSRF_COOKIE_NAME` 导入而 `500` 的真实缺陷；新增 `backend/tests/api/test_security_negative.py`（3 用例覆盖 CSRF 先于资源解析、Session 篡改与登出重放、跨账号 12 条路径隔离）；`pip-audit` 仅命中基础镜像 `pip 25.0.1`（6 个唯一告警，运行时依赖 0 漏洞）、`npm audit` 0 漏洞（198 依赖），均只报告未改版本。容器内 `pytest -q` → `87 passed, 1 warning in 13.47s`。生产/共享仍 BLOCK。
 - 2026-11-04 追加（接口与文档一致性，`D-2026-11-04-17`）：新增 `backend/tests/api/test_openapi_contract.py`，对 `/openapi.json` 的 `(method, path)` 集合做等值断言并要求 `operationId` 唯一；`docs/design/api-skeleton.md` 新增 §14（实测 24 路径 / 31 操作的路由表、错误码总表、文档差异处理），并修正 §12.1「任务与执行记录路由仍未注册」与 §12.4 的过期表述。容器内 `pytest -q` → `84 passed, 1 warning in 10.96s`。实测发现运行中的 uvicorn 未随源码重载导致 `audits` 缺失，重启后一致。不新增路由、不改错误码取值、不解除生产/共享 BLOCK。

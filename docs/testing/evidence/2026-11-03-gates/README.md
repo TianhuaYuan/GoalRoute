@@ -557,3 +557,39 @@ race_goal_create statuses=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]
 全量回归：`102 passed, 1 warning in 28.58s`。
 
 **未验证**：多进程/多实例部署下的并发；`pgbouncer` 事务池；远高于 10 并发的压力；锁等待超时配置；跨目标批量写入。
+
+## 22. 前端端到端（2026-11-04，`Not Verified`）
+
+**结论：整条浏览器链路未完成验证，不记为通过。** 本节只记录真实限制与清理结果。
+
+### 22.1 容器内不可行（实测）
+
+- `npm ping` 失败：`getaddrinfo ENOTFOUND host.docker.internal`；
+- 去掉代理直连：`EAI_AGAIN registry.npmjs.org`（DNS 不可用）；
+- 尝试宿主网关代理 `172.18.0.1:7180`：`connect ENETUNREACH`。
+
+因此容器内无法安装 Playwright，也无法下载 Chromium；未在容器内绕过网络限制。
+
+### 22.2 宿主尝试（真实执行）
+
+| 步骤 | 结果 |
+| --- | --- |
+| `npm ping --proxy=http://127.0.0.1:7180` | `PONG 633ms` |
+| 安装 `playwright@1.47.2`（临时目录 `gr-e2e`） | 成功 |
+| `npx playwright install chromium` | 失败：Playwright 读到 npm 配置的代理端口 `7890`（不可用） |
+| `node node_modules/playwright/cli.js install chromium` + `HTTPS_PROXY=127.0.0.1:7180` | 下载未完成：`chromium-1134/chrome-win` 仅 `chrome.dll`（`252333289` bytes）与 manifest，缺 `chrome.exe` |
+| 系统 Chrome 回退：`chromium.launch({channel:'chrome'})` | `LAUNCH_OK 156.0.8078.80` |
+
+### 22.3 为什么仍标 `Not Verified`
+
+- 另一次更早的尝试在真实 api 模式下完成了“注册并登录 → 新建目标”，到达目标详情（`/goals/2591`、`stats` 返回 `sv-1`），随后在“生成初始方案”一步失败；失败截图只保留现场，不作为通过证据。
+- 重新运行完整链路时，对共享开发库的写入（注册、建目标、生成、确认、状态、执行记录）被运行环境策略拒绝；未改用间接方式绕过。
+- 按要求不使用截图或局部步骤冒充端到端通过。
+
+### 22.4 清理与恢复
+
+- 尝试产生的账号 `e2e.1793738227657@example.com`（`id=2765`）与其目标 `2591` 已按序删除：`execution_logs → goal_audits → confirmation_executions → proposals → planning_attempts → tasks → stages → goals → users`；复查 `e2e.*` 用户数 `0`。
+- 仓库内未提交截图；临时目录 `gr-e2e` 留在宿主临时目录。
+- 旧的非 compose 容器 `goalroute-frontend-dev-run-...`（`VITE_DATA_SOURCE=mock`，占用 5173）已停止并删除；`frontend-dev` 曾以 `VITE_DATA_SOURCE=api` 重建验证页面可达（`HTTP 200`），随后停止，恢复原状态。
+
+**未验证**：真实登录后的完整主链路、错误路径的界面表现、跨浏览器兼容性、移动端布局。

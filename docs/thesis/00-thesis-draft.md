@@ -132,11 +132,11 @@
 
 ```text
 $ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
-92 passed, 1 warning in 29.85s
-TOTAL  2177 statements  198 missed  91%
+102 passed, 1 warning in 51.78s
+TOTAL  2177 statements  197 missed  91%
 ```
 
-覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 5 条边界用例（§6.7）。覆盖率不设门禁（`D-2026-11-04-08`）。
+覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 5 条常规边界、4 条硬日历边界与 5 条并发用例（§6.7、§6.8）。覆盖率不设门禁（`D-2026-11-04-08`）。
 
 ### 6.2 接口契约
 
@@ -191,7 +191,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 最慢项为登录（p95 `73.18ms`），由 Argon2 口令校验主导，属有意保留的安全成本；其余端点 p95 ≤ `35.15ms`。读路径每次请求固定 2–4 条按 `goal_id`/`user_id` 过滤的查询，对应索引已存在，未发现 N+1 或全表扫描，因此本轮未改代码。该表只描述本机单用户、小数据量下的顺序请求，**不能**当作并发容量或生产 SLO。
 
-### 6.7 边界用例
+### 6.7 边界与规模用例
 
 `backend/tests/api/test_boundary_cases.py` 的 5 条用例全部经真实路由与真实数据库，夹具自清理：
 
@@ -201,21 +201,49 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 - **空目标**：未确认时统计全 0，`completionRate` 与 `plannedActualDifference` 为 `null`，四种状态计数为 0，日历 `events=[]`/`weeks=[]`，详情 `stages=[]`/`tasks=[]`。
 - **极多任务**：同一目标连续 21 次生成 + 确认得到 63 个任务；统计与日历仍完整，`plannedMinutes` 与任务合计一致，耗时 `stats 11.57ms` / `calendar 16.91ms`（3 任务基线 p95 为 `10.94` / `8.50ms`），低于 1s 降级护栏。
 
-全量回归 `92 passed`（§6.1）。未验证跨年闰年、DST 翻转日与数百任务以上规模。
+**硬日历边界**（`test_hard_boundaries.py`，4 条，真实路由 + 真实库；到期日经 `PUT /proposals/{id}` 改写后 `confirm`）：
 
-### 6.8 前端构建与自动化走查
+- **春季 DST**（`America/New_York` 2026-03-08 翻转）：截止 03-06 / 03-10 / 03-13 → 周 `2026-03-02..03-08` 未完成 `150` 分钟、负载率 `0.5`；`03-09..15` `120` 分钟、`0.4`。
+- **秋季 DST**（2026-11-01 翻转）：截止 10-30 / 11-04 / 11-06 → 周 `2026-10-26..11-01` `60` 分钟、`0.2`；`11-02..08` `210` 分钟、`0.7`；`dueSoon` 截止按纽约 `today=2026-11-03` + 3 天 = `2026-11-06`。
+- **闰日**（2028-02-29）：单周 `2028-02-28..03-05` `270` 分钟、`0.9`；把其中一项置 `COMPLETED` 后周负载 `180` 分钟、`0.6`（已完成任务被剔除）。
+- **跨年**（12-31 → 01-01）：周 `2026-12-28..2027-01-03` `150` 分钟、`0.5`；`2027-01-04..10` `120` 分钟、`0.4`。
+
+结论：周归属按 `due_date` 的日历日期（周一为界）计算，不叠加 UTC 偏移；四项均正确，本轮未改应用代码。
+
+**规模**（315 任务）：105 次「生成 + 确认」→ `315` 个任务；5 次采样 `stats 8.94/9.70/15.93ms`、`calendar 10.31/10.84/16.85ms`。`totalTasks=315`、`completionRate=0`、`plannedMinutes` 与任务合计一致、`overdueTasks=0`；日历 `315` 个事件、`0` 条未排期、周合计与统计一致。对照 3 任务 p95（`10.94` / `8.50ms`）与 63 任务（`11.57` / `16.91ms`），未出现数量级放大；本轮未加索引、未改代码。
+
+全量回归 `102 passed, 1 warning`（§6.1）。
+
+### 6.8 并发写入
+
+`test_concurrency.py`（5 条，真实 API + 真实 PostgreSQL，`ThreadPoolExecutor`）。压测中发现并修复一处真实丢失更新：同一任务、同一 `sv-1`、8 线程并发写 `IN_PROGRESS`，修复前出现 **2 个 200**（同一版本令牌被接受两次）。根因是 `_owned_task` 已把 `Goal` 装入 ORM identity map，随后 `SELECT ... FOR UPDATE` 命中同一实例却不刷新属性，锁等待结束后 `revision` 仍是旧值；修复为锁查询加 `.execution_options(populate_existing=True)`。
+
+| 场景 | 线程 | 修复后真实分布 |
+| --- | --- | --- |
+| 同一任务写 `IN_PROGRESS`（同一 `sv-1`） | 8 | `1×200` + `7×409 SOURCE_VERSION_CONFLICT`，目标最终 `sv-3` |
+| 同一目标 3 个任务写 `IN_PROGRESS`（同一 `sv-1`） | 9 | `1×200` + `8×409 SOURCE_VERSION_CONFLICT`，`sv-3` |
+| 同一 proposal confirm（不同幂等键） | 6 | `1×200` + `1×409 CONFIRMATION_IN_PROGRESS` + `4×409 PROPOSAL_ALREADY_APPLIED`，任务数 `3` |
+| 同一 proposal confirm（同一幂等键） | 8 | `1×200 APPLIED` + `6×200 replayed` + `1×202 RESULT_PENDING_CHECK`，任务数 `3` |
+| 并发创建目标 | 10 | `10×201`，10 个不同 `goalId` |
+
+全程无 5xx、无死锁超时、无重复应用。该结果只覆盖单进程、10 并发以内；多实例部署与更高并发未验证。
+
+### 6.9 前端构建与自动化走查
 
 `npm run build`（`tsc -b && vite build`）通过，`2212` 个模块，约 `19.55s`。此前的自动化浏览器探针在 api 模式跑通 9 步主链路（注册 → 建目标 → 生成 → 确认 → 改状态 → 建记录 → 更正 → 统计 → 日历），证据见 [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §6.1。**该结果不是人工可用性点检**。
 
-### 6.9 未验证项
+本轮 Playwright 端到端**未完成验证**（`Not Verified`）：容器内无外网（`host.docker.internal` 不可解析、直连 DNS `EAI_AGAIN`、宿主代理 `172.18.0.1:7180` `ENETUNREACH`），无法安装 Playwright 或下载 Chromium；转到宿主后 Playwright `1.47.2` 安装成功、系统 Chrome `156.0.8078.80` 可启动（`LAUNCH_OK`），但完整“登录 → 建目标 → 生成 → 确认 → 改状态 → 执行记录 → 统计 → 日历”链路未跑通：一次尝试止步于生成方案步骤，随后对共享开发库的写入被运行环境策略拒绝（未绕过）。该次尝试产生的账号与目标已按序清理（`e2e.*` 用户剩余 `0`），不保留截图作为通过证据。详见证据包 §22。
+
+### 6.10 未验证项
 
 | 项 | 状态 | 原因 |
 | --- | --- | --- |
 | 真实模型质量/延迟/消融 | 未做 | 缺 API key |
 | 生产/共享环境部署与性能 | BLOCK | 用户冻结 |
 | 人工 UI 可用性（读屏、Tab、axe） | `Not Verified` | 无前端测试框架，接入 axe 属新增依赖 |
-| 并发压力与长稳 | 未做 | 无压测目标环境 |
-| 数百任务以上、跨年闰年、DST 翻转日 | 未做 | 边界用例本轮止于 63 任务与 10 年视界 |
+| 浏览器端到端（登录 + 主链路） | `Not Verified` | 容器无外网无法装 Playwright；宿主 Chrome 可启动，但完整链路未跑通且共享库写入被策略拒绝 |
+| 并发压力与长稳 | 部分验证 | 单进程 10 并发内无死锁/重复应用；多实例、更高并发与长稳未做 |
+| 数百任务以上、跨年闰年、DST 翻转日 | 已验证 | 315 任务、2028-02-29、2026-12-31→2027-01-01、纽约春秋 DST 均有真实数值（§6.7） |
 | 定时/增量备份、异地存放、跨机恢复 | 未做 | 仅脚本化单机备份与临时库恢复 |
 | 生产发布/回滚演练 | 未做 | `release-and-rollback.md` 仅本机 Docker 口径 |
 
@@ -236,7 +264,7 @@ GoalRoute 把「AI 生成的计划」处理为需要显式确认的结构化方�
 | 主题 | 位置 |
 | --- | --- |
 | 路由与错误码 | [`../design/api-skeleton.md`](../design/api-skeleton.md) §14 |
-| 测试与安全证据 | [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §1–§18 |
+| 测试与安全证据 | [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §1–§22 |
 | 规划器 mock 基线 | [`../testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md) |
 | 备份/恢复与发布回滚 | [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)、`scripts/backup.ps1`、`scripts/restore.ps1` |
 | 性能基线脚本 | [`../../backend/scripts/measure_latency.py`](../../backend/scripts/measure_latency.py) |
