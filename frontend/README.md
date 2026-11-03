@@ -57,7 +57,7 @@ npm run build
 
 Mock 模式界面内所有「确认」「应用」「生成」都只写浏览器内存，刷新即回到种子；这是演示壳，不是业务证据。
 
-真实后端（`VITE_DATA_SOURCE=api`）已实现并接线：注册/登录/退出、目标列表/详情/创建、生成尝试、Proposal 读取/重算/拒绝、Confirm Apply 与读回、任务状态写入、执行记录追加。只读统计与日历接口在后端可用，页面尚未接入。
+真实后端（`VITE_DATA_SOURCE=api`）已实现并接线：注册/登录/退出、目标列表/详情/创建、生成尝试、Proposal 读取（跨刷新用 `GET /goals/{goalId}/proposals` 发现，不再缓存 `proposalId`）/重算/拒绝、Confirm Apply 与读回、任务状态写入、执行记录追加与 24 小时内更正、`GET /goals/{goalId}/stats` 统计、`GET /goals/{goalId}/calendar` 日历投影（含 U-08 `isDueSoon`）。mock 与 api 共用同一套页面组件与类型。
 
 仍未实现/仍 BLOCK：
 
@@ -65,4 +65,4 @@ Mock 模式界面内所有「确认」「应用」「生成」都只写浏览器
 - 生产/共享环境部署（缺目标环境与密钥管理方式）
 - 人工浏览器 UI 点检（闸 4 为替代证据条件关闭，`D-2026-11-04-01`）
 
-可选桩：`/goals/:goalId/calendar`、`/dashboard`。窄屏侧栏收成抽屉。
+`/goals/:goalId/calendar` 已接只读投影；`/dashboard` 仍是演示占位。窄屏侧栏收成抽屉。

@@ -1,5 +1,13 @@
 import { createContext, useContext } from 'react';
-import type { ChangeCommand, DemoState, ExecutionLog, GoalInput, TaskStatus } from './types';
+import type {
+  ChangeCommand,
+  DemoState,
+  ExecutionLog,
+  GoalCalendar,
+  GoalInput,
+  GoalStats,
+  TaskStatus,
+} from './types';
 
 export type DataSource = 'mock' | 'api';
 
@@ -22,6 +30,14 @@ export interface StoreApi {
   createGoal: (input: GoalInput) => Promise<OperationResult>;
   setTaskStatus: (taskId: string, status: TaskStatus) => Promise<OperationResult>;
   addLog: (log: ExecutionLog) => Promise<OperationResult>;
+  /** U-10: correct `actualMinutes` and note within the server-side window. */
+  correctLog: (
+    taskId: string,
+    logId: string,
+    input: { actualMinutes: number; content: string },
+  ) => Promise<OperationResult>;
+  getStats: (goalId: string) => Promise<GoalStats>;
+  getCalendar: (goalId: string) => Promise<GoalCalendar>;
   reset: () => Promise<void>;
   updateDraft: (proposalId: string, draft: { summary?: string; commands?: ChangeCommand[] }) => void;
   abandonDraft: (proposalId: string) => void;

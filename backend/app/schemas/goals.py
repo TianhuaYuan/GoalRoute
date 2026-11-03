@@ -95,6 +95,8 @@ class CalendarEvent(BaseModel):
     isCompleted: bool
     # dueDate < today in the requested timezone and the task is not COMPLETED.
     isOverdue: bool
+    # today <= dueDate <= today + dueSoonDays and the task is not COMPLETED (U-08).
+    isDueSoon: bool
 
 
 class CalendarWeek(BaseModel):
@@ -122,3 +124,5 @@ class GoalCalendar(BaseModel):
     events: list[CalendarEvent]
     weeks: list[CalendarWeek]
     unscheduledTaskCount: int
+    # U-08 window applied to `isDueSoon`; configurable via DUE_SOON_DAYS.
+    dueSoonDays: int

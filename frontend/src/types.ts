@@ -136,6 +136,53 @@ export interface MockProposal {
   updatedAt: string;
 }
 
+/** U-12 统计口径（`GET /goals/{goalId}/stats`），mock 与 api 共用。 */
+export interface GoalStats {
+  goalId: string;
+  sourceVersion: string;
+  totalTasks: number;
+  completedTasks: number;
+  completionRate: number | null;
+  plannedMinutes: number;
+  actualMinutes: number;
+  plannedActualDifference: number | null;
+  overdueTasks: number;
+  statusCounts: Record<TaskStatus, number>;
+}
+
+export interface GoalCalendarEvent {
+  taskId: string;
+  stageId: string;
+  title: string;
+  status: TaskStatus;
+  dueDate: string;
+  plannedMinutes: number;
+  isCompleted: boolean;
+  isOverdue: boolean;
+  isDueSoon: boolean;
+}
+
+export interface GoalCalendarWeek {
+  weekStart: string;
+  weekEnd: string;
+  plannedMinutes: number;
+  capacityMinutes: number | null;
+  loadRate: number | null;
+}
+
+/** 只读日历投影（`GET /goals/{goalId}/calendar`），不产生日历副本。 */
+export interface GoalCalendar {
+  goalId: string;
+  sourceVersion: string;
+  timezone: string;
+  timezoneSource: 'query' | 'user' | 'default';
+  today: string;
+  dueSoonDays: number;
+  events: GoalCalendarEvent[];
+  weeks: GoalCalendarWeek[];
+  unscheduledTaskCount: number;
+}
+
 export interface DemoState {
   goals: Goal[];
   stages: Stage[];

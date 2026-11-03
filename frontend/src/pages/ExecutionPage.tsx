@@ -1,5 +1,6 @@
-import { Alert, App, Button, Flex, Spin, Table, Typography } from 'antd';
+import { Alert, App, Button, Flex, Input, InputNumber, Modal, Spin, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
+import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExecutionLogForm } from '../components/ExecutionLogForm';
 import { PageContainer } from '../components/PageContainer';
@@ -12,7 +13,11 @@ export function ExecutionPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { message } = App.useApp();
-  const { state, addLog, mode, loading } = useDemoStore();
+  const { state, addLog, correctLog, mode, loading } = useDemoStore();
+  const [editing, setEditing] = useState<ExecutionLog | null>(null);
+  const [editMinutes, setEditMinutes] = useState<number>(0);
+  const [editNote, setEditNote] = useState('');
+  const [saving, setSaving] = useState(false);
   const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
   const taskId = searchParams.get('taskId') ?? undefined;
@@ -37,6 +42,34 @@ export function ExecutionPage() {
   const knownTask = taskId ? tasks.some((task) => task.taskId === taskId) : true;
   const logs = state.logs.filter((log) => log.goalId === goal.goalId);
   const taskTitle = new Map(tasks.map((task) => [task.taskId, task.title]));
+  const canCorrect = (log: ExecutionLog): boolean => {
+    const created = Date.parse(log.recordedAt);
+    // 记录时间为空时无法判断，交给服务端 24 小时窗口裁决。
+    return Number.isNaN(created) || Date.now() - created <= 24 * 60 * 60 * 1000;
+  };
+
+  const openCorrection = (log: ExecutionLog) => {
+    setEditing(log);
+    setEditMinutes(log.actualMinutes);
+    setEditNote(log.note);
+  };
+
+  const submitCorrection = () => {
+    if (!editing) return;
+    setSaving(true);
+    void correctLog(editing.taskId, editing.logId, {
+      actualMinutes: editMinutes,
+      content: editNote,
+    }).then((result) => {
+      setSaving(false);
+      if (result.ok) {
+        message.success(result.message);
+        setEditing(null);
+      } else {
+        message.error(result.message);
+      }
+    });
+  };
 
   const columns: TableColumnsType<ExecutionLog> = [
     {
@@ -52,6 +85,21 @@ export function ExecutionPage() {
       dataIndex: 'recordedAt',
       width: 180,
       render: (value: string) => (value ? value.replace('T', ' ').slice(0, 16) : '—'),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 100,
+      render: (_, log) => (
+        <Button
+          size="small"
+          disabled={!canCorrect(log)}
+          title={canCorrect(log) ? undefined : '超过 24 小时，不能再更正'}
+          onClick={() => openCorrection(log)}
+        >
+          更正
+        </Button>
+      ),
     },
   ];
 
@@ -75,8 +123,8 @@ export function ExecutionPage() {
         }
         description={
           real
-            ? '实际分钟与内容会写入执行记录，并在同一事务推进目标来源版本。记录只增不改不删（U-10 未开放）；填写的记录时间只作参考，服务端时间才进正式事实。'
-            : undefined
+            ? '实际分钟与内容会写入执行记录，并在同一事务推进目标来源版本。记录只新增；创建后 24 小时内仅本人可更正实际分钟数与备注，且写入审计（U-10）；填写的记录时间只作参考，服务端时间才进正式事实。'
+            : '创建后 24 小时内仅本人可更正实际分钟数与备注，更正会写入审计。'
         }
       />
       {!knownTask ? (
@@ -109,10 +157,31 @@ export function ExecutionPage() {
         rowKey="logId"
         columns={columns}
         dataSource={logs}
-        scroll={{ x: 760 }}
+        scroll={{ x: 860 }}
         pagination={false}
         locale={{ emptyText: '还没有执行记录' }}
       />
+      <Modal
+        open={editing !== null}
+        title="更正执行记录"
+        okText="保存更正"
+        confirmLoading={saving}
+        onOk={submitCorrection}
+        onCancel={() => setEditing(null)}
+        destroyOnHidden
+      >
+        <Typography.Paragraph type="secondary">
+          只能改实际分钟数与备注；越界会被服务端拒绝（24 小时窗口 / 422），每次成功更正写入审计。
+        </Typography.Paragraph>
+        <Typography.Paragraph style={{ marginBottom: 4 }}>实际分钟数</Typography.Paragraph>
+        <InputNumber min={0} value={editMinutes} onChange={(value) => setEditMinutes(value ?? 0)} />
+        <Typography.Paragraph style={{ marginBottom: 4, marginTop: 12 }}>备注</Typography.Paragraph>
+        <Input.TextArea
+          rows={3}
+          value={editNote}
+          onChange={(event) => setEditNote(event.target.value)}
+        />
+      </Modal>
       <Flex gap={8} wrap style={{ marginTop: 16 }}>
         <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>回到阶段任务</Button>
         <Button onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>看日历联动</Button>

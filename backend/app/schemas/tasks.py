@@ -1,7 +1,8 @@
 """Request and response shapes for /api/v1/tasks (camelCase JSON).
 
-Scope is D-2026-11-03-13: status writes plus append-only execution logs.
-No correction (U-10) endpoint exists.
+Scope is D-2026-11-03-13 (status writes and execution logs) plus U-10
+(D-2026-11-04-10): a narrow correction of `actualMinutes` and `content`
+within a configurable window. Appends stay append-only; correction is audited.
 """
 
 from __future__ import annotations
@@ -55,3 +56,17 @@ class ExecutionLogCreateResponse(BaseModel):
 
 class ExecutionLogListResponse(BaseModel):
     items: list[ExecutionLogOut]
+
+
+class ExecutionLogCorrectRequest(BaseModel):
+    """U-10: only `actualMinutes` and the note (`content`) are editable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    actualMinutes: int = Field(ge=0)
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class ExecutionLogCorrectResponse(BaseModel):
+    log: ExecutionLogOut
+    sourceVersion: str

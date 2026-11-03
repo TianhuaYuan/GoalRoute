@@ -141,9 +141,7 @@ export function PlanningPage() {
               <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>
                 {real ? '查看阶段任务' : '去阶段任务改状态'}
               </Button>
-              {real ? null : (
-                <Button onClick={() => navigate(`/goals/${goal.goalId}/execution`)}>去执行记录记一笔</Button>
-              )}
+              <Button onClick={() => navigate(`/goals/${goal.goalId}/execution`)}>去执行记录记一笔</Button>
               <Button onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>看日历联动</Button>
             </Flex>
           ) : null}

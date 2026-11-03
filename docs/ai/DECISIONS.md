@@ -17,6 +17,58 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-12 api 模式自动化浏览器 UI 走查通过（仍非人工点检）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「接口证据之外，尽量用可自动化的方式跑一遍 UI 主链路」） |
+| 执行签人 | 程序总负责人（执行自动化走查） |
+| 范围 | 在 `http://localhost:5174`（前端 dev 容器，`VITE_DATA_SOURCE=api`，代理本机后端）用浏览器自动化走：注册登录 → 新建目标 → 生成方案 → 确认应用 → 任务状态改「进行中」→ 新增执行记录 → 24 小时内更正为 60 分钟/新备注 → 读取 `/goals/{goalId}/stats` 与 `/goals/{goalId}/calendar`。不使用 `--state` 注入，不绕过租户策略 |
+| 证据 | 全部步骤 PASS；详情显示 `执行记录合计 60 分钟`、`来源版本 sv-5`、`逾期任务 0 项`；日历显示 `Asia/Shanghai（来源：用户设置）`、`今天 2026-11-04`、`即将到期阈值 3 天`、3 行周负载；证据表见 [`evidence/2026-11-03-gates/README.md` §6.1](../testing/evidence/2026-11-03-gates/README.md)；探针数据已清理（`ui_probe_users_left=0`，各表计数见证据节） |
+| 口径 | 这是**自动化驱动的浏览器走查**，不是人工点检。`D-2026-11-04-01` 的「未做人工 UI 点检」原结论不变；闸 4 仍是条件关闭（替代证据 + 自动化走查） |
+| 明确不做 | 不把自动化走查写成人工验收；不解除生产/共享 BLOCK；不保留探针账号与业务数据 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户人工点检后另立追加记录；撤销不改写本节历史 |
+
+### D-2026-11-04-11 读路径补齐：方案发现与前端真接口闭环
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「把前端从只读演示推到真接口全闭环；去掉 localStorage proposalId 缓存这类临时手法，按契约走」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① 新增只读 `GET /api/v1/goals/{goalId}/proposals?status=&limit=`，按 `created_at` 倒序返回本人该目标的最近方案（默认 5 条）。② 前端 api 模式改用该只读列表发现方案，删除 `localStorage` 的 `goalroute.api.proposal.<goalId>` 缓存；确认幂等键改为页面会话内 `Map`（重载后若重复确认，服务端以方案终态拒绝，不会二次写入）。③ 前端 api 模式接上 `PATCH /tasks/{taskId}`、`POST/GET /tasks/{taskId}/execution-logs`、`GET /goals/{goalId}/stats`、`GET /goals/{goalId}/calendar`、方案拒绝/`PUT` 编辑；mock 模式行为与演示口径不变 |
+| 依据 | 冻结契约的写语义未被修改；方案发现只是读取用户已有的行，不新增状态机、不新增公共错误码。前端需要跨刷新重新发现方案，原 `localStorage` 缓存属于临时手法 |
+| 明确不做 | 不新增写路径或公共错误码；不把该列表当作分页/搜索 API（后续需要时另立）；不解除生产/共享 BLOCK；不把 mock 结果写成真实后端结果 |
+| 证据 | 真实 HTTP 探针（注册 → 目标 → 生成 → 确认 → 列方案 → 改状态 → 建记录 → 更正 → 422 两例 → stats → calendar）全部返回预期状态码（输出见本轮 PR 描述与 `TASK_LEDGER.md` `GR-T-062`）；探针用户与数据已按计数清理，删后 `probe_users_left=0` |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户或契约评审要求删除该读路径；撤销新增记录，已合入代码保持历史 |
+
+### D-2026-11-04-10 U-10 执行记录纠错范围（代决）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「U-10 执行记录纠错我也代决：仅本人、创建后 24 小时内、只允许改 `actualMinutes` 与备注，必须写审计，越界走 `409/422`」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增 `PATCH /api/v1/tasks/{taskId}/execution-logs/{logId}`：① 仅记录本人可用，非本人的记录按 `404 RESOURCE_NOT_FOUND` 处理；② 创建后 `EXECUTION_LOG_EDIT_WINDOW_HOURS`（默认 24，可用 env 调整）内可改；越界返回 `422 INVALID_REQUEST`，`details.violations[].code=EDIT_WINDOW_EXPIRED`；③ 请求体 `extra="forbid"`，只接受 `actualMinutes` 与 `content`，多余字段（如 `blockedReason`）走 `422`；无变化返回 `422 NO_CHANGE`；④ 每次成功更正推进 `goals.revision` 并在同一事务写 `goal_audits`（`operation=UPDATE`、`entity_type=EXECUTION_LOG`、前后快照与来源版本）；失败请求不写审计、不推进版本 |
+| 依据 | 用户明确代决；沿用既有错误信封，不新增公共错误码（窗口越界用 `422 INVALID_REQUEST` + 违规码表达）；与 `D-2026-11-03-13` 的同事务审计范式一致 |
+| 明确不做 | 不开放删除执行记录；不开放改 `recordedAt`、`blockedReason`、`outcome`、`taskId` 等字段；不做管理员/他人代改；不新增迁移（审计与来源版本复用现有列）；不解除生产/共享 BLOCK |
+| 证据 | `backend/tests/api/test_tasks_execution.py::test_execution_log_correction_window_and_audit`（200 更正 / 422 多余字段 / 422 NO_CHANGE / 回填 25 小时后 422 EDIT_WINDOW_EXPIRED / 审计 `LOG, UPDATE` / 版本 `sv-4`）；真实 HTTP：`correct log -> 200 minutes=60 sv=sv-4`、`extra field -> 422`、`no change -> 422 NO_CHANGE` |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户或契约评审调整窗口/字段范围；撤销新增记录，已写入的审计保持不可变 |
+
+### D-2026-11-04-09 U-08「即将到期」阈值（代决）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「U-08 阈值我代决：默认 3 天，写成可配置项（env 或 settings），在 `DECISIONS.md` 记一条，注明可改」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① 新增 settings 字段 `due_soon_days`，env `DUE_SOON_DAYS`，默认 **3**，范围 0–30；② `GET /api/v1/goals/{goalId}/calendar` 响应新增 `dueSoonDays`，事件新增 `isDueSoon`（`today <= dueDate <= today + dueSoonDays` 且非 `COMPLETED`）；③ 逾期口径不变（`dueDate < today` 且非 `COMPLETED`），二者互斥；④ 前端日历页读取该字段并展示阈值 |
+| 依据 | 用户明确代决；U-08 只影响投影标记，不新增状态、不改任务数据 |
+| 明确不做 | 不实现后台提醒/通知；不在数据库写死阈值；不改动任务状态或期限；不新增错误码；不解除生产/共享 BLOCK |
+| 证据 | `test_goal_calendar_applies_due_soon_window`（默认 `dueSoonDays=3`，逐条校验 `isDueSoon`）；真实 HTTP `calendar -> 200 dueSoonDays=3` |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户改阈值或口径时改 env 即可，无需改代码；如需改公式另立记录 |
+
 ### D-2026-11-04-08 覆盖率只记录基线，不设门槛
 
 | 字段 | 内容 |

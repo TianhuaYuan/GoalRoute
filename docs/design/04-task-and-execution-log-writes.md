@@ -94,3 +94,9 @@
 - 生产与共享环境仍 BLOCK；本机开发仍按 `D-2026-11-03-10`。
 - 不注册路由、不写代码、不新增冻结错误码、不改 U-03/U-10 的「待裁定」表述。
 - 若 §4 任一决策点未裁定，对应路径保持不实现。
+
+## 7. 2026-11-04 后续（不回溯改写上文）
+
+- U-10 已由用户代决并落档：`D-2026-11-04-10`。纠错范围＝仅本人、创建后 24 小时内（`EXECUTION_LOG_EDIT_WINDOW_HOURS`，默认 24）、仅 `actualMinutes` 与备注（`content`）；越界 `422`（`EDIT_WINDOW_EXPIRED` / `NO_CHANGE`），成功写入 `goal_audits UPDATE` 并推进 `goals.revision`。
+- 路由已注册为 `PATCH /api/v1/tasks/{taskId}/execution-logs/{logId}`；§4 的 DEC-07「维持不开放」在 2026-11-03 的缺口阶段成立，现在以本条与 `DECISIONS.md` 为准。
+- 删除执行记录仍未开放；上文「只增不改不删」中的「不改」已被本条收窄为「限窗限字段的更正」。

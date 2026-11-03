@@ -170,6 +170,56 @@ export interface TaskStatusUpdateDto {
   sourceVersion: string;
 }
 
+export interface ExecutionLogCorrectDto {
+  log: ExecutionLogDto;
+  sourceVersion: string;
+}
+
+export interface GoalStatsDto {
+  goalId: string;
+  sourceVersion: string;
+  totalTasks: number;
+  completedTasks: number;
+  completionRate: number | null;
+  plannedMinutes: number;
+  actualMinutes: number;
+  plannedActualDifference: number | null;
+  overdueTasks: number;
+  statusCounts: Record<'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'COMPLETED', number>;
+}
+
+export interface CalendarEventDto {
+  taskId: string;
+  stageId: string;
+  title: string;
+  status: TaskStatus;
+  dueDate: string;
+  plannedMinutes: number;
+  isCompleted: boolean;
+  isOverdue: boolean;
+  isDueSoon: boolean;
+}
+
+export interface CalendarWeekDto {
+  weekStart: string;
+  weekEnd: string;
+  plannedMinutes: number;
+  capacityMinutes: number | null;
+  loadRate: number | null;
+}
+
+export interface GoalCalendarDto {
+  goalId: string;
+  sourceVersion: string;
+  timezone: string;
+  timezoneSource: 'query' | 'user' | 'default';
+  today: string;
+  dueSoonDays: number;
+  events: CalendarEventDto[];
+  weeks: CalendarWeekDto[];
+  unscheduledTaskCount: number;
+}
+
 export interface ProposalUpdatePayload {
   proposalRevision: number;
   summary: string | null;

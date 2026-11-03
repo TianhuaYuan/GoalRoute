@@ -25,6 +25,8 @@ _ENV_FIELDS = {
     "PLANNING_DEADLINE_SECONDS": "planning_deadline_seconds",
     "ATTEMPT_LEASE_SECONDS": "attempt_lease_seconds",
     "CONFIRMATION_LEASE_SECONDS": "confirmation_lease_seconds",
+    "DUE_SOON_DAYS": "due_soon_days",
+    "EXECUTION_LOG_EDIT_WINDOW_HOURS": "execution_log_edit_window_hours",
 }
 
 
@@ -49,6 +51,10 @@ class Settings(BaseModel):
     attempt_lease_seconds: int = Field(default=30, ge=1, le=120)
     # U-04: confirmation lease is 60 s and is never renewed.
     confirmation_lease_seconds: int = Field(default=60, ge=1, le=600)
+    # U-08 (D-2026-11-04-09): "due soon" window, configurable via env.
+    due_soon_days: int = Field(default=3, ge=0, le=30)
+    # U-10 (D-2026-11-04-10): execution-log correction window, configurable.
+    execution_log_edit_window_hours: int = Field(default=24, ge=1, le=168)
 
     @field_validator("database_url")
     @classmethod
