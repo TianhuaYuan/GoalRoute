@@ -7,6 +7,7 @@ server rebuild the diffs. No formal goal/stage/task row is written here.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select, update
@@ -23,6 +24,7 @@ from app.models.entities import (
 )
 from app.schemas.proposals import (
     ConfirmationSummary,
+    ProposalDiff,
     ProposalOut,
     ProposalRejectRequest,
     ProposalUpdateRequest,
@@ -61,13 +63,13 @@ def proposal_out(session, proposal: Proposal, goal: Goal) -> ProposalOut:
         proposalId=proposal.public_id,
         attemptId=attempt_public_id,
         goalId=goal.public_id,
-        mode=proposal.mode,
-        status=proposal.status,
+        mode=cast(Literal["INITIAL", "ADJUSTMENT"], proposal.mode),
+        status=cast(Literal["PENDING_REVIEW", "APPLIED", "REJECTED"], proposal.status),
         proposalRevision=proposal.proposal_revision,
         sourceVersion=_source_version(proposal.source_version),
         sourceCapturedAt=proposal.source_captured_at,
         summary=proposal.summary,
-        diffs=proposal.diffs,
+        diffs=cast(list[ProposalDiff], proposal.diffs),
         isStale=goal.revision != proposal.source_version,
         createdAt=proposal.created_at,
         updatedAt=proposal.updated_at,
@@ -115,7 +117,7 @@ def update_proposal(
         commands = normalize_commands(payload.commands)
         diffs = evaluate_commands(commands, proposal.source_snapshot)
 
-        updated = session.execute(
+        updated = cast(Any, session.execute(
             update(Proposal)
             .where(
                 Proposal.id == proposal.id,
@@ -129,7 +131,7 @@ def update_proposal(
                 proposal_revision=payload.proposalRevision + 1,
                 updated_at=datetime.now(UTC),
             )
-        ).rowcount
+        )).rowcount
         session.commit()
         if updated != 1:
             raise ApiError(409, "PROPOSAL_REVISION_CONFLICT", REVISION_CONFLICT)
@@ -152,7 +154,7 @@ def reject_proposal(
             raise ApiError(409, "PROPOSAL_NOT_PENDING", NOT_PENDING)
 
         now = datetime.now(UTC)
-        updated = session.execute(
+        updated = cast(Any, session.execute(
             update(Proposal)
             .where(
                 Proposal.id == proposal.id,
@@ -165,7 +167,7 @@ def reject_proposal(
                 decided_at=now,
                 updated_at=now,
             )
-        ).rowcount
+        )).rowcount
         session.commit()
         if updated != 1:
             raise ApiError(409, "PROPOSAL_NOT_PENDING", NOT_PENDING)

@@ -1,4 +1,4 @@
-# 2026-11-03 闸门证据：生成生命周期 / 确认恢复 / 迁移可逆
+﻿# 2026-11-03 闸门证据：生成生命周期 / 确认恢复 / 迁移可逆
 
 > 环境：Docker Compose 本机开发（`postgres:16` + backend），密钥只在 `.env`。
 > 关联：PR #46（provider）、PR #47（本轮测试与文档）；签字条目 `D-2026-11-03-16`。
@@ -594,9 +594,74 @@ race_goal_create statuses=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]
 
 **未验证**：真实登录后的完整主链路、错误路径的界面表现、跨浏览器兼容性、移动端布局。
 
-## 25. 前端单元测试（2026-11-04，Vitest）
+## 23. 后端质量门槛（2026-11-04，ruff + mypy）
 
-> 编号接在 #77 的 §23（后端质量门槛）与 #78 的 §24（并发第二轮）之后；若本 PR 先合入，合并时按序补齐。
+环境说明：容器镜像内未装 ruff/mypy，且容器无外网无法 `pip install`；本轮在宿主已装的
+`ruff 0.8.6` / `mypy 1.20.2` 上执行，命令与版本已写入 `backend/pyproject.toml` 的 dev 依赖，
+CI 由 `pip install -e ".[dev]"` 安装同一组工具。
+
+### 23.1 基线 → 修复后
+
+| 检查 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `ruff check app tests` | `Found 2 errors`（`entities.py` 未使用 `Boolean`、`relationship`） | `All checks passed!` |
+| `mypy`（`app`，42 个文件） | `Found 36 errors in 6 files` | `Success: no issues found in 42 source files` |
+
+mypy 错误分布（修复前）：`confirm.py` 18、`goals.py` 10、`proposals.py` 5、
+`routes/planning.py` 3、`planning.py` 2、`tasks.py` 2。
+
+### 23.2 修复方式
+
+- 只做类型收窄，不改业务语义：对已由前置校验保证非空的查询结果使用 `cast`；
+  `UPDATE ... RETURNING` 的 `rowcount` 通过 `cast(Any, ...)` 读取（运行时行为不变）。
+- `planning.py` 在 `failed` 分支 `continue` 后增加 `assert after is not None`，仅用于收窄。
+- `entities.py` 删除两个未使用的导入；`ruff --fix` 整理 3 处导入顺序。
+
+### 23.3 回归
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+102 passed, 1 warning in 26.66s   # 该测量时点为 102 条用例；并入 §24 后全量为 105
+```
+
+### 23.4 CI
+
+`.github/workflows/ci.yml` backend job 在 `pip install` 后新增 `ruff check app tests`
+与 `mypy`，早于迁移与测试执行。
+
+## 24. 并发第二轮（2026-11-04，跨目标 / 租约 / 连续失败）
+
+环境：Docker Compose `backend` 容器 + PostgreSQL 16；`pytest tests/api/test_concurrency.py -q -s`。
+新增 3 个用例后该文件共 8 个用例，连续 3 轮：`8 passed in 2.90s / 2.83s / 2.68s`。
+
+### 24.1 跨目标并发（8 线程，2 个目标各 4 写）
+
+- 每目标恰好 1 次 200 `OK`，其余 3 次 409 `SOURCE_VERSION_CONFLICT`；合计 2 OK + 6 冲突。
+- 两目标最终均为 `sv-3`，被写任务为 `IN_PROGRESS`；目标级锁互不阻塞。
+- 三轮分布一致。
+
+### 24.2 租约过期接管
+
+- 构造一条 `PROCESSING` + `lease_expires_at = now - 5min` 的确认行（模拟执行器死亡）。
+- `GET /proposals/{id}/confirmation` 触发收敛：200 + `FAILED_ROLLED_BACK` +
+  `savedError.code=CONFIRMATION_INTERRUPTED`；目标仍 `sv-1`、任务 0 条。
+- 随后用新幂等键 `POST confirm` 成功：200 `APPLIED`，3 个任务，`sv-2`。
+- 结论：过期租约不会被误判为成功，也不会永久阻塞后续接管。
+
+### 24.3 连续确认失败回滚
+
+- 三次被拒（两次 `PROPOSAL_SOURCE_VERSION_MISMATCH` + 一次 `CONFIRMATION_CONTENT_MISMATCH`）
+  后：目标仍 `sv-1`、任务 0 条；确认行 `BUSINESS_FAILED=3`。
+- 第四次合法确认：200 `APPLIED`，3 个任务，`sv-2`；`SUCCEEDED=1`，审计行数 = `appliedEntities`
+  数（4），无重复应用。
+
+### 24.4 `populate_existing` 回归
+
+- 同目标 8 线程同版本写、跨目标并发、同方案并发确认在修复后复跑均保持「恰好一次生效」；
+  未观察到 5xx、死锁或重复写入。
+- 全套回归：`105 passed, 1 warning in 27.58s`（原 102 + 新增 3）。
+
+## 25. 前端单元测试（2026-11-04，Vitest）
 
 环境：宿主 Node 24 / npm 11（依赖经本地代理安装进 `package-lock.json`；CI 由 `npm ci` 安装）。
 容器内无外网，不依赖浏览器下载。

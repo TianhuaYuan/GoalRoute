@@ -7,6 +7,7 @@ Every query is filtered by the session user; the client never supplies userId.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -26,7 +27,6 @@ from app.models.entities import (
     Task,
     User,
 )
-from app.schemas.proposals import ProposalOut
 from app.schemas.goals import (
     CalendarEvent,
     CalendarWeek,
@@ -41,6 +41,7 @@ from app.schemas.goals import (
     StatusCounts,
     TaskOut,
 )
+from app.schemas.proposals import ProposalOut
 
 USER_TIMEZONE = ZoneInfo("Asia/Shanghai")
 AUDIT_ENTITY_TYPES = ("GOAL", "STAGE", "TASK", "EXECUTION_LOG")
@@ -237,13 +238,13 @@ def get_goal_calendar(
             stageId=stage_ids.get(task.stage_id, ""),
             title=task.title,
             status=task.status,
-            dueDate=task.due_date,
+            dueDate=cast(date, task.due_date),
             plannedMinutes=task.planned_minutes,
             isCompleted=task.status == "COMPLETED",
-            isOverdue=task.due_date < today and task.status != "COMPLETED",
+            isOverdue=cast(date, task.due_date) < today and task.status != "COMPLETED",
             isDueSoon=(
                 task.status != "COMPLETED"
-                and today <= task.due_date <= due_soon_cutoff
+                and today <= cast(date, task.due_date) <= due_soon_cutoff
             ),
         )
         for task in sorted(scheduled, key=lambda task: (task.due_date, task.id))
@@ -253,7 +254,8 @@ def get_goal_calendar(
     for task in scheduled:
         if task.status == "COMPLETED":
             continue
-        week_start = task.due_date - timedelta(days=task.due_date.weekday())
+        due = cast(date, task.due_date)
+        week_start = due - timedelta(days=due.weekday())
         week_totals[week_start] = week_totals.get(week_start, 0) + task.planned_minutes
 
     capacity = goal.weekly_available_minutes

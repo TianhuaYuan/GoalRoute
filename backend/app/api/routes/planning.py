@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
@@ -26,7 +27,13 @@ from app.core.config import Settings
 from app.core.db import session_scope
 from app.core.errors import ApiError
 from app.models.entities import Goal, PlanningAttempt, Proposal, User
-from app.schemas.proposals import AttemptFailure, GenerationAttemptOut, PlanningAttemptRequest
+from app.schemas.proposals import (
+    AttemptFailure,
+    AttemptMode,
+    AttemptStatus,
+    GenerationAttemptOut,
+    PlanningAttemptRequest,
+)
 from app.services.planning import capture_source
 from app.services.providers import generate_plan
 
@@ -56,8 +63,8 @@ def _attempt_out(
         attemptId=attempt.public_id,
         goalId=goal.public_id,
         clientRequestId=attempt.client_request_id,
-        mode=attempt.mode,
-        status=attempt.status,
+        mode=cast(AttemptMode, attempt.mode),
+        status=cast(AttemptStatus, attempt.status),
         proposalId=proposal.public_id if proposal is not None else None,
         startedAt=attempt.started_at,
         deadlineAt=attempt.deadline_at,
@@ -229,7 +236,7 @@ def create_attempt(
             ) from None
         attempt_public_id = attempt.public_id
 
-        saved = session.execute(
+        saved = cast(Any, session.execute(
             update(PlanningAttempt)
             .where(
                 PlanningAttempt.id == attempt.id,
@@ -243,7 +250,7 @@ def create_attempt(
                 ),
             )
             .values(status="PENDING_REVIEW", finished_at=datetime.now(UTC))
-        ).rowcount
+        )).rowcount
 
         if saved != 1:
             session.rollback()
