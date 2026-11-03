@@ -121,6 +121,45 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/auth/login -Method Post -ContentT
 
 认证与目标接口不在 Contract v0.1 冻结范围内（见 `docs/design/api-skeleton.md` §12）。
 
+### 5.2 生成尝试 / Proposal / Confirm（本机开发）
+
+已注册：`POST/GET /api/v1/goals/{goalId}/planning-attempts`、`POST .../{attemptId}/cancel`、
+`GET/PUT /api/v1/proposals/{proposalId}`、`POST .../reject`、`POST /api/v1/proposals/{proposalId}/confirm`、
+`GET /api/v1/confirmations/{confirmationId}`。实现取舍见 `docs/design/api-skeleton.md` §13。
+
+```powershell
+# 生成尝试（201；同 clientRequestId 重放为 200）
+$attemptBody = @{ clientRequestId = [guid]::NewGuid().ToString(); mode = "INITIAL" } | ConvertTo-Json
+$attempt = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/goals/$($goal.goalId)/planning-attempts" -Method Post -ContentType "application/json" -Body $attemptBody -Headers $headers -WebSession $s
+$proposal = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/proposals/$($attempt.proposalId)" -WebSession $s   # 200，diffs 与 revision
+```
+
+确认应用（必须带 `Idempotency-Key`，UUID 字符串；同键重放返回原结果并带 `details.replayed=true`）：
+
+```powershell
+$key = [guid]::NewGuid().ToString()
+$confirmBody = @{ proposalRevision = $proposal.proposalRevision; sourceVersion = $proposal.sourceVersion; summary = $proposal.summary; commands = (diff 转命令) } | ConvertTo-Json -Depth 6
+$confirm = Invoke-RestMethod "http://127.0.0.1:8000/api/v1/proposals/$($attempt.proposalId)/confirm" -Method Post -ContentType "application/json" -Body $confirmBody -Headers (@{ "X-XSRF-TOKEN" = $csrf; "Idempotency-Key" = $key }) -WebSession $s
+# 200 applied=true，readback.sourceVersion 升为 sv-2，appliedEntities 带新 ID
+```
+
+本机实测（2026-11-03，`docker restart goalroute-backend` 后）：
+
+```text
+register 201 / goal 201 sv-1 / attempt 201 PENDING_REVIEW / proposal 200 rev=1 diffs=4
+confirm 200 APPLIED sv-2 created=3 / replay 200 APPLIED replayed=true
+confirmation 200 APPLIED / goal-detail 200 sv-2 stages=1 tasks=3
+```
+
+失败与恢复语义：先登记录 `PROCESSING`（60 秒租约、不续租）；拿不到
+`pg_try_advisory_xact_lock(hashtext('goalroute.confirm:<proposalId>'))` → `409 CONFIRMATION_IN_PROGRESS`（登记行保留，可按原键查询）；
+已登记但无法证明原事务终止 → `202 INTERRUPTED_UNCERTAIN`；证明终止且无成功行 → `FAILED_ROLLED_BACK(503 CONFIRMATION_INTERRUPTED)`；
+业务校验失败 → `BUSINESS_FAILED`；新会话读回失败 → `202 RESULT_PENDING_CHECK`，不自动回滚。
+幂等键同键不同请求 → `409 IDEMPOTENCY_KEY_REUSED`；同方案已被其他键应用 → `409 PROPOSAL_ALREADY_APPLIED`。
+
+容器内测试：`tests/api/test_planning_proposals.py` 8 项、`tests/api/test_confirm.py` 9 项，含并发与中断恢复；
+全量 `docker exec goalroute-backend python -m pytest -q` → **41 passed**。
+
 ## 6. 前端
 
 ```powershell

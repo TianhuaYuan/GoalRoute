@@ -21,6 +21,13 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/auth/me",
     "/api/v1/goals",
     "/api/v1/goals/{goalId}",
+    "/api/v1/goals/{goalId}/planning-attempts",
+    "/api/v1/goals/{goalId}/planning-attempts/{attemptId}",
+    "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel",
+    "/api/v1/proposals/{proposalId}",
+    "/api/v1/proposals/{proposalId}/reject",
+    "/api/v1/proposals/{proposalId}/confirm",
+    "/api/v1/proposals/{proposalId}/confirmation",
 }
 
 EXPECTED_METHODS = {
@@ -34,6 +41,13 @@ EXPECTED_METHODS = {
     "/api/v1/auth/me": {"get"},
     "/api/v1/goals": {"get", "post"},
     "/api/v1/goals/{goalId}": {"get"},
+    "/api/v1/goals/{goalId}/planning-attempts": {"get", "post"},
+    "/api/v1/goals/{goalId}/planning-attempts/{attemptId}": {"get"},
+    "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel": {"post"},
+    "/api/v1/proposals/{proposalId}": {"get", "put"},
+    "/api/v1/proposals/{proposalId}/reject": {"post"},
+    "/api/v1/proposals/{proposalId}/confirm": {"post"},
+    "/api/v1/proposals/{proposalId}/confirmation": {"get"},
 }
 
 # These business areas are not registered in this revision (no 501 stubs).
@@ -43,10 +57,6 @@ BLOCKED_PATHS = (
     "/api/v1/goals/goal-1/tasks",
     "/api/v1/goals/goal-1/stages",
     "/api/v1/goals/goal-1/execution-logs",
-    "/api/v1/goals/goal-1/planning-attempts",
-    "/api/v1/proposals/proposal-1",
-    "/api/v1/proposals/proposal-1/confirm",
-    "/api/v1/proposals/proposal-1/confirmation",
 )
 
 
@@ -106,7 +116,15 @@ def test_business_write_routes_are_not_registered(client: TestClient) -> None:
 
 def test_route_modules_follow_the_allow_list() -> None:
     route_files = sorted(path.name for path in (BACKEND_ROOT / "app" / "api" / "routes").glob("*.py"))
-    assert route_files == ["__init__.py", "auth.py", "goals.py", "health.py"]
+    assert route_files == [
+        "__init__.py",
+        "auth.py",
+        "confirm.py",
+        "goals.py",
+        "health.py",
+        "planning.py",
+        "proposals.py",
+    ]
 
 
 def test_business_schema_is_mapped_with_three_revisions() -> None:

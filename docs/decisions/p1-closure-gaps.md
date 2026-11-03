@@ -94,3 +94,17 @@
 | I-09 | 02 §5.3 登记顺序与全部出口；03 §6.3 | 第二键退出与重放实测 | **未关闭** |
 
 统一门槛 1（设计载体）已满足；门槛 2～4（实测、U-04/U-06 实验、独立集成审查）仍未满足。
+
+## 9. 2026-11-03 Proposal/Confirm 落地后的状态（补充核对）
+
+`GR-T-037`/`GR-T-038` 在本机开发环境落地了生成尝试、Proposal 持久化与 Confirm Apply，并在容器内真实 PostgreSQL 上跑了幂等、并发与中断恢复实验。下表只记录**新增可指认证据**，关闭结论仍以 §6 的统一门槛和独立集成审查为准，**不因本表改判 `NOT READY`**。
+
+| ID | 新增可指认证据（本次实现） | 仍缺 | 结论 |
+| --- | --- | --- | --- |
+| I-03 | 03 §4.2 保存闸门用条件 UPDATE（`status=RUNNING`、未取消、owner/epoch、deadline、`EXISTS goals revision=source_version`）实现，来源漂移时 Attempt 失败且不产方案行；`tests/api/test_planning_proposals.py` 覆盖同 id 重放/冲突与漂移 | 漂移的公共错误表示仍须**契约变更申请**（未新造码） | 实现已有；**未关闭** |
+| I-04 | `pg_try_advisory_xact_lock(hashtext('goalroute.confirm:<proposalId>'))` 作为事务终止证明；`tests/api/test_confirm.py` 实测外持锁 → `202 INTERRUPTED_UNCERTAIN`，释放后按 `FAILED_ROLLED_BACK(503 CONFIRMATION_INTERRUPTED)` 收敛并可按原键重放；租约过期无锁 → 不接管 | 进程强杀（RT-05）与提交响应丢失的独立记录；U-06 仍 `PENDING_VALIDATION` | 实现+实测已有；**未关闭** |
+| I-08 | 02 §3.9 `saved_error_code/message(≤300)/details` 落库；固定安全消息模板（`SAFE_MESSAGES`），不存堆栈、不存用户文本；重放只返回授权且与原结果一致的 message；`test_confirm.py` 覆盖 `details.replayed=true` 与敏感文本不入库 | 模板/语言变更的兼容记录 | 实现+实测已有；**未关闭** |
+| I-09 | 先登记 `PROCESSING` 再进入主事务；拿不到 advisory lock → `409 CONFIRMATION_IN_PROGRESS` 并保留登记行，后续可按原键查询/重放；`register` 遇 `IntegrityError` 读回原行并按 `request_fingerprint` 判定 `409 IDEMPOTENCY_KEY_REUSED` | 独立审查对「登记后退出路径」的确认 | 实现+实测已有；**未关闭** |
+| I-07 | 无新增：本轮未开放显式重开、阶段/任务写路径与执行记录写入 | U-10 纠错范围仍 `PENDING_OWNER_DECISION` | **未关闭** |
+
+**已知设计冲突（不擅自裁改）**：`02-data-model.md` §5.5 要求并发第二键「收敛为 `SUCCEEDED`」，但 §3.9 的部分唯一索引 `(proposal_id) WHERE status='SUCCEEDED'` 不允许同一方案存在两行 `SUCCEEDED`。实现选择收敛为 `BUSINESS_FAILED(409 PROPOSAL_ALREADY_APPLIED)`，已在 `docs/design/api-skeleton.md` §13.3 标注「需裁定」；未改索引、未改契约。

@@ -58,14 +58,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="GoalRoute API",
         version="0.1.0",
         description=(
-            "Local development shell: health/readiness, auth and goal routes. "
-            "Planning, proposals and confirm are not registered."
+            "Local development shell: health/readiness, auth, goals, planning "
+            "attempts, proposals and confirm."
         ),
         lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = session_factory
+    # Process-local generation owner; a restart creates a new owner id.
+    app.state.executor_owner = str(uuid4())
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):
@@ -83,14 +85,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 code=exc.code,
                 message=exc.message,
                 request_id=getattr(request.state, "request_id", None),
+                details=exc.details,
             ),
             headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(
-        request: Request, _exc: RequestValidationError
+        request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        malformed = any(item.get("type") == "json_invalid" for item in exc.errors())
+        if malformed:
+            return JSONResponse(
+                status_code=400,
+                content=error_body(
+                    code="MALFORMED_REQUEST",
+                    message="The request body is not valid JSON.",
+                    request_id=getattr(request.state, "request_id", None),
+                ),
+            )
         return JSONResponse(
             status_code=422,
             content=error_body(

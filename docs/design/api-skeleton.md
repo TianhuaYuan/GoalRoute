@@ -292,7 +292,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `GET /api/v1/goals` | 当前用户目标，按 `createdAt` 降序 | `200` + `Goal[]` |
 | `GET /api/v1/goals/{goalId}` | `{goal,stages:[{stageId,goalId,title,order}],tasks:[{taskId,goalId,stageId,parentTaskId,title,status,dueDate,priority,plannedMinutes,completionCriteria}]}` | `200` |
 
-`sourceVersion` 由服务端按 `goals.revision` 编码为 `sv-<revision>`，客户端只回传、不解析。目标详情按 `goal.revision` 生成该令牌，供后续方案使用。任务、阶段、执行记录、生成尝试、方案与 Confirm 路由**仍未注册**，不存在 501 stub。
+`sourceVersion` 由服务端按 `goals.revision` 编码为 `sv-<revision>`，客户端只回传、不解析。目标详情按 `goal.revision` 生成该令牌，供后续方案使用。任务与执行记录路由**仍未注册**，不存在 501 stub；生成尝试、方案与 Confirm 见 §13。
 
 ### 12.2 Cookie 与 CSRF（U-13 参数）
 
@@ -323,5 +323,49 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 ### 12.4 边界
 
 - 本节路径与错误码不在冻结 Contract 内；契约变更申请或决策记录若另行定稿，以新决定为准。
-- 未做 `PATCH/PUT` 目标、阶段与任务写入、执行记录写入、Proposal 与 Confirm。
+- 未做 `PATCH/PUT` 目标、阶段与任务写入、执行记录写入。
 - 本机验证只覆盖真实 PostgreSQL 上的注册/登录/退出、CSRF、目标创建/列表/详情与跨用户隔离；不表示生产部署或安全验收已完成。
+
+## 13. 生成尝试 / 方案 / Confirm（本机开发，2026-11-03）
+
+> 状态：**本机开发实现记录**。路径与字段按 Contract v0.1 §3.2–§3.5、§5 实现；本节的实现取舍不新增冻结契约。
+
+### 13.1 已注册路径
+
+| 方法与路径 | 行为 | 正常响应 |
+| --- | --- | --- |
+| `POST /api/v1/goals/{goalId}/planning-attempts` | `{clientRequestId,mode,intent?}`；按 `(goal_id, clientRequestId)` 幂等 | 新建 `201`；同请求重放 `200`；同 id 不同请求 `409 GENERATION_REQUEST_CONFLICT` |
+| `GET /api/v1/goals/{goalId}/planning-attempts?clientRequestId=` | 按请求 id 找回尝试（跨会话可查） | `200`；无则 `404` |
+| `GET /api/v1/goals/{goalId}/planning-attempts/{attemptId}` | 尝试状态 | `200` |
+| `POST /api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel` | 置 `cancel_requested_at` 并收敛 | `202` |
+| `GET /api/v1/proposals/{proposalId}` | 方案、服务端 diffs、`isStale`、已提交确认引用 | `200` |
+| `PUT /api/v1/proposals/{proposalId}` | 整表替换命令；`proposalRevision` 必须匹配 | `200`（revision+1）；不匹配 `409 PROPOSAL_REVISION_CONFLICT` |
+| `POST /api/v1/proposals/{proposalId}/reject` | 拒绝，终态 | `200`；非待审 `409 PROPOSAL_NOT_PENDING` |
+| `POST /api/v1/proposals/{proposalId}/confirm` | 需 `Idempotency-Key`（UUID） | `200 APPLIED` / `202 RESULT_PENDING_CHECK` / 业务错误；见 §13.3 |
+| `GET /api/v1/proposals/{proposalId}/confirmation` | 读取同一确认键的结果 | `200`/`202`；无记录 `404` |
+
+### 13.2 实现取舍（不改变契约）
+
+| 项 | 取舍 | 依据 / 备注 |
+| --- | --- | --- |
+| 生成器 | 确定性本地函数 `services.planning.design_plan`：保留全部现有阶段/任务，新增 1 个阶段（空目标）与 3 个任务；**不是模型调用** | 模型供应商未接入（ADR-0001 D3）；返回值在 `summary` 明示 |
+| `INVALID_PROPOSAL` 违规码 | 契约显式命名的只有 `NO_EFFECTIVE_CHANGE`、`MISSING_EXISTING_ENTITY`、`COMPLETED_TASK_MUST_KEEP`；其余结构违规（重复目标、跨目标/跨阶段引用、无效顺序、无变化 UPDATE）复用顶层码 `INVALID_PROPOSAL` 作为 `violations[].code`，未新造公共码 | 避免自创契约；待契约补充后再细化 |
+| `DELETE` | `422 OPERATION_NOT_SUPPORTED` | Contract §3.4 |
+| 跨目标/跨账号 targetId | 统一 `422 INVALID_PROPOSAL`（目标不存在或不属于该目标），不区分归属 | 与 §12.3 的「不区分归属」一致；契约「跨账号 404」在无法区分时不可达 |
+| `Idempotency-Key` 缺失/非 UUID | `400 MISSING_IDEMPOTENCY_KEY` / `400 MALFORMED_REQUEST` | Contract §5.1.1 |
+| 请求体非法 JSON | `400 MALFORMED_REQUEST`；字段不合格 `422 INVALID_REQUEST` | 与 §12.3 一致 |
+| 确认租约 | 60 秒、不续租；`pg_try_advisory_xact_lock(hashtext('goalroute.confirm:<proposal_id>'))` 作为原事务终止证明 | U-04；03 §6.3 |
+| 首失败响应 | 返回原始错误，不带 `details.replayed`；重放失败在同一键返回 `details.replayed=true` | Contract §5.1.8 |
+| 读回失败 | 业务已提交 → `202 RESULT_PENDING_CHECK`，不自动回滚；下次同键请求补读回 | ADR-0005；Contract §4.3 |
+
+### 13.3 确认结果与失败持久化
+
+- `confirmation_executions` 在业务校验前单独登记 `PROCESSING`；失败以 `BUSINESS_FAILED`（4xx）或 `FAILED_ROLLED_BACK`（5xx/未预期异常）保存固定模板消息（`services.confirm.SAFE_MESSAGES`），不保存堆栈或用户文本。
+- 同键重放：成功返回 `200 APPLIED`（`replayed=true`）；`PROCESSING` 且租约未过期返回 `202 PROCESSING`；过期后按 03 §6.3 收敛（无 `SUCCEEDED` 行 → `FAILED_ROLLED_BACK`，无法取得 advisory lock → `INTERRUPTED_UNCERTAIN`）。
+- **已知设计冲突（需裁定）**：`02-data-model.md` §5.5 写「存在同 `proposal_id` 的 `SUCCEEDED` 行 ⇒ 收敛为 `SUCCEEDED`」，但同文 §3.9 的部分唯一索引只允许每方案一行 `SUCCEEDED`。实现选择：不同键的同方案 `SUCCEEDED` 行存在时，把当前行收敛为 `BUSINESS_FAILED(409 PROPOSAL_ALREADY_APPLIED)`，不尝试写第二个成功标记。该分支在 `advisory lock` 下不可达（同键是同一行）；若后续裁定要求字面收敛，需要先修改唯一索引或增加单独的收敛标记。
+
+### 13.4 验证
+
+- 容器内 `pytest` 41 passed（含 `test_planning_proposals.py` 8、`test_confirm.py` 9 的真实 PostgreSQL 实验：同键/不同键并发、租约过期、advisory lock 占用、读回补算、失败重放）。
+- 本机 HTTP 实测流程（注册 → 目标 → 尝试 → 方案 → 确认 → 重放 → 读回）：`201/201/201/200/200 APPLIED sv-2/200 replayed=true/200 APPLIED`。
+- 不表示生产部署、安全验收或模型生成已完成。

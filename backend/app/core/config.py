@@ -20,6 +20,9 @@ _ENV_FIELDS = {
     "MODEL_BASE_URL": "model_base_url",
     "MODEL_NAME": "model_name",
     "SESSION_COOKIE_SECURE": "session_cookie_secure",
+    "PLANNING_DEADLINE_SECONDS": "planning_deadline_seconds",
+    "ATTEMPT_LEASE_SECONDS": "attempt_lease_seconds",
+    "CONFIRMATION_LEASE_SECONDS": "confirmation_lease_seconds",
 }
 
 
@@ -35,6 +38,12 @@ class Settings(BaseModel):
     session_ttl_hours: int = Field(default=12, ge=1)
     session_cookie_secure: bool = False
     session_cleanup_interval_seconds: int = Field(default=3600, ge=60)
+    # ADR-0002: 120 s is the starting bound for one generation request.
+    planning_deadline_seconds: int = Field(default=120, ge=1, le=600)
+    # 03 §3.2: generation lease is min(30 s, remaining deadline).
+    attempt_lease_seconds: int = Field(default=30, ge=1, le=120)
+    # U-04: confirmation lease is 60 s and is never renewed.
+    confirmation_lease_seconds: int = Field(default=60, ge=1, le=600)
 
     @field_validator("database_url")
     @classmethod
