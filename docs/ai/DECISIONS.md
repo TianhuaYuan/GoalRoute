@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-31 R2 目标编辑（`PATCH /goals/{goalId}`）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「从表里挑 ALLOW 范围内、且属于核心价值（学习目标→计划→确认→执行→反馈闭环）的缺口，按依赖顺序逐个实现，每个缺口一个 PR」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 新增用户自有目标的局部更新接口 `PATCH /api/v1/goals/{goalId}`：可改 `title`/`description`/`category`/`priority`/`dueDate`/`weeklyAvailableMinutes`/`completionCriteria`；`sourceVersion` 乐观锁（`sv-<revision>`），冲突 `409 SOURCE_VERSION_CONFLICT`；成功同事务写 `GOAL`/`UPDATE` 审计并递增 revision；前端目标详情页增加「编辑目标」弹窗，mock/api 两种数据源都走同一 `updateGoal` 接口。未提交字段保持不变；`title`/`priority` 不允许显式置空；空更新或值与库内一致时 `422 INVALID_REQUEST`。 |
+| 依据 | 后端新增 5 条用例（持久化与审计、`sv-1` 重放冲突、空/无变化/置空拒绝、跨账号 404、列表隔离）在 `test_auth_goals.py` 全部通过；`ruff`/`mypy` 与全量 pytest 结果见本 PR 证据；前端 `tsc -b && vite build` 通过。 |
+| 明确不做 | 不下移目标筛选到服务端；不开放任务期限/优先级/预计投入/完成条件写路径（仍受 `D-2026-11-03-13` 限制）；不解除生产/共享 BLOCK；不改冻结 Contract 语义。 |
+| 证据 | `docs/ai/requirements-gap-audit.md` R2 行；`backend/tests/api/test_auth_goals.py`；PR 记录 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若目标字段进入冻结 API 契约或需要共享环境，先申请契约变更再继续；出现字段语义争议时按 `docs/requirements.md` R2 原文回退本接口 |
+
 ### D-2026-11-04-30 前端单测、后端静态门槛与并发第二轮
 
 | 字段 | 内容 |

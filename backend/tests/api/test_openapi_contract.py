@@ -24,6 +24,7 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("GET", "/api/v1/goals"),
     ("POST", "/api/v1/goals"),
     ("GET", "/api/v1/goals/{goalId}"),
+    ("PATCH", "/api/v1/goals/{goalId}"),
     ("GET", "/api/v1/goals/{goalId}/stats"),
     ("GET", "/api/v1/goals/{goalId}/calendar"),
     ("GET", "/api/v1/goals/{goalId}/proposals"),

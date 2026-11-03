@@ -21,6 +21,26 @@ class GoalCreateRequest(BaseModel):
     completionCriteria: str | None = Field(default=None, max_length=2000)
 
 
+class GoalUpdateRequest(BaseModel):
+    """Partial update of user-owned goal fields (R2).
+
+    Omitted fields stay unchanged; explicit `null` clears nullable fields.
+    `title` and `priority` still describe non-null columns, so sending `null`
+    for them is rejected by the route.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    sourceVersion: str
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    category: str | None = Field(default=None, max_length=100)
+    priority: str | None = Field(default=None, min_length=1, max_length=32)
+    dueDate: date | None = None
+    weeklyAvailableMinutes: int | None = Field(default=None, ge=0)
+    completionCriteria: str | None = Field(default=None, max_length=2000)
+
+
 class GoalOut(BaseModel):
     goalId: str
     title: str

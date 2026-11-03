@@ -152,6 +152,31 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         commit({ ...current, goals: [goal, ...current.goals] });
         return { ok: true, message: '已写入演示目标列表。' };
       },
+      updateGoal: async (goalId, input): Promise<OperationResult> => {
+        const current = stateRef.current;
+        const goal = current.goals.find((item) => item.goalId === goalId);
+        if (!goal) return { ok: false, message: '找不到要编辑的演示目标。' };
+        const parsed = Number.parseInt(goal.sourceVersion.replace(/^sv-/, ''), 10);
+        const nextVersion = `sv-${Number.isFinite(parsed) ? parsed + 1 : 1}`;
+        commit({
+          ...current,
+          goals: current.goals.map((item) =>
+            item.goalId === goalId
+              ? {
+                  ...item,
+                  title: input.title,
+                  category: input.category,
+                  priority: input.priority,
+                  dueDate: input.dueDate,
+                  weeklyAvailableMinutes: input.weeklyAvailableMinutes,
+                  completionCriteria: input.completionCriteria,
+                  sourceVersion: nextVersion,
+                }
+              : item,
+          ),
+        });
+        return { ok: true, message: `已保存演示目标（${nextVersion}）。进度摘要会读取同一份数据。` };
+      },
       setTaskStatus: async (taskId, status) => {
         const current = stateRef.current;
         commit({

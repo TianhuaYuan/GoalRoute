@@ -49,7 +49,7 @@ EXPECTED_METHODS = {
     "/api/v1/auth/logout": {"post"},
     "/api/v1/auth/me": {"get"},
     "/api/v1/goals": {"get", "post"},
-    "/api/v1/goals/{goalId}": {"get"},
+    "/api/v1/goals/{goalId}": {"get", "patch"},
     "/api/v1/goals/{goalId}/stats": {"get"},
     "/api/v1/goals/{goalId}/calendar": {"get"},
     "/api/v1/goals/{goalId}/proposals": {"get"},

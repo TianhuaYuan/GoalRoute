@@ -51,6 +51,13 @@ def app_client() -> Iterator[tuple[TestClient, list[str]]]:
                 for email in emails:
                     session.execute(
                         text(
+                            "DELETE FROM goal_audits WHERE user_id IN "
+                            "(SELECT id FROM users WHERE lower(email) = :email)"
+                        ),
+                        {"email": email},
+                    )
+                    session.execute(
+                        text(
                             "DELETE FROM goals WHERE user_id IN "
                             "(SELECT id FROM users WHERE lower(email) = :email)"
                         ),
@@ -311,3 +318,136 @@ def test_goal_list_only_contains_current_user_goals(
     listed_ids = {item["goalId"] for item in listed.json()}
     assert listed_ids == {other["goalId"]}
     assert client.get(f"/api/v1/goals/{first['goalId']}").status_code == 404
+
+
+def _create_goal(client: TestClient, title: str) -> dict[str, object]:
+    created = client.post(
+        "/api/v1/goals", json=_goal_body(title), headers=_headers(client)
+    )
+    assert created.status_code == 201, created.text
+    return created.json()
+
+
+def test_update_goal_persists_fields_and_writes_audit(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client, "Goal before edit")
+
+    response = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={
+            "sourceVersion": goal["sourceVersion"],
+            "title": "Goal after edit",
+            "dueDate": "2027-01-31",
+            "weeklyAvailableMinutes": 900,
+            "completionCriteria": "Teach the topic to a beginner.",
+        },
+        headers=_headers(client),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["title"] == "Goal after edit"
+    assert body["dueDate"] == "2027-01-31"
+    assert body["weeklyAvailableMinutes"] == 900
+    assert body["completionCriteria"] == "Teach the topic to a beginner."
+    # Omitted fields stay unchanged.
+    assert body["category"] == "learning"
+    assert body["priority"] == "NORMAL"
+    assert body["sourceVersion"] == "sv-2"
+
+    detail = client.get(f"/api/v1/goals/{goal['goalId']}")
+    assert detail.status_code == 200
+    assert detail.json()["goal"]["title"] == "Goal after edit"
+    assert detail.json()["goal"]["sourceVersion"] == "sv-2"
+
+    audits = client.get(f"/api/v1/goals/{goal['goalId']}/audits?entityType=GOAL")
+    assert audits.status_code == 200, audits.text
+    items = audits.json()["items"]
+    assert len(items) == 1
+    assert items[0]["operation"] == "UPDATE"
+    assert items[0]["actor"] == "USER"
+    assert items[0]["sourceVersionBefore"] == "sv-1"
+    assert items[0]["sourceVersionAfter"] == "sv-2"
+    assert items[0]["beforeSnapshot"]["title"] == "Goal before edit"
+    assert items[0]["afterSnapshot"]["title"] == "Goal after edit"
+
+
+def test_update_goal_with_stale_version_returns_409(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client, "Stale version goal")
+
+    first = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={"sourceVersion": "sv-1", "priority": "HIGH"},
+        headers=_headers(client),
+    )
+    assert first.status_code == 200, first.text
+
+    stale = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={"sourceVersion": "sv-1", "priority": "LOW"},
+        headers=_headers(client),
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "SOURCE_VERSION_CONFLICT"
+
+    current = client.get(f"/api/v1/goals/{goal['goalId']}").json()["goal"]
+    assert current["priority"] == "HIGH"
+    assert current["sourceVersion"] == "sv-2"
+
+
+def test_update_goal_rejects_empty_or_unchanged_payload(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client, "Unchanged goal")
+
+    empty = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={"sourceVersion": "sv-1"},
+        headers=_headers(client),
+    )
+    assert empty.status_code == 422
+    assert empty.json()["error"]["code"] == "INVALID_REQUEST"
+
+    unchanged = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={"sourceVersion": "sv-1", "title": "Unchanged goal"},
+        headers=_headers(client),
+    )
+    assert unchanged.status_code == 422
+    assert unchanged.json()["error"]["code"] == "INVALID_REQUEST"
+
+    cleared = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={"sourceVersion": "sv-1", "title": None},
+        headers=_headers(client),
+    )
+    assert cleared.status_code == 422
+
+    current = client.get(f"/api/v1/goals/{goal['goalId']}").json()["goal"]
+    assert current["sourceVersion"] == "sv-1"
+
+
+def test_update_goal_from_another_account_returns_404(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client, "Private editable goal")
+
+    _logout(client)
+    _register(client, emails, display_name="Bob")
+    response = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={"sourceVersion": "sv-1", "title": "Hijacked"},
+        headers=_headers(client),
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RESOURCE_NOT_FOUND"

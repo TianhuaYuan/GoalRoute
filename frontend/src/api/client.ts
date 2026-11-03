@@ -158,6 +158,24 @@ export function createGoal(payload: {
   return request<GoalDto>('/goals', { method: 'POST', body: payload });
 }
 
+export function updateGoal(
+  goalId: string,
+  payload: {
+    sourceVersion: string;
+    title?: string;
+    category?: string;
+    priority?: string;
+    dueDate?: string;
+    weeklyAvailableMinutes?: number;
+    completionCriteria?: string;
+  },
+): Promise<GoalDto> {
+  return request<GoalDto>(`/goals/${encodeURIComponent(goalId)}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
 export function createAttempt(
   goalId: string,
   payload: { clientRequestId: string; mode: 'INITIAL' | 'ADJUSTMENT' },
