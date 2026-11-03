@@ -105,10 +105,13 @@ def _owned_task(session, task_public_id: str, user: User) -> tuple[Task, Goal]:
 
 
 def _lock_goal(session, goal_id: int, user_id: int) -> Goal:
+    # `_owned_task` may already have this Goal in the identity map with a stale
+    # revision; after waiting on the row lock we must re-read the committed value.
     goal = session.execute(
         select(Goal)
         .where(Goal.id == goal_id, Goal.user_id == user_id)
         .with_for_update()
+        .execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if goal is None:
         raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)

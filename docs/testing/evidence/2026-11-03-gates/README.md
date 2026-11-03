@@ -521,3 +521,39 @@ scale315 tasks=315 statsMs[min/med/max]=8.94/9.70/15.93 calendarMs[min/med/max]=
 全量回归：`docker compose exec -T backend python -m pytest -q` → `97 passed, 1 warning in 26.31s`。
 
 **未验证**：并发下的 315 任务；数百 GB 级数据量；真实 PostgreSQL 之外的数据库；前端在 315 事件下的渲染性能。
+
+## 21. 并发写入（2026-11-04）
+
+**测试文件**：`backend/tests/api/test_concurrency.py`（5 条，真实 FastAPI 路由 + 真实 PostgreSQL；`ThreadPoolExecutor` 多线程；夹具自清理）。
+
+### 21.1 发现并修复的问题
+
+同一任务、同一 `sv-1`、8 线程并发写 `IN_PROGRESS`：修复前出现 **2 个 200**（目标版本从 `sv-2` 继续涨到 `sv-3`），即同一版本令牌被接受两次（丢失更新）。
+
+根因：`_owned_task` 先把 `Goal` 装入 SQLAlchemy identity map，随后 `_lock_goal` 的 `SELECT ... FOR UPDATE` 命中同一实例但不刷新属性；等锁结束后 `goal.revision` 仍是旧值。修复：`_lock_goal` 的查询加 `.execution_options(populate_existing=True)`。
+
+### 21.2 修复后真实结果
+
+| 场景 | 线程数 | 真实状态分布 |
+| --- | --- | --- |
+| 同一任务写 `IN_PROGRESS`（同一 `sv-1`） | 8 | `1×200` + `7×409 SOURCE_VERSION_CONFLICT`；目标最终 `sv-3` |
+| 同一目标 3 个任务写 `IN_PROGRESS`（同一 `sv-1`） | 9 | `1×200` + `8×409 SOURCE_VERSION_CONFLICT`；目标最终 `sv-3` |
+| 同一 proposal 并发 confirm（不同幂等键） | 6 | `1×200` + `1×409 CONFIRMATION_IN_PROGRESS` + `4×409 PROPOSAL_ALREADY_APPLIED`；任务数 3 |
+| 同一 proposal 并发 confirm（同一幂等键） | 8 | `1×200 APPLIED` + `6×200 replayed` + `1×202 RESULT_PENDING_CHECK`；任务数 3 |
+| 并发创建目标 | 10 | `10×201`，10 个不同 `goalId`，列表可查回 10 条 |
+
+全程无 5xx、无死锁超时、无重复应用（confirm 后任务恒为 3）。
+
+```text
+$ docker compose exec -T backend python -m pytest -q tests/api/test_concurrency.py -s
+race_one_task statuses=[(409, 'SOURCE_VERSION_CONFLICT'), ... 7 条 ..., (200, 'OK'), ...]
+race_three_tasks statuses=[(...), (200, 'OK'), ...]
+race_confirm_distinct_keys results=[(200, 'OK', False), (409, 'CONFIRMATION_IN_PROGRESS', False), (409, 'PROPOSAL_ALREADY_APPLIED', False) ×4]
+race_confirm_same_key results=[(200, 'OK', True) ×6, (200, 'OK', False), (202, 'HTTP_202', False)]
+race_goal_create statuses=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]
+5 passed, 1 warning in 1.93s
+```
+
+全量回归：`102 passed, 1 warning in 28.58s`。
+
+**未验证**：多进程/多实例部署下的并发；`pgbouncer` 事务池；远高于 10 并发的压力；锁等待超时配置；跨目标批量写入。
