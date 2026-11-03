@@ -428,3 +428,18 @@ $ grep -r "@ant-design/pro-components" frontend/package.json frontend/src   # �
 §7 的通过标准均为本机真实执行过的值：`87 passed`、契约 `2 passed`、安全 `3 passed`、`24` 路径、`APPLIED`、构建退出码 `0`。§7 同时写明四条边界：生产/共享 BLOCK、真实模型待 key、人工 UI `Not Verified`、后端改动需 `restart backend`。
 
 未覆盖：按 §7 从零机器实际走一遍（本次在同一台已就绪机器上核对命令与输出）。
+
+## 16. 运维化脚本实测（2026-11-04）
+
+**脚本**：`scripts/backup.ps1`、`scripts/restore.ps1`；流程文档 `docs/dev/release-and-rollback.md`。仅本机 Docker，不承诺生产。
+
+| 步骤 | 命令 | 真实输出 |
+| --- | --- | --- |
+| 备份 | `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1` | `bytes=67691`、`archiveEntries=124`、`sha256=5bbfd656a08a91cbc2eb0ade735d20775c66ddb3e5870f437b6fbbf8f08b661c` |
+| 恢复 | `... restore.ps1 -BackupFile <dump>` | `tables=11`、`alembicVersion=0004_execution_log_idempotency`、`scratchDatabaseDropped=True`、`liveDatabaseTouched=false` |
+| 拒绝开发库 | `... restore.ps1 -TargetDatabase goalroute_dev` | `[FAIL] Refusing to restore into the live database 'goalroute_dev'.`，退出码 1 |
+| 拒绝缺失文件 | `... restore.ps1 -BackupFile ...\missing.dump` | `[FAIL] Backup file not found`，退出码 1 |
+| 拒绝已存在库 | 先 `createdb goalroute_restore_probe`，再恢复 | `[FAIL] Database 'goalroute_restore_probe' already exists; refusing to overwrite it.`，退出码 1；探针库已删除 |
+| 回归 | `docker compose exec -T backend python -m pytest -q` | `87 passed, 1 warning in 13.34s` |
+
+未验证：定时/增量备份、异地存放、跨机恢复、保留策略、人工 GUI 发布演练。备份文件含本机测试数据，未提交（`backups/` 已加入 `.gitignore`），实测后已删除。

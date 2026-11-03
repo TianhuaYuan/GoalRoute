@@ -42,6 +42,7 @@ Desktop.ini
 *.key
 credentials.json
 secrets/
+backups/
 .codex/
 .cursor/
 
