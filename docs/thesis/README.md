@@ -15,6 +15,11 @@
 | [`04-evaluation.md`](04-evaluation.md) | 第 6 章 实验与评测 | 指标口径、现有结果、待补实验 | 部分结果待 key |
 | [`05-test-evidence-index.md`](05-test-evidence-index.md) | 第 7 章 测试与验证 | 测试清单、命令、真实输出、证据位置 | 事实已核对 |
 | [`06-diagrams.md`](06-diagrams.md) | 第 3/5 章 图 | 部署拓扑、确认时序、数据模型、可观测链路（Mermaid 源码） | 待校方模板校准 |
+| [`GoalRoute-毕业设计论文.docx`](GoalRoute-毕业设计论文.docx) | 全文 | **正式 Word 稿**：封面占位、中英文摘要、目录域、第 1–7 章、图表编号、参考文献、附录 A/B | 可用初稿（2026-11-04），待按学校模板调整 |
+| [`figures/`](figures/) | 第 4/6 章 | 图 4-1～4-4、图 6-1（PNG，200 dpi） | 已嵌入 Word |
+| [`school-template-checklist.md`](school-template-checklist.md) | 文末清单 | 24 项待按学校模板调整事项 | 待模板到位 |
+| [`../demo/defense-slides.html`](../demo/defense-slides.html) | 答辩 | 13 页自包含 HTML 幻灯片（16:9、键盘翻页、可打印 PDF） | 可投影 |
+| [`../demo/defense-script-8min.md`](../demo/defense-script-8min.md) | 答辩 | 8 分钟讲稿要点（按 P1–P13 分段时间）+ 问答准备 | 可用 |
 | [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md) | 附录 可复现演示 | 从零跑通真实后端的命令与实测输出 | 事实已复跑 |
 
 ## 2. 已有可引用的工程事实
