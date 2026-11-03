@@ -593,3 +593,35 @@ race_goal_create statuses=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]
 - 旧的非 compose 容器 `goalroute-frontend-dev-run-...`（`VITE_DATA_SOURCE=mock`，占用 5173）已停止并删除；`frontend-dev` 曾以 `VITE_DATA_SOURCE=api` 重建验证页面可达（`HTTP 200`），随后停止，恢复原状态。
 
 **未验证**：真实登录后的完整主链路、错误路径的界面表现、跨浏览器兼容性、移动端布局。
+
+## 24. 并发第二轮（2026-11-04，跨目标 / 租约 / 连续失败）
+
+环境：Docker Compose `backend` 容器 + PostgreSQL 16；`pytest tests/api/test_concurrency.py -q -s`。
+新增 3 个用例后该文件共 8 个用例，连续 3 轮：`8 passed in 2.90s / 2.83s / 2.68s`。
+
+### 24.1 跨目标并发（8 线程，2 个目标各 4 写）
+
+- 每目标恰好 1 次 200 `OK`，其余 3 次 409 `SOURCE_VERSION_CONFLICT`；合计 2 OK + 6 冲突。
+- 两目标最终均为 `sv-3`，被写任务为 `IN_PROGRESS`；目标级锁互不阻塞。
+- 三轮分布一致。
+
+### 24.2 租约过期接管
+
+- 构造一条 `PROCESSING` + `lease_expires_at = now - 5min` 的确认行（模拟执行器死亡）。
+- `GET /proposals/{id}/confirmation` 触发收敛：200 + `FAILED_ROLLED_BACK` +
+  `savedError.code=CONFIRMATION_INTERRUPTED`；目标仍 `sv-1`、任务 0 条。
+- 随后用新幂等键 `POST confirm` 成功：200 `APPLIED`，3 个任务，`sv-2`。
+- 结论：过期租约不会被误判为成功，也不会永久阻塞后续接管。
+
+### 24.3 连续确认失败回滚
+
+- 三次被拒（两次 `PROPOSAL_SOURCE_VERSION_MISMATCH` + 一次 `CONFIRMATION_CONTENT_MISMATCH`）
+  后：目标仍 `sv-1`、任务 0 条；确认行 `BUSINESS_FAILED=3`。
+- 第四次合法确认：200 `APPLIED`，3 个任务，`sv-2`；`SUCCEEDED=1`，审计行数 = `appliedEntities`
+  数（4），无重复应用。
+
+### 24.4 `populate_existing` 回归
+
+- 同目标 8 线程同版本写、跨目标并发、同方案并发确认在修复后复跑均保持「恰好一次生效」；
+  未观察到 5xx、死锁或重复写入。
+- 全套回归：`105 passed, 1 warning in 27.58s`（原 102 + 新增 3）。
