@@ -270,3 +270,23 @@ goalroute_dev            # 只剩开发库
 | 生产库备份策略/异地存储 | 不签 | 缺目标环境（BLOCK） |
 | 定时备份与保留期 | 不做 | 本轮为一次性手动演练 |
 
+## 10. 规划器评测（Mock 基线，2026-11-04）
+
+**口径：只有 mock / 确定性 planner 的结果，不当作真实模型质量。**
+
+```text
+$ docker compose exec -T backend python scripts/evaluate_planner.py
+cases=3  structuralValidRate=1.0  casesPassingMinCreateTasks=3
+fallbackCount=0  avgDurationMs=0.09  maxDurationMs=0.18  providerLabels=["mock"]
+```
+
+```text
+$ docker compose exec -T backend python -m pytest -q tests/test_evaluate_planner.py
+1 passed, 1 warning in 0.20s
+
+$ docker compose exec -T backend python -m pytest -q
+82 passed, 1 warning in 11.86s
+```
+
+完整报告（含逐用例明细与未做项）：[`docs/testing/planner-eval-2026-11-04.md`](../../planner-eval-2026-11-04.md)。
+

@@ -34,10 +34,10 @@ TOTAL  2129 statements  200 missed  91% coverage
 
 ```text
 TOTAL  2177 statements  199 missed  91% coverage
-81 passed, 1 warning in 24.05s
+82 passed, 1 warning in 24.31s
 ```
 
-新增 `GET /goals/{goalId}/audits` 与两条用例后语句数 +48、未覆盖 -1；`app/schemas/goals.py` 100%、`app/api/routes/goals.py` 99%（140 行、2 行未覆盖），整体维持 91%（未设门槛，仅记录）。
+新增 `GET /goals/{goalId}/audits` 与两条用例后语句数 +48、未覆盖 -1；`app/schemas/goals.py` 100%、`app/api/routes/goals.py` 99%（140 行、2 行未覆盖），整体维持 91%（未设门槛，仅记录）。再加 `tests/test_evaluate_planner.py`（1 条）后全量 `82 passed`，覆盖率不变（`backend/scripts/` 不在 `--cov=app` 范围内）。
 
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 

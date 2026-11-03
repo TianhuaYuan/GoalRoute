@@ -19,23 +19,24 @@
 
 | 指标 | 定义 | 现状 |
 | --- | --- | --- |
-| 输出合法率 | 通过形状与语义校验的生成次数 / 总生成次数 | 无真实模型数据；确定性 planner 由单元测试覆盖 |
-| 回退率 | 发生确定性回退的次数 / 总生成次数 | 有代码路径与单测，无真实端点统计 |
-| 命令最小集 | 空目标至少新建 3 个可执行任务（评测集断言） | `plan_cases.json` 已入库，可复跑 |
-| 首次响应时延 | `planning-attempt` 从请求到返回的耗时 | 无生产环境数据 |
+| 输出合法率 | 通过形状与语义校验的生成次数 / 总生成次数 | mock 基线 3/3（`1.0`）；无真实模型数据 |
+| 回退率 | 发生确定性回退的次数 / 总生成次数 | mock 基线 0/3（`0.0`）；真实端点未统计 |
+| 命令最小集 | 空目标至少新建 3 个可执行任务（评测集断言） | 3/3 达标，[评测报告](../testing/planner-eval-2026-11-04.md) |
+| 首次响应时延 | `planning-attempt` 从请求到返回的耗时 | mock 纯函数均值 `0.09 ms`；无生产环境数据 |
 | 确认成功率 | `APPLIED` / 确认请求（不含幂等重放） | 已有真实库用例，未做统计汇总 |
 
 ## 3. 已获得的真实结果（工程验证，非模型评测）
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `81 passed, 1 warning in 11.72s` | 2026-11-04 容器内 pytest（含可观测性 10 条、审计与隔离 2 条） |
+| 后端全量测试 | `82 passed, 1 warning in 11.86s` | 2026-11-04 容器内 pytest（含可观测性 10 条、审计与隔离 2 条、评测脚本 1 条） |
 | 覆盖率基线 | `2177 statements, 199 missed, 91%`（不设门槛） | `docs/testing/coverage-baseline.md` |
 | 可观测性 | `X-Request-ID` 与错误信封 `requestId` 同值；404/405/500 均为契约信封；本地诊断与指标接口仅 `APP_ENV=local` 可达 | `backend/tests/api/test_observability.py`；[证据 §7](../testing/evidence/2026-11-03-gates/README.md) |
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
 | 审计与账号隔离 | 审计只读接口按目标/时间/实体类型可查；他人 detail/stats/calendar/proposals/audits 与任务写入一律 `404` | 同上，2 条新用例；[证据 §8](../testing/evidence/2026-11-03-gates/README.md) |
 | 日历投影 | 周一周边界、周负载排除已完成、容量 0 时 `loadRate=null`、非法时区 422 | 同上，2 条新用例 |
 | provider 专项 | `14 passed` | `backend/tests/test_planning_provider.py` |
+| 规划器 Mock 基线 | 3/3 用例结构合法、3/3 达最少新建任务、回退 0、均值 `0.09 ms` / 最大 `0.18 ms`（**仅 mock**） | [评测报告](../testing/planner-eval-2026-11-04.md) |
 | 提案生命周期 | `12 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py`；2026-11-04 与 confirm 合并跑 `22 passed` |
 | 确认与恢复 | `10 passed, 1 warning in 3.07s` | `backend/tests/api/test_confirm.py` |
 | 真实库约束负例 | `6 passed` | `backend/tests/db/test_schema_constraints.py` |

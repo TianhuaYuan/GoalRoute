@@ -24,7 +24,7 @@
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
 | 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `81 passed, 1 warning in 11.72s`（2026-11-04） |
+| 全量测试 | 容器内 `82 passed, 1 warning in 11.86s`（2026-11-04） |
 | 覆盖率基线 | `2177 statements / 199 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
 | 审计查询 | 只读 `GET /goals/{goalId}/audits?since=&until=&entityType=&limit=`（本人、新→旧、时间含边界，`D-2026-11-04-16`） |
