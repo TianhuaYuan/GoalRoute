@@ -19,8 +19,8 @@
 | OpenAPI | `GET http://127.0.0.1:8000/openapi.json` | `26 paths / 31 operations` |
 | 前端用例（静态） | 正则统计 `frontend/src/**/*.test.ts*` 的 `it/test(` | `9 files / 53 cases` |
 | 覆盖率 | 容器内无 `coverage` 模块，无法复测 | 沿用基线记录 `2177 / 197 / 91%` |
-| 链接扫描 | `docs/` + `README.md` 共 556 条 Markdown 相对链接，逐个 `Test-Path` | 初始断链 7 条，修后剩 3 条（见 §5） |
-| 文档规模 | `docs/**/*.md` | 校对前 91 个；新增 2 个后 93 个 |
+| 链接扫描 | `docs/` + `README.md` 共 605 条 Markdown 相对链接，逐个 `Test-Path` | 断链 3 条；另有 11 条绝对 `file:///` 链接（目标存在但跨机器不可用，见 §5） |
+| 文档规模 | `docs/**/*.md` | 校对前 100 个；新增 2 个后 102 个 |
 
 ## 2. 检查项与结果
 
@@ -69,7 +69,7 @@
 
 | 编号 | 检查项 | 结果 |
 | --- | --- | --- |
-| D1 | 相对路径可解析 | 修复 1 条（`planner-v1.md`），剩 4 条见 §5 |
+| D1 | 相对路径可解析 | 修复 3 条（`planner-v1.md`），主干 #91 恢复 1 条；剩 3 条断链 + 11 条绝对路径，见 §5 |
 | D2 | 锚点 | 未发现失效锚点（仓内锚点均为同文件小节名） |
 | D3 | 引用未入库/被删文件 | `docs/00-project-brief.md` 两处已加「未入库」注记 |
 | D4 | 目录索引与实际文件 | `docs/testing/README.md` 索引条目全部存在 |
@@ -146,15 +146,15 @@
 
 ## 5. 链接检查结果
 
-扫描 `docs/` + `README.md` 共 556 条相对链接，初始断链 7 条；本次修复 4 条（3 条自行修复 + 1 条随主干 #91 合入自然恢复），剩 3 条：
+扫描 `docs/` + `README.md` 共 605 条相对链接，断链 3 条；另有 11 条绝对 `file:///` 链接需后续改相对路径：
 
 | 位置 | 目标 | 处理 |
 | --- | --- | --- |
 | `docs/ai/prompts/planner-v1.md` | `backend/app/services/providers.py`、`plan_cases.json`（两处） | **已修**（层级 `../../` → `../../../`，共 3 条断链） |
 | `docs/testing/README.md`（`../`）、`docs/testing/cases/R-core.md`（`../../`） | `docs/EDITORIAL_REPORT.md` | **已修**（本文件建立后自然可达） |
 | `docs/00-project-brief.md` | `GitHub参考项目清单_v7.md`、形成性评价 `.xlsx` | 保留，已标注「未入库」 |
-| `docs/ai/USER_REQUIREMENTS_REGISTER.md` | `oss-reuse-audit.md` | 校对开始时该文件未合入；**主干 #91 合入后已可达**，无需改链接 |
 | `docs/testing/evidence/2026-11-03-gates/README.md` | `../../backend/app/api/routes/auth.py` | 层级应为 `../../../`；该文件由 `chore/backend-quality-gate` 占用，打回（§8） |
+| `docs/research/dependency-replacement.md`（11 条） | `file:///C:/Users/.../GoalRoute/backend/...`、`frontend/...` | 目标均存在，但绝对路径跨机器不可用；应为 `../../backend/...`；文件由 `docs/oss-research-2026-11` 占用，打回（§8） |
 
 ## 6. 术语与编号结论
 
@@ -202,6 +202,7 @@
 | `docs/ai/DECISIONS.md` | `D-2026-11-04-10` 后仍有「U-10 未裁定/U-10 PENDING」旧条目 | 追加勘误行，不改原条目 | 合并入口独占 |
 | `docs/ai/GATE_CLOSURE_ROADMAP.md` | 「proposals 11 passed」「constraints 6 passed」 | 12 / 7 passed | 治理线 |
 | `docs/testing/evidence/2026-11-03-gates/README.md` | `auth.py` 链接层级错 | `../../../backend/...` | `chore/backend-quality-gate` |
+| `docs/research/dependency-replacement.md` | 11 条 `file:///C:/...` 绝对路径 | 改为 `../../backend/...` 相对路径 | `docs/oss-research-2026-11` |
 
 ## 9. 请在 PR 描述中由合并入口执行的两项
 
@@ -233,3 +234,4 @@
 | 浏览器 E2E | 无法下载完整 Chromium、宿主无法访问容器服务 | 独立 E2E 环境 |
 | 人工 UI 点检 | 无人工执行 | 答辩前由用户或指定人员按 `docs/testing/ACCEPTANCE_CHECKLIST.md` 执行 |
 | 真实模型评测 | 缺 `MODEL_API_KEY` | key 到位后按 `docs/ai/MODEL_PROVIDER_SETUP.md` |
+| 外部库 star 数 / 许可证快照 | 校对环境无外网，无法复核 GitHub API 数据 | 联网后按 `docs/research/dependency-replacement.md` §0 口径复核；文中已标注快照时点 |
