@@ -4,6 +4,7 @@
 > 站立规则全文见 [`GOVERNANCE.md`](GOVERNANCE.md)。主 Agent日常执行见 [`MAIN_AGENT_HANDBOOK.md`](MAIN_AGENT_HANDBOOK.md)。本文件把规则落到角色、文件所有权、闸门和交接。产品需求仍引用已归档文档，不在此处新造。
 > 事实源：GitHub 仓库代码与 `docs/` 是唯一事实源。Notion 已于 2026-11-03 起停用，不读不写；任务状态记入 [`TASK_LEDGER.md`](TASK_LEDGER.md)。
 > 章节：§2 RACI，§3 文件所有权，§4 闸门，§5 交接，§6 禁止并行，§7 五角色规范（mission / inputs / outputs / 禁做 / 验收 / 交接）。
+> 历史文件中的 `AGENT_ROLES §2.3` 指重建前编号；当前角色规范见 §7，冻结决定权仍在用户。历史评审文件不因本版重排而改写。
 
 不同 AI 工具可以承担同一角色。换工具不是重新开始开发。每个 Agent 开工时先确认：自己的角色、任务范围、允许触碰的文件，以及当前闸门允许的操作。
 

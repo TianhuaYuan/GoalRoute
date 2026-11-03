@@ -72,7 +72,7 @@
 | **H-01** | 统筹产品文档、后端、前端、测试四个专项角色。 | [`AGENT_ROLES.md`](AGENT_ROLES.md) 五角色表；任一任务都有唯一负责角色。 | 未指派角色前不开工 |
 | **H-02** | 非关键 PR 由主 agent 代审合入。 | PR 只改文档或 ALLOW 脚手架，且不触及闸门、范围、11-13 节点。 | 按 [`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md) 审 diff 后合并 |
 | **H-03** | 日常小事与一般决策由主 agent 代决代批，不逐项请示。 | 决策不越过 §4 升级清单；在 [`DECISIONS.md`](DECISIONS.md) 留一行。 | 直接决定并记录，不打扰用户 |
-| **H-04** | 前端 antd 6、禁 `@ant-design/pro-components`。 | `frontend/package.json` 中 `antd` 为 `^6`；`git grep -n "@ant-design/pro-components"` 无命中。 | 违反即退回 |
+| **H-04** | 前端 antd 6、禁 `@ant-design/pro-components`。 | `frontend/package.json` 中 `antd` 为 `^6`；`git grep -n "@ant-design/pro-components" -- frontend/package.json frontend/package-lock.json` 无输出（退出码 1 表示无该项；README 里的“不安装”说明不算命中）。 | 违反即退回 |
 | **H-05** | `Confirm Apply`、正式 Alembic、Proposal 持久化仍 BLOCK；完整业务联调同样 BLOCK。 | [`GOVERNANCE.md`](GOVERNANCE.md) §9；[`TASK_LEDGER.md`](TASK_LEDGER.md) `BLOCK-01`～`BLOCK-04`；PR diff 无正式写入路径。 | 一项都不解除、不合入 |
 | **H-06** | 下一学校节点 2026-11-13 原型（Mock 允许）。 | [`docs/00-project-brief.md`](../00-project-brief.md) §1；原型 PR 明确标注 Mock 边界。 | 继续推进原型，不宣称正式业务完成 |
 | **H-07** | 一切规则/文档改动走 PR。 | 每份文档变更都有 PR 编号；`main` 没有绕过 PR 的本地直推。 | 先开 PR，再合入 |
@@ -138,7 +138,7 @@ gh api repos/TianhuaYuan/GoalRoute/commits/main --jq .sha
 4. [`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md) 与 [`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md)。
 5. [`TASK_LEDGER.md`](TASK_LEDGER.md) 与 [`DECISIONS.md`](DECISIONS.md)。
 6. [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md)；注意它可能滞后于 `main`，以 §5.1 的 SHA 为准。
-7. 当前开放 PR 的正文与 diff；11-13 相关再看原型的演示脚本 [PR #18](https://github.com/TianhuaYuan/GoalRoute/pull/18)（该目录只存在于分支，未合入前 `main` 没有 `docs/acceptance/`）。
+7. 当前开放 PR 的正文与 diff；11-13 相关再看 [PR #18](https://github.com/TianhuaYuan/GoalRoute/pull/18)、[PR #21](https://github.com/TianhuaYuan/GoalRoute/pull/21)、[PR #23](https://github.com/TianhuaYuan/GoalRoute/pull/23)（`docs/acceptance/` 只存在于分支，未合入前 `main` 没有该目录）。
 
 ### 5.3 第 15–25 分钟：跑基线命令
 
