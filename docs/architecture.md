@@ -3,6 +3,8 @@
 > 状态：**已吸纳获批架构决策，冻结为正式基线**
 > 日期：2026-10-24
 > 本次任务角色：Software Architect；范围限于架构设计，不包含业务代码、数据库迁移或正式 API 契约。
+>
+> **实施基线说明（2026-11-04）**：`D-2026-11-03-10` 已将数据库目标基线由 MySQL 改为 **PostgreSQL 16（本机开发）**。本文 §2–§10 保留 2026-10-24 冻结时的 MySQL 措辞作为历史基线；§11 起描述当前真实实现，一律以 PostgreSQL 16 为准。
 
 ## 1. 依据、范围与证据状态
 
@@ -199,3 +201,250 @@ sequenceDiagram
 R1–R12 已归档并能追到模块与数据流；A/B/C、执行模型已按批准意见形成 Accepted ADR；模型无直写通路、失败不改正式业务数据、确认同事务、提交后回读及同源视图的边界已写明。文档层面未发现尚未关闭的架构阻断项，**本稿已按文首状态冻结为正式架构基线，不再处于“候选稿”阶段**。
 
 详细设计阶段依次细化数据模型、差异与确认 API 契约、智能体工具规格、认证载体、时间/时区和统计口径。原型/搭建阶段验证真实 MySQL 的线程内短会话、事务与并发确认，真实模型的工具调用与结构化输出，有界长请求的超时/取消/异常终止状态收敛、部署链路等待时间，以及 FullCalendar 运行时行为。验证若证伪已接受方案的关键假设，应提出修订 ADR 请项目负责人裁定，不自行扩展架构或需求。
+
+## 11. 当前真实实现架构（2026-11 原型）
+
+> 本节描述**代码里实际存在**的结构，不是 §3 的理想分层。文档与实现的差异列入 [架构一致性审查](design/architecture-consistency-audit.md)，由各实现线处理。所有路径以仓库根为基准。
+
+### 11.1 分层与真实文件路径
+
+```mermaid
+flowchart TB
+    subgraph FE["前端 frontend/"]
+        MAIN["src/main.tsx<br/>按 __DATA_SOURCE__ 选择 Provider"]
+        PAGES["src/pages/*.tsx<br/>Goals / GoalDetail / GoalNew / Tasks / Planning / Execution / Calendar / Dashboard"]
+        STORE["src/store.tsx<br/>StoreApi 统一接口"]
+        MOCK["src/mock/store.tsx<br/>src/mock/engine.ts<br/>内存事实与本地投影"]
+        APISTORE["src/api/store.tsx<br/>DTO→视图状态"]
+        ADAPTER["src/api/adapter.ts<br/>DTO ↔ 前端类型"]
+        CLIENT["src/api/client.ts<br/>fetch + CSRF + Idempotency-Key + 错误信封"]
+        SOURCE["src/data/source.ts<br/>构建期 __DATA_SOURCE__"]
+    end
+
+    subgraph BE["后端 backend/app"]
+        ROUTER["api/router.py<br/>/api/v1 聚合"]
+        DEPS["api/deps.py<br/>Session Cookie + CSRF + 身份解析"]
+        ROUTES["api/routes/<br/>auth / goals / tasks / planning / proposals / confirm / health / diagnostics"]
+        PLANNING["services/planning.py<br/>快照 capture_source / 命令校验 / 差异"]
+        PROVIDERS["services/providers.py<br/>PlanProvider 协议 + 确定性回退"]
+        CONFIRM["services/confirm.py<br/>幂等登记 / 锁 / 确认事务 / 回读"]
+        MODEL["models/entities.py<br/>SQLAlchemy 2.0 声明式模型"]
+    end
+
+    DB[("PostgreSQL 16<br/>users / auth_sessions / goals / stages / tasks<br/>execution_logs / planning_attempts / proposals<br/>confirmation_executions / goal_audits")]
+
+    MAIN --> SOURCE
+    MAIN --> STORE
+    PAGES --> STORE
+    STORE --> MOCK
+    STORE --> APISTORE
+    APISTORE --> ADAPTER
+    APISTORE --> CLIENT
+    CLIENT -->|"HTTP /api/v1"| ROUTER
+    ROUTER --> DEPS
+    ROUTER --> ROUTES
+    ROUTES --> PLANNING
+    ROUTES --> PROVIDERS
+    ROUTES --> CONFIRM
+    ROUTES --> MODEL
+    PLANNING --> MODEL
+    CONFIRM --> MODEL
+    MODEL --> DB
+```
+
+**读法**：前端只有 `api/client.ts` 一个 HTTP 出口；页面只依赖 `StoreApi`，不直连 fetch。后端路由同时承担 HTTP 适配与部分领域规则，`services/` 是事实上（而非目录约定上的）领域层；`app/modules/*` 目前是空包。数据访问统一经 `models/entities.py` 的 ORM 模型。
+
+### 11.2 生成方案与差异预览
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant W as 前端 PlanningPage
+    participant C as api/client.ts
+    participant R as routes/planning.py
+    participant DB as PostgreSQL
+    participant P as services/providers.py
+    participant PL as services/planning.py
+
+    U->>W: 点击"生成方案"
+    W->>C: POST /goals/{goalId}/planning-attempts<br/>clientRequestId + mode + intent
+    C->>R: 带 CSRF 的请求
+    R->>DB: 读取 goal（user_id 过滤）
+    R->>DB: 按 goal_id + clientRequestId 查重
+    alt 同键不同指纹
+        R-->>C: 409 GENERATION_REQUEST_CONFLICT
+    else 同键同指纹
+        R->>DB: _converge 收敛 RUNNING 尝试
+        R-->>C: 200 既有 attempt
+    else 首次
+        R->>DB: INSERT planning_attempts(status=RUNNING)<br/>commit #1
+        R->>PL: capture_source(goal) 生成快照
+        R->>P: generate_plan(settings, goal, snapshot)
+        P-->>R: commands + diffs + provider 标签
+        alt provider 失败
+            P-->>R: 回退 design_plan(deterministic)
+        end
+        R->>DB: CAS 更新 attempt RUNNING→PENDING_REVIEW<br/>条件含 source revision EXISTS
+        alt CAS 失败（取消/超时/版本变化）
+            R->>DB: rollback + _converge
+            R-->>C: 200 收敛后的状态
+        else CAS 成功
+            R->>DB: INSERT proposals(PENDING_REVIEW,<br/>source_version, snapshot, commands, diffs)<br/>commit #2
+            R-->>C: 201 attempt(proposalId)
+        end
+    end
+    C-->>W: adapter 映射后展示差异
+```
+
+**实现事实**：生成在 HTTP 请求内同步执行（`routes/planning.py:162-280`），一次请求内至少两次提交（`:204`、`:230`、`:278`）；provider 由 `services/providers.py:241-279` 选择，失败回退确定性 planner 并在方案摘要中留下 `deterministic(fallback=...)`。快照与命令/差异构造在 `services/planning.py`，差异仅作为预览，不进入正式任务。
+
+### 11.3 确认应用（幂等 + 乐观锁 + 租约 + 终态守卫）
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant W as 前端 PlanningPage
+    participant C as api/client.ts
+    participant R as routes/confirm.py
+    participant S as services/confirm.py
+    participant DB as PostgreSQL
+
+    U->>W: 点击"确认应用"
+    W->>C: POST /proposals/{id}/confirm<br/>Idempotency-Key + proposalRevision<br/>+ sourceVersion + 完整命令
+    C->>R: 带 CSRF 与幂等键
+    R->>S: run_confirmation(...)
+    S->>DB: 短会话读取 proposal 归属（user_id 过滤）
+    S->>DB: register：INSERT confirmation_executions<br/>status=PROCESSING, lease_expires_at=now+60s<br/>唯一作用域 user+proposal+operation+key
+    alt 已存在同键记录
+        S->>S: replay：比对 request_fingerprint
+        S-->>R: 同内容返回既有结果 / 不同内容 409
+    else 新记录
+        S->>DB: 开启确认事务
+        S->>DB: pg_try_advisory_xact_lock(goalroute.confirm:proposal)
+        alt 锁未获得
+            S-->>R: 409 CONFIRMATION_IN_PROGRESS
+        end
+        S->>DB: SELECT proposal FOR UPDATE
+        S->>S: 终态守卫：APPLIED→409；非 PENDING_REVIEW→409
+        S->>S: proposalRevision / sourceVersion / 内容指纹校验
+        S->>DB: SELECT goal FOR UPDATE
+        S->>S: goal.revision == proposal.source_version 才继续
+        S->>S: has_effective_change 校验（否则 422）
+        S->>S: capture_source + evaluate_commands 复算差异
+        S->>DB: _apply_commands 写 stage/task
+        S->>DB: CAS：goals.revision = revision + 1
+        S->>DB: proposal→APPLIED；execution→SUCCEEDED
+        S->>DB: commit（业务写入 + 审计 + 确认记录同事务）
+        alt 事务内失败
+            S->>DB: 回滚
+            S->>DB: _persist_failure 新短事务写 BUSINESS_FAILED / FAILED_ROLLED_BACK
+        end
+        S->>DB: _finalise：新短会话回读正式数据
+        alt 回读成功
+            S-->>R: 200 APPLIED
+        else 回读失败
+            S-->>R: 202 RESULT_PENDING_CHECK
+        end
+    end
+```
+
+**实现事实**：幂等登记在 `services/confirm.py:105-137`；确认事务在 `:300-439`；失败记录独立短事务在 `:442-461`；回读在 `:642-704`；恢复/重放在 `:219-297`、`:707-743`。锁为事务级 advisory lock，租约 60 秒且不续租；版本推进用 `WHERE revision = source_version` 的条件更新、受影响行数必须为 1。前端必须原样提交命令字段，裁剪会触发 `409 CONFIRMATION_CONTENT_MISMATCH`。
+
+### 11.4 任务状态流转、执行记录与投影
+
+```mermaid
+stateDiagram-v2
+    [*] --> TODO
+    TODO --> IN_PROGRESS
+    TODO --> BLOCKED
+    IN_PROGRESS --> TODO
+    IN_PROGRESS --> BLOCKED
+    IN_PROGRESS --> COMPLETED
+    BLOCKED --> TODO
+    BLOCKED --> IN_PROGRESS
+    COMPLETED --> TODO: 显式 REOPEN
+    COMPLETED --> [*]
+```
+
+状态机在 `api/routes/tasks.py:46-51` 定义，`PATCH /tasks/{taskId}`（`:205-315`）先按 `Task`→`Goal` 顺序加锁，校验 `sourceVersion == goals.revision`，同事务内 `goals.revision += 1` 并写 `GoalAudit`。执行记录写入在 `routes/tasks.py:339-433`，带独立幂等键与 `goals.revision` 推进；U-10 更正走独立的 PATCH 路径（`:435+`）并保留审计。
+
+```mermaid
+flowchart LR
+    T[("tasks<br/>execution_logs<br/>goals")] --> S["GET /goals/{goalId}/stats<br/>goals.py:293-348"]
+    T --> K["GET /goals/{goalId}/calendar<br/>goals.py:350-431"]
+    T --> D["GET /goals/{goalId}<br/>goals.py:587+"]
+    S --> S1["完成率 / 状态计数 / 逾期<br/>计划 vs 实际分钟"]
+    K --> K1["事件列表 + 周一为起点的周负载<br/>isOverdue / isDueSoon"]
+    D --> D1["阶段树 + 任务 + 执行记录<br/>goals.py:587+"]
+```
+
+**实现事实与口径**：统计当前把"今天"固定为 `Asia/Shanghai`（`goals.py:47,323`），日历按 `query > user.timezone > Asia/Shanghai` 解析（`:67-95,364,380`）；两者目前存在口径分叉，已列入一致性审查。统计与日历都不读取 proposal，待审方案不参与正式视图。两个投影都整表加载该目标的全部任务/记录（`:306-311`、`:375-377`），在万级任务下需改为聚合查询或分页。
+
+## 12. 边界与不变式
+
+### 12.1 域内不变量（必须由后端强制，前端校验不算数）
+
+| ID | 不变量 | 强制位置 | 违反后果 |
+| --- | --- | --- | --- |
+| I-01 | 正式目标/阶段/任务的唯一写入口是 Confirm Apply；生成、预览、模型 provider 均无正式写入通路 | `routes/confirm.py` → `services/confirm.py` | 方案与实际不一致，审计断裂 |
+| I-02 | 确认必须在**同一事务**内完成：来源校验、业务写入、`goals.revision + 1`、审计、方案终态、确认记录 | `services/confirm.py:328-429` | 部分写入或版本漂移 |
+| I-03 | 同一方案并发确认最多一次有效变更；靠锁 + 条件更新 + 唯一约束，不靠前端禁用按钮 | `:329-340`、`:394-402`、`confirmation_executions` 唯一约束 | 重复任务/重复审计 |
+| I-04 | 同键同内容可重放，同键不同内容必须冲突；幂等作用域 = 用户 + 方案 + 操作 | `:105-137`、`:82-95` | 误将不同请求当成重试 |
+| I-05 | 已终态方案不得再次应用；`APPLIED` / 非 `PENDING_REVIEW` 一律 409 | `:342-347` | 二次写入 |
+| I-06 | 乐观锁：所有正式写路径必须校验并推进 `goals.revision`；条件更新影响行数必须为 1 | `services/confirm.py:394-402`、`routes/tasks.py:206-315,339-433`、`routes/goals.py:185-290` | 丢失更新 |
+| I-07 | 方案内容不可在确认时被替换：`summary` + `commands` 必须与持久化内容一致 | `services/confirm.py:358-363` | 用户看到的与实际应用的不同 |
+| I-08 | 提交后必须用**新短会话**回读；回读失败只能报"结果待核对"，不得报回滚 | `services/confirm.py:642-704` | 误报事务结果 |
+| I-09 | 所有用户数据读写都必须带 `user_id` / 归属过滤；身份只来自服务端 Session | `api/deps.py:57-90`、各路由查询 | 越权读写 |
+| I-10 | 待审方案不参与列表、日历、统计、提醒；正式视图只读已确认事实 | `goals.py:292-431` | 建议冒充正式状态 |
+| I-11 | 任务状态只能按四态白名单迁移；完成任务需显式 REOPEN 才能回到 TODO | `routes/tasks.py:46-51,245-255` | 非法状态 |
+| I-12 | 已完成任务与原执行记录在重排中保留；重排只能通过 KEEP/新增/修改命令表达 | `services/planning.py` 的 KEEP 命令生成、`services/confirm.py` 命令执行 | 破坏历史事实 |
+
+### 12.2 基础设施约束
+
+| 约束 | 现状 | 含义 |
+| --- | --- | --- |
+| 容器化 | 本机开发一律 Docker（`docker-compose.yml`），PostgreSQL 16 | 不宿主机装运行时；缺环境用容器补齐 |
+| 迁移可逆 | Alembic `0001→0004→0001→0004` 已验证可逆 | 每次迁移必须可通过 `downgrade` 回退；生产降级前必须先备份 |
+| 密钥 | 仅 `.env` / 环境变量注入；日志脱敏 | 口令、模型 key 不进代码、文档、PR、日志 |
+| 事务边界 | 同步短会话，事务不跨 HTTP 请求 | 不允许把 Session 存到 `app.state` 跨请求复用 |
+| 能力开关 | `MODEL_PROVIDER` 空/mock 时不发外网请求 | 无 key 时全链路可跑，不伪造真实模型结论 |
+| 环境闸门 | 生产/共享环境 BLOCK | 架构文档不得声称已生产部署 |
+
+### 12.3 跨层调用禁止项
+
+1. 路由不得直接拼接 SQL、直接调用 `session.commit()` 承载多步领域写入（当前 `routes/planning.py` 已违反，列入偏差）。
+2. 路由不得调用 provider 或模型 SDK；只能经应用服务。
+3. `services/` 不得导入 FastAPI 的 `Request`/`Response`/`HTTPException`；错误用 `ApiError`。
+4. 前端页面不得直接 `fetch`、不得直接读写 mock 内存事实；只能经 `StoreApi`。
+5. 任何层不得信任客户端传入的 `userId`、时间戳或 `sourceVersion` 之外的身份声明。
+6. 模型/provider 输出不得直接进入 ORM；必须先过命令结构校验与差异计算。
+7. 读路径不得写入，包括"顺手更新统计缓存"；缓存失效必须由写路径或独立任务负责。
+
+## 13. 扩展性设计（面向答辩追问）
+
+原则：**现在不做，但留口**。每项给出可插拔位置、改造成本与触发条件，不画空中楼阁。
+
+| 方向 | 现有接缝 | 触发条件 | 改造步骤 | 成本估计 | 本期 |
+| --- | --- | --- | --- | --- | --- |
+| 真实模型接入 | `PlanProvider` 协议 + `MODEL_PROVIDER` 配置 + 确定性回退（`services/providers.py:51-279`） | 拿到真实 key 且需要质量结论 | 配置 `MODEL_BASE_URL/NAME/KEY`；用评测集跑合法率与延迟；把 provider 标签写入方案摘要 | 0 代码改动可接 OpenAI 兼容端点；质量评测 1-2 人日 | **留口，不接真 key** |
+| 生成异步化 | 已有 `planning_attempts` 状态机、租约、`executor_owner`/`executor_epoch` | 生成耗时超过 HTTP 可接受范围，或需要断线续跑 | 抽出 worker：路由只登记 RUNNING 并投递任务；worker 复用 `_converge` 与 CAS；增加任务队列表或外部队列 | 中（3-5 人日 + 部署一个 worker）；需新增队列抽象 | **不做** |
+| 多用户团队协作 | 所有表已有 `user_id` 归属；但没有 `workspace/team` 维度 | 出现共享目标、成员权限 | 增加 `workspaces`、`workspace_members`、资源表加 `workspace_id`；把归属过滤抽象为 `AccessScope`；引入角色（owner/editor/viewer） | 大（2-3 周）；涉及全部读写路径与迁移 | **不做**，仅保留 `user_id` 过滤点 |
+| 任务规模到万级 | 统计/日历按 `goal_id` 全量加载；已有 `goal_id` 索引 | 单目标 > 5k 任务或 P95 明显上升 | 统计改 `COUNT/SUM` 聚合；日历按日期范围过滤 + 分页；详情分页；必要时加 `(goal_id, due_date)`、`(goal_id, status)` 复合索引 | 中（2-3 人日）；查询重写 + 索引迁移 | **本期做接口分页/聚合为可选**，先测量 |
+| 读写分离 | 单一 `session_factory`；确认事务强依赖主库 | 读请求压垮主库 | 增加只读 engine + `read_session_scope`；读路径显式选择副本；确认后回读仍走主库；处理复制延迟 | 中（3-5 人日）；需证明复制一致性 | **不做**；B 档单机无副本 |
+| Redis 缓存/限流 | 当前无 Redis 依赖；路由无全局限流 | 需要跨进程限流、会话黑名单或热点缓存 | 引入 Redis 客户端；限流中间件按 IP/用户；会话撤销可继续用 DB；缓存只做读加速，不做事实源 | 小-中（1-2 人日）；B 档可选项 | **B 档设计，A 档不引入** |
+| 对象存储 | 当前无附件/导出 | 需要导出报告或附件 | 抽象 `ObjectStore` 接口（本地目录 / S3 兼容）；只存二进制，不存事实 | 小（1-2 人日） | **不做**，留接口位 |
+| 可观测性后端 | 结构化 JSON 日志 + 进程内指标/错误收件箱 | 需要跨重启、跨进程排障与告警 | 日志采集（Promtail/Vector）；Prometheus 指标端点；Grafana 看板与告警规则 | 小-中（1-2 人日部署） | **B 档设计，本期仅本机** |
+
+**明确的"不做"**：多实例/分布式（C 档）、服务拆分、消息队列、工作流引擎、独立物化投影、前端第二份可写任务副本。出现真实瓶颈前不引入。
+
+## 14. 单机生产级（B 档）架构摘要
+
+本期只设计 **B 档：单机生产级**；C 档（多实例/分布式）不在本期范围。B 档在**同一套代码**上通过配置切换，不改接口与不变式。完整组件、验收清单、差距表与资源估算见 [生产就绪设计](design/production-readiness.md) 与 [ADR-0011](decisions/0011-single-machine-production-profile.md)。
+
+关键约束：反向代理与 TLS 终止在应用之外；应用仍是无状态进程，但数据库与 Redis 是单点；备份恢复只能做到"同机可恢复"，整机宕机/磁盘损坏不在自愈范围。不得把 B 档描述成高可用。
+
+## 15. 一致性审查入口
+
+当前实现与冻结基线的偏差、证据行号、严重度与处理归属，见 [架构一致性审查](design/architecture-consistency-audit.md)。架构侧只出清单，不改 `backend/`、`frontend/`、`PROJECT_STATUS.md`、`TASK_LEDGER.md`；由对应实现线在独立分支处理。
