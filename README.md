@@ -1,4 +1,4 @@
-# GoalRoute
+﻿# GoalRoute
 
 基于智能体的个人目标规划与执行管理系统：用户设定中长期学习目标或个人项目，系统持久化阶段任务与执行记录；智能体只读最新业务状态，产出**待审结构化方案**，经用户编辑/拒绝/确认与后端校验后原子写入。
 
@@ -58,7 +58,7 @@ docker compose --profile frontend run --rm frontend npm run build
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：102 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模与并发用例）
+# 期望：105 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模与 8 条并发用例）
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing

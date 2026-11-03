@@ -25,7 +25,7 @@
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
 | 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `102 passed, 1 warning in 51.78s`（2026-11-04，含安全负向、硬日历边界、315 规模与并发用例） |
+| 全量测试 | 容器内 `105 passed, 1 warning in 27.58s`（2026-11-04，含安全负向、硬日历边界、315 规模与 8 条并发用例）；前端 `npm test` → `33 passed`；`ruff`/`mypy` 均 `0` 错误 |
 | 覆盖率基线 | `2177 statements / 197 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
 | 接口契约 | OpenAPI 实测 24 路径 / 31 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
 | 安全验证 | CSRF 先于资源解析、Session 篡改/登出重放、跨账号 12 条路径 `404`（`D-2026-11-04-18`） |

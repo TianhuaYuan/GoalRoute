@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-30 前端单测、后端静态门槛与并发第二轮
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「前端单元测试落地…接进 CI 的 frontend job；后端质量门槛…只修真实问题，不改业务语义；再压一轮并发…有数字就写」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① 前端引入 Vitest + jsdom + Testing Library（仅 `devDependencies`），3 个文件 / 33 条用例，覆盖 adapter 映射、错误信封、CSRF/幂等键、store 生成/重算/确认/拒绝、统计/日历降级；CI frontend job 增加 `npm test`。② 后端 dev 依赖加 `ruff`/`mypy` 并写入 `pyproject.toml`，CI backend job 在迁移前运行；修复 2 个未使用导入与 36 个类型错误（仅 `cast` 与一处 `assert`，不改业务语义）。③ `test_concurrency.py` 新增跨目标并发、过期租约接管、连续确认失败回滚 3 条。 |
+| 依据 | 前端：`Test Files 3 passed / Tests 33 passed / Duration 5.14s`；`npm run build` 通过（2212 模块）。后端：`ruff` 2→0、`mypy` 36→0（42 个文件）；全量 `105 passed, 1 warning in 27.58s`。并发：该文件连续 3 轮 `8 passed`（`2.90 / 2.83 / 2.68s`）；跨目标每目标 1 次 200 + 3 次 409；过期租约收敛为 `FAILED_ROLLED_BACK`/`CONFIRMATION_INTERRUPTED`，新键随后 `APPLIED`；连续 3 次失败后目标仍 `sv-1`/0 任务，第 4 次成功且审计 = `appliedEntities`。 |
+| 明确不做 | 不引入 Playwright/浏览器端到端；不改生产/共享 BLOCK；不引入格式化大改（`ruff` 不强制 E501）；不改业务语义或接口契约；不做多实例并发。 |
+| 证据 | 证据包 §23（静态门槛）、§24（并发第二轮）、§25（前端单测）；`docs/thesis/00-thesis-draft.md` §6.1/§6.8/§6.9/§6.11；`docs/demo/delivery-checklist.md` 验收矩阵 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 前端测试框架或 CI 结构变更时重审；如需行宽统一格式化另行决策 |
+
 ### D-2026-11-04-29 浏览器端到端标 `Not Verified`，不用截图或局部步骤替代
 
 | 字段 | 内容 |

@@ -12,7 +12,7 @@
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| `main` 快照 | 代码提交 `6a83ccb`（PR #74 squash，并发 stale revision 修复）；此前 PR #72 硬日历边界、#73 315 任务规模已合入。本页随本轮文档 PR 更新；`feat/*` 远端分支随合并删除 |
+| `main` 快照 | 代码提交 `9ca1720`（PR #75 squash，硬边界/315 规模/并发/E2E `Not Verified` 证据）；本轮 PR（前端单测、后端质量门槛、并发第二轮、文档回填）待合入。本页随本轮文档 PR 更新；`feat/*` 远端分支随合并删除 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 
@@ -115,3 +115,4 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 - 2026-11-04 追加（安全负向用例与依赖扫描，`D-2026-11-04-18`）：修复 `GET /api/v1/auth/csrf` 在已带 Session Cookie 时因缺 `CSRF_COOKIE_NAME` 导入而 `500` 的真实缺陷；新增 `backend/tests/api/test_security_negative.py`（3 用例覆盖 CSRF 先于资源解析、Session 篡改与登出重放、跨账号 12 条路径隔离）；`pip-audit` 仅命中基础镜像 `pip 25.0.1`（6 个唯一告警，运行时依赖 0 漏洞）、`npm audit` 0 漏洞（198 依赖），均只报告未改版本。容器内 `pytest -q` → `87 passed, 1 warning in 13.47s`。生产/共享仍 BLOCK。
 - 2026-11-04 追加（接口与文档一致性，`D-2026-11-04-17`）：新增 `backend/tests/api/test_openapi_contract.py`，对 `/openapi.json` 的 `(method, path)` 集合做等值断言并要求 `operationId` 唯一；`docs/design/api-skeleton.md` 新增 §14（实测 24 路径 / 31 操作的路由表、错误码总表、文档差异处理），并修正 §12.1「任务与执行记录路由仍未注册」与 §12.4 的过期表述。容器内 `pytest -q` → `84 passed, 1 warning in 10.96s`。实测发现运行中的 uvicorn 未随源码重载导致 `audits` 缺失，重启后一致。不新增路由、不改错误码取值、不解除生产/共享 BLOCK。
 - 2026-11-04 追加（最小指标端点，`D-2026-11-04-15`）：新增 `RequestMetrics` 与只读 `GET /api/v1/diagnostics/metrics`（仅 `APP_ENV=local`），字段为总请求/状态码分布/5xx 数/耗时均值与最大值；容器内 `pytest -q` → `79 passed, 1 warning in 10.93s`；`test_observability.py` → `10 passed`；真实 HTTP 重启后 `totalRequests=0` → 请求 `/api/v1/health` 后 `totalRequests=2, statusCounts={"200":2}`；覆盖率 `2129 statements / 200 missed / 91%`。新增 `docs/thesis/06-diagrams.md`（部署/确认时序/数据模型/可观测链路 Mermaid 源文件）。不接指标存储、不做百分位、不解除生产/共享 BLOCK。
+- 2026-11-04 追加（前端单测 / 后端静态门槛 / 并发第二轮，`D-2026-11-04-30`）：前端引入 Vitest + jsdom + Testing Library（`devDependencies`），`frontend/src/api/{adapter,client,store}.test.*` 共 3 文件 / 33 条，`npm test` → `Tests 33 passed (33)`，约 `5.14s`；CI frontend job 在 `npm ci` 后增加 `npm test`，`npm run build` 仍通过（2212 模块）。后端 dev 依赖加 `ruff`/`mypy` 并写入 `pyproject.toml`，CI backend job 在迁移前运行：`ruff` 2 个未使用导入 → `All checks passed!`，`mypy` 36 错误（6 文件）→ `Success: no issues found in 42 source files`（仅类型收窄，未改业务语义）；全量 `105 passed, 1 warning in 27.58s`。`test_concurrency.py` 增至 8 条：跨目标 8 线程（每目标 1×200 + 3×409，均 `sv-3`）、过期租约接管（`FAILED_ROLLED_BACK`/`CONFIRMATION_INTERRUPTED` 后新键 `APPLIED`）、连续 3 次确认失败后第 4 次成功（`BUSINESS_FAILED=3`、`SUCCEEDED=1`、审计=4）；连续 3 轮 `8 passed`（`2.90/2.83/2.68s`）。浏览器 E2E 保持 `Not Verified` 并写明解除前置条件（外网/预装浏览器 + 隔离库写入授权）。证据 §23–§25。

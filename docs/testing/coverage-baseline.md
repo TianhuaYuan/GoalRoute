@@ -1,4 +1,4 @@
-# 覆盖率基线（只记录现状，不设门槛）
+﻿# 覆盖率基线（只记录现状，不设门槛）
 
 > 记录日期：2026-11-04（Asia/Shanghai）
 > 范围：`backend/app`，真实 PostgreSQL 16，容器内运行。
@@ -56,6 +56,15 @@ TOTAL  2177 statements  197 missed  91% coverage
 ```
 
 新增 `tests/api/test_hard_boundaries.py`（4）、`test_scale_315_tasks_stats_and_calendar`（1）与 `tests/api/test_concurrency.py`（5），未覆盖由 198 降到 197；语句总数不变，整体维持 91%。`tasks.py::_lock_goal` 的 `populate_existing=True` 修复由并发用例覆盖。`--cov` 下耗时从 `~26s` 增至 `51.78s`。
+
+**2026-11-04 复测（并发第二轮，`D-2026-11-04-30`，未重测覆盖率）：**
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+105 passed, 1 warning in 27.58s
+```
+
+`test_concurrency.py` 增至 8 条（跨目标、过期租约接管、连续失败回滚）；覆盖率口径不变（上次测得 `2177 / 197 / 91%`）。前端 Vitest `33 passed`，不计入后端覆盖率。
 
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 

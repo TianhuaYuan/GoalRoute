@@ -1,4 +1,4 @@
-# 测试与验证证据索引
+﻿# 测试与验证证据索引
 
 > 素材草稿，待校方模板校准。事实来源：仓库测试文件与已合并 PR 的真实输出。
 > 运行方式：Docker 容器内 pytest；命令见 [`docs/dev/docker.md`](../dev/docker.md)。
@@ -17,7 +17,7 @@
 | provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
 
-全量：`102 passed, 1 warning in 51.78s`（2026-11-04，容器内）。覆盖率基线 `2177 stmts / 197 miss / 91%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。
+全量：`105 passed, 1 warning in 27.58s`（2026-11-04，容器内；覆盖率在同文件 102 条用例时测得 `51.78s`）。覆盖率基线 `2177 stmts / 197 miss / 91%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。前端：`cd frontend && npm test` → `33 passed`（3 文件，约 5.14s）。
 
 ## 2. 关键验证点与证据位置
 

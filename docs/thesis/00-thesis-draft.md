@@ -8,7 +8,7 @@
 
 个人学习计划工具的常见失败点不在「列出任务」，而在「计划与执行之间缺少一条可验证的闭环」：自由文本计划难以稳定落库，AI 生成结果难以安全应用，执行记录与进度统计容易失去一致性。GoalRoute 以「目标—阶段—任务」三层结构为数据骨架，把一次规划建模为**一次可审计的确认事务**：模型只产出结构化方案（proposal），方案经服务端结构校验与差异（diff）计算后由用户显式确认，确认过程以幂等键、源版本号、内容摘要和审计记录共同约束；执行侧提供任务状态机、执行记录与限时纠错，并以只读统计与日历投影反馈进度。
 
-系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 环境完成端到端验证：后端容器内测试 `87 passed`，语句覆盖率 `91%`（`2177` 条语句、`199` 条未覆盖）；OpenAPI 实测 `24` 条路径 / `31` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端构建通过（`2212` 个模块）。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
+系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 环境完成端到端验证：后端容器内测试 `105 passed`，语句覆盖率 `91%`（`2177` 条语句、`197` 条未覆盖）；OpenAPI 实测 `24` 条路径 / `31` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端 `33` 条 Vitest 单元用例通过、构建通过（`2212` 个模块）；后端 `ruff` 与 `mypy` 均为 `0` 错误并接入 CI。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
 
 **关键词**：学习目标管理；结构化生成；确认事务；幂等；审计；FastAPI；PostgreSQL
 
@@ -118,11 +118,11 @@
 
 ### 5.2 前端质量
 
-前端在 api 模式接通真实接口（目标、方案、任务状态、执行记录、统计、日历）；审计为后端只读接口，前端未提供审计页。本轮补充：skip link 与 `nav`/`main` 地标、`aria-busy`、图表 `role="img"` 与汇总 `aria-label`、全局错误 `Alert` + 「重试」、日历失败重试与空态文案。未引入 `@ant-design/pro-components`，未新增前端依赖。**读屏、逐控件 Tab 顺序与 axe 扫描未验证**。
+前端在 api 模式接通真实接口（目标、方案、任务状态、执行记录、统计、日历）；审计为后端只读接口，前端未提供审计页。本轮补充：skip link 与 `nav`/`main` 地标、`aria-busy`、图表 `role="img"` 与汇总 `aria-label`、全局错误 `Alert` + 「重试」、日历失败重试与空态文案。新增 Vitest/jsdom/Testing Library 仅作 `devDependencies`，运行时不新增依赖。**读屏、逐控件 Tab 顺序与 axe 扫描未验证**。
 
 ### 5.3 交付与运维
 
-提供 `docker compose` 一键启动、演示脚本与交付清单；备份与恢复脚本化为 `scripts/backup.ps1` / `scripts/restore.ps1`，发布与回滚流程见 [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)（仅本机 Docker 口径）。CI 仅跑测试与构建，不部署。
+提供 `docker compose` 一键启动、演示脚本与交付清单；备份与恢复脚本化为 `scripts/backup.ps1` / `scripts/restore.ps1`，发布与回滚流程见 [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)（仅本机 Docker 口径）。CI 运行后端测试与 `ruff`/`mypy`、前端单测与构建，不部署。
 
 ## 6 评测与验证
 
@@ -132,11 +132,13 @@
 
 ```text
 $ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
-102 passed, 1 warning in 51.78s
-TOTAL  2177 statements  197 missed  91%
+105 passed, 1 warning in 27.58s        # 最近一次全量回归（新增并发用例后）
+TOTAL  2177 statements  197 missed  91%  # 覆盖率在 102 条用例时测得（51.78s）
 ```
 
-覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 5 条常规边界、4 条硬日历边界与 5 条并发用例（§6.7、§6.8）。覆盖率不设门禁（`D-2026-11-04-08`）。
+覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 5 条常规边界、4 条硬日历边界与 8 条并发用例（§6.7、§6.8）。覆盖率不设门禁（`D-2026-11-04-08`）。
+
+后端静态质量门槛：`ruff check app tests` 与 `mypy`（`app`，42 个文件）均已 `0` 错误，并接入 CI backend job（§6.11）。
 
 ### 6.2 接口契约
 
@@ -212,11 +214,11 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 **规模**（315 任务）：105 次「生成 + 确认」→ `315` 个任务；5 次采样 `stats 8.94/9.70/15.93ms`、`calendar 10.31/10.84/16.85ms`。`totalTasks=315`、`completionRate=0`、`plannedMinutes` 与任务合计一致、`overdueTasks=0`；日历 `315` 个事件、`0` 条未排期、周合计与统计一致。对照 3 任务 p95（`10.94` / `8.50ms`）与 63 任务（`11.57` / `16.91ms`），未出现数量级放大；本轮未加索引、未改代码。
 
-全量回归 `102 passed, 1 warning`（§6.1）。
+全量回归 `105 passed, 1 warning`（§6.1）。
 
 ### 6.8 并发写入
 
-`test_concurrency.py`（5 条，真实 API + 真实 PostgreSQL，`ThreadPoolExecutor`）。压测中发现并修复一处真实丢失更新：同一任务、同一 `sv-1`、8 线程并发写 `IN_PROGRESS`，修复前出现 **2 个 200**（同一版本令牌被接受两次）。根因是 `_owned_task` 已把 `Goal` 装入 ORM identity map，随后 `SELECT ... FOR UPDATE` 命中同一实例却不刷新属性，锁等待结束后 `revision` 仍是旧值；修复为锁查询加 `.execution_options(populate_existing=True)`。
+`test_concurrency.py`（8 条，真实 API + 真实 PostgreSQL，`ThreadPoolExecutor`）。压测中发现并修复一处真实丢失更新：同一任务、同一 `sv-1`、8 线程并发写 `IN_PROGRESS`，修复前出现 **2 个 200**（同一版本令牌被接受两次）。根因是 `_owned_task` 已把 `Goal` 装入 ORM identity map，随后 `SELECT ... FOR UPDATE` 命中同一实例却不刷新属性，锁等待结束后 `revision` 仍是旧值；修复为锁查询加 `.execution_options(populate_existing=True)`。
 
 | 场景 | 线程 | 修复后真实分布 |
 | --- | --- | --- |
@@ -225,14 +227,21 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 | 同一 proposal confirm（不同幂等键） | 6 | `1×200` + `1×409 CONFIRMATION_IN_PROGRESS` + `4×409 PROPOSAL_ALREADY_APPLIED`，任务数 `3` |
 | 同一 proposal confirm（同一幂等键） | 8 | `1×200 APPLIED` + `6×200 replayed` + `1×202 RESULT_PENDING_CHECK`，任务数 `3` |
 | 并发创建目标 | 10 | `10×201`，10 个不同 `goalId` |
+| 跨目标并发写（2 个目标各 4 线程） | 8 | 每目标 `1×200` + `3×409 SOURCE_VERSION_CONFLICT`；两目标最终均 `sv-3` |
+| 过期租约接管（`PROCESSING` 且租约已过 5 分钟） | 1 | `GET confirmation` → `200 FAILED_ROLLED_BACK` / `CONFIRMATION_INTERRUPTED`；新键 confirm → `200 APPLIED`、`3` 任务、`sv-2` |
+| 连续确认失败后重试（3 次被拒 + 1 次成功） | 1 | 失败后目标仍 `sv-1`、任务 `0`；成功后 `BUSINESS_FAILED=3`、`SUCCEEDED=1`、审计 `4` 条 = `appliedEntities` |
 
-全程无 5xx、无死锁超时、无重复应用。该结果只覆盖单进程、10 并发以内；多实例部署与更高并发未验证。
+全程无 5xx、无死锁超时、无重复应用。该文件连续 3 轮均为 `8 passed`（`2.90s / 2.83s / 2.68s`），分布一致。该结果只覆盖单进程、10 并发以内；多实例部署与更高并发未验证。
 
 ### 6.9 前端构建与自动化走查
+
+前端单元测试：Vitest 3.2.4 + jsdom + Testing Library，`3` 个测试文件 / `33` 条用例全绿（约 `5.1s`），覆盖 adapter 的 DTO→视图映射、错误信封解析、CSRF/幂等键请求头、store 的生成/重算/确认/拒绝状态流转，以及统计与日历的降级行为。该步骤已接入 CI 的 `frontend` job（`npm test`）。
 
 `npm run build`（`tsc -b && vite build`）通过，`2212` 个模块，约 `19.55s`。此前的自动化浏览器探针在 api 模式跑通 9 步主链路（注册 → 建目标 → 生成 → 确认 → 改状态 → 建记录 → 更正 → 统计 → 日历），证据见 [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §6.1。**该结果不是人工可用性点检**。
 
 本轮 Playwright 端到端**未完成验证**（`Not Verified`）：容器内无外网（`host.docker.internal` 不可解析、直连 DNS `EAI_AGAIN`、宿主代理 `172.18.0.1:7180` `ENETUNREACH`），无法安装 Playwright 或下载 Chromium；转到宿主后 Playwright `1.47.2` 安装成功、系统 Chrome `156.0.8078.80` 可启动（`LAUNCH_OK`），但完整“登录 → 建目标 → 生成 → 确认 → 改状态 → 执行记录 → 统计 → 日历”链路未跑通：一次尝试止步于生成方案步骤，随后对共享开发库的写入被运行环境策略拒绝（未绕过）。该次尝试产生的账号与目标已按序清理（`e2e.*` 用户剩余 `0`），不保留截图作为通过证据。详见证据包 §22。
+
+复现所需前置条件（同时满足才可解除 `Not Verified`）：① 容器或宿主可访问外网（或预装 Playwright 与匹配浏览器）；② 获得明确授权向隔离测试库（非共享开发库）写入；③ 完整链路跑通并保留可复核的运行日志。
 
 ### 6.10 未验证项
 
@@ -240,12 +249,24 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 | --- | --- | --- |
 | 真实模型质量/延迟/消融 | 未做 | 缺 API key |
 | 生产/共享环境部署与性能 | BLOCK | 用户冻结 |
-| 人工 UI 可用性（读屏、Tab、axe） | `Not Verified` | 无前端测试框架，接入 axe 属新增依赖 |
-| 浏览器端到端（登录 + 主链路） | `Not Verified` | 容器无外网无法装 Playwright；宿主 Chrome 可启动，但完整链路未跑通且共享库写入被策略拒绝 |
+| 人工 UI 可用性（读屏、Tab、axe） | `Not Verified` | 已有 Vitest 逻辑/组件测试，但读屏、键盘顺序与 axe 扫描未做 |
+| 浏览器端到端（登录 + 主链路） | `Not Verified` | 容器无外网无法装 Playwright；宿主 Chrome 可启动，但完整链路未跑通且共享库写入被策略拒绝；解除需外网/预装浏览器 + 隔离测试库写入授权（§6.9） |
 | 并发压力与长稳 | 部分验证 | 单进程 10 并发内无死锁/重复应用；多实例、更高并发与长稳未做 |
 | 数百任务以上、跨年闰年、DST 翻转日 | 已验证 | 315 任务、2028-02-29、2026-12-31→2027-01-01、纽约春秋 DST 均有真实数值（§6.7） |
 | 定时/增量备份、异地存放、跨机恢复 | 未做 | 仅脚本化单机备份与临时库恢复 |
 | 生产发布/回滚演练 | 未做 | `release-and-rollback.md` 仅本机 Docker 口径 |
+
+### 6.11 后端静态质量门槛
+
+```text
+$ ruff check app tests
+All checks passed!
+
+$ mypy        # app/ 42 个文件
+Success: no issues found in 42 source files
+```
+
+修复前基线为 `ruff` 2 个未使用导入、`mypy` 36 个错误（6 个文件）。修复只做类型收窄（`cast` 与一处 `assert`），未改业务语义；回归 `105 passed`。容器镜像未内置这两个工具且无外网，本轮在宿主 `ruff 0.8.6` / `mypy 1.20.2` 上执行；CI 由 `pip install -e ".[dev]"` 安装同一组工具并在迁移前运行。证据见证据包 §23。
 
 ## 7 局限与未来工作
 
@@ -264,7 +285,7 @@ GoalRoute 把「AI 生成的计划」处理为需要显式确认的结构化方�
 | 主题 | 位置 |
 | --- | --- |
 | 路由与错误码 | [`../design/api-skeleton.md`](../design/api-skeleton.md) §14 |
-| 测试与安全证据 | [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §1–§22 |
+| 测试与安全证据 | [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §1–§24 |
 | 规划器 mock 基线 | [`../testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md) |
 | 备份/恢复与发布回滚 | [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)、`scripts/backup.ps1`、`scripts/restore.ps1` |
 | 性能基线脚本 | [`../../backend/scripts/measure_latency.py`](../../backend/scripts/measure_latency.py) |

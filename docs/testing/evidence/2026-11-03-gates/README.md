@@ -593,3 +593,32 @@ race_goal_create statuses=[201, 201, 201, 201, 201, 201, 201, 201, 201, 201]
 - 旧的非 compose 容器 `goalroute-frontend-dev-run-...`（`VITE_DATA_SOURCE=mock`，占用 5173）已停止并删除；`frontend-dev` 曾以 `VITE_DATA_SOURCE=api` 重建验证页面可达（`HTTP 200`），随后停止，恢复原状态。
 
 **未验证**：真实登录后的完整主链路、错误路径的界面表现、跨浏览器兼容性、移动端布局。
+
+## 25. 前端单元测试（2026-11-04，Vitest）
+
+> 编号接在 #77 的 §23（后端质量门槛）与 #78 的 §24（并发第二轮）之后；若本 PR 先合入，合并时按序补齐。
+
+环境：宿主 Node 24 / npm 11（依赖经本地代理安装进 `package-lock.json`；CI 由 `npm ci` 安装）。
+容器内无外网，不依赖浏览器下载。
+
+### 25.1 运行结果
+
+```text
+$ cd frontend && npm test        # vitest run
+Test Files  3 passed (3)
+Tests       33 passed (33)
+Duration    5.14s
+```
+
+| 文件 | 用例数 | 覆盖 |
+| --- | --- | --- |
+| `src/api/adapter.test.ts` | 13 | DTO→视图映射（缺字段/未知优先级/未知状态）、执行记录 `blockedReason`、差异→命令（跳过 DELETE、KEEP 不带 `after`）、方案默认摘要与草稿独立、确认文案 |
+| `src/api/client.test.ts` | 12 | CSRF 双提交（无 Cookie 先取 token、写请求带 `X-XSRF-TOKEN`）、错误信封→`HttpError`（code/details/requestId）、非 JSON 502、204、日历时区参数、`newIdempotencyKey` 为 UUID |
+| `src/api/store.test.tsx` | 8 | 首屏映射、单任务执行记录 500 不整页失败、stats/calendar 独立降级、生成成功/失败、草稿 dirty/放弃、重算修订 2 与差异 2、`INVALID_PROPOSAL` 结构错误、dirty/无非空变更时拒绝确认、确认成功读回 2 任务、确认 409 保留待审、拒绝→REJECTED |
+
+### 25.2 接入与回归
+
+- `frontend/vitest.config.ts`：`jsdom` 环境 + `__DATA_SOURCE__=api`；测试文件从 `tsconfig.app.json` 排除，`tsc -b` 不受影响。
+- `frontend/package.json`：`"test": "vitest run"`；Vitest/jsdom/Testing Library 仅进 `devDependencies`。
+- `.github/workflows/ci.yml` frontend job 在 `npm ci` 后新增 `npm test`，再 `npm run build`。
+- `npm run build` 仍通过（`2212` 模块，约 `19.55s`）。
