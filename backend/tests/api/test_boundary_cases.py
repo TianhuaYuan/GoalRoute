@@ -345,3 +345,57 @@ def test_many_tasks_stats_and_calendar(app_client) -> None:
     print(
         f"\nmanyTasks tasks={len(tasks)} statsMs={stats_ms:.2f} calendarMs={calendar_ms:.2f}"
     )
+def test_scale_315_tasks_stats_and_calendar(app_client) -> None:
+    """315 tasks in one goal: correctness plus repeated local timings."""
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _goal(client, date.today() + timedelta(days=365), minutes=300)
+    confirmations = 105
+
+    for _ in range(confirmations):
+        _confirm(client, _proposal(client, goal["goalId"]))
+
+    detail = client.get(f"/api/v1/goals/{goal['goalId']}", headers=_headers(client))
+    assert detail.status_code == 200, detail.text
+    tasks = detail.json()["tasks"]
+    assert len(tasks) == confirmations * 3 == 315
+    assert all(task["status"] == "TODO" for task in tasks)
+
+    stats_samples: list[float] = []
+    calendar_samples: list[float] = []
+    body: dict | None = None
+    for _ in range(5):
+        started = time.perf_counter()
+        stats = client.get(f"/api/v1/goals/{goal['goalId']}/stats", headers=_headers(client))
+        stats_samples.append((time.perf_counter() - started) * 1000)
+        assert stats.status_code == 200, stats.text
+        body = stats.json()
+
+        started = time.perf_counter()
+        calendar = _calendar(client, goal["goalId"])
+        calendar_samples.append((time.perf_counter() - started) * 1000)
+
+    assert body is not None
+    assert body["totalTasks"] == 315
+    assert body["completedTasks"] == 0
+    assert body["completionRate"] == 0
+    assert body["statusCounts"]["TODO"] == 315
+    assert body["plannedMinutes"] == sum(task["plannedMinutes"] for task in tasks)
+    assert body["overdueTasks"] == 0
+
+    assert len(calendar["events"]) == 315
+    assert calendar["unscheduledTaskCount"] == 0
+    assert sum(week["plannedMinutes"] for week in calendar["weeks"]) == body["plannedMinutes"]
+
+    stats_sorted = sorted(stats_samples)
+    calendar_sorted = sorted(calendar_samples)
+    assert stats_sorted[-1] < 1000, f"stats max {stats_sorted[-1]:.1f}ms"
+    assert calendar_sorted[-1] < 1000, f"calendar max {calendar_sorted[-1]:.1f}ms"
+    print(
+        "\nscale315 "
+        f"tasks={len(tasks)} statsMs[min/med/max]="
+        f"{stats_sorted[0]:.2f}/{stats_sorted[2]:.2f}/{stats_sorted[-1]:.2f} "
+        f"calendarMs[min/med/max]="
+        f"{calendar_sorted[0]:.2f}/{calendar_sorted[2]:.2f}/{calendar_sorted[-1]:.2f}"
+    )

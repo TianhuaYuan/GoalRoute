@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-27 规模验证：315 任务只测真实响应，不做猜测性优化
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「规模：单目标 300+ 任务下 stats/calendar 的响应与正确性；只报实测，不猜」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | 在 `backend/tests/api/test_boundary_cases.py` 增加 1 条 315 任务用例：105 次「生成方案 + 确认」→ 315 任务；核对 `totalTasks`/`completionRate`/状态计数/`plannedMinutes`/`overdueTasks`/事件数/未排期数/周合计；对 `stats` 与 `calendar` 各连续采样 5 次并输出 min/median/max。 |
+| 依据 | 容器内实测 `1 passed`；`scale315 tasks=315 statsMs[min/med/max]=8.94/9.70/15.93 calendarMs[min/med/max]=10.31/10.84/16.85`；全量 `97 passed, 1 warning in 26.31s`。对照 3 任务基线与 63 任务结果均无数量级差异。 |
+| 明确不做 | 未改应用代码、索引或查询；不把本机 315 任务延迟当生产容量；不引入压测工具或依赖；未测前端渲染 |
+| 证据 | 证据包 §20；`backend/tests/api/test_boundary_cases.py` 可复跑 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 统计/日历实现或数据规模假设变化时重测并另立记录 |
+
 ### D-2026-11-04-26 硬日历边界：DST、闰日与跨年只按日历日期归属
 
 | 字段 | 内容 |
