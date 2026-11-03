@@ -267,6 +267,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       },
       getStats: (goalId) => api.getGoalStats(goalId),
       getCalendar: (goalId) => api.getGoalCalendar(goalId),
+      getAudits: (goalId) => api.getGoalAudits(goalId),
       reset: async () => {
         await refresh();
       },

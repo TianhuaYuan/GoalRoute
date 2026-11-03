@@ -29,7 +29,7 @@
 | R8 | 部分实现 | 列表（`GET /goals/{id}` 的 `tasks`）与日历（`GET /goals/{id}/calendar`）读同一批已确认任务；前端任务表与日历页共用 store；无第二份可写任务副本；看板未做。 | **看板**没有页面；`docs/design/frontend-ia.md` 与决策记录已明确把看板放到 11-13 之后，不构成节点缺口。 | `frontend/src/pages/TasksPage.tsx`、`CalendarPage.tsx`；`docs/ai/DECISIONS.md` |
 | R9 | 已实现 | 日历投影返回 `isOverdue`/`isDueSoon`（U-08 阈值 3 天、可配置，D-2026-11-04-09）；日历页用红/橙标注；目标详情进度摘要显示逾期任务数；任务列表新增「提醒」列与页面内汇总（已逾期/即将到期/受阻），数据只读自日历投影，日历读取失败时明确提示且不补造标记。 | 无功能缺口。受阻任务的展示规则按状态列直出，不再单独批准阈值。 | `backend/app/api/routes/goals.py`、`backend/app/schemas/goals.py`；`frontend/src/pages/CalendarPage.tsx`、`TasksPage.tsx` |
 | R10 | 部分实现 | `GET /goals/{id}/stats` 按 U-12 输出 `completionRate`、`statusCounts`、`overdueTasks`、`plannedMinutes`、`actualMinutes`、`plannedActualDifference`、`sourceVersion`；目标详情页读取并展示。 | **仪表盘页仍是占位**：只按状态计数画柱状图，文案自述「不是完成率、逾期或每周排期」，未展示 R10 要求的完成率、逾期数与计划/实际投入差。 | `backend/app/api/routes/goals.py`、`backend/app/schemas/goals.py`；`frontend/src/pages/DashboardPage.tsx`、`GoalDetailPage.tsx` |
-| R11 | 部分实现 | 方案列表 `GET /goals/{id}/proposals`、确认结果 `GET /proposals/{id}/confirmation`、审计 `GET /goals/{id}/audits`（可按时间/实体过滤，append-only，含 before/after、actor、proposal/confirmation 关联）；确认与审计同事务。 | 后端可追溯，但**前端没有变更历史/审计查看界面**；工具调用过程记录缺失（与 R5 同一缺口）。 | `backend/app/api/routes/goals.py`、`confirm.py`；`backend/tests/api/test_tasks_execution.py`（audits 用例） |
+| R11 | 部分实现 | 方案列表 `GET /goals/{id}/proposals`、确认结果 `GET /proposals/{id}/confirmation`、审计 `GET /goals/{id}/audits`（可按时间/实体过滤，append-only，含 before/after、actor、proposal/confirmation 关联）；确认与审计同事务；目标详情页新增「变更历史」只读表（时间、对象、操作、字段前后差异、关联提案/确认）。 | 方案历史与拒绝过程仍没有独立界面（规划页只显示当前待审方案）；工具调用过程记录缺失（与 R5 同一缺口）。 | `backend/app/api/routes/goals.py`、`confirm.py`；`frontend/src/pages/GoalDetailPage.tsx`；`backend/tests/api/test_tasks_execution.py` |
 | R12 | 未实现 | 只有认证 `auth_sessions`；没有产品级 `agent_sessions` / 会话消息表、没有会话读取接口、没有「新会话从最新业务状态续接」的实现。 | 整条链缺失。上下文截取/摘要规则也尚未细化。 | `backend/app/models/entities.py`；`backend/app/api/routes/`（无会话路由） |
 
 ## 3. §4 待定项与实现的关系
@@ -69,5 +69,5 @@
 | --- | --- | --- | --- | --- |
 | 1 | 目标编辑（`PATCH /goals/{goalId}` + 前端表单） | R2 | 目标接口不在冻结 Contract；用户自有数据 | 无 — 已在本批实现 |
 | 2 | 任务列表/详情到期提醒（只读展示） | R9 | U-08 已代决 3 天；只读投影，不写任务 | 1（共享 detail 数据） — 已在本批实现 |
-| 3 | 变更历史查看（只读审计时间线） | R11 | 复用既有 `GET /goals/{id}/audits` | 无 |
+| 3 | 变更历史查看（只读审计时间线） | R11 | 复用既有 `GET /goals/{id}/audits` | 无 — 审计时间线已在本批实现；方案/拒绝历史仍待办 |
 | 4 | 页面级 Vitest 用例与数字回填 | — | 测试与文档 | 1–3 完成后 |

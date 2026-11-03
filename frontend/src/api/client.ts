@@ -190,6 +190,34 @@ export function getGoalStats(goalId: string): Promise<GoalStatsDto> {
   return request<GoalStatsDto>(`/goals/${encodeURIComponent(goalId)}/stats`);
 }
 
+export interface GoalAuditItemDto {
+  auditId: string;
+  entityType: string;
+  entityId: string;
+  operation: string;
+  actor: string;
+  sourceVersionBefore: string;
+  sourceVersionAfter: string;
+  reason: string | null;
+  beforeSnapshot: Record<string, unknown> | null;
+  afterSnapshot: Record<string, unknown> | null;
+  proposalId: string | null;
+  confirmationId: string | null;
+  createdAt: string;
+}
+
+export interface GoalAuditsDto {
+  goalId: string;
+  sourceVersion: string;
+  items: GoalAuditItemDto[];
+}
+
+export function getGoalAudits(goalId: string, limit = 20): Promise<GoalAuditsDto> {
+  return request<GoalAuditsDto>(
+    `/goals/${encodeURIComponent(goalId)}/audits?limit=${limit}`,
+  );
+}
+
 export function getGoalCalendar(
   goalId: string,
   timezone?: string,
