@@ -87,9 +87,14 @@ def test_block_paths_are_absent(client: TestClient) -> None:
         assert response.status_code == 404
 
 
-def test_route_modules_and_schema_stay_empty() -> None:
+def test_route_modules_follow_the_allow_list() -> None:
     route_files = sorted(path.name for path in (BACKEND_ROOT / "app" / "api" / "routes").glob("*.py"))
     assert route_files == ["__init__.py", "health.py"]
+
+
+def test_metadata_is_empty_and_baseline_revision_is_the_only_one() -> None:
+    # The local development gate opened on 2026-11-03 (D-2026-11-03-10), so a
+    # runnable Alembic environment now exists. It still maps no business tables.
     assert Base.metadata.tables == {}
-    assert not (BACKEND_ROOT / "alembic" / "versions").exists()
-    assert list(BACKEND_ROOT.rglob("alembic/versions/*.py")) == []
+    versions = sorted(path.name for path in (BACKEND_ROOT / "alembic" / "versions").glob("*.py"))
+    assert versions == ["0001_baseline.py"]
