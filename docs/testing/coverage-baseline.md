@@ -79,6 +79,27 @@ Test Files  9 passed (9)
 
 `test_concurrency.py` 增至 8 条（跨目标、过期租约接管、连续失败回滚）；覆盖率口径不变（上次测得 `2177 / 197 / 91%`）。前端 Vitest 现为 `9 files / 52 passed`，不计入后端覆盖率。
 
+**2026-11-04 复测（答辩前闭环保卫 + 异常 + 三轮并发，`test/quality-defense-suite`）：**
+
+```text
+TOTAL  2264 statements  189 missed  92% coverage
+118 passed, 1 warning in 84.79s
+```
+
+新增 `tests/api/test_core_loop_defense.py`（2）、`test_error_inventory.py`（3）与 `test_concurrency_rounds.py`（3）后：语句总数 +87（含 `planning.py` 超时守卫修复）、未覆盖 -8、整体由 91% 升到 92%。
+
+关键模块变化：`app/api/routes/planning.py` 84% → 93%（超时与 `MODEL_OUTPUT_INVALID` 故障路径被真实触达）、`app/api/routes/goals.py` 99% → 98%（分母增加）、`app/api/routes/tasks.py` 88% → 90%、`app/services/confirm.py` 84% → 85%。
+
+说明：当前 `goalroute-backend` 镜像未预装 `pytest-cov`。本次未改镜像，也未改动宿主机环境，而是用离线 wheel 在一次性容器内临时安装后测量：
+
+```powershell
+docker run --rm --network goalroute_default -e DATABASE_URL=<injected> -w /app `
+  -v <repo>/backend:/app -v <repo>/.wheels:/wheels <backend-image> `
+  sh -c "pip install -q --no-index --find-links /wheels pytest-cov && python -m pytest -q --cov=app --cov-report=term"
+```
+
+`<injected>` 表示从运行中的 `goalroute-backend` 容器读取的环境变量，口令不落盘、不入库。
+
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 
 ## 分模块现状
@@ -86,13 +107,14 @@ Test Files  9 passed (9)
 | 模块 | 覆盖率 | 主要未覆盖点 |
 | --- | --- | --- |
 | `app/models/entities.py`、`app/schemas/*` | 96%–100% | 分支极少 |
-| `app/api/routes/goals.py` | 99% | 两处防御分支 |
-| `app/api/routes/tasks.py` | 88% | 部分非法状态/错误分支 |
-| `app/api/routes/planning.py` | 84% | provider 异常与回退路径 |
+| `app/api/routes/goals.py` | 98% | 两处防御分支 |
+| `app/api/routes/tasks.py` | 90% | 部分非法状态/错误分支 |
+| `app/api/routes/planning.py` | 93% | provider 回退与取消竞态残余分支 |
 | `app/api/routes/auth.py` | 85% | 会话过期与登出边界 |
-| `app/services/confirm.py` | 84% | 并发冲突与恢复分支 |
+| `app/services/confirm.py` | 85% | 并发冲突与恢复分支 |
 | `app/services/planning.py` | 78% | 真实 provider 路径与降级分支 |
 | `app/services/providers.py` | 86% | 真实 HTTP provider（无 key 未跑） |
+| `app/main.py` | 82% | 中间件异常分支 |
 
 ## 已知未覆盖原因
 
