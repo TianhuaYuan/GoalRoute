@@ -1,0 +1,50 @@
+# GoalRoute
+
+基于智能体的个人目标规划与执行管理系统：用户设定中长期学习目标或个人项目，系统持久化阶段任务与执行记录；智能体只读读取最新业务状态并提出可预览的结构化计划/调整方案，经用户确认与后端校验后原子写入。
+
+## 技术栈
+
+| 层 | 选型 |
+| --- | --- |
+| 前端 | React · TypeScript · Vite · Ant Design · FullCalendar · ECharts |
+| 后端 | Python · FastAPI · Pydantic · SQLAlchemy 2 · Alembic |
+| 数据 / 部署 | MySQL · Docker Compose |
+| 测试 | pytest（后端关键流程） |
+| 智能体 | 可配置大模型接口（结构化输出 + 只读工具调用）；供应商待定 |
+
+## 学校里程碑
+
+| 节点 | 交付 |
+| --- | --- |
+| **2026-11-13** | 软件原型（主流程页面与交互，可用 Mock） |
+| **2026-12-18** | 一期产品（账号隔离、持久化、建议→确认→写入闭环） |
+| **2027-01-17** | 完整系统（多视图、提醒、统计、历史、部署与测试） |
+| **2027-02-26** | 论文完整初稿 |
+
+## 文档入口
+
+- 协作与边界：[`AGENTS.md`](AGENTS.md)
+- 项目定义：[`docs/00-project-brief.md`](docs/00-project-brief.md)
+- 需求归档：[`docs/requirements.md`](docs/requirements.md)
+- 架构基线：[`docs/architecture.md`](docs/architecture.md)
+- 开发流程：[`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)
+- ADR / 决策：[`docs/decisions/`](docs/decisions/)
+- 冻结契约：[`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md)
+- 选题原文（docx）：[`docs/毕业设计选题报告_v7.docx`](docs/毕业设计选题报告_v7.docx)
+- GitHub 参考评估：[`docs/research/github-evaluation.md`](docs/research/github-evaluation.md)
+- 本轮借鉴候选：[`docs/research/reference-projects-2026-11.md`](docs/research/reference-projects-2026-11.md)
+
+## 当前阶段
+
+**文档与详细设计阶段。** 仓库以必要设计文档与选题材料为基线；正式业务代码、ORM/Alembic 正式迁移、Proposal 持久化与 **Confirm Apply** 仍按决策日志为 **BLOCK**（设计缺口未关闭前不得实现正式写入路径）。允许按已批准技术栈推进前端 Mock / 工程骨架（本提交尚未搭脚手架）。
+
+## 协作约定
+
+- **Notion**：任务板、交接与进度看板（协作调度）。
+- **本仓库 `docs/` + GitHub**：需求、架构、ADR、契约与实现真相；代码以 Git 为准。
+- 多 Agent 协作遵循 `AGENTS.md` 与 `docs/ai/WORKFLOW.md`；跨会话交接用 `docs/handoffs/TEMPLATE.md`。
+- 智能体不得绕过后端直接改业务数据；未确认、工具失败或校验失败时原数据不变。
+
+## 仓库状态
+
+私有仓库。当前提交为文档基线重建（原本机 Git worktree 引用已失效，已在主目录重建干净 `main`）。
