@@ -371,3 +371,27 @@ $ docker compose exec -T backend python -m pytest -q
 `GET /api/v1/auth/csrf` 在请求已携带 Session Cookie 时抛 `NameError: CSRF_COOKIE_NAME` → `500`（[auth.py](../../backend/app/api/routes/auth.py) 缺常量导入）。已补导入；此前测试只在无 Cookie 时调用该端点，所以未暴露。该分支用于「已有会话但 CSRF 缺失」时轮换令牌，属正常路径。
 
 未覆盖：渗透测试、生产/共享环境验证（BLOCK）。
+
+## 13. 前端无障碍与失败重试（2026-11-04）
+
+**口径**：只做静态结构与构建验证；未接 axe-core、未做人工视觉/键盘走查。
+
+```text
+$ npm run build          # frontend/
+> tsc -b && vite build
+2212 modules transformed.
+built in 19.55s
+
+$ grep -r "@ant-design/pro-components" frontend/package.json frontend/src   # 无命中
+```
+
+| 项 | 改动 | 证据 |
+| --- | --- | --- |
+| 跳转与地标 | `AppShell` 新增「跳到主要内容」skip link（聚焦时可见）；桌面/移动端菜单包 `<nav aria-label>`；内容区 `role="main"` + `id="main-content"` + `tabIndex={-1}` | `build` 通过；`index.css` 新增 `.skip-link` 样式 |
+| 加载与失败 | 内容区 `aria-busy={loading}`；store `error` 变为全局 `role="alert"` 的 `Alert`，含「重试」按钮调用 `refresh()` | `build` 通过 |
+| 失败文案 | 日历读取失败改为「日历读取失败」+ 说明「读取失败，可点下方『重试』」+ 重试按钮；读取中/成功/失败三种说明分开 | `CalendarPage.tsx` |
+| 空态文案 | 仪表盘无任务时补 `Empty`：说明先去「方案预览」确认任务或到「阶段任务」查看待办 | `DashboardPage.tsx` |
+| 图表可读性 | 图表容器 `role="img"`，`aria-label` 汇总四种状态计数 | `DashboardPage.tsx` |
+| 依赖约束 | 未引入 `@ant-design/pro-components`，未新增前端依赖 | `package.json` 未变 |
+
+`Not Verified`：真实读屏（NVDA/VoiceOver）、Tab 顺序逐控件走查、axe 自动扫描、移动端抽屉焦点返回。原因：前端无测试框架，接入 axe-core 属新增依赖，超出本批授权。

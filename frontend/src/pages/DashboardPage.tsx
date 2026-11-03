@@ -1,4 +1,4 @@
-import { Alert, Typography, theme } from 'antd';
+import { Alert, Empty, Typography, theme } from 'antd';
 import * as echarts from 'echarts';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
@@ -50,7 +50,15 @@ export function DashboardPage() {
         description="柱高只是已确认任务按状态的计数，不是完成率、逾期或每周排期。待审建议不计入。"
       />
       <Typography.Paragraph type="secondary">当前已确认任务共 {state.tasks.length} 项。</Typography.Paragraph>
-      <div ref={host} style={{ width: '100%', height: 320 }} />
+      <div
+        ref={host}
+        role="img"
+        aria-label={`已确认任务状态分布：${ORDER.map((status, index) => `${TASK_STATUS_LABEL[status]} ${counts[index]} 项`).join('，')}`}
+        style={{ width: '100%', height: 320 }}
+      />
+      {state.tasks.length === 0 ? (
+        <Empty description="还没有已确认任务；先在「方案预览」确认任务，或到「阶段任务」查看待办。" />
+      ) : null}
     </PageContainer>
   );
 }

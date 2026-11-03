@@ -1,9 +1,10 @@
-import { Button, Drawer, Flex, Layout, Menu, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Drawer, Flex, Layout, Menu, Tag, Typography, theme } from 'antd';
 import type { MenuProps } from 'antd';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { API_TAG_TEXT, MOCK_TAG_TEXT } from '../labels';
 import { useDemoSession } from '../session';
+import { useDemoStore } from '../store';
 
 const { Header, Sider, Content } = Layout;
 
@@ -50,6 +51,7 @@ export function AppShell() {
   const location = useLocation();
   const params = useParams();
   const { leave, userLabel, mode } = useDemoSession();
+  const { loading, error, refresh } = useDemoStore();
   const { token } = theme.useToken();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 767px)').matches);
@@ -82,12 +84,15 @@ export function AppShell() {
 
   return (
     <Layout style={{ minHeight: '100%' }}>
+      <a className="skip-link" href="#main-content">
+        跳到主要内容
+      </a>
       {narrow ? null : (
         <Sider width={232} theme="light" style={{ borderInlineEnd: `1px solid ${token.colorBorderSecondary}` }}>
           <Flex align="center" style={{ height: 64, paddingInline: 16 }}>
             <Typography.Text strong>GoalRoute</Typography.Text>
           </Flex>
-          {menu}
+          <nav aria-label="主导航">{menu}</nav>
         </Sider>
       )}
       <Layout>
@@ -124,7 +129,28 @@ export function AppShell() {
             </Button>
           </Flex>
         </Header>
-        <Content style={{ padding: 16, background: token.colorBgLayout }}>
+        <Content
+          id="main-content"
+          role="main"
+          aria-busy={loading}
+          tabIndex={-1}
+          style={{ padding: 16, background: token.colorBgLayout }}
+        >
+          {error ? (
+            <Alert
+              type="error"
+              showIcon
+              role="alert"
+              style={{ marginBottom: 16 }}
+              title="加载失败"
+              description={error}
+              action={
+                <Button size="small" onClick={() => void refresh()}>
+                  重试
+                </Button>
+              }
+            />
+          ) : null}
           <Outlet />
         </Content>
       </Layout>
@@ -136,7 +162,7 @@ export function AppShell() {
         size={280}
         destroyOnHidden
       >
-        {menu}
+        <nav aria-label="移动端导航">{menu}</nav>
       </Drawer>
     </Layout>
   );

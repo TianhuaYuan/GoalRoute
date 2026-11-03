@@ -1,4 +1,4 @@
-import { Alert, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Table, Tag, Typography } from 'antd';
 import 'temporal-polyfill/global';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -23,6 +23,7 @@ export function CalendarPage() {
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!goalId) return;
@@ -41,7 +42,7 @@ export function CalendarPage() {
     return () => {
       cancelled = true;
     };
-  }, [goalId, getCalendar]);
+  }, [goalId, getCalendar, reloadKey]);
 
   const events = useMemo(
     () =>
@@ -87,11 +88,25 @@ export function CalendarPage() {
         description={
           calendar
             ? `时区：${calendar.timezone}（来源：${TIMEZONE_SOURCE_LABELS[calendar.timezoneSource]}）；今天 ${calendar.today}；即将到期阈值 ${calendar.dueSoonDays} 天；无期限任务 ${calendar.unscheduledTaskCount} 条。`
-            : '正在读取日历投影…'
+            : loadError
+              ? '读取失败，可点下方「重试」。'
+              : '正在读取日历投影…'
         }
       />
       {loadError ? (
-        <Alert type="error" showIcon style={{ marginBottom: 16 }} title={loadError} />
+        <Alert
+          type="error"
+          showIcon
+          role="alert"
+          style={{ marginBottom: 16 }}
+          title="日历读取失败"
+          description={loadError}
+          action={
+            <Button size="small" onClick={() => setReloadKey((value) => value + 1)}>
+              重试
+            </Button>
+          }
+        />
       ) : null}
       <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Tag color="default">灰色：已完成</Tag>

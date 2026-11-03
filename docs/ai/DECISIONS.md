@@ -17,6 +17,19 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-19 前端无障碍与失败重试（antd 6，不引入 pro-components）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 指令「前端质量：antd 6 无障碍与键盘可用性、错误态/空态文案、加载失败重试；不吃 @ant-design/pro-components」） |
+| 执行签人 | 程序总负责人（代决） |
+| 范围 | ① `AppShell`：新增「跳到主要内容」skip link（仅在聚焦时可见）、`<nav aria-label="主导航">` 与移动端 `<nav aria-label="移动端导航">`、内容区改为 `role="main"` + `id="main-content"` + `tabIndex={-1}` + `aria-busy={loading}`；全局加载失败 `Alert`（`role="alert"`）带「重试」按钮，直接调用 store `refresh`。② `CalendarPage`：读取失败改为「日历读取失败」+ 失败文案 + 「重试」按钮（`reloadKey` 触发重新拉取）；读取中/失败/成功的说明文案分开。③ `DashboardPage`：图表容器 `role="img"` + 汇总 `aria-label`（状态与计数），无任务时补 `Empty` 空态文案。④ 确认 `package.json` 无 `@ant-design/pro-components`（未引入、未新增）。 |
+| 依据 | 用户本轮第三批「前端质量」；现有页面只有 `Spin` 与英文默认空态，store 已暴露 `error`/`refresh` 但未呈现；图表对读屏不可见 |
+| 明确不做 | 不引入 axe-core / 浏览器自动化依赖与测试框架（前端仍无 jest/vitest）；不改 UI 信息架构、配色与业务文案；不做人工视觉走查（留 `Not Verified`）；移动端抽屉保持 antd 默认焦点管理 |
+| 证据 | `npm run build`（`tsc -b && vite build`）通过，`2212 modules transformed`，`built in 19.55s`；`grep '@ant-design/pro-components'` 无命中；生产/共享仍 BLOCK |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 用户要求接入 axe-core 或前端测试框架；或改回无 skip link 的结构；撤销另立记录 |
+
 ### D-2026-11-04-18 安全负向用例 + 依赖扫描（只报告，不改依赖版本）
 
 | 字段 | 内容 |
