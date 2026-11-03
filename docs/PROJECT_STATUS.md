@@ -34,7 +34,7 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 
 ## 3. 里程碑
 
-来源：[`docs/00-project-brief.md`](00-project-brief.md) §1、§4.2。日历日按 Asia/Shanghai 理解，没有另定钟点。
+来源：[`docs/00-project-brief.md`](00-project-brief.md) §1、§4.2。日历日按 Asia/Shanghai 理解，没有另定钟点。**学校节点已按 `D-2026-11-03-14`（2026-11-03）解除排期约束**，下表仅保留为历史检查点，不再作为交付门槛；推进顺序改按 [`GRADUATION_COMPLETION_PLAN.md`](ai/GRADUATION_COMPLETION_PLAN.md) 的依赖关系。
 
 | 日历日 | 交付 | 相对本页 |
 | --- | --- | --- |
