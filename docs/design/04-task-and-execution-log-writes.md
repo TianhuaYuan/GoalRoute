@@ -1,0 +1,96 @@
+# 任务状态与执行记录写入：契约缺口与草案
+
+> 状态：**草案（未冻结）**。日期：2026-11-03。提出角色：后端（设计）。
+> 结论先行：用户指令里提到的 `docs/design/04-api-contract.md` **在仓库中不存在**；当前仓库的冻结契约载体是 `docs/design/api-skeleton.md`（§5 路径与边界、§13 实现记录）与 `docs/design/01-proposal-and-apply-contract.md`。
+> 本文件只做**缺口说明与建议草案**，不注册路由、不写业务代码、不新增错误码、不改变任何 BLOCK 状态。`main` 合并事实优先于本文件。
+
+## 1. 缺口事实（引用原文）
+
+| 出处 | 原文要点 |
+| --- | --- |
+| `api-skeleton.md` §5.2.1 任务只读 | 「本轮不包含任务创建、更新或重开。」 |
+| `api-skeleton.md` §5.2.3 | 「不设单独的子任务资源。本轮不注册 `POST/PATCH` 阶段或任务。」 |
+| `api-skeleton.md` §5.2.3 执行记录 | 「**R4 的执行记录写入不在本 §5.2 轮次**；创建或纠错若要同事务推进 `goals.revision` 并记语义审计，在解 BLOCK 前保持关闭。」 |
+| `api-skeleton.md` §5.2.5 末段 | 「本节的「不注册」同样覆盖：执行记录写入、阶段或任务写入、用户显式重开……」 |
+| `api-skeleton.md` §5.2.4 | 「除已批显式重开以外的完整任务状态转换矩阵」为 **待裁定**（U-03 其余）；「目标状态是否存在及其枚举」为 **待裁定**（U-10）。 |
+| `api-skeleton.md` §13 | 「未做 `PATCH/PUT` 目标、阶段与任务写入、执行记录写入。」 |
+| `02-data-model.md` §3.6 | 执行记录本期「**只增不改不删**」；U-10 未裁定纠错范围。 |
+| `02-data-model.md` §5.1 | 执行记录创建、任务直接编辑都列入「必须推进 `revision` 并同事务写 `goal_audits`」的路径，但状态为「未注册路由」。 |
+
+数据库侧其实已具备落库条件：`0002_business_schema` 已建 `execution_logs` 与 `goal_audits`，后者 `operation` 的 CHECK 已含 `CREATE/UPDATE/REOPEN/LOG`、`entity_type` 已含 `EXECUTION_LOG`。缺的不是表，而是**契约层的路径、请求/响应形状、状态转换矩阵与幂等口径**。
+
+## 2. 为什么现在不能直接写代码
+
+1. **路径未获准注册**：§5.2.5 明确「不注册」覆盖任务写入与执行记录写入；擅自注册等于绕开契约。
+2. **状态转换矩阵未裁定（U-03 其余）**：四态集合（`TODO/IN_PROGRESS/BLOCKED/COMPLETED`）已批，但「哪些迁移被允许、是否允许 `COMPLETED → TODO` 之外的跳转、`BLOCKED` 的进出条件」未定。仅「显式重开已完成任务」获批，且其路由仍未注册。
+3. **同事务闸门未验收**：`goals.revision+1` + `goal_audits` 语义审计必须在同一事务（D-001 / I-07）。这条已有实现范式（Confirm Apply），但未按任务/执行记录路径验证过。
+4. **U-10 未裁定**：执行记录纠错（改/删）范围未定；`02-data-model.md` §3.6 已按「只增不改不删」落库，若未来开放纠错需另案。
+
+## 3. 建议草案（供裁定，不是冻结契约）
+
+### 3.1 任务状态
+
+`PATCH /api/v1/tasks/{taskId}`
+
+请求体（建议）：
+
+```json
+{ "status": "IN_PROGRESS", "sourceVersion": "sv-3" }
+```
+
+- `status` 只允许 §5.2.2 已批四态；`REOPEN`（`COMPLETED → TODO`）单列，需 U-03 裁定后才进同一路径或独立路径。
+- `sourceVersion` 复用目标详情返回的不透明令牌；服务端按 `goals.revision` 条件更新，客户端不解析令牌内容。
+- 响应 `200 { task, sourceVersion }`（`sourceVersion` 为推进后的新值）。
+- 同事务：条件更新 `tasks.status`/`completed_at` → 写 `goal_audits`（`entity_type='TASK'`、`operation='UPDATE'`）→ `goals.revision+1`（§5.1）。
+- 冲突：来源令牌不匹配时 `409`。**错误码名称未冻结**，需要先裁定（见 §4 DEC-05），不得在实现里自造。
+
+### 3.2 执行记录
+
+`POST /api/v1/tasks/{taskId}/execution-logs`
+
+请求体（建议，对齐 `02-data-model.md` §3.6）：
+
+```json
+{ "actualMinutes": 45, "content": "完成第 1 章练习", "blockedReason": null, "recordedAt": "2026-11-03T20:00:00Z" }
+```
+
+- `actualMinutes` 非负整数，`0` 表示已知为零（U-03 已批口径）。
+- `content` 必填 ≤ 2000；`blockedReason` 可空 ≤ 1000。
+- `recordedAt` 与 `created_at` 区分：`created_at` 由服务端生成；`recordedAt` 是否接受客户端时间、以及允许的时钟偏移窗口，**待裁定**（见 DEC-04）。
+- 响应 `201 { log, sourceVersion }`。
+- 同事务：`execution_logs` 插入 → `goal_audits`（`entity_type='EXECUTION_LOG'`、`operation='LOG'`）→ `goals.revision+1`（§5.1）。
+- 幂等：是否要求 `Idempotency-Key`（与 Confirm 一致）**待裁定**（DEC-06）。若要求，复用 `ADR-0004` 的键作用域，不新建机制。
+
+### 3.3 只读补齐（当前实现也缺）
+
+契约 §5.2.3 已写「至少提供 `GET /api/v1/tasks/{taskId}/execution-logs`」，但本机实现（§13）只做了目标与阶段/任务读取，**没有**该只读路由，前端 api 模式因此把执行记录显示为「未对接」。
+
+建议同轮补上（只读、不改任何 BLOCK）：
+
+- `GET /api/v1/tasks/{taskId}/execution-logs`：返回 `{items:[{logId,taskId,goalId,actualMinutes,content,blockedReason,recordedAt}]}`，分页参数沿用现有列表约定。
+- 可选 `GET /api/v1/goals/{goalId}/execution-logs`（同一用户、同一目标）。跨账号与不存在仍统一 `404 RESOURCE_NOT_FOUND`。
+
+## 4. 需要裁定的决策点
+
+| ID | 事项 | 建议默认 | 影响 |
+| --- | --- | --- | --- |
+| DEC-01 | U-03 状态转换矩阵 | 仅允许 `TODO ↔ IN_PROGRESS`、任一非完成态 → `BLOCKED`、`IN_PROGRESS → COMPLETED`；`COMPLETED` 只能经显式重开 | 不裁定则 PATCH 无法定校验规则 |
+| DEC-02 | 每次状态变更是否 `revision+1` | 是（与 §5.1 清单一致） | 影响并发冲突频率与前端刷新 |
+| DEC-03 | `REOPEN` 走同一 `PATCH` 还是独立路径 | 同一 `PATCH`，`status='TODO'` + 校验「当前为 COMPLETED」 | 影响审计 `operation` 取值 |
+| DEC-04 | `recordedAt` 是否由客户端提供 | 接受，允许 ±5 分钟时钟偏移，越界 `422` | 影响离线补记与防伪造 |
+| DEC-05 | 来源冲突错误码名称 | 复用既有 `409` + 需审批的新名称 | 新增码需走契约变更审批 |
+| DEC-06 | 执行记录写入是否要求 `Idempotency-Key` | 要求（防重复提交） | 影响前端重试逻辑 |
+| DEC-07 | U-10 纠错（改/删执行记录） | 维持不开放 | `02-data-model.md` §3.6 已按只增不改不删落库 |
+
+## 5. 影响面（裁定后实施时需要动的）
+
+- 后端：`api/routes/tasks.py`、`api/routes/execution_logs.py`（契约 §2 已预留文件位置，当前未创建）；服务层事务模板复用 Confirm Apply 的「条件更新 + 审计 + 回读」写法；测试需覆盖并发、冲突、幂等与负例。
+- 迁移：**预计无需新迁移**（`execution_logs`、`goal_audits` 已在 `0002_business_schema`）。若 DEC-04 需要新的时钟窗口列或索引，再单开迁移。
+- 前端：`GR-T-039` 中「任务状态只读」「执行记录未对接」的标注需移除；mock 模式行为不变。
+- 台账：新增任务行，闸门引用 BLOCK-04（完整业务联调）。
+
+## 6. 本文件不改变的结论
+
+- 生产与共享环境仍 BLOCK；本机开发仍按 `D-2026-11-03-10`。
+- 不注册路由、不写代码、不新增冻结错误码、不改 U-03/U-10 的「待裁定」表述。
+- 若 §4 任一决策点未裁定，对应路径保持不实现。
