@@ -27,7 +27,7 @@ Copy-Item .env.example .env            # 把 POSTGRES_PASSWORD 改成自己的�
 docker compose up -d db backend
 docker compose exec -T backend alembic upgrade head
 docker compose exec -T backend alembic current          # 0004_execution_log_idempotency (head)
-docker compose exec -T backend python -m pytest -q      # 81 passed
+docker compose exec -T backend python -m pytest -q      # 82 passed
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready    # {"status":"ok"}
 
 docker compose --profile frontend run --rm frontend npm ci
@@ -63,6 +63,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
 | 看板页 | 未实现 | 不在 11-13 范围（`D-2026-11-03-09`） |
 | 真实模型 provider | 未验证质量 | 无 `MODEL_API_KEY`；走 mock/确定性回退 |
+| 规划器评测（可复跑） | 已完成（仅 mock） | `backend/scripts/evaluate_planner.py`；[评测报告](../testing/planner-eval-2026-11-04.md) |
 | **生产 / 共享环境** | **BLOCK** | 缺主机、域名/TLS、密钥管理方式与授权 |
 
 ## 4. 演示脚本（约 8 分钟）
