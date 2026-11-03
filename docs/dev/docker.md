@@ -46,6 +46,42 @@ docker compose --profile edge up -d
 
 镜像离线说明：`postgres:16`、`python:3.12-slim`、`node:22-slim`、`nginx:1.27-alpine`、`redis:7-alpine`、`dxflrs/garage:v1.0.1` 及可观测性镜像需在联网环境执行一次 `docker pull` / `docker build`；运行期不再访问外网。
 
+## 0.1 可观测性（单机轻量版）
+
+```powershell
+docker compose --profile cache --profile observability up -d
+# Prometheus  http://localhost:9090   Grafana http://localhost:3000（admin / .env 中的 GRAFANA_ADMIN_PASSWORD）
+# Loki        http://localhost:3100   backend-metrics http://localhost:9200/metrics
+```
+
+| 组件 | 作用 | 保留/上限 |
+| --- | --- | --- |
+| Prometheus | 抓取 `backend-metrics`、postgres-exporter、redis-exporter | 7 天 / 1 GB，先到者生效 |
+| Grafana | 预置看板 `GoalRoute 单机运行看板`（请求量、p95、5xx、DB 连接、缓存命中、后端 uptime） | 数据卷 |
+| Loki + Promtail | 采集 compose 容器日志（经 docker.sock），供看板算 p95 / 5xx | 7 天（168h） |
+| backend-metrics | 把 `/api/v1/diagnostics/metrics` JSON 转 Prometheus 文本，避免改后端 | 无持久化 |
+
+查询示例（真实返回，2026-11-04 本机）：
+
+```powershell
+curl.exe -s "http://localhost:9090/api/v1/query?query=sum(pg_stat_activity_count%7Bdatname%3D%22goalroute_dev%22%7D)"
+# {"status":"success",... "value":[...,"4"]}   ← 2 worker × pool_size 2
+
+curl.exe -sG "http://localhost:3100/loki/api/v1/query" --data-urlencode 'query=max(quantile_over_time(0.95, {compose_service="edge"} | logfmt | unwrap request_time [5m]))'
+# p95 = 0.028 s（100+ 条 edge 日志样本）
+```
+
+告警规则在 `infra/prometheus/alerts.yml`（`http://localhost:9090/alerts` 查看）：
+
+- `BackendMetricsDown`：指标桥 1 分钟不可达；
+- `HighServerErrorRate`：5xx 速率 > 0.5 req/s 持续 5 分钟；
+- `PostgresConnectionsHigh`：连接数 > 80；
+- `RedisDown`：缓存档位不可达。
+
+日志轮转：所有容器 `json-file`，单文件 10 MB、最多 3 个；Loki 只保留 7 天，单机磁盘不会无限增长。
+
+限制（如实标注）：后端为 2 个 uvicorn worker，`/api/v1/diagnostics/metrics` 是进程内计数，桥接值会在 worker 间跳动，仅作趋势参考；请求量、p95、5xx 三个核心指标来自 edge 的逐请求日志，准确。若需要精确的进程级指标，需后端接入 `prometheus_client` 多进程模式（应用侧改动）。
+
 ## 1. 前置
 
 - Docker Desktop 已安装并启动。
