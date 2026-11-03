@@ -37,6 +37,7 @@ export function GoalDetailPage() {
     { label: '阶段任务', to: `/goals/${goal.goalId}/tasks` },
     { label: '执行记录', to: `/goals/${goal.goalId}/execution` },
     { label: '方案预览', to: `/goals/${goal.goalId}/planning` },
+    { label: '日历联动', to: `/goals/${goal.goalId}/calendar` },
   ].filter((item) => item.to !== primary.to);
 
   return (

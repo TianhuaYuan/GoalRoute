@@ -3,7 +3,7 @@ import type { Dayjs } from 'dayjs';
 import { Link, useNavigate } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
 import { DEMO_USER_LABEL } from '../labels';
-import { createId } from '../mock/engine';
+import { createId, nowStamp } from '../mock/engine';
 import { useDemoStore } from '../mock/store';
 import type { PriorityLabel } from '../types';
 
@@ -43,7 +43,7 @@ export function GoalNewPage() {
             weeklyAvailableMinutes: values.weeklyAvailableMinutes,
             completionCriteria: values.completionCriteria.trim(),
             sourceVersion: 'sv-1',
-            createdAt: values.dueDate.format('YYYY-MM-DD') + 'T00:00:00',
+            createdAt: nowStamp(),
           };
           createGoal(goal);
           message.success('已写入演示目标列表。');

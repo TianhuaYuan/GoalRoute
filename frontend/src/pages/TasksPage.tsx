@@ -1,6 +1,5 @@
-import { Alert, Button, Select, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Select, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { App } from 'antd';
 import { Link, useNavigate, useParams } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
 import { TASK_STATUS_LABEL } from '../labels';
@@ -95,8 +94,8 @@ export function TasksPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        title="看板在 11-13 之后，与列表共用同一份任务。"
-        description="本页只显示已确认的阶段和任务。待审方案里的新增或修改不会出现在表中。"
+        title="任务列表、看板与日历共用同一份已确认任务；看板页安排在 11-13 之后。"
+        description="本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。本节点用列表和日历验证同一份任务数据，不额外做看板页。"
       />
       {tasks.length === 0 ? (
         <Typography.Paragraph>还没有已确认的任务。若方案预览中有待审建议，需要先做原型模拟确认。</Typography.Paragraph>

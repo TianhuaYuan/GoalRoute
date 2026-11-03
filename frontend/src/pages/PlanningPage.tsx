@@ -19,10 +19,10 @@ import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
 import { PageContainer } from '../components/PageContainer';
 import { PendingProposalBanner } from '../components/PendingProposalBanner';
 import { ProposalDiffView } from '../components/ProposalDiffView';
-import { ENTITY_LABEL, MODE_LABEL, OPERATION_LABEL } from '../labels';
+import { ENTITY_LABEL, MOCK_TAG_TEXT, MODE_LABEL, OPERATION_LABEL } from '../labels';
 import { hasEffectiveChange, isTaskDraft, stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../mock/store';
-import type { ChangeCommand, PriorityLabel, TaskDraft } from '../types';
+import type { ChangeCommand, PriorityLabel, ProposalDiff, TaskDraft } from '../types';
 
 function patchCommand(commands: ChangeCommand[], index: number, next: ChangeCommand): ChangeCommand[] {
   return commands.map((command, itemIndex) => (itemIndex === index ? next : command));
@@ -53,6 +53,10 @@ export function PlanningPage() {
   const latest = store.state.proposals.find((proposal) => proposal.goalId === goal.goalId);
   const stageNames = new Map(stagesForGoal(store.state.stages, goal.goalId).map((stage) => [stage.stageId, stage.title]));
   const taskNames = new Map(tasks.map((task) => [task.taskId, task.title]));
+  const diffLabel = (diff: ProposalDiff): string | undefined => {
+    if (diff.targetId) return taskNames.get(diff.targetId) ?? stageNames.get(diff.targetId);
+    return diff.after?.title;
+  };
 
   const runGenerate = (kind: 'initial' | 'adjustment') => {
     setGenerating(true);
@@ -98,7 +102,25 @@ export function PlanningPage() {
 
       {!pending && latest?.status === 'REJECTED' ? <PendingProposalBanner status="REJECTED" /> : null}
       {!pending && latest?.localNotice ? (
-        <Alert style={{ marginTop: 12 }} type={latest.status === 'APPLIED' ? 'success' : 'info'} showIcon title={latest.localNotice} />
+        <Flex vertical gap={8} style={{ marginTop: 12 }}>
+          <Alert
+            type={latest.status === 'APPLIED' ? 'success' : 'info'}
+            showIcon
+            title={latest.localNotice}
+            description={
+              latest.status === 'APPLIED'
+                ? '演示事实已在浏览器内更新。下面三个视图都读取同一份已确认任务，可以直接走下一步。'
+                : undefined
+            }
+          />
+          {latest.status === 'APPLIED' ? (
+            <Flex gap={8} wrap>
+              <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>去阶段任务改状态</Button>
+              <Button onClick={() => navigate(`/goals/${goal.goalId}/execution`)}>去执行记录记一笔</Button>
+              <Button onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>看日历联动</Button>
+            </Flex>
+          ) : null}
+        </Flex>
       ) : null}
       {!pending && !generating ? (
         <Typography.Paragraph style={{ marginTop: 16 }}>
@@ -112,10 +134,13 @@ export function PlanningPage() {
         <Flex vertical gap={16} style={{ marginTop: 8 }}>
           <PendingProposalBanner status="PENDING_REVIEW" />
           <div>
-            <Tag>{MODE_LABEL[pending.mode]}</Tag>
-            <Typography.Text type="secondary">
-              方案修订 {pending.proposalRevision} · 来源版本（不透明）{pending.sourceVersion}
-            </Typography.Text>
+            <Flex gap={8} wrap align="center">
+              <Tag>{MODE_LABEL[pending.mode]}</Tag>
+              <Tag color="gold">{MOCK_TAG_TEXT}</Tag>
+              <Typography.Text type="secondary">
+                方案修订 {pending.proposalRevision} · 来源版本（不透明）{pending.sourceVersion}
+              </Typography.Text>
+            </Flex>
             <Typography.Paragraph style={{ marginTop: 8, marginBottom: 0 }}>{pending.summary}</Typography.Paragraph>
           </div>
           <List
@@ -143,7 +168,7 @@ export function PlanningPage() {
                 description="差异表仍是上一份已重算的结果。未重算的草稿不会画成前后对比。"
               />
             ) : null}
-            <ProposalDiffView diffs={pending.diffs} />
+            <ProposalDiffView diffs={pending.diffs} labelFor={diffLabel} />
             <Typography.Title level={5}>编辑命令</Typography.Title>
             <Typography.Paragraph type="secondary">
               改完后要点「提交修改并重算差异（原型模拟）」。这是将来更新待审方案的本地替身，会递增方案修订。
@@ -286,12 +311,13 @@ export function PlanningPage() {
                 放弃未重算的修改
               </Button>
               <Button
+                disabled={pending.mode === 'INITIAL'}
                 onClick={() => {
                   const result = store.omitOneExistingTask(pending.proposalId);
                   message.info(result);
                 }}
               >
-                从命令中去掉一项已有任务
+                模拟遗漏一项已有任务（看结构错误）
               </Button>
             </Flex>
             <ConfirmApplyBar

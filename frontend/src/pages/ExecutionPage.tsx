@@ -1,6 +1,6 @@
-import { Alert, App, Table, Typography } from 'antd';
+import { Alert, App, Button, Flex, Table, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExecutionLogForm } from '../components/ExecutionLogForm';
 import { PageContainer } from '../components/PageContainer';
 import { createId, tasksForGoal } from '../mock/engine';
@@ -9,6 +9,7 @@ import type { ExecutionLog } from '../types';
 
 export function ExecutionPage() {
   const { goalId = '' } = useParams();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { message } = App.useApp();
   const { state, addLog } = useDemoStore();
@@ -87,6 +88,10 @@ export function ExecutionPage() {
         pagination={false}
         locale={{ emptyText: '还没有执行记录' }}
       />
+      <Flex gap={8} wrap style={{ marginTop: 16 }}>
+        <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>回到阶段任务</Button>
+        <Button onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>看日历联动</Button>
+      </Flex>
     </PageContainer>
   );
 }
