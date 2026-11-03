@@ -4,8 +4,9 @@
 
 - Task ID: httpx-dev-dependency
 - Task Name: 将 `[project.optional-dependencies] dev` 中的 `httpx2` 换成标准 `httpx`
-- Related Issue: Hua 在 ALLOW 壳合并后的可选跟进（PR #9 → `main` `5cfd4f5`）
-- Current Agent: GoalRoute 后端
+- Related Issue: 程序总负责人在 ALLOW 壳合并后的可选跟进（PR #9 → `main` `5cfd4f5`）
+- From Role: 后端
+- To Role: 程序总负责人
 - Date: 2026-11-03
 
 ## 2. Git State
@@ -36,7 +37,7 @@
 - `backend/pyproject.toml` 的 `dev` 额外依赖已改为 `httpx>=0.27,<1`。
 
 ### Remaining
-- Hua 审查合并。合并前不要自行 merge。
+- 程序总负责人审查合并。合并前不要自行 merge。
 
 ## 5. Changes
 
@@ -99,12 +100,12 @@ tests/api/test_health.py::test_route_modules_and_schema_stay_empty PASSED [100%]
 
 ## 8. Next Steps
 
-1. Hua 审查并决定是否合并。不要自行 merge。
+1. 程序总负责人审查并决定是否合并。不要自行 merge。
 2. 在明确允许注册 §5.2 之前，不要添加 auth/goals/tasks 路由。
 3. BLOCK 解除前不要添加正式 Alembic revision、Proposal 或 Confirm Apply。
 
 ## 9. Instructions for Next Agent
 
 - 阅读 `AGENTS.md` 与本交接。依赖替换只动 `backend/pyproject.toml`。
-- 不要把 `httpx2` 加回，除非 Hua 明确改口接受 Starlette 当前偏好的包名。
+- 不要把 `httpx2` 加回，除非程序总负责人明确改口接受 Starlette 当前偏好的包名。
 - 不得丢弃未提交修改。

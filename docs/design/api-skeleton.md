@@ -1,11 +1,11 @@
 # GoalRoute API / 后端工程骨架（设计稿）
 
-> 状态：**产品有条件确认 §5.2 路径骨架（2026-11-03）**。本稿修订后，§5.2 可进入 CONDITIONAL **实现准备**讨论；**任何代码 PR 在 Hua/产品另行发令前仍不得注册这些路由**。Hua §10 三问裁定仍然有效。ALLOW `backend/` 壳与本文件分开，不在本稿落地。  
+> 状态：**产品有条件确认 §5.2 路径骨架（2026-11-03）**。本稿修订后，§5.2 可进入 CONDITIONAL **实现准备**讨论；**任何代码 PR 在程序总负责人/产品文档另行发令前仍不得注册这些路由**。程序总负责人 §10 三问裁定仍然有效。ALLOW `backend/` 壳与本文件分开，不在本稿落地。  
 > 日期：2026-11-03  
 > 角色：GoalRoute 后端  
 > 依据：`docs/architecture.md`、ADR-0001～0005、`docs/design/01-proposal-and-apply-contract.md`（Contract v0.1 冻结）、`docs/decisions/detailed-design-decision-log.md`；产品对路径骨架的有条件确认（2026-11-03，见 §11）  
 > 范围：**文档-only**。不实现正式 Alembic 迁移、Proposal 持久化或 Confirm Apply（仍 **BLOCK**）。不改 `backend/`，不注册任何路由。  
-> 修订：2026-11-03（本修订）写入产品有条件确认：具体路径、已批字段子集、阶段与执行记录只读面、待裁定项、写路径边界，以及认证失败码的 Backend proposal stub（§5.4，非冻结）。同日较早修订写入 Hua §10 裁定。
+> 修订：2026-11-03（本修订）写入产品有条件确认：具体路径、已批字段子集、阶段与执行记录只读面、待裁定项、写路径边界，以及认证失败码的 Backend proposal stub（§5.4，非冻结）。同日较早修订写入程序总负责人 §10 裁定。
 
 ## 1. 目的
 
@@ -21,8 +21,8 @@
 
 | 工作 | 结论 | 本骨架含义 |
 | --- | --- | --- |
-| 基础工程骨架、前端 Mock | **ALLOW** | 可建 FastAPI 应用壳、Compose、pytest 占位与健康检查（+可选 ready）。ALLOW 期只注册健康检查路由，不注册 BLOCK 路径，也不借壳注册 §5.2。Mock/内存数据仅演示，不作正式业务证据。治理包已在 `main`；ALLOW 壳仍须 Hua 另行发令，与 §5.2 的实现准备讨论分开（§8、§10）。 |
-| 基础 CRUD、只读工具接口、模型适配层 | **CONDITIONAL** | 产品已**有条件确认** §5.2 路径骨架（2026-11-03，§11）。可进入实现准备讨论；**Hua/产品另行发令前不注册路由、不写接口**。已确认范围限于 §5.2 的路径与已批字段子集；标为「待裁定」的项不得当成已批。接真实 MySQL 前须验证归属、版本、时区与 Session 边界。`goals.revision` 与语义审计同事务仍 **BLOCK**。 |
+| 基础工程骨架、前端 Mock | **ALLOW** | 可建 FastAPI 应用壳、Compose、pytest 占位与健康检查（+可选 ready）。ALLOW 期只注册健康检查路由，不注册 BLOCK 路径，也不借壳注册 §5.2。Mock/内存数据仅演示，不作正式业务证据。治理包已在 `main`；ALLOW 壳仍须程序总负责人另行发令，与 §5.2 的实现准备讨论分开（§8、§10）。 |
+| 基础 CRUD、只读工具接口、模型适配层 | **CONDITIONAL** | 产品已**有条件确认** §5.2 路径骨架（2026-11-03，§11）。可进入实现准备讨论；**程序总负责人/产品文档另行发令前不注册路由、不写接口**。已确认范围限于 §5.2 的路径与已批字段子集；标为「待裁定」的项不得当成已批。接真实 MySQL 前须验证归属、版本、时区与 Session 边界。`goals.revision` 与语义审计同事务仍 **BLOCK**。 |
 | ORM/Alembic 正式迁移 | **BLOCK** | 禁止合入正式迁移与生产表结构，直至 I-05/I-06 等设计缺口关闭。依赖正式迁移的路径不注册路由。 |
 | Proposal 生成与持久化 | **BLOCK** | **不注册路由**（禁止 501 stub）。不得实现持久化与生成写路径；Contract 路径仅作文档对照。 |
 | Confirm Apply / 幂等与崩溃恢复 | **BLOCK** | **不注册路由**（禁止 501 stub），不得实现正式写入；Contract 路径仅作文档对照。 |
@@ -63,7 +63,7 @@ backend/
       deps.py             # 当前用户、Session 依赖
       router.py           # /api/v1 聚合
       routes/
-        health.py         # ALLOW：须 Hua 另行发令后才落地；不注册 §5.2
+        health.py         # ALLOW：须程序总负责人另行发令后才落地；不注册 §5.2
         auth.py           # CONDITIONAL；有条件确认后仍不创建、不注册，直至另行发令
         goals.py          # 同上；POST/PATCH 不得假装 revision+审计已验收
         tasks.py          # 任务只读；发令前不创建、不注册
@@ -89,7 +89,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 约束提醒：
 
-- 同步端点 + 同步 `Session` 用于普通 CRUD/确认；规划生成将来用 `async def` + 线程池短会话（ADR-0002）。ALLOW 工程骨架只挂同步健康检查（+可选 ready）。§5.2 虽已有条件确认，在 Hua/产品另行发令前仍不注册。
+- 同步端点 + 同步 `Session` 用于普通 CRUD/确认；规划生成将来用 `async def` + 线程池短会话（ADR-0002）。ALLOW 工程骨架只挂同步健康检查（+可选 ready）。§5.2 虽已有条件确认，在程序总负责人/产品文档另行发令前仍不注册。
 - 禁止引入 SQLModel、Continuum、消息队列、工作流引擎（ADR-0001/0003）。
 - 对外 ID：不透明 ULID 字符串；内部可 BIGINT（U-11）。骨架期 DTO 用 string id 即可。
 
@@ -97,7 +97,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 统一前缀：`/api/v1`（Contract §5）。路径参数 `{goalId}`、`{taskId}` 以及响应中的 `stageId` 均为不透明 ULID 字符串（U-11）；客户端不得解析其类型、时间或归属。跨账号与不存在统一 `404 RESOURCE_NOT_FOUND`；身份只来自服务端 Session，不信任客户端 `userId`。
 
-### 5.1 ALLOW（工程骨架 PR：须等治理包合入 main 且 Hua 发令）
+### 5.1 ALLOW（工程骨架 PR：须等治理包合入 main 且程序总负责人发令）
 
 | 方法与路径 | 行为 | 验收 |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 ### 5.2 CONDITIONAL（路径骨架：产品有条件确认）
 
-**状态（2026-11-03）**：产品对下列路径骨架作**有条件确认**。Hua §10 已把它收为文档约定；本次对照后，§5.2 可以进入 CONDITIONAL **实现准备**讨论。它仍不是 Contract v0.1 的新增冻结条款。**在 Hua/产品明确允许注册之前，不创建这些路由、不写入 OpenAPI、不改 `backend/`。** ALLOW 健康检查壳是另一张 PR，不承载本节路径。
+**状态（2026-11-03）**：产品对下列路径骨架作**有条件确认**。程序总负责人 §10 已把它收为文档约定；本次对照后，§5.2 可以进入 CONDITIONAL **实现准备**讨论。它仍不是 Contract v0.1 的新增冻结条款。**在程序总负责人/产品文档明确允许注册之前，不创建这些路由、不写入 OpenAPI、不改 `backend/`。** ALLOW 健康检查壳是另一张 PR，不承载本节路径。
 
 路径参数 `{goalId}`、`{taskId}` 为不透明 ULID 字符串（U-11）。身份只取服务端 Session；不接受客户端传入的 `userId` 作为归属。
 
@@ -169,7 +169,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 ### 5.3 BLOCK（仅文档对照；不注册路由）
 
-**Hua 裁定（2026-11-03）**：Confirm、正式写入，以及依赖正式 Alembic 的路径，**不注册路由**。禁止 501 stub，避免半成品 API 面。解禁前，应用路由表与 OpenAPI **不得出现**这些路径。
+**程序总负责人裁定（2026-11-03）**：Confirm、正式写入，以及依赖正式 Alembic 的路径，**不注册路由**。禁止 501 stub，避免半成品 API 面。解禁前，应用路由表与 OpenAPI **不得出现**这些路径。
 
 下列 Contract §5 路径只在本文档列出，供对照，**不进入代码路由或 OpenAPI**：
 
@@ -180,7 +180,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 ### 5.4 Backend proposal stub（认证失败：状态与错误码）
 
-**文档草案，供 Hua 择一。不是 Contract 冻结，也不是本次有条件确认的一部分。** 未选定前，实现与测试不得把下表任一格子写成已批错误码。本表不选择 CSRF 机制（同步令牌、双重提交或其他）；机制仍属 §5.2.4 的 U-13 参数，**待裁定**。
+**文档草案，供程序总负责人择一。不是 Contract 冻结，也不是本次有条件确认的一部分。** 未选定前，实现与测试不得把下表任一格子写成已批错误码。本表不选择 CSRF 机制（同步令牌、双重提交或其他）；机制仍属 §5.2.4 的 U-13 参数，**待裁定**。
 
 跨账号资源继续只用 `404 RESOURCE_NOT_FOUND`，不改为 401/403。
 
@@ -227,14 +227,14 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | U-04/U-06 | 确认租约与不确定恢复数值/证据未验证 |
 | U-03 其余 | 目标/任务优先级枚举，以及除显式重开外的完整状态转换矩阵，**待裁定**（四态集合已批） |
 | U-10 | 目标状态是否存在 **待裁定**；执行记录纠错范围未批。二者都不进入本轮可注册路径 |
-| §5.2 路径 | 产品已**有条件确认**路径骨架（§11），可做实现准备讨论。路由注册仍须 Hua/产品另行发令。`goals.revision` + 语义审计同事务仍 BLOCK，写路径不得假装已验收 |
+| §5.2 路径 | 产品已**有条件确认**路径骨架（§11），可做实现准备讨论。路由注册仍须程序总负责人/产品文档另行发令。`goals.revision` + 语义审计同事务仍 BLOCK，写路径不得假装已验收 |
 
 ## 8. 建议交付顺序（后端）
 
-1. **api-skeleton 文档**：Hua §10 裁定已在 `main`。本修订把产品有条件确认写入 §5.2 / §5.4 / §11，并另开**仅文档** PR。不改 `backend/`，不注册路由。  
-2. **ALLOW 工程骨架 PR**：治理包已合入 `main`。仍须 Hua **另行发令**后单开，与本 CONDITIONAL 讨论分开。范围仅：health（+可选 ready）、目录骨架、Compose/MySQL 接线、pytest health。禁止正式迁移、Proposal 持久化、Confirm；不注册 BLOCK 路径，也不借壳注册 §5.2。  
+1. **api-skeleton 文档**：程序总负责人 §10 裁定已在 `main`。本修订把产品有条件确认写入 §5.2 / §5.4 / §11，并另开**仅文档** PR。不改 `backend/`，不注册路由。  
+2. **ALLOW 工程骨架 PR**：治理包已合入 `main`。仍须程序总负责人 **另行发令**后单开，与本 CONDITIONAL 讨论分开。范围仅：health（+可选 ready）、目录骨架、Compose/MySQL 接线、pytest health。禁止正式迁移、Proposal 持久化、Confirm；不注册 BLOCK 路径，也不借壳注册 §5.2。  
 3. **CONDITIONAL 实现准备**：§5.2 可讨论实现准备。**发令前不注册任何 §5.2 路由**，也不进入 OpenAPI。发令之后也只覆盖已确认路径和 §5.2.2 的已批字段子集。`POST/PATCH` 目标不得假装 `goals.revision` 与语义审计同事务已验收；解 BLOCK 前若使用内存仓储，响应须带 `X-GoalRoute-Store: memory`（或等价）。执行记录写入、阶段/任务写入、统计公式不在本轮。认证失败码以 §5.4 被选定之前视为未定稿。  
-4. P1 关闭且 Hua 解 BLOCK 后：Alembic → Proposal → Confirm（严格按 Contract）。解禁前仍不注册相关路由。
+4. P1 关闭且程序总负责人解 BLOCK 后：Alembic → Proposal → Confirm（严格按 Contract）。解禁前仍不注册相关路由。
 
 ## 9. 验证（本文档）
 
@@ -244,18 +244,18 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | 对照 ADR-0001～0005 | 已对齐（无 SQLModel；短会话；确认唯一写入口；同源回读） |
 | 对照 Contract §5 路径 | BLOCK 路径已单列，并规定不注册、不进入 OpenAPI |
 | 对照决策日志准入 §6 / I-01～I-09 | 已写入 §2、§7 |
-| Hua §10 裁定 | 已写入 §2、§5.2、§5.3、§8、§10（2026-11-03）；第 1 点的「未确认」由 §11 更新为有条件确认，路由注册条款保留 |
+| 程序总负责人 §10 裁定 | 已写入 §2、§5.2、§5.3、§8、§10（2026-11-03）；第 1 点的「未确认」由 §11 更新为有条件确认，路由注册条款保留 |
 | 产品有条件确认 | 已写入 §2、§3、§5.2、§5.4、§7、§8、§11（2026-11-03）。待裁定项未写成已批 |
 | 路由 / `backend/` | 未改。本文档不注册路由 |
 | 代码/pytest | **Not Verified**（文档-only） |
 
-## 10. Hua 裁定（2026-11-03）
+## 10. 程序总负责人裁定（2026-11-03）
 
 1. **CRUD 路径**：采纳 §5.2 CONDITIONAL 草案为文档约定。**实现前**须产品文档对照 requirements 与契约确认；**未确认前只写文档、不写接口**。  
 2. **BLOCK 路由**（Confirm / 正式写入 / 依赖正式 Alembic 的路径）：**不注册**。禁止 501 stub。解禁前路由表与 OpenAPI 不得出现这些路径。  
-3. **第二份 ALLOW `backend/` 壳 PR**：先等治理包（GOVERNANCE 等）合入 `main`，再由 Hua 发令。届时范围仅：health（+可选 ready）、目录骨架、Compose/MySQL 接线、pytest health。禁止正式迁移、Proposal 持久化、Confirm。
+3. **第二份 ALLOW `backend/` 壳 PR**：先等治理包（GOVERNANCE 等）合入 `main`，再由程序总负责人发令。届时范围仅：health（+可选 ready）、目录骨架、Compose/MySQL 接线、pytest health。禁止正式迁移、Proposal 持久化、Confirm。
 
-> 补记（2026-11-03，产品有条件确认，详见 §11）：第 1 点要求的产品对照已经完成，结论是**有条件确认**路径骨架，不是无条件开工。因此「未确认前只写文档、不写接口」对**路由注册**仍然有效，直到 Hua/产品明确允许注册。第 2 点不变。第 3 点的等待对象「治理包合入 `main`」现已满足；ALLOW 壳仍须 Hua 另行发令，且不得注册 §5.2。
+> 补记（2026-11-03，产品有条件确认，详见 §11）：第 1 点要求的产品对照已经完成，结论是**有条件确认**路径骨架，不是无条件开工。因此「未确认前只写文档、不写接口」对**路由注册**仍然有效，直到程序总负责人/产品文档明确允许注册。第 2 点不变。第 3 点的等待对象「治理包合入 `main`」现已满足；ALLOW 壳仍须程序总负责人另行发令，且不得注册 §5.2。
 
 ## 11. 产品有条件确认（2026-11-03）
 
@@ -273,4 +273,4 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 **待裁定**（未确认）：目标/任务优先级枚举；除显式重开外的完整状态转换矩阵（U-03 其余）；目标状态是否存在（U-10）；Cookie 过期 / Session 清理 / CSRF 机制（U-13 参数）；统计与排期公式（U-12）。认证失败的状态与错误码只有 §5.4 提案，没有冻结。
 
-**仍 BLOCK、且本确认不放开**：正式 Alembic、Proposal 持久化、Confirm Apply、revision 与语义审计同事务的正式写入、执行记录写入、阶段/任务写入、用户显式重开的注册。ALLOW `backend/` 壳保持独立，须 Hua 另行发令。
+**仍 BLOCK、且本确认不放开**：正式 Alembic、Proposal 持久化、Confirm Apply、revision 与语义审计同事务的正式写入、执行记录写入、阶段/任务写入、用户显式重开的注册。ALLOW `backend/` 壳保持独立，须程序总负责人另行发令。

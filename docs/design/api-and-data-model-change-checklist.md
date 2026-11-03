@@ -1,6 +1,6 @@
 # API 与数据模型变更检查清单（草案）
 
-> 状态：**草稿，待 Hua 代审**  
+> 状态：**草稿，待程序总负责人代审**  
 > 日期：2026-11-03  
 > 角色：GoalRoute 后端  
 > 关联：`docs/templates/api-change.md`、`docs/design/01-proposal-and-apply-contract.md`、`docs/decisions/detailed-design-decision-log.md`、ADR-0001～0005、`docs/architecture.md`  
@@ -16,7 +16,7 @@
 > | **Confirm Apply 正式写入、幂等与崩溃恢复** | **BLOCK** |
 > | 完整业务联调 | **BLOCK** |
 >
-> **在 P1（I-01～I-09 等）关闭且 Hua 明文解禁前：禁止合入正式 migration、禁止实现 Confirm Apply 业务写入路径。** 本清单用于评审与自检，不构成解禁。
+> **在 P1（I-01～I-09 等）关闭且程序总负责人明文解禁前：禁止合入正式 migration、禁止实现 Confirm Apply 业务写入路径。** 本清单用于评审与自检，不构成解禁。
 
 ## 1. 何时使用
 
@@ -37,7 +37,7 @@
 | G4 | 未引入 SQLModel；ORM 与 Pydantic DTO 分离（ADR-0001） | ☐ |
 | G5 | 未引入 Redis / 消息队列 / 工作流引擎（除非新 ADR） | ☐ |
 | G6 | 密钥、真实用户数据未入库；仅有 `.env.example` | ☐ |
-| G7 | PR 为功能分支；合入由 Hua 审 | ☐ |
+| G7 | PR 为功能分支；合入由程序总负责人审 | ☐ |
 
 ## 3. API 检查
 
@@ -92,7 +92,7 @@
 | T4 | Notion 任务板状态已更新（Building→Review） | ☐ |
 | T5 | 交接：`docs/handoffs/` 或 PR 内含下一步最小任务 | ☐ |
 
-## 7. Hua 代审签核
+## 7. 程序总负责人代审签核
 
 | 项 | 结论 |
 | --- | --- |
