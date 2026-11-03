@@ -1,0 +1,170 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App as AntApp } from 'antd';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { StoreContext, type OperationResult, type StoreApi } from '../store';
+import type { DemoState, Goal } from '../types';
+import { GoalsPage } from './GoalsPage';
+
+beforeAll(() => {
+  if (!window.matchMedia) {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  }
+  if (!window.ResizeObserver) {
+    window.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const goals: Goal[] = [
+  {
+    goalId: 'g1',
+    ownerLabel: '演示用户',
+    title: '八周 Python 基础',
+    category: '学习',
+    priority: '中',
+    dueDate: '2026-12-31',
+    weeklyAvailableMinutes: 240,
+    completionCriteria: '能独立写脚本',
+    sourceVersion: 'sv-1',
+    createdAt: '2026-11-01T00:00:00Z',
+  },
+  {
+    goalId: 'g2',
+    ownerLabel: '演示用户',
+    title: '个人博客上线',
+    category: '项目',
+    priority: '高',
+    dueDate: '2027-01-31',
+    weeklyAvailableMinutes: 180,
+    completionCriteria: '域名可访问',
+    sourceVersion: 'sv-1',
+    createdAt: '2026-11-02T00:00:00Z',
+  },
+];
+
+const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
+
+function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
+  return {
+    mode: 'mock',
+    loading: false,
+    error: null,
+    state,
+    refresh: async () => {},
+    createGoal: () => ok(),
+    updateGoal: () => ok(),
+    setTaskStatus: () => ok(),
+    addLog: () => ok(),
+    correctLog: () => ok(),
+    getStats: async () => ({
+      goalId: 'g1',
+      sourceVersion: 'sv-1',
+      totalTasks: 0,
+      completedTasks: 0,
+      completionRate: null,
+      statusCounts: { TODO: 0, IN_PROGRESS: 0, BLOCKED: 0, COMPLETED: 0 },
+      overdueTasks: 0,
+      plannedMinutes: 0,
+      actualMinutes: 0,
+      plannedActualDifference: 0,
+    }),
+    getCalendar: async () => ({
+      goalId: 'g1',
+      sourceVersion: 'sv-1',
+      timezone: 'Asia/Shanghai',
+      timezoneSource: 'default',
+      today: '2026-11-04',
+      dueSoonDays: 3,
+      events: [],
+      weeks: [],
+      unscheduledTaskCount: 0,
+    }),
+    getAudits: async () => ({ goalId: 'g1', sourceVersion: 'sv-1', items: [] }),
+    reset: async () => {},
+    updateDraft: () => {},
+    abandonDraft: () => {},
+    omitOneExistingTask: async () => '',
+    removeCreateCommand: () => {},
+    recalculate: () => ok(),
+    confirmShownDiffs: () => ok(),
+    rejectPending: () => ok(),
+    generateInitial: () => ok(),
+    generateAdjustment: () => ok(),
+    ...extra,
+  };
+}
+
+function renderPage(store: StoreApi) {
+  return render(
+    <AntApp>
+      <StoreContext.Provider value={store}>
+        <MemoryRouter initialEntries={['/goals']}>
+          <Routes>
+            <Route path="/goals" element={<GoalsPage />} />
+            <Route path="/goals/:goalId" element={<div>目标详情占位</div>} />
+          </Routes>
+        </MemoryRouter>
+      </StoreContext.Provider>
+    </AntApp>,
+  );
+}
+
+const baseState: DemoState = { goals, stages: [], tasks: [], logs: [], proposals: [] };
+
+describe('GoalsPage', () => {
+  it('渲染目标列表，按标题筛选后只保留匹配项', async () => {
+    renderPage(makeStore(baseState));
+
+    expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('个人博客上线')).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByPlaceholderText('按标题筛选'), {
+      target: { value: '博客' },
+    });
+
+    await waitFor(() => expect(screen.queryByText('八周 Python 基础')).toBeNull());
+    expect((screen.getAllByText('个人博客上线').length)).toBeGreaterThan(0);
+  });
+
+  it('筛选无结果时显示空态文案', async () => {
+    renderPage(makeStore(baseState));
+    await screen.findAllByText('八周 Python 基础');
+
+    fireEvent.change(screen.getByPlaceholderText('按标题筛选'), {
+      target: { value: '不存在的目标' },
+    });
+
+    expect(await screen.findByText('没有符合筛选的目标')).toBeTruthy();
+  });
+
+  it('点击目标标题进入详情路由', async () => {
+    renderPage(makeStore(baseState));
+    fireEvent.click((await screen.findAllByText('八周 Python 基础'))[0]);
+
+    expect(await screen.findByText('目标详情占位')).toBeTruthy();
+  });
+
+  it('读取失败时展示错误提示', async () => {
+    renderPage(makeStore(baseState, { error: '后端不可用' }));
+
+    expect(await screen.findByText('后端不可用')).toBeTruthy();
+  });
+});
