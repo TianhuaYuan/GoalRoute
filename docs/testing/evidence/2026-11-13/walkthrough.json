@@ -1,0 +1,567 @@
+{
+  "base": "http://127.0.0.1:5175",
+  "generatedAt": "2026-11-03T13:50:58",
+  "records": [
+    {
+      "step": "0",
+      "title": "打开演示入口",
+      "intent": "进入 /login 并点击进入演示",
+      "at": "2026-11-03T13:50:34",
+      "open": false,
+      "checks": [
+        {
+          "label": "登录页说明不收集口令",
+          "ok": true,
+          "detail": "文案存在"
+        },
+        {
+          "label": "演示身份标签",
+          "ok": true,
+          "detail": "当前演示身份：演示用户"
+        },
+        {
+          "label": "进入后到目标列表",
+          "ok": true,
+          "detail": "http://127.0.0.1:5175/goals"
+        },
+        {
+          "label": "顶部有「演示」标识",
+          "ok": true,
+          "detail": "header 文案为 演示"
+        },
+        {
+          "label": "演示身份显示",
+          "ok": true,
+          "detail": "header 显示 演示用户"
+        },
+        {
+          "label": "种子目标存在",
+          "ok": true,
+          "detail": "种子目标可见"
+        }
+      ],
+      "shots": [
+        "00-login.png",
+        "01-goals-list.png"
+      ],
+      "ms": 1106,
+      "url": "http://127.0.0.1:5175/goals"
+    },
+    {
+      "step": "1",
+      "title": "创建目标",
+      "intent": "填写六个字段并保存",
+      "at": "2026-11-03T13:50:35",
+      "open": false,
+      "checks": [
+        {
+          "label": "截止日已填入",
+          "ok": true,
+          "detail": "input 值 2026-12-18"
+        },
+        {
+          "label": "列表出现新目标",
+          "ok": true,
+          "detail": "八周 Python 基础 · 走查 出现在目标列表"
+        },
+        {
+          "label": "新目标已确认任务为 0",
+          "ok": true,
+          "detail": "列表计数列显示 0（待审不计入）"
+        }
+      ],
+      "shots": [
+        "02-goal-new-empty.png",
+        "03-goal-new-filled.png",
+        "04-goals-after-create.png"
+      ],
+      "ms": 2456,
+      "url": "http://127.0.0.1:5175/goals"
+    },
+    {
+      "step": "2",
+      "title": "查看新目标空起点",
+      "intent": "打开新目标详情并核对字段回看",
+      "at": "2026-11-03T13:50:38",
+      "open": false,
+      "checks": [
+        {
+          "label": "明确显示还没有已确认的任务",
+          "ok": true,
+          "detail": "空状态文案存在"
+        },
+        {
+          "label": "进度摘要标演示占位",
+          "ok": true,
+          "detail": "占位说明存在"
+        },
+        {
+          "label": "六个字段可回看-标题",
+          "ok": true,
+          "detail": "标题保留"
+        },
+        {
+          "label": "六个字段可回看-分类",
+          "ok": true,
+          "detail": "分类保留"
+        },
+        {
+          "label": "六个字段可回看-优先级",
+          "ok": true,
+          "detail": "优先级（演示）保留 高"
+        },
+        {
+          "label": "六个字段可回看-截止日",
+          "ok": true,
+          "detail": "截止日保留"
+        },
+        {
+          "label": "六个字段可回看-每周分钟",
+          "ok": true,
+          "detail": "每周可投入（分钟）保留 300"
+        },
+        {
+          "label": "六个字段可回看-完成标准",
+          "ok": true,
+          "detail": "完成标准保留"
+        },
+        {
+          "label": "字段未被静默改写",
+          "ok": true,
+          "detail": "分类与分钟均原样"
+        }
+      ],
+      "shots": [
+        "05-goal-detail-empty.png"
+      ],
+      "ms": 387,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd"
+    },
+    {
+      "step": "3",
+      "title": "生成初始计划",
+      "intent": "在方案预览点击生成初始计划（原型模拟）",
+      "at": "2026-11-03T13:50:38",
+      "open": false,
+      "checks": [
+        {
+          "label": "出现待审方案",
+          "ok": true,
+          "detail": "待审横幅存在"
+        },
+        {
+          "label": "差异表带待审标识",
+          "ok": true,
+          "detail": "差异表标题存在"
+        },
+        {
+          "label": "Mock 标签存在",
+          "ok": true,
+          "detail": "差异区有 Mock 演示 标签"
+        },
+        {
+          "label": "生成说明写明待审不等于已更新",
+          "ok": true,
+          "detail": "生成说明存在"
+        },
+        {
+          "label": "差异行数（2 阶段 + 3 任务）",
+          "ok": true,
+          "detail": "差异表 5 行"
+        },
+        {
+          "label": "待审方案未进入任务列表",
+          "ok": true,
+          "detail": "阶段任务页仍为空"
+        },
+        {
+          "label": "返回后待审方案仍在",
+          "ok": true,
+          "detail": "状态未因切页丢失"
+        }
+      ],
+      "shots": [
+        "06-planning-before-generate.png",
+        "07-planning-initial-pending.png",
+        "08-tasks-still-empty.png"
+      ],
+      "ms": 3294,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+    },
+    {
+      "step": "4",
+      "title": "查看差异",
+      "intent": "逐条核对操作类型、前后值与原因",
+      "at": "2026-11-03T13:50:42",
+      "open": false,
+      "checks": [
+        {
+          "label": "差异行可读",
+          "ok": true,
+          "detail": "5 行；操作=['新增', '新增', '新增', '新增', '新增']"
+        },
+        {
+          "label": "操作类型齐全（新增）",
+          "ok": true,
+          "detail": "初始计划全部为新增"
+        },
+        {
+          "label": "实体类型区分阶段/任务",
+          "ok": true,
+          "detail": "类型=['阶段', '阶段', '任务', '任务', '任务']"
+        },
+        {
+          "label": "每条差异有原因",
+          "ok": true,
+          "detail": "原因=['先有一个可执行的阶段', '留出对照完成标准的时间', '初始计划', '初始计划', '初始计划']"
+        },
+        {
+          "label": "标识可读（显示名称 + localRef）",
+          "ok": true,
+          "detail": "首个阶段显示 起步 / local-stage-start"
+        }
+      ],
+      "shots": [
+        "09-diff-table.png"
+      ],
+      "ms": 499,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+    },
+    {
+      "step": "5",
+      "title": "模拟确认（仅交互位置）",
+      "intent": "点击确认并应用（原型模拟）",
+      "at": "2026-11-03T13:50:42",
+      "open": false,
+      "checks": [
+        {
+          "label": "出现 BLOCK 提示",
+          "ok": true,
+          "detail": "提示含 BLOCK 文案"
+        },
+        {
+          "label": "明确没有请求后端",
+          "ok": true,
+          "detail": "提示含 没有请求后端"
+        },
+        {
+          "label": "明确不是 FormalReadback",
+          "ok": true,
+          "detail": "提示含 FormalReadback 否定"
+        },
+        {
+          "label": "确认后不再显示待审差异",
+          "ok": true,
+          "detail": "待审横幅消失"
+        },
+        {
+          "label": "旧差异不再可确认",
+          "ok": true,
+          "detail": "确认按钮已不可见"
+        },
+        {
+          "label": "确认期间 /api/ 请求为 0",
+          "ok": true,
+          "detail": "新增 0 个 /api/ 请求"
+        },
+        {
+          "label": "无任何 xhr/fetch",
+          "ok": true,
+          "detail": "xhr/fetch 计数=0"
+        }
+      ],
+      "shots": [
+        "10-after-mock-confirm.png"
+      ],
+      "ms": 734,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+    },
+    {
+      "step": "6",
+      "title": "查看任务",
+      "intent": "核对只出现已确认任务与阶段层级",
+      "at": "2026-11-03T13:50:43",
+      "open": false,
+      "checks": [
+        {
+          "label": "已确认任务出现",
+          "ok": true,
+          "detail": "任务 1 可见"
+        },
+        {
+          "label": "三项任务入库",
+          "ok": true,
+          "detail": "任务 2、3 可见"
+        },
+        {
+          "label": "阶段层级可读",
+          "ok": true,
+          "detail": "两个阶段标题可见"
+        },
+        {
+          "label": "任务状态列可操作",
+          "ok": true,
+          "detail": "状态选择器 3 个"
+        }
+      ],
+      "shots": [
+        "11-tasks-after-confirm.png"
+      ],
+      "ms": 498,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/tasks"
+    },
+    {
+      "step": "7",
+      "title": "记录执行",
+      "intent": "标记一项已完成并写一条执行记录",
+      "at": "2026-11-03T13:50:43",
+      "open": false,
+      "checks": [
+        {
+          "label": "任务可改状态为已完成",
+          "ok": true,
+          "detail": "状态下拉显示 已完成"
+        },
+        {
+          "label": "记录时间已填入",
+          "ok": true,
+          "detail": "input 值 2026-11-03 21:00"
+        },
+        {
+          "label": "执行记录出现在列表",
+          "ok": true,
+          "detail": "记录内容可见"
+        },
+        {
+          "label": "实际分钟写入",
+          "ok": true,
+          "detail": "实际分钟 120 可见"
+        },
+        {
+          "label": "记录时间人类可读",
+          "ok": false,
+          "detail": "行内容 拆出第一步并对照完成标准\t完成内容\t跑通了环境，并打印出第一段脚本。\t120\t2026-11-03T21:00:00"
+        },
+        {
+          "label": "进度摘要读取同一份事实",
+          "ok": true,
+          "detail": "已完成 1 项"
+        },
+        {
+          "label": "执行记录合计更新",
+          "ok": true,
+          "detail": "合计 120 分钟"
+        }
+      ],
+      "shots": [
+        "12-task-marked-completed.png",
+        "13-execution-form.png",
+        "14-execution-filled.png",
+        "15-execution-saved.png",
+        "16-detail-after-log.png"
+      ],
+      "ms": 6021,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd"
+    },
+    {
+      "step": "8",
+      "title": "提出调整",
+      "intent": "生成调整建议并核对已完成任务只 KEEP",
+      "at": "2026-11-03T13:50:49",
+      "open": false,
+      "checks": [
+        {
+          "label": "已完成任务只出现 KEEP",
+          "ok": true,
+          "detail": "已完成任务行=[('保留', '任务', '拆出第一步并对照完成标准\\ntask-85c014f2-2883-462f-b64a-c165c542ef27', '无')]"
+        },
+        {
+          "label": "后续任务出现修改",
+          "ok": true,
+          "detail": "表体=[('保留', '阶段', '起步\\nstage-6c91167b-93de-445d-8f46-0dbf7de6e965', '无'), ('保留', '阶段', '收尾\\nstage-d9e409ad-9557-4441-9897-bd344417dba5', '无'), ('保留', '任务', '拆出第一步并对照完成标准\\ntask-85c014f2-2883-462f-b64a-c165c542ef27', '无'), ('修改', '任务', '完成一次练习\\ntask-cb587cf2-a4db-441a-aadd-1e8cd2b9769d', '期限：2026-12-08 → 2026-12-15'), ('保留', '任务', '对照完成标准复盘\\ntask-2f8149fc-a369-4c75-9b41-814332bfe78c', '无'), ('新增', '任务', '复习错题\\nnew-task-review', '无')]"
+        },
+        {
+          "label": "出现新增复习任务",
+          "ok": true,
+          "detail": "存在新增任务"
+        },
+        {
+          "label": "修改项带字段差异",
+          "ok": true,
+          "detail": "期限差异可见"
+        },
+        {
+          "label": "原执行记录仍在",
+          "ok": true,
+          "detail": "执行记录不参与差异表，步骤 9 复核"
+        },
+        {
+          "label": "差异表行数",
+          "ok": true,
+          "detail": "6 行（2 阶段保留 + 3 任务其中 1 条修改 + 1 条新增）"
+        }
+      ],
+      "shots": [
+        "17-adjustment-diff.png"
+      ],
+      "ms": 2034,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/planning"
+    },
+    {
+      "step": "9",
+      "title": "模拟确认调整",
+      "intent": "再次原型模拟确认并核对三视图同源",
+      "at": "2026-11-03T13:50:51",
+      "open": false,
+      "checks": [
+        {
+          "label": "确认后出现模拟成功提示",
+          "ok": true,
+          "detail": "成功提示出现"
+        },
+        {
+          "label": "旧差异不再可确认",
+          "ok": true,
+          "detail": "确认按钮已不可见"
+        },
+        {
+          "label": "无 /api/ 请求",
+          "ok": true,
+          "detail": "/api/ 请求总数=0"
+        },
+        {
+          "label": "任务页含新增复习任务",
+          "ok": true,
+          "detail": "新增任务进入已确认任务"
+        },
+        {
+          "label": "任务页仍含已完成任务",
+          "ok": true,
+          "detail": "已完成任务未被覆盖"
+        },
+        {
+          "label": "任务总数 4",
+          "ok": true,
+          "detail": "4 行"
+        },
+        {
+          "label": "详情页读同一事实",
+          "ok": true,
+          "detail": "已确认任务 4 项"
+        },
+        {
+          "label": "执行记录未丢失",
+          "ok": true,
+          "detail": "合计仍为 120 分钟"
+        },
+        {
+          "label": "执行记录仍在列表",
+          "ok": true,
+          "detail": "原执行记录可见"
+        },
+        {
+          "label": "日历默认落在本月任务",
+          "ok": true,
+          "detail": "11 月视图含 2026-11-27 任务"
+        },
+        {
+          "label": "日历只读薄桩说明",
+          "ok": true,
+          "detail": "薄桩说明存在"
+        },
+        {
+          "label": "12 月视图读同一事实",
+          "ok": true,
+          "detail": "12 月含调整后的任务期限"
+        },
+        {
+          "label": "新增复习任务有期限",
+          "ok": true,
+          "detail": "复习错题出现在 12 月"
+        }
+      ],
+      "shots": [
+        "18-after-adjustment-confirm.png",
+        "19-tasks-after-adjustment.png",
+        "20-detail-after-adjustment.png",
+        "21-execution-after-adjustment.png",
+        "22-calendar-after-adjustment.png",
+        "22b-calendar-next-month.png"
+      ],
+      "ms": 5185,
+      "url": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/calendar"
+    },
+    {
+      "step": "10",
+      "title": "可选视图",
+      "intent": "打开日历与统计页，核对演示占位标注",
+      "at": "2026-11-03T13:50:57",
+      "open": false,
+      "checks": [
+        {
+          "label": "日历页可达",
+          "ok": true,
+          "detail": "http://127.0.0.1:5175/goals/goal-e83e8881-1685-451b-b18e-e93584f69fcd/calendar"
+        },
+        {
+          "label": "日历事件来自任务期限",
+          "ok": true,
+          "detail": "12 月视图事件来自已确认任务期限"
+        },
+        {
+          "label": "统计页可达",
+          "ok": true,
+          "detail": "http://127.0.0.1:5175/dashboard"
+        },
+        {
+          "label": "统计标注演示占位",
+          "ok": true,
+          "detail": "占位说明存在"
+        },
+        {
+          "label": "统计说明不是正式公式",
+          "ok": true,
+          "detail": "口径说明存在"
+        },
+        {
+          "label": "图表已渲染",
+          "ok": true,
+          "detail": "canvas 数=1"
+        }
+      ],
+      "shots": [
+        "23-calendar.png",
+        "24-dashboard.png"
+      ],
+      "ms": 1431,
+      "url": "http://127.0.0.1:5175/dashboard"
+    },
+    {
+      "step": "11",
+      "title": "会话历史",
+      "intent": "R11/R12 不演示",
+      "at": "2026-11-03T13:50:58",
+      "open": false,
+      "checks": [],
+      "shots": [],
+      "notes": "无页面，按脚本说明留到后续节点；不计入 11-13 原型验收，记 Not Verified。",
+      "ms": 0,
+      "url": "-"
+    }
+  ],
+  "console": [
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "at": "2026-11-03T13:50:35"
+    },
+    {
+      "type": "error",
+      "text": "Warning: [antd: List] The `List` component is deprecated and will be removed in the next major version. If you're using version 6.6.0 or later, please use `Listy` instead.",
+      "at": "2026-11-03T13:50:39"
+    }
+  ],
+  "pageErrors": [],
+  "requests": [],
+  "badResponses": []
+}
