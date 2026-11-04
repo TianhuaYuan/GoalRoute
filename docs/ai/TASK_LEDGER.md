@@ -13,7 +13,7 @@
 5. `阻塞` 必须写阻塞 ID（`BLOCK-01`～`BLOCK-04`）或待定决策 ID（`U-xx`）。
 6. 最近更新日期按 Asia/Shanghai 日历日。
 7. 不确定的事实标 `待确认`，不编造 PR、提交或完成状态。
-8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时（2026-11-04）`main` = `b3e7f72`（#108 squash；同日 `4ffe966` #106、`07dac62` #102、`a2d0d5a` #105 已合入；#104 文档总编待合）。之后以 `git rev-parse origin/main` 与 GitHub `main` 为准。
+8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时（2026-11-04）`main` = `6831233`（#110 数据线 squash）。同日已合入：#105、#102、#106、#108、#104、#116、#120、#112、#107、#99、#122。后端实测 **138 passed**，Alembic 单 head `0006_agent_sessions`。未合入：#109/#111/#113/#115（冲突待原线）、#94（数字未校正）、#96（冲突）、#114（冲突）。之后以 `git rev-parse origin/main` 与 GitHub `main` 为准。
 
 ## 2. 任务表
 
@@ -131,10 +131,15 @@
 | **GR-T-110** | 前端 | X-11 `06-page-specifications.md` 在 #101 合入后仍有未提交修改 | 待办 | [#107](https://github.com/TianhuaYuan/GoalRoute/pull/107) | P1 | 前端线先 merge `main` 并判断改动是否仍有必要；无必要则丢弃，不重复提交（#106 已再改该文件） | 2026-11-04 |
 | **GR-T-111** | 合并入口 | X-12 三条分支保留已由 #93/#97/#100/#98 合入的同内容提交 | 待办 | 无 | P1 | 内容一致后删分支；不 force push、不改历史 | 2026-11-04 |
 | **GR-T-112** | 合并入口 | X-13 根目录草稿与历史分支堆积 | 待办 | 无 | P1 | 草稿不入库；按 `MULTI_AGENT_ORG.md` §4.5 清理已合并且无开放 PR 的分支并在日志登记 | 2026-11-04 |
-| **GR-T-113** | 数据模型 | R12 agent 会话资源（`agent_sessions`/`agent_messages`）与 as-built 数据模型 | 进行中 | [#110](https://github.com/TianhuaYuan/GoalRoute/pull/110) | BLOCK-01（本机开发已开） | 迁移 `0006_agent_sessions` 依赖 `0005_planning_trace`；scratch 库 upgrade/downgrade/upgrade 三趟；14 张表（含新增 2 张）；113 passed（数据线实测）；合并前须回 `0004` 干净基线已在 2026-11-04 证实 | 2026-11-04 |
-| **GR-T-114** | 性能容量 | 1k 规模性能基线 + `goalStats` SQL 聚合 | 进行中 | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | ALLOW（本机开发） | p95 80.86→27.32ms（1k 规模）、3 任务规模无回退；21 份原始 JSON；合并入口须在当前 `main` 复跑关键两组并附真实输出 | 2026-11-04 |
+| **GR-T-113** | 数据模型 | R12 agent 会话资源（`agent_sessions`/`agent_messages`）与 as-built 数据模型 | 已合入 | [#110](https://github.com/TianhuaYuan/GoalRoute/pull/110) | BLOCK-01（本机开发已开） | 合并入口代解 `test_health.py`/`02-data-model.md` 冲突后合入 `6831233`；scratch 库 `downgrade base → upgrade head → downgrade 0005 → upgrade head` 三趟通过，`alembic heads` 单 head `0006_agent_sessions`，13 张业务表；**138 passed**（合并入口实测） | 2026-11-04 |
+| **GR-T-114** | 性能容量 | 1k 规模性能基线 + `goalStats` SQL 聚合 | 已合入 | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | ALLOW（本机开发） | 合入 `7b782fc`；语义由 #120 回归测试在 3 任务与 1000 任务两档锁定（与按行重算参考值差异 ≤1%，1k 耗时守卫 <2000ms 通过）；p95 80.86→27.32ms 与 21 份原始 JSON 来自性能线环境，**当前 main 未重跑 p95**（见 `GR-T-121`） | 2026-11-04 |
+| **GR-T-117** | 后端 / 质量 | stats 聚合回归测试（3 与 1000 任务） | 已合入 | [#120](https://github.com/TianhuaYuan/GoalRoute/pull/120) | ALLOW（本机开发） | `backend/tests/api/test_goal_stats_aggregation.py`；与独立参考实现比对完成率、计划/实际分钟、逾期数、状态分布；2 passed（1.58s），先于 #112 合入作为前置闸 | 2026-11-04 |
+| **GR-T-118** | 基础设施 / 合并入口 | 基础设施减法：单 worker、删除 `worker`/`storage` 档 | 已合入 | [#122](https://github.com/TianhuaYuan/GoalRoute/pull/122) | ALLOW（本机开发） | `D-2026-11-04-45`；`docker compose config --services` 默认仅 `db`/`backend`/`frontend-app`；Redis 保留可选 `cache` 档，关闭时行为不变；未删任何业务数据 | 2026-11-04 |
+| **GR-T-119** | 基础设施 | #109/#111/#113/#115 堆叠链因 `docker-compose.yml` 与最新 `main` 冲突未合入 | 待原线处理 | [#109](https://github.com/TianhuaYuan/GoalRoute/pull/109) | P0 | #111/#113/#115 的 base 指向 #109；#109 必须先由基础设施线 `git merge origin/main` 并做减法（单 worker、去 S3/worker 档），否则整链无法合入；已在 #109 留处理要求 | 2026-11-04 |
+| **GR-T-120** | 前端 | 前端看板与主题已合入；仪表盘去卡片外壳 #114 冲突待解 | 进行中 | [#114](https://github.com/TianhuaYuan/GoalRoute/pull/114) | ALLOW（文档） | #107/#99 已合入（`911e7c2` 前）；#114 与 #99 同文件冲突，已要求前端线 `git merge origin/main` 后重跑 `npm test` 与 `npm run build` | 2026-11-04 |
 | **GR-T-115** | 论文答辩 / 性能容量 | 容量结论进论文并标注未测项 | 待办 | 无 | P1 | 演示 1～5 人余量充足、10～20 人低并发可用、写侧约 2 倍余量；未测：跨机延迟、长稳、>10 并发、多 worker、真实 provider 生成；未测项一律 `Not Verified` | 2026-11-04 |
 | **GR-T-116** | 后端 / 安全合规 | #102 范围外交接：镜像内 `pip` 升级、`slowapi` 限流（429 走既有信封）、7 项未覆盖入台账 | 待办 | 无 | ALLOW（本机开发） | 升级后重建镜像 + 全量测试 + 迁移校验，更新 `docs/security/security-report.md` 结论；限流带测试；登录锁定/口令长度/请求体大小/诊断端点无认证/注册邮箱枚举/XSS 说明/CI 密钥扫描逐条如实标注 | 2026-11-04 |
+| **GR-T-121** | 性能容量 | 当前 `main` 未重跑 p95：只锁语义与耗时守卫 | 待办（如实标注） | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | P1 | 论文与容量结论须写「p95 数字来自性能线环境，`main` 上仅复跑回归与 <2000ms 守卫」；不得表述为 `main` 实测 p95 | 2026-11-04 |
 
 ## 3. 阻塞项（不得开工、不得代审合入）
 
