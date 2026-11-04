@@ -146,6 +146,8 @@ describe('ExecutionPage', () => {
 
     expect(await screen.findByText('还没有已确认的任务，暂时不能追加执行记录。')).toBeTruthy();
     expect(await screen.findByText('还没有执行记录')).toBeTruthy();
+    expect(screen.getByText('最近一次记录')).toBeTruthy();
+    expect(screen.getByText('还没有执行投入记录。')).toBeTruthy();
   });
 
   it('渲染执行记录并在更正弹窗提交 correctLog', async () => {
@@ -157,6 +159,8 @@ describe('ExecutionPage', () => {
     expect((await screen.findAllByText('写第一个脚本')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('完成了变量与循环练习')).length).toBeGreaterThan(0);
     expect(await screen.findByText('2026-11-04 02:30')).toBeTruthy();
+    expect(screen.getByText('最近一次记录')).toBeTruthy();
+    expect(screen.getByText('最近一次记录').parentElement?.textContent).toContain('11-04 02:30');
 
     fireEvent.click(screen.getAllByRole('button', { name: /更\s*正/ })[0]);
     expect(await screen.findByRole('dialog')).toBeTruthy();
@@ -168,6 +172,8 @@ describe('ExecutionPage', () => {
       'l1',
       { actualMinutes: 45, content: '完成了变量与循环练习' },
     ]);
+    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(screen.getAllByText(/已更正执行记录/).length).toBeGreaterThan(0);
   });
 
   it('地址里的 taskId 不属于本目标时给出警示', async () => {
