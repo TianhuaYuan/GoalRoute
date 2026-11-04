@@ -29,8 +29,8 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `82 passed, 1 warning in 11.86s` | 2026-11-04 容器内 pytest（含可观测性 10 条、审计与隔离 2 条、评测脚本 1 条） |
-| 覆盖率基线 | `2177 statements, 199 missed, 91%`（不设门槛） | `docs/testing/coverage-baseline.md` |
+| 后端全量测试 | `110 passed`（2026-11-04 校对复跑）；此前记录为 `82 passed, 1 warning in 11.86s`（时间点） | 容器内 `python -m pytest -q`（真实 PostgreSQL 16） |
+| 覆盖率基线 | 最近记录 `2177 statements, 197 missed, 91%`（不设门槛）；后续新增用例未重跑 `--cov` | `docs/testing/coverage-baseline.md`（最新一次记录） |
 | 可观测性 | `X-Request-ID` 与错误信封 `requestId` 同值；404/405/500 均为契约信封；本地诊断与指标接口仅 `APP_ENV=local` 可达 | `backend/tests/api/test_observability.py`；[证据 §7](../testing/evidence/2026-11-03-gates/README.md) |
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
 | 审计与账号隔离 | 审计只读接口按目标/时间/实体类型可查；他人 detail/stats/calendar/proposals/audits 与任务写入一律 `404` | 同上，2 条新用例；[证据 §8](../testing/evidence/2026-11-03-gates/README.md) |
@@ -39,9 +39,10 @@
 | 规划器 Mock 基线 | 3/3 用例结构合法、3/3 达最少新建任务、回退 0、均值 `0.09 ms` / 最大 `0.18 ms`（**仅 mock**） | [评测报告](../testing/planner-eval-2026-11-04.md) |
 | 提案生命周期 | `12 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py`；2026-11-04 与 confirm 合并跑 `22 passed` |
 | 确认与恢复 | `10 passed, 1 warning in 3.07s` | `backend/tests/api/test_confirm.py` |
-| 真实库约束负例 | `6 passed` | `backend/tests/db/test_schema_constraints.py` |
+| 真实库约束负例 | `7 passed`（2026-11-04 校对复跑；早期记录为 `6 passed`） | `backend/tests/db/test_schema_constraints.py` |
 | 迁移可逆 | scratch 库 `0004 → base → 0004`；`base` 仅 `alembic_version`，`head` 11 表 | [迁移可逆复查](../testing/migration-reversibility.md) |
-| 最小 CI | PR 与 main 两次运行均 `success` | Actions `41675690318` / `41675718580` |
+| 前端单元/页面测试 | 最近一次记录 `9 files / 52 passed`；2026-11-04 静态统计为 `9 files / 53` 条用例（多出 1 条未复跑） | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
+| 最小 CI | PR 与 main 两次运行均 `success`；工作流 `ci.yml` 含后端 `ruff` + `pytest`、前端 `npm test` + `npm run build` | Actions `41675690318` / `41675718580`；`.github/workflows/ci.yml` |
 | 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED currentVersion=sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41）/ 2026-11-04 复跑 |
 | 任务/执行写入 | `200/201/200/409/400/422` 真实响应；统计 `rate=0.3333/planned=600/actual=90/diff=-110` | PR #42；[端到端演示](../demo/end-to-end-demo.md) |
 

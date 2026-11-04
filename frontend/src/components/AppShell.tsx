@@ -5,6 +5,7 @@ import { Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { API_TAG_TEXT, MOCK_TAG_TEXT } from '../labels';
 import { useDemoSession } from '../session';
 import { useDemoStore } from '../store';
+import { useThemeMode } from '../theme';
 
 const { Header, Sider, Content } = Layout;
 
@@ -26,6 +27,7 @@ function menuItems(goalId: string | undefined): MenuProps['items'] {
       children: [
         { key: `/goals/${goalId}`, label: '概览' },
         { key: `/goals/${goalId}/tasks`, label: '阶段任务' },
+        { key: `/goals/${goalId}/board`, label: '任务看板' },
         { key: `/goals/${goalId}/execution`, label: '执行记录' },
         { key: `/goals/${goalId}/planning`, label: '方案预览' },
       ],
@@ -33,14 +35,14 @@ function menuItems(goalId: string | undefined): MenuProps['items'] {
   }
   items.push({
     type: 'group',
-    label: '后续视图',
+    label: '视图',
     children: [
       {
         key: goalId ? `/goals/${goalId}/calendar` : '/calendar-unavailable',
-        label: '日历（原型可后置）',
+        label: '日历',
         disabled: !goalId,
       },
-      { key: '/dashboard', label: '统计（原型可后置）' },
+      { key: '/dashboard', label: '统计' },
     ],
   });
   return items;
@@ -53,6 +55,7 @@ export function AppShell() {
   const { leave, userLabel, mode } = useDemoSession();
   const { loading, error, refresh } = useDemoStore();
   const { token } = theme.useToken();
+  const { dark, toggle } = useThemeMode();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 767px)').matches);
 
@@ -69,6 +72,7 @@ export function AppShell() {
 
   const menu = (
     <Menu
+      className="app-menu"
       mode="inline"
       selectedKeys={[selectedKey]}
       items={items}
@@ -78,7 +82,7 @@ export function AppShell() {
           setDrawerOpen(false);
         }
       }}
-      style={{ borderInlineEnd: 0 }}
+      style={{ borderInlineEnd: 0, background: 'transparent' }}
     />
   );
 
@@ -88,9 +92,22 @@ export function AppShell() {
         跳到主要内容
       </a>
       {narrow ? null : (
-        <Sider width={232} theme="light" style={{ borderInlineEnd: `1px solid ${token.colorBorderSecondary}` }}>
-          <Flex align="center" style={{ height: 64, paddingInline: 16 }}>
-            <Typography.Text strong>GoalRoute</Typography.Text>
+        <Sider width={232} theme="light" className="app-sider" style={{ borderInlineEnd: `1px solid ${token.colorBorderSecondary}` }}>
+          <Flex align="center" gap={8} style={{ height: 64, paddingInline: 16 }}>
+            <span
+              aria-hidden
+              style={{
+                width: 10,
+                height: 10,
+                borderRadius: 4,
+                background: token.colorPrimary,
+                transform: 'rotate(45deg)',
+                flex: '0 0 auto',
+              }}
+            />
+            <Typography.Text strong style={{ fontSize: 16, letterSpacing: '-0.02em' }}>
+              GoalRoute
+            </Typography.Text>
           </Flex>
           <nav aria-label="主导航">{menu}</nav>
         </Sider>
@@ -112,13 +129,33 @@ export function AppShell() {
                 菜单
               </Button>
             ) : null}
-            <Typography.Text strong>{narrow ? 'GoalRoute' : mode === 'api' ? '正式接口开发环境' : '演示'}</Typography.Text>
+            {narrow ? (
+              <span
+                aria-hidden
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: 4,
+                  background: token.colorPrimary,
+                  transform: 'rotate(45deg)',
+                }}
+              />
+            ) : null}
+            <Typography.Text strong style={{ letterSpacing: '-0.01em' }}>
+              {narrow ? 'GoalRoute' : mode === 'api' ? '正式接口开发环境' : '演示'}
+            </Typography.Text>
           </Flex>
           <Flex align="center" gap={12}>
             <Tag color={mode === 'api' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
               {mode === 'api' ? API_TAG_TEXT : MOCK_TAG_TEXT}
             </Tag>
             <Typography.Text>{userLabel}</Typography.Text>
+            <Button
+              aria-label={dark ? '切换到浅色模式' : '切换到深色模式'}
+              onClick={toggle}
+            >
+              {dark ? '浅色' : '深色'}
+            </Button>
             <Button
               onClick={() => {
                 void leave();
@@ -134,7 +171,7 @@ export function AppShell() {
           role="main"
           aria-busy={loading}
           tabIndex={-1}
-          style={{ padding: 16, background: token.colorBgLayout }}
+          style={{ background: token.colorBgLayout }}
         >
           {error ? (
             <Alert

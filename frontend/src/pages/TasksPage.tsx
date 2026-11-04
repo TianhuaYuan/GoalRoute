@@ -204,9 +204,14 @@ export function TasksPage() {
         { title: '阶段任务' },
       ]}
       extra={
-        <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/execution`)} disabled={tasks.length === 0}>
-          记录执行
-        </Button>
+        <Space>
+          <Button onClick={() => navigate(`/goals/${goal.goalId}/board`)} disabled={tasks.length === 0}>
+            任务看板
+          </Button>
+          <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/execution`)} disabled={tasks.length === 0}>
+            记录执行
+          </Button>
+        </Space>
       }
     >
       <Alert
@@ -216,7 +221,7 @@ export function TasksPage() {
         title={
           real
             ? '任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。'
-            : '任务列表、看板与日历共用同一份已确认任务；看板页安排在 11-13 之后。'
+            : '任务列表、看板与日历共用同一份已确认任务；看板可从上方「任务看板」进入。'
         }
         description={
           real

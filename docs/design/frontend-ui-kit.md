@@ -47,6 +47,8 @@
 
 允许新写的业务组件只有下面五个。它们组合 antd，不替换 antd 的按钮、表单或表格。
 
+> **2026-11-04 口径裁定**：本稿「五个自研组件」上限由新规范 [`07-component-specifications.md`](07-component-specifications.md) 的 10 个组件规格取代（见 #101、#106 验收清单 A11–A13）；本稿其余约束（只用 antd 6 / FullCalendar 7 / ECharts 6，不引入 pro-components、Umi 或新依赖）不变。旧文保留不改，仅加本句指向。
+
 | 组件 | 职责 |
 | --- | --- |
 | `PendingProposalBanner` | 在方案仍待审时固定显示「待审建议，尚未生效」。模拟确认或拒绝之后才按 [`frontend-ia.md`](frontend-ia.md) 收起。 |

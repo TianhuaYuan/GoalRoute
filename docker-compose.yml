@@ -1,13 +1,34 @@
-# Local development orchestration (D-2026-11-03-10: PostgreSQL 16 baseline).
+# Single-host production-shaped orchestration (D-2026-11-04-24).
 #
-# Secrets are injected from the gitignored .env file via variable
-# interpolation. This file must never contain a real password.
-# Commands and verification steps: docs/dev/docker.md
+# Default `docker compose up -d` starts the core tier only:
+#   db + backend + frontend-app
+# Everything else is opt-in by profile:
+#   --profile cache          redis
+#   --profile edge           nginx reverse proxy + self-signed TLS
+#   --profile observability  prometheus + grafana + loki/promtail + exporters
+#   --profile storage        S3-compatible object storage (Garage)
+#   --profile worker         async worker placeholder (application side pending)
+#   --profile frontend       one-shot frontend build container (unchanged)
+#   --profile frontend-dev   vite dev server (unchanged)
+#
+# Secrets come from the gitignored .env file. This file never contains one.
+# Commands: docs/dev/docker.md, docs/dev/operations.md
 
 name: goalroute
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-restart: &default-restart
+  restart: unless-stopped
+
 services:
+  # ---------------------------------------------------------------- core tier
   db:
+    <<: *default-restart
     image: postgres:16
     container_name: goalroute-db
     environment:
@@ -16,7 +37,6 @@ services:
       # Required. Missing value aborts the run instead of starting a weak default.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     ports:
-      # Host port is configurable because 5432 may already be taken.
       - "${POSTGRES_HOST_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d goalroute_dev"]
@@ -26,8 +46,11 @@ services:
       start_period: 10s
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    logging: *default-logging
+    mem_limit: 512m
 
   backend:
+    <<: *default-restart
     build:
       context: ./backend
     container_name: goalroute-backend
@@ -37,36 +60,64 @@ services:
       - ./backend:/app
     environment:
       APP_ENV: local
-      # Container network uses the service name "db", not 127.0.0.1.
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/goalroute_dev
       DB_CONNECT_TIMEOUT_SECONDS: "3"
-      CORS_ORIGINS: http://localhost:5173
-      # Observability (D-2026-11-04-13); defaults match Settings.
+      # Edge serves frontend and API on the same origin; keep dev origins too.
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,https://localhost:8443,http://localhost:8081}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_JSON: ${LOG_JSON:-true}
       ERROR_BUFFER_SIZE: ${ERROR_BUFFER_SIZE:-50}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "8000:8000"
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *default-logging
+    mem_limit: 512m
 
-  # One-shot frontend build: docker compose run --rm frontend npm run build
+  # Static frontend served by nginx. `frontend/dist` is produced by the existing
+  # one-shot build (docker compose --profile frontend run --rm frontend npm run build).
+  frontend-app:
+    <<: *default-restart
+    image: nginx:1.27-alpine
+    container_name: goalroute-frontend
+    environment:
+      VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-mock}
+    ports:
+      - "8080:80"
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./infra/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy; wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging: *default-logging
+    mem_limit: 128m
+
+  # One-shot frontend build: docker compose --profile frontend run --rm frontend npm run build
   frontend:
     image: node:22-slim
     working_dir: /app
     volumes:
       - ./frontend:/app
-      # Keep container-installed modules out of the host bind mount.
       - frontend_node_modules:/app/node_modules
     environment:
-      # mock（默认，11-13 演示）| api（本机后端）
       VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-mock}
     profiles: ["frontend"]
     command: ["npm", "ci"]
+    logging: *default-logging
 
-  # Optional dev server: docker compose --profile frontend-dev up frontend-dev
   frontend-dev:
     image: node:22-slim
     working_dir: /app
@@ -75,13 +126,112 @@ services:
       - frontend_node_modules:/app/node_modules
     environment:
       VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-mock}
-      # vite 代理目标；容器内用 compose 服务名，宿主机直接跑时改成 http://localhost:8000
       VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://backend:8000}
     profiles: ["frontend-dev"]
     ports:
       - "5173:5173"
     command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    logging: *default-logging
+
+  # ---------------------------------------------------------------- cache tier
+  redis:
+    <<: *default-restart
+    image: redis:7-alpine
+    container_name: goalroute-redis
+    profiles: ["cache"]
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - "128mb"
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: *default-logging
+    mem_limit: 256m
+
+  # ----------------------------------------------------------------- edge tier
+  edge:
+    <<: *default-restart
+    image: nginx:1.27-alpine
+    container_name: goalroute-edge
+    profiles: ["edge"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend-app:
+        condition: service_healthy
+    ports:
+      - "8443:443"
+      - "8081:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./infra/nginx/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy; wget --no-check-certificate -q -O /dev/null https://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging: *default-logging
+    mem_limit: 128m
+
+  # --------------------------------------------------------- observability tier
+  # Added in the observability PR: prometheus, grafana, loki, promtail,
+  # postgres-exporter, redis-exporter, backend metrics bridge.
+
+  # --------------------------------------------------------------- storage tier
+  # S3-compatible object storage. Not used by the application yet; the backend
+  # and frontend must opt in (see PR description).
+  garage:
+    <<: *default-restart
+    image: dxflrs/garage:v1.0.1
+    container_name: goalroute-garage
+    profiles: ["storage"]
+    # Garage reads /etc/garage.toml by default (see infra/garage/garage.toml.example).
+    command: ["/garage", "server"]
+    ports:
+      - "3900:3900"
+      - "3903:3903"
+    volumes:
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+      - garage_data:/var/lib/garage
+    logging: *default-logging
+    mem_limit: 256m
+
+  # ---------------------------------------------------------------- worker tier
+  # Placeholder only: the backend has no queue consumer yet. Replace the command
+  # once the application side ships one; keep the service name stable.
+  worker:
+    <<: *default-restart
+    image: goalroute-backend:latest
+    container_name: goalroute-worker
+    profiles: ["worker"]
+    environment:
+      APP_ENV: local
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/goalroute_dev
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_JSON: ${LOG_JSON:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-c", "import time; time.sleep(0); print('worker placeholder: application-side consumer pending', flush=True); time.sleep(3600)"]
+    logging: *default-logging
+    mem_limit: 256m
 
 volumes:
   postgres_data:
   frontend_node_modules:
+  redis_data:
+  garage_data:
