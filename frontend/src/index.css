@@ -116,6 +116,152 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* 仪表盘：单锚点分区，分区之间只用 1px 分隔线 */
+.dash-anchor {
+  padding: var(--gr-space-6) 0;
+  border-bottom: 1px solid var(--gr-hairline);
+}
+
+.dash-conclusion {
+  margin: 0 0 var(--gr-space-3);
+  color: var(--gr-slate);
+  font-size: 14px;
+}
+
+.dash-anchor__label {
+  margin: 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.dash-anchor__value {
+  margin: 0 0 var(--gr-space-3);
+  color: var(--gr-ink);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: var(--gr-font-metric);
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-4) var(--gr-space-6);
+  margin: 0;
+}
+
+.dash-fact {
+  min-width: 96px;
+}
+
+.dash-fact dt {
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.dash-fact dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  color: var(--gr-ink);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-fact__hint {
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.dash-meter {
+  height: 6px;
+  margin-top: var(--gr-space-4);
+  overflow: hidden;
+  background: var(--gr-hairline);
+  border-radius: 2px;
+}
+
+.dash-meter__fill {
+  height: 100%;
+  background: var(--gr-primary);
+  border-radius: 2px;
+  transition: width 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dash-section {
+  margin-top: var(--gr-space-6);
+}
+
+.dash-section__title {
+  margin: 0 0 var(--gr-space-4);
+  color: var(--gr-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.27;
+}
+
+.dash-chart {
+  width: 100%;
+  height: 320px;
+}
+
+.dash-table .ant-table,
+.dash-table .ant-table-container {
+  background: transparent;
+}
+
+.dash-table .ant-table-thead > tr > th {
+  background: transparent;
+  border-bottom: 1px solid var(--gr-rule);
+}
+
+.dash-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--gr-hairline);
+}
+
+.dash-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dash-status li {
+  display: flex;
+  align-items: center;
+  gap: var(--gr-space-2);
+  color: var(--gr-slate);
+  font-size: 14px;
+}
+
+.dash-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.dash-note {
+  max-width: var(--gr-reading-max);
+  margin: var(--gr-space-6) 0 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 1.5714;
+}
+
+@media (max-width: 767px) {
+  .dash-chart {
+    height: 240px;
+  }
+}
+
 #main-content {
   padding: var(--gr-gutter);
 }
