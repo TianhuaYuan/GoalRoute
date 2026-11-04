@@ -256,6 +256,242 @@ body {
   line-height: 1.5714;
 }
 
+/* 目标详情：5/8 完成率锚点 + 3/8 三行事实，分区只用 1px hairline */
+.detail-summary {
+  padding: var(--gr-space-6) 0;
+  border-bottom: 1px solid var(--gr-hairline);
+}
+
+.detail-summary__grid {
+  display: grid;
+  grid-template-columns: 5fr 3fr;
+  column-gap: var(--gr-space-6);
+  align-items: start;
+}
+
+.detail-summary__anchor {
+  min-width: 0;
+}
+
+.detail-summary__anchor .dash-anchor__value {
+  margin: var(--gr-space-2) 0 var(--gr-space-3);
+}
+
+.detail-summary__anchor .dash-meter {
+  margin-top: 0;
+}
+
+.detail-anchor__skeleton {
+  display: block;
+  width: 148px;
+  height: 34px;
+  margin: var(--gr-space-2) 0 0;
+  background: var(--gr-hairline);
+  border-radius: 2px;
+  animation: gr-pulse 1.4s ease-in-out infinite;
+}
+
+.detail-summary__counts,
+.detail-summary__empty {
+  margin: var(--gr-space-3) 0 0;
+  color: var(--gr-slate);
+  font-size: 14px;
+}
+
+.detail-summary__side {
+  border-left: 1px solid var(--gr-hairline);
+  padding-left: var(--gr-space-5);
+}
+
+.detail-side-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.detail-side-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gr-space-3);
+  min-height: 32px;
+}
+
+.detail-side-fact dt {
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.detail-side-fact dd {
+  margin: 0;
+  color: var(--gr-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.detail-summary__alert {
+  margin-top: var(--gr-space-4);
+}
+
+.detail-notice {
+  margin-top: var(--gr-space-4);
+}
+
+.detail-inline-note {
+  margin: var(--gr-space-4) 0 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 1.5714;
+}
+
+.detail-facts-section {
+  margin-top: var(--gr-space-5);
+}
+
+.detail-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--gr-space-6);
+  margin: 0;
+}
+
+.detail-fact {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gr-space-3);
+  min-height: 32px;
+  border-bottom: 1px solid var(--gr-hairline);
+}
+
+.detail-fact dt {
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.detail-fact dd {
+  margin: 0;
+  color: var(--gr-ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.detail-actions {
+  margin-top: var(--gr-space-5);
+}
+
+.detail-history {
+  margin-top: var(--gr-space-6);
+}
+
+.detail-section__title {
+  margin: 0 0 var(--gr-space-4);
+  color: var(--gr-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.27;
+}
+
+.detail-history-table .ant-table-tbody > tr > td {
+  height: 44px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.detail-timeline {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detail-timeline li {
+  padding: var(--gr-space-3) 0;
+  border-bottom: 1px solid var(--gr-hairline);
+}
+
+.detail-timeline__meta {
+  margin: 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.detail-timeline__change {
+  margin: var(--gr-space-1) 0 0;
+  color: var(--gr-ink);
+  font-size: 14px;
+  line-height: 1.5714;
+  overflow-wrap: anywhere;
+}
+
+.detail-error-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gr-space-2);
+  color: var(--gr-brick);
+  font-size: 14px;
+}
+
+.detail-history-skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-history-skeleton span {
+  height: 44px;
+  border-bottom: 1px solid var(--gr-hairline);
+}
+
+@keyframes gr-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1080px) {
+  .detail-summary__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-summary__side {
+    margin-top: var(--gr-space-4);
+    padding-top: var(--gr-space-4);
+    padding-left: 0;
+    border-top: 1px solid var(--gr-hairline);
+    border-left: none;
+  }
+
+  .detail-side-facts {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--gr-space-4) var(--gr-space-6);
+  }
+
+  .detail-side-fact {
+    min-height: 0;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 767px) {
+  .detail-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-history-table {
+    display: none;
+  }
+
+  .detail-timeline {
+    display: block;
+  }
+}
+
 @media (max-width: 767px) {
   .dash-chart {
     height: 240px;

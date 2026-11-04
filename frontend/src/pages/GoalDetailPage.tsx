@@ -1,8 +1,8 @@
 import {
+  Alert,
   App,
   Button,
   DatePicker,
-  Descriptions,
   Flex,
   Form,
   Input,
@@ -75,8 +75,12 @@ export function GoalDetailPage() {
   const goalVersion = goal?.sourceVersion;
   const [stats, setStats] = useState<GoalStats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [statsReloadKey, setStatsReloadKey] = useState(0);
   const [audits, setAudits] = useState<GoalAudits | null>(null);
   const [auditsError, setAuditsError] = useState<string | null>(null);
+  const [auditsLoading, setAuditsLoading] = useState(false);
+  const [auditsReloadKey, setAuditsReloadKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
   const [form] = Form.useForm<EditFormShape>();
 
@@ -84,39 +88,45 @@ export function GoalDetailPage() {
     if (!goalId) return;
     let cancelled = false;
     setStatsError(null);
+    setStatsLoading(true);
     getStats(goalId)
       .then((data) => {
-        if (!cancelled) setStats(data);
+        if (cancelled) return;
+        setStats(data);
+        setStatsLoading(false);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) {
-          setStats(null);
-          setStatsError(caught instanceof Error ? caught.message : String(caught));
-        }
+        if (cancelled) return;
+        setStats(null);
+        setStatsError(caught instanceof Error ? caught.message : String(caught));
+        setStatsLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [goalId, getStats]);
+  }, [goalId, getStats, statsReloadKey]);
 
   useEffect(() => {
     if (!goalId || !goalVersion) return;
     let cancelled = false;
     setAuditsError(null);
+    setAuditsLoading(true);
     getAudits(goalId)
       .then((data) => {
-        if (!cancelled) setAudits(data);
+        if (cancelled) return;
+        setAudits(data);
+        setAuditsLoading(false);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) {
-          setAudits(null);
-          setAuditsError(caught instanceof Error ? caught.message : String(caught));
-        }
+        if (cancelled) return;
+        setAudits(null);
+        setAuditsError(caught instanceof Error ? caught.message : String(caught));
+        setAuditsLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [goalId, goalVersion, getAudits]);
+  }, [goalId, goalVersion, getAudits, auditsReloadKey]);
 
   if (loading) {
     return (
@@ -207,26 +217,57 @@ export function GoalDetailPage() {
         </Button>
       }
     >
-      <GoalProgressSummary goal={goal} tasks={tasks} logs={logs} stats={stats} />
-      {statsError ? (
-        <Typography.Paragraph type="danger" style={{ marginTop: 12 }}>
-          统计接口读取失败：{statsError}
-        </Typography.Paragraph>
-      ) : null}
-      <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
-        {pending
-          ? '方案预览里有待审建议。这里的进度摘要不含那些尚未生效的阶段和任务。'
-          : '进度摘要、任务列表、日历与任务详情读取同一份已确认数据。'}
-      </Typography.Paragraph>
-      <Descriptions column={1} style={{ marginTop: 8 }} bordered size="small">
-        <Descriptions.Item label="归属">{goal.ownerLabel}</Descriptions.Item>
-        <Descriptions.Item label="分类">{goal.category}</Descriptions.Item>
-        <Descriptions.Item label={real ? '优先级' : '优先级（演示）'}>{goal.priority}</Descriptions.Item>
-        <Descriptions.Item label="截止日">{goal.dueDate || '未设置'}</Descriptions.Item>
-        <Descriptions.Item label="每周可投入（分钟）">{goal.weeklyAvailableMinutes}</Descriptions.Item>
-        <Descriptions.Item label="完成标准">{goal.completionCriteria}</Descriptions.Item>
-      </Descriptions>
-      <Flex gap={8} wrap style={{ marginTop: 16 }}>
+      <GoalProgressSummary
+        goal={goal}
+        tasks={tasks}
+        logs={logs}
+        stats={stats}
+        statsError={statsError}
+        statsLoading={statsLoading}
+        onRetryStats={() => setStatsReloadKey((value) => value + 1)}
+      />
+      {pending ? (
+        <Alert
+          className="detail-notice"
+          type="warning"
+          showIcon
+          message="方案预览里有待审建议，尚未生效"
+          description="摘要与历史只统计已确认的阶段和任务；待审建议不会出现在下面的数字里。"
+        />
+      ) : (
+        <p className="detail-inline-note">
+          进度摘要、任务列表、日历与任务详情读取同一份已确认数据。
+        </p>
+      )}
+      <section className="detail-facts-section" aria-label="目标事实">
+        <dl className="detail-facts">
+          <div className="detail-fact">
+            <dt>归属</dt>
+            <dd>{goal.ownerLabel}</dd>
+          </div>
+          <div className="detail-fact">
+            <dt>分类</dt>
+            <dd>{goal.category}</dd>
+          </div>
+          <div className="detail-fact">
+            <dt>{real ? '优先级' : '优先级（演示）'}</dt>
+            <dd>{goal.priority}</dd>
+          </div>
+          <div className="detail-fact">
+            <dt>截止日</dt>
+            <dd>{goal.dueDate || '未设置'}</dd>
+          </div>
+          <div className="detail-fact">
+            <dt>每周可投入</dt>
+            <dd>{goal.weeklyAvailableMinutes} 分钟</dd>
+          </div>
+          <div className="detail-fact">
+            <dt>完成标准</dt>
+            <dd>{goal.completionCriteria}</dd>
+          </div>
+        </dl>
+      </section>
+      <Flex gap={8} wrap className="detail-actions">
         <Button onClick={openEdit}>编辑目标</Button>
         {secondary.map((item) => (
           <Button key={item.to} onClick={() => navigate(item.to)}>
@@ -234,32 +275,54 @@ export function GoalDetailPage() {
           </Button>
         ))}
       </Flex>
-      <Typography.Title level={5} style={{ marginTop: 24 }}>
-        变更历史
-      </Typography.Title>
-      {auditsError ? (
-        <Typography.Paragraph type="danger">
-          变更历史读取失败：{auditsError}
-        </Typography.Paragraph>
-      ) : null}
-      {audits && audits.items.length > 0 ? (
-        <Table
-          rowKey="auditId"
-          size="small"
-          pagination={false}
-          columns={auditColumns}
-          dataSource={audits.items}
-        />
-      ) : audits ? (
-        <Typography.Paragraph type="secondary">
-          {real
-            ? '还没有确认或变更记录。'
-            : '演示模式不持久化审计记录；接入 api 模式后可查看确认与变更历史。'}
-        </Typography.Paragraph>
-      ) : null}
-      <Typography.Paragraph type="secondary">
-        审计为 append-only；这里只读展示，不提供删除或改写。
-      </Typography.Paragraph>
+      <section className="detail-history" aria-label="变更历史">
+        <h2 className="detail-section__title">变更历史</h2>
+        {auditsError ? (
+          <div className="detail-error-line" role="alert">
+            <span>变更历史读取失败：{auditsError}</span>
+            <Button type="link" size="small" onClick={() => setAuditsReloadKey((value) => value + 1)}>
+              重试
+            </Button>
+          </div>
+        ) : null}
+        {auditsLoading && !audits && !auditsError ? (
+          <div className="detail-history-skeleton" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </div>
+        ) : null}
+        {audits && audits.items.length > 0 ? (
+          <>
+            <Table
+              className="dash-table detail-history-table"
+              rowKey="auditId"
+              size="small"
+              pagination={false}
+              columns={auditColumns}
+              dataSource={audits.items}
+            />
+            <ol className="detail-timeline">
+              {audits.items.map((item) => (
+                <li key={item.auditId}>
+                  <p className="detail-timeline__meta">
+                    {auditStamp(item.createdAt)} · {AUDIT_ENTITY_LABEL[item.entityType] ?? item.entityType} ·{' '}
+                    {item.operation}
+                  </p>
+                  <p className="detail-timeline__change">{describeAuditChange(item)}</p>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : audits ? (
+          <p className="detail-inline-note">
+            {real
+              ? '还没有确认或变更记录。'
+              : '演示模式不持久化审计记录；接入 api 模式后可查看确认与变更历史。'}
+          </p>
+        ) : null}
+        <p className="dash-note">审计为 append-only；这里只读展示，不提供删除或改写。</p>
+      </section>
       <Modal
         open={editOpen}
         title="编辑目标"
