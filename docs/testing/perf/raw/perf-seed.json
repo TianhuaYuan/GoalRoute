@@ -1,0 +1,11 @@
+{
+  "email": "perf-scale-aa3367b7bb8548b2a668d9f4e4c5d68c@example.com",
+  "userId": 4352,
+  "goalInternalId": 4459,
+  "goalPublicId": "01M6HWJ17J6R0186F7W1A0F93X",
+  "taskInternalId": 13864,
+  "taskPublicId": "01M6HWJ18H5TE996R0MR481V7J",
+  "stages": 20,
+  "tasks": 1000,
+  "logs": 1000
+}

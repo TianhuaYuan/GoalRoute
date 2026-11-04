@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GoalRoute 视觉方向预览 · 刻度纸上的进度仪表</title>
+<style>
+  :root {
+    --gr-bg: #f5f2ec;
+    --gr-surface: #ffffff;
+    --gr-elevated: #ffffff;
+    --gr-ink: #1c1f24;
+    --gr-slate: #5a6169;
+    --gr-muted: #616973;
+    --gr-hairline: #e8e3d9;
+    --gr-rule: #dcd6cb;
+    --gr-primary: #0e6b5c;
+    --gr-primary-hover: #0b594d;
+    --gr-primary-bg: #e7f2ef;
+    --gr-amber: #a95708;
+    --gr-amber-bg: #fff6e5;
+    --gr-brick: #b3261e;
+    --gr-brick-bg: #fdecea;
+    --gr-green: #1f7a4d;
+    --gr-green-bg: #e9f5ee;
+    --gr-indigo: #2b5f9e;
+    --gr-fill-2: #efebe3;
+    --gr-fill-3: #f5f2ec;
+    --gr-todo: #5a6169;
+    --gr-completed: #3c4652;
+    --gr-heat-0: #efebe3;
+    --gr-heat-1: #cfe3dd;
+    --gr-heat-2: #8fc7ba;
+    --gr-heat-3: #3e9c8a;
+    --gr-heat-4: #a95708;
+    --gr-focus: rgba(14, 107, 92, 0.18);
+    --gr-shadow-popup: 0 8px 24px rgba(28, 31, 36, 0.08);
+    --gr-shadow-modal: 0 16px 48px rgba(28, 31, 36, 0.16);
+    --gr-sans: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    --gr-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --gr-bg: #121417;
+    --gr-surface: #1a1d21;
+    --gr-elevated: #22262b;
+    --gr-ink: #e8e5de;
+    --gr-slate: #a8b0ba;
+    --gr-muted: #8c97a3;
+    --gr-hairline: #282d33;
+    --gr-rule: #333941;
+    --gr-primary: #5fc9b3;
+    --gr-primary-hover: #7fd8c4;
+    --gr-primary-bg: #17332d;
+    --gr-amber: #e8a45c;
+    --gr-amber-bg: #33260f;
+    --gr-brick: #ff8a7a;
+    --gr-brick-bg: #3a1d1b;
+    --gr-green: #6dd39b;
+    --gr-green-bg: #162c22;
+    --gr-indigo: #7fb0e6;
+    --gr-fill-2: #262b31;
+    --gr-fill-3: #22262b;
+    --gr-todo: #a8b0ba;
+    --gr-completed: #93a0ae;
+    --gr-heat-0: #22262b;
+    --gr-heat-1: #1f3b35;
+    --gr-heat-2: #2e655b;
+    --gr-heat-3: #4fa694;
+    --gr-heat-4: #e8a45c;
+    --gr-focus: rgba(95, 201, 179, 0.28);
+    --gr-shadow-popup: 0 8px 24px rgba(0, 0, 0, 0.48);
+    --gr-shadow-modal: 0 16px 48px rgba(0, 0, 0, 0.56);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--gr-bg);
+    color: var(--gr-ink);
+    font-family: var(--gr-sans);
+    font-size: 14px;
+    line-height: 1.5714;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0 16px; border-bottom: 1px solid var(--gr-hairline); }
+  .brand { display: flex; align-items: baseline; gap: 8px; }
+  .brand strong { font-size: 18px; letter-spacing: -0.01em; }
+  .brand .kicker { font-family: var(--gr-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--gr-muted); text-transform: uppercase; }
+  .kicker { font-family: var(--gr-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--gr-muted); text-transform: uppercase; }
+  h1 { font-size: 30px; line-height: 38px; letter-spacing: -0.02em; margin: 12px 0 8px; font-weight: 600; }
+  h2 { font-size: 24px; line-height: 32px; letter-spacing: -0.01em; margin: 0 0 8px; font-weight: 600; }
+  h3 { font-size: 20px; line-height: 28px; margin: 0 0 8px; font-weight: 600; }
+  .sub { color: var(--gr-slate); max-width: 720px; margin: 0; }
+  .lede { color: var(--gr-slate); max-width: 720px; }
+  .section { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--gr-hairline); }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 4px; font-size: 12px; background: var(--gr-fill-3); color: var(--gr-slate); border: 1px solid var(--gr-hairline); white-space: nowrap; }
+  .tag.primary { background: var(--gr-primary-bg); color: var(--gr-primary); border-color: transparent; }
+  .tag.warn { background: var(--gr-amber-bg); color: var(--gr-amber); border-color: transparent; }
+  .tag.error { background: var(--gr-brick-bg); color: var(--gr-brick); border-color: transparent; }
+  .tag.ok { background: var(--gr-green-bg); color: var(--gr-green); border-color: transparent; }
+  .btn { height: 32px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--gr-rule); background: var(--gr-surface); color: var(--gr-ink); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: border-color 120ms cubic-bezier(0.2, 0, 0, 1), background 120ms cubic-bezier(0.2, 0, 0, 1); }
+  .btn:hover { border-color: var(--gr-primary); color: var(--gr-primary); }
+  .btn:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--gr-primary), 0 0 0 4px var(--gr-focus); }
+  .btn.primary { background: var(--gr-primary); border-color: var(--gr-primary); color: #fff; }
+  [data-theme="dark"] .btn.primary { color: #0b1a17; }
+  .btn.primary:hover { background: var(--gr-primary-hover); border-color: var(--gr-primary-hover); color: #fff; }
+  [data-theme="dark"] .btn.primary:hover { color: #0b1a17; }
+  .btn.danger { color: var(--gr-brick); border-color: var(--gr-brick); background: transparent; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--gr-slate); }
+  .btn.lg { height: 40px; padding: 0 18px; }
+  .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .metric { border-left: 2px solid var(--gr-hairline); padding-left: 12px; }
+  .metric .num { font-family: var(--gr-mono); font-variant-numeric: tabular-nums; font-size: 34px; line-height: 40px; font-weight: 500; }
+  .metric .label { font-size: 12px; line-height: 18px; color: var(--gr-slate); }
+  .metric .note { font-size: 12px; line-height: 18px; color: var(--gr-muted); }
+  .metric.accent { border-left-color: var(--gr-primary); }
+  .metric.warn { border-left-color: var(--gr-amber); }
+  .metric.warn .num { color: var(--gr-amber); }
+
+  .flow { display: flex; align-items: center; gap: 0; margin: 8px 0 4px; }
+  .flow .seg { flex: 1; position: relative; padding-top: 14px; }
+  .flow .seg::before { content: ""; position: absolute; top: 7px; left: 0; right: 0; height: 2px; background: var(--gr-fill-2); }
+  .flow .seg.done::before { background: var(--gr-completed); }
+  .flow .seg.current::before { background: var(--gr-primary); }
+  .flow .dot { position: absolute; top: 1px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--gr-fill-2); }
+  .flow .seg.done .dot { background: var(--gr-completed); }
+  .flow .seg.current .dot { background: var(--gr-primary); width: 10px; height: 10px; top: 0; }
+  .flow .seg span { font-size: 12px; color: var(--gr-slate); }
+  .flow .seg.current span { color: var(--gr-ink); font-weight: 600; }
+
+  .heat { display: grid; grid-template-columns: repeat(8, 44px); gap: 4px; }
+  .cell { width: 44px; height: 44px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-family: var(--gr-mono); font-size: 11px; color: #1c1f24; }
+  .cell[data-step="0"] { background: var(--gr-heat-0); color: var(--gr-muted); }
+  .cell[data-step="1"] { background: var(--gr-heat-1); }
+  .cell[data-step="2"] { background: var(--gr-heat-2); }
+  .cell[data-step="3"] { background: var(--gr-heat-3); }
+  .cell[data-step="4"] { background: var(--gr-heat-4); color: #fff; }
+  [data-theme="dark"] .cell[data-step="4"] { color: #0b1a17; }
+  .cell.na { background: repeating-linear-gradient(45deg, var(--gr-fill-2) 0 1px, transparent 1px 6px); color: var(--gr-muted); }
+  .legend { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 12px; color: var(--gr-slate); flex-wrap: wrap; }
+  .legend i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: -2px; }
+
+  .surface { background: var(--gr-surface); border: 1px solid var(--gr-hairline); border-radius: 10px; }
+  .diff-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: var(--gr-fill-3); border-bottom: 1px solid var(--gr-hairline); border-radius: 10px 10px 0 0; font-size: 12px; color: var(--gr-slate); }
+  .diff-group { padding: 10px 20px 6px; font-size: 12px; color: var(--gr-muted); letter-spacing: 0.04em; }
+  .diff-row { display: grid; grid-template-columns: 64px 48px 1.1fr 1fr 1fr; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--gr-hairline); align-items: start; }
+  .diff-row .op { font-size: 12px; }
+  .diff-row .name { font-weight: 600; }
+  .diff-row .id { font-family: var(--gr-mono); font-size: 12px; color: var(--gr-muted); }
+  .diff-row .vals { font-size: 13px; color: var(--gr-slate); }
+  .diff-row .after { color: var(--gr-ink); }
+  .diff-row .after.field { box-shadow: inset 0 -2px 0 var(--gr-primary); }
+  .diff-row.keep { color: var(--gr-slate); }
+  .diff-row.keep .name { font-weight: 500; color: var(--gr-slate); }
+  .diff-row.keep { border-left: 2px solid var(--gr-hairline); }
+  .row-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .confirm { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--gr-rule); border-radius: 10px; background: var(--gr-surface); }
+  .confirm-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .notice { margin-top: 12px; display: flex; gap: 10px; padding: 12px 14px; border-radius: 6px; background: var(--gr-amber-bg); color: var(--gr-amber); font-size: 13px; }
+  .notice.error { background: var(--gr-brick-bg); color: var(--gr-brick); }
+  .notice.ok { background: var(--gr-green-bg); color: var(--gr-green); }
+  .notice.info { background: var(--gr-primary-bg); color: var(--gr-primary); }
+  .notice .ic { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+
+  .empty { border: 1px dashed var(--gr-rule); border-radius: 10px; padding: 48px 20px; text-align: center; background: var(--gr-surface); }
+  .empty svg { width: 32px; height: 32px; color: var(--gr-muted); }
+  .empty h3 { margin: 12px 0 6px; }
+  .empty p { margin: 0 auto 16px; max-width: 420px; color: var(--gr-slate); }
+  .empty .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .swatch { border: 1px solid var(--gr-hairline); border-radius: 8px; overflow: hidden; background: var(--gr-surface); }
+  .swatch .chip { height: 48px; }
+  .swatch .meta { padding: 8px 10px; }
+  .swatch .meta b { display: block; font-size: 12px; }
+  .swatch .meta code { font-family: var(--gr-mono); font-size: 11px; color: var(--gr-muted); }
+
+  .type-row { display: grid; grid-template-columns: 132px 1fr auto; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--gr-hairline); }
+  .type-row .k { font-size: 12px; color: var(--gr-muted); }
+  .type-row .v { font-family: var(--gr-mono); font-size: 12px; color: var(--gr-slate); }
+  .display { font-size: 34px; line-height: 40px; font-family: var(--gr-mono); font-variant-numeric: tabular-nums; }
+  .h1sample { font-size: 30px; line-height: 38px; letter-spacing: -0.02em; font-weight: 600; }
+  .h2sample { font-size: 24px; line-height: 32px; font-weight: 600; }
+  .h3sample { font-size: 20px; line-height: 28px; font-weight: 600; }
+  .bodysample { font-size: 14px; line-height: 22px; }
+  .capsample { font-size: 12px; line-height: 18px; color: var(--gr-slate); }
+  .kicksample { font-family: var(--gr-mono); font-size: 11px; line-height: 16px; letter-spacing: 0.08em; color: var(--gr-muted); }
+
+  .tokens { display: flex; flex-wrap: wrap; gap: 8px; }
+  .token { border: 1px solid var(--gr-hairline); border-radius: 6px; padding: 6px 10px; font-family: var(--gr-mono); font-size: 12px; color: var(--gr-slate); background: var(--gr-surface); }
+  .token b { color: var(--gr-ink); }
+
+  .foot { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--gr-hairline); color: var(--gr-muted); font-size: 12px; }
+
+  @media (max-width: 900px) {
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .diff-row { grid-template-columns: 56px 44px 1fr; }
+    .diff-row .vals, .diff-row .reason { grid-column: 3; }
+    .heat { grid-template-columns: repeat(8, 36px); }
+    .cell { width: 36px; height: 36px; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 16px; }
+    .grid-4 { grid-template-columns: 1fr; }
+    .heat { grid-template-columns: repeat(4, 36px); }
+    .flow .seg span { font-size: 11px; }
+    .diff-row { grid-template-columns: 1fr; gap: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <strong>GoalRoute</strong>
+      <span class="kicker">DESIGN BOARD · 2026-11-04</span>
+    </div>
+    <button class="btn" id="themeToggle" type="button">切换深色</button>
+  </div>
+
+  <p class="kicker" style="margin-top:24px">VISUAL DIRECTION · 05</p>
+  <h1>刻度纸上的进度仪表</h1>
+  <p class="sub">编辑式信息密度，纸感底色，单一信号色；运动只用来解释状态变化。下方为静态预览，用于答辩时说明方向，不代表已实现页面。</p>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">TOKENS · LIGHT / DARK</p><h2>色彩</h2></div>
+      <span class="tag">T01–T28</span>
+    </div>
+    <div class="swatches">
+      <div class="swatch"><div class="chip" style="background:var(--gr-primary)"></div><div class="meta"><b>signal 主色</b><code>#0E6B5C / #5FC9B3</code></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--gr-bg)"></div><div class="meta"><b>canvas 纸底</b><code>#F5F2EC / #121417</code></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--gr-surface)"></div><div class="meta"><b>surface 表面</b><code>#FFFFFF / #1A1D21</code></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--gr-ink)"></div><div class="meta"><b>ink 墨色</b><code>#1C1F24 / #E8E5DE</code></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--gr-slate)"></div><div class="meta"><b>slate 次级</b><code>#5A6169 / #A8B0BA</code></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--gr-amber)"></div><div class="meta"><b>amber 受阻</b><code>#A95708 / #E8A45C</code></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--gr-brick)"></div><div class="meta"><b>brick 逾期</b><code>#B3261E / #FF8A7A</code></div></div>
+      <div class="swatch"><div class="chip" style="background:var(--gr-indigo)"></div><div class="meta"><b>indigo 信息</b><code>#2B5F9E / #7FB0E6</code></div></div>
+    </div>
+    <p class="capsample" style="margin-top:12px">对比度实测：正文 16.52:1 · 主按钮 6.41:1 · 次级 6.27:1 · 琥珀 5.18:1 · 砖红 6.54:1；深色正文 14.67:1。计算方式见 05 文档 §2。</p>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">TYPOGRAPHY · T29–T42</p><h2>字体层级</h2></div>
+      <span class="tag">9 级</span>
+    </div>
+    <div class="type-row"><span class="k">Display / 指标</span><span class="display">128 min</span><span class="v">34 / 40 · mono</span></div>
+    <div class="type-row"><span class="k">H1 页面标题</span><span class="h1sample">方案预览</span><span class="v">30 / 38 · 600</span></div>
+    <div class="type-row"><span class="k">H2 分区标题</span><span class="h2sample">本周负载</span><span class="v">24 / 32 · 600</span></div>
+    <div class="type-row"><span class="k">H3 区块标题</span><span class="h3sample">差异明细</span><span class="v">20 / 28 · 600</span></div>
+    <div class="type-row"><span class="k">Body 正文</span><span class="bodysample">待审建议尚未生效，进度与日历只统计已确认任务。</span><span class="v">14 / 22</span></div>
+    <div class="type-row"><span class="k">Caption</span><span class="capsample">来源版本 8f31c2 · 方案修订 2</span><span class="v">12 / 18</span></div>
+    <div class="type-row"><span class="k">Kicker</span><span class="kicksample">PROPOSAL · PENDING REVIEW</span><span class="v">11 / 16 · 0.08em</span></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">METRICS · DASHBOARD</p><h2>指标行（仪表盘，不是详情页英雄卡）</h2></div>
+      <span class="tag">StatCard / plain</span>
+    </div>
+    <div class="grid-4">
+      <div class="metric"><div class="num">12</div><div class="label">已确认任务</div><div class="note">全部阶段</div></div>
+      <div class="metric accent"><div class="num">5</div><div class="label">已完成</div><div class="note">完成率 42%</div></div>
+      <div class="metric warn"><div class="num">2</div><div class="label">受阻</div><div class="note">需处理</div></div>
+      <div class="metric"><div class="num">1</div><div class="label">已逾期</div><div class="note">按期限计算</div></div>
+    </div>
+    <p class="capsample" style="margin-top:12px">详情页不并排四张等权卡：首屏只保留一个主数字与三项次级事实。</p>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">STATUS FLOW · TASK</p><h2>状态流转条</h2></div>
+      <span class="tag primary">当前：进行中</span>
+    </div>
+    <div class="flow" role="list" aria-label="任务状态流转">
+      <div class="seg done" role="listitem"><span class="dot"></span><span>待办</span></div>
+      <div class="seg current" role="listitem" aria-current="step"><span class="dot"></span><span>进行中 · 3</span></div>
+      <div class="seg" role="listitem"><span class="dot"></span><span>受阻</span></div>
+      <div class="seg" role="listitem"><span class="dot"></span><span>已完成 · 5</span></div>
+    </div>
+    <p class="capsample">已完成段用石墨色，不用绿色；受阻段用琥珀并附带文字计数，不只靠颜色。</p>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">WEEK LOAD · 5 STEPS</p><h2>周负载热力</h2></div>
+      <span class="tag warn">第 6 周超载</span>
+    </div>
+    <div class="heat" role="grid" aria-label="周负载，共 8 周">
+      <div class="cell" data-step="1" role="gridcell">W1</div>
+      <div class="cell" data-step="2" role="gridcell">W2</div>
+      <div class="cell" data-step="2" role="gridcell">W3</div>
+      <div class="cell" data-step="3" role="gridcell">W4</div>
+      <div class="cell" data-step="1" role="gridcell">W5</div>
+      <div class="cell" data-step="4" role="gridcell" aria-label="第 6 周超载，计划 420 分钟，容量 360 分钟">W6</div>
+      <div class="cell na" role="gridcell" aria-label="第 7 周容量未设置">W7</div>
+      <div class="cell" data-step="0" role="gridcell">W8</div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--gr-heat-0)"></i>空</span>
+      <span><i style="background:var(--gr-heat-1)"></i>&lt; 0.6</span>
+      <span><i style="background:var(--gr-heat-2)"></i>0.6–0.9</span>
+      <span><i style="background:var(--gr-heat-3)"></i>0.9–1.0</span>
+      <span><i style="background:var(--gr-heat-4)"></i>&gt; 1.0 超载</span>
+      <span>斜纹：容量未设置</span>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">PROPOSAL DIFF · PENDING</p><h2>差异对比块</h2></div>
+      <span class="tag">8 项 · 无删除</span>
+    </div>
+    <p class="notice" role="status"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2.5 14 13H2L8 2.5Z"/><path d="M8 6v4"/><circle cx="8" cy="11.4" r=".6" fill="currentColor"/></svg>待审建议，尚未生效。以下差异不计入进度、任务列表与日历。</p>
+    <div class="surface" style="margin-top:12px">
+      <div class="diff-head"><span>差异明细</span><span>新增 1 · 修改 1 · 保留 2</span></div>
+      <div class="diff-group">阶段（1）</div>
+      <div class="diff-row">
+        <span class="op"><span class="tag">修改</span></span>
+        <span class="op"><span class="tag">阶段</span></span>
+        <div><span class="name">第二周 · 函数基础</span><br /><span class="id">stage_2</span></div>
+        <div class="vals">11-18 截止</div>
+        <div class="vals after field">11-20 截止</div>
+      </div>
+      <div class="diff-group">任务（2）</div>
+      <div class="diff-row">
+        <span class="op"><span class="tag">修改</span></span>
+        <span class="op"><span class="tag">任务</span></span>
+        <div><span class="name">循环练习</span><br /><span class="id">task_loop</span></div>
+        <div class="vals">期限 11-20 · 60 分钟</div>
+        <div class="vals after field">期限 11-22 · 60 分钟</div>
+      </div>
+      <div class="diff-row">
+        <span class="op"><span class="tag primary">新增</span></span>
+        <span class="op"><span class="tag">任务</span></span>
+        <div><span class="name">复习：函数</span><br /><span class="id">local_ref_3</span></div>
+        <div class="vals">—</div>
+        <div class="vals after">11-25 · 40 分钟 · 高</div>
+      </div>
+      <div class="diff-row keep">
+        <span class="op"><span class="tag">保留</span></span>
+        <span class="op"><span class="tag">任务</span></span>
+        <div><span class="name">Python 语法基础</span><br /><span class="id">task_syntax</span></div>
+        <div class="vals">已完成 · 60 分钟</div>
+        <div class="vals">同左</div>
+      </div>
+    </div>
+    <div class="confirm" style="margin-top:16px">
+      <div class="confirm-line">
+        <span class="tag">原型模拟</span>
+        <button class="btn" type="button">拒绝方案</button>
+        <button class="btn primary" type="button" disabled aria-describedby="disabledReason">确认并应用（原型模拟）</button>
+        <span class="capsample" id="disabledReason">先点「提交修改并重算差异」后才能确认。</span>
+      </div>
+      <div class="notice"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/><path d="M8 4.6v4.2"/><circle cx="8" cy="11.2" r=".6" fill="currentColor"/></svg>确认按钮读取已展示差异；真实确认应用仍为 BLOCK，本预览不请求后端。</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">EMPTY STATE</p><h2>空态插画位</h2></div>
+      <span class="tag">EmptyState / no-data</span>
+    </div>
+    <div class="empty">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1"><rect x="4" y="8" width="24" height="16" rx="2"/><path d="M8 20h16"/><path d="M8 17h6M19 17h5"/></svg>
+      <h3>还没有已确认的任务</h3>
+      <p>先在方案预览确认一份计划，任务才会出现在列表、看板与日历里。</p>
+      <div class="actions">
+        <button class="btn primary" type="button">去方案预览</button>
+        <button class="btn" type="button">新建目标</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><p class="kicker">SCALE · T43–T54</p><h2>间距刻度</h2></div>
+      <span class="tag">4px 基准</span>
+    </div>
+    <div class="tokens">
+      <span class="token"><b>4</b> 图标/单位</span>
+      <span class="token"><b>8</b> 控件内</span>
+      <span class="token"><b>12</b> 表格竖距</span>
+      <span class="token"><b>16</b> 字段</span>
+      <span class="token"><b>24</b> 页边距</span>
+      <span class="token"><b>32</b> 分区</span>
+      <span class="token"><b>48</b> 页头</span>
+      <span class="token"><b>64</b> 空态</span>
+    </div>
+    <p class="capsample" style="margin-top:12px">页面最大宽 1120，长文本 720；窄屏边距 16；断点 768。所有尺寸来自 05 文档 §4，不出现 10/15/18 等随意值。</p>
+  </section>
+
+  <div class="foot">
+    静态预览，单文件自包含，无外部字体、无网络资源。深色与浅色为同一结构的 token 映射；系统开启「减少动效」时全部过渡降为即时。
+    本文件用于设计评审，不代表 `frontend/` 已按此实现。
+  </div>
+</div>
+
+<script>
+  var root = document.documentElement;
+  var toggle = document.getElementById('themeToggle');
+  toggle.addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') === 'dark';
+    root.setAttribute('data-theme', dark ? 'light' : 'dark');
+    toggle.textContent = dark ? '切换深色' : '切换浅色';
+  });
+</script>
+</body>
+</html>

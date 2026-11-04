@@ -17,6 +17,82 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-45 基础设施做减法：单 worker、无 worker 档、无对象存储（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「个人项目、企业级生产实践即可，不必追求完全生产级」「2 worker 的指标精确性问题：直接改回单 worker」「worker 队列消费者：不做」「Garage S3：不做」「基础设施到此为止，不要再往上加组件」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | ① `backend` 固定单进程启动，进程内指标与缓存即准确，不再引入 `prometheus_client` 多进程模式；② 从 `docker-compose.yml` 删除 `worker` 与 `storage`（Garage）两档及对应镜像/卷，文档同步删除并写清替换点；③ Redis 保留为可选档（`cache`），只用于限流计数与轻缓存，**关闭时行为不变**；④ 不再新增中间件（多机、异地、队列）。 |
+| 边界 | 单机形态；不承诺高可用；生产/共享 BLOCK 不变；删除只针对「从未接入应用」的空壳，不动任何业务表与数据。 |
+| 依据 | `docker-compose.yml`（默认 profile 仅 `db`/`backend`/`frontend-app`）；`docs/dev/docker.md` §0「替换点」；`docs/architecture.md` 能力矩阵中「生成异步化」「对象存储」「Redis」三行 |
+| 证据 | 本决策随附提交：`docker compose config --services` 输出默认 3 个服务；Redis 档仍可单独启用 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若以后确需异步消费者或对象存储，先补队列协议/租约/失败重试的决策记录，再从 core 拆出独立进程，不得先建空壳容器 |
+
+### D-2026-11-04-44 生产标准优先，不因外部条件阻塞（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「按生产标准开发，不要阻塞」「不等外部条件，先在本机按生产标准做出来」「停止把未验证当交付」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 解除此前「缺目标环境就不动生产」的自我限制。① 缺 key/域名/学校模板的项改为「配置就绪即可启用」，接入路径、错误处理、超时、重试、评测脚本必须做全；② 单机生产级在本机落地即验收（nginx TLS、2 worker + 连接池、`/metrics` 与日志落盘、5xx 告警、每日备份 7 份 + 恢复演练、脚本化发布回滚）；③ 能在本机验证的一律验证，确实只能外部验证的实现到位并标 `Not Verified` + 给验证脚本。 |
+| 边界 | 仅承诺本机单机形态，**不承诺高可用**；生产与共享环境的 BLOCK 不因本条解除；不删业务数据、不强推、不改写历史。 |
+| 依据 | `docs/ai/GOVERNANCE.md` §「生产标准与验证口径」；`docs/dev/operations.md` 换证书与回滚步骤 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若用户另行裁定回到「环境具备才开工」，以新决策覆盖并同步 `GOVERNANCE.md` |
+
+### D-2026-11-04-43 迁移编号唯一归属与 ADR 所有权
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「迁移编号冲突（0005 撞号）必须指定唯一归属，否则下轮会真的撞车」；「ADR-0012 所有权同步」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | **`0005_planning_trace` 归属后端 R5**（已随 #105 合入 `main`，`a2d0d5a`）；**`0006_agent_sessions` 归属数据模型线**，`down_revision = 0005_planning_trace`，随 #110 合入；其余任何线不得再占用 `0005`/`0006`，新迁移从 `0007` 起。`docs/decisions/**`（含 ADR-0012「基础设施与可观测性」）归**架构线**维护，合并入口复核；`docs/ai/DECISIONS.md` 只登记授权，不复制 ADR 论证。 |
+| 依据 | [`MULTI_AGENT_ORG.md`](MULTI_AGENT_ORG.md) §7 X-01/X-02；数据线实测 `0006` 依赖 `0005` 的三趟迁移验证 |
+| 明确不做 | 不重排已合入 `main` 的迁移编号（`0001`–`0005` 不动）；不 force push、不改历史；不代解他线冲突 |
+| 证据 | `backend/alembic/versions/0005_planning_trace.py`（main）；`0006_agent_sessions.py`（#110）；台账 `GR-T-098`、`GR-T-101` |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若某线确需在 `0006` 之前合入，必须先改挂 `0005_planning_trace` 并同步全链路 revision，另开决策记录 |
+
+### D-2026-11-04-42 设计文档 05 编号撞号处置（05 → 10）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 治理线并入事项：「13 条所有权冲突…必须指定唯一归属」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | `docs/design/05-planning-trace.md` 改名 `docs/design/10-planning-trace.md`；`05-visual-direction-and-tokens.md` 保留设计线编号。同步更新 `DECISIONS.md`、`TASK_LEDGER.md`、`MULTI_AGENT_ORG.md`、`AGENT_WORKLOG.md` 引用；历史条目保留原文并追加改名说明。 |
+| 依据 | `MULTI_AGENT_ORG.md` §7 X-01；`docs/design/` 现有编号序列 |
+| 明确不做 | 不改 `0005` 迁移编号；不改其他设计文档编号；不删历史记录 |
+| 证据 | `docs/design/10-planning-trace.md`；4 处引用已更新 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若后续统一重排设计文档编号，以新决策覆盖 |
+
+### D-2026-11-04-41 R5 规划轨迹（用户授权，功能不许删减）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「不许删减任何功能，R1–R12 全部要做」「R5 规划轨迹：记录 agent 规划过程（步骤、输入摘要、耗时、使用的 provider、失败回退原因），提供只读查询接口」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 新增只追加表 `planning_traces` 与迁移 `0005_planning_trace`；在 `POST /goals/{goalId}/planning-attempts` 内记录 `SNAPSHOT / PROVIDER_SELECT / PROVIDER_PLAN / VALIDATE_COMMANDS / EVALUATE_DIFFS / PERSIST_PROPOSAL` 六步的耗时、provider 标签、计数摘要与回退原因；新增只读接口 `GET /goals/{goalId}/planning-attempts/{attemptId}/trace`。 |
+| 依据 | `docs/design/10-planning-trace.md`（原 `05-planning-trace.md`，2026-11-04 改名以避开 #101 已占用的 `05-visual-direction-and-tokens.md`）；错误码与权限沿用既有（404 `RESOURCE_NOT_FOUND`）；轨迹写入失败不阻断已成功的生成（可观测性非业务前置）。 |
+| 明确不做 | 不记录系统提示词、模型原始输出或思维链；不做轨迹编辑/删除/导出；不新增公共错误码；不改确认事务与幂等主链路。 |
+| 证据 | `backend/alembic/versions/0005_planning_trace.py`；`backend/app/api/routes/planning.py`；`backend/tests/test_planning_provider.py`、`backend/tests/api/test_planning_proposals.py`；隔离库 `alembic upgrade head` + `120 passed`（2026-11-04） |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若 R12 的 `agent_sessions` 迁移先合入，按线性历史把本迁移顺延并同步 revision；轨迹字段变更需新决策覆盖 |
+
+### D-2026-11-04-40 开源复用审计与首批采纳（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「凡是高星、成熟的开源项目都可以借鉴采用，关键是记录到文档里」；「用好了 GitHub = 用好开源项目、不重复造轮子，要落到实际代码」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 新增 `docs/ai/oss-reuse-audit.md`，逐项登记后端/前端候选库（星数、许可证、最近推送、替换位置、结论）；首批采纳 `tenacity`（Apache-2.0）用于外部模型请求的 3 次退避重试。前端条目（TanStack Query / zod / axe-core 等）标为「前端 agent 负责」，由主开发线合并。 |
+| 依据 | 用户放宽口径：采纳门槛为「高星 + 维护活跃 + 许可证清晰」，不以迁移风险否决；不破坏 antd 6、禁 `@ant-design/pro-components`、错误信封、迁移可逆、Docker 内运行。 |
+| 明确不做 | 不改错误信封/幂等/锁/CSRF 主链路（审计表 §5 记录原因）；不升破坏性大版本；不引入自带 UI 体系或要求换框架的库；不在本轮改 compose 文件（基础设施线负责）。 |
+| 证据 | `backend/app/services/providers.py`（`_post_chat` 重试）、`backend/tests/test_planning_provider.py`（3 条重试用例）、容器内 `113 passed`、`ruff`/`mypy` 通过 |
+| 生效日期 | 2026-11-04 |
+
 ### D-2026-11-04-36 任务字段编辑（R3，用户代决）
 
 | 字段 | 内容 |

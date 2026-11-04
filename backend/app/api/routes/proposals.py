@@ -85,7 +85,13 @@ def load_proposal(session, proposal_public_id: str, user: User) -> tuple[Proposa
     ).scalar_one_or_none()
     if proposal is None:
         raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
-    goal = session.execute(select(Goal).where(Goal.id == proposal.goal_id)).scalar_one()
+    goal = session.execute(
+        select(Goal).where(Goal.id == proposal.goal_id, Goal.user_id == user.id)
+    ).scalar_one_or_none()
+    if goal is None:
+        # Defense in depth: a proposal must never expose another account's goal
+        # even if its goal_id were corrupted.
+        raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
     return proposal, goal
 
 

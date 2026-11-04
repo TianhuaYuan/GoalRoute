@@ -40,6 +40,12 @@ CONFIRMATION_STATUSES = (
     "FAILED_ROLLED_BACK",
     "INTERRUPTED_UNCERTAIN",
 )
+# Internal values added by 0006 for R12. They are not public Contract enums;
+# the CHECK clauses keep the persisted rows inside the documented set while the
+# API layer remains free to present them differently. R5 traces are owned by
+# the backend planning line (planning_traces, revision 0005_planning_trace).
+AGENT_SESSION_STATUSES = ("ACTIVE", "CLOSED")
+AGENT_MESSAGE_ROLES = ("USER", "ASSISTANT", "TOOL", "SYSTEM")
 
 
 def _in_list(column: str, values: tuple[str, ...]) -> str:
@@ -281,6 +287,49 @@ class PlanningAttempt(IdMixin, Base):
     )
 
 
+class PlanningTrace(IdMixin, Base):
+    """Append-only pipeline observation for one planning attempt (R5).
+
+    Only counts, timings, provider labels and failure reasons are stored; model
+    prompts, raw outputs and chain-of-thought are never persisted.
+    """
+
+    __tablename__ = "planning_traces"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("goals.id"), nullable=False)
+    attempt_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("planning_attempts.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False)
+    step: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    detail: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "attempt_id", "sequence", name="uq_planning_traces_attempt_sequence"
+        ),
+        CheckConstraint(_in_list("status", ("OK", "FALLBACK", "FAILED")), name="status_allowed"),
+        CheckConstraint("sequence >= 1", name="sequence_positive"),
+        CheckConstraint("duration_ms >= 0", name="duration_ms_nonnegative"),
+        CheckConstraint("char_length(step) <= 32", name="step_length"),
+        CheckConstraint(
+            "provider IS NULL OR char_length(provider) <= 32", name="provider_length"
+        ),
+        Index("ix_planning_traces_attempt_id", "attempt_id"),
+    )
+
+
 class Proposal(IdMixin, TimestampMixin, Base):
     __tablename__ = "proposals"
 
@@ -433,3 +482,78 @@ class GoalAudit(IdMixin, Base):
         Index("ix_goal_audits_confirmation_id", "confirmation_id"),
         Index("ix_goal_audits_proposal_id", "proposal_id"),
     )
+
+
+class AgentSession(IdMixin, TimestampMixin, Base):
+    """Product-level conversation session (R12), separate from auth_sessions.
+
+    A session may be general or bound to one goal. Messages remain an
+    append-only transcript; a new session always re-reads formal facts instead
+    of trusting the old transcript (ADR-0005).
+    """
+
+    __tablename__ = "agent_sessions"
+
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    goal_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("goals.id"), nullable=True
+    )
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'ACTIVE'")
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    last_activity_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("title IS NULL OR char_length(title) <= 200", name="title_length"),
+        CheckConstraint(_in_list("status", AGENT_SESSION_STATUSES), name="status_allowed"),
+        Index("ix_agent_sessions_user_id_last_activity_at", "user_id", "last_activity_at"),
+        Index("ix_agent_sessions_goal_id_started_at", "goal_id", "started_at"),
+    )
+
+
+class AgentMessage(IdMixin, Base):
+    """Append-only message in an agent session (R12).
+
+    ``attempt_id`` / ``proposal_id`` link a message to the planning trace it
+    produced or consumed. ``payload`` holds structured references only; message
+    bodies stay in ``content`` and must not contain credentials or full model
+    context (03 §7).
+    """
+
+    __tablename__ = "agent_messages"
+
+    session_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("agent_sessions.id"), nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id"), nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    sequence_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    attempt_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("planning_attempts.id"), nullable=True
+    )
+    proposal_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("proposals.id"), nullable=True
+    )
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+    __table_args__ = (
+        UniqueConstraint("session_id", "sequence_no", name="uq_agent_messages_session_sequence"),
+        CheckConstraint(_in_list("role", AGENT_MESSAGE_ROLES), name="role_allowed"),
+        CheckConstraint("char_length(content) <= 8000", name="content_length"),
+        CheckConstraint("sequence_no >= 1", name="sequence_positive"),
+        Index("ix_agent_messages_session_id_created_at", "session_id", "created_at"),
+        Index("ix_agent_messages_attempt_id", "attempt_id"),
+    )
+
+

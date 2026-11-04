@@ -27,6 +27,7 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/goals/{goalId}/audits",
     "/api/v1/goals/{goalId}/planning-attempts",
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}",
+    "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/trace",
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel",
     "/api/v1/proposals/{proposalId}",
     "/api/v1/proposals/{proposalId}/reject",
@@ -56,6 +57,7 @@ EXPECTED_METHODS = {
     "/api/v1/goals/{goalId}/audits": {"get"},
     "/api/v1/goals/{goalId}/planning-attempts": {"get", "post"},
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}": {"get"},
+    "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/trace": {"get"},
     "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel": {"post"},
     "/api/v1/proposals/{proposalId}": {"get", "put"},
     "/api/v1/proposals/{proposalId}/reject": {"post"},
@@ -145,9 +147,10 @@ def test_route_modules_follow_the_allow_list() -> None:
     ]
 
 
-def test_business_schema_is_mapped_with_four_revisions() -> None:
+def test_business_schema_is_mapped_with_six_revisions() -> None:
     # The local development gate opened on 2026-11-03 (D-2026-11-03-10).
-    assert set(Base.metadata.tables) == {
+    # R5 (planning_traces, 0005) and R12 (agent_*, 0006) are both merged here.
+    base_tables = {
         "users",
         "auth_sessions",
         "goals",
@@ -158,7 +161,12 @@ def test_business_schema_is_mapped_with_four_revisions() -> None:
         "proposals",
         "confirmation_executions",
         "goal_audits",
+        "planning_traces",
+        "agent_sessions",
+        "agent_messages",
     }
+    mapped = set(Base.metadata.tables)
+    assert base_tables == mapped
     assert "completion_criteria" in Base.metadata.tables["goals"].columns
     # I-05: attempts and proposals must not reference each other.
     assert "proposal_id" not in Base.metadata.tables["planning_attempts"].columns
@@ -168,4 +176,6 @@ def test_business_schema_is_mapped_with_four_revisions() -> None:
         "0002_business_schema.py",
         "0003_goal_completion_criteria.py",
         "0004_execution_log_idempotency.py",
+        "0005_planning_trace.py",
+        "0006_agent_sessions.py",
     ]
