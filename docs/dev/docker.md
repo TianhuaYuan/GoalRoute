@@ -82,6 +82,30 @@ curl.exe -sG "http://localhost:3100/loki/api/v1/query" --data-urlencode 'query=m
 
 限制（如实标注）：后端为 2 个 uvicorn worker，`/api/v1/diagnostics/metrics` 是进程内计数，桥接值会在 worker 间跳动，仅作趋势参考；请求量、p95、5xx 三个核心指标来自 edge 的逐请求日志，准确。若需要精确的进程级指标，需后端接入 `prometheus_client` 多进程模式（应用侧改动）。
 
+## 0.2 边缘与安全（edge profile）
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-infra-secrets.ps1
+docker compose --profile edge up -d
+```
+
+已生效的边界策略：
+
+| 项 | 配置 | 验收 |
+| --- | --- | --- |
+| TLS | 自签 RSA 2048，`CN=localhost, O=GoalRoute`，365 天；TLSv1.2/1.3 | `curl -k https://localhost:8443/healthz` → 200 |
+| 跳转 | 80 → 301 | `curl -s -o NUL -w "%{http_code} %{redirect_url}" http://localhost:8081/` → `301 https://localhost:8443/` |
+| 限流 | `/api/` 10 r/s，burst 20，超出 429 | 并发 40 请求出现 `429 Too Many Requests` |
+| 请求体 | `client_max_body_size 2m` | 3 MB 请求体 → `413` |
+| 响应头 | HSTS / nosniff / DENY / no-referrer / CSP；API 侧隐藏后端重复副本 | `curl -skI https://localhost:8443/` |
+| Cookie | 会话 `HttpOnly; Secure; SameSite=lax`；CSRF `Secure; SameSite=lax`（保持 JS 可读） | 注册响应 `Set-Cookie` |
+| 上游抖动 | `resolver 127.0.0.11 valid=10s` + 变量 upstream | 重建 backend 后 API 仍 200/401，不再 502 |
+| 健康探针 | 每个常驻服务 healthcheck | `docker compose ps` 全 healthy |
+
+CORS：生产同源（edge 同时提供 UI 与 `/api/`），不需要放开跨域；后端 `CORS_ORIGINS` 仅保留 dev 的 `http://localhost:5173` 与 `https://localhost:8443`。若要对接外部前端，在 `.env` 增加对应 origin，不要用 `*`。
+
+证书换正式：见 `docs/dev/operations.md`「证书轮换」。自签证书仅用于本机/内网演示，浏览器首次访问需手动信任。
+
 ## 1. 前置
 
 - Docker Desktop 已安装并启动。

@@ -78,6 +78,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_JSON: ${LOG_JSON:-true}
       ERROR_BUFFER_SIZE: ${ERROR_BUFFER_SIZE:-50}
+      # Edge terminates TLS; keep session cookies Secure on the wire.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     depends_on:
       db:
