@@ -28,7 +28,7 @@ from app.core.security import (
     set_session_cookie,
     token_hash,
     token_matches_hash,
-    verify_password,
+    verify_login_password,
 )
 from app.models.entities import AuthSession, User
 from app.schemas.auth import AuthUser, LoginRequest, RegisterRequest
@@ -160,7 +160,11 @@ def login(payload: LoginRequest, request: Request) -> JSONResponse:
         user = session.execute(
             select(User).where(func.lower(User.email) == email)
         ).scalar_one_or_none()
-        if user is None or not verify_password(user.password_hash, payload.password):
+        if user is None:
+            # Spend the same Argon2 work as a wrong password before failing.
+            verify_login_password(None, payload.password)
+            raise ApiError(401, "INVALID_CREDENTIALS", INVALID_CREDENTIALS)
+        if not verify_login_password(user.password_hash, payload.password):
             raise ApiError(401, "INVALID_CREDENTIALS", INVALID_CREDENTIALS)
         now = datetime.now(UTC)
         previous_id = session.execute(
