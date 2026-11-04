@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -215,14 +215,77 @@ describe('PlanningPage', () => {
     expect(container.querySelector('.proposal-banner .ant-alert')).toBeNull();
   });
 
-  it('差异区有独立标题锚点，并渲染已重算的差异行', async () => {
-    renderPage(
+  it('差异区用左右对照阅读呈现，不再堆叠表格', async () => {
+    const { container } = renderPage(
       makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [pendingProposalWithDiff] }),
     );
 
     expect((await screen.findAllByText('演示用服务端差异')).length).toBeGreaterThan(0);
-    expect(screen.getByText(/期限：2026-11-20 → 2026-11-22/)).toBeTruthy();
+    const before = screen.getByRole('region', { name: '已有计划' });
+    const after = screen.getByRole('region', { name: 'AI 建议' });
+    expect(within(before).getByText('期限')).toBeTruthy();
+    expect(within(before).getByText('2026-11-20')).toBeTruthy();
+    expect(within(after).getByText('2026-11-22')).toBeTruthy();
     expect(screen.getByText('节奏调整')).toBeTruthy();
+    expect(container.querySelector('.planning-diff .ant-table')).toBeNull();
+    expect(container.querySelector('.diff-connector')).not.toBeNull();
+  });
+
+  it('删除差异在已有计划一侧加删除线并灰化，右侧写「不再保留」', async () => {
+    const deleteDiff: MockProposal = {
+      ...pendingProposalWithDiff,
+      diffs: [
+        {
+          operation: 'DELETE',
+          entityType: 'TASK',
+          targetId: 't2',
+          localRef: null,
+          before: { ...taskDraft, title: '临时任务' },
+          after: null,
+          fieldChanges: [],
+          reason: '与目标无关，移出计划',
+        },
+      ],
+      commands: [],
+      draftCommands: [],
+    };
+    renderPage(
+      makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [deleteDiff] }),
+    );
+
+    const before = await screen.findByRole('region', { name: '已有计划' });
+    const removed = before.querySelector('.diff-column__summary.is-removed');
+    expect(removed?.textContent).toContain('临时任务');
+    expect(within(screen.getByRole('region', { name: 'AI 建议' })).getByText('不再保留')).toBeTruthy();
+    expect(screen.getByText(/与目标无关，移出计划/)).toBeTruthy();
+  });
+
+  it('新增差异明确标注「原本没有」并用细线连接到 AI 建议', async () => {
+    const createDiff: MockProposal = {
+      ...pendingProposalWithDiff,
+      diffs: [
+        {
+          operation: 'CREATE',
+          entityType: 'TASK',
+          targetId: null,
+          localRef: 'n1',
+          before: null,
+          after: { ...taskDraft, title: '新增练习' },
+          fieldChanges: [],
+          reason: '补齐缺失的练习环节',
+        },
+      ],
+      commands: [],
+      draftCommands: [],
+    };
+    const { container } = renderPage(
+      makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [createDiff] }),
+    );
+
+    const before = await screen.findByRole('region', { name: '已有计划' });
+    expect(within(before).getByText('原本没有')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'AI 建议' })).getByText(/新增练习/)).toBeTruthy();
+    expect(container.querySelector('.diff-connector')).not.toBeNull();
   });
 
   it('命令编辑区默认折叠，展开后才出现命令字段', async () => {
