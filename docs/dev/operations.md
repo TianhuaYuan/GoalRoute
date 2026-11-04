@@ -101,13 +101,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Ref <pr
 
 脚本行为：校验 git ref → `git checkout` → 重建 backend 容器 → 轮询 health → 输出耗时；失败即退出，不删卷、不强推。本机 backend 为 bind mount，`-SkipBuild` 即可完成代码级回滚；镜像化场景去掉该参数。
 
-实测（2026-11-04，本机）：回滚 `c726f83 → ab02f98` 重建到 healthy 用时 **<10 s**，远低于 600 s 预算。
+实测（2026-11-04，本机）：回滚 `1eca454 → ab02f98` 重建到 healthy 用时 **7.84 s**，远低于 600 s 预算。
 
 预期输出：
 
 ```
-[ok] rollback complete: c726f83 -> ab02f98
-[ok] recreate->healthy elapsed = 7.x s (budget 600 s: True)
+[ok] rollback complete: 1eca454 -> ab02f98
+[ok] recreate->healthy elapsed = 7.84 s (budget 600 s: True)
 ```
 
 ## 7. 证书轮换（自签 → 正式）
