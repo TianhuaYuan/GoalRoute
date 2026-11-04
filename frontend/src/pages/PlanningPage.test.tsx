@@ -67,6 +67,39 @@ const pendingProposal: MockProposal = {
   updatedAt: '2026-11-04T02:00:00Z',
 };
 
+const taskDraft = {
+  title: '循环练习',
+  stageRef: 's1',
+  parentTaskRef: null,
+  status: 'TODO' as const,
+  dueDate: '2026-11-20',
+  priority: '中' as const,
+  plannedMinutes: 60,
+  completionCriteria: '能独立写 for 循环',
+};
+
+const pendingProposalWithDiff: MockProposal = {
+  ...pendingProposal,
+  summary: '调整计划：把循环练习往后挪两天。',
+  diffs: [
+    {
+      operation: 'UPDATE',
+      entityType: 'TASK',
+      targetId: 't1',
+      localRef: null,
+      before: { ...taskDraft },
+      after: { ...taskDraft, dueDate: '2026-11-22' },
+      fieldChanges: [{ path: 'dueDate', before: '2026-11-20', after: '2026-11-22' }],
+      reason: '节奏调整',
+    },
+  ],
+  commands: [{ operation: 'UPDATE', entityType: 'TASK', targetId: 't1', after: { ...taskDraft, dueDate: '2026-11-22' }, reason: '节奏调整' }],
+  draftCommands: [
+    { operation: 'UPDATE', entityType: 'TASK', targetId: 't1', after: { ...taskDraft, dueDate: '2026-11-22' }, reason: '节奏调整' },
+  ],
+  messages: [{ id: 'm1', text: '按已确认任务生成调整建议。' }],
+};
+
 const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
 
 function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
@@ -169,5 +202,58 @@ describe('PlanningPage', () => {
     renderPage(makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }), 'missing');
 
     expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+  });
+
+  it('待审横幅以 role=status 呈现，且不使用 Alert 卡片外壳', async () => {
+    const { container } = renderPage(
+      makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [pendingProposalWithDiff] }),
+    );
+
+    const statuses = await screen.findAllByRole('status');
+    expect(statuses.some((item) => item.textContent?.includes('待审建议，尚未生效'))).toBe(true);
+    expect(screen.getByText('待审建议，尚未生效').closest('.proposal-banner')).not.toBeNull();
+    expect(container.querySelector('.proposal-banner .ant-alert')).toBeNull();
+  });
+
+  it('差异区有独立标题锚点，并渲染已重算的差异行', async () => {
+    renderPage(
+      makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [pendingProposalWithDiff] }),
+    );
+
+    expect((await screen.findAllByText('演示用服务端差异')).length).toBeGreaterThan(0);
+    expect(screen.getByText(/期限：2026-11-20 → 2026-11-22/)).toBeTruthy();
+    expect(screen.getByText('节奏调整')).toBeTruthy();
+  });
+
+  it('命令编辑区默认折叠，展开后才出现命令字段', async () => {
+    renderPage(
+      makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [pendingProposalWithDiff] }),
+    );
+
+    const toggle = await screen.findByRole('button', { name: /展开编辑命令/ });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByDisplayValue('节奏调整')).toBeNull();
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.getByDisplayValue('节奏调整')).toBeTruthy());
+  });
+
+  it('确认成功后在页内留下结果，不只依赖自动消失的提示', async () => {
+    const confirmShownDiffs = vi.fn(async () => ({
+      ok: true,
+      message: '演示确认完成：已在浏览器内应用差异，未请求后端。',
+    }));
+    renderPage(
+      makeStore(
+        { goals: [goal], stages: [], tasks: [], logs: [], proposals: [pendingProposalWithDiff] },
+        { confirmShownDiffs },
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: '确认并应用（原型模拟）' }));
+
+    await waitFor(() => expect(confirmShownDiffs).toHaveBeenCalledWith('p1'));
+    const result = await screen.findByText(/已在浏览器内应用差异，未请求后端/);
+    expect(result.closest('[role="status"], [role="alert"]')).not.toBeNull();
   });
 });

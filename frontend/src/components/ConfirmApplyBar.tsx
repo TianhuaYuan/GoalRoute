@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, Tag, Typography } from 'antd';
+import { Button, Tag } from 'antd';
 import {
   API_CONFIRM_DESCRIPTION,
   API_CONFIRM_TITLE,
@@ -18,6 +18,10 @@ interface ConfirmApplyBarProps {
   onReject: () => void;
 }
 
+/**
+ * L5 确认应用条：底部单行，说明在左、按钮在右，窄屏按钮换行且 primary 独占一行。
+ * 不用 Alert 卡片外壳；禁用原因以 aria-describedby 关联到确认按钮。
+ */
 export function ConfirmApplyBar({
   mode,
   confirmDisabled,
@@ -27,26 +31,39 @@ export function ConfirmApplyBar({
   onReject,
 }: ConfirmApplyBarProps) {
   const real = mode === 'api';
+  const reasonId = disabledReason ? 'proposal-confirm-reason' : undefined;
   return (
-    <Flex vertical gap={8} style={{ marginTop: 16 }}>
-      <Flex gap={8} wrap align="center">
-        <Tag color={real ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
-          {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
-        </Tag>
-        <Button danger disabled={rejectDisabled} onClick={onReject}>
-          拒绝方案
-        </Button>
-        <Button type="primary" disabled={confirmDisabled} onClick={onConfirm}>
-          {real ? '确认并应用（真实接口）' : '确认并应用（原型模拟）'}
-        </Button>
-      </Flex>
-      <Alert
-        type={real ? 'info' : 'warning'}
-        showIcon
-        title={real ? API_CONFIRM_TITLE : MOCK_CONFIRM_TITLE}
-        description={real ? API_CONFIRM_DESCRIPTION : MOCK_CONFIRM_DESCRIPTION}
-      />
-      {disabledReason ? <Typography.Text type="secondary">{disabledReason}</Typography.Text> : null}
-    </Flex>
+    <section className="proposal-confirm" aria-label="确认应用方案">
+      <div className="proposal-confirm__row">
+        <div className="proposal-confirm__note">
+          <Tag color={real ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
+            {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
+          </Tag>
+          <span className="proposal-confirm__copy">
+            <strong>{real ? API_CONFIRM_TITLE : MOCK_CONFIRM_TITLE}</strong>
+            {real ? API_CONFIRM_DESCRIPTION : MOCK_CONFIRM_DESCRIPTION}
+          </span>
+        </div>
+        <div className="proposal-confirm__actions">
+          <Button danger disabled={rejectDisabled} onClick={onReject}>
+            拒绝方案
+          </Button>
+          <Button
+            type="primary"
+            disabled={confirmDisabled}
+            aria-disabled={confirmDisabled}
+            aria-describedby={reasonId}
+            onClick={onConfirm}
+          >
+            {real ? '确认并应用（真实接口）' : '确认并应用（原型模拟）'}
+          </Button>
+        </div>
+      </div>
+      {disabledReason ? (
+        <p id={reasonId} className="proposal-confirm__reason">
+          {disabledReason}
+        </p>
+      ) : null}
+    </section>
   );
 }

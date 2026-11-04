@@ -624,3 +624,281 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* 方案预览：待审横幅（顶边 1px 状态色）→ 差异锚点 → 折叠命令 → 底部确认条，全程不用卡片外壳 */
+.planning-banner,
+.proposal-banner {
+  padding: var(--gr-space-3) 0 var(--gr-space-4);
+  border-top: 1px solid var(--gr-amber);
+}
+
+.proposal-banner--rejected {
+  border-top-color: var(--gr-rule);
+}
+
+.proposal-banner__title {
+  margin: 0;
+  color: var(--gr-ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.proposal-banner__note {
+  margin: var(--gr-space-1) 0 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 1.5714;
+}
+
+.planning-meta {
+  margin-top: var(--gr-space-4);
+}
+
+.planning-meta__summary {
+  max-width: var(--gr-reading-max);
+  margin: var(--gr-space-2) 0 0;
+  color: var(--gr-ink);
+  font-size: 14px;
+  line-height: 1.5714;
+}
+
+.planning-messages {
+  margin-top: var(--gr-space-4);
+}
+
+.planning-subsection__title {
+  margin: 0 0 var(--gr-space-2);
+  color: var(--gr-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.planning-messages ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--gr-slate);
+  font-size: 14px;
+  line-height: 1.5714;
+}
+
+.planning-messages__footnote {
+  margin: var(--gr-space-2) 0 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.planning-change {
+  margin-top: var(--gr-space-4);
+}
+
+.planning-section__title {
+  margin: 0;
+  color: var(--gr-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.27;
+}
+
+.planning-section__note {
+  max-width: var(--gr-reading-max);
+  margin: var(--gr-space-2) 0 var(--gr-space-4);
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 1.5714;
+}
+
+.planning-diff__scroll:focus-visible {
+  outline: none;
+  box-shadow: var(--gr-focus-ring);
+}
+
+.planning-diff-table .ant-table-tbody > tr > td {
+  height: 40px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.planning-commands {
+  margin-top: var(--gr-space-6);
+  padding-top: var(--gr-space-4);
+  border-top: 1px solid var(--gr-hairline);
+}
+
+.planning-commands__toggle {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gr-space-3);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gr-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.planning-commands__toggle:focus-visible {
+  outline: none;
+  border-radius: 2px;
+  box-shadow: var(--gr-focus-ring);
+}
+
+.planning-commands__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.planning-commands__meta {
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.planning-commands__hint {
+  margin: var(--gr-space-2) 0 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.planning-commands__body {
+  margin-top: var(--gr-space-4);
+}
+
+.planning-command-summary {
+  display: block;
+}
+
+.planning-command-summary > span {
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.planning-command-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr 2fr;
+  gap: var(--gr-space-3) var(--gr-space-4);
+  margin-top: var(--gr-space-3);
+}
+
+.planning-command-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gr-space-1);
+  min-width: 0;
+}
+
+.planning-command-field > span {
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.planning-command-field--reason {
+  margin-top: var(--gr-space-3);
+}
+
+.planning-result {
+  margin: var(--gr-space-4) 0 0;
+  font-size: 14px;
+  animation: gr-fade-in 180ms ease-out;
+}
+
+.planning-result--success {
+  color: var(--gr-status-in-progress);
+}
+
+.planning-result--error {
+  color: var(--gr-brick);
+}
+
+.planning-result--info {
+  color: var(--gr-slate);
+}
+
+.planning-generating {
+  margin: var(--gr-space-3) 0 0;
+  color: var(--gr-slate);
+  font-size: 14px;
+}
+
+.proposal-confirm {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: var(--gr-space-6);
+  padding: var(--gr-space-3) 0;
+  border-top: 1px solid var(--gr-rule);
+  background: var(--gr-surface);
+}
+
+.proposal-confirm__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gr-space-3);
+}
+
+.proposal-confirm__note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gr-space-2);
+  max-width: 560px;
+}
+
+.proposal-confirm__copy {
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 1.5714;
+}
+
+.proposal-confirm__copy strong {
+  margin-right: 4px;
+  color: var(--gr-ink);
+  font-weight: 600;
+}
+
+.proposal-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-2);
+}
+
+.proposal-confirm__reason {
+  margin: var(--gr-space-2) 0 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 767px) {
+  .planning-command-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .proposal-confirm {
+    position: static;
+  }
+
+  .proposal-confirm__row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .proposal-confirm__actions {
+    flex-direction: column;
+  }
+
+  .proposal-confirm__actions .ant-btn-primary {
+    order: -1;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .planning-result {
+    animation: none;
+  }
+}
