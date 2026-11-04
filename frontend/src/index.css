@@ -902,3 +902,235 @@ body {
     animation: none;
   }
 }
+
+
+/* 目标详情 · 时间脊柱：纵向轴为骨架，阶段为节点，任务挂在节点上。
+   逾期下沉、完成收拢；左侧轴 sticky，滚动时保持可见。 */
+.detail-spine {
+  margin-top: var(--gr-space-6);
+}
+
+.detail-spine__head {
+  max-width: var(--gr-reading-max);
+}
+
+.detail-spine__note {
+  margin: var(--gr-space-2) 0 var(--gr-space-5);
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 1.5714;
+}
+
+.detail-spine__empty {
+  padding: var(--gr-space-5) 0;
+  border-top: 1px solid var(--gr-hairline);
+}
+
+.detail-spine__empty-title {
+  margin: 0 0 var(--gr-space-3);
+  color: var(--gr-ink);
+  font-size: 14px;
+}
+
+.spine {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spine__node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: var(--gr-space-4);
+  padding-bottom: var(--gr-space-6);
+}
+
+.spine__node::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  left: 11px;
+  width: 1px;
+  background: var(--gr-hairline);
+}
+
+.spine__node:last-child::before {
+  display: none;
+}
+
+.spine__axis {
+  position: sticky;
+  top: 96px;
+  align-self: start;
+  height: 24px;
+}
+
+.spine__dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: 7px 0 0 7px;
+  border-radius: 50%;
+  background: var(--gr-rule);
+}
+
+.spine__node[data-state="complete"] .spine__dot {
+  background: var(--gr-status-completed);
+}
+
+.spine__node[data-state="overdue"] .spine__dot {
+  background: var(--gr-brick);
+}
+
+.spine__node[data-state="active"] .spine__dot {
+  background: var(--gr-primary);
+}
+
+.spine__body {
+  min-width: 0;
+}
+
+.spine__meta {
+  margin: 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.spine__node[data-state="overdue"] .spine__meta {
+  color: var(--gr-brick);
+}
+
+.spine__stage {
+  margin: var(--gr-space-1) 0 var(--gr-space-2);
+  color: var(--gr-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.27;
+}
+
+.spine__node[data-state="complete"] .spine__stage {
+  color: var(--gr-slate);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.spine__task-empty {
+  margin: 0;
+  padding: var(--gr-space-3) 0;
+  border-bottom: 1px solid var(--gr-hairline);
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.spine__tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spine__task {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--gr-space-3);
+  min-height: 44px;
+  padding: 0 var(--gr-space-2);
+  border-bottom: 1px solid var(--gr-hairline);
+  color: var(--gr-ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.spine__task:hover {
+  background: var(--gr-surface);
+}
+
+.spine__task:focus-visible {
+  outline: none;
+  border-radius: 2px;
+  box-shadow: var(--gr-focus-ring);
+}
+
+.spine__status {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--gr-status-todo);
+}
+
+.spine__status--progress {
+  background: var(--gr-status-in-progress);
+}
+
+.spine__status--blocked {
+  background: var(--gr-status-blocked);
+}
+
+.spine__status--done {
+  background: var(--gr-status-completed);
+}
+
+.spine__task-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spine__task-meta {
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spine__task--sink {
+  margin-left: var(--gr-space-3);
+  border-left: 2px solid var(--gr-brick);
+  padding-left: calc(var(--gr-space-2) - 2px);
+}
+
+.spine__task--sink .spine__task-meta {
+  color: var(--gr-brick);
+}
+
+.spine__task--settled {
+  min-height: 36px;
+  color: var(--gr-slate);
+}
+
+.spine__task--settled .spine__task-title {
+  font-size: 13px;
+}
+
+@media (max-width: 767px) {
+  .spine__node {
+    grid-template-columns: 16px minmax(0, 1fr);
+    column-gap: var(--gr-space-3);
+  }
+
+  .spine__node::before {
+    left: 7px;
+  }
+
+  .spine__axis {
+    top: 16px;
+  }
+
+  .spine__dot {
+    margin-left: 3px;
+  }
+
+  .spine__task {
+    grid-template-columns: 8px minmax(0, 1fr);
+    padding-top: var(--gr-space-2);
+    padding-bottom: var(--gr-space-2);
+  }
+
+  .spine__task-meta {
+    grid-column: 2;
+    white-space: normal;
+  }
+}

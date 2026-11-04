@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
+import dayjs from 'dayjs';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
@@ -82,6 +83,69 @@ const audits: GoalAudits = {
 };
 
 const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
+
+/** 用相对今天的日期构造夹具，测试不会因运行时钟漂移而失效。 */
+const dayFromToday = (offset: number) => dayjs().startOf('day').add(offset, 'day').format('YYYY-MM-DD');
+
+const spineState: DemoState = {
+  goals: [goal],
+  stages: [
+    { stageId: 's1', goalId: 'g1', title: '基础语法', order: 1 },
+    { stageId: 's2', goalId: 'g1', title: '项目实战', order: 2 },
+  ],
+  tasks: [
+    {
+      taskId: 't1',
+      goalId: 'g1',
+      stageId: 's1',
+      parentTaskId: null,
+      title: '变量与类型',
+      status: 'COMPLETED',
+      dueDate: dayFromToday(-6),
+      priority: '中',
+      plannedMinutes: 90,
+      completionCriteria: '能写出类型示例',
+    },
+    {
+      taskId: 't2',
+      goalId: 'g1',
+      stageId: 's1',
+      parentTaskId: null,
+      title: '循环练习',
+      status: 'COMPLETED',
+      dueDate: dayFromToday(-2),
+      priority: '高',
+      plannedMinutes: 120,
+      completionCriteria: '完成 5 道题',
+    },
+    {
+      taskId: 't3',
+      goalId: 'g1',
+      stageId: 's2',
+      parentTaskId: null,
+      title: '命令行工具',
+      status: 'TODO',
+      dueDate: dayFromToday(-3),
+      priority: '高',
+      plannedMinutes: 60,
+      completionCriteria: '能演示参数解析',
+    },
+    {
+      taskId: 't4',
+      goalId: 'g1',
+      stageId: 's2',
+      parentTaskId: null,
+      title: 'CLI 入口',
+      status: 'IN_PROGRESS',
+      dueDate: dayFromToday(4),
+      priority: '中',
+      plannedMinutes: 45,
+      completionCriteria: '命令行可运行',
+    },
+  ],
+  logs: [],
+  proposals: [],
+};
 
 function makeStore(
   overrides: Partial<StoreApi>,
@@ -195,5 +259,49 @@ describe('GoalDetailPage', () => {
 
     expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: '编辑目标' })).toBeNull();
+  });
+
+  it('时间脊柱按阶段顺序渲染节点：完成阶段收拢、逾期任务下沉', async () => {
+    renderPage(makeStore({}, spineState));
+
+    const nodes = (await screen.findAllByTestId('spine-node')) as HTMLElement[];
+    expect(nodes).toHaveLength(2);
+    expect(nodes.map((node) => node.dataset.state)).toEqual(['complete', 'overdue']);
+    expect(within(nodes[0]).getByText('基础语法')).toBeTruthy();
+    expect(within(nodes[1]).getByText('项目实战')).toBeTruthy();
+
+    // 完成阶段：任务行收拢（settled），不再占用整行高度。
+    const settled = within(nodes[0]).getAllByTestId('spine-task');
+    expect(settled.every((row) => row.dataset.due === 'completed')).toBe(true);
+
+    // 逾期任务：单独下沉，并在行内给出相对时间与「1 小时 30 分」式时长。
+    const overdueRow = within(nodes[1]).getByText('命令行工具').closest('[data-testid="spine-task"]');
+    expect(overdueRow?.getAttribute('data-due')).toBe('overdue');
+    expect(overdueRow?.querySelector('.spine__task--sink')).toBeTruthy();
+    expect(within(nodes[0]).getByText(/1 小时 30 分/)).toBeTruthy();
+    expect(within(nodes[1]).getAllByText(/逾期 3 天/).length).toBeGreaterThan(0);
+    expect(overdueRow?.querySelector('.spine__status--todo')).toBeTruthy();
+  });
+
+  it('时间脊柱的每个任务行可键盘聚焦，并给出精确期限', async () => {
+    renderPage(makeStore({}, spineState));
+
+    const row = (await screen.findAllByTestId('spine-task'))[0] as HTMLElement;
+    const link = row.querySelector('a') as HTMLAnchorElement;
+    expect(link).toBeTruthy();
+    expect(link.getAttribute('href')).toBe('/goals/g1/tasks');
+    expect(link.getAttribute('aria-label')).toMatch(/变量与类型/);
+    expect(link.getAttribute('title')).toContain(dayFromToday(-6));
+    expect(link.tabIndex).toBe(0);
+    expect(row.dataset.due).toBe('completed');
+  });
+
+  it('没有阶段时时间脊柱给出空态与去生成方案入口', async () => {
+    renderPage(makeStore({}));
+
+    expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
+    expect(screen.getByText('时间脊柱')).toBeTruthy();
+    expect(screen.getByText(/还没有已确认的阶段/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /去生成方案/ })).toBeTruthy();
   });
 });
