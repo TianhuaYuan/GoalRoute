@@ -6,8 +6,8 @@
 ## 1. 范围与边界
 
 - 覆盖：R2–R8 的原型可观察路径，R1 仅演示入口，R9/R10 仅可选占位，R11/R12 不演示。
-- 不覆盖：`CA-CONF-*`、`CA-KEEP-01`、`CA-HIST-01`、`CA-VIEW-01/02` 的正式语义，以及任何需要真实 MySQL 的断言。
-- 这些事务类用例在 Confirm Apply / 正式 Alembic / Proposal 持久化 / 完整联调仍为 BLOCK 时**保持 Pending**；Mock 结果不得写成 Pass。
+- 不覆盖：`CA-CONF-*`、`CA-KEEP-01`、`CA-HIST-01`、`CA-VIEW-01/02` 的正式语义，以及任何需要真实 MySQL 的断言（脚本写于 MySQL→PostgreSQL 切换前；2026-11-03 起本机开发数据库基线为 PostgreSQL 16，`D-2026-11-03-12`，现读作 PostgreSQL 16）。
+- 这些事务类用例在 Confirm Apply / 正式 Alembic / Proposal 持久化 / 完整联调仍为 BLOCK 时**保持 Pending**；Mock 结果不得写成 Pass。（2026-11-04 校对：本机开发已按 `D-2026-11-03-16` 关闭前三项，闸 4 按 `D-2026-11-04-01` 条件关闭且**未做人工 UI 点检**；本文件仍按 Mock 走查口径执行，不据此改判事务类结论。）
 
 ## 2. 前置
 

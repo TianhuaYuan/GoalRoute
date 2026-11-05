@@ -206,6 +206,63 @@ def test_only_one_successful_confirmation_per_proposal(conn: Connection) -> None
     conn.rollback()
 
 
+def test_agent_message_sequence_is_unique_per_session(conn: Connection) -> None:
+    user_id = _user(conn, "session-sequence@example.com")
+    goal_id = _goal(conn, user_id, "G")
+    session_id = _insert(conn, TABLES["agent_sessions"], user_id=user_id, goal_id=goal_id)
+    _insert(
+        conn,
+        TABLES["agent_messages"],
+        session_id=session_id,
+        user_id=user_id,
+        role="USER",
+        content="hello",
+        sequence_no=1,
+    )
+
+    with pytest.raises(IntegrityError, match="uq_agent_messages_session_sequence"):
+        _insert(
+            conn,
+            TABLES["agent_messages"],
+            session_id=session_id,
+            user_id=user_id,
+            role="ASSISTANT",
+            content="duplicate sequence",
+            sequence_no=1,
+        )
+    conn.rollback()
+
+
+def test_agent_message_role_is_limited(conn: Connection) -> None:
+    user_id = _user(conn, "session-role@example.com")
+    session_id = _insert(conn, TABLES["agent_sessions"], user_id=user_id)
+
+    with pytest.raises(IntegrityError, match="ck_agent_messages_role_allowed"):
+        _insert(
+            conn,
+            TABLES["agent_messages"],
+            session_id=session_id,
+            user_id=user_id,
+            role="ROBOT",
+            content="invalid role",
+            sequence_no=1,
+        )
+    conn.rollback()
+
+
+def test_agent_session_status_is_limited(conn: Connection) -> None:
+    user_id = _user(conn, "session-status@example.com")
+
+    with pytest.raises(IntegrityError, match="ck_agent_sessions_status_allowed"):
+        _insert(
+            conn,
+            TABLES["agent_sessions"],
+            user_id=user_id,
+            status="PAUSED",
+        )
+    conn.rollback()
+
+
 def test_idempotency_key_is_unique_per_user_proposal_and_operation(conn: Connection) -> None:
     user_id = _user(conn, "idem@example.com")
     goal_id = _goal(conn, user_id, "G")

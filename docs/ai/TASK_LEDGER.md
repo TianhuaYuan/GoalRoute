@@ -13,7 +13,7 @@
 5. `阻塞` 必须写阻塞 ID（`BLOCK-01`～`BLOCK-04`）或待定决策 ID（`U-xx`）。
 6. 最近更新日期按 Asia/Shanghai 日历日。
 7. 不确定的事实标 `待确认`，不编造 PR、提交或完成状态。
-8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时为 `f6ca187`（PR #28 squash，2026-11-03）。之后以 `git rev-parse HEAD` 与 GitHub `main` 为准。
+8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时（2026-11-04）`main` = `6831233`（#110 数据线 squash）。同日已合入：#105、#102、#106、#108、#104、#116、#120、#112、#107、#99、#122。后端实测 **138 passed**，Alembic 单 head `0006_agent_sessions`。未合入：#109/#111/#113/#115（冲突待原线）、#94（数字未校正）、#96（冲突）、#114（冲突）。之后以 `git rev-parse origin/main` 与 GitHub `main` 为准。
 
 ## 2. 任务表
 
@@ -78,7 +78,7 @@
 | **GR-T-063** | 测试 / 前端 / 后端 | api 模式自动化浏览器 UI 主链路走查（`D-2026-11-04-12`） | 已合入 | [#55](https://github.com/TianhuaYuan/GoalRoute/pull/55) | BLOCK-01（仅本机开发） | 注册→建目标→生成→确认→改状态→建记录→更正→stats→calendar 全 PASS；证据见 `docs/testing/evidence/2026-11-03-gates/README.md` §6.1；探针数据删除后 `ui_probe_users_left=0`；**仍非人工点检** | 2026-11-04 |
 | **GR-T-064** | 后端 / 测试 | 可观测性：JSON 日志、`requestId` 追踪、本地错误收件箱与安全响应头（`D-2026-11-04-13`） | 已合入 | [#57](https://github.com/TianhuaYuan/GoalRoute/pull/57) | ALLOW（本机开发；不接付费服务） | 新增 `app/core/observability.py`（`JsonLogFormatter` + `sanitize_text` + `ErrorInbox`）；响应统一带 `X-Request-ID` 与四个安全头；未捕获异常与框架 404/405 改走契约信封；`GET /api/v1/diagnostics/errors` 仅 `APP_ENV=local`；容器内全量 `77 passed`；不接 Sentry、不落业务库、不新增迁移 | 2026-11-04 |
 | **GR-T-065** | 后端 / 文档 | 交付收口 + 最小指标端点：演示脚本补 U-10/可观测性、交付清单、论文图表与 `docs/thesis/` 可读性（`D-2026-11-04-14`/`-15`） | 已合入 | [#59](https://github.com/TianhuaYuan/GoalRoute/pull/59) | ALLOW（本机开发 + 文档） | 更新 `docs/demo/end-to-end-demo.md`（U-10 更正、方案发现、可观测性；400→422）、新增 `docs/demo/delivery-checklist.md`、新增 `docs/thesis/06-diagrams.md`（4 张 Mermaid）、thesis 01/02/04/05 对齐 U-10 与 79 passed/91%；新增 `RequestMetrics` 与 `GET /api/v1/diagnostics/metrics`（仅 `APP_ENV=local`）；容器内 `79 passed`；不接指标存储、不改闸门、不解除生产/共享 BLOCK | 2026-11-04 |
-| **GR-T-090** | 后端 / R5 | 规划轨迹记录与只读查询（`D-2026-11-04-41`） | 本 PR | 本 PR | ALLOW | 新增 `planning_traces` 表与迁移 `0005`；生成路径记录六步耗时/provider/摘要/回退原因；新增 `GET .../planning-attempts/{attemptId}/trace`；6 条新用例；隔离库迁移 + `120 passed` | 2026-11-04 |
+| **GR-T-090** | 后端 / R5 | 规划轨迹记录与只读查询（`D-2026-11-04-41`） | 已合入 | [#105](https://github.com/TianhuaYuan/GoalRoute/pull/105) | ALLOW | 新增 `planning_traces` 表与迁移 `0005`；生成路径记录六步耗时/provider/摘要/回退原因；新增 `GET .../planning-attempts/{attemptId}/trace`；6 条新用例；隔离库迁移 + `120 passed` | 2026-11-04 |
 | **GR-T-089** | 后端 / 依赖 | 开源复用审计 + `tenacity` 重试（`D-2026-11-04-40`） | 本 PR | 本 PR | ALLOW | 新增 `docs/ai/oss-reuse-audit.md`（后端/前端逐项候选、星数与许可证、结论）；`providers.py` 对外部模型请求加 3 次退避重试（429/5xx/传输错误）；新增 3 条重试用例；依赖 `tenacity>=9,<10` | 2026-11-04 |
 | **GR-T-088** | 文档 / 核查 | 用户要求追溯登记（`USER_REQUIREMENTS_REGISTER.md`） | #87 | #87 | ALLOW（文档） | 三组要求（开发团队多 agent 分工 / UI/UX / GitHub 与开源复用）逐条对证据与状态；仅会话出现项单列；三缺口与改法写入 §7；`MAIN_AGENT_HANDBOOK.md` §5.2 接手清单把本文件列为第 1 项；不改业务代码、不改既有决策 | 2026-11-04 |
 | **GR-T-087** | 文档 / 交付 | 数字回填 + 缺口表收口（`D-2026-11-04-31`～`-34`） | 本 PR | 本 PR | ALLOW（文档） | 更新 thesis §6.1/§6.2/§6.7/§6.9/§6.11、交付清单、覆盖率基线、状态页与证据包 §26 为 `109 passed` / 前端 `9 files / 52 passed` / OpenAPI `26 路径 / 31 操作`；`api-skeleton.md` §14 补 `PATCH /goals/{goalId}` 并更正旧计数；不改代码、不解除 BLOCK | 2026-11-04 |
@@ -109,6 +109,37 @@
 | **GR-T-014** | 全角色 | 2026-12-18 一期：账号隔离、持久化、建议 → 确认 → 写入闭环 | 阻塞 | 无 | BLOCK-01～BLOCK-04 | 本机开发四闸已由 `D-2026-11-03-10` 开启，但 P1 证据仍缺、本机 PostgreSQL 未就绪；其他环境仍需用户解除 | 2026-11-03 |
 | **GR-T-015** | 全角色 | 2027-01-17 完整系统：多视图、提醒、统计、历史、部署与测试 | 待办 | 无 | 部分 BLOCK（正式路径） | 范围不因阶段排序缩减；前置节点完成后细化 | 2026-11-03 |
 | **GR-T-016** | 用户 / 全角色 | 2027-02-26 论文完整初稿 | 待办 | 无 | — | 随设计与测试文档积累；不是代码任务 | 2026-11-03 |
+| **GR-T-091** | 安全合规 / 后端 | 鉴权/CSRF 加固与安全审查报告（#102） | 已合入 | [#102](https://github.com/TianhuaYuan/GoalRoute/pull/102) | ALLOW（本机开发） | 62 项检查：60 通过、3 个真实缺陷修复、13 条新增安全用例；`verify_password`/`token_matches_hash` 恒定时间比较与提案归属校验；CI backend + frontend 双绿（后端 123 passed 由安全线实测）；报告 7 项未覆盖待收口（见 `GR-T-116`） | 2026-11-04 |
+| **GR-T-092** | 前端（设计子流） | 视觉系统 R1 修订：去等宽卡片平铺、层级三通道、8 页叙事、动效收敛（#106） | 已合入 | [#106](https://github.com/TianhuaYuan/GoalRoute/pull/106) | ALLOW（文档） | 3 文件 +106/−14，仅 `docs/design/06`、`05`、`09`；验收清单 47→50（新增 A11–A13）；Token 98 项未变；CI 绿 | 2026-11-04 |
+| **GR-T-093** | 协作治理 | 多 Agent 组织章程与工作日志（#108） | 已合入 | [#108](https://github.com/TianhuaYuan/GoalRoute/pull/108) | ALLOW（文档） | 38 条所有权矩阵、81 条时间线、13 条冲突（X-01～X-13）、14 条文档漂移；CI 绿；并入事项由本台账 `GR-T-095`～`GR-T-113` 承接 | 2026-11-04 |
+| **GR-T-094** | 文档总编 | 编辑一致性与术语表（#104） | 待合入 | [#104](https://github.com/TianhuaYuan/GoalRoute/pull/104) | ALLOW（文档） | 40 项检查（30 通过 / 8 修正 / 2 类打回）；新增 `docs/EDITORIAL_REPORT.md`、`docs/glossary.md`；独占文件清单由合并入口处理；CI backend/frontend 绿；GitHub 合并性一度为 `UNKNOWN`，按闸门等状态稳定后再合 | 2026-11-04 |
+| **GR-T-095** | 前端 | **A11 视觉锚点闸**（每页一个 30px+ 观点数字或主语，其余让位） | 待办 | 无 | ALLOW（本机开发） | 8 页逐页核对 `docs/design/09-frontend-acceptance-checklist.md` A11；无锚点或锚点被卡片淹没记失败；浏览器证据（截图 + 视口尺寸）落入 `docs/testing/evidence/`；未跑前保持 `Not Verified` | 2026-11-04 |
+| **GR-T-096** | 前端 | **A12 层级三通道闸**（层级用字号/字重/色彩表达，不用等宽卡片平铺） | 待办 | 无 | ALLOW（本机开发） | 核对 A12：标题/正文/辅助三档在 8 页一致；禁用 `card + 1px border + 同字号` 平铺；`antd` Token 映射真值（`ConfigProvider`）而非硬编码 | 2026-11-04 |
+| **GR-T-097** | 前端 | **A13 叙事三段闸**（现状→动作→结果） | 待办 | 无 | ALLOW（本机开发） | 核对 A13：看板/日历/统计/详情页均有「现状→动作→结果」可读序列；空态与失败态同样走三段式 | 2026-11-04 |
+| **GR-T-098** | 后端 / 数据模型 | **迁移编号唯一归属**：`0005` = R5 `planning_trace`（已合入），`0006` = 数据线 `agent_sessions`（依赖 0005） | 已定 | 无 | P0 | 其余任何线不得再占用 0005/0006；新迁移从 `0007` 起；数据线 `0006` 的 `down_revision` 必须为 `0005_planning_trace`；已在 `MULTI_AGENT_ORG.md` §7 与 `DECISIONS.md` `D-2026-11-04-43` 登记 | 2026-11-04 |
+| **GR-T-099** | 合并入口 | **开发库基线核实**：现行基线 `users=4 / goals=3 / tasks=126 / proposals=45`，非台账旧值 `6 / 193 / 1468` | 已核实 | 无 | P1 | 原因非“某线重置”：旧值包含性能线 1k 规模数据（已由 `seed_scale_data.py` 清理）；余量为测试夹具残留（`Boundary goal` 123 任务、45 条 proposal/attempt）与中断测试未 teardown 的账号；不删业务数据，交由测试线补清理 | 2026-11-04 |
+| **GR-T-100** | 后端 / 数据模型 | X-01 设计编号撞号（`05-planning-trace` vs #101 `05-visual-direction`） | 已处置 | [#105](https://github.com/TianhuaYuan/GoalRoute/pull/105) | P0 | 改名为 `docs/design/10-planning-trace.md` 并同步 4 处引用；`DECISIONS.md` 加改名说明，不改历史记录 | 2026-11-04 |
+| **GR-T-101** | 数据模型 / 后端 | X-02 数据线跨 `entities.py`/迁移/测试（`0006` 依赖 `0005`） | 进行中 | [#110](https://github.com/TianhuaYuan/GoalRoute/pull/110) | P0 | 迁移按 `GR-T-098` 归属；与 `test_health.py` 冲突由数据线自行 merge `main` 解；解完 CI 绿再合 | 2026-11-04 |
+| **GR-T-102** | 安全合规 / 后端 | X-03 安全线改 `security.py`/`auth.py`/`proposals.py` | 已处置 | [#102](https://github.com/TianhuaYuan/GoalRoute/pull/102) | P0 | 随 #102 合入；后端线复核恒定时间比较与归属校验已生效；镜像内 pip 升级与 `slowapi` 限流转入 `GR-T-116` | 2026-11-04 |
+| **GR-T-103** | 测试质量 | X-04 测试分支两 HEAD + 改 `planning.py` | 打回原线 | [#96](https://github.com/TianhuaYuan/GoalRoute/pull/96) | P1 | 要求测试线确认唯一 HEAD 并 merge `main`；`planning.py` 改动不入测试 PR；冲突不代解 | 2026-11-04 |
+| **GR-T-104** | 论文答辩 | X-05 论文线越界 `docs/demo/**`、`docs/design/**`、`docs/testing/**` | 打回原线 | [#94](https://github.com/TianhuaYuan/GoalRoute/pull/94) | P1 | 论文线只保留 `docs/thesis/**`；数字按实测回填（后端 123 / 前端实测 / 27 路径 32 操作 / 迁移 `0005`）；`Not Verified` 不得改写成已跑通 | 2026-11-04 |
+| **GR-T-105** | 演示验收 | X-06 答辩证据目录跨线（`docs/testing/evidence/2026-11-defense/`） | 待办 | 无 | P1 | 演示线证据放 `docs/demo/evidence/`；并入测试证据包时由测试线复制并标注来源 | 2026-11-04 |
+| **GR-T-106** | 文档总编 | X-07 文档总编跨 6 个 owner | 部分处置 | [#104](https://github.com/TianhuaYuan/GoalRoute/pull/104) | P1 | 跨线修改已在 #104 描述中列出并标注“只修不删”；合入后由对应 owner 复核 `02-data-model`、`thesis/02`、`thesis/04` | 2026-11-04 |
+| **GR-T-107** | 性能容量 / 后端 | X-08 性能线改 `goals.py`（`goalStats` SQL 聚合） | 进行中 | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | P0 | 改动归后端线复核；必须补回归测试（完成率/计划实际分钟/逾期数在 3 任务与 1k 规模与改前一致，差异 ≤1%）；测试 PR 合入后才合性能 PR | 2026-11-04 |
+| **GR-T-108** | 后端 / 测试 | X-09 后端 R5 改 4 个测试文件但未写授权 | 已处置 | [#105](https://github.com/TianhuaYuan/GoalRoute/pull/105) | P1 | PR #105 已写明测试改动范围与授权；测试线可复核断言口径 | 2026-11-04 |
+| **GR-T-109** | 基础设施 / 合并入口 | X-10 `infra/stack-observability` 与 `infra/stack-single-host` 同 SHA `50715fe`，且未审 `docker-compose.yml` | 待办 | [#103](https://github.com/TianhuaYuan/GoalRoute/pull/103) | P1 | 合并入口确认唯一分支名并删除重复分支；`docker-compose.yml` 与 `infra/**` 一起审；应用侧不同时改 compose | 2026-11-04 |
+| **GR-T-110** | 前端 | X-11 `06-page-specifications.md` 在 #101 合入后仍有未提交修改 | 待办 | [#107](https://github.com/TianhuaYuan/GoalRoute/pull/107) | P1 | 前端线先 merge `main` 并判断改动是否仍有必要；无必要则丢弃，不重复提交（#106 已再改该文件） | 2026-11-04 |
+| **GR-T-111** | 合并入口 | X-12 三条分支保留已由 #93/#97/#100/#98 合入的同内容提交 | 待办 | 无 | P1 | 内容一致后删分支；不 force push、不改历史 | 2026-11-04 |
+| **GR-T-112** | 合并入口 | X-13 根目录草稿与历史分支堆积 | 待办 | 无 | P1 | 草稿不入库；按 `MULTI_AGENT_ORG.md` §4.5 清理已合并且无开放 PR 的分支并在日志登记 | 2026-11-04 |
+| **GR-T-113** | 数据模型 | R12 agent 会话资源（`agent_sessions`/`agent_messages`）与 as-built 数据模型 | 已合入 | [#110](https://github.com/TianhuaYuan/GoalRoute/pull/110) | BLOCK-01（本机开发已开） | 合并入口代解 `test_health.py`/`02-data-model.md` 冲突后合入 `6831233`；scratch 库 `downgrade base → upgrade head → downgrade 0005 → upgrade head` 三趟通过，`alembic heads` 单 head `0006_agent_sessions`，13 张业务表；**138 passed**（合并入口实测） | 2026-11-04 |
+| **GR-T-114** | 性能容量 | 1k 规模性能基线 + `goalStats` SQL 聚合 | 已合入 | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | ALLOW（本机开发） | 合入 `7b782fc`；语义由 #120 回归测试在 3 任务与 1000 任务两档锁定（与按行重算参考值差异 ≤1%，1k 耗时守卫 <2000ms 通过）；p95 80.86→27.32ms 与 21 份原始 JSON 来自性能线环境，**当前 main 未重跑 p95**（见 `GR-T-121`） | 2026-11-04 |
+| **GR-T-117** | 后端 / 质量 | stats 聚合回归测试（3 与 1000 任务） | 已合入 | [#120](https://github.com/TianhuaYuan/GoalRoute/pull/120) | ALLOW（本机开发） | `backend/tests/api/test_goal_stats_aggregation.py`；与独立参考实现比对完成率、计划/实际分钟、逾期数、状态分布；2 passed（1.58s），先于 #112 合入作为前置闸 | 2026-11-04 |
+| **GR-T-118** | 基础设施 / 合并入口 | 基础设施减法：单 worker、删除 `worker`/`storage` 档 | 已合入 | [#122](https://github.com/TianhuaYuan/GoalRoute/pull/122) | ALLOW（本机开发） | `D-2026-11-04-45`；`docker compose config --services` 默认仅 `db`/`backend`/`frontend-app`；Redis 保留可选 `cache` 档，关闭时行为不变；未删任何业务数据 | 2026-11-04 |
+| **GR-T-119** | 基础设施 | #109/#111/#113/#115 堆叠链因 `docker-compose.yml` 与最新 `main` 冲突未合入 | 待原线处理 | [#109](https://github.com/TianhuaYuan/GoalRoute/pull/109) | P0 | #111/#113/#115 的 base 指向 #109；#109 必须先由基础设施线 `git merge origin/main` 并做减法（单 worker、去 S3/worker 档），否则整链无法合入；已在 #109 留处理要求 | 2026-11-04 |
+| **GR-T-120** | 前端 | 前端看板与主题已合入；仪表盘去卡片外壳 #114 冲突待解 | 进行中 | [#114](https://github.com/TianhuaYuan/GoalRoute/pull/114) | ALLOW（文档） | #107/#99 已合入（`911e7c2` 前）；#114 与 #99 同文件冲突，已要求前端线 `git merge origin/main` 后重跑 `npm test` 与 `npm run build` | 2026-11-04 |
+| **GR-T-115** | 论文答辩 / 性能容量 | 容量结论进论文并标注未测项 | 待办 | 无 | P1 | 演示 1～5 人余量充足、10～20 人低并发可用、写侧约 2 倍余量；未测：跨机延迟、长稳、>10 并发、多 worker、真实 provider 生成；未测项一律 `Not Verified` | 2026-11-04 |
+| **GR-T-116** | 后端 / 安全合规 | #102 范围外交接：镜像内 `pip` 升级、`slowapi` 限流（429 走既有信封）、7 项未覆盖入台账 | 待办 | 无 | ALLOW（本机开发） | 升级后重建镜像 + 全量测试 + 迁移校验，更新 `docs/security/security-report.md` 结论；限流带测试；登录锁定/口令长度/请求体大小/诊断端点无认证/注册邮箱枚举/XSS 说明/CI 密钥扫描逐条如实标注 | 2026-11-04 |
+| **GR-T-121** | 性能容量 | 当前 `main` 未重跑 p95：只锁语义与耗时守卫 | 待办（如实标注） | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | P1 | 论文与容量结论须写「p95 数字来自性能线环境，`main` 上仅复跑回归与 <2000ms 守卫」；不得表述为 `main` 实测 p95 | 2026-11-04 |
 
 ## 3. 阻塞项（不得开工、不得代审合入）
 
@@ -154,8 +185,13 @@
 | 2026-11-04 | 新增 `GR-T-084`（R9 提醒）：任务页提醒列与汇总，日历失败降级；4 条页面用例；PR #82（`aa8058e`） | 本 PR；[`TasksPage.tsx`](../../frontend/src/pages/TasksPage.tsx) |
 | 2026-11-04 | 新增 `GR-T-085`（R11 变更历史）：目标详情只读审计表，3 条页面用例；PR #83（`de30899`） | 本 PR；[`GoalDetailPage.tsx`](../../frontend/src/pages/GoalDetailPage.tsx) |
 | 2026-11-04 | 新增 `GR-T-086`（页面级测试）：6 个页面 / 19 条，前端合计 9 文件 / 52 条；CI 超时后设 `testTimeout: 20000` 转绿；PR #84（`2a00562`） | 本 PR；[`frontend/vitest.config.ts`](../../frontend/vitest.config.ts) |
-| 2026-11-04 | 新增 `GR-T-090`（R5 规划轨迹）：六步只追加轨迹 + 只读接口；隔离库迁移与 120 条用例通过 | 本 PR；[`05-planning-trace.md`](../design/05-planning-trace.md) |
+| 2026-11-04 | 新增 `GR-T-090`（R5 规划轨迹）：六步只追加轨迹 + 只读接口；隔离库迁移与 120 条用例通过 | 本 PR；[`10-planning-trace.md`](../design/10-planning-trace.md) |
 | 2026-11-04 | 新增 `GR-T-089`（开源复用审计 + tenacity）：审计表覆盖后端 13 项 / 前端 8 项，记录星数与许可证；后端 provider 重试落地，3 条新用例 | 本 PR；[`oss-reuse-audit.md`](oss-reuse-audit.md) |
 | 2026-11-04 | 新增 `GR-T-088`（用户要求追溯登记）：三组常驻要求对证据与满足度，仅会话项单列，缺口与改法；`MAIN_AGENT_HANDBOOK.md` §5.2 接手必读第 1 项 | 本 PR；[`USER_REQUIREMENTS_REGISTER.md`](USER_REQUIREMENTS_REGISTER.md) |
 | 2026-11-04 | 新增 `GR-T-087`（数字回填 + 缺口表）：`docs/ai/requirements-gap-audit.md` R1–R12 四态表；论文/交付清单/覆盖率/状态页/证据包 §26 同步 `109 passed`、`52` 条、`26 路径 / 31 操作` | 本 PR；[`requirements-gap-audit.md`](requirements-gap-audit.md) |
 | 2026-11-04 | 新增 `GR-T-082`（前端单测 / 后端静态门槛 / 并发第二轮）：`frontend/src/api/*.test.*` 33 条（Vitest，约 5.14s）接入 CI frontend job；`ruff` 2→0、`mypy` 36→0 并接入 CI backend job，全量 `105 passed`；`test_concurrency.py` 新增跨目标/过期租约/连续失败回滚 3 条，文件 8 条 × 3 轮均通过；证据 §23–§25，浏览器 E2E 仍 `Not Verified` | 本 PR；[`test_concurrency.py`](../../backend/tests/api/test_concurrency.py)、[`vitest.config.ts`](../../frontend/vitest.config.ts)、[`pyproject.toml`](../../backend/pyproject.toml) |
+| 2026-11-04 | 合并入口批处理：合入 #105（R5，`a2d0d5a`）、#102（安全，`07dac62`）、#106（视觉 R1，`4ffe966`）、#108（治理，`b3e7f72`）；`main` = `b3e7f72` | 本 PR；各 PR 链接 |
+| 2026-11-04 | 新增 `GR-T-100`～`GR-T-112`（X-01～X-13 所有权冲突，P0/P1 分级）：X-01 已改名处置、X-03/X-09 随合入关闭、X-02/X-08 待原线解冲突、其余 P1 排期 | 本 PR；[`MULTI_AGENT_ORG.md`](MULTI_AGENT_ORG.md) §7 |
+| 2026-11-04 | 新增 `GR-T-098`（迁移编号唯一归属）：`0005` = R5 `planning_trace`（已合入），`0006` = 数据线 `agent_sessions`；其余线从 `0007` 起 | 本 PR；[`DECISIONS.md`](DECISIONS.md) `D-2026-11-04-43` |
+| 2026-11-04 | 新增 `GR-T-099`（开发库基线核实）：现行 `users=4 / goals=3 / tasks=126 / proposals=45`；旧值 `6/193/1468` 含性能线 1k 规模数据与测试夹具残留，非“某线重置”；不删业务数据 | 本 PR；开发库只读查询输出 |
+| 2026-11-04 | 新增 `GR-T-095`～`GR-T-097`（A11–A13 前端视觉验收闸）：挂进台账，状态 `待办`，未跑前保持 `Not Verified` | 本 PR；[`09-frontend-acceptance-checklist.md`](../design/09-frontend-acceptance-checklist.md) |

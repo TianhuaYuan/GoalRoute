@@ -189,6 +189,8 @@ class ProposalOut(BaseModel):
     isStale: bool
     createdAt: datetime
     updatedAt: datetime
+    rejectionReason: str | None = None
+    decidedAt: datetime | None = None
     confirmation: ConfirmationSummary | None
 
 

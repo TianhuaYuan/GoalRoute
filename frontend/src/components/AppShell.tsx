@@ -27,6 +27,7 @@ function menuItems(goalId: string | undefined): MenuProps['items'] {
       children: [
         { key: `/goals/${goalId}`, label: '概览' },
         { key: `/goals/${goalId}/tasks`, label: '阶段任务' },
+        { key: `/goals/${goalId}/board`, label: '任务看板' },
         { key: `/goals/${goalId}/execution`, label: '执行记录' },
         { key: `/goals/${goalId}/planning`, label: '方案预览' },
       ],
