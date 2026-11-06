@@ -1,0 +1,302 @@
+import { Alert, App, Button, Select, Space, Spin, Typography } from 'antd';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { PageContainer } from '../components/PageContainer';
+import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
+import { TASK_STATUS_LABEL } from '../labels';
+import { stagesForGoal, tasksForGoal } from '../mock/engine';
+import { useDemoStore } from '../store';
+import type { Task, TaskStatus } from '../types';
+import { formatMinutes, relativeDueLabel } from '../utils/format';
+
+const COLUMNS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
+
+const COLUMN_HINT: Record<TaskStatus, string> = {
+  TODO: '尚未开始',
+  IN_PROGRESS: '正在推进',
+  BLOCKED: '需要处理阻塞',
+  COMPLETED: '已记录完成',
+};
+
+const DOT_CLASS: Record<TaskStatus, string> = {
+  TODO: 'todo',
+  IN_PROGRESS: 'progress',
+  BLOCKED: 'blocked',
+  COMPLETED: 'done',
+};
+
+interface MoveFailure {
+  taskId: string;
+  title: string;
+  to: TaskStatus;
+  message: string;
+}
+
+export function BoardPage() {
+  const { goalId = '' } = useParams();
+  const navigate = useNavigate();
+  const { message } = App.useApp();
+  const { mode, state, loading, setTaskStatus } = useDemoStore();
+  const real = mode === 'api';
+
+  /** 乐观更新：先按用户意图移动行，服务端返回失败时删除覆盖、回到原列。 */
+  const [overrides, setOverrides] = useState<Record<string, TaskStatus>>({});
+  const [savingTaskId, setSavingTaskId] = useState<string | null>(null);
+  const [failure, setFailure] = useState<MoveFailure | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
+
+  useRestoreTaskViewScroll(goalId);
+
+  // 服务端状态追上乐观值后清掉覆盖，避免下次刷新时用旧意图覆盖真实数据。
+  useEffect(() => {
+    setOverrides((current) => {
+      const next: Record<string, TaskStatus> = {};
+      let changed = false;
+      for (const [taskId, status] of Object.entries(current)) {
+        const server = state.tasks.find((task) => task.taskId === taskId);
+        if (!server || server.status !== status) {
+          next[taskId] = status;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [state.tasks]);
+
+  const goal = state.goals.find((item) => item.goalId === goalId);
+
+  if (loading) {
+    return (
+      <PageContainer title="正在读取看板" breadcrumb={[{ title: '目标列表' }]}>
+        <Spin description="正在读取任务" />
+      </PageContainer>
+    );
+  }
+
+  if (!goal) {
+    return (
+      <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
+        <Button type="primary" onClick={() => navigate('/goals')}>
+          返回目标列表
+        </Button>
+      </PageContainer>
+    );
+  }
+
+  const stages = stagesForGoal(state.stages, goal.goalId);
+  const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
+  const stageTitle = new Map(stages.map((stage) => [stage.stageId, stage.title]));
+
+  const statusOf = (task: Task): TaskStatus => overrides[task.taskId] ?? task.status;
+
+  const byStatus = COLUMNS.reduce<Record<TaskStatus, Task[]>>(
+    (groups, status) => {
+      groups[status] = tasks.filter((task) => statusOf(task) === status);
+      return groups;
+    },
+    { TODO: [], IN_PROGRESS: [], BLOCKED: [], COMPLETED: [] },
+  );
+
+  async function move(task: Task, next: TaskStatus) {
+    const from = statusOf(task);
+    if (next === from || savingTaskId === task.taskId) return;
+    setFailure(null);
+    setSavingTaskId(task.taskId);
+    setOverrides((current) => ({ ...current, [task.taskId]: next }));
+
+    const result = await setTaskStatus(task.taskId, next);
+    setSavingTaskId(null);
+    if (result.ok) {
+      message.success(result.message);
+      return;
+    }
+    // 失败回滚：删掉覆盖值，行自动回到原列。
+    setOverrides((current) => {
+      const copy = { ...current };
+      delete copy[task.taskId];
+      return copy;
+    });
+    setFailure({ taskId: task.taskId, title: task.title, to: next, message: result.message });
+  }
+
+  function dropOn(status: TaskStatus, taskId: string) {
+    const task = tasks.find((item) => item.taskId === taskId);
+    if (task) void move(task, status);
+  }
+
+  return (
+    <PageContainer
+      title="任务看板"
+      breadcrumb={[
+        { title: <Link to="/goals">目标列表</Link> },
+        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
+        { title: '任务看板' },
+      ]}
+      extra={
+        <Space size={12}>
+          <TaskViewSwitch goalId={goal.goalId} current="board" />
+          <Button
+            type="primary"
+            onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
+            disabled={tasks.length === 0}
+          >
+            记录执行
+          </Button>
+        </Space>
+      }
+    >
+      <Alert
+        type="info"
+        showIcon
+        className="board-note"
+        title={
+          real
+            ? '看板、任务列表与日历读取同一份已确认任务；拖拽或点行尾状态都走 PATCH /tasks/{taskId} 与 sourceVersion 校验。'
+            : '看板、任务列表与日历共用同一份已确认任务；拖拽或点行尾状态都会走同一个状态变更。'
+        }
+        description="失败时这一行会回到原列，并在页面上给出失败原因和重试入口，不只用一条提示就消失。"
+      />
+
+      {failure ? (
+        <Alert
+          type="error"
+          showIcon
+          className="board-failure"
+          title={`「${failure.title}」没能改成「${TASK_STATUS_LABEL[failure.to]}」：${failure.message}`}
+          description="这一行已回到原来的列。可以重试，或切到任务列表刷新后再改。"
+          action={
+            <Space size={8}>
+              <Button
+                size="small"
+                onClick={() => {
+                  const task = tasks.find((item) => item.taskId === failure.taskId);
+                  setFailure(null);
+                  if (task) void move(task, failure.to);
+                }}
+              >
+                重试
+              </Button>
+              <Button size="small" onClick={() => setFailure(null)}>
+                关闭
+              </Button>
+            </Space>
+          }
+        />
+      ) : null}
+
+      {tasks.length === 0 ? (
+        <div className="board-empty">
+          <p className="board-empty__title">看板上还没有任务。</p>
+          <p className="board-empty__text">
+            先确认一版初始方案，阶段和任务会出现在这里；也可以从任务列表或日历进入同一份数据。
+          </p>
+          <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
+            去方案预览
+          </Button>
+        </div>
+      ) : (
+        <div className="board" role="group" aria-label="任务看板，按状态分列">
+          {COLUMNS.map((status) => {
+            const columnTasks = byStatus[status];
+            const over = dragOver === status;
+            return (
+              <section
+                key={status}
+                className={`board__col${over ? ' board__col--over' : ''}`}
+                aria-label={`${TASK_STATUS_LABEL[status]}列，共 ${columnTasks.length} 项`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (dragOver !== status) setDragOver(status);
+                }}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    setDragOver((current) => (current === status ? null : current));
+                  }
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragOver(null);
+                  setDraggingId(null);
+                  const taskId = event.dataTransfer?.getData('text/plain') || draggingId;
+                  if (taskId) dropOn(status, taskId);
+                }}
+              >
+                <header className="board__col-head">
+                  <h2 className="board__col-title">{TASK_STATUS_LABEL[status]}</h2>
+                  <span className="board__count">{columnTasks.length}</span>
+                </header>
+                <p className="board__col-hint">{COLUMN_HINT[status]}</p>
+                {columnTasks.length === 0 ? (
+                  <p className="board__col-empty">
+                    {over ? '松手放到这里' : '把这一列的行拖过来，或改行尾状态。'}
+                  </p>
+                ) : (
+                  <ul className="board__rows">
+                    {columnTasks.map((task) => {
+                      const relative = relativeDueLabel(task.dueDate);
+                      const saving = savingTaskId === task.taskId;
+                      return (
+                        <li
+                          key={task.taskId}
+                          className={`board__row${draggingId === task.taskId ? ' board__row--dragging' : ''}`}
+                          data-testid="board-row"
+                          data-task-id={task.taskId}
+                          data-status={statusOf(task)}
+                          aria-busy={saving}
+                          draggable
+                          onDragStart={(event) => {
+                            setDraggingId(task.taskId);
+                            event.dataTransfer?.setData('text/plain', task.taskId);
+                            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onDragEnd={() => {
+                            setDraggingId(null);
+                            setDragOver(null);
+                          }}
+                        >
+                          <span
+                            className={`board__dot board__dot--${DOT_CLASS[statusOf(task)]}`}
+                            aria-hidden="true"
+                          />
+                          <div className="board__main">
+                            <p className="board__title">{task.title}</p>
+                            <p className="board__meta">
+                              {relative} · {stageTitle.get(task.stageId) ?? task.stageId} ·{' '}
+                              {formatMinutes(task.plannedMinutes)}
+                            </p>
+                          </div>
+                          <Select<TaskStatus>
+                            className="board__status"
+                            size="small"
+                            variant="borderless"
+                            aria-label={`${task.title}的状态`}
+                            value={statusOf(task)}
+                            loading={saving}
+                            disabled={saving}
+                            options={COLUMNS.map((item) => ({
+                              value: item,
+                              label: TASK_STATUS_LABEL[item],
+                            }))}
+                            onChange={(next) => void move(task, next)}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {tasks.length > 0 ? (
+        <Typography.Paragraph type="secondary" className="board-footnote">
+          拖拽只改变状态，不改期限与预计工时；字段编辑在任务列表的「编辑」里完成，三处读取同一份任务。
+        </Typography.Paragraph>
+      ) : null}
+    </PageContainer>
+  );
+}

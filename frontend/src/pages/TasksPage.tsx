@@ -18,6 +18,7 @@ import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { PageContainer } from '../components/PageContainer';
+import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
@@ -41,6 +42,8 @@ export function TasksPage() {
   const [editPlannedMinutes, setEditPlannedMinutes] = useState(0);
   const [editCompletionCriteria, setEditCompletionCriteria] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useRestoreTaskViewScroll(goalId);
 
   const openEdit = (task: Task) => {
     setEditing(task);
@@ -204,9 +207,16 @@ export function TasksPage() {
         { title: '阶段任务' },
       ]}
       extra={
-        <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/execution`)} disabled={tasks.length === 0}>
-          记录执行
-        </Button>
+        <Space size={12}>
+          <TaskViewSwitch goalId={goal.goalId} current="list" />
+          <Button
+            type="primary"
+            onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
+            disabled={tasks.length === 0}
+          >
+            记录执行
+          </Button>
+        </Space>
       }
     >
       <Alert
@@ -216,7 +226,7 @@ export function TasksPage() {
         title={
           real
             ? '任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。'
-            : '任务列表、看板与日历共用同一份已确认任务；看板页安排在 11-13 之后。'
+            : '任务列表、看板与日历共用同一份已确认任务；看板按状态分列，可直接拖拽或点行尾状态流转。'
         }
         description={
           real
