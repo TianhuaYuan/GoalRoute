@@ -106,7 +106,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 顺序 | 动作 | 说什么 |
 | --- | --- | --- |
 | 1 | 打开 `/goals`（api 模式，页头「正式接口开发环境」） | 「同一套页面，两个数据源；默认走 api，mock 只在故障时兜底」 |
-| 2 | 新建目标 → 方案预览 → 生成初始计划（真实接口） | 「模型只产出待审方案，不直接改库；生成阶段任务列表仍为空」 |
+| 2 | 打开种子目标 `演示：三个月掌握 Python 基础` → 方案预览（已有待审方案） | 「模型只产出待审方案，不直接改库；生成阶段任务列表仍为空」 |
 | 3 | 确认并应用（带 `Idempotency-Key`） | 「重放返回原结果 `replayed=true`，不会二次写入」 |
 | 4 | （可选）编辑或拒绝方案 | 「终态守卫：拒绝/应用后不可再改，避免事后篡改」 |
 | 5 | 任务列表改状态 | 「只做受控状态转换；必须带当前 `sourceVersion`」 |
@@ -117,7 +117,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 10 | 仪表盘 `/dashboard` | 「stats 七字段投影，与目标详情同源」 |
 | 11 | （不点 UI）会话 / 轨迹 / 方案历史：用 HTTP 客户端调接口 | 「接口与测试已落地；前端没有会话页、轨迹页，不在 UI 假装点」 |
 
-演示前检查：`docker compose ps` 三服务健康、`/api/v1/ready` 为 200、演示账号能登录、演示数据已填充、`alembic current` 为 `0007`、后端已 `restart`（避免旧进程无新路由）。逐步命令与屏幕预期见 [`defense-8min-script.md`](defense-8min-script.md)。
+演示前检查：`docker compose ps` 三服务健康、`/api/v1/ready` 为 200、演示账号 `demo@goalroute.dev` 能登录、种子脚本已跑、填充完成（3 个目标 / 17 个任务）、`alembic current` 为 `0007`、后端已启动且读到最新路由（改过 `.env` 时用 `up -d --force-recreate backend`，`restart` 不重读 `.env`）。逐步命令与屏幕预期见 [`defense-8min-script.md`](defense-8min-script.md)。
 
 ## 5. 交付前检查清单
 
