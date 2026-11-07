@@ -4,6 +4,145 @@
 > 依据：`docs/ai/DECISIONS.md` 的 `D-2026-11-03-10`（本机开发四闸）与 `D-2026-11-03-12`（统一走 Docker）。
 > 本机不安装 Python/Node/PostgreSQL 运行时；缺工具就在镜像里补。
 
+## 0. 编排档位（单机生产形态）
+
+`docker-compose.yml` 按 profile 分层。**默认 `docker compose up -d` 只起 core**（`db` + `backend` + `frontend-app`），其余档位按需叠加，避免拖慢 11-13 演示。
+
+| profile | 服务 | 宿主端口 | 说明 |
+| --- | --- | --- | --- |
+| （默认 core） | `db` `backend` `frontend-app` | 5432 / 8000 / 8080 | `frontend-app` 是 nginx 托管的静态站点，读取 `frontend/dist`（先用下面的 `frontend` profile 构建一次） |
+| `cache` | `redis` | 6379 | AOF + `allkeys-lru`，128 MB 上限 |
+| `edge` | `edge` | 8443 (https) / 8081 (http→301) | nginx 反代 + 自签 TLS；需先跑 `scripts/gen-infra-secrets.ps1` |
+| `observability` | prometheus / grafana / loki / promtail / 导出器 | 9090 / 3000 / 3100 | 见 §0.1，单机轻量版 |
+| `frontend` | `frontend` | — | 原有一次性构建容器，命令不变 |
+| `frontend-dev` | `frontend-dev` | 5173 | 原有 Vite dev server，命令不变 |
+
+常用起停：
+
+```powershell
+docker compose up -d                              # 只起 core
+docker compose --profile cache --profile edge up -d
+docker compose --profile cache --profile edge --profile observability up -d
+docker compose ps                                  # 看档位实际状态
+docker compose --profile edge logs -f edge
+docker compose down                                # 停容器，保留卷
+```
+
+首次使用 `edge` 前生成自签证书（写入 gitignore 目录，不提交）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-infra-secrets.ps1
+docker compose --profile edge up -d
+```
+
+单机基线约束（全部已落在 compose 内）：
+
+- 所有常驻服务 `restart: unless-stopped`、带健康检查；
+- `mem_limit` 控制内存：db/backend 512 MB，redis 256 MB，nginx 128 MB；
+- 日志统一 `json-file`，单文件 10 MB、保留 3 个（`docker compose logs` 仍可直接读）；
+- 不开多副本、不做多后端负载均衡、不引入 K8s；单机磁盘故障无法自愈（见运维手册）。
+- **单 worker 是明确选择**：`backend` 以单进程启动，因此进程内指标与内存缓存都是准确的；1～5 人演示容量余量充足（见 `docs/testing/perf/2026-11-defense-baseline.md`）。
+
+镜像离线说明：`postgres:16`、`python:3.12-slim`、`node:22-slim`、`nginx:1.27-alpine`、`redis:7-alpine` 及可观测性镜像需在联网环境执行一次 `docker pull` / `docker build`；运行期不再访问外网。
+
+## 0.1 可观测性（单机轻量版）
+
+```powershell
+docker compose --profile cache --profile observability up -d
+# Prometheus  http://localhost:9090   Grafana http://localhost:3000（admin / .env 中的 GRAFANA_ADMIN_PASSWORD）
+# Loki        http://localhost:3100   backend-metrics http://localhost:9200/metrics
+```
+
+| 组件 | 作用 | 保留/上限 |
+| --- | --- | --- |
+| Prometheus | 抓取 `backend-metrics`、postgres-exporter、redis-exporter | 7 天 / 1 GB，先到者生效 |
+| Grafana | 预置看板 `GoalRoute 单机运行看板`（请求量、p95、5xx、DB 连接、缓存命中、后端 uptime） | 数据卷 |
+| Loki + Promtail | 采集 compose 容器日志（经 docker.sock），供看板算 p95 / 5xx | 7 天（168h） |
+| backend-metrics | 把 `/api/v1/diagnostics/metrics` JSON 转 Prometheus 文本，避免改后端 | 无持久化 |
+
+查询示例（真实返回，2026-11-04 本机）：
+
+```powershell
+curl.exe -s "http://localhost:9090/api/v1/query?query=sum(pg_stat_activity_count%7Bdatname%3D%22goalroute_dev%22%7D)"
+# {"status":"success",... "value":[...,"3"]}   ← 单 worker × pool_size 2（稳态 2~3）
+
+curl.exe -sG "http://localhost:3100/loki/api/v1/query" --data-urlencode 'query=max(quantile_over_time(0.95, {compose_service="edge"} | logfmt | unwrap request_time [5m]))'
+# p95 = 0.042 s（edge 逐请求日志样本）
+```
+
+告警规则在 `infra/prometheus/alerts.yml`（`http://localhost:9090/alerts` 查看）：
+
+- `BackendMetricsDown`：指标桥 1 分钟不可达；
+- `HighServerErrorRate`：5xx 速率 > 0.5 req/s 持续 5 分钟；
+- `PostgresConnectionsHigh`：连接数 > 80；
+- `RedisDown`：缓存档位不可达。
+
+日志轮转：所有容器 `json-file`，单文件 10 MB、最多 3 个；Loki 只保留 7 天，单机磁盘不会无限增长。
+
+限制（如实标注）：后端为单 worker，`/api/v1/diagnostics/metrics` 的进程内计数与全进程一致；指标桥每 10s 轮询一次，瞬时值最多滞后一个周期。请求量、p95、5xx 三个核心指标来自 edge 的逐请求日志，不依赖后端进程计数。
+
+## 0.2 边缘与安全（edge profile）
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/gen-infra-secrets.ps1
+docker compose --profile edge up -d
+```
+
+已生效的边界策略：
+
+| 项 | 配置 | 验收 |
+| --- | --- | --- |
+| TLS | 自签 RSA 2048，`CN=localhost, O=GoalRoute`，365 天；TLSv1.2/1.3 | `curl -k https://localhost:8443/healthz` → 200 |
+| 跳转 | 80 → 301 | `curl -s -o NUL -w "%{http_code} %{redirect_url}" http://localhost:8081/` → `301 https://localhost:8443/` |
+| 限流 | `/api/` 10 r/s，burst 20，超出 429 | 并发 40 请求出现 `429 Too Many Requests` |
+| 请求体 | `client_max_body_size 2m` | 3 MB 请求体 → `413` |
+| 响应头 | HSTS / nosniff / DENY / no-referrer / CSP；API 侧隐藏后端重复副本 | `curl -skI https://localhost:8443/` |
+| Cookie | 会话 `HttpOnly; Secure; SameSite=lax`；CSRF `Secure; SameSite=lax`（保持 JS 可读） | 注册响应 `Set-Cookie` |
+| 上游抖动 | `resolver 127.0.0.11 valid=10s` + 变量 upstream | 重建 backend 后 API 仍 200/401，不再 502 |
+| 健康探针 | 每个常驻服务 healthcheck | `docker compose ps` 全 healthy |
+
+CORS：生产同源（edge 同时提供 UI 与 `/api/`），不需要放开跨域；后端 `CORS_ORIGINS` 仅保留 dev 的 `http://localhost:5173` 与 `https://localhost:8443`。若要对接外部前端，在 `.env` 增加对应 origin，不要用 `*`。
+
+证书换正式：见 `docs/dev/operations.md`「证书轮换」。自签证书仅用于本机/内网演示，浏览器首次访问需手动信任。
+
+## 0.3 备份与恢复（单机）
+
+```powershell
+# 手动备份（默认保留最新 7 份）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup-db.ps1
+
+# 注册每日 02:30 自动备份（当前用户计划任务，无需管理员）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-backup-task.ps1
+
+# 恢复演练：还原到临时库、核对表数与 Alembic 版本、自动删临时库
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-drill.ps1
+```
+
+机制：
+
+- `pg_dump -Fc` 在 `goalroute-db` 容器内执行，`docker cp` 到 `infra/backup/out/`（gitignore），避免 PowerShell 改写二进制；
+- 文件名带 UTC 时间戳，绝不覆盖已有文件；每个 dump 配 `.sha256`；
+- 默认保留 7 份，超出按时间删最旧（演练时用 `-Keep 2` 验证：连续 3 次后剩 2 份）；
+- 磁盘剩余低于 1 GB 或 db 容器未运行时直接失败，不产生半截文件；
+- 计划任务：`GoalRouteBackup`，Next Run 2026/11/5 02:30，Status Ready。
+
+实测恢复演练（2026-11-04，当时 latest revision 为 `0004_execution_log_idempotency`、业务表 11 张；后续迁移加入后表数与版本随之上移）：
+
+```
+sha256 ok: D62A2B27...E35575D3
+source tables=11 version=0004_execution_log_idempotency
+restored tables=11 version=0004_execution_log_idempotency
+RTO=3.79 s  (create db -> restore -> verified queryable)
+[ok] restore drill passed; drill database dropped; source untouched.
+```
+
+边界（如实）：备份与数据库在同一台机器同一块磁盘，**磁盘故障无法自愈**。异地/离线副本需另准备存储（对象存储或另一台主机），当前未实现；替换步骤见 `docs/dev/operations.md`「异地备份接入」。
+
+### 替换点（本期不做，需要时从这里接）
+
+- **对象存储**：本期文件落本地卷（`./data`）。若要换成 S3/MinIO，替换 `backend/app/core/storage` 的适配层实现即可，编排上加一个 `storage` profile；当前没有该适配层，不要假设已存在。
+- **异步任务**：本期所有长任务同步执行，编排中没有 `worker` 档位。若以后要拆，先补决策记录（队列协议、租约、失败重试），再从 core 里拆出独立进程。
+
 ## 1. 前置
 
 - Docker Desktop 已安装并启动。

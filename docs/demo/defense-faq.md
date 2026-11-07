@@ -1,0 +1,117 @@
+# 答辩 FAQ：15 个高概率问题与回答要点
+
+> 版本：2026-11-04。所有回答只引用仓库内真实证据；`Not Verified` 的项目如实说明，不夸大。
+> 配套：`defense-product-narrative.md`（定位）、`defense-8min-script.md`（现场演示）、`docs/ai/requirements-gap-audit.md`（进度）。
+
+## Q1. 用一句话说清楚，GoalRoute 和普通待办 App 有什么区别？
+
+**30 秒回答**：普通待办 App 由人手工维护任务；GoalRoute 让 AI 先给出一份**待审计划**，用户看过差异、确认之后才写库，执行记录再回流成日历、统计和下一版计划的依据。核心不是「AI 帮你排」，而是「AI 的建议可以被审阅、被拒绝、被安全执行」。
+
+**证据**：`docs/requirements.md` R5–R7；`docs/design/api-skeleton.md` 的 Proposal/confirm 契约；`backend/app/services/confirm.py`。
+**不要说**：不要说「AI 自动管理你的学习」。
+
+## Q2. AI 在这个系统里到底做了什么、没做什么？
+
+**30 秒回答**：做的是「读快照 + 产出结构化的阶段/任务草案」；不做的是直接改数据库。生成阶段只产生 Proposal（待审方案），任务、阶段、执行记录在确认前一行都不写；确认时由后端校验来源版本、方案修订与幂等键，再在单事务内写入、审计、回读。
+
+**证据**：`backend/app/services/planning.py`（`capture_source` 只读快照）、`backend/app/services/confirm.py`、`PlanningPage` 的「生成说明」。
+**追问「那模型读了什么」**：目前是服务端在生成前读取目标/任务/执行记录快照；把读取过程显式记录成只读工具轨迹（`toolCalls`）是 R5 的进行中项，判据见验收文档 §2.2。
+
+## Q3. 为什么「确认」必须后端重算，而不是前端把差异直接提交？
+
+**30 秒回答**：前端提交的是「用户看到的方案内容 + 方案修订 + 来源版本 + 幂等键」，后端重新读取数据库、重算差异、再校验内容是否与待审方案一致；不一致就返回 `CONFIRMATION_CONTENT_MISMATCH`。这样前端无法裁剪命令、无法用过期的版本覆盖别人的修改。
+
+**证据**：`backend/app/services/confirm.py`（`proposal_revision`、`source_version`、内容比对）、`backend/tests/api/test_confirm.py`。
+**不要说**：不要说「前端算好了后端照着写」。
+
+## Q4. 两个人（或两个标签页）同时确认同一份方案会怎样？
+
+**30 秒回答**：按目标加 PostgreSQL advisory lock，同一目标同时只允许一个确认事务；第二个请求会得到 `CONFIRMATION_IN_PROGRESS`、`PROPOSAL_ALREADY_APPLIED` 或版本冲突，不会产生第二份任务。跨目标确认互不阻塞。租约过期后的接管与连续确认失败回滚都有用例。
+
+**证据**：`test_confirm.py`、`test_concurrency.py`（含跨目标并发、租约过期接管、连续失败回滚）；`D-2026-11-04-27` 记录的锁后刷新修复。
+**不要说**：不要说「用了数据库事务就绝对不会有并发问题」。
+
+## Q5. 幂等具体怎么做？重复点「确认」会不会写两次？
+
+**30 秒回答**：前端每次确认带 `Idempotency-Key`；后端把「键 + 请求内容」与确认记录绑定。同键同内容的重放返回既有确认结果，不重复写入；同键不同内容返回 409 `CONFIRMATION_CONTENT_MISMATCH`。确认记录本身是持久化的，所以重试不依赖内存。
+
+**证据**：`backend/app/models/entities.py` 的 confirmation 结构与唯一约束；`test_confirm.py` 的重放与内容不一致用例。
+**不要说**：不要把「幂等」说成「加了唯一索引就完事」。
+
+## Q6. 确认过程中服务崩了怎么办？
+
+**30 秒回答**：确认先落一条确认记录，再在事务里执行；超时或崩溃后记录保留，客户端可能收到 `202 RESULT_PENDING_CHECK`，通过回读接口拿到最终结果。租约默认 60 秒，过期后允许接管；中断的确认会以 `CONFIRMATION_INTERRUPTED` 之类的保存错误呈现，不会静默成功。
+
+**证据**：`backend/app/services/confirm.py`（saved_error_code、租约、回读）；`test_confirm.py` 的崩溃恢复用例；`docs/design/api-skeleton.md` §7。
+**不要说**：不要说「202 就是失败，重试就行」。
+
+## Q7. 为什么不上生产 / 为什么需求文档写 MySQL，代码是 PostgreSQL？
+
+**30 秒回答**：生产与共享环境是用户书面保持的 **BLOCK**，不是功能没做完。本机开发已按 `D-2026-11-03-10` 把数据库基线改为 PostgreSQL 16，并通过 Docker 跑通迁移（head 0004）；需求归档里的 MySQL 是原始文字，没有回写，属于已记录的基线变更。上线还缺：主机与 TLS、密钥管理、真实模型 key、多实例与异地备份、容量与安全评审。
+
+**证据**：`docs/PROJECT_STATUS.md` §BLOCK、`docs/ai/GOVERNANCE.md` §9、`D-2026-11-03-10`、`docs/dev/release-and-rollback.md`。
+**不要说**：不要说「安全已经做完，只差部署」。
+
+## Q8. 模型效果怎么样？准确率多少？
+
+**30 秒回答**：**没有真实模型评测**。当前默认 provider 是确定性 planner，用于在无 key 环境稳定验证链路；评测脚本跑了 3 个 mock 用例，结构合法率 1.0、均值 0.09ms，这只能说明「输出结构可被校验、链路可跑」，**不能代表真实模型质量**。真实 provider 接口已按 OpenAI 兼容端点预留，key 到位即可替换并补评测。
+
+**证据**：`backend/scripts/evaluate_planner.py`、`docs/testing/planner-eval-2026-11-04.md`、`docs/ai/MODEL_PROVIDER_SETUP.md`、`D-2026-11-04-02`。
+**不要说**：不要给「准确率/通过率」这类没有测过的数字。
+
+## Q9. 模型输出不合法（结构错、引用不存在、想删已完成任务）怎么办？
+
+**30 秒回答**：服务端二次校验：结构合法性、引用完整性、是否产生有效变更、是否误删已完成任务；不合法直接返回 `422 INVALID_PROPOSAL` 并带 `violations`，不静默修补。用户还可以编辑草案、移出单条新增、整单拒绝；拒绝不代表任务变化。
+
+**证据**：`planning.py` 的 `invalid_proposal`、`confirm.py` 的校验；`test_planning_proposals.py`；`PlanningPage` 结构错误提示。
+**不要说**：不要说「模型出错我们会自动修好」。
+
+## Q10. 和 Todoist / Notion / 其他 AI 排程产品比，优势在哪？
+
+**30 秒回答**：本仓库没有做同类产品的市场调研数据，只能做**能力形态对比**：多数待办产品以任务为单位、计划靠人维护；多数 AI 助手倾向直接产出结果。GoalRoute 的差异是把「生成」和「生效」拆开，加入差异预览、人工确认、幂等与审计，并且列表/看板/日历/统计同源。优势是可解释与可控写入，不是功能数量。
+
+**证据**：`docs/ai/requirements-gap-audit.md`、`docs/research/github-evaluation.md`（OSS 复用调研，不是竞品调研）。
+**不要说**：不要编「比某产品快多少 / 用户量多少」。
+
+## Q11. 为什么自己实现幂等、CSRF、错误信封，不用现成库？
+
+**30 秒回答**：写路径只有 Confirm 一处，自研的幂等键 + 内容绑定 + 确认记录能精确表达「同键同内容重放、不同内容冲突」；CSRF 用 Double Submit，错误信封固定 `{code,message,requestId,details?}`，前端只需解析一种形状。自研面小、可测、可审计。OSS 复用审计已评估过候选库，避免引入不满足约束的依赖。
+
+**证据**：`docs/ai/oss-reuse-audit.md`、`backend/tests/api/test_security_negative.py`、`test_openapi_contract.py`、`frontend/src/api/client.ts`。
+**追问「这不是重复造轮子吗」**：接受这个质疑，说明取舍是「写路径少、契约固定、依赖审计通过」；若写路径扩展，会重新评估成熟库。
+
+## Q12. 时区、夏令时、闰日怎么处理？
+
+**30 秒回答**：数据库存 UTC，日历按 `Asia/Shanghai`（可传时区）投影；「今天」与周界按目标时区计算，非法时区返回 422 `INVALID_TIMEZONE`。已有用例覆盖跨时区、春季/秋季 DST 翻转日、2028-02-29、跨年，以及 315 任务规模下日历与统计一致。
+
+**证据**：`backend/tests/api/test_boundary_cases.py`、`test_hard_boundaries.py`、`test_scale_315_tasks...`（见 `D-2026-11-04-24/-26`）。
+**不要说**：不要说「日期库会自动处理所有边界」。
+
+## Q13. 学习成果系统怎么验证？会不会用户随便点完成就算？
+
+**30 秒回答**：系统**不声称自动验证现实学习成果**；它保证的是记录口径：完成状态由用户申报，执行记录含实际分钟/内容/受阻原因，记录时间以服务端为准，24 小时内本人可更正并写审计；统计只基于这些已确认数据。这解决「有没有记录、记不准能不能改」，不解决「有没有真的学会」。
+
+**证据**：`R4` 与 `D-2026-11-04-10`；`ExecutionPage` 的提示文案；`test_tasks_execution.py`。
+**不要说**：不要说「系统能证明你真的完成了」。
+
+## Q14. 看板、仪表盘、方案历史、会话这些是不是没做完？
+
+**30 秒回答**：都在 R1–R12 范围内，状态是**进行中**，不是砍掉。已落地的部分：列表与日历同源、任务字段编辑、统计接口七字段、方案/确认/审计只读接口、认证会话隔离。剩余项各有负责线与完成判据：看板四列复用任务写入、仪表盘接 stats、方案/拒绝历史界面、R12 会话表与只读历史。旧文档里「看板不在范围」是 11-13 节点排期口径，已按 2026-11-04 的全量范围修正。
+
+**证据**：`docs/ai/requirements-gap-audit.md` §2/§5、`docs/acceptance/acceptance-criteria.md` §2、`docs/acceptance/defense-product-narrative.md` §4；PR #88。
+**不要说**：不要说「已经全部完成」，也不要说「这些不重要所以不做」。
+
+## Q15. 测试做到什么程度？浏览器 E2E 为什么是 Not Verified？
+
+**30 秒回答**：后端全量测试在本机容器内全绿（含契约、安全负向、并发、硬日历边界、315 任务规模、字段编辑），覆盖率 91%；前端 9 个文件 52 条 Vitest，含 6 个页面级用例；ruff/mypy 0 错误并接入 CI。浏览器全链路 E2E 因容器无外网无法装 Playwright、共享库写入被拒而标 `Not Verified`；已有一次 API 模式自动化 UI 走查全 PASS，但**未做人工 UI 点检**，所以闸 4 只算条件关闭。
+
+**证据**：`README.md` 测试期望、`docs/testing/coverage-baseline.md`、`docs/testing/evidence/`、`D-2026-11-04-01/-12/-29`。
+**不要说**：不要把「接口级证据」说成「已完成 UI 联调」。
+
+## 附：我认为最可能被问倒的 3 个点
+
+1. **真实模型效果**：没有 key、没有质量评测，只能讲结构与回退；若评委追问「效果到底行不行」，唯一诚实的回答是「未验证，不宣称」。
+2. **R5 工具轨迹与 R12 会话尚未落地**：闭环叙事里「AI 读了什么、跨会话怎么续」目前靠设计与接口铺垫，现场不能点；被追问细节时容易暴露进度差。
+3. **浏览器端到端未验证 + 未人工点检**：演示若在真接口模式下失败，会被质疑「是不是只有测试通过」；必须准备好 Mock 兜底与 `Not Verified` 的说明，不能硬撑。
+
+> 这三点的共同应对：**承认现状 + 给出完成判据与证据位置 + 不承诺未验证能力**。

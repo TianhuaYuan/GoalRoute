@@ -1,0 +1,38 @@
+groups:
+  - name: goalroute-single-host
+    rules:
+      - alert: BackendMetricsDown
+        expr: up{job="goalroute-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "后端指标桥不可达"
+          description: "backend-metrics 或 backend 已停止超过 1 分钟。"
+
+      - alert: HighServerErrorRate
+        expr: sum(rate(goalroute_http_server_errors_total[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "5xx 比例偏高"
+          description: "近 5 分钟 5xx 超过 0.5 req/s。"
+
+      - alert: PostgresConnectionsHigh
+        expr: pg_stat_activity_count{datname="goalroute_dev"} > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL 连接数接近上限"
+          description: "当前连接数超过 80，请检查连接池泄漏。"
+
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 不可达"
+          description: "缓存档位已停止，接口会降级为无缓存。"

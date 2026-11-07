@@ -6,13 +6,13 @@
 
 ## 1. 当前阶段
 
-**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `4a34324`（2026-11-03，PR #46 squash，可插拔 plan provider）；本页与台账的补记随 PR #47 合入，此后哈希以 `git rev-parse HEAD` 为准。后端已有业务表：Alembic 修订 `0001_baseline` → `0004_execution_log_idempotency`，`alembic current` 为 `0004 (head)`；本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
+**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `6831233`（2026-11-04，#110 数据线 squash）；同日已合入 #105（R5 规划轨迹 `a2d0d5a`）、#102（安全加固 `07dac62`）、#106（视觉 R1）、#108（治理）、#104（文档总编）、#116（合并入口收口）、#120（stats 回归测试）、#112（goalStats SQL 聚合）、#107/#99（前端主题与看板）、#122（基础设施减法）。后端 Alembic 修订 `0001_baseline` → `0006_agent_sessions`（`main` head，单 head）。基础设施堆叠 PR #109/#111/#113/#115 因 `docker-compose.yml` 与最新 `main` 冲突，仍待基础设施线基于新 `main` 合并，未合入。本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
 
 | 项 | 事实 |
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| `main` 快照 | `840eb34`（PR #78 squash），已含 #76 前端 Vitest、#77 ruff/mypy 门槛、#78 并发第二轮；本页随文档 PR（#79）更新。`feat/*` 等已合并分支随合并删除 |
+| `main` 快照 | `6831233`（PR #110 squash，2026-11-04）。后端全量测试实测 **138 passed**（scratch 库 `goalroute_main_check`，迁移到 `0006_agent_sessions`；命令见 `docs/testing/migration-reversibility.md`）。前端用例数以 CI 输出为准，本页不抄旧快照。接手时用 `git rev-parse origin/main` 对齐 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 

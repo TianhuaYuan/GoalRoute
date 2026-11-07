@@ -10,20 +10,17 @@ import { ApiStoreProvider } from './api/store';
 import { DATA_SOURCE } from './data/source';
 import { DemoStoreProvider } from './mock/store';
 import { DemoSessionProvider } from './session';
+import { buildTheme, ThemeModeProvider, useThemeMode } from './theme';
 import './index.css';
 
 dayjs.locale('zh-cn');
 
 const StoreProvider = DATA_SOURCE === 'api' ? ApiStoreProvider : DemoStoreProvider;
 
-const root = document.getElementById('root');
-if (!root) {
-  throw new Error('缺少根节点');
-}
-
-createRoot(root).render(
-  <StrictMode>
-    <ConfigProvider locale={zhCN}>
+function ThemedRoot() {
+  const { dark } = useThemeMode();
+  return (
+    <ConfigProvider locale={zhCN} theme={buildTheme(dark)}>
       <AntdApp>
         <DemoSessionProvider>
           <StoreProvider>
@@ -34,5 +31,18 @@ createRoot(root).render(
         </DemoSessionProvider>
       </AntdApp>
     </ConfigProvider>
+  );
+}
+
+const root = document.getElementById('root');
+if (!root) {
+  throw new Error('缺少根节点');
+}
+
+createRoot(root).render(
+  <StrictMode>
+    <ThemeModeProvider>
+      <ThemedRoot />
+    </ThemeModeProvider>
   </StrictMode>,
 );

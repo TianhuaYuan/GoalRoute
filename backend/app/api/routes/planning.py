@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import uuid4
@@ -26,18 +28,22 @@ from app.api.deps import require_user_with_csrf
 from app.core.config import Settings
 from app.core.db import session_scope
 from app.core.errors import ApiError
-from app.models.entities import Goal, PlanningAttempt, Proposal, User
+from app.models.entities import Goal, PlanningAttempt, PlanningTrace, Proposal, User
 from app.schemas.proposals import (
     AttemptFailure,
     AttemptMode,
     AttemptStatus,
     GenerationAttemptOut,
     PlanningAttemptRequest,
+    PlanningTraceOut,
+    PlanningTraceStepOut,
 )
 from app.services.planning import capture_source
 from app.services.providers import generate_plan
 
 router = APIRouter(prefix="/goals/{goalId}/planning-attempts", tags=["planning"])
+
+logger = logging.getLogger(__name__)
 
 NOT_FOUND = "The goal or attempt does not exist."
 CONFLICT = "The same clientRequestId was used with a different request."
@@ -155,6 +161,52 @@ def _find_by_request_id(session, goal: Goal, client_request_id: str) -> Planning
     ).scalar_one_or_none()
 
 
+def _trace_step(
+    step: str,
+    status: str,
+    started: float,
+    provider: str | None,
+    detail: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "step": step,
+        "status": status,
+        "provider": provider,
+        "durationMs": max(0, int((time.perf_counter() - started) * 1000)),
+        "detail": detail or {},
+    }
+
+
+def _persist_trace(
+    session, user: User, goal: Goal, attempt: PlanningAttempt, trace: list[dict[str, Any]]
+) -> None:
+    """Best-effort append of pipeline observations; never blocks generation."""
+
+    if not trace:
+        return
+    try:
+        session.add_all(
+            [
+                PlanningTrace(
+                    user_id=user.id,
+                    goal_id=goal.id,
+                    attempt_id=attempt.id,
+                    sequence=index,
+                    step=str(item["step"])[:32],
+                    status=str(item["status"]),
+                    provider=(str(item["provider"]) if item.get("provider") else None),
+                    duration_ms=int(item.get("durationMs") or 0),
+                    detail=item.get("detail") or {},
+                )
+                for index, item in enumerate(trace, start=1)
+            ]
+        )
+        session.commit()
+    except Exception:  # noqa: BLE001 - observability must not fail the request
+        session.rollback()
+        logger.warning("planning trace persist failed", exc_info=True)
+
+
 def _attempt_response(out: GenerationAttemptOut, status_code: int) -> JSONResponse:
     return JSONResponse(status_code=status_code, content=jsonable_encoder(out))
 
@@ -212,10 +264,27 @@ def create_attempt(
         session.refresh(attempt)
 
         # Pluggable provider (mock/deterministic by default) with fallback.
+        trace: list[dict[str, Any]] = []
+        snapshot_started = time.perf_counter()
         snapshot = capture_source(session, goal)
         snapshot["capturedAt"] = now.isoformat()
+        trace.append(
+            _trace_step(
+                "SNAPSHOT",
+                "OK",
+                snapshot_started,
+                None,
+                {
+                    "stageCount": len(snapshot.get("stages", [])),
+                    "taskCount": len(snapshot.get("tasks", [])),
+                    "revision": snapshot.get("revision"),
+                },
+            )
+        )
         try:
-            commands, diffs, provider_name = generate_plan(settings, goal, snapshot)
+            commands, diffs, provider_name = generate_plan(
+                settings, goal, snapshot, trace=trace
+            )
         except ApiError:
             session.execute(
                 update(PlanningAttempt)
@@ -228,6 +297,7 @@ def create_attempt(
                 )
             )
             session.commit()
+            _persist_trace(session, user, goal, attempt, trace)
             raise ApiError(
                 502,
                 "MODEL_OUTPUT_INVALID",
@@ -244,7 +314,7 @@ def create_attempt(
                 PlanningAttempt.cancel_requested_at.is_(None),
                 PlanningAttempt.executor_owner == _owner(request),
                 PlanningAttempt.executor_epoch == 1,
-                PlanningAttempt.deadline_at > text("now()"),
+                PlanningAttempt.deadline_at > datetime.now(UTC),
                 text("EXISTS (SELECT 1 FROM goals WHERE id = :goal_id AND revision = :rev)").bindparams(
                     goal_id=goal.id, rev=attempt.source_version
                 ),
@@ -256,6 +326,7 @@ def create_attempt(
             session.rollback()
             fresh = _load_attempt(session, goal, attempt_public_id)
             _converge(session, fresh, settings)
+            _persist_trace(session, user, goal, fresh, trace)
             if fresh.status == "TIMED_OUT":
                 raise ApiError(504, "GENERATION_TIMED_OUT", "Generation timed out.")
             return _attempt_response(_attempt_out(session, fresh, goal), 200)
@@ -274,9 +345,20 @@ def create_attempt(
             diffs=diffs,
             summary=f"Planner output via provider={provider_name}.",
         )
+        persist_started = time.perf_counter()
         session.add(proposal)
         session.commit()
         session.refresh(attempt)
+        trace.append(
+            _trace_step(
+                "PERSIST_PROPOSAL",
+                "OK",
+                persist_started,
+                provider_name,
+                {"proposalId": proposal.public_id, "attemptStatus": attempt.status},
+            )
+        )
+        _persist_trace(session, user, goal, attempt, trace)
         return _attempt_out(session, attempt, goal)
 
 
@@ -310,6 +392,60 @@ def get_attempt(
         attempt = _load_attempt(session, goal, attemptId)
         _converge(session, attempt, settings)
         return _attempt_out(session, attempt, goal)
+
+
+@router.get("/{attemptId}/trace", response_model=PlanningTraceOut)
+def get_attempt_trace(
+    goalId: str,
+    attemptId: str,
+    request: Request,
+    user: User = Depends(require_user_with_csrf),
+) -> PlanningTraceOut:
+    """Read-only pipeline observations for one attempt (R5)."""
+
+    with session_scope(request.app.state.session_factory) as session:
+        goal = _load_goal(session, goalId, user)
+        attempt = _load_attempt(session, goal, attemptId)
+        rows = (
+            session.execute(
+                select(PlanningTrace)
+                .where(PlanningTrace.attempt_id == attempt.id)
+                .order_by(PlanningTrace.sequence)
+            )
+            .scalars()
+            .all()
+        )
+        provider = next((row.provider for row in reversed(rows) if row.provider), None)
+        fallback_reason = next(
+            (
+                (row.detail or {}).get("reason")
+                for row in rows
+                if row.status == "FALLBACK"
+            ),
+            None,
+        )
+        return PlanningTraceOut(
+            attemptId=attempt.public_id,
+            goalId=goal.public_id,
+            status=cast(AttemptStatus, attempt.status),
+            provider=provider,
+            mock=provider == "mock",
+            fallbackReason=fallback_reason,
+            startedAt=attempt.started_at,
+            finishedAt=attempt.finished_at,
+            steps=[
+                PlanningTraceStepOut(
+                    sequence=row.sequence,
+                    step=row.step,
+                    status=cast(Any, row.status),
+                    provider=row.provider,
+                    durationMs=row.duration_ms,
+                    detail=row.detail or {},
+                    recordedAt=row.created_at,
+                )
+                for row in rows
+            ],
+        )
 
 
 @router.post("/{attemptId}/cancel", status_code=202, response_model=GenerationAttemptOut)
