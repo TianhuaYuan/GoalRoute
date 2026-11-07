@@ -177,11 +177,13 @@ def test_seed_then_reset_only_removes_demo_goals(
     demo_goals = [goal for goal in goals if goal["title"].startswith(DEMO_PREFIX)]
     assert len(demo_goals) == 2
 
+    python_goal = next(goal for goal in demo_goals if "Python" in goal["title"])
     detail = client.get(
-        f"/api/v1/goals/{demo_goals[0]['goalId']}", headers=_headers(client)
+        f"/api/v1/goals/{python_goal['goalId']}", headers=_headers(client)
     ).json()
-    assert len(detail["stages"]) >= 3
-    assert len(detail["tasks"]) >= 6
+    assert len(detail["stages"]) == 4
+    assert len(detail["tasks"]) == 8
+    assert {task["status"] for task in detail["tasks"]} >= {"COMPLETED", "IN_PROGRESS", "TODO"}
 
     # 再次填充应替换而不是叠加。
     again = client.post("/api/v1/demo/seed", headers=_headers(client))
