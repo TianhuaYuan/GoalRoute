@@ -543,6 +543,10 @@ class AgentMessage(IdMixin, Base):
         BigInteger, ForeignKey("proposals.id"), nullable=True
     )
     payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # Append replay support (revision 0007). NULL keeps rows written before the
+    # column existed and rows that did not carry an Idempotency-Key valid.
+    idempotency_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
@@ -554,6 +558,13 @@ class AgentMessage(IdMixin, Base):
         CheckConstraint("sequence_no >= 1", name="sequence_positive"),
         Index("ix_agent_messages_session_id_created_at", "session_id", "created_at"),
         Index("ix_agent_messages_attempt_id", "attempt_id"),
+        Index(
+            "uq_agent_messages_idempotency",
+            "session_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
     )
 
 

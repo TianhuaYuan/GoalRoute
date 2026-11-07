@@ -38,6 +38,9 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/tasks/{taskId}/execution-logs/{logId}",
     "/api/v1/diagnostics/errors",
     "/api/v1/diagnostics/metrics",
+    "/api/v1/agent-sessions",
+    "/api/v1/agent-sessions/{sessionId}",
+    "/api/v1/agent-sessions/{sessionId}/messages",
 }
 
 EXPECTED_METHODS = {
@@ -68,6 +71,9 @@ EXPECTED_METHODS = {
     "/api/v1/tasks/{taskId}/execution-logs/{logId}": {"patch"},
     "/api/v1/diagnostics/errors": {"get"},
     "/api/v1/diagnostics/metrics": {"get"},
+    "/api/v1/agent-sessions": {"get", "post"},
+    "/api/v1/agent-sessions/{sessionId}": {"get"},
+    "/api/v1/agent-sessions/{sessionId}/messages": {"post"},
 }
 
 # These business areas are not registered in this revision (no 501 stubs).
@@ -136,6 +142,7 @@ def test_route_modules_follow_the_allow_list() -> None:
     route_files = sorted(path.name for path in (BACKEND_ROOT / "app" / "api" / "routes").glob("*.py"))
     assert route_files == [
         "__init__.py",
+        "agent_sessions.py",
         "auth.py",
         "confirm.py",
         "diagnostics.py",
@@ -147,9 +154,10 @@ def test_route_modules_follow_the_allow_list() -> None:
     ]
 
 
-def test_business_schema_is_mapped_with_six_revisions() -> None:
+def test_business_schema_is_mapped_with_all_revisions() -> None:
     # The local development gate opened on 2026-11-03 (D-2026-11-03-10).
-    # R5 (planning_traces, 0005) and R12 (agent_*, 0006) are both merged here.
+    # R5 (planning_traces, 0005), R12 (agent_*, 0006) and the R12 append
+    # idempotency columns (0007) are all merged here.
     base_tables = {
         "users",
         "auth_sessions",
@@ -178,4 +186,5 @@ def test_business_schema_is_mapped_with_six_revisions() -> None:
         "0004_execution_log_idempotency.py",
         "0005_planning_trace.py",
         "0006_agent_sessions.py",
+        "0007_agent_message_idempotency.py",
     ]
