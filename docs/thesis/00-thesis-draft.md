@@ -8,7 +8,7 @@
 
 个人学习计划工具的常见失败点不在「列出任务」，而在「计划与执行之间缺少一条可验证的闭环」：自由文本计划难以稳定落库，AI 生成结果难以安全应用，执行记录与进度统计容易失去一致性。GoalRoute 以「目标—阶段—任务」三层结构为数据骨架，把一次规划建模为**一次可审计的确认事务**：模型只产出结构化方案（proposal），方案经服务端结构校验与差异（diff）计算后由用户显式确认，确认过程以幂等键、源版本号、内容摘要和审计记录共同约束；执行侧提供任务状态机、执行记录与限时纠错，并以只读统计与日历投影反馈进度。
 
-系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 与 CI 环境完成端到端验证：后端容器内测试 `154 passed`，语句覆盖率 `91%`（`2177` 条语句、`197` 条未覆盖）；OpenAPI 实测 `30` 条路径 / `32` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端 `12` 个文件、`65` 条 Vitest 用例通过（含主要页面用例），构建通过（`2212` 个模块）；后端 `ruff` 与 `mypy` 均为 `0` 错误并接入 CI。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
+系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 与 CI 环境完成工程验证：后端容器内测试 `154 passed`，语句覆盖率 `91%`（`2177` 条语句、`197` 条未覆盖）；OpenAPI 实测 `30` 条路径 / `32` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端 `12` 个文件、`65` 条 Vitest 用例通过（含主要页面用例），构建通过（`2212` 个模块）；后端 `ruff` 与 `mypy` 均为 `0` 错误并接入 CI。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
 
 **关键词**：学习目标管理；结构化生成；确认事务；幂等；审计；FastAPI；PostgreSQL
 
@@ -62,15 +62,17 @@
 
 ### 3.2 数据模型
 
-核心实体与约束（迁移 `0001`–`0007`，`head` 共 14 张表，业务表 13 张）：
+核心实体与约束（迁移 `0001`–`0007`，`head` 为 `0007`，共 14 张表，业务表 13 张）：
 
 - `goals`：目标主体，`revision` 单调递增，用于生成 `sourceVersion`。
 - `stages` / `tasks`：阶段与任务，任务带状态、期限、预计与实际分钟数。
 - `planning_attempts`：一次生成尝试，记录请求 id、状态、错误与结果引用。
+- `planning_traces`：一次生成尝试内的六步轨迹，`(attempt_id, sequence)` 唯一、append-only，状态为 `OK`/`FALLBACK`/`FAILED`。
 - `proposals`：结构化方案，带 `proposal_revision`、`source_version`、`summary` 与命令集。
 - `confirmation_executions`：确认执行记录，保存幂等键、内容摘要、结果与失败落态。
 - `execution_logs`：执行记录，支持 24 小时内本人纠错并写审计。
 - `goal_audits`：只读审计流水，记录确认、任务状态与执行记录变更。
+- `agent_sessions` / `agent_messages`：后端智能体会话与消息；消息序号由服务端在会话行锁内分配，同一会话内的幂等键由部分唯一索引兜底；前端无会话页面。
 - `users` / `auth_sessions`：账号与会话。
 
 设计要点：**身份只来自服务端会话**，客户端传入的 `userId` 一律不采信；跨账号访问统一返回 `404`，避免泄露资源是否存在。详见 [`02-data-model.md`](02-data-model.md)。
@@ -118,7 +120,7 @@
 
 ### 5.2 前端质量
 
-前端在 api 模式接通真实接口（目标、方案、任务状态、执行记录、统计、日历）；审计为后端只读接口，前端未提供审计页。本轮补充：skip link 与 `nav`/`main` 地标、`aria-busy`、图表 `role="img"` 与汇总 `aria-label`、全局错误 `Alert` + 「重试」、日历失败重试与空态文案。新增 Vitest/jsdom/Testing Library 仅作 `devDependencies`，运行时不新增依赖。**读屏、逐控件 Tab 顺序与 axe 扫描未验证**。
+前端在 api 模式接通真实接口（目标、方案、任务状态、执行记录、统计、日历与审计）；审计为后端只读接口，前端在目标详情提供变更历史视图，无独立审计页。本轮补充：skip link 与 `nav`/`main` 地标、`aria-busy`、图表 `role="img"` 与汇总 `aria-label`、全局错误 `Alert` + 「重试」、日历失败重试与空态文案。新增 Vitest/jsdom/Testing Library 仅作 `devDependencies`，运行时不新增依赖。**读屏、逐控件 Tab 顺序与 axe 扫描未验证**。
 
 ### 5.3 交付与运维
 
@@ -154,7 +156,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 - CSRF 先于资源解析：9 条写路径在缺少/错误 CSRF 时一律 `403`，不泄露资源存在性。
 - 会话：篡改令牌、登出后重放均 `401`；Session Cookie 为 `HttpOnly` + `SameSite=Lax`。
-- 跨账号隔离：12 条路径（目标 detail/stats/calendar/proposals/audits、方案 GET/PUT/reject、任务 PATCH、执行记录 GET/POST/PATCH）全部 `404`。
+- 跨账号隔离：19 条带资源 ID 路由（目标、任务、执行记录、方案、审计、会话与会话消息等）全部 `404`；计数口径为“全部带资源 ID 的路由”，与表4-5 一致。
 
 依赖扫描（只报告、未改版本）：`npm audit` 对 `198` 个依赖报 `0` 漏洞；`pip-audit` 对应用运行时依赖报 `0` 漏洞，唯一命中是基础镜像的 `pip 25.0.1`（6 个唯一告警，修复版 25.3–26.2）。
 
@@ -172,9 +174,9 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 ### 6.5 备份与恢复
 
-早期一次性演练：`pg_dump -Fc` 导出 `115112` bytes → 恢复至临时库 → 11 张 `public` 表逐表行数一致（`Compare-Object` 无差异）→ 删除临时库与 dump。
+早期一次性演练（该次演练时点）：`pg_dump -Fc` 导出 `115112` bytes → 恢复至临时库 → 11 张 `public` 表逐表行数一致（`Compare-Object` 无差异）→ 删除临时库与 dump。
 
-脚本化后复测（`scripts/backup.ps1` / `scripts/restore.ps1`，证据包 §16）：备份 `67691` bytes、归档 `124` 项、SHA-256 留痕；恢复到新建临时库后 `tables=11`、`alembicVersion=0004_execution_log_idempotency`，临时库默认删除且 `liveDatabaseTouched=false`。拒绝覆盖开发库、拒绝缺失文件、拒绝已存在库三条路径均退出码 `1`。开发库未被覆盖或删除；定时/增量备份与跨机恢复未做。
+脚本化后复测（该次演练时点；`scripts/backup.ps1` / `scripts/restore.ps1`，证据包 §16）：备份 `67691` bytes、归档 `124` 项、SHA-256 留痕；恢复到新建临时库后 `tables=11`、`alembicVersion=0004_execution_log_idempotency`（历史快照，当前 `head` 为 `0007`、业务表 13 张），临时库默认删除且 `liveDatabaseTouched=false`。拒绝覆盖开发库、拒绝缺失文件、拒绝已存在库三条路径均退出码 `1`。开发库未被覆盖或删除；定时/增量备份与跨机恢复未做。
 
 ### 6.6 性能基线（本机，非生产容量）
 
@@ -235,7 +237,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 ### 6.9 前端构建与自动化走查
 
-前端单元测试：Vitest 3.2.4 + jsdom + Testing Library，`9` 个测试文件 / `52` 条用例全绿（本机约 `25s`），覆盖 adapter 的 DTO→视图映射、错误信封解析、CSRF/幂等键请求头、store 的生成/重算/确认/拒绝状态流转，以及统计与日历的降级行为；页面级用例覆盖目标列表、目标详情（编辑与审计时间线）、阶段任务（提醒列与汇总）、执行记录（更正回调）、方案预览、演示登录的渲染、空态、错误态与交互回调。该步骤已接入 CI 的 `frontend` job（`npm test`），页面用例在 CI 上单条可能超过默认 5s，`vitest.config.ts` 将 `testTimeout` 放宽到 `20s`（`D-2026-11-04-34`）。
+前端单元测试：Vitest 3.2.4 + jsdom + Testing Library，`9` 个测试文件 / `52` 条用例全绿（本机约 `25s`），覆盖 adapter 的 DTO→视图映射、错误信封解析、CSRF/幂等键请求头、store 的生成/重算/确认/拒绝状态流转，以及统计与日历的降级行为；10 个页面中 8 个有页面级用例，覆盖目标列表、目标详情（编辑与审计时间线）、阶段任务（提醒列与汇总）、看板（四列、拖拽/下拉、失败不搬家）、执行记录（更正回调）、方案预览、仪表盘（聚合、空态、失败重试）与演示登录的渲染、空态、错误态与交互回调；新建目标与日历无独立页面用例。该步骤已接入 CI 的 `frontend` job（`npm test`），页面用例在 CI 上单条可能超过默认 5s，`vitest.config.ts` 将 `testTimeout` 放宽到 `20s`（`D-2026-11-04-34`）。
 
 `npm run build`（`tsc -b && vite build`）通过，`2212` 个模块，约 `19.55s`。此前的自动化浏览器探针在 api 模式跑通 9 步主链路（注册 → 建目标 → 生成 → 确认 → 改状态 → 建记录 → 更正 → 统计 → 日历），证据见 [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §6.1。**该结果不是人工可用性点检**。
 
@@ -274,7 +276,7 @@ Success: no issues found in 42 source files
 2. **单一账号规模**：当前验证以单用户与双账号隔离为主，未覆盖多租户、配额与大规模并发。
 3. **审计只读**：审计用于追责与解释，未提供回放/撤销工具；后续可基于审计流水做「方案回滚」。
 4. **前端可访问性未完成闭环**：地标、标签与失败重试已落地，但真实读屏与键盘走查仍缺。
-5. **部署形态简单**：本机 Compose 无高可用、无外部指标存储，生产化需补监控、限流与备份策略。
+5. **部署形态简单**：本机 Compose 已具备 Prometheus/Grafana/Loki、边缘限流与每日备份，但无高可用、无异地备份；生产化仍需补高可用、跨机恢复与发布演练。
 
 ## 8 结论
 
