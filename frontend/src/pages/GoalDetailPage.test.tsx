@@ -143,9 +143,15 @@ function renderPage(store: StoreApi, goalId = 'g1') {
 describe('GoalDetailPage', () => {
   it('展示目标字段与变更历史，并可通过编辑弹窗提交 updateGoal', async () => {
     const updateGoal = vi.fn(async () => ({ ok: true, message: '已保存目标 g1（sourceVersion sv-3）。' }));
-    renderPage(makeStore({ updateGoal }));
+    const { container } = renderPage(makeStore({ updateGoal }));
 
     expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
+    // 单锚点：完成率数字，不再有四张等权指标卡，也不再包一层 Card。
+    expect((await screen.findAllByText('完成率')).length).toBeGreaterThan(0);
+    expect(screen.getByText('计划分钟')).toBeTruthy();
+    expect(screen.getByText('实际分钟')).toBeTruthy();
+    expect(screen.getByText('逾期任务')).toBeTruthy();
+    expect(container.querySelector('.ant-card')).toBeNull();
     expect((await screen.findAllByText(/title: 旧标题 → 八周 Python 基础/)).length).toBeGreaterThan(0);
     expect(screen.getByText('变更历史')).toBeTruthy();
 
@@ -160,6 +166,17 @@ describe('GoalDetailPage', () => {
       weeklyAvailableMinutes: 240,
       dueDate: '2026-12-31',
     });
+  });
+
+  it('统计接口失败时保留本地计数并给出页内重试入口', async () => {
+    renderPage(makeStore({ getStats: () => Promise.reject(new Error('stats unavailable')) }));
+
+    expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText(/统计读取失败，显示的是本地计数/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /重\s*试/ })).toBeTruthy();
+    expect(screen.getByText('计划分钟')).toBeTruthy();
   });
 
   it('审计读取失败时显示错误，不隐藏目标详情', async () => {
