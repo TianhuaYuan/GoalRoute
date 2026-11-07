@@ -339,6 +339,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `POST /api/v1/goals/{goalId}/planning-attempts` | `{clientRequestId,mode,intent?}`；按 `(goal_id, clientRequestId)` 幂等 | 新建 `201`；同请求重放 `200`；同 id 不同请求 `409 GENERATION_REQUEST_CONFLICT` |
 | `GET /api/v1/goals/{goalId}/planning-attempts?clientRequestId=` | 按请求 id 找回尝试（跨会话可查） | `200`；无则 `404` |
 | `GET /api/v1/goals/{goalId}/planning-attempts/{attemptId}` | 尝试状态 | `200` |
+| `GET /api/v1/goals/{goalId}/planning-attempts/{attemptId}/trace` | 规划轨迹（只读、仅摘要/耗时/provider/回退原因） | `200`；`D-2026-11-04-41` |
 | `POST /api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel` | 置 `cancel_requested_at` 并收敛 | `202` |
 | `GET /api/v1/proposals/{proposalId}` | 方案、服务端 diffs、`isStale`、已提交确认引用 | `200` |
 | `PUT /api/v1/proposals/{proposalId}` | 整表替换命令；`proposalRevision` 必须匹配 | `200`（revision+1）；不匹配 `409 PROPOSAL_REVISION_CONFLICT` |
@@ -392,7 +393,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 > 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
 
-### 14.1 实测路由表（26 条路径 / 31 个操作）
+### 14.1 实测路由表（30 条路径 / 36 个操作）
 
 「认证」指服务端 Session；「CSRF」只对 POST/PUT/PATCH/DELETE 生效（GET 跳过）。身份只来自 Cookie，客户端 `userId` 一律不采信。
 
@@ -417,6 +418,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | POST | `/api/v1/goals/{goalId}/planning-attempts` | 是 | 是 | `201` 新建 / `200` 幂等重放 / `409 GENERATION_REQUEST_CONFLICT` |
 | GET | `/api/v1/goals/{goalId}/planning-attempts?clientRequestId=` | 是 | — | 按请求 id 找回 |
 | GET | `/api/v1/goals/{goalId}/planning-attempts/{attemptId}` | 是 | — | 尝试状态 |
+| GET | `/api/v1/goals/{goalId}/planning-attempts/{attemptId}/trace` | 是 | — | 只读规划轨迹（`D-2026-11-04-41`） |
 | POST | `/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel` | 是 | 是 | `202` 取消请求 |
 | GET | `/api/v1/proposals/{proposalId}` | 是 | — | 方案 + 服务端 diffs + `isStale` |
 | PUT | `/api/v1/proposals/{proposalId}` | 是 | 是 | 整表替换；`proposalRevision` 不匹配 `409` |
@@ -429,6 +431,10 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 是 | 是 | 仅本人 / 24 小时内 / 仅 `actualMinutes`+`content`，写审计（`D-2026-11-04-10`） |
 | GET | `/api/v1/diagnostics/errors?limit=` | 公开 | — | 仅 `APP_ENV=local`；其他环境 `404`（`D-2026-11-04-13`） |
 | GET | `/api/v1/diagnostics/metrics` | 公开 | — | 仅 `APP_ENV=local`（`D-2026-11-04-15`） |
+| POST | `/api/v1/agent-sessions` | 是 | 是 | `201`；`goalId` 可空，`title` ≤200（`D-2026-11-04-46`） |
+| GET | `/api/v1/agent-sessions?limit=&offset=` | 是 | — | 按用户隔离；`last_activity_at DESC` |
+| GET | `/api/v1/agent-sessions/{sessionId}` | 是 | — | 会话 + `messages`（按 `sequenceNo`）；跨账号 `404` |
+| POST | `/api/v1/agent-sessions/{sessionId}/messages` | 是 | 是 | 需 `Idempotency-Key`；序号服务端自增；重放 `200`、同键异体 `409` |
 
 ### 14.2 错误码总表
 
@@ -480,7 +486,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 $ docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py
 2 passed, 1 warning in 0.42s
 
-$ curl http://localhost:8000/openapi.json   # 26 paths / 31 operations
+$ curl http://localhost:8000/openapi.json   # 27 paths / 32 operations
 ```
 
 发现过程记录：首次实测缺 `GET /goals/{goalId}/audits`，原因是运行中的 uvicorn 未随源码重载；`docker compose restart backend` 后一致。该现象只影响本机开发容器，不是代码缺失。

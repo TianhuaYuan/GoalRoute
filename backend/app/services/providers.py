@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Any, Protocol
 
 import httpx
+from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from app.core.config import Settings
 from app.core.errors import ApiError
@@ -46,6 +48,34 @@ SYSTEM_PROMPT = """你是 GoalRoute 的计划生成器。根据用户目标与�
 
 class ProviderError(RuntimeError):
     """Provider could not produce a usable plan; callers may fall back."""
+
+
+class TransientProviderError(ProviderError):
+    """Retryable provider failure (HTTP 429/5xx or transport error)."""
+
+
+RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+PROVIDER_MAX_ATTEMPTS = 3
+
+
+@retry(
+    retry=retry_if_exception_type((TransientProviderError, httpx.TransportError)),
+    stop=stop_after_attempt(PROVIDER_MAX_ATTEMPTS),
+    wait=wait_exponential(multiplier=0.2, max=1.5),
+    reraise=True,
+)
+def _post_chat(
+    client: httpx.Client,
+    endpoint: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+) -> httpx.Response:
+    """POST once per attempt; 429/5xx and transport errors are retried upstream."""
+
+    response = client.post(endpoint, headers=headers, json=body)
+    if response.status_code in RETRYABLE_STATUS:
+        raise TransientProviderError(f"provider returned HTTP {response.status_code}")
+    return response
 
 
 class PlanProvider(Protocol):
@@ -209,14 +239,17 @@ class OpenAICompatibleProvider:
         }
         try:
             with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                response = client.post(
+                response = _post_chat(
+                    client,
                     self._endpoint,
-                    headers={
+                    {
                         "Authorization": f"Bearer {self._api_key}",
                         "Content-Type": "application/json",
                     },
-                    json=body,
+                    body,
                 )
+        except TransientProviderError as exc:
+            raise ProviderError(str(exc)) from exc
         except httpx.HTTPError as exc:
             raise ProviderError(f"provider request failed: {type(exc).__name__}") from exc
 
@@ -254,26 +287,165 @@ def build_provider(settings: Settings) -> PlanProvider:
     )
 
 
+TraceStep = dict[str, Any]
+
+
+def _elapsed_ms(started: float) -> int:
+    return max(0, int((time.perf_counter() - started) * 1000))
+
+
+def _record_trace(
+    trace: list[TraceStep] | None,
+    step: str,
+    status: str,
+    started: float,
+    provider: str | None,
+    detail: dict[str, Any] | None = None,
+) -> None:
+    """Append one pipeline observation; never stores prompts or raw output."""
+
+    if trace is None:
+        return
+    trace.append(
+        {
+            "step": step,
+            "status": status,
+            "provider": provider,
+            "durationMs": _elapsed_ms(started),
+            "detail": detail or {},
+        }
+    )
+
+
+def _fallback_plan(
+    goal: Goal,
+    snapshot: dict[str, Any],
+    trace: list[TraceStep] | None,
+    reason: str,
+    *,
+    emit_plan_step: bool,
+    plan_reason_provider: str | None = "deterministic",
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
+    started = time.perf_counter()
+    commands = design_plan(goal, snapshot)
+    if emit_plan_step:
+        _record_trace(
+            trace,
+            "PROVIDER_PLAN",
+            "FALLBACK",
+            started,
+            plan_reason_provider,
+            {"reason": reason, "commandCount": len(commands)},
+        )
+    started = time.perf_counter()
+    normalized = validate_command_shape(commands)
+    _record_trace(
+        trace,
+        "VALIDATE_COMMANDS",
+        "OK",
+        started,
+        "deterministic",
+        {"commandCount": len(normalized)},
+    )
+    started = time.perf_counter()
+    diffs = evaluate_commands(normalized, snapshot)
+    _record_trace(
+        trace,
+        "EVALUATE_DIFFS",
+        "OK",
+        started,
+        "deterministic",
+        {"diffCount": len(diffs)},
+    )
+    return normalized, diffs, f"deterministic(fallback={reason})"
+
+
 def generate_plan(
     settings: Settings,
     goal: Goal,
     snapshot: dict[str, Any],
+    *,
+    trace: list[TraceStep] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
     """Return `(commands, diffs, provider_label)`.
 
     Tries the configured provider; on any provider or validation failure falls
     back to the deterministic planner. The label is stored with the proposal so
     the fallback is visible without schema changes.
+
+    When `trace` is provided, pipeline metadata (step name, status, provider,
+    duration, counts and failure reason) is appended for R5. No prompt text or
+    raw model output is ever recorded.
     """
 
+    started = time.perf_counter()
     try:
         provider = build_provider(settings)
-        commands = validate_command_shape(provider.plan(goal, snapshot))
-        diffs = evaluate_commands(commands, snapshot)
-        return commands, diffs, provider.name
+    except ProviderError as exc:
+        reason = str(exc)
+        _record_trace(trace, "PROVIDER_SELECT", "FAILED", started, None, {"reason": reason})
+        logger.warning("plan provider fell back to deterministic planner: %s", reason)
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=True)
+
+    _record_trace(
+        trace,
+        "PROVIDER_SELECT",
+        "OK",
+        started,
+        provider.name,
+        {"configured": (settings.model_provider or "mock")},
+    )
+
+    started = time.perf_counter()
+    try:
+        commands = provider.plan(goal, snapshot)
     except (ProviderError, ApiError) as exc:
         reason = getattr(exc, "code", None) or str(exc)
+        _record_trace(
+            trace, "PROVIDER_PLAN", "FALLBACK", started, provider.name, {"reason": reason}
+        )
         logger.warning("plan provider fell back to deterministic planner: %s", reason)
-        commands = design_plan(goal, snapshot)
-        diffs = evaluate_commands(commands, snapshot)
-        return commands, diffs, f"deterministic(fallback={reason})"
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False)
+    _record_trace(
+        trace,
+        "PROVIDER_PLAN",
+        "OK",
+        started,
+        provider.name,
+        {"commandCount": len(commands) if isinstance(commands, list) else None},
+    )
+
+    started = time.perf_counter()
+    try:
+        normalized = validate_command_shape(commands)
+    except ProviderError as exc:
+        reason = str(exc)
+        _record_trace(
+            trace, "VALIDATE_COMMANDS", "FAILED", started, provider.name, {"reason": reason}
+        )
+        logger.warning("plan provider fell back to deterministic planner: %s", reason)
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False)
+    _record_trace(
+        trace,
+        "VALIDATE_COMMANDS",
+        "OK",
+        started,
+        provider.name,
+        {"commandCount": len(normalized)},
+    )
+
+    started = time.perf_counter()
+    try:
+        diffs = evaluate_commands(normalized, snapshot)
+    except ApiError as exc:
+        reason = getattr(exc, "code", None) or "INVALID_COMMANDS"
+        _record_trace(
+            trace, "EVALUATE_DIFFS", "FAILED", started, provider.name, {"reason": reason}
+        )
+        logger.warning("plan provider fell back to deterministic planner: %s", reason)
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False)
+
+    _record_trace(
+        trace, "EVALUATE_DIFFS", "OK", started, provider.name, {"diffCount": len(diffs)}
+    )
+    return normalized, diffs, provider.name

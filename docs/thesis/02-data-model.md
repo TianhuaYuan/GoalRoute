@@ -37,7 +37,7 @@
 | `0003_goal_completion_criteria` | 目标完成条件 | `alembic current` 逐级正确 |
 | `0004_execution_log_idempotency` | 执行记录三个可空列 + 部分唯一索引 | 升降级 `head → 0003 → 0002 → 0001 → head` 通过 |
 
-真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；`head` 11 张表、版本 `0004`；开发库 `pg_dump` 144171 bytes（备份在工作区外，不删卷）。
+真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；`head` 11 张表、版本 `0004`；开发库 `pg_dump -Fc` 2026-11-04 校对时实测 `52974` bytes（归档体积随数据量变化，早期演练记录为 `115112` / `67691` bytes；备份在工作区外，不删卷）。
 
 ## 4. 幂等与恢复的数据设计
 

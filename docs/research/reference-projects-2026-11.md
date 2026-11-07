@@ -13,9 +13,9 @@
 
 | 仓库 | 拟借鉴 |
 | --- | --- |
-| [ant-design/ant-design-pro](https://github.com/ant-design/ant-design-pro) | 后台布局、路由、权限壳、列表/表单页模式（与 Ant Design 基线一致） |
-| [ant-design/pro-components](https://github.com/ant-design/pro-components) | ProTable / ProForm / PageContainer 等高效业务组件 |
-| [ant-design/pro-chat](https://github.com/ant-design/pro-chat) | 智能体会话与建议预览的聊天气泡/消息流 UI 参考 |
+| [ant-design/ant-design-pro](https://github.com/ant-design/ant-design-pro) | 后台布局、路由、权限壳、列表/表单页模式（与 Ant Design 基线一致）。**仅作设计参考，不引入代码**（`D-2026-11-04-19`、`frontend-ui-kit.md` §1） |
+| [ant-design/pro-components](https://github.com/ant-design/pro-components) | ProTable / ProForm / PageContainer 等业务组件。**否决**：硬约束禁止安装该包（`MAIN_AGENT_HANDBOOK.md` H-04、ADR-0001 D2）；仅可借鉴页面结构，不得写成候选依赖 |
+| [ant-design/pro-chat](https://github.com/ant-design/pro-chat) | 智能体会话与建议预览的聊天气泡/消息流 UI 参考。**否决作为依赖**，只借鉴交互形态（同 H-04） |
 
 ## 目标 / 学习 / 习惯类（交互与领域参考）
 

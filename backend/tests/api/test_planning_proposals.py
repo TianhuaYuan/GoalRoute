@@ -272,6 +272,78 @@ def test_cross_user_proposal_and_attempt_return_404(
     )
 
 
+def test_attempt_trace_exposes_ordered_pipeline_steps(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    attempt = _attempt(client, goal["goalId"]).json()
+
+    trace = client.get(
+        f"/api/v1/goals/{goal['goalId']}/planning-attempts/{attempt['attemptId']}/trace",
+        headers=_headers(client),
+    )
+    assert trace.status_code == 200, trace.text
+    body = trace.json()
+    assert body["attemptId"] == attempt["attemptId"]
+    assert body["goalId"] == goal["goalId"]
+    assert body["provider"] == "mock"
+    assert body["mock"] is True
+    assert body["fallbackReason"] is None
+    assert body["status"] == "PENDING_REVIEW"
+    steps = body["steps"]
+    assert [item["step"] for item in steps] == [
+        "SNAPSHOT",
+        "PROVIDER_SELECT",
+        "PROVIDER_PLAN",
+        "VALIDATE_COMMANDS",
+        "EVALUATE_DIFFS",
+        "PERSIST_PROPOSAL",
+    ]
+    assert [item["sequence"] for item in steps] == [1, 2, 3, 4, 5, 6]
+    assert all(item["durationMs"] >= 0 for item in steps)
+    assert steps[0]["detail"]["taskCount"] == 0
+    assert steps[-1]["detail"]["proposalId"] == attempt["proposalId"]
+
+
+def test_replayed_attempt_does_not_duplicate_trace(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    request_id = str(uuid.uuid4())
+    first = _attempt(client, goal["goalId"], request_id).json()
+    replay = _attempt(client, goal["goalId"], request_id)
+    assert replay.status_code == 200
+
+    trace = client.get(
+        f"/api/v1/goals/{goal['goalId']}/planning-attempts/{first['attemptId']}/trace",
+        headers=_headers(client),
+    ).json()
+    assert len(trace["steps"]) == 6
+
+
+def test_cross_user_trace_returns_404(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    attempt = _attempt(client, goal["goalId"]).json()
+
+    client.post("/api/v1/auth/logout", headers=_headers(client))
+    _register(client, emails)
+
+    response = client.get(
+        f"/api/v1/goals/{goal['goalId']}/planning-attempts/{attempt['attemptId']}/trace",
+        headers=_headers(client),
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
+
+
 def test_put_rebuilds_diffs_and_bumps_revision(
     app_client: tuple[TestClient, list[str]],
 ) -> None:
