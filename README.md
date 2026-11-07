@@ -83,6 +83,8 @@ docker compose run --rm -v "${PWD}/scripts/seed:/seed" backend python /seed/seed
 
 登录账号：`demo@goalroute.dev / DemoPass123!`（脚本幂等，重跑不会重复建行，也不会改已存在账号的口令）。页面上的“填充演示数据”按钮等价于 `POST /api/v1/demo/seed`：写入 2 个目标、12 个任务、4 条执行记录（含逾期与临期），标题统一以 `演示 · ` 前缀标记，`POST /api/v1/demo/reset` 只删这些前缀目标。
 
+`scripts/seed/seed_demo.py` 本身只建 1 个目标 / 2 个阶段 / 5 个任务 / 1 个待审方案，不写执行记录；上面的“填充演示数据”按钮另写 2 个目标 / 12 个任务 / 4 条执行记录。两者叠加后，`demo@goalroute.dev` 名下是 3 个目标；`reset` 只删带 `演示 · ` 前缀的 2 个，不会动种子脚本建的“演示：三个月掌握 Python 基础”。
+
 > **这个开关只用于本机开发与演示，公开部署必须保持关闭。** `DEMO_DATA_ENABLED=true` 会暴露 `/api/v1/demo/seed` 与 `/api/v1/demo/reset` 两个**写入**接口，任何已登录用户都能调用并改动自己的演示数据；它没有生产环境需要的鉴权、审计与限流。`.env.example` 默认 `false`，不要把打开后的 `.env` 或部署清单带到公开环境。
 
 ## 复现证据
