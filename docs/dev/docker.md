@@ -13,7 +13,7 @@
 | （默认 core） | `db` `backend` `frontend-app` | 5432 / 8000 / 8080 | `frontend-app` 是 nginx 托管的静态站点，读取 `frontend/dist`（先用下面的 `frontend` profile 构建一次） |
 | `cache` | `redis` | 6379 | AOF + `allkeys-lru`，128 MB 上限 |
 | `edge` | `edge` | 8443 (https) / 8081 (http→301) | nginx 反代 + 自签 TLS；需先跑 `scripts/gen-infra-secrets.ps1` |
-| `observability` | prometheus / grafana / loki / promtail / 导出器 | 9090 / 3000 / 3100 | 由 #109 提供；本档未合入前该行不生效 |
+| `observability` | prometheus / grafana / loki / promtail / 导出器 | 9090 / 3000 / 3100 | 见 §0.1，单机轻量版 |
 | `frontend` | `frontend` | — | 原有一次性构建容器，命令不变 |
 | `frontend-dev` | `frontend-dev` | 5173 | 原有 Vite dev server，命令不变 |
 
@@ -44,6 +44,42 @@ docker compose --profile edge up -d
 - **单 worker 是明确选择**：`backend` 以单进程启动，因此进程内指标与内存缓存都是准确的；1～5 人演示容量余量充足（见 `docs/testing/perf/2026-11-defense-baseline.md`）。
 
 镜像离线说明：`postgres:16`、`python:3.12-slim`、`node:22-slim`、`nginx:1.27-alpine`、`redis:7-alpine` 及可观测性镜像需在联网环境执行一次 `docker pull` / `docker build`；运行期不再访问外网。
+
+## 0.1 可观测性（单机轻量版）
+
+```powershell
+docker compose --profile cache --profile observability up -d
+# Prometheus  http://localhost:9090   Grafana http://localhost:3000（admin / .env 中的 GRAFANA_ADMIN_PASSWORD）
+# Loki        http://localhost:3100   backend-metrics http://localhost:9200/metrics
+```
+
+| 组件 | 作用 | 保留/上限 |
+| --- | --- | --- |
+| Prometheus | 抓取 `backend-metrics`、postgres-exporter、redis-exporter | 7 天 / 1 GB，先到者生效 |
+| Grafana | 预置看板 `GoalRoute 单机运行看板`（请求量、p95、5xx、DB 连接、缓存命中、后端 uptime） | 数据卷 |
+| Loki + Promtail | 采集 compose 容器日志（经 docker.sock），供看板算 p95 / 5xx | 7 天（168h） |
+| backend-metrics | 把 `/api/v1/diagnostics/metrics` JSON 转 Prometheus 文本，避免改后端 | 无持久化 |
+
+查询示例（真实返回，2026-11-04 本机）：
+
+```powershell
+curl.exe -s "http://localhost:9090/api/v1/query?query=sum(pg_stat_activity_count%7Bdatname%3D%22goalroute_dev%22%7D)"
+# {"status":"success",... "value":[...,"3"]}   ← 单 worker × pool_size 2（稳态 2~3）
+
+curl.exe -sG "http://localhost:3100/loki/api/v1/query" --data-urlencode 'query=max(quantile_over_time(0.95, {compose_service="edge"} | logfmt | unwrap request_time [5m]))'
+# p95 = 0.042 s（edge 逐请求日志样本）
+```
+
+告警规则在 `infra/prometheus/alerts.yml`（`http://localhost:9090/alerts` 查看）：
+
+- `BackendMetricsDown`：指标桥 1 分钟不可达；
+- `HighServerErrorRate`：5xx 速率 > 0.5 req/s 持续 5 分钟；
+- `PostgresConnectionsHigh`：连接数 > 80；
+- `RedisDown`：缓存档位不可达。
+
+日志轮转：所有容器 `json-file`，单文件 10 MB、最多 3 个；Loki 只保留 7 天，单机磁盘不会无限增长。
+
+限制（如实标注）：后端为单 worker，`/api/v1/diagnostics/metrics` 的进程内计数与全进程一致；指标桥每 10s 轮询一次，瞬时值最多滞后一个周期。请求量、p95、5xx 三个核心指标来自 edge 的逐请求日志，不依赖后端进程计数。
 
 ### 替换点（本期不做，需要时从这里接）
 
