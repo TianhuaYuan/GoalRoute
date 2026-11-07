@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -153,8 +153,8 @@ function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
   };
 }
 
-function renderPage(store: StoreApi, goalId = 'g1') {
-  return render(
+function pageElement(store: StoreApi, goalId = 'g1') {
+  return (
     <AntApp>
       <StoreContext.Provider value={store}>
         <MemoryRouter initialEntries={[`/goals/${goalId}/planning`]}>
@@ -163,8 +163,12 @@ function renderPage(store: StoreApi, goalId = 'g1') {
           </Routes>
         </MemoryRouter>
       </StoreContext.Provider>
-    </AntApp>,
+    </AntApp>
   );
+}
+
+function renderPage(store: StoreApi, goalId = 'g1') {
+  return render(pageElement(store, goalId));
 }
 
 describe('PlanningPage', () => {
@@ -330,5 +334,31 @@ describe('PlanningPage', () => {
     await waitFor(() => expect(confirmShownDiffs).toHaveBeenCalledWith('p1'));
     const result = await screen.findByText(/已在浏览器内应用差异，未请求后端/);
     expect(result.closest('[role="status"], [role="alert"]')).not.toBeNull();
+  });
+
+  it('读取在 300ms 内完成时不显示骨架屏', async () => {
+    const state: DemoState = { goals: [goal], stages: [], tasks: [], logs: [], proposals: [] };
+    const { rerender } = renderPage({ ...makeStore(state), loading: true });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+
+    rerender(pageElement(makeStore(state)));
+    expect(
+      (await screen.findAllByText(/当前没有待审方案，也没有已确认任务/)).length,
+    ).toBeGreaterThan(0);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+  });
+
+  it('读取超过 300ms 时显示骨架屏', async () => {
+    const state: DemoState = { goals: [goal], stages: [], tasks: [], logs: [], proposals: [] };
+    renderPage({ ...makeStore(state), loading: true });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.getByTestId('delayed-skeleton')).toBeTruthy();
   });
 });

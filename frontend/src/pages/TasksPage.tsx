@@ -8,7 +8,6 @@ import {
   Modal,
   Select,
   Space,
-  Spin,
   Table,
   Tag,
   Typography,
@@ -17,6 +16,7 @@ import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { PageContainer } from '../components/PageContainer';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
@@ -110,7 +110,7 @@ export function TasksPage() {
   if (loading) {
     return (
       <PageContainer title="正在读取任务" breadcrumb={[{ title: '目标列表' }]}>
-        <Spin description="正在读取任务" />
+        <DelayedSkeleton active label="正在读取任务" rows={6} />
       </PageContainer>
     );
   }

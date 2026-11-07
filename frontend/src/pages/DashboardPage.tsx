@@ -1,8 +1,9 @@
-import { Alert, Button, Empty, Flex, Progress, Space, Spin, Table, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Empty, Flex, Progress, Space, Table, Tag, Typography, theme } from 'antd';
 import type { TableColumnsType } from 'antd';
 import * as echarts from 'echarts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { PageContainer } from '../components/PageContainer';
 import { useDemoStore } from '../store';
 import type { Goal, GoalStats, TaskStatus } from '../types';
@@ -208,7 +209,7 @@ export function DashboardPage() {
       }
     >
       {loading || statsLoading ? (
-        <Spin description="正在读取各目标统计" />
+        <DelayedSkeleton active label="正在读取各目标统计" rows={4} />
       ) : statsError ? (
         <Alert
           type="error"

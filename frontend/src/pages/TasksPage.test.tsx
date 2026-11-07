@@ -1,4 +1,4 @@
-﻿import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+﻿import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -183,8 +183,8 @@ function makeStore(
   };
 }
 
-function renderPage(store: StoreApi) {
-  return render(
+function pageElement(store: StoreApi) {
+  return (
     <AntApp>
       <StoreContext.Provider value={store}>
         <MemoryRouter initialEntries={['/goals/g1/tasks']}>
@@ -193,8 +193,12 @@ function renderPage(store: StoreApi) {
           </Routes>
         </MemoryRouter>
       </StoreContext.Provider>
-    </AntApp>,
+    </AntApp>
   );
+}
+
+function renderPage(store: StoreApi) {
+  return render(pageElement(store));
 }
 
 describe('TasksPage 到期提醒', () => {
@@ -309,5 +313,32 @@ describe('TasksPage 到期提醒', () => {
         }),
       ),
     );
+  });
+
+  it('读取在 300ms 内完成时不显示骨架屏', async () => {
+    const state: DemoState = { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] };
+    const { rerender } = renderPage({
+      ...makeStore(async () => fullCalendar, state),
+      loading: true,
+    });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+
+    rerender(pageElement(makeStore(async () => fullCalendar, state)));
+    expect((await screen.findAllByText('逾期任务')).length).toBeGreaterThan(0);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+  });
+
+  it('读取超过 300ms 时显示骨架屏', async () => {
+    const state: DemoState = { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] };
+    renderPage({ ...makeStore(async () => fullCalendar, state), loading: true });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.getByTestId('delayed-skeleton')).toBeTruthy();
   });
 });
