@@ -17,6 +17,8 @@
   --gr-status-in-progress: #0e6b5c;
   --gr-status-blocked: #9a4d08;
   --gr-status-completed: #3c4652;
+  /* 日历事件文字：浅色事件底是深实底，用白字；暗色事件底会提亮，文字在暗色分支反转为深墨 */
+  --gr-cal-event-text: #ffffff;
 
   /* 语义底色：状态必须「文字 + 底色」成对出现（05 T21–T22，12 §3） */
   --gr-primary-bg: #e7f2ef;
@@ -74,7 +76,8 @@
   --gr-gutter: 24px;
   --gr-gutter-narrow: 16px;
 
-  --gr-focus-ring: 0 0 0 3px rgba(14, 107, 92, 0.18);
+  /* 焦点环用不透明主色：浅色 6.41:1、暗色 8.45:1（对各自底色），不低于 3:1 */
+  --gr-focus-ring: 0 0 0 2px var(--gr-primary);
   --gr-font-metric: var(--gr-text-metric);
 }
 
@@ -96,6 +99,7 @@
   --gr-status-in-progress: #5fc9b3;
   --gr-status-blocked: #e8a45c;
   --gr-status-completed: #93a0ae;
+  --gr-cal-event-text: #121417;
 
   --gr-primary-bg: #17332d;
   --gr-amber-bg: #33260f;
@@ -104,8 +108,6 @@
   --gr-neutral-bg: #23272d;
 
   --gr-shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.48);
-
-  --gr-focus-ring: 0 0 0 3px rgba(95, 201, 179, 0.28);
 }
 
 html,
@@ -276,6 +278,14 @@ body {
   border-bottom: 1px solid var(--gr-hairline);
 }
 
+/* 点击目标下限：面包屑与仪表盘表格内链接撑到 24px 高（实测修前 22px / 19px） */
+.ant-breadcrumb a,
+.dash-section .ant-table-tbody a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
 .dash-status {
   display: flex;
   flex-wrap: wrap;
@@ -305,6 +315,17 @@ body {
   color: var(--gr-muted);
   font-size: 12px;
   line-height: 1.5714;
+}
+
+/* 日历事件片：FullCalendar 7 通过 color / contrastColor 注入这两个变量，
+   这里用品牌 token 上色；文字色跟随主题反转，保证 ≥4.5:1（2026-11-07 复测）。 */
+.gr-cal-event {
+  min-height: 22px;
+  padding: 1px 6px;
+  overflow: hidden;
+  color: var(--fc-event-contrast-color);
+  background-color: var(--fc-event-color);
+  border-radius: var(--gr-radius-xs);
 }
 
 /* 目标详情：5/8 完成率锚点 + 3/8 三行事实，分区只用 1px hairline */
@@ -562,6 +583,19 @@ body {
   height: 40px;
   padding-top: 6px;
   padding-bottom: 6px;
+}
+
+/* 数字步进：antd 6 默认把 actions 收成 0 宽、只在悬停时展开，实测 1×15px；
+   这里常显并把宽度提到 24px，上下箭头各占 32px 输入高度的一半（24×16）。 */
+.ant-input-number.ant-input-number-mode-input .ant-input-number-actions,
+.ant-input-number.ant-input-number-mode-input:hover .ant-input-number-actions,
+.ant-input-number.ant-input-number-mode-input.ant-input-number-focused .ant-input-number-actions {
+  width: 24px;
+  opacity: 1;
+}
+
+.ant-input-number.ant-input-number-mode-input .ant-input-number-action {
+  min-height: 16px;
 }
 
 @keyframes gr-fade-in {
