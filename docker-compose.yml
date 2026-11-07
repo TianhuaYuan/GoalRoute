@@ -76,12 +76,16 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_JSON: ${LOG_JSON:-true}
       ERROR_BUFFER_SIZE: ${ERROR_BUFFER_SIZE:-50}
+      # Edge terminates TLS; keep session cookies Secure on the wire.
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "8000:8000"
+    # Single worker by design (D-2026-11-04-45): one process keeps in-process
+    # metrics exact; each process keeps a pool of 2 connections.
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
