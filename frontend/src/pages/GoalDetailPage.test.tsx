@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import dayjs from 'dayjs';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -190,8 +190,8 @@ function makeStore(
   };
 }
 
-function renderPage(store: StoreApi, goalId = 'g1') {
-  return render(
+function pageElement(store: StoreApi, goalId = 'g1') {
+  return (
     <AntApp>
       <StoreContext.Provider value={store}>
         <MemoryRouter initialEntries={[`/goals/${goalId}`]}>
@@ -200,8 +200,12 @@ function renderPage(store: StoreApi, goalId = 'g1') {
           </Routes>
         </MemoryRouter>
       </StoreContext.Provider>
-    </AntApp>,
+    </AntApp>
   );
+}
+
+function renderPage(store: StoreApi, goalId = 'g1') {
+  return render(pageElement(store, goalId));
 }
 
 describe('GoalDetailPage', () => {
@@ -303,5 +307,27 @@ describe('GoalDetailPage', () => {
     expect(screen.getByText('时间脊柱')).toBeTruthy();
     expect(screen.getByText(/还没有已确认的阶段/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /去生成方案/ })).toBeTruthy();
+  });
+
+  it('读取在 300ms 内完成时不显示骨架屏', async () => {
+    const { rerender } = renderPage({ ...makeStore({}), loading: true });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+
+    rerender(pageElement(makeStore({})));
+    expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+  });
+
+  it('读取超过 300ms 时显示骨架屏', async () => {
+    renderPage({ ...makeStore({}), loading: true });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.getByTestId('delayed-skeleton')).toBeTruthy();
   });
 });

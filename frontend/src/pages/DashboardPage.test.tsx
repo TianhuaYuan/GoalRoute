@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App as AntApp } from 'antd';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -129,16 +129,20 @@ function makeStore(getStats: StoreApi['getStats']): StoreApi {
   };
 }
 
-function renderPage(store: StoreApi) {
-  return render(
+function pageElement(store: StoreApi) {
+  return (
     <AntApp>
       <StoreContext.Provider value={store}>
         <MemoryRouter initialEntries={['/dashboard']}>
           <DashboardPage />
         </MemoryRouter>
       </StoreContext.Provider>
-    </AntApp>,
+    </AntApp>
   );
+}
+
+function renderPage(store: StoreApi) {
+  return render(pageElement(store));
 }
 
 describe('DashboardPage 真实统计', () => {
@@ -197,5 +201,27 @@ describe('DashboardPage 真实统计', () => {
 
     expect(await screen.findByText(/还没有目标/)).toBeTruthy();
     expect(getStats).not.toHaveBeenCalled();
+  });
+
+  it('读取在 300ms 内完成时不显示骨架屏', async () => {
+    const { rerender } = renderPage({ ...makeStore(async () => statsA), loading: true });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+
+    rerender(pageElement(makeStore(async (goalId) => (goalId === 'g1' ? statsA : statsB))));
+    expect(await screen.findByText('各目标完成率')).toBeTruthy();
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
+  });
+
+  it('读取超过 300ms 时显示骨架屏', async () => {
+    renderPage({ ...makeStore(async () => statsA), loading: true });
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 360));
+    });
+    expect(screen.getByTestId('delayed-skeleton')).toBeTruthy();
   });
 });

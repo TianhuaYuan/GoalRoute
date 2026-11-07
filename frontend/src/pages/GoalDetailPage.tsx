@@ -9,7 +9,6 @@ import {
   InputNumber,
   Modal,
   Select,
-  Spin,
   Table,
   Tag,
   Typography,
@@ -19,6 +18,7 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { GoalProgressSummary } from '../components/GoalProgressSummary';
 import { PageContainer } from '../components/PageContainer';
 import { TASK_STATUS_LABEL } from '../labels';
@@ -168,7 +168,7 @@ export function GoalDetailPage() {
   if (loading) {
     return (
       <PageContainer title="正在读取目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Spin description="正在读取目标详情" />
+        <DelayedSkeleton active label="正在读取目标详情" rows={5} />
       </PageContainer>
     );
   }

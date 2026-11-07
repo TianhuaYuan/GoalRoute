@@ -7,7 +7,6 @@ import {
   Input,
   InputNumber,
   Select,
-  Spin,
   Tag,
   Typography,
 } from 'antd';
@@ -15,6 +14,7 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { PageContainer } from '../components/PageContainer';
 import { PendingProposalBanner } from '../components/PendingProposalBanner';
 import { ProposalDiffView } from '../components/ProposalDiffView';
@@ -47,7 +47,7 @@ export function PlanningPage() {
   if (store.loading) {
     return (
       <PageContainer title="正在读取方案" breadcrumb={[{ title: '目标列表' }]}>
-        <Spin description="正在读取目标与方案" />
+        <DelayedSkeleton active label="正在读取目标与方案" rows={5} />
       </PageContainer>
     );
   }
