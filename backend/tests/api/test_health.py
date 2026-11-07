@@ -38,6 +38,9 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/tasks/{taskId}/execution-logs/{logId}",
     "/api/v1/diagnostics/errors",
     "/api/v1/diagnostics/metrics",
+    "/api/v1/agent-sessions",
+    "/api/v1/agent-sessions/{sessionId}",
+    "/api/v1/agent-sessions/{sessionId}/messages",
 }
 
 EXPECTED_METHODS = {
@@ -68,6 +71,9 @@ EXPECTED_METHODS = {
     "/api/v1/tasks/{taskId}/execution-logs/{logId}": {"patch"},
     "/api/v1/diagnostics/errors": {"get"},
     "/api/v1/diagnostics/metrics": {"get"},
+    "/api/v1/agent-sessions": {"get", "post"},
+    "/api/v1/agent-sessions/{sessionId}": {"get"},
+    "/api/v1/agent-sessions/{sessionId}/messages": {"post"},
 }
 
 # These business areas are not registered in this revision (no 501 stubs).
@@ -136,6 +142,7 @@ def test_route_modules_follow_the_allow_list() -> None:
     route_files = sorted(path.name for path in (BACKEND_ROOT / "app" / "api" / "routes").glob("*.py"))
     assert route_files == [
         "__init__.py",
+        "agent_sessions.py",
         "auth.py",
         "confirm.py",
         "diagnostics.py",
@@ -147,9 +154,11 @@ def test_route_modules_follow_the_allow_list() -> None:
     ]
 
 
-def test_business_schema_is_mapped_with_five_revisions() -> None:
+def test_business_schema_is_mapped_with_all_revisions() -> None:
     # The local development gate opened on 2026-11-03 (D-2026-11-03-10).
-    assert set(Base.metadata.tables) == {
+    # R5 (planning_traces, 0005), R12 (agent_*, 0006) and the R12 append
+    # idempotency columns (0007) are all merged here.
+    base_tables = {
         "users",
         "auth_sessions",
         "goals",
@@ -161,7 +170,11 @@ def test_business_schema_is_mapped_with_five_revisions() -> None:
         "confirmation_executions",
         "goal_audits",
         "planning_traces",
+        "agent_sessions",
+        "agent_messages",
     }
+    mapped = set(Base.metadata.tables)
+    assert base_tables == mapped
     assert "completion_criteria" in Base.metadata.tables["goals"].columns
     # I-05: attempts and proposals must not reference each other.
     assert "proposal_id" not in Base.metadata.tables["planning_attempts"].columns
@@ -172,4 +185,6 @@ def test_business_schema_is_mapped_with_five_revisions() -> None:
         "0003_goal_completion_criteria.py",
         "0004_execution_log_idempotency.py",
         "0005_planning_trace.py",
+        "0006_agent_sessions.py",
+        "0007_agent_message_idempotency.py",
     ]

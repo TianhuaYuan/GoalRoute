@@ -17,6 +17,69 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-46 R12 最小会话接口（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「R12 按最小可用做，别做大」「创建会话、列表、详情含消息、追加消息」「智能体回复本轮只做确定性桩」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | ① 新增 `POST/GET /api/v1/agent-sessions` 与 `GET /api/v1/agent-sessions/{id}`、`POST /api/v1/agent-sessions/{id}/messages`；② `sequence_no` 由服务端在会话行锁内自增，客户端不得指定；③ 追加消息要求 `Idempotency-Key`，同键重放、同键异体 409；④ 跨账号一律 404；⑤ 新增 `0007_agent_message_idempotency`（仅两列 + 部分唯一索引，可回滚）。 |
+| 边界 | 不做流式对话、不做会话关闭端点、不接新模型调用路径；`ASSISTANT`/`TOOL` 消息由调用方以确定性文本写入；生产/共享 BLOCK 不变。 |
+| 依据 | `docs/design/11-agent-sessions-api.md`；`docs/design/02-data-dictionary.md` §14；`backend/tests/api/test_agent_sessions.py` |
+| 证据 | 本决策随附提交：`pytest tests/api/test_agent_sessions.py -q` → 6 passed；`alembic upgrade head` → `0007_agent_message_idempotency` |
+| 生效日期 | 2026-11-04 |
+
+### D-2026-11-04-45 基础设施做减法：单 worker、无 worker 档、无对象存储（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「个人项目、企业级生产实践即可，不必追求完全生产级」「2 worker 的指标精确性问题：直接改回单 worker」「worker 队列消费者：不做」「Garage S3：不做」「基础设施到此为止，不要再往上加组件」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | ① `backend` 固定单进程启动，进程内指标与缓存即准确，不再引入 `prometheus_client` 多进程模式；② 从 `docker-compose.yml` 删除 `worker` 与 `storage`（Garage）两档及对应镜像/卷，文档同步删除并写清替换点；③ Redis 保留为可选档（`cache`），只用于限流计数与轻缓存，**关闭时行为不变**；④ 不再新增中间件（多机、异地、队列）。 |
+| 边界 | 单机形态；不承诺高可用；生产/共享 BLOCK 不变；删除只针对「从未接入应用」的空壳，不动任何业务表与数据。 |
+| 依据 | `docker-compose.yml`（默认 profile 仅 `db`/`backend`/`frontend-app`）；`docs/dev/docker.md` §0「替换点」；`docs/architecture.md` 能力矩阵中「生成异步化」「对象存储」「Redis」三行 |
+| 证据 | 本决策随附提交：`docker compose config --services` 输出默认 3 个服务；Redis 档仍可单独启用 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若以后确需异步消费者或对象存储，先补队列协议/租约/失败重试的决策记录，再从 core 拆出独立进程，不得先建空壳容器 |
+
+### D-2026-11-04-44 生产标准优先，不因外部条件阻塞（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「按生产标准开发，不要阻塞」「不等外部条件，先在本机按生产标准做出来」「停止把未验证当交付」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 解除此前「缺目标环境就不动生产」的自我限制。① 缺 key/域名/学校模板的项改为「配置就绪即可启用」，接入路径、错误处理、超时、重试、评测脚本必须做全；② 单机生产级在本机落地即验收（nginx TLS、2 worker + 连接池、`/metrics` 与日志落盘、5xx 告警、每日备份 7 份 + 恢复演练、脚本化发布回滚）；③ 能在本机验证的一律验证，确实只能外部验证的实现到位并标 `Not Verified` + 给验证脚本。 |
+| 边界 | 仅承诺本机单机形态，**不承诺高可用**；生产与共享环境的 BLOCK 不因本条解除；不删业务数据、不强推、不改写历史。 |
+| 依据 | `docs/ai/GOVERNANCE.md` §「生产标准与验证口径」；`docs/dev/operations.md` 换证书与回滚步骤 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若用户另行裁定回到「环境具备才开工」，以新决策覆盖并同步 `GOVERNANCE.md` |
+
+### D-2026-11-04-43 迁移编号唯一归属与 ADR 所有权
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「迁移编号冲突（0005 撞号）必须指定唯一归属，否则下轮会真的撞车」；「ADR-0012 所有权同步」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | **`0005_planning_trace` 归属后端 R5**（已随 #105 合入 `main`，`a2d0d5a`）；**`0006_agent_sessions` 归属数据模型线**，`down_revision = 0005_planning_trace`，随 #110 合入；其余任何线不得再占用 `0005`/`0006`，新迁移从 `0007` 起。`docs/decisions/**`（含 ADR-0012「基础设施与可观测性」）归**架构线**维护，合并入口复核；`docs/ai/DECISIONS.md` 只登记授权，不复制 ADR 论证。 |
+| 依据 | [`MULTI_AGENT_ORG.md`](MULTI_AGENT_ORG.md) §7 X-01/X-02；数据线实测 `0006` 依赖 `0005` 的三趟迁移验证 |
+| 明确不做 | 不重排已合入 `main` 的迁移编号（`0001`–`0005` 不动）；不 force push、不改历史；不代解他线冲突 |
+| 证据 | `backend/alembic/versions/0005_planning_trace.py`（main）；`0006_agent_sessions.py`（#110）；台账 `GR-T-098`、`GR-T-101` |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若某线确需在 `0006` 之前合入，必须先改挂 `0005_planning_trace` 并同步全链路 revision，另开决策记录 |
+
+### D-2026-11-04-42 设计文档 05 编号撞号处置（05 → 10）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04 治理线并入事项：「13 条所有权冲突…必须指定唯一归属」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | `docs/design/05-planning-trace.md` 改名 `docs/design/10-planning-trace.md`；`05-visual-direction-and-tokens.md` 保留设计线编号。同步更新 `DECISIONS.md`、`TASK_LEDGER.md`、`MULTI_AGENT_ORG.md`、`AGENT_WORKLOG.md` 引用；历史条目保留原文并追加改名说明。 |
+| 依据 | `MULTI_AGENT_ORG.md` §7 X-01；`docs/design/` 现有编号序列 |
+| 明确不做 | 不改 `0005` 迁移编号；不改其他设计文档编号；不删历史记录 |
+| 证据 | `docs/design/10-planning-trace.md`；4 处引用已更新 |
+| 生效日期 | 2026-11-04 |
+| 可撤销条件 | 若后续统一重排设计文档编号，以新决策覆盖 |
+
 ### D-2026-11-04-41 R5 规划轨迹（用户授权，功能不许删减）
 
 | 字段 | 内容 |
@@ -24,7 +87,7 @@
 | 授权人 | 用户 Tianhua（2026-11-04：「不许删减任何功能，R1–R12 全部要做」「R5 规划轨迹：记录 agent 规划过程（步骤、输入摘要、耗时、使用的 provider、失败回退原因），提供只读查询接口」） |
 | 执行签人 | 程序总负责人（合并入口） |
 | 范围 | 新增只追加表 `planning_traces` 与迁移 `0005_planning_trace`；在 `POST /goals/{goalId}/planning-attempts` 内记录 `SNAPSHOT / PROVIDER_SELECT / PROVIDER_PLAN / VALIDATE_COMMANDS / EVALUATE_DIFFS / PERSIST_PROPOSAL` 六步的耗时、provider 标签、计数摘要与回退原因；新增只读接口 `GET /goals/{goalId}/planning-attempts/{attemptId}/trace`。 |
-| 依据 | `docs/design/05-planning-trace.md`；错误码与权限沿用既有（404 `RESOURCE_NOT_FOUND`）；轨迹写入失败不阻断已成功的生成（可观测性非业务前置）。 |
+| 依据 | `docs/design/10-planning-trace.md`（原 `05-planning-trace.md`，2026-11-04 改名以避开 #101 已占用的 `05-visual-direction-and-tokens.md`）；错误码与权限沿用既有（404 `RESOURCE_NOT_FOUND`）；轨迹写入失败不阻断已成功的生成（可观测性非业务前置）。 |
 | 明确不做 | 不记录系统提示词、模型原始输出或思维链；不做轨迹编辑/删除/导出；不新增公共错误码；不改确认事务与幂等主链路。 |
 | 证据 | `backend/alembic/versions/0005_planning_trace.py`；`backend/app/api/routes/planning.py`；`backend/tests/test_planning_provider.py`、`backend/tests/api/test_planning_proposals.py`；隔离库 `alembic upgrade head` + `120 passed`（2026-11-04） |
 | 生效日期 | 2026-11-04 |
@@ -181,7 +244,7 @@
 | 授权人 | 用户 Tianhua（2026-11-04 指令「硬边界：DST 翻转日（America/New_York 春季 3 月与秋季 11 月各一天）、闰年 2 月 29 日、跨年（12 月 31 日 → 1 月 1 日）下日历与'本周负载'的归属是否正确；有错就修，写出真实数值」） |
 | 执行签人 | 程序总负责人（代决） |
 | 范围 | 新增 `backend/tests/api/test_hard_boundaries.py` 4 条，全部经真实路由 + 真实 PostgreSQL；到期日通过 `PUT /proposals/{id}` 改写后再 `confirm`，不直接写库。覆盖：① 春季 DST（2026-03-07/08/09，`America/New_York`）；② 秋季 DST（2026-11-01/02/06，含 `dueSoon` 截止日）；③ 闰日（2028-02-28/29/03-01，并验证 COMPLETED 任务从周负载剔除但仍在事件列表）；④ 跨年（2026-12-31、2027-01-01、2027-01-04）。 |
-| 依据 | 容器内实测：4 条用例 → `4 passed`；全量 → `96 passed, 1 warning in 17.00s`。真实值：春季周 `2026-03-02..03-08`（150 分钟，0.5）与 `03-09..03-15`（120，0.4）；秋季周 `2026-10-26..11-01`（60，0.2）与 `11-02..11-08`（210，0.7）；闰日周 `2028-02-28..03-05`（270，0.9，完成后 180，0.6）；跨年周 `2026-12-28..2027-01-03`（150，0.5）与 `2027-01-04..01-10`（120，0.4）。纽约 `today=2026-11-03`，上海 `today=2026-11-04`（同一 UTC 时刻），`dueSoon` 截止为 `2026-11-06`。 |
+| 依据 | 容器内实测：4 条用例 → `4 passed`；全量 → `96 passed, 1 warning in 17.00s`。真实值：春季周 `2026-03-02..03-08`（150 分钟，0.5）与 `03-09..03-15`（120，0.4）；秋季周 `2026-10-26..11-01`（60，0.2）与 `11-02..11-08`（210，0.7）；闰日周 `2028-02-28..03-05`（270，0.9，完成后 180，0.6）；跨年周 `2026-12-28..2027-01-03`（150，0.5）与 `2027-01-04..01-10`（120，0.4）。纽约 `today=2026-11-03`，上海 `today=2026-11-04`（同一 UTC 时刻）。`dueSoon` 截止是当日纽约 `today + dueSoonDays` 的实测（`2026-11-06`），不是永久固定日期。 |
 | 明确不做 | 未发现周归属/闰日/跨年错误，故不改应用代码；不引入前端日历库；不把 `dueSoon` 的“按目标时区计算今天”改写为 UTC；不覆盖南半球 DST 或非整点偏移时区 |
 | 证据 | `backend/tests/api/test_hard_boundaries.py`；证据包 §19 用例表与真实数值 |
 | 生效日期 | 2026-11-04 |

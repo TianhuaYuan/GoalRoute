@@ -79,20 +79,35 @@ Test Files  9 passed (9)
 
 `test_concurrency.py` 增至 8 条（跨目标、过期租约接管、连续失败回滚）；覆盖率口径不变（上次测得 `2177 / 197 / 91%`）。前端 Vitest 现为 `9 files / 52 passed`，不计入后端覆盖率。
 
+**2026-11-04 复测（答辩前闭环保卫 + 异常清单 + 三轮并发 + R5/R8/R10/R12 口径，`test/quality-requirement-gaps`）：**
+
+```text
+TOTAL  2395 statements  194 missed  92% coverage
+143 passed, 1 warning in 96.69s (0:01:36)
+```
+
+主干在当天合入 R5 规划轨迹（`planning_traces`）、鉴权/CSRF 加固与安全用例后，语句总数由 `2278` 增至 `2395`（+117），未覆盖 `201 → 194`，整体由 91% 升至 92%。本次新增 10 条用例：2 条核心闭环、3 条异常/故障注入、3 条三轮并发（每轮固定线程数并断言 200/409 分布）、4 条需求口径（R5 含 `/trace` 契约、R8、R10、R12）。同时由 504 用例暴露并修复一处真实缺陷（见 `docs/testing/evidence/2026-11-defense/README.md` §4），`planning.py` 的超时守卫分支因此变为可达。
+
+度量方式：镜像未预装 `pytest-cov` 与主干新依赖 `tenacity`，未改镜像与宿主机环境，使用离线 wheel 在一次性容器内临时安装（`pip install --no-index --find-links /wheels tenacity pytest-cov`）后运行；测试使用独立的 `goalroute_quality_test` 数据库（同一 PostgreSQL 实例，按 Alembic 迁移建表），不写共享 `goalroute_dev` 的业务数据。完整输出见 `docs/testing/evidence/2026-11-defense/pytest-full.txt`。
+
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 
 ## 分模块现状
 
 | 模块 | 覆盖率 | 主要未覆盖点 |
 | --- | --- | --- |
-| `app/models/entities.py`、`app/schemas/*` | 96%–100% | 分支极少 |
-| `app/api/routes/goals.py` | 99% | 两处防御分支 |
-| `app/api/routes/tasks.py` | 88% | 部分非法状态/错误分支 |
+| `app/models/entities.py`、`app/schemas/*` | 97%–100% | `schemas/proposals.py` 232–236 |
+| `app/api/routes/goals.py` | 98% | 三处防御分支 |
+| `app/api/routes/tasks.py` | 90% | 部分非法状态/错误分支 |
 | `app/api/routes/planning.py` | 84% | provider 异常与回退路径 |
-| `app/api/routes/auth.py` | 85% | 会话过期与登出边界 |
+| `app/api/routes/proposals.py` | 94% | 拒绝/复核竞态残余分支 |
+| `app/api/routes/auth.py` | 96% | 会话过期与登出边界 |
+| `app/api/routes/confirm.py` | 98% | 恢复分支 |
 | `app/services/confirm.py` | 84% | 并发冲突与恢复分支 |
 | `app/services/planning.py` | 78% | 真实 provider 路径与降级分支 |
-| `app/services/providers.py` | 86% | 真实 HTTP provider（无 key 未跑） |
+| `app/services/providers.py` | 82% | 真实 HTTP provider（无 key 未跑） |
+| `app/main.py` | 83% | 中间件异常分支 |
+
 
 ## 已知未覆盖原因
 

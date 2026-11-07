@@ -61,15 +61,25 @@ const task: Task = {
   completionCriteria: '能运行',
 };
 
-const log: ExecutionLog = {
-  logId: 'l1',
-  goalId: 'g1',
-  taskId: 't1',
-  actualMinutes: 45,
-  outcome: '完成内容',
-  note: '完成了变量与循环练习',
-  recordedAt: '2026-11-04T02:30:00Z',
-};
+const HOUR_MS = 60 * 60 * 1000;
+
+/** 记录时间一律相对当前时间构造，避免 CI 日期推进后 24 小时窗口用例漂移。 */
+function logAt(offsetMs: number, logId = 'l1'): ExecutionLog {
+  return {
+    logId,
+    goalId: 'g1',
+    taskId: 't1',
+    actualMinutes: 45,
+    outcome: '完成内容',
+    note: '完成了变量与循环练习',
+    recordedAt: new Date(Date.now() - offsetMs).toISOString(),
+  };
+}
+
+/** 页面表格与「最近一次记录」都直接展示 ISO 字符串的 UTC 片段，测试按同一口径推导。 */
+function displayOf(iso: string): string {
+  return iso.replace('T', ' ').slice(0, 16);
+}
 
 const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
 
@@ -152,15 +162,17 @@ describe('ExecutionPage', () => {
 
   it('渲染执行记录并在更正弹窗提交 correctLog', async () => {
     const correctLog = vi.fn(async () => ({ ok: true, message: '已更正执行记录。' }));
+    const recent = logAt(2 * HOUR_MS);
     renderPage(
-      makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [log], proposals: [] }, { correctLog }),
+      makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [recent], proposals: [] }, { correctLog }),
     );
 
     expect((await screen.findAllByText('写第一个脚本')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('完成了变量与循环练习')).length).toBeGreaterThan(0);
-    expect(await screen.findByText('2026-11-04 02:30')).toBeTruthy();
+    const shown = displayOf(recent.recordedAt);
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
     expect(screen.getByText('最近一次记录')).toBeTruthy();
-    expect(screen.getByText('最近一次记录').parentElement?.textContent).toContain('11-04 02:30');
+    expect(screen.getByText('最近一次记录').parentElement?.textContent).toContain(shown.slice(5));
 
     fireEvent.click(screen.getAllByRole('button', { name: /更\s*正/ })[0]);
     expect(await screen.findByRole('dialog')).toBeTruthy();
@@ -174,6 +186,20 @@ describe('ExecutionPage', () => {
     ]);
     expect(await screen.findByRole('status')).toBeTruthy();
     expect(screen.getAllByText(/已更正执行记录/).length).toBeGreaterThan(0);
+  });
+
+  it('超过 24 小时的记录禁止更正，并说明原因', async () => {
+    const stale = logAt(25 * HOUR_MS);
+    renderPage(
+      makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [stale], proposals: [] }),
+    );
+
+    const button = await screen.findByRole('button', { name: /更\s*正/ });
+    expect(button).toHaveProperty('disabled', true);
+    expect(button.getAttribute('title')).toBe('超过 24 小时，不能再更正');
+
+    fireEvent.click(button);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('地址里的 taskId 不属于本目标时给出警示', async () => {
