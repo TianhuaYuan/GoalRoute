@@ -1,4 +1,4 @@
-# Single-host production-shaped orchestration (D-2026-11-04-24).
+﻿# Single-host production-shaped orchestration (D-2026-11-04-24).
 #
 # Default `docker compose up -d` starts the core tier only:
 #   db + backend + frontend-app
@@ -102,8 +102,10 @@ services:
     <<: *default-restart
     image: nginx:1.27-alpine
     container_name: goalroute-frontend
-    environment:
-      VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-mock}
+    # VITE_DATA_SOURCE is a build-time switch (see vite.config.ts); the static
+    # bundle is built by the one-shot `frontend` service below. Default for the
+    # demo is `api` so the page talks to the real backend; set it to `mock`
+    # explicitly for offline demos or UI-only work.
     ports:
       - "8080:80"
     volumes:
@@ -126,7 +128,7 @@ services:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
     environment:
-      VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-mock}
+      VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-api}
     profiles: ["frontend"]
     command: ["npm", "ci"]
     logging: *default-logging
@@ -138,7 +140,7 @@ services:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
     environment:
-      VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-mock}
+      VITE_DATA_SOURCE: ${VITE_DATA_SOURCE:-api}
       VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://backend:8000}
     profiles: ["frontend-dev"]
     ports:
@@ -372,3 +374,4 @@ volumes:
   prometheus_data:
   grafana_data:
   loki_data:
+
