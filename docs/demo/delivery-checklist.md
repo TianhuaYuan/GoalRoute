@@ -1,7 +1,7 @@
 # 交付清单与演示脚本
 
 > 用途：把「本机可复现的开发成果」按一份清单交付，评审方照着跑即可得到相同结果。
-> 日期：2026-11-04（Asia/Shanghai）。口径：只列已经发生的事实；未做与 BLOCK 项单列，不充当完成项。
+> 日期：2026-11-04（Asia/Shanghai）；2026-11-07 按主干事实刷新口径（数字待 #124 合入后统一重测）。口径：只列已经发生的事实；未做与 BLOCK 项单列，不充当完成项。
 > 相关：`docs/PROJECT_STATUS.md`、`docs/ai/TASK_LEDGER.md`、`docs/ai/DECISIONS.md`、`docs/demo/end-to-end-demo.md`。
 
 ## 1. 交付物
@@ -24,8 +24,8 @@
 | 论文正式稿 | Word `.docx`（封面占位、中英文摘要、目录域、第 1–7 章、图表编号、参考文献、附录 A/B） | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | 论文图表 | 图 4-1～4-4、图 6-1（PNG，已嵌入 Word） | `docs/thesis/figures/` |
 | 学校模板清单 | 24 项待按学校模板调整事项 | `docs/thesis/school-template-checklist.md` |
-| 答辩幻灯片 | 13 页自包含 HTML（16:9、键盘翻页、可打印 PDF） | `docs/demo/defense-slides.html` |
-| 答辩讲稿 | 8 分钟要点（P1–P13 分段）+ 问答准备 | `docs/demo/defense-script-8min.md` |
+| 答辩幻灯片 | 15 页自包含 HTML（P1–P13 正文 + P14–P15 补充页；16:9、键盘翻页、可打印 PDF） | `docs/demo/defense-slides.html` |
+| 答辩讲稿 | 8 分钟要点（P1–P13 分段）+ 问答准备；P14–P15 为补充页 | `docs/demo/defense-script-8min.md` |
 | 决策 | 代决记录（含 U-08 阈值、U-10 纠错、可观测性、CI） | `docs/ai/DECISIONS.md` |
 
 ## 2. 一键复现（评审方按顺序执行）
@@ -72,9 +72,11 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 前端页面级测试（渲染 / 空态 / 错误态 / 回调） | 已实现 | `frontend/src/pages/*.test.tsx`：PR #84 时为 6 个页面 / 19 条、合计 9 文件 / 52 条；现为 12 文件 / 65 条（`D-2026-11-04-34`） |
 | 可观测性（JSON 日志 / `X-Request-ID` / 本地错误收件箱 / 安全头） | 已实现 | `test_observability.py`（10）；PR #57 |
 | 最小指标端点（进程内计数，仅本地） | 已实现 | `test_observability.py`；`GET /api/v1/diagnostics/metrics`（`D-2026-11-04-15`） |
+| 监控栈（Prometheus / Grafana / Loki + 4 条告警规则） | 已实现（单机自建） | `docker-compose.yml` 的 `observability` profile、`infra/prometheus/alerts.yml`；非生产级 SLO 体系，无长期存储与值班 |
+| 边缘安全（限流 / 请求体积 / 安全响应头） | 已实现（profile） | `infra/nginx/`、`docs/dev/operations.md`；仅本机 profile，未做压测与容量基线 |
 | 审计查询 + 账号隔离 | 已实现 | `GET /api/v1/goals/{goalId}/audits`；`test_tasks_execution.py`（`D-2026-11-04-16`） |
 | 迁移可逆 | 已验证 | `docs/testing/migration-reversibility.md` |
-| 备份与恢复演练 | 已验证（脚本化） | `scripts/backup.ps1` / `scripts/restore.ps1`：备份 `67691` bytes / 归档 124 项；恢复 `tables=11`、`alembicVersion=0004_execution_log_idempotency`，不触碰开发库；证据 §16 |
+| 备份与恢复演练 | 已验证（脚本化 + 计划任务） | `scripts/backup.ps1` / `scripts/restore.ps1`：每日 `02:30` 计划任务、保留 7 份、恢复演练 RTO `3.79 s`；备份 `67691` bytes / 归档 124 项；演练时点恢复 `tables=11`、`0004`（现 head `0007` / 14 表），不触碰开发库；**无异地副本、无增量**；证据 §16 |
 | 发布与回滚流程 | 已文档化（仅本机） | `docs/dev/release-and-rollback.md`：发布前检查、代码/迁移/数据回滚、脚本契约与未验证项 |
 | 性能基线（本机） | 已测量 | `backend/scripts/measure_latency.py`；证据 §17：login p95 `73.18ms` 最慢（Argon2），其余端点 p95 ≤ `35.15ms`，未发现 N+1/全表扫描 |
 | 边界用例 | 已验证 | `test_boundary_cases.py`（跨周、10 年视界、跨时区、空目标、63 任务）；证据 §18 |
@@ -86,7 +88,15 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2177 stmts / 197 miss / 91%）；本轮复测 `154 passed` |
 | CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s）；PR #84（backend pass / frontend pass） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
-| 看板页 | 未实现 | 不在 11-13 范围（`D-2026-11-03-09`） |
+| **A11–A13 视觉验收** | **未点检（Not Verified）** | 只有设计清单与 jsdom 用例；无人工视觉复核、无 axe 扫描、无截图留证；不记通过 |
+| 任务看板页 | 已实现 | `/goals/:goalId/board` 四列；改状态复用 `PATCH` + `sourceVersion`；PR #99 |
+| 仪表盘页 | 已实现 | `/dashboard` 接 stats 七字段，与目标详情同源；PR #112 / #116 |
+| 智能体会话接口（R12） | 接口已实现，**无前端页面** | `0006`/`0007` 建表；`POST/GET /api/v1/agent-sessions`、`POST /{id}/messages`；消息幂等 + 服务端序号 + 按用户隔离；`test_agent_sessions.py`、`test_requirement_gaps.py` |
+| 规划轨迹接口（R5） | 接口已实现，**无前端页面** | `GET .../planning-attempts/{attemptId}/trace` 只读六步；生成阶段零写入 |
+| 方案/拒绝历史 | 接口已实现，**无独立历史页** | `GET /goals/{goalId}/proposals`；前端仅有审计时间线「变更历史」 |
+| 前端改造（时间脊柱 / 去卡片 / Token） | 已实现 | 目标详情时间脊柱（PR #123）、目标/仪表盘/方案预览去卡片（#116/#117/#121）、Token 主题体系（PR #108） |
+| 方案差异左右对照 | 已实现 | PR #124（`dfa17a5`）左右对照、删除线与理由短句；只有 jsdom 用例，未做人工视觉复核 |
+| 三个安全缺陷修复 | 已验证 | CSRF 非 ASCII 500、登录时序枚举、`load_proposal` 越权纵深；`docs/security/security-report.md`、`backend/tests/security/` |
 | 真实模型 provider | 未验证质量 | 无 `MODEL_API_KEY`；走 mock/确定性回退 |
 | 规划器评测（可复跑） | 已完成（仅 mock） | `backend/scripts/evaluate_planner.py`；[评测报告](../testing/planner-eval-2026-11-04.md) |
 | **生产 / 共享环境** | **BLOCK** | 缺主机、域名/TLS、密钥管理方式与授权 |
@@ -102,7 +112,10 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 5 | 任务列表改状态 | 「只做受控状态转换；必须带当前 `sourceVersion`」 |
 | 6 | 执行页记一笔 → 24 小时内更正 | 「限窗限字段，写审计；越界 422」 |
 | 7 | 目标详情统计 + 日历 | 「统计口径 U-12；日历 `Asia/Shanghai` 与即将到期阈值 3 天」 |
-| 8 | `X-Request-ID` → 日志定位 | 「一次请求一条 JSON 日志；未接第三方上报服务」 |
+| 8 | `X-Request-ID` → 日志定位 | 「一次请求一条 JSON 日志；监控在本机 observability profile」 |
+| 9 | 看板 `/goals/:id/board` | 「四列改状态复用 PATCH + sourceVersion，不存第二份任务」 |
+| 10 | 仪表盘 `/dashboard` | 「stats 七字段投影，与目标详情同源」 |
+| 11 | （不点 UI）会话 / 轨迹 / 方案历史：用 HTTP 客户端调接口 | 「接口与测试已落地；前端没有会话页、轨迹页，不在 UI 假装点」 |
 
 演示前检查：`docker compose ps` 三服务健康、`alembic current` 为 `0007`、后端已 `restart`（避免旧进程无新路由）。
 
@@ -124,10 +137,11 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 
 1. 不承诺真实模型生成质量：无 key，provider 只是可插拔与回退已实现。
 2. 不承诺生产可用性：无部署目标、TLS、密钥托管与容量评估，生产/共享保持 BLOCK。
-3. 不把本地诊断缓冲当监控：进程重启即清空，不落库、不外发。
+3. 不把单机自建监控当生产级 SLO 体系：Prometheus / Grafana / Loki 与 4 条告警都在本机单实例，无长期存储、无值班、无异地与容量基线；进程内诊断端点只作趋势参考。
 4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。
 5. 不把本机单用户性能数字当生产容量：样本 8–20、串行请求、数据量为默认种子方案；并发仅覆盖单进程 ≤10 线程，无 P99、无多实例、无长稳。
 6. 不把浏览器端到端当已通过：本轮 `Not Verified`（容器无外网、宿主完整链路未跑通），不以截图或局部步骤替代；解除需同时满足：可访问外网或预装 Playwright、获准写入隔离测试库、完整链路跑通并留日志。
+7. 不把 A11–A13 当已验收：只有设计清单与 jsdom 用例，人工视觉复核、axe 扫描与截图留证均未做。
 
 ## 7. 新主 Agent 30 分钟接手验证
 
