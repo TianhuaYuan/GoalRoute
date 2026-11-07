@@ -402,6 +402,8 @@ def seed_demo_data(
         )
 
         seeded_goal_ids = [goal_a.id, goal_b.id]
+        # session factory 关闭了 autoflush，先显式 flush 再统计。
+        session.flush()
         task_count = session.execute(
             select(func.count()).select_from(Task).where(Task.goal_id.in_(seeded_goal_ids))
         ).scalar_one()
