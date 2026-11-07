@@ -45,6 +45,10 @@ export interface StoreApi {
   getCalendar: (goalId: string) => Promise<GoalCalendar>;
   getAudits: (goalId: string) => Promise<GoalAudits>;
   reset: () => Promise<void>;
+  /** 演示模式一键填充：写入一套可演示的真实数据（目标/阶段/任务/执行记录）。 */
+  seedDemoData: () => Promise<OperationResult>;
+  /** 演示模式一键清空：只移除演示数据，不影响用户自己的目标。 */
+  resetDemoData: () => Promise<OperationResult>;
   updateDraft: (proposalId: string, draft: { summary?: string; commands?: ChangeCommand[] }) => void;
   abandonDraft: (proposalId: string) => void;
   omitOneExistingTask: (proposalId: string) => Promise<string>;

@@ -393,7 +393,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 > 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
 
-### 14.1 实测路由表（30 条路径 / 36 个操作）
+### 14.1 实测路由表（32 条路径 / 38 个操作）
 
 > **口径以本行为准（2026-11-07 实测，唯一真值）：30 条路径 / 36 个操作**（GET 21、POST 11、PATCH 3、PUT 1）。
 > 复现命令（后端起来后执行）：
@@ -441,6 +441,8 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 是 | 是 | 仅本人 / 24 小时内 / 仅 `actualMinutes`+`content`，写审计（`D-2026-11-04-10`） |
 | GET | `/api/v1/diagnostics/errors?limit=` | 公开 | — | 仅 `APP_ENV=local`；其他环境 `404`（`D-2026-11-04-13`） |
 | GET | `/api/v1/diagnostics/metrics` | 公开 | — | 仅 `APP_ENV=local`（`D-2026-11-04-15`） |
+| POST | `/api/v1/demo/seed` | 是 | 是 | 仅 `DEMO_DATA_ENABLED=true`（默认关闭）；写入两个演示目标、12 个任务、4 条执行记录（含逾期与临期），重复调用先清旧演示数据 |
+| POST | `/api/v1/demo/reset` | 是 | 是 | 同一门控；只删除标题以 `演示 · ` 开头的演示目标及其派生数据 |
 | POST | `/api/v1/agent-sessions` | 是 | 是 | `201`；`goalId` 可空，`title` ≤200（`D-2026-11-04-46`） |
 | GET | `/api/v1/agent-sessions?limit=&offset=` | 是 | — | 按用户隔离；`last_activity_at DESC` |
 | GET | `/api/v1/agent-sessions/{sessionId}` | 是 | — | 会话 + `messages`（按 `sequenceNo`）；跨账号 `404` |
@@ -496,7 +498,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 $ docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py
 2 passed, 1 warning in 0.42s
 
-$ curl http://localhost:8000/openapi.json   # 27 paths / 32 operations
+$ curl http://localhost:8000/openapi.json   # 32 paths / 38 operations
 ```
 
 发现过程记录：首次实测缺 `GET /goals/{goalId}/audits`，原因是运行中的 uvicorn 未随源码重载；`docker compose restart backend` 后一致。该现象只影响本机开发容器，不是代码缺失。

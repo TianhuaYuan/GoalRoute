@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Flex, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -9,12 +9,38 @@ import type { Goal, PriorityLabel } from '../types';
 
 export function GoalsPage() {
   const navigate = useNavigate();
-  const { state, reset, mode, loading, error } = useDemoStore();
+  const { message } = App.useApp();
+  const { state, reset, seedDemoData, resetDemoData, mode, loading, error } = useDemoStore();
   const real = mode === 'api';
   const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState<string>('全部');
   const [priority, setPriority] = useState<PriorityLabel | '全部'>('全部');
   const [resetOpen, setResetOpen] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
+  async function handleSeed() {
+    setSeeding(true);
+    try {
+      const result = await seedDemoData();
+      if (result.ok) message.success(result.message);
+      else message.error(result.message);
+    } finally {
+      setSeeding(false);
+    }
+  }
+
+  async function handleResetDemo() {
+    setResetOpen(false);
+    setClearing(true);
+    try {
+      const result = await resetDemoData();
+      if (result.ok) message.success(result.message);
+      else message.error(result.message);
+    } finally {
+      setClearing(false);
+    }
+  }
 
   const categories = useMemo(
     () => ['全部', ...Array.from(new Set(state.goals.map((goal) => goal.category)))],
@@ -67,11 +93,13 @@ export function GoalsPage() {
         <Space wrap>
           {real ? (
             <Button onClick={() => void reset()}>重新拉取</Button>
-          ) : (
-            <Button danger onClick={() => setResetOpen(true)}>
-              清空演示数据
-            </Button>
-          )}
+          ) : null}
+          <Button onClick={() => void handleSeed()} loading={seeding}>
+            填充演示数据
+          </Button>
+          <Button danger onClick={() => setResetOpen(true)} loading={clearing}>
+            清空演示数据
+          </Button>
           <Button type="primary" onClick={() => navigate('/goals/new')}>
             新建目标
           </Button>
@@ -133,16 +161,15 @@ export function GoalsPage() {
         title="清空演示数据"
         open={resetOpen}
         onCancel={() => setResetOpen(false)}
-        onOk={() => {
-          void reset();
-          setResetOpen(false);
-        }}
+        onOk={() => void handleResetDemo()}
         okText="清空"
         cancelText="取消"
         okButtonProps={{ danger: true }}
       >
         <Typography.Paragraph style={{ marginBottom: 0 }}>
-          这只把浏览器里的演示事实和待审方案恢复到初始种子。没有请求后端。
+          {real
+            ? '只删除标题以「演示 · 」开头的演示目标及其任务、执行记录；你自己创建的目标不受影响。'
+            : '这只把浏览器里的演示事实和待审方案恢复到初始种子。没有请求后端。'}
         </Typography.Paragraph>
       </Modal>
     </PageContainer>

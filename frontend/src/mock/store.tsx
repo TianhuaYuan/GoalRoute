@@ -18,7 +18,7 @@ import {
   nowStamp,
   recalculateDiffs,
 } from './engine';
-import { createSeedState, initialPlanFor } from './seed';
+import { createDemoState, createSeedState, initialPlanFor } from './seed';
 
 function replaceProposal(state: DemoState, proposalId: string, next: MockProposal): DemoState {
   return {
@@ -254,6 +254,17 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         items: [],
       }),
       reset: async () => commit(createSeedState()),
+      seedDemoData: async (): Promise<OperationResult> => {
+        commit(createDemoState());
+        return {
+          ok: true,
+          message: '已写入 2 个演示目标、12 个任务、4 条执行记录。',
+        };
+      },
+      resetDemoData: async (): Promise<OperationResult> => {
+        commit(createSeedState());
+        return { ok: true, message: '已清空演示数据，回到初始演示目标。' };
+      },
       updateDraft: (proposalId, draft) => {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);

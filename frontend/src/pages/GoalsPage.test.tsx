@@ -100,6 +100,8 @@ function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
     }),
     getAudits: async () => ({ goalId: 'g1', sourceVersion: 'sv-1', items: [] }),
     reset: async () => {},
+    seedDemoData: () => ok('已写入演示数据'),
+    resetDemoData: () => ok('已清空演示数据'),
     updateDraft: () => {},
     abandonDraft: () => {},
     omitOneExistingTask: async () => '',
@@ -167,5 +169,28 @@ describe('GoalsPage', () => {
     renderPage(makeStore(baseState, { error: '后端不可用' }));
 
     expect(await screen.findByText('后端不可用')).toBeTruthy();
+  });
+
+  it('一键填充演示数据会调用 store 并提示结果', async () => {
+    const seedDemoData = vi.fn(async () => ({ ok: true, message: '已写入 2 个演示目标。' }));
+    renderPage(makeStore(baseState, { seedDemoData }));
+
+    fireEvent.click(await screen.findByRole('button', { name: /填充演示数据/ }));
+
+    await waitFor(() => expect(seedDemoData).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('已写入 2 个演示目标。')).toBeTruthy();
+  });
+
+  it('清空演示数据需要先确认，再调用 store', async () => {
+    const resetDemoData = vi.fn(async () => ({ ok: true, message: '已清空演示数据。' }));
+    renderPage(makeStore(baseState, { resetDemoData }));
+
+    fireEvent.click(await screen.findByRole('button', { name: /清空演示数据/ }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^清\s*空$/ }));
+
+    await waitFor(() => expect(resetDemoData).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('已清空演示数据。')).toBeTruthy();
   });
 });
