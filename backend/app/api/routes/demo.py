@@ -1,7 +1,7 @@
-"""演示数据一键填充与重置（仅本机/演示环境，默认关闭）。
+"""演示数据一键填充与重置（默认关闭）。
 
-- `DEMO_DATA_ENABLED=true` 且 `APP_ENV` 为 `local`/`demo` 时才可用，其余环境返回
-  普通 `404 RESOURCE_NOT_FOUND`，与诊断端点的门控方式一致。
+- 只有 `DEMO_DATA_ENABLED=true` 才可用，否则返回普通 `404 RESOURCE_NOT_FOUND`，
+  与诊断端点的门控方式一致；`.env.example` 默认 `false`，不会在生产路径裸奔。
 - 数据直接写入当前登录用户：两个目标，其中一个带完整阶段与已确认任务，含逾期、
   临期任务和执行记录，便于日历与统计有真实内容可看。
 - 所有演示目标的标题都以 `演示 · ` 开头，重置时只删除这些目标，不碰用户自己的数据。
@@ -43,8 +43,7 @@ DEMO_DESCRIPTION = "演示数据，可通过「清空演示数据」一键重置
 
 
 def _ensure_enabled(request: Request) -> None:
-    settings = request.app.state.settings
-    if not settings.demo_data_enabled or settings.app_env not in {"local", "demo"}:
+    if not request.app.state.settings.demo_data_enabled:
         raise ApiError(404, "RESOURCE_NOT_FOUND", "Resource not found.")
 
 

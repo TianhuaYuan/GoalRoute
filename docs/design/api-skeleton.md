@@ -431,7 +431,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 是 | 是 | 仅本人 / 24 小时内 / 仅 `actualMinutes`+`content`，写审计（`D-2026-11-04-10`） |
 | GET | `/api/v1/diagnostics/errors?limit=` | 公开 | — | 仅 `APP_ENV=local`；其他环境 `404`（`D-2026-11-04-13`） |
 | GET | `/api/v1/diagnostics/metrics` | 公开 | — | 仅 `APP_ENV=local`（`D-2026-11-04-15`） |
-| POST | `/api/v1/demo/seed` | 是 | 是 | 仅 `DEMO_DATA_ENABLED=true` 且 `APP_ENV=local/demo`；写入两个演示目标、12 个任务、4 条执行记录（含逾期与临期），重复调用先清旧演示数据 |
+| POST | `/api/v1/demo/seed` | 是 | 是 | 仅 `DEMO_DATA_ENABLED=true`（默认关闭）；写入两个演示目标、12 个任务、4 条执行记录（含逾期与临期），重复调用先清旧演示数据 |
 | POST | `/api/v1/demo/reset` | 是 | 是 | 同一门控；只删除标题以 `演示 · ` 开头的演示目标及其派生数据 |
 | POST | `/api/v1/agent-sessions` | 是 | 是 | `201`；`goalId` 可空，`title` ≤200（`D-2026-11-04-46`） |
 | GET | `/api/v1/agent-sessions?limit=&offset=` | 是 | — | 按用户隔离；`last_activity_at DESC` |
