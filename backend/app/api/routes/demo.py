@@ -237,7 +237,7 @@ def seed_demo_data(
             criteria="能写出 3 个循环小练习",
             today=today,
         )
-        task_a3 = _create_task(
+        _create_task(
             session,
             goal_a,
             stage_a1,
@@ -248,7 +248,7 @@ def seed_demo_data(
             criteria="脚本能读取文件并输出结果",
             today=today,
         )
-        task_a4 = _create_task(
+        _create_task(
             session,
             goal_a,
             stage_a2,
@@ -259,7 +259,7 @@ def seed_demo_data(
             criteria="把脚本拆成 4 个函数",
             today=today,
         )
-        task_a5 = _create_task(
+        _create_task(
             session,
             goal_a,
             stage_a2,
