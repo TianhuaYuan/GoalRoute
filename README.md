@@ -25,12 +25,14 @@
 
 ## 快速开始（本机 Docker）
 
-前置：Docker Desktop 已启动；端口 `8000` 可用（`5432` 被占用时按下方改端口）。
+前置：Docker Desktop 已启动（建议 Docker Engine ≥ 24、Docker Compose v2.20+，可用 `docker version` / `docker compose version` 自检）；端口 `8000` 可用。`5432` 被占用时，在 `.env` 写入 `POSTGRES_HOST_PORT=5433` 再启动（容器内仍是 5432，`DATABASE_URL` 不用改）。
 
 ```powershell
 # 1. 配置（口令只写在本机 .env，已被 .gitignore 忽略）
 Copy-Item .env.example .env
-#    编辑 .env：至少把 POSTGRES_PASSWORD 改成自己的本地口令
+#    编辑 .env：至少把 POSTGRES_PASSWORD 改成自己的本地口令。
+#    若数据卷已存在（例如重新拉起旧环境），口令必须与创建该卷时一致，否则 backend 连不上数据库。
+#    要换口令只能先 docker compose down -v 再重建——注意 -v 会删除数据卷并清空数据库。
 
 # 2. 起数据库 + 后端
 docker compose up -d db backend
@@ -39,7 +41,7 @@ docker inspect --format '{{.State.Health.Status}}' goalroute-db   # 期望 healt
 
 # 3. 迁移（新库首次）
 docker compose exec -T backend alembic upgrade head
-docker compose exec -T backend alembic current                    # 0005_planning_trace (head)
+docker compose exec -T backend alembic current                    # 0007_agent_message_idempotency (head)
 
 # 4. 健康检查（真实查库）
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready              # {"status":"ok"}
@@ -48,6 +50,9 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready              # {"status":"o
 前端有两种模式：
 
 ```powershell
+# 首次（依赖卷为空时必须先装依赖，否则 dev server 起不来）
+docker compose --profile frontend run --rm frontend npm ci
+
 # Mock 演示（默认，浏览器内存，不写后端）
 docker compose --profile frontend-dev up frontend-dev             # http://localhost:5173
 
@@ -61,6 +66,8 @@ docker compose --profile frontend run --rm frontend npm run build
 ```
 
 > 改动后端代码后需要 `docker compose restart backend`：容器内 uvicorn 不自动热重载，旧进程不会加载新路由。
+>
+> 容器名固定为 `goalroute-*`，重复的工作树会互相接管同一组容器。**一台机器只保留一个活动工作树**：切换前先在该工作树 `docker compose up -d`，并确认 `docker compose config` 里的挂载路径指向当前目录。
 
 ## 复现证据
 
@@ -75,7 +82,7 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 
 - 完整可照着跑的端到端演示（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 更正 → 统计/日历 → 可观测性）：[`docs/demo/end-to-end-demo.md`](docs/demo/end-to-end-demo.md)
 - 交付清单与演示脚本（交付物、一键复现、验收矩阵、8 分钟流程、不承诺项、**新主 Agent 30 分钟接手验证**）：[`docs/demo/delivery-checklist.md`](docs/demo/delivery-checklist.md)
-- 接口契约与错误码总表（OpenAPI 实测 26 路径 / 31 操作）：[`docs/design/api-skeleton.md` §14](docs/design/api-skeleton.md)
+- 接口契约与错误码总表（OpenAPI 实测 30 路径 / 36 操作，2026-11-07 实测）：[`docs/design/api-skeleton.md` §14](docs/design/api-skeleton.md)
 - 安全负向用例与依赖扫描（CSRF / 会话 / 跨账号隔离；`pip-audit` / `npm audit`）：证据包 §12
 - 论文完整草稿：[`docs/thesis/00-thesis-draft.md`](docs/thesis/00-thesis-draft.md)
 - 测试证据索引：[`docs/thesis/05-test-evidence-index.md`](docs/thesis/05-test-evidence-index.md)
@@ -114,7 +121,8 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 - **日志**：每行一条 JSON 到 stdout，`LOG_LEVEL` / `LOG_JSON` 可配。字段含 `requestId`、方法、路由模板（未匹配为 `<unmatched>`）、状态码、耗时、`userId`；不记录查询串、请求体、Cookie、口令或模型 key。查看：`docker compose logs -f backend`。
 - **请求追踪**：每个响应带 `X-Request-ID`，错误信封的 `error.requestId` 与之同值；按该值在日志里定位一次请求。
 - **错误上报**：进程内有界环形缓冲（`ERROR_BUFFER_SIZE`，默认 50）只存 5xx 的元数据，`GET /api/v1/diagnostics/errors` 仅在 `APP_ENV=local` 可读。重启清空、不落库、不外发（`D-2026-11-04-13`）。
-- **指标**：`GET /api/v1/diagnostics/metrics` 返回进程内计数（总请求、状态码分布、5xx 数、耗时均值/最大值）；不做百分位、不接指标存储（`D-2026-11-04-15`）。
+- **指标**：`GET /api/v1/diagnostics/metrics` 返回进程内计数（总请求、状态码分布、5xx 数、耗时均值/最大值）；不做百分位、不落库（`D-2026-11-04-15`）。
+- **监控栈（可选 profile）**：`docker compose --profile observability up -d` 起 Prometheus / Grafana / Loki（含 4 条告警规则与 postgres/redis exporter），Grafana 口令由 `.env` 的 `GRAFANA_ADMIN_PASSWORD` 提供。**单机自建，不是生产级 SLO 体系**：无长期存储、无值班、无异地副本；与上面两个进程内端点是两套东西，别混为一谈。
 - **安全响应头**：所有响应带 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`、`Cache-Control: no-store`。
 - 未捕获异常返回 `500 INTERNAL_ERROR` 信封（`details` 不含堆栈），框架 404/405 也走信封；证据见 [`docs/testing/evidence/2026-11-03-gates/README.md` §7](docs/testing/evidence/2026-11-03-gates/README.md)。
 

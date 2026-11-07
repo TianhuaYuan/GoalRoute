@@ -395,6 +395,16 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 ### 14.1 实测路由表（30 条路径 / 36 个操作）
 
+> **口径以本行为准（2026-11-07 实测，唯一真值）：30 条路径 / 36 个操作**（GET 21、POST 11、PATCH 3、PUT 1）。
+> 复现命令（后端起来后执行）：
+>
+> ```powershell
+> Invoke-WebRequest http://127.0.0.1:8000/openapi.json -UseBasicParsing -OutFile $env:TEMP\openapi.json
+> python -c "import json;d=json.load(open(r'$env:TEMP\openapi.json',encoding='utf-8'));M={'get','post','put','patch','delete'};print('paths',len(d['paths']));print('operations',sum(1 for v in d['paths'].values() for k in v if k in M))"
+> ```
+>
+> 其他文档里出现的 `26/31`、`30/32` 均为旧值，一律以本节为准；改路由时必须同步本节与 `backend/tests/api/test_openapi_contract.py`。
+
 「认证」指服务端 Session；「CSRF」只对 POST/PUT/PATCH/DELETE 生效（GET 跳过）。身份只来自 Cookie，客户端 `userId` 一律不采信。
 
 | 方法 | 路径 | 认证 | CSRF | 说明 / 决策 |
