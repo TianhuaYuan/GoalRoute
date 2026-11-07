@@ -173,7 +173,8 @@ export function AppShell() {
           tabIndex={-1}
           style={{ background: token.colorBgLayout }}
         >
-          {error ? (
+          {/* 目标列表页内自带「读取失败 + 重试」，这里不再叠加第二条错误条（2026-11-07 体检） */}
+          {error && location.pathname !== '/goals' ? (
             <Alert
               type="error"
               showIcon

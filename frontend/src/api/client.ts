@@ -112,7 +112,13 @@ export function messageOf(error: unknown): string {
   if (error instanceof HttpError) {
     return `${error.code}：${error.message}`;
   }
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    // 浏览器原生网络错误只给英文「Failed to fetch」：统一换成中文，避免失败态中英混排。
+    if (error.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(error.message)) {
+      return '无法连接后端（网络错误），请确认后端已启动或网络可用后重试';
+    }
+    return error.message;
+  }
   return String(error);
 }
 

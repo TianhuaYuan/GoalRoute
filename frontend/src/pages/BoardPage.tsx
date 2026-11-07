@@ -238,6 +238,7 @@ export function BoardPage() {
                   <ul className="board__rows">
                     {columnTasks.map((task) => {
                       const relative = relativeDueLabel(task.dueDate);
+                      const meta = `${relative} · ${stageTitle.get(task.stageId) ?? task.stageId} · ${formatMinutes(task.plannedMinutes)}`;
                       const saving = savingTaskId === task.taskId;
                       return (
                         <li
@@ -266,10 +267,11 @@ export function BoardPage() {
                         >
                           <StatusDot tone={statusTone(statusOf(task))} />
                           <div className="board__main">
-                            <p className="board__title">{task.title}</p>
-                            <p className="board__meta">
-                              {relative} · {stageTitle.get(task.stageId) ?? task.stageId} ·{' '}
-                              {formatMinutes(task.plannedMinutes)}
+                            <p className="board__title" title={task.title}>
+                              {task.title}
+                            </p>
+                            <p className="board__meta" title={meta}>
+                              {meta}
                             </p>
                           </div>
                           <Select<TaskStatus>

@@ -9,12 +9,13 @@
   --gr-hairline: #e8e3d9;
   --gr-rule: #dcd6cb;
   --gr-primary: #0e6b5c;
-  --gr-amber: #a95708;
+  /* 琥珀加深到 #9a4d08：在 #fff6e5 上 5.69:1、画布上 5.47:1，与逾期砖红同一强度（2026-11-07 体检） */
+  --gr-amber: #9a4d08;
   --gr-brick: #b3261e;
   --gr-indigo: #2b5f9e;
   --gr-status-todo: #5a6169;
   --gr-status-in-progress: #0e6b5c;
-  --gr-status-blocked: #a95708;
+  --gr-status-blocked: #9a4d08;
   --gr-status-completed: #3c4652;
 
   /* 语义底色：状态必须「文字 + 底色」成对出现（05 T21–T22，12 §3） */
@@ -1180,9 +1181,34 @@ body {
 }
 
 .spine {
+  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* 轨道：细线是未铺路段，主色实线是按完成比例向上延伸的「已铺路面」 */
+.spine::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  left: 11px;
+  width: 1px;
+  background: var(--gr-hairline);
+}
+
+.spine::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 10px;
+  width: 3px;
+  max-height: calc(100% - 16px);
+  height: var(--route-progress, 0%);
+  border-radius: 2px;
+  background: var(--gr-primary);
+  transition: height var(--gr-dur-slow) var(--gr-ease-out);
 }
 
 .spine__node {
@@ -1193,19 +1219,6 @@ body {
   padding-bottom: var(--gr-space-6);
 }
 
-.spine__node::before {
-  content: "";
-  position: absolute;
-  top: 16px;
-  bottom: 0;
-  left: 11px;
-  width: 1px;
-  background: var(--gr-hairline);
-}
-
-.spine__node:last-child::before {
-  display: none;
-}
 
 .spine__axis {
   position: sticky;
@@ -1352,14 +1365,161 @@ body {
   font-size: 12px;
 }
 
+/* 当前站点：主色触点 + 一圈主色底晕，不用动画表达「你在这里」 */
+.spine__node[data-current="true"] .spine__dot {
+  background: var(--gr-primary);
+  box-shadow: 0 0 0 3px var(--gr-primary-bg);
+}
+
+/* 里程碑形状＝任务在路线上的安全状态；颜色之外还有形状，色觉障碍也能分清 */
+.spine__milestone {
+  border-radius: 50%;
+}
+
+.spine__milestone--todo {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--gr-rule);
+}
+
+.spine__milestone--progress {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--gr-status-in-progress);
+}
+
+.spine__milestone--done {
+  border-radius: 50%;
+  background: var(--gr-status-completed);
+}
+
+.spine__milestone--blocked {
+  border-radius: 2px;
+  background: var(--gr-status-blocked);
+}
+
+.spine__milestone--due {
+  background: transparent;
+  border: 1px dashed var(--gr-amber);
+}
+
+.spine__milestone--over {
+  width: 7px;
+  height: 7px;
+  margin: 8px 0 0 8px;
+  border-radius: 1px;
+  background: var(--gr-brick);
+  transform: rotate(45deg);
+}
+
+.route-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gr-space-2) var(--gr-space-5);
+  margin-bottom: var(--gr-space-4);
+  padding: var(--gr-space-3) 0;
+  border-top: 1px solid var(--gr-hairline);
+  border-bottom: 1px solid var(--gr-hairline);
+}
+
+.route-head__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gr-space-2) var(--gr-space-4);
+  margin: 0;
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.route-head__progress {
+  color: var(--gr-ink);
+  font-weight: 600;
+}
+
+.route-head__current {
+  color: var(--gr-primary);
+}
+
+.route-head__flag--over {
+  color: var(--gr-brick);
+}
+
+.route-head__flag--due {
+  color: var(--gr-amber);
+}
+
+.route-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-2) var(--gr-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--gr-muted);
+  font-size: 12px;
+}
+
+.route-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.route-legend__mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.route-legend__mark--done {
+  background: var(--gr-status-completed);
+}
+
+.route-legend__mark--progress {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--gr-status-in-progress);
+}
+
+.route-legend__mark--due {
+  background: transparent;
+  border: 1px dashed var(--gr-amber);
+}
+
+.route-legend__mark--over {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--gr-brick);
+  transform: rotate(45deg);
+}
+
+.route-legend__mark--todo {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--gr-rule);
+}
+
+.detail-spine__note {
+  max-width: var(--gr-reading-max);
+  margin: 0 0 var(--gr-space-4);
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 @media (max-width: 767px) {
   .spine__node {
     grid-template-columns: 16px minmax(0, 1fr);
     column-gap: var(--gr-space-3);
   }
 
-  .spine__node::before {
+  .spine::before {
     left: 7px;
+  }
+
+  .spine::after {
+    left: 6px;
   }
 
   .spine__axis {
@@ -1463,10 +1623,10 @@ body {
 .board__row {
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
   gap: var(--gr-space-3);
   min-height: 56px;
-  padding: 0 var(--gr-space-2);
+  padding: var(--gr-space-2);
   background: transparent;
   cursor: grab;
   transition:
@@ -1535,15 +1695,16 @@ body {
 
 .board__meta {
   margin: 2px 0 0;
-  overflow: hidden;
   color: var(--gr-muted);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
+  /* 1280 下卡片内宽只有 ~124px：允许换行，不裁掉「逾期 N 天 / 阶段 / 时长」 */
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .board__status {
-  width: 96px;
+  width: 88px;
 }
 
 .board-footnote {
@@ -1956,7 +2117,18 @@ body {
 
 .gr-table-actions {
   display: flex;
-  gap: var(--gr-space-1);
+  flex-wrap: nowrap;
+  gap: 0;
+  white-space: nowrap;
+}
+
+/* 操作列固定在右侧后必须有底色，否则横向滚动时下面的内容会透出来 */
+.gr-table .ant-table-cell-fix-right {
+  background: var(--gr-canvas);
+}
+
+.gr-table .ant-table-cell-fix-right-first {
+  border-left: 1px solid var(--gr-hairline);
 }
 
 /* 骨架：表格行骨架与真实行高一致，只做静默占位 */

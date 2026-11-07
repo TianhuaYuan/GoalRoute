@@ -265,7 +265,7 @@ describe('GoalDetailPage', () => {
     expect(screen.queryByRole('button', { name: '编辑目标' })).toBeNull();
   });
 
-  it('时间脊柱按阶段顺序渲染节点：完成阶段收拢、逾期任务下沉', async () => {
+  it('路线脊柱按阶段顺序渲染节点：完成阶段收拢、逾期任务下沉', async () => {
     renderPage(makeStore({}, spineState));
 
     const nodes = (await screen.findAllByTestId('spine-node')) as HTMLElement[];
@@ -287,7 +287,7 @@ describe('GoalDetailPage', () => {
     expect(overdueRow?.querySelector('.spine__status--todo')).toBeTruthy();
   });
 
-  it('时间脊柱的每个任务行可键盘聚焦，并给出精确期限', async () => {
+  it('路线脊柱的每个任务行可键盘聚焦，并给出精确期限', async () => {
     renderPage(makeStore({}, spineState));
 
     const row = (await screen.findAllByTestId('spine-task'))[0] as HTMLElement;
@@ -300,11 +300,11 @@ describe('GoalDetailPage', () => {
     expect(row.dataset.due).toBe('completed');
   });
 
-  it('没有阶段时时间脊柱给出空态与去生成方案入口', async () => {
+  it('没有阶段时路线脊柱给出空态与去生成方案入口', async () => {
     renderPage(makeStore({}));
 
     expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
-    expect(screen.getByText('时间脊柱')).toBeTruthy();
+    expect(screen.getByText('路线脊柱')).toBeTruthy();
     expect(screen.getByText(/还没有已确认的阶段/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /去生成方案/ })).toBeTruthy();
   });

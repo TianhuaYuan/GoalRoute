@@ -138,18 +138,19 @@ export function TasksPage() {
     {
       title: '阶段',
       dataIndex: 'stageId',
-      width: 220,
+      width: 140,
+      ellipsis: { showTitle: true },
       render: (stageId: string) => stageTitle.get(stageId) ?? stageId,
     },
-    { title: '任务', dataIndex: 'title' },
+    { title: '任务', dataIndex: 'title', ellipsis: { showTitle: true } },
     {
       title: '状态',
       dataIndex: 'status',
-      width: 150,
+      width: 122,
       render: (status: TaskStatus, task) => (
         <Select
           value={status}
-          style={{ width: 120 }}
+          style={{ width: 108 }}
           aria-label={`${task.title}的状态`}
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
           onChange={(next: TaskStatus) => {
@@ -161,19 +162,19 @@ export function TasksPage() {
         />
       ),
     },
-    { title: '期限', dataIndex: 'dueDate', width: 120, render: (value: string | null) => value ?? '无' },
+    { title: '期限', dataIndex: 'dueDate', width: 96, render: (value: string | null) => value ?? '无' },
     {
       title: '优先级',
       dataIndex: 'priority',
-      width: 110,
+      width: 80,
       render: (value: PriorityLabel) => <PriorityTag priority={value} />,
     },
-    { title: '预计分钟', dataIndex: 'plannedMinutes', width: 110 },
-    { title: '完成条件', dataIndex: 'completionCriteria' },
+    { title: '预计分钟', dataIndex: 'plannedMinutes', width: 84 },
+    { title: '完成条件', dataIndex: 'completionCriteria', width: 150, ellipsis: { showTitle: true } },
     {
       title: '提醒',
       key: 'reminder',
-      width: 130,
+      width: 112,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
         // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
@@ -192,7 +193,8 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 160,
+      width: 112,
+      fixed: 'right',
       render: (_, task) => (
         <div className="gr-table-actions">
           <Button type="link" size="small" onClick={() => openEdit(task)}>
@@ -289,6 +291,7 @@ export function TasksPage() {
           columns={columns}
           dataSource={tasks}
           scroll={{ x: 1100 }}
+          tableLayout="fixed"
           pagination={false}
         />
       )}
