@@ -325,15 +325,22 @@ docker compose --profile frontend-dev up frontend-dev   # http://localhost:5173
 
 ### 6.1 数据源开关（Mock / 真实 API）
 
-默认 `mock`，11-13 演示行为不变。切到本机后端：
+**答辩演示默认 `api`**：展示真实前后端联调。`mock` 保留为显式开关，仅用于离线兜底或只看界面。
 
 ```powershell
-$env:VITE_DATA_SOURCE = "api"
+# 默认 api 构建（答辩演示）
+docker compose --profile frontend run --rm -e VITE_DATA_SOURCE=api frontend npm ci
+docker compose --profile frontend run --rm -e VITE_DATA_SOURCE=api frontend npm run build
+docker compose up -d --force-recreate frontend-app   # http://127.0.0.1:8080
+
+# 显式切 mock（离线 / 只看界面）
+docker compose --profile frontend-dev up frontend-dev
+$env:VITE_DATA_SOURCE = "mock"
 docker compose --profile frontend-dev up -d frontend-dev   # 重建容器才会读新变量
-# http://localhost:5173 → 登录页出现「真实 API」；Vite 把 /api 代理到 http://backend:8000
+# http://localhost:5173 → 登录页出现「演示数据」
 ```
 
-`VITE_DATA_SOURCE` 在构建期注入（`frontend/vite.config.ts` 的 `define`），一次性 `frontend` 构建同样读取。`VITE_API_PROXY_TARGET` 只给 Vite 代理用；在宿主机直接跑 `npm run dev` 时要改成 `http://localhost:8000`。
+`VITE_DATA_SOURCE` 在构建期注入（`frontend/vite.config.ts` 的 `define`），因此**改完必须重新构建 `dist` 并 `--force-recreate frontend-app`**；只改容器环境变量无效（`frontend-app` 只是 nginx，不执行构建）。`infra/frontend/nginx.conf` 已把 `/api/` 代理到 `backend:8000`，所以 8080 上无需经过 TLS edge 也能联调。`VITE_API_PROXY_TARGET` 只给 Vite 代理用；在宿主机直接跑 `npm run dev` 时要改成 `http://localhost:8000`。
 
 API 模式已对接：注册/登录/退出、目标列表/详情/创建、生成尝试、Proposal 读取/重算/拒绝、Confirm Apply 与读回展示、任务状态写入、执行记录追加。只读统计与日历接口已在后端可用，页面尚未接入（`GET /goals/{id}/stats`、`GET /goals/{id}/calendar`）。
 

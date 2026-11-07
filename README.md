@@ -53,16 +53,15 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready              # {"status":"o
 # 首次（依赖卷为空时必须先装依赖，否则 dev server 起不来）
 docker compose --profile frontend run --rm frontend npm ci
 
-# Mock 演示（默认，浏览器内存，不写后端）
+# 答辩演示默认走 api（真实前后端联调）；mock 仅作显式开关（离线兜底 / 只看界面）
+docker compose --profile frontend run --rm -e VITE_DATA_SOURCE=api frontend npm ci
+docker compose --profile frontend run --rm -e VITE_DATA_SOURCE=api frontend npm run build
+docker compose up -d --force-recreate frontend-app                 # http://127.0.0.1:8080
+
+# Mock 模式（显式指定）
 docker compose --profile frontend-dev up frontend-dev             # http://localhost:5173
-
-# 真实 API 模式
-$env:VITE_DATA_SOURCE = "api"
+$env:VITE_DATA_SOURCE = "mock"
 docker compose --profile frontend-dev up -d frontend-dev           # 重建容器才会读新变量
-
-# 一次性生产构建
-docker compose --profile frontend run --rm frontend npm ci
-docker compose --profile frontend run --rm frontend npm run build
 ```
 
 > 改动后端代码后需要 `docker compose restart backend`：容器内 uvicorn 不自动热重载，旧进程不会加载新路由。
