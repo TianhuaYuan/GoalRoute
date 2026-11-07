@@ -78,6 +78,9 @@ services:
       ERROR_BUFFER_SIZE: ${ERROR_BUFFER_SIZE:-50}
       # Edge terminates TLS; keep session cookies Secure on the wire.
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      # Local demo only: exposes /api/v1/demo/seed and /reset (data write).
+      # Must stay false on any public deployment. See README "首次使用".
+      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-false}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
     depends_on:
       db:

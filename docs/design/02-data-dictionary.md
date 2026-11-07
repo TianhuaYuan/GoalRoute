@@ -25,7 +25,7 @@
 | --- | --- | --- | --- | --- | --- |
 | `id` | BIGINT | 否 | 自增 | `42` | 内部主键 |
 | `public_id` | VARCHAR(32) | 否 | 唯一 | `01JCX8QZ5M7A3F2K9P0R6T4V8B` | 对外用户 ID |
-| `email` | TEXT | 否 | `lower(email)` 唯一 | `demo@goalroute.local` | 登录邮箱 |
+| `email` | TEXT | 否 | `lower(email)` 唯一 | `demo@goalroute.dev` | 登录邮箱 |
 | `password_hash` | TEXT | 否 | 机密 | `"$argon2id$..."` | 口令哈希，禁止明文 |
 | `display_name` | TEXT | 是 | ≤100 | `演示用户` | 显示名 |
 | `timezone` | TEXT | 否 | 默认 `Asia/Shanghai` | `Asia/Shanghai` | IANA 时区名 |
