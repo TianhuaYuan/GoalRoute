@@ -17,6 +17,7 @@ from app.services.providers import (
     OpenAICompatibleProvider,
     ProviderError,
     build_provider,
+    describe_provider,
     generate_plan,
     validate_command_shape,
 )
@@ -49,6 +50,55 @@ def _snapshot(case: dict[str, Any]) -> dict[str, Any]:
 
 def _cases() -> list[dict[str, Any]]:
     return json.loads(EVAL_CASES.read_text(encoding="utf-8"))["cases"]
+
+
+def test_describe_provider_defaults_to_mock_without_egress() -> None:
+    status = describe_provider(Settings())
+    assert status["configured"] == "mock"
+    assert status["effective"] == "mock"
+    assert status["fallback"] is False
+    assert status["networkEgress"] is False
+    assert status["apiKeyConfigured"] is False
+
+
+def test_describe_provider_openai_is_resolved_without_a_request() -> None:
+    status = describe_provider(
+        Settings(
+            model_provider="openai",
+            model_base_url="http://127.0.0.1:9/v1",
+            model_name="example-model",
+            model_api_key="test-placeholder-key",
+        )
+    )
+    assert status["effective"] == "openai"
+    assert status["fallback"] is False
+    assert status["networkEgress"] is True
+    assert status["apiKeyConfigured"] is True
+    assert status["baseUrlConfigured"] is True
+    assert status["modelNameConfigured"] is True
+
+
+def test_describe_provider_missing_key_reports_fallback() -> None:
+    status = describe_provider(
+        Settings(
+            model_provider="openai",
+            model_base_url="http://127.0.0.1:9/v1",
+            model_name="example-model",
+        )
+    )
+    assert status["effective"] == "deterministic"
+    assert status["fallback"] is True
+    assert "MODEL_API_KEY" in status["fallbackReason"]
+    assert status["networkEgress"] is False
+    assert status["apiKeyConfigured"] is False
+
+
+def test_describe_provider_unknown_name_reports_fallback() -> None:
+    status = describe_provider(Settings(model_provider="anthropic-direct"))
+    assert status["effective"] == "deterministic"
+    assert status["fallback"] is True
+    assert "unknown MODEL_PROVIDER" in status["fallbackReason"]
+    assert status["networkEgress"] is False
 
 
 def test_mock_provider_is_deterministic_and_valid() -> None:

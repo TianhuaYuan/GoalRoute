@@ -10,7 +10,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Query, Request
 
 from app.core.errors import ApiError
-from app.schemas.diagnostics import MetricsOut, RecentErrorsOut
+from app.schemas.diagnostics import MetricsOut, PlanProviderOut, RecentErrorsOut
+from app.services.providers import describe_provider
 
 router = APIRouter(tags=["diagnostics"])
 
@@ -44,4 +45,10 @@ def list_recent_errors(
 )
 def get_runtime_metrics(request: Request) -> MetricsOut:
     _ensure_local(request)
-    return MetricsOut(**request.app.state.metrics.snapshot())
+    # Provider status is resolved locally; this endpoint never calls out.
+    return MetricsOut(
+        **request.app.state.metrics.snapshot(),
+        planProvider=PlanProviderOut(
+            **describe_provider(request.app.state.settings)
+        ),
+    )
