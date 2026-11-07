@@ -312,3 +312,19 @@
 - [ ] 差异块、确认条、空态的关键文案与 Mock 约定一致，未出现「已同步 / HTTP 200」。
 - [ ] 没有组件绕过 antd 重写按钮、表格、表单核心交互，也没有新增第三方依赖。
 - [ ] 组件清单与 `05` §9 的白名单冲突说明一致。
+
+## 13. 批次②落地（2026-11-07）
+
+| 设计项 | 代码落点 | 说明 |
+| --- | --- | --- |
+| 状态标签 | `frontend/src/components/StatusTag.tsx` | 六态：待办 / 进行中 / 受阻 / 已完成 / 已逾期 / 即将到期；文字 + 底色成对，颜色不作为唯一信息 |
+| 逾期 × 临期 | 同上 | 逾期 = 砖红实底 + 实线边框；临期 = 透明底 + 琥珀虚线边框；受阻 = 琥珀浅底 + 实线边框。三者在同列并排时可区分 |
+| 优先级 | 同上 `PriorityTag` | 中性灰阶：高 = 墨色实底、中 = 描边、低 = 纯文字；不复用任何语义色 |
+| 表格 | `frontend/src/components/DataTable.tsx` | 统一 `gr-table` 表头/行分割线与数字对齐，首屏行错峰 `gr-stagger` |
+| 统计锚点 | `frontend/src/components/MetricAnchor.tsx` | 结论 → 指标名 → 数字 → 事实 → 进度条；danger 档只加左侧 2px 砖红条，不加阴影 |
+| 空态 / 失败态 | `frontend/src/components/EmptyState.tsx` | `no-data` / `no-result` / `error` 三档；错误态 `role="alert"`、换砖红、不做淡入 |
+| 时间脊柱 | `frontend/src/components/DetailSpine.tsx` | 从目标详情页抽出；阶段节点 + 任务行，逾期下沉、已完成收拢 |
+| 骨架 | `DelayedSkeleton` 新增 `variant=table` | 行高 40px，与真实表格对齐；>300ms 才出现 |
+| 拖拽落位 | `index.css` `.board__row--landed` | 180ms 淡入 + 4px 归位；`prefers-reduced-motion` 下关闭 |
+
+所有颜色来自 `--gr-*` 变量；本批未新增依赖、未引入新阴影层级。

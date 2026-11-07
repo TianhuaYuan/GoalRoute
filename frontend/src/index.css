@@ -22,6 +22,8 @@
   --gr-amber-bg: #fff6e5;
   --gr-brick-bg: #fdecea;
   --gr-indigo-bg: #eaf1fa;
+  /* 中性标签底：与语义色分开，避免待办/已完成抢占状态色（07 §0） */
+  --gr-neutral-bg: #f0ece3;
 
   /* 字号阶梯：12 / 14 / 16 / 20 / 24 / 30 / 34，不新增 18、28、32、40（05 T31–T34、T42；12 §3） */
   --gr-text-xs: 12px;
@@ -98,6 +100,7 @@
   --gr-amber-bg: #33260f;
   --gr-brick-bg: #3a1f1c;
   --gr-indigo-bg: #16233a;
+  --gr-neutral-bg: #23272d;
 
   --gr-shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.48);
 
@@ -1257,7 +1260,7 @@ body {
 
 .spine__node[data-state="complete"] .spine__stage {
   color: var(--gr-slate);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -1346,7 +1349,7 @@ body {
 }
 
 .spine__task--settled .spine__task-title {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 @media (max-width: 767px) {
@@ -1746,4 +1749,303 @@ body {
     transform: none;
     box-shadow: none;
   }
+}
+
+/* ------------------------------------------------------------------ 组件层
+   统一状态标签、优先级、空态、表格、锚点、骨架与拖拽落位。
+   依据 docs/design/07-component-specifications.md 与 12-* 的 REF-01/03/04/05、M5/M6/M8。
+   颜色只来自 --gr-* 变量；层级靠留白、描边与字号，不新增阴影（A12）。
+   ------------------------------------------------------------------------- */
+
+/* 状态标签：文字 + 底色成对；受限与临期用「实底 / 虚描边」两种形态区分 */
+.ant-tag.gr-status-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin-inline-end: 0;
+  padding: 0 var(--gr-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--gr-radius-sm);
+  font-size: var(--gr-text-xs);
+  font-weight: 500;
+  line-height: var(--gr-leading-xs);
+  white-space: nowrap;
+}
+
+.gr-status-tag__dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--gr-radius-xs);
+  background: currentColor;
+}
+
+.gr-status-tag--todo {
+  border-color: var(--gr-hairline);
+  background: var(--gr-neutral-bg);
+  color: var(--gr-status-todo);
+}
+
+.gr-status-tag--progress {
+  border-color: var(--gr-primary);
+  background: var(--gr-primary-bg);
+  color: var(--gr-status-in-progress);
+}
+
+.gr-status-tag--blocked {
+  border-color: var(--gr-amber);
+  background: var(--gr-amber-bg);
+  color: var(--gr-status-blocked);
+}
+
+.gr-status-tag--done {
+  background: var(--gr-neutral-bg);
+  color: var(--gr-status-completed);
+  font-weight: 400;
+}
+
+.gr-status-tag--done .gr-status-tag__dot {
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.gr-status-tag--overdue {
+  border-color: var(--gr-brick);
+  background: var(--gr-brick-bg);
+  color: var(--gr-brick);
+  font-weight: 600;
+}
+
+.gr-status-tag--due-soon {
+  border: 1px dashed var(--gr-amber);
+  background: transparent;
+  color: var(--gr-amber);
+}
+
+.gr-status-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--gr-radius-xs);
+  background: var(--gr-status-todo);
+}
+
+.gr-status-dot--progress {
+  background: var(--gr-status-in-progress);
+}
+
+.gr-status-dot--blocked {
+  background: var(--gr-status-blocked);
+}
+
+.gr-status-dot--done {
+  background: var(--gr-status-completed);
+}
+
+.gr-status-dot--overdue {
+  background: var(--gr-brick);
+}
+
+.gr-status-dot--due-soon {
+  background: var(--gr-amber);
+}
+
+/* 优先级：中性灰阶，不复用状态色；高=实底、中=描边、低=纯文字 */
+.ant-tag.gr-priority {
+  height: 20px;
+  margin-inline-end: 0;
+  padding: 0 6px;
+  border-radius: var(--gr-radius-xs);
+  font-size: var(--gr-text-xs);
+  line-height: var(--gr-leading-xs);
+  font-weight: 600;
+}
+
+.gr-priority--high {
+  background: var(--gr-ink);
+  color: var(--gr-surface);
+}
+
+.gr-priority--mid {
+  border: 1px solid var(--gr-rule);
+  background: transparent;
+  color: var(--gr-slate);
+}
+
+.gr-priority--low {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--gr-muted);
+  font-weight: 400;
+}
+
+/* 空态 / 失败态：同一骨架、同一左对齐基线；只有错误态换砖红且不做入场 */
+.gr-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gr-space-3);
+  padding: var(--gr-space-7) 0 var(--gr-space-6);
+  border-top: 1px solid var(--gr-hairline);
+}
+
+.gr-empty__art {
+  color: var(--gr-rule);
+}
+
+.gr-empty__title {
+  margin: 0;
+  color: var(--gr-ink);
+  font-size: var(--gr-text-lg);
+  font-weight: 600;
+  line-height: var(--gr-leading-lg);
+}
+
+.gr-empty__text {
+  max-width: 480px;
+  margin: 0;
+  color: var(--gr-slate);
+  font-size: var(--gr-text-sm);
+  line-height: var(--gr-leading-sm);
+}
+
+.gr-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-2);
+  margin-top: var(--gr-space-1);
+}
+
+.gr-empty--error .gr-empty__art,
+.gr-empty--error .gr-empty__title {
+  color: var(--gr-brick);
+}
+
+/* 表格：表头只留文字与一条分割线；首屏行错峰由 .gr-stagger 负责 */
+.gr-table .ant-table,
+.gr-table .ant-table-container,
+.gr-table .ant-table-content table {
+  background: transparent;
+}
+
+.gr-table .ant-table-thead > tr > th {
+  padding-top: var(--gr-space-2);
+  padding-bottom: var(--gr-space-2);
+  border-bottom: 1px solid var(--gr-rule);
+  background: transparent;
+  color: var(--gr-muted);
+  font-size: var(--gr-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.gr-table .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--gr-hairline);
+  color: var(--gr-ink);
+}
+
+.gr-table .ant-table-tbody > tr:last-child > td {
+  border-bottom-color: transparent;
+}
+
+.gr-table .ant-table-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-table-actions {
+  display: flex;
+  gap: var(--gr-space-1);
+}
+
+/* 骨架：表格行骨架与真实行高一致，只做静默占位 */
+.gr-skeleton-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gr-space-2);
+  padding-top: var(--gr-space-3);
+  border-top: 1px solid var(--gr-rule);
+}
+
+.gr-skeleton-table__row {
+  display: block;
+  width: 100%;
+  height: 40px;
+}
+
+.gr-skeleton-table__row:nth-child(2n) {
+  width: 82%;
+}
+
+.gr-skeleton-table__row:nth-child(3n) {
+  width: 92%;
+}
+
+/* 统计锚点：危险档用左侧 2px 色条 + 砖红数字，仍然不加阴影 */
+.dash-anchor.gr-anchor--danger {
+  padding-left: var(--gr-space-4);
+  box-shadow: inset 2px 0 0 var(--gr-brick);
+}
+
+.dash-anchor.gr-anchor--danger .dash-anchor__value {
+  color: var(--gr-brick);
+}
+
+.gr-anchor__skeleton {
+  display: block;
+  width: 120px;
+  height: 40px;
+  margin: var(--gr-space-1) 0 var(--gr-space-3);
+}
+
+.gr-anchor__footnote {
+  margin: var(--gr-space-3) 0 0;
+  color: var(--gr-muted);
+  font-size: var(--gr-text-xs);
+  line-height: var(--gr-leading-xs);
+}
+
+/* 看板落位：从目标列轻落到新列，只做 180ms 透明度 + 4px 归位 */
+.board__row--landed {
+  animation: gr-land var(--gr-dur-mid) var(--gr-ease-out) both;
+}
+
+@keyframes gr-land {
+  from {
+    opacity: 0.55;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board__row--landed {
+    animation: none;
+  }
+}
+
+.gr-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gr-space-2);
+  margin-bottom: var(--gr-space-3);
+}
+
+.gr-meta-code {
+  padding: 0 4px;
+  border-radius: var(--gr-radius-xs);
+  background: var(--gr-neutral-bg);
+  color: var(--gr-slate);
+  font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  font-size: var(--gr-text-xs);
+}
+
+.gr-table .ant-btn.gr-name-button {
+  height: auto;
+  padding-inline: 0;
+  font-weight: 500;
 }

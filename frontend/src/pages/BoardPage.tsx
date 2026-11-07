@@ -1,7 +1,10 @@
-import { Alert, App, Button, Select, Space, Spin, Typography } from 'antd';
+import { Alert, App, Button, Select, Space, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
+import { StatusDot, statusTone } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
@@ -16,13 +19,6 @@ const COLUMN_HINT: Record<TaskStatus, string> = {
   IN_PROGRESS: '正在推进',
   BLOCKED: '需要处理阻塞',
   COMPLETED: '已记录完成',
-};
-
-const DOT_CLASS: Record<TaskStatus, string> = {
-  TODO: 'todo',
-  IN_PROGRESS: 'progress',
-  BLOCKED: 'blocked',
-  COMPLETED: 'done',
 };
 
 interface MoveFailure {
@@ -45,6 +41,7 @@ export function BoardPage() {
   const [failure, setFailure] = useState<MoveFailure | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
+  const [landedId, setLandedId] = useState<string | null>(null);
 
   useRestoreTaskViewScroll(goalId);
 
@@ -70,7 +67,7 @@ export function BoardPage() {
   if (loading) {
     return (
       <PageContainer title="正在读取看板" breadcrumb={[{ title: '目标列表' }]}>
-        <Spin description="正在读取任务" />
+        <DelayedSkeleton active label="正在读取任务" rows={4} variant="table" />
       </PageContainer>
     );
   }
@@ -110,6 +107,11 @@ export function BoardPage() {
     setSavingTaskId(null);
     if (result.ok) {
       message.success(result.message);
+      // 落位反馈：行进入新列后 180ms 淡入归位，只做一次，不循环高亮。
+      setLandedId(task.taskId);
+      window.setTimeout(() => {
+        setLandedId((current) => (current === task.taskId ? null : current));
+      }, 240);
       return;
     }
     // 失败回滚：删掉覆盖值，行自动回到原列。
@@ -187,15 +189,15 @@ export function BoardPage() {
       ) : null}
 
       {tasks.length === 0 ? (
-        <div className="board-empty">
-          <p className="board-empty__title">看板上还没有任务。</p>
-          <p className="board-empty__text">
-            先确认一版初始方案，阶段和任务会出现在这里；也可以从任务列表或日历进入同一份数据。
-          </p>
-          <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
-            去方案预览
-          </Button>
-        </div>
+        <EmptyState
+          title="看板上还没有任务。"
+          description="先确认一版初始方案，阶段和任务会出现在这里；也可以从任务列表或日历进入同一份数据。"
+          actions={
+            <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
+              去方案预览
+            </Button>
+          }
+        />
       ) : (
         <div className="board" role="group" aria-label="任务看板，按状态分列">
           {COLUMNS.map((status) => {
@@ -240,7 +242,13 @@ export function BoardPage() {
                       return (
                         <li
                           key={task.taskId}
-                          className={`board__row${draggingId === task.taskId ? ' board__row--dragging' : ''}`}
+                          className={[
+                            'board__row',
+                            draggingId === task.taskId ? 'board__row--dragging' : '',
+                            landedId === task.taskId ? 'board__row--landed' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
                           data-testid="board-row"
                           data-task-id={task.taskId}
                           data-status={statusOf(task)}
@@ -256,10 +264,7 @@ export function BoardPage() {
                             setDragOver(null);
                           }}
                         >
-                          <span
-                            className={`board__dot board__dot--${DOT_CLASS[statusOf(task)]}`}
-                            aria-hidden="true"
-                          />
+                          <StatusDot tone={statusTone(statusOf(task))} />
                           <div className="board__main">
                             <p className="board__title">{task.title}</p>
                             <p className="board__meta">

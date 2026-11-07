@@ -1,8 +1,11 @@
-import { Alert, Button, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Typography } from 'antd';
 import 'temporal-polyfill/global';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { DataTable } from '../components/DataTable';
+import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
+import { StatusTag } from '../components/StatusTag';
 import { useDemoStore } from '../store';
 import type { GoalCalendar, GoalCalendarWeek } from '../types';
 import FullCalendar from '@fullcalendar/react';
@@ -52,11 +55,11 @@ export function CalendarPage() {
         start: event.dueDate,
         allDay: true,
         backgroundColor: event.isCompleted
-          ? '#8c8c8c'
+          ? 'var(--gr-status-completed)'
           : event.isOverdue
-            ? '#cf1322'
+            ? 'var(--gr-brick)'
             : event.isDueSoon
-              ? '#d46b08'
+              ? 'var(--gr-amber)'
               : undefined,
         borderColor: 'transparent',
       })),
@@ -108,13 +111,16 @@ export function CalendarPage() {
           }
         />
       ) : null}
-      <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <Tag color="default">灰色：已完成</Tag>
-        <Tag color="red">红色：已逾期</Tag>
-        <Tag color="orange">橙色：即将到期</Tag>
+      <div className="gr-calendar-legend">
+        <StatusTag tone="done" />
+        <StatusTag tone="overdue" />
+        <StatusTag tone="due-soon" />
       </div>
       {events.length === 0 ? (
-        <Typography.Paragraph>还没有带期限的已确认任务。</Typography.Paragraph>
+        <EmptyState
+          title="还没有带期限的已确认任务"
+          description="给已确认任务补上期限后，事件会按天出现在这里；待审方案的期限不会出现。"
+        />
       ) : null}
       <FullCalendar
         plugins={[dayGridPlugin]}
@@ -129,7 +135,7 @@ export function CalendarPage() {
       <Typography.Title level={5} style={{ marginTop: 24 }}>
         每周负载（U-12）
       </Typography.Title>
-      <Table<GoalCalendarWeek>
+      <DataTable<GoalCalendarWeek>
         size="small"
         rowKey="weekStart"
         pagination={false}

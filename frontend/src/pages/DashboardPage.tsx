@@ -1,10 +1,14 @@
-import { Alert, Button, Empty, Flex, Progress, Space, Table, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Flex, Progress, Space, Typography, theme } from 'antd';
 import type { TableColumnsType } from 'antd';
 import * as echarts from 'echarts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { DataTable } from '../components/DataTable';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
+import { EmptyState } from '../components/EmptyState';
+import { MetricAnchor } from '../components/MetricAnchor';
 import { PageContainer } from '../components/PageContainer';
+import { StatusDot, StatusTag, statusTone } from '../components/StatusTag';
 import { useDemoStore } from '../store';
 import type { Goal, GoalStats, TaskStatus } from '../types';
 
@@ -167,7 +171,11 @@ export function DashboardPage() {
       key: 'overdue',
       width: 100,
       render: (_, row) =>
-        row.stats.overdueTasks > 0 ? <Tag color="error">{row.stats.overdueTasks}</Tag> : <Typography.Text type="secondary">0</Typography.Text>,
+        row.stats.overdueTasks > 0 ? (
+          <StatusTag tone="overdue">{`${row.stats.overdueTasks} 项`}</StatusTag>
+        ) : (
+          <Typography.Text type="secondary">0</Typography.Text>
+        ),
     },
     { title: '预计分钟', key: 'planned', width: 100, render: (_, row) => row.stats.plannedMinutes },
     { title: '实际分钟', key: 'actual', width: 100, render: (_, row) => row.stats.actualMinutes },
@@ -224,48 +232,47 @@ export function DashboardPage() {
           }
         />
       ) : state.goals.length === 0 ? (
-        <Empty description="还没有目标；先新建一个目标，确认初始计划后再回来统计。">
-          <Button type="primary" href="/goals/new">
-            新建目标
-          </Button>
-        </Empty>
+        <EmptyState
+          title="还没有目标"
+          description="先新建一个目标，确认初始计划后再回来统计。"
+          actions={
+            <Button type="primary" href="/goals/new">
+              新建目标
+            </Button>
+          }
+        />
       ) : totals.totalTasks === 0 ? (
-        <Empty description="目标已存在，但还没有已确认任务；先在「方案预览」确认初始计划。" />
+        <EmptyState
+          title="还没有已确认任务"
+          description="目标已存在，但还没有已确认任务；先在「方案预览」确认初始计划。"
+        />
       ) : (
         <>
-          <section className="dash-anchor" aria-labelledby="dash-anchor-label">
-            <p className="dash-conclusion">{conclusion}</p>
-            <p className="dash-anchor__label" id="dash-anchor-label">
-              {anchorLabel}
-            </p>
-            <p className="dash-anchor__value tabular-nums" data-testid="dash-anchor-value">
-              {anchorValue}
-            </p>
-            <dl className="dash-facts">
-              <div className="dash-fact">
-                <dt>完成率</dt>
-                <dd>{completion === null ? '—（无任务）' : `${completion}%`}</dd>
-              </div>
-              <div className="dash-fact">
-                <dt>已完成 / 总任务</dt>
-                <dd>
-                  {totals.completedTasks} / {totals.totalTasks}
-                </dd>
-              </div>
-              <div className="dash-fact">
-                <dt>计划与实际差（分钟）</dt>
-                <dd>
-                  <span className="tabular-nums">{minutes(totals.plannedActualDifference)}</span>
-                  <span className="dash-fact__hint">
-                    计划 {totals.plannedMinutes} / 实际 {totals.actualMinutes}
-                  </span>
-                </dd>
-              </div>
-            </dl>
-            <div className="dash-meter" role="img" aria-label={`整体完成率 ${completion ?? 0}%`}>
-              <div className="dash-meter__fill" style={{ width: `${completion ?? 0}%` }} />
-            </div>
-          </section>
+          <MetricAnchor
+            label={anchorLabel}
+            labelId="dash-anchor-label"
+            value={anchorValue}
+            valueTestId="dash-anchor-value"
+            conclusion={conclusion}
+            tone={overdueFirst ? 'danger' : 'default'}
+            facts={[
+              { label: '完成率', value: completion === null ? '—（无任务）' : `${completion}%` },
+              {
+                label: '已完成 / 总任务',
+                value: `${totals.completedTasks} / ${totals.totalTasks}`,
+              },
+              {
+                label: '计划与实际差（分钟）',
+                value: minutes(totals.plannedActualDifference),
+                hint: `计划 ${totals.plannedMinutes} / 实际 ${totals.actualMinutes}`,
+              },
+            ]}
+            meter={{
+              percent: completion ?? 0,
+              label: `整体完成率 ${completion ?? 0}%`,
+              role: 'img',
+            }}
+          />
 
           <section className="dash-section" aria-labelledby="dash-chart-title">
             <h2 className="dash-section__title" id="dash-chart-title">
@@ -278,8 +285,7 @@ export function DashboardPage() {
             <h2 className="dash-section__title" id="dash-detail-title">
               目标明细
             </h2>
-            <Table<GoalStatRow>
-              className="dash-table"
+            <DataTable<GoalStatRow>
               rowKey={(row) => row.goal.goalId}
               size="small"
               columns={columns}
@@ -296,7 +302,7 @@ export function DashboardPage() {
             <ul className="dash-status">
               {STATUS_ORDER.map((status) => (
                 <li key={status}>
-                  <span className="dash-status__dot" style={{ background: `var(--gr-status-${status.toLowerCase().replace('_', '-')})` }} />
+                  <StatusDot tone={statusTone(status)} />
                   {STATUS_SHORT[status]}
                   <span className="tabular-nums">{totals.statusCounts[status]}</span>
                 </li>
