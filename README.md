@@ -67,6 +67,8 @@ docker compose --profile frontend run --rm frontend npm run build
 
 > 改动后端代码后需要 `docker compose restart backend`：容器内 uvicorn 不自动热重载，旧进程不会加载新路由。
 >
+> `SESSION_COOKIE_SECURE` 默认 `true`（安全默认，公开部署必须保持）：本机走 `http://localhost` / `http://127.0.0.1` 属浏览器安全上下文，`Secure` cookie 仍会正常设置与回传，无需改动；只有经公网 HTTP 访问时才需在 `.env` 显式设 `false`（不推荐）。测试侧已在 [conftest.py](backend/tests/conftest.py) 固定该策略，不再受部署环境变量影响。
+>
 > 容器名固定为 `goalroute-*`，重复的工作树会互相接管同一组容器。**一台机器只保留一个活动工作树**：切换前先在该工作树 `docker compose up -d`，并确认 `docker compose config` 里的挂载路径指向当前目录。
 
 ## 复现证据
