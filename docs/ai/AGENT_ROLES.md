@@ -5,6 +5,7 @@
 > 事实源：GitHub 仓库代码与 `docs/` 是唯一事实源。Notion 已于 2026-11-03 起停用，不读不写；任务状态记入 [`TASK_LEDGER.md`](TASK_LEDGER.md)。
 > 章节：§2 RACI，§3 文件所有权，§4 闸门，§5 交接，§6 禁止并行，§7 五角色规范（mission / inputs / outputs / 禁做 / 验收 / 交接）。
 > 历史文件中的 `AGENT_ROLES §2.3` 指重建前编号；当前角色规范见 §7，冻结决定权仍在用户。历史评审文件不因本版重排而改写。
+> **并行线总览由 [`MULTI_AGENT_ORG.md`](MULTI_AGENT_ORG.md) 承担**：2026-11-04 起实际按 11～12 条线并行（后端/合并入口、数据模型、前端、设计、测试、产品文档、论文答辩、安全合规、性能容量、基础设施、文档总编、协作治理）。本文件只保留核心五角色的职责与文件所有权；跨线所有权矩阵（38 条）、冲突清单（X-01～X-13）与派工事实以 `MULTI_AGENT_ORG.md` 与 [`AGENT_WORKLOG.md`](AGENT_WORKLOG.md) 为准，二者互相引用，不各造一套。
 
 不同 AI 工具可以承担同一角色。换工具不是重新开始开发。每个 Agent 开工时先确认：自己的角色、任务范围、允许触碰的文件，以及当前闸门允许的操作。
 
@@ -27,7 +28,7 @@
 - **先归档再发明**：从已归档必要文档起步。事实顺序是选题报告与答辩提纲 v7 → `docs/00-project-brief.md` → `docs/requirements.md` / `docs/architecture.md` / ADR / 冻结契约。
 - **先搜再造**：改功能或 UI 前，先搜 GitHub 上可比开源与热门前端 UI/UX（含 ant-design-pro 等）。借鉴记入 `docs/research/`，检查许可与成本。不照搬大型架构。不引入 Umi 或 `@ant-design/pro-components`（ADR-0001 D2）。
 - **企业级流程**：标准化需求、测试和多 Agent 文档；用 Issue 跟踪；PR 必须审查；任务状态同步到 [`TASK_LEDGER.md`](TASK_LEDGER.md)。步骤见 [`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md) 与 [`WORKFLOW.md`](WORKFLOW.md)。
-- **技术栈锁定**：前端 React / TypeScript / Vite / Ant Design 6、FullCalendar 7、ECharts 6。后端 Python / FastAPI / Pydantic / SQLAlchemy 2.0（不用 SQLModel）/ Alembic / MySQL / pytest / Docker Compose。智能体走 Pydantic AI 方向，供应商不预先固定（ADR-0001 D3）。后端结构是模块化单体（ADR-0003）。
+- **技术栈锁定**：前端 React / TypeScript / Vite / Ant Design 6、FullCalendar 7、ECharts 6。后端 Python / FastAPI / Pydantic / SQLAlchemy 2.0（不用 SQLModel）/ Alembic / PostgreSQL 16 / pytest / Docker Compose。智能体走 Pydantic AI 方向，供应商不预先固定（ADR-0001 D3）。后端结构是模块化单体（ADR-0003）。
 - **业务铁律**：Proposal → Confirm。智能体只读并给建议。未确认或失败不改正式数据。确认后同一事务写入并重读核对。用户归属隔离。多视图同一数据源。依据 `AGENTS.md`、R5–R8、ADR-0004/0005、冻结契约 §2。
 - **闸门**：Confirm Apply、正式 Alembic / 业务 ORM 写入路径、Proposal 持久化、完整业务联调在设计 P1 关闭前是 **BLOCK**。文档、Mock、工程骨架为 **ALLOW**（脚手架经程序总负责人代审后合入）。基础 CRUD、只读工具接口、模型适配层是 **CONDITIONAL**。
 - **里程碑（Asia/Shanghai 日历日）**：2026-11-13 原型；2026-12-18 一期；2027-01-17 完整系统；2027-02-26 论文初稿。来源：项目简述 §1、§4.2。
