@@ -13,7 +13,7 @@ export function ExecutionPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { message } = App.useApp();
-  const { state, addLog, correctLog, mode, loading } = useDemoStore();
+  const { state, addLog, correctLog, mode, loading, error, refresh } = useDemoStore();
   const [editing, setEditing] = useState<ExecutionLog | null>(null);
   const [editMinutes, setEditMinutes] = useState<number>(0);
   const [editNote, setEditNote] = useState('');
@@ -27,6 +27,24 @@ export function ExecutionPage() {
     return (
       <PageContainer title="正在读取目标" breadcrumb={[{ title: '目标列表' }]}>
         <Spin description="正在读取目标" />
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer title="读取失败" breadcrumb={[{ title: '目标列表' }]}>
+        <Alert
+          type="error"
+          showIcon
+          title="读取失败"
+          description={error}
+          action={
+            <Button size="small" onClick={() => void refresh()}>
+              重试
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }

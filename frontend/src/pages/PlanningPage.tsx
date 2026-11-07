@@ -52,6 +52,24 @@ export function PlanningPage() {
     );
   }
 
+  if (store.error) {
+    return (
+      <PageContainer title="读取失败" breadcrumb={[{ title: '目标列表' }]}>
+        <Alert
+          type="error"
+          showIcon
+          title="读取失败"
+          description={store.error}
+          action={
+            <Button size="small" onClick={() => void store.refresh()}>
+              重试
+            </Button>
+          }
+        />
+      </PageContainer>
+    );
+  }
+
   if (!goal) {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>

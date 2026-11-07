@@ -117,7 +117,20 @@ export function GoalsPage() {
             : '种子目标「八周 Python 基础」一开始没有已确认任务，方案预览里有一份待审初始计划。建议顺序：详情看进度摘要，方案预览里模拟确认，再到阶段任务和执行记录，然后生成调整建议并再次模拟确认。刷新页面会回到这份种子。任务状态示例：待办、进行中、受阻、已完成。'
         }
       />
-      {error ? <Alert type="error" showIcon style={{ marginBottom: 16 }} title="读取失败" description={error} /> : null}
+      {error ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="读取失败"
+          description={error}
+          action={
+            <Button size="small" onClick={() => void reset()}>
+              重试
+            </Button>
+          }
+        />
+      ) : null}
       {loading ? <Spin style={{ marginBlock: 32 }} description="正在读取目标" /> : null}
       <Flex gap={12} wrap style={{ marginBottom: 16 }}>
         <Input

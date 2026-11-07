@@ -226,6 +226,24 @@ describe('TasksPage 到期提醒', () => {
     expect(screen.queryByText('即将到期')).toBeNull();
   });
 
+  it('日历失败时可以重试并恢复提醒', async () => {
+    const getCalendar = vi.fn(async (_goalId: string) => fullCalendar);
+    getCalendar.mockRejectedValueOnce(new Error('calendar unavailable'));
+    getCalendar.mockResolvedValueOnce(fullCalendar);
+    renderPage(
+      makeStore(getCalendar, { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] }),
+    );
+
+    expect(
+      (await screen.findAllByText(/提醒读取失败：calendar unavailable/)).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
+
+    await waitFor(() => expect(getCalendar).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/1 项已逾期/)).toBeTruthy();
+  });
+
   it('没有已确认任务时显示空态，且不出提醒汇总', async () => {
     renderPage(makeStore(async () => calendarFor([]), { goals: [goal], stages: [], tasks: [], logs: [], proposals: [] }));
 

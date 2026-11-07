@@ -171,6 +171,15 @@ describe('GoalsPage', () => {
     expect(await screen.findByText('后端不可用')).toBeTruthy();
   });
 
+  it('读取失败后可以点重试重新拉取', async () => {
+    const reset = vi.fn(async () => {});
+    renderPage(makeStore(baseState, { error: '后端不可用', reset }));
+
+    fireEvent.click(await screen.findByRole('button', { name: /重\s*试/ }));
+
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
+  });
+
   it('一键填充演示数据会调用 store 并提示结果', async () => {
     const seedDemoData = vi.fn(async () => ({ ok: true, message: '已写入 2 个演示目标。' }));
     renderPage(makeStore(baseState, { seedDemoData }));
