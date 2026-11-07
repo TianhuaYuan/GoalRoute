@@ -53,7 +53,7 @@
 
 | 层 | 组成 | 职责 |
 | --- | --- | --- |
-| 前端 | React + TypeScript + Vite + antd 6 | 目标、方案预览、阶段任务、执行记录、统计、日历、审计 |
+| 前端 | React + TypeScript + Vite + antd 6 | 目标、方案预览、阶段任务、看板、执行记录、仪表盘、日历、审计视图 |
 | API | FastAPI 路由 + Pydantic 模式 | 鉴权、CSRF、参数校验、契约化错误信封 |
 | 领域服务 | 规划、方案校验与差异、确认事务、任务状态、统计投影 | 业务规则与事务边界 |
 | 存储 | PostgreSQL 16 + Alembic 迁移 | 一致性、审计、幂等记录 |
@@ -106,7 +106,45 @@
 
 统计端点输出任务数、完成率与时长汇总；日历端点把任务期限投影为事件，并给出时区、`dueSoonDays`（默认 3 天，可配置，`D-2026-11-04-07/-09`）与无期限任务数。两者均为**只读投影**，不产生独立副本，避免第二份事实来源。
 
-### 4.5 安全与可观测性
+### 4.5 扩展功能设计
+
+本节补四段本轮新进主干的扩展功能。四者共用同一条原则：新功能只读或追加，不绕过既有确认事务与归属校验；凡是会改变正式状态的入口，仍走同一条写入路径。
+
+#### 4.5.1 智能体会话（R12）
+
+智能体会话是**后端**最小可用的会话资源，**前端会话页面未实现**。它只做四件事：建会话、列会话、读会话、追加消息；不提供流式输出，也不在服务端调用模型。
+
+接口为 `POST /api/v1/agent-sessions`（201，返回 `sessionId`、可选 `goalId`、`title`、`status`、`startedAt`、`lastActivityAt`）、`GET /api/v1/agent-sessions`（分页 `limit` 1–50、默认 20，`offset` ≥ 0，按 `lastActivityAt` 倒序、同值再按 `id` 倒序，返回 `items/total/limit/offset`）、`GET /api/v1/agent-sessions/{sessionId}`（会话与完整消息，消息按 `sequenceNo` 升序）、`POST /api/v1/agent-sessions/{sessionId}/messages`（`role` 当前使用 `USER`/`ASSISTANT`，schema 允许 `USER/ASSISTANT/TOOL/SYSTEM`；`content` ≤ 8000 字符；必须携带 UUID 格式 `Idempotency-Key`）。创建时可绑定一个 `goalId`，该目标必须属于当前账号，否则与不存在一样返回 `404`。
+
+会话隔离按 `agent_sessions.user_id`：列表只返回本人会话；详情与追加都先按 `public_id + user_id` 定位，跨账号与不存在统一 `404 RESOURCE_NOT_FOUND`。绑定目标只在创建阶段校验一次，之后读取只信任库内 `goal_id`。
+
+消息幂等由三样东西共同保证：`sessionId/role/content` 规范化 JSON 的 SHA-256 指纹；`agent_sessions` 行锁内取 `max(sequence_no)+1`；`(session_id, sequence_no)` 唯一与 `(session_id, idempotency_key)` 部分唯一索引。同键同体返回 `200` 且 `replayed=true`；同键异体 `409 IDEMPOTENCY_KEY_REUSED`；会话关闭 `409 SESSION_CLOSED`；序号冲突先回查再重放或 `409 SEQUENCE_CONFLICT`；非 UUID 键在进事务前返回 `400`。
+
+明确不做：流式、服务端模型调用、把历史记录当事实来源。`ASSISTANT` 消息由调用方以确定性 stub 通过同一端点写入；新会话读取正式数据而不是沿用旧对话。该取舍让 R12 先成为“可验证的后端会话底座”。
+
+#### 4.5.2 工具轨迹（R5）
+
+每次生成尝试有一条独立的 `planning_traces` 流，字段为 `goal_id`、`attempt_id`、`sequence`、`step`、`status`、`provider`、`duration_ms`、`detail`（JSONB）与 `created_at`；`(attempt_id, sequence)` 唯一，`status` ∈ `OK/FALLBACK/FAILED`，`sequence ≥ 1`、`duration_ms ≥ 0`。轨迹 append-only，不更新也不删除历史行。
+
+六个步骤按序落一行：`SNAPSHOT`、`PROVIDER_SELECT`、`PROVIDER_PLAN`、`VALIDATE_COMMANDS`、`EVALUATE_DIFFS`、`PERSIST_PROPOSAL`。`detail` 只放计数、错误码与少量结构化事实，不写提示词、原始模型输出或思维链。
+
+写入是 best-effort：轨迹写失败不阻断方案生成，代价是读取侧必须允许空洞，不能把“序号连续”当作业务不变量。后端提供只读端点 `GET /api/v1/goals/{goalId}/planning-attempts/{attemptId}/trace`，先校验目标归属，再按 `sequence` 升序返回；跨账号与不存在统一 `404`。**前端界面未实现轨迹展示**，本轮交付的是后端只读端点与数据口径，并在未验证项中如实标注。
+
+#### 4.5.3 任务看板（R8）
+
+看板把同一份已确认任务按四个状态分列：`TODO`、`IN_PROGRESS`、`BLOCKED`、`COMPLETED`。四列不是另建的数据视图，而是对任务状态字段的投影；看板、任务列表与日历读取同一份已确认任务，待审方案不会提前出现在任何一列。
+
+改状态有两种入口：拖拽卡片到另一列，或改卡片上的状态下拉框；两者都调用同一个 `PATCH /api/v1/tasks/{taskId}`，提交 `status` 与 `sourceVersion`。服务端在事务内锁定目标、复核归属与版本、按允许矩阵校验转换，成功则推进 revision 并写审计。允许矩阵为：`TODO→IN_PROGRESS/BLOCKED`；`IN_PROGRESS→TODO/BLOCKED/COMPLETED`；`BLOCKED→TODO/IN_PROGRESS`；`COMPLETED→TODO`（显式重开）。矩阵外返回 `422 INVALID_REQUEST`，版本过期返回 `409 SOURCE_VERSION_CONFLICT`。
+
+交互约定是“失败不搬家”：请求失败时卡片留在原列，不做乐观移动，也不在本地伪造新状态；保存中的卡片单独禁用，避免同一任务并发提交。目标没有已确认任务时显示空态，并给出“去方案预览”入口。
+
+#### 4.5.4 仪表盘（R10）
+
+仪表盘只做聚合，不新增事实。前端按当前用户的目标列表逐个并行调用 `GET /api/v1/goals/{goalId}/stats`，再汇总为 `totalTasks`、`completedTasks`、`overdueTasks`、`plannedMinutes`、`actualMinutes`、`completionRate`、`plannedActualDifference` 与 `statusCounts`。
+
+汇总口径与单目标统计一致：只统计已确认任务；完成率 = `completedTasks / totalTasks`，`totalTasks` 为 0 时返回 `null` 而不是 0%；计划/实际差异 = `Σ actualMinutes − Σ plannedMinutes`，且只在至少有一条执行记录时计算，避免把“没有记录”误报成“节省了全部计划时间”；逾期按用户时区（默认 `Asia/Shanghai`）的当天日期判断，已完成任务不计入逾期。失败时显示 `Alert` 并提供重试。
+
+### 4.6 安全与可观测性
 
 - 会话 Cookie 为 `HttpOnly` + `SameSite=Lax`，CSRF 采用双提交（可读 Cookie + 请求头），写操作统一校验。
 - 全局中间件写入 `X-Request-ID` 与安全响应头；未捕获异常与框架 404/405 统一转为契约信封。
@@ -125,6 +163,12 @@
 ### 5.3 交付与运维
 
 提供 `docker compose` 一键启动、演示脚本与交付清单；备份与恢复脚本化为 `scripts/backup.ps1` / `scripts/restore.ps1`，发布与回滚流程见 [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)（仅本机 Docker 口径）。CI 运行后端测试与 `ruff`/`mypy`、前端单测与构建，不部署。
+
+### 5.4 数据迁移与运维脚本
+
+迁移为 `0001_baseline → … → 0007_agent_message_idempotency`，`head` 为 `0007`，共 13 张业务表（含 `alembic_version` 共 14 张），与 §3.2 一致。迁移可逆性曾在 0004 时点的临时库完成 `0004→base→0004` 复查：降级后仅剩 `alembic_version`，升级后 11 张表；该次演练是当时快照。当前 `head 0007` 的降级/升级复查未重做，因此不写成已验证。
+
+备份与恢复脚本 `scripts/backup.ps1` / `scripts/restore.ps1` 只操作新建临时库，拒绝覆盖开发库、拒绝缺失文件、拒绝已存在库；发布与回滚流程仅限本机 Docker 口径。
 
 ## 6 评测与验证
 
