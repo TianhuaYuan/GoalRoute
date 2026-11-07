@@ -18,6 +18,7 @@ export function ExecutionPage() {
   const [editMinutes, setEditMinutes] = useState<number>(0);
   const [editNote, setEditNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
   const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
   const taskId = searchParams.get('taskId') ?? undefined;
@@ -41,6 +42,7 @@ export function ExecutionPage() {
   const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
   const knownTask = taskId ? tasks.some((task) => task.taskId === taskId) : true;
   const logs = state.logs.filter((log) => log.goalId === goal.goalId);
+  const latestLog = [...logs].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
   const taskTitle = new Map(tasks.map((task) => [task.taskId, task.title]));
   const canCorrect = (log: ExecutionLog): boolean => {
     const created = Date.parse(log.recordedAt);
@@ -64,6 +66,7 @@ export function ExecutionPage() {
       setSaving(false);
       if (result.ok) {
         message.success(result.message);
+        setResult(result.message);
         setEditing(null);
       } else {
         message.error(result.message);
@@ -130,37 +133,68 @@ export function ExecutionPage() {
       {!knownTask ? (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="地址里的 taskId 不是本目标的已确认任务。" />
       ) : null}
+      <section className="execution-recent" aria-label="最近一次记录">
+        <p className="execution-recent__label">最近一次记录</p>
+        {latestLog ? (
+          <p className="execution-recent__body">
+            {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
+            {latestLog.actualMinutes} 分钟
+            {latestLog.recordedAt ? (
+              <span className="execution-recent__meta">
+                {' '}
+                · {latestLog.recordedAt.replace('T', ' ').slice(5, 16)}
+              </span>
+            ) : null}
+          </p>
+        ) : (
+          <p className="execution-recent__body">还没有执行投入记录。</p>
+        )}
+      </section>
       {tasks.length === 0 ? (
-        <Typography.Paragraph>还没有已确认的任务，暂时不能追加执行记录。</Typography.Paragraph>
+        <p className="detail-inline-note">还没有已确认的任务，暂时不能追加执行记录。</p>
       ) : (
-        <ExecutionLogForm
-          tasks={tasks}
-          initialTaskId={knownTask ? taskId : undefined}
-          onSubmit={(values) => {
-            void addLog({
-              logId: createId('log'),
-              goalId: goal.goalId,
-              taskId: values.taskId,
-              actualMinutes: values.actualMinutes,
-              outcome: values.outcome,
-              note: values.note,
-              recordedAt: values.recordedAt,
-            }).then((result) => {
-              if (result.ok) message.success(result.message);
-              else message.error(result.message);
-            });
-          }}
-        />
+        <div className="execution-form">
+          <ExecutionLogForm
+            tasks={tasks}
+            initialTaskId={knownTask ? taskId : undefined}
+            onSubmit={(values) => {
+              void addLog({
+                logId: createId('log'),
+                goalId: goal.goalId,
+                taskId: values.taskId,
+                actualMinutes: values.actualMinutes,
+                outcome: values.outcome,
+                note: values.note,
+                recordedAt: values.recordedAt,
+              }).then((outcome) => {
+                if (outcome.ok) {
+                  message.success(outcome.message);
+                  setResult(outcome.message);
+                } else {
+                  message.error(outcome.message);
+                }
+              });
+            }}
+          />
+        </div>
       )}
-      <Typography.Title level={4}>本目标的执行记录</Typography.Title>
-      <Table<ExecutionLog>
-        rowKey="logId"
-        columns={columns}
-        dataSource={logs}
-        scroll={{ x: 860 }}
-        pagination={false}
-        locale={{ emptyText: '还没有执行记录' }}
-      />
+      {result ? (
+        <p className="execution-result" role="status">
+          {result}
+        </p>
+      ) : null}
+      <section className="execution-result-table" aria-label="本目标的执行记录">
+        <h2 className="execution-section__title">本目标的执行记录</h2>
+        <Table<ExecutionLog>
+          className="dash-table execution-table"
+          rowKey="logId"
+          columns={columns}
+          dataSource={logs}
+          scroll={{ x: 860 }}
+          pagination={false}
+          locale={{ emptyText: '还没有执行记录' }}
+        />
+      </section>
       <Modal
         open={editing !== null}
         title="更正执行记录"
