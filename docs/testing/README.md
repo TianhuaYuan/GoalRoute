@@ -4,7 +4,7 @@
 >
 > 【历史快照 2026-11-03】**已执行的是工程健康检查**（后端 pytest 5 passed、前端 build 通过），不是业务用例。**没有任何 R/CA 用例 Pass。** Confirm Apply、正式 Alembic、Proposal 持久化仍为 BLOCK 时，确认相关项保持 Pending。
 >
-> 【最新状态 2026-11-04 校对】后端 `pytest -q` 实测 `110 passed`（真实 PostgreSQL 容器，含契约、安全负向、边界、并发、目标编辑与任务字段编辑）；前端 Vitest 最近一次记录为 `9 files / 52 passed`，源文件静态统计为 `9 files / 53` 条用例（多出 1 条未复跑，本校对环境未安装 vitest，见 [`docs/EDITORIAL_REPORT.md`](../EDITORIAL_REPORT.md)）。本机开发环境的正式 Alembic（`0001`→`0004`）、Proposal 持久化、Confirm Apply 已按 `D-2026-11-03-16` 签关闭；闸 4 为条件关闭、**未做人工 UI 点检**（`D-2026-11-04-01`）；生产/共享环境仍 **BLOCK**。测试策略与进度细节以 [`STRATEGY.md`](STRATEGY.md) 与 [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md) 为准。
+> 【最新状态 2026-11-07 校对】后端 `pytest -q` 实测 `154 passed`（真实 PostgreSQL 容器/CI，含契约、安全负向、边界、并发、目标编辑、任务字段编辑与智能体会话）；前端 CI `12 files / 65 passed`。本机开发环境的正式 Alembic（`0001`→`0007`，`head` 为 `0007_agent_message_idempotency`）、Proposal 持久化、Confirm Apply 已按 `D-2026-11-03-16` 签关闭；闸 4 为条件关闭、**未做人工 UI 点检**（`D-2026-11-04-01`）；生产/共享环境仍 **BLOCK**。测试策略与进度细节以 [`STRATEGY.md`](STRATEGY.md) 与 [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md) 为准。
 
 | 文件 | 用途 |
 | --- | --- |

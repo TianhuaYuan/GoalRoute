@@ -15,6 +15,11 @@
 | [`04-evaluation.md`](04-evaluation.md) | 第 6 章 实验与评测 | 指标口径、现有结果、待补实验 | 部分结果待 key |
 | [`05-test-evidence-index.md`](05-test-evidence-index.md) | 第 7 章 测试与验证 | 测试清单、命令、真实输出、证据位置 | 事实已核对 |
 | [`06-diagrams.md`](06-diagrams.md) | 第 3/5 章 图 | 部署拓扑、确认时序、数据模型、可观测链路（Mermaid 源码） | 待校方模板校准 |
+| [`GoalRoute-毕业设计论文.docx`](GoalRoute-毕业设计论文.docx) | 全文 | **正式 Word 稿**：封面占位、中英文摘要、目录域、第 1–7 章、图表编号、参考文献、附录 A/B | 可用初稿（2026-11-04），待按学校模板调整 |
+| [`figures/`](figures/) | 第 4/6 章 | 图 4-1～4-4、图 6-1（PNG，200 dpi） | 已嵌入 Word |
+| [`school-template-checklist.md`](school-template-checklist.md) | 文末清单 | 24 项待按学校模板调整事项 | 待模板到位 |
+| [`../demo/defense-slides.html`](../demo/defense-slides.html) | 答辩 | 13 页自包含 HTML 幻灯片（16:9、键盘翻页、可打印 PDF） | 可投影 |
+| [`../demo/defense-script-8min.md`](../demo/defense-script-8min.md) | 答辩 | 8 分钟讲稿要点（按 P1–P13 分段时间）+ 问答准备 | 可用 |
 | [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md) | 附录 可复现演示 | 从零跑通真实后端的命令与实测输出 | 事实已复跑 |
 
 ## 2. 已有可引用的工程事实
@@ -24,10 +29,10 @@
 | 后端 | FastAPI + SQLAlchemy + Alembic，Python 3.12 容器 |
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
-| 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `109 passed, 1 warning in 31.52s`（2026-11-04，含安全负向、硬日历边界、315 规模、8 条并发与目标编辑用例）；前端 `npm test` → `9 files / 52 passed`；`ruff`/`mypy` 均 `0` 错误 |
+| 迁移 | `0001`～`0007` 七级；`head` 14 张表（含 `alembic_version`，业务表 13 张） |
+| 全量测试 | CI `154 passed, 1 warning in 43.94s`（2026-11-07，含安全负向、硬日历边界、315 规模、并发、目标编辑与智能体会话用例）；前端 `npm test` → `12 files / 65 passed`；`ruff`/`mypy` 均 `0` 错误 |
 | 覆盖率基线 | `2177 statements / 197 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
-| 接口契约 | OpenAPI 实测 26 路径 / 31 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
+| 接口契约 | OpenAPI 实测 30 路径 / 32 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
 | 安全验证 | CSRF 先于资源解析、Session 篡改/登出重放、跨账号 12 条路径 `404`（`D-2026-11-04-18`） |
 | 依赖扫描 | `npm audit` 0 漏洞（198 依赖）；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
