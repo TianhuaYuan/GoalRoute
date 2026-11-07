@@ -157,6 +157,11 @@ describe('错误文案与幂等键', () => {
     expect(messageOf('纯文本')).toBe('纯文本');
   });
 
+  it('浏览器网络错误翻译成中文，避免失败态中英混排', () => {
+    expect(messageOf(new TypeError('Failed to fetch'))).toContain('无法连接后端');
+    expect(messageOf(new Error('NetworkError when attempting to fetch resource'))).toContain('无法连接后端');
+  });
+
   it('isAuthError 只认 401', () => {
     expect(isAuthError(new HttpError(401, 'UNAUTHENTICATED', '未登录'))).toBe(true);
     expect(isAuthError(new HttpError(403, 'FORBIDDEN', '无权'))).toBe(false);

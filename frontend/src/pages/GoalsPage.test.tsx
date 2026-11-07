@@ -165,10 +165,20 @@ describe('GoalsPage', () => {
     expect(await screen.findByText('目标详情占位')).toBeTruthy();
   });
 
-  it('读取失败时展示错误提示', async () => {
+  it('读取失败时只展示错误提示，不渲染空表与筛选无结果文案', async () => {
     renderPage(makeStore(baseState, { error: '后端不可用' }));
 
-    expect(await screen.findByText('后端不可用')).toBeTruthy();
+    expect(await screen.findByText(/后端不可用/)).toBeTruthy();
+    expect(screen.queryByText('没有符合筛选的目标')).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('空账号显示「还没有目标」，与筛选无结果区分', async () => {
+    renderPage(makeStore({ ...baseState, goals: [] }));
+
+    expect(await screen.findByText('还没有目标')).toBeTruthy();
+    expect(screen.queryByText('没有符合筛选的目标')).toBeNull();
+    expect(screen.queryByPlaceholderText('按标题筛选')).toBeNull();
   });
 
   it('读取失败后可以点重试重新拉取', async () => {

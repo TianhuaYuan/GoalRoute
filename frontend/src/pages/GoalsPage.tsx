@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { DataTable } from '../components/DataTable';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
 import { PriorityTag } from '../components/StatusTag';
 import { TASK_STATUS_LABEL } from '../labels';
@@ -121,60 +122,98 @@ export function GoalsPage() {
         }
       />
       {error ? (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title="读取失败"
-          description={error}
-          action={
-            <Button size="small" onClick={() => void reset()}>
+        /* 失败态只留一个错误提示 + 重试：不再渲染过滤器、空表头和「筛选无结果」。 */
+        <EmptyState
+          variant="error"
+          title="目标读取失败"
+          description={`${error}。检查后端服务与网络后重试。`}
+          actions={
+            <Button type="primary" onClick={() => void reset()}>
               重试
             </Button>
           }
         />
-      ) : null}
-      <Flex gap={12} wrap style={{ marginBottom: 16 }}>
-        <Input
-          allowClear
-          placeholder="按标题筛选"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          style={{ width: 220 }}
-        />
-        <Select
-          value={category}
-          onChange={setCategory}
-          style={{ width: 160 }}
-          options={categories.map((item) => ({ value: item, label: item === '全部' ? '全部分类' : item }))}
-        />
-        <Select
-          value={priority}
-          onChange={setPriority}
-          style={{ width: 160 }}
-          options={[
-            { value: '全部', label: '全部优先级' },
-            { value: '高', label: '高（演示）' },
-            { value: '中', label: '中（演示）' },
-            { value: '低', label: '低（演示）' },
-          ]}
-        />
-      </Flex>
-      <Typography.Paragraph type="secondary">
-        列表计数只包含已确认任务。优先级是演示标签，不是已定稿枚举。示例状态名：{TASK_STATUS_LABEL.TODO} /{' '}
-        {TASK_STATUS_LABEL.IN_PROGRESS} / {TASK_STATUS_LABEL.BLOCKED} / {TASK_STATUS_LABEL.COMPLETED}。
-      </Typography.Paragraph>
-      {loading ? (
-        <DelayedSkeleton active label="正在读取目标" rows={5} variant="table" />
       ) : (
-        <DataTable<Goal>
-          rowKey="goalId"
-          columns={columns}
-          dataSource={data}
-          scroll={{ x: 860 }}
-          pagination={{ pageSize: 8, hideOnSinglePage: true }}
-          locale={{ emptyText: '没有符合筛选的目标' }}
-        />
+        <>
+          {state.goals.length > 0 ? (
+            <>
+              <Flex gap={12} wrap style={{ marginBottom: 16 }}>
+                <Input
+                  allowClear
+                  placeholder="按标题筛选"
+                  value={keyword}
+                  onChange={(event) => setKeyword(event.target.value)}
+                  style={{ width: 220 }}
+                />
+                <Select
+                  value={category}
+                  onChange={setCategory}
+                  style={{ width: 160 }}
+                  options={categories.map((item) => ({ value: item, label: item === '全部' ? '全部分类' : item }))}
+                />
+                <Select
+                  value={priority}
+                  onChange={setPriority}
+                  style={{ width: 160 }}
+                  options={[
+                    { value: '全部', label: '全部优先级' },
+                    { value: '高', label: '高（演示）' },
+                    { value: '中', label: '中（演示）' },
+                    { value: '低', label: '低（演示）' },
+                  ]}
+                />
+              </Flex>
+              <Typography.Paragraph type="secondary">
+                列表计数只包含已确认任务。优先级是演示标签，不是已定稿枚举。示例状态名：{TASK_STATUS_LABEL.TODO} /{' '}
+                {TASK_STATUS_LABEL.IN_PROGRESS} / {TASK_STATUS_LABEL.BLOCKED} /{' '}
+                {TASK_STATUS_LABEL.COMPLETED}。
+              </Typography.Paragraph>
+            </>
+          ) : null}
+          {loading ? (
+            <DelayedSkeleton active label="正在读取目标" rows={5} variant="table" />
+          ) : state.goals.length === 0 ? (
+            <EmptyState
+              title="还没有目标"
+              description="创建第一个目标；也可以填充演示数据，先看一遍目标 → 阶段 → 任务的完整流程。"
+              actions={
+                <Space size={8}>
+                  <Button type="primary" onClick={() => navigate('/goals/new')}>
+                    新建目标
+                  </Button>
+                  <Button onClick={() => void handleSeed()} loading={seeding}>
+                    填充演示数据
+                  </Button>
+                </Space>
+              }
+            />
+          ) : data.length === 0 ? (
+            <EmptyState
+              variant="no-result"
+              title="没有符合筛选的目标"
+              description="当前关键词、分类或优先级没有匹配项；清空筛选可看到全部目标。"
+              actions={
+                <Button
+                  onClick={() => {
+                    setKeyword('');
+                    setCategory('全部');
+                    setPriority('全部');
+                  }}
+                >
+                  清空筛选
+                </Button>
+              }
+            />
+          ) : (
+            <DataTable<Goal>
+              rowKey="goalId"
+              columns={columns}
+              dataSource={data}
+              scroll={{ x: 860 }}
+              pagination={{ pageSize: 8, hideOnSinglePage: true }}
+            />
+          )}
+        </>
       )}
       <Modal
         title="清空演示数据"
