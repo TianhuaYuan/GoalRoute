@@ -198,6 +198,18 @@ describe('PlanningPage', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('读取失败时给出重试入口', async () => {
+    const refresh = vi.fn(async () => {});
+    renderPage(
+      makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }, { error: '后端不可用', refresh }),
+    );
+
+    expect((await screen.findAllByText('读取失败')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+
   it('目标不存在时显示不可用状态', async () => {
     renderPage(makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }), 'missing');
 

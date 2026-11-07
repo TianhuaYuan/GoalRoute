@@ -36,6 +36,7 @@ export function TasksPage() {
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [calendarAttempt, setCalendarAttempt] = useState(0);
   const [editing, setEditing] = useState<Task | null>(null);
   const [editDueDate, setEditDueDate] = useState<string | null>(null);
   const [editPriority, setEditPriority] = useState<PriorityLabel>('中');
@@ -104,7 +105,7 @@ export function TasksPage() {
     return () => {
       cancelled = true;
     };
-  }, [goalId, getCalendar]);
+  }, [goalId, getCalendar, calendarAttempt]);
 
   if (loading) {
     return (
@@ -244,9 +245,18 @@ export function TasksPage() {
         />
       ) : null}
       {calendarError ? (
-        <Typography.Paragraph type="secondary">
-          提醒读取失败：{calendarError}（任务表仍按已确认任务显示，不补造提醒标记）。
-        </Typography.Paragraph>
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={`提醒读取失败：${calendarError}`}
+          description="任务表仍按已确认任务显示，不补造提醒标记。"
+          action={
+            <Button size="small" onClick={() => setCalendarAttempt((attempt) => attempt + 1)}>
+              重试
+            </Button>
+          }
+        />
       ) : null}
       {tasks.length === 0 ? (
         <Typography.Paragraph>
