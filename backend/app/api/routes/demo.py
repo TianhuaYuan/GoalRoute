@@ -183,7 +183,7 @@ def _create_log(
 
 
 @router.post(
-    "/demo/seed",
+    "/seed",
     response_model=DemoSeedOut,
     operation_id="seedDemoData",
 )
@@ -424,7 +424,7 @@ def seed_demo_data(
 
 
 @router.post(
-    "/demo/reset",
+    "/reset",
     response_model=DemoResetOut,
     operation_id="resetDemoData",
 )
