@@ -236,7 +236,7 @@
 
 **状态取值**：`ACTIVE` 活跃、`CLOSED` 已关闭（关闭后不再追加消息）。
 
-## 14. `agent_messages`（会话消息，R12 / 0006）
+## 14. `agent_messages`（会话消息，R12 / 0006 + 0007）
 
 | 字段 | 类型 | 可空 | 取值/约束 | 示例 | 说明 |
 | --- | --- | --- | --- | --- | --- |
@@ -245,10 +245,12 @@
 | `user_id` | BIGINT | 否 | FK→`users.id` | `42` | 归属用户 |
 | `role` | TEXT | 否 | `USER`/`ASSISTANT`/`TOOL`/`SYSTEM` | `ASSISTANT` | 消息角色（内部值） |
 | `content` | TEXT | 否 | ≤8000 | `已读取最新目标状态，生成方案如下…` | 消息正文 |
-| `sequence_no` | INT | 否 | ≥1，会话内唯一 | `2` | 会话内顺序 |
+| `sequence_no` | INT | 否 | ≥1，会话内唯一 | `2` | 会话内顺序（服务端分配） |
 | `attempt_id` | BIGINT | 是 | FK→`planning_attempts.id` | `9` | 关联规划尝试 |
 | `proposal_id` | BIGINT | 是 | FK→`proposals.id` | `12` | 关联方案 |
 | `payload` | JSONB | 是 | 结构化引用 | `{"toolInvocationIds":["01JCX..."]}` | 非正文字段 |
+| `idempotency_key` | TEXT | 是 | UUID 文本；`(session_id, idempotency_key)` 部分唯一 | `6f1c...` | 追加请求重放键（0007） |
+| `request_fingerprint` | VARCHAR(64) | 是 | SHA-256 十六进制 | `a3f2...` | 同键不同体的判定依据（0007） |
 | `created_at` | TIMESTAMPTZ | 否 | 默认 `now()` | `2026-11-04 09:01:00+08` | 消息时刻 |
 
 **角色取值**：`USER` 用户、`ASSISTANT` 助手、`TOOL` 工具结果、`SYSTEM` 系统提示（仅存摘要）。禁止写入凭据与完整模型上下文。

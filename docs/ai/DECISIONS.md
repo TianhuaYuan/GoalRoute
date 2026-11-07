@@ -17,6 +17,18 @@
 
 ## 2. 2026-11-04
 
+### D-2026-11-04-46 R12 最小会话接口（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-04：「R12 按最小可用做，别做大」「创建会话、列表、详情含消息、追加消息」「智能体回复本轮只做确定性桩」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | ① 新增 `POST/GET /api/v1/agent-sessions` 与 `GET /api/v1/agent-sessions/{id}`、`POST /api/v1/agent-sessions/{id}/messages`；② `sequence_no` 由服务端在会话行锁内自增，客户端不得指定；③ 追加消息要求 `Idempotency-Key`，同键重放、同键异体 409；④ 跨账号一律 404；⑤ 新增 `0007_agent_message_idempotency`（仅两列 + 部分唯一索引，可回滚）。 |
+| 边界 | 不做流式对话、不做会话关闭端点、不接新模型调用路径；`ASSISTANT`/`TOOL` 消息由调用方以确定性文本写入；生产/共享 BLOCK 不变。 |
+| 依据 | `docs/design/11-agent-sessions-api.md`；`docs/design/02-data-dictionary.md` §14；`backend/tests/api/test_agent_sessions.py` |
+| 证据 | 本决策随附提交：`pytest tests/api/test_agent_sessions.py -q` → 6 passed；`alembic upgrade head` → `0007_agent_message_idempotency` |
+| 生效日期 | 2026-11-04 |
+
 ### D-2026-11-04-45 基础设施做减法：单 worker、无 worker 档、无对象存储（用户授权）
 
 | 字段 | 内容 |
