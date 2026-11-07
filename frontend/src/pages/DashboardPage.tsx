@@ -1,4 +1,4 @@
-import { Alert, Button, Descriptions, Empty, Flex, Progress, Spin, Table, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Empty, Flex, Progress, Space, Spin, Table, Tag, Typography, theme } from 'antd';
 import type { TableColumnsType } from 'antd';
 import * as echarts from 'echarts';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -184,30 +184,29 @@ export function DashboardPage() {
         .join('，')}`
     : '还没有可统计的目标';
 
+  const overdueFirst = totals.overdueTasks > 0;
+  const anchorValue = overdueFirst ? totals.overdueTasks : totals.totalTasks;
+  const anchorLabel = overdueFirst ? '逾期任务' : '已确认任务';
+  const completion = totals.completionRate === null ? null : percentOf(totals.completionRate);
+  const conclusion = overdueFirst
+    ? `${totals.totalTasks} 个已确认任务中 ${totals.completedTasks} 个完成，${totals.overdueTasks} 个逾期，先处理逾期再推进其余任务。`
+    : `${totals.totalTasks} 个已确认任务中 ${totals.completedTasks} 个完成，无逾期。`;
+
   return (
     <PageContainer
       title="统计"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '统计' }]}
       extra={
         state.goals.length > 0 ? (
-          <Button onClick={() => setReloadKey((value) => value + 1)} disabled={statsLoading}>
-            重新读取
-          </Button>
+          <Space size={8}>
+            <Button href="/goals">目标列表</Button>
+            <Button onClick={() => setReloadKey((value) => value + 1)} disabled={statsLoading}>
+              重新读取
+            </Button>
+          </Space>
         ) : null
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        title={real ? '完成率、逾期与计划/实际差读取真实 stats 接口。' : '完成率、逾期与计划/实际差按同一份已确认任务计算。'}
-        description={
-          real
-            ? '每行的数字来自 GET /goals/{goalId}/stats（U-12 口径，逾期按 Asia/Shanghai 计算）。待审建议不计入，任何失败都不会用本地数字补造。'
-            : '演示模式下这些数字与真实接口同口径，由浏览器内同一份已确认任务和执行记录计算；待审建议不计入。'
-        }
-      />
-
       {loading || statsLoading ? (
         <Spin description="正在读取各目标统计" />
       ) : statsError ? (
@@ -233,51 +232,83 @@ export function DashboardPage() {
         <Empty description="目标已存在，但还没有已确认任务；先在「方案预览」确认初始计划。" />
       ) : (
         <>
-          <Descriptions bordered size="small" column={{ xs: 1, sm: 2, md: 4 }}>
-            <Descriptions.Item label="目标数">{rows.length}</Descriptions.Item>
-            <Descriptions.Item label="已确认任务">{totals.totalTasks}</Descriptions.Item>
-            <Descriptions.Item label="已完成">{totals.completedTasks}</Descriptions.Item>
-            <Descriptions.Item label="完成率">
-              {totals.completionRate === null ? '—（无任务）' : `${percentOf(totals.completionRate)}%`}
-            </Descriptions.Item>
-            <Descriptions.Item label="逾期任务">
-              {totals.overdueTasks > 0 ? <Tag color="error">{totals.overdueTasks}</Tag> : '0'}
-            </Descriptions.Item>
-            <Descriptions.Item label="预计投入（分钟）">{totals.plannedMinutes}</Descriptions.Item>
-            <Descriptions.Item label="执行记录（分钟）">{totals.actualMinutes}</Descriptions.Item>
-            <Descriptions.Item label="计划与实际差">{minutes(totals.plannedActualDifference)}</Descriptions.Item>
-          </Descriptions>
+          <section className="dash-anchor" aria-labelledby="dash-anchor-label">
+            <p className="dash-conclusion">{conclusion}</p>
+            <p className="dash-anchor__label" id="dash-anchor-label">
+              {anchorLabel}
+            </p>
+            <p className="dash-anchor__value tabular-nums" data-testid="dash-anchor-value">
+              {anchorValue}
+            </p>
+            <dl className="dash-facts">
+              <div className="dash-fact">
+                <dt>完成率</dt>
+                <dd>{completion === null ? '—（无任务）' : `${completion}%`}</dd>
+              </div>
+              <div className="dash-fact">
+                <dt>已完成 / 总任务</dt>
+                <dd>
+                  {totals.completedTasks} / {totals.totalTasks}
+                </dd>
+              </div>
+              <div className="dash-fact">
+                <dt>计划与实际差（分钟）</dt>
+                <dd>
+                  <span className="tabular-nums">{minutes(totals.plannedActualDifference)}</span>
+                  <span className="dash-fact__hint">
+                    计划 {totals.plannedMinutes} / 实际 {totals.actualMinutes}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+            <div className="dash-meter" role="img" aria-label={`整体完成率 ${completion ?? 0}%`}>
+              <div className="dash-meter__fill" style={{ width: `${completion ?? 0}%` }} />
+            </div>
+          </section>
 
-          <Typography.Title level={5} style={{ marginTop: 24 }}>
-            各目标完成率
-          </Typography.Title>
-          <div ref={host} role="img" aria-label={chartLabel} style={{ width: '100%', height: 320 }} />
+          <section className="dash-section" aria-labelledby="dash-chart-title">
+            <h2 className="dash-section__title" id="dash-chart-title">
+              各目标完成率
+            </h2>
+            <div ref={host} role="img" aria-label={chartLabel} className="dash-chart" />
+          </section>
 
-          <Typography.Title level={5} style={{ marginTop: 24 }}>
-            目标明细
-          </Typography.Title>
-          <Table<GoalStatRow>
-            rowKey={(row) => row.goal.goalId}
-            size="small"
-            columns={columns}
-            dataSource={rows}
-            pagination={false}
-            scroll={{ x: 900 }}
-          />
+          <section className="dash-section" aria-labelledby="dash-detail-title">
+            <h2 className="dash-section__title" id="dash-detail-title">
+              目标明细
+            </h2>
+            <Table<GoalStatRow>
+              className="dash-table"
+              rowKey={(row) => row.goal.goalId}
+              size="small"
+              columns={columns}
+              dataSource={rows}
+              pagination={false}
+              scroll={{ x: 900 }}
+            />
+          </section>
 
-          <Typography.Title level={5} style={{ marginTop: 24 }}>
-            状态分布
-          </Typography.Title>
-          <Flex gap={8} wrap>
-            {STATUS_ORDER.map((status) => (
-              <Tag key={status}>
-                {STATUS_SHORT[status]} {totals.statusCounts[status]}
-              </Tag>
-            ))}
-          </Flex>
-          <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-            逾期按 Asia/Shanghai 日历日计算；计划与实际差只统计有执行记录的目标。数字来自同一份已确认任务，不另存统计副本。
-          </Typography.Paragraph>
+          <section className="dash-section" aria-labelledby="dash-status-title">
+            <h2 className="dash-section__title" id="dash-status-title">
+              状态分布
+            </h2>
+            <ul className="dash-status">
+              {STATUS_ORDER.map((status) => (
+                <li key={status}>
+                  <span className="dash-status__dot" style={{ background: `var(--gr-status-${status.toLowerCase().replace('_', '-')})` }} />
+                  {STATUS_SHORT[status]}
+                  <span className="tabular-nums">{totals.statusCounts[status]}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <p className="dash-note">
+            {real
+              ? '数据来源：真实 stats 接口 GET /goals/{goalId}/stats（U-12 口径，逾期按 Asia/Shanghai 日历日计算）。待审建议不计入；读取失败不会用本地数字补造。'
+              : '数据来源：演示模式，由浏览器内同一份已确认任务与执行记录按真实接口同口径计算；待审建议不计入。'}
+            计划与实际差只统计有执行记录的目标，不另存统计副本。
+          </p>
         </>
       )}
     </PageContainer>
