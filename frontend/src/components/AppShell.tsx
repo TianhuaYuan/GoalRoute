@@ -188,7 +188,9 @@ export function AppShell() {
               }
             />
           ) : null}
-          <Outlet />
+          <div key={location.pathname} className="gr-route-in">
+            <Outlet />
+          </div>
         </Content>
       </Layout>
       <Drawer

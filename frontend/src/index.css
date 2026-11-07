@@ -17,6 +17,46 @@
   --gr-status-blocked: #a95708;
   --gr-status-completed: #3c4652;
 
+  /* 语义底色：状态必须「文字 + 底色」成对出现（05 T21–T22，12 §3） */
+  --gr-primary-bg: #e7f2ef;
+  --gr-amber-bg: #fff6e5;
+  --gr-brick-bg: #fdecea;
+  --gr-indigo-bg: #eaf1fa;
+
+  /* 字号阶梯：12 / 14 / 16 / 20 / 24 / 30 / 34，不新增 18、28、32、40（05 T31–T34、T42；12 §3） */
+  --gr-text-xs: 12px;
+  --gr-text-sm: 14px;
+  --gr-text-md: 16px;
+  --gr-text-lg: 20px;
+  --gr-text-xl: 24px;
+  --gr-text-2xl: 30px;
+  --gr-text-metric: 34px;
+
+  /* 行高：中文正文不压到 1.25（05 T39–T40） */
+  --gr-leading-xs: 18px;
+  --gr-leading-sm: 22px;
+  --gr-leading-md: 24px;
+  --gr-leading-lg: 28px;
+  --gr-leading-xl: 32px;
+  --gr-leading-2xl: 38px;
+
+  /* 圆角：2 / 4 / 6 / 10，8、12、16 一律映射到 10（05 T55–T58；12 §3） */
+  --gr-radius-xs: 2px;
+  --gr-radius-sm: 4px;
+  --gr-radius-md: 6px;
+  --gr-radius-lg: 10px;
+
+  /* 动效：fast 120 / mid 180 / slow 240 / emphasis 320，两条曲线（05 T67–T71；08 §1） */
+  --gr-dur-fast: 120ms;
+  --gr-dur-mid: 180ms;
+  --gr-dur-slow: 240ms;
+  --gr-dur-emphasis: 320ms;
+  --gr-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --gr-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* 拖拽浮起是唯一允许的卡片阴影（12 M5） */
+  --gr-shadow-drag: 0 8px 24px rgba(28, 31, 36, 0.14);
+
   --gr-space-1: 4px;
   --gr-space-2: 8px;
   --gr-space-3: 12px;
@@ -32,7 +72,7 @@
   --gr-gutter-narrow: 16px;
 
   --gr-focus-ring: 0 0 0 3px rgba(14, 107, 92, 0.18);
-  --gr-font-metric: 34px;
+  --gr-font-metric: var(--gr-text-metric);
 }
 
 [data-theme='dark'] {
@@ -53,6 +93,13 @@
   --gr-status-in-progress: #5fc9b3;
   --gr-status-blocked: #e8a45c;
   --gr-status-completed: #93a0ae;
+
+  --gr-primary-bg: #17332d;
+  --gr-amber-bg: #33260f;
+  --gr-brick-bg: #3a1f1c;
+  --gr-indigo-bg: #16233a;
+
+  --gr-shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.48);
 
   --gr-focus-ring: 0 0 0 3px rgba(95, 201, 179, 0.28);
 }
@@ -191,7 +238,7 @@ body {
   height: 100%;
   background: var(--gr-primary);
   border-radius: 2px;
-  transition: width 180ms cubic-bezier(0.2, 0, 0, 1);
+  transition: width var(--gr-dur-mid) var(--gr-ease-out);
 }
 
 .dash-section {
@@ -1355,6 +1402,10 @@ body {
   min-width: 240px;
   padding-bottom: var(--gr-space-3);
   border-top: 2px solid var(--gr-rule);
+  transition:
+    border-color var(--gr-dur-fast) var(--gr-ease-out),
+    background-color var(--gr-dur-fast) var(--gr-ease-out),
+    outline-color var(--gr-dur-fast) var(--gr-ease-out);
 }
 
 .board__col--over {
@@ -1415,6 +1466,10 @@ body {
   padding: 0 var(--gr-space-2);
   background: transparent;
   cursor: grab;
+  transition:
+    background-color var(--gr-dur-fast) var(--gr-ease-out),
+    box-shadow var(--gr-dur-fast) var(--gr-ease-out),
+    transform var(--gr-dur-fast) var(--gr-ease-out);
 }
 
 .board__row:hover,
@@ -1431,9 +1486,9 @@ body {
 }
 
 .board__row--dragging {
-  border-radius: 2px;
+  border-radius: var(--gr-radius-xs);
   background: var(--gr-surface);
-  box-shadow: 0 8px 24px rgba(28, 31, 36, 0.14);
+  box-shadow: var(--gr-shadow-drag);
   opacity: 0.92;
   transform: translateY(-2px);
 }
@@ -1515,5 +1570,180 @@ body {
 @media (max-width: 900px) {
   .board {
     grid-template-columns: repeat(4, 240px);
+  }
+}
+
+/* ------------------------------------------------------------------ 动效基座
+   规范见 docs/design/08-motion-and-feedback.md §11，参数依据
+   docs/design/12-visual-and-motion-references.md 的 M1–M10。
+   只使用 CSS transition / @keyframes，不引入动画库。
+   ------------------------------------------------------------------------- */
+
+/* M1 路由转场：只作用于内容区，侧栏与顶栏不动；返回不做反向位移 */
+.gr-route-in {
+  animation: gr-route-in var(--gr-dur-slow) var(--gr-ease-out) both;
+}
+
+@keyframes gr-route-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* M2 列表错峰：仅首次加载挂载；单行 120ms，错峰 30ms，最多前 8 行 */
+.gr-stagger tbody > tr,
+.gr-stagger > li {
+  animation: gr-row-in var(--gr-dur-fast) var(--gr-ease-out) both;
+}
+
+.gr-stagger tbody > tr:nth-child(1),
+.gr-stagger > li:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+.gr-stagger tbody > tr:nth-child(2),
+.gr-stagger > li:nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.gr-stagger tbody > tr:nth-child(3),
+.gr-stagger > li:nth-child(3) {
+  animation-delay: 60ms;
+}
+
+.gr-stagger tbody > tr:nth-child(4),
+.gr-stagger > li:nth-child(4) {
+  animation-delay: 90ms;
+}
+
+.gr-stagger tbody > tr:nth-child(5),
+.gr-stagger > li:nth-child(5) {
+  animation-delay: 120ms;
+}
+
+.gr-stagger tbody > tr:nth-child(6),
+.gr-stagger > li:nth-child(6) {
+  animation-delay: 150ms;
+}
+
+.gr-stagger tbody > tr:nth-child(7),
+.gr-stagger > li:nth-child(7) {
+  animation-delay: 180ms;
+}
+
+.gr-stagger tbody > tr:nth-child(8),
+.gr-stagger > li:nth-child(8) {
+  animation-delay: 210ms;
+}
+
+.gr-stagger tbody > tr:nth-child(n + 9),
+.gr-stagger > li:nth-child(n + 9) {
+  animation-delay: 0ms;
+}
+
+@keyframes gr-row-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* M3 悬停 / 按下 / 禁用：只改颜色，不缩放、不改尺寸 */
+.gr-interactive {
+  transition:
+    background-color var(--gr-dur-fast) var(--gr-ease-out),
+    border-color var(--gr-dur-fast) var(--gr-ease-out),
+    color var(--gr-dur-fast) var(--gr-ease-out);
+}
+
+.gr-interactive:disabled,
+.gr-interactive[aria-disabled='true'] {
+  transition: none;
+}
+
+/* M4 数字变化：即时替换数字，仅用 120ms 底色提示；禁止滚动计数与翻牌 */
+.gr-metric-flash {
+  background-color: var(--gr-primary-bg);
+  transition: background-color var(--gr-dur-fast) var(--gr-ease-out);
+}
+
+/* M6 骨架微光：与真实内容同高；减少动效时退化为静态底色 */
+.gr-skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--gr-hairline) 0%,
+    var(--gr-canvas) 50%,
+    var(--gr-hairline) 100%
+  );
+  background-size: 200% 100%;
+  border-radius: var(--gr-radius-xs);
+  animation: gr-shimmer 1.4s linear infinite;
+}
+
+@keyframes gr-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* M7 空态入场：180ms 淡入 + 4px 上移；容器最小高度 240px 防抖动 */
+.gr-rise-in {
+  min-height: 240px;
+  animation: gr-rise-in var(--gr-dur-mid) var(--gr-ease-out) both;
+}
+
+@keyframes gr-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* M8 错误态不淡入：直接可见，只保留 120ms 行内高亮 */
+.gr-error-in {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gr-route-in,
+  .gr-rise-in,
+  .gr-stagger tbody > tr,
+  .gr-stagger > li {
+    animation: none;
+  }
+
+  .gr-skeleton {
+    background: var(--gr-hairline);
+    animation: none;
+  }
+
+  .gr-metric-flash {
+    background: transparent;
+    transition: none;
+  }
+
+  .gr-interactive,
+  .board__col,
+  .board__row {
+    transition: none;
+  }
+
+  .board__row--dragging {
+    transform: none;
+    box-shadow: none;
   }
 }

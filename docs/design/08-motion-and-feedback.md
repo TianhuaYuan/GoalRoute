@@ -137,3 +137,53 @@
 - [ ] 加载使用骨架而非全屏 Spin，且骨架与内容同高。
 - [ ] `prefers-reduced-motion` 有实现片段与三条业务降级。
 - [ ] 禁止清单覆盖弹跳、视差、数字滚动、庆祝动画与超 400ms 动画。
+
+## 11. 落地常量与类名映射（2026-11-07）
+
+> 依据 [`12-visual-and-motion-references.md`](12-visual-and-motion-references.md) 的 REF-01～REF-10 与 M1–M10；外部数值已按 §3「数值总映射」收敛，不新增第二套字号/色板/圆角/曲线。
+> 状态：**已落地**。代码位置：`frontend/src/index.css`（`--gr-*` 变量与 `.gr-*` 工具类）、`frontend/src/components/AppShell.tsx`（M1 挂载点）。
+
+### 11.1 代码常量（`index.css`）
+
+| Token | 值 | 对应 | 用途 |
+| --- | --- | --- | --- |
+| `--gr-text-xs` … `--gr-text-2xl` | 12 / 14 / 16 / 20 / 24 / 30 px | T31–T34 | 字号阶梯，不新增 18/28/32/40 |
+| `--gr-text-metric` | 34 px | T42 | 指标数字；`--gr-font-metric` 保留为别名 |
+| `--gr-leading-xs` … `--gr-leading-2xl` | 18 / 22 / 24 / 28 / 32 / 38 px | T39–T40 | 行高；正文 14/22 |
+| `--gr-radius-xs` … `--gr-radius-lg` | 2 / 4 / 6 / 10 px | T55–T58 | 8/12/16 一律映射到 10 |
+| `--gr-dur-fast` / `mid` / `slow` / `emphasis` | 120 / 180 / 240 / 320 ms | T67–T69、08 §3 | 320 仅确认对勾 |
+| `--gr-ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | T70 | 进入、位移、颜色 |
+| `--gr-ease-in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` | T71 | 互换、抽屉 |
+| `--gr-primary-bg` / `--gr-amber-bg` / `--gr-brick-bg` / `--gr-indigo-bg` | `#E7F2EF` / `#FFF6E5` / `#FDECEA` / `#EAF1FA`（深色同名反转） | T21–T22 | 状态「文字 + 底色」成对 |
+| `--gr-shadow-drag` | `0 8px 24px rgba(28,31,36,.14)`（深色 `rgba(0,0,0,.48)`） | M5 | 唯一允许的卡片阴影：拖拽浮起 |
+
+禁止：新增字号 18/28/32/35/40/60、间距 10/15/18/26/40、圆角 8/12/14/16、第三组缓动曲线、超过 400ms 的时长。
+
+### 11.2 工具类与动效模式
+
+| 模式 | 类名 / 挂载点 | 参数 | `prefers-reduced-motion` 降级 |
+| --- | --- | --- | --- |
+| M1 路由转场 | `.gr-route-in`，`AppShell.tsx` 内 `<div key={location.pathname}>` | 240ms / ease-out；`opacity 0→1` + `translateY(4px)→0` | `animation: none`，即时替换 |
+| M2 列表错峰 | `.gr-stagger`（挂在表格或列表容器上，命中 `tbody > tr` 与直接子 `li`） | 单行 120ms；错峰 30ms，前 8 行；第 9 行起 0 | `animation: none` |
+| M3 悬停/按下/禁用 | `.gr-interactive` | 120ms；只改 `background/border/color`，禁止 scale | `transition: none` |
+| M4 数字变化 | `.gr-metric-flash` | 数字即时替换 + 120ms 底色提示 | 无底色、无过渡 |
+| M5 拖拽 | `.board__row` / `.board__row--dragging` / `.board__col--over` | 拿起 120ms（`translateY(-2px)` + `--gr-shadow-drag`）；落点 `outline` 1px 主色；落下 180ms | 去位移与阴影，只保留落点描边 |
+| M6 骨架微光 | `.gr-skeleton` | 1.4s `linear` 循环，`--gr-hairline ↔ --gr-canvas` | 静态 `--gr-hairline`，不闪 |
+| M7 空态入场 | `.gr-rise-in` | 180ms；淡入 + 4px 上移；`min-height: 240px` | `animation: none` |
+| M8 错误态 | `.gr-error-in` | 0ms，直接可见 | 同左（本就无动画） |
+| M9 Toast | antd `message` | 进入 180ms / 退出 120ms，停留 3s（antd 默认） | 即时显隐，停留不变 |
+| M10 焦点环 | 全局 `:focus-visible` + `--gr-focus-ring` | 120ms；1px 主色 + 3px 环 | 保留（状态而非动效） |
+
+### 11.3 使用规则
+
+1. `.gr-stagger` 只在「首次加载完成」的渲染批次挂载；翻页、筛选、刷新不挂，避免每次刷新整块闪。
+2. 错误态不加入场动画；失败必须有一个不自动消失的可见 `Alert`。
+3. 任何动效都不得延迟数据出现；数据到达即呈现，动画只修饰呈现方式。
+4. 组件与页面优先复用上表工具类，不写行内 `transition`/`animation` 字面量。
+
+### 11.4 核对清单
+
+- [ ] 新增动效只引用 `--gr-dur-*` 与 `--gr-ease-*`，没有新的毫秒字面量或第三组曲线。
+- [ ] 新类都带 `prefers-reduced-motion` 降级。
+- [ ] 未引入 `motion`、`framer-motion`、GSAP 或任何动画依赖。
+- [ ] 卡片仍无阴影；`--gr-shadow-drag` 只出现在拖拽态。
