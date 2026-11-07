@@ -105,6 +105,39 @@ CORS：生产同源（edge 同时提供 UI 与 `/api/`），不需要放开跨�
 
 证书换正式：见 `docs/dev/operations.md`「证书轮换」。自签证书仅用于本机/内网演示，浏览器首次访问需手动信任。
 
+## 0.3 备份与恢复（单机）
+
+```powershell
+# 手动备份（默认保留最新 7 份）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup-db.ps1
+
+# 注册每日 02:30 自动备份（当前用户计划任务，无需管理员）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-backup-task.ps1
+
+# 恢复演练：还原到临时库、核对表数与 Alembic 版本、自动删临时库
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/restore-drill.ps1
+```
+
+机制：
+
+- `pg_dump -Fc` 在 `goalroute-db` 容器内执行，`docker cp` 到 `infra/backup/out/`（gitignore），避免 PowerShell 改写二进制；
+- 文件名带 UTC 时间戳，绝不覆盖已有文件；每个 dump 配 `.sha256`；
+- 默认保留 7 份，超出按时间删最旧（演练时用 `-Keep 2` 验证：连续 3 次后剩 2 份）；
+- 磁盘剩余低于 1 GB 或 db 容器未运行时直接失败，不产生半截文件；
+- 计划任务：`GoalRouteBackup`，Next Run 2026/11/5 02:30，Status Ready。
+
+实测恢复演练（2026-11-04，当时 latest revision 为 `0004_execution_log_idempotency`、业务表 11 张；后续迁移加入后表数与版本随之上移）：
+
+```
+sha256 ok: D62A2B27...E35575D3
+source tables=11 version=0004_execution_log_idempotency
+restored tables=11 version=0004_execution_log_idempotency
+RTO=3.79 s  (create db -> restore -> verified queryable)
+[ok] restore drill passed; drill database dropped; source untouched.
+```
+
+边界（如实）：备份与数据库在同一台机器同一块磁盘，**磁盘故障无法自愈**。异地/离线副本需另准备存储（对象存储或另一台主机），当前未实现；替换步骤见 `docs/dev/operations.md`「异地备份接入」。
+
 ### 替换点（本期不做，需要时从这里接）
 
 - **对象存储**：本期文件落本地卷（`./data`）。若要换成 S3/MinIO，替换 `backend/app/core/storage` 的适配层实现即可，编排上加一个 `storage` profile；当前没有该适配层，不要假设已存在。
