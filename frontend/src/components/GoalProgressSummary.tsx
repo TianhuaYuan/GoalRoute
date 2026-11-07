@@ -1,5 +1,6 @@
 import { Alert, Button } from 'antd';
 import type { ExecutionLog, Goal, GoalStats, Task } from '../types';
+import { MetricAnchor } from './MetricAnchor';
 
 interface GoalProgressSummaryProps {
   goal: Goal;
@@ -38,35 +39,25 @@ export function GoalProgressSummary({
   return (
     <section className="detail-summary" aria-label="进度摘要" aria-busy={loading}>
       <div className="detail-summary__grid">
-        <div className="detail-summary__anchor">
-          <p className="dash-anchor__label">完成率</p>
-          {loading ? (
-            <span className="detail-anchor__skeleton" aria-hidden="true" />
-          ) : (
-            <p className="dash-anchor__value tabular-nums">
-              {completionRate === null ? '—' : `${percent}%`}
-            </p>
-          )}
+        <MetricAnchor
+          className="detail-summary__anchor"
+          label="完成率"
+          value={completionRate === null ? '—' : `${percent}%`}
+          loading={loading}
+          meter={
+            total === 0
+              ? undefined
+              : { percent, label: '完成率', role: 'progressbar' }
+          }
+        >
           {total === 0 ? (
             <p className="detail-summary__empty">还没有已确认的任务。</p>
           ) : (
-            <>
-              <div
-                className="dash-meter"
-                role="progressbar"
-                aria-label="完成率"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-              >
-                <div className="dash-meter__fill" style={{ width: `${percent}%` }} />
-              </div>
-              <p className="detail-summary__counts">
-                已完成 {completed} / 共 {total} 项
-              </p>
-            </>
+            <p className="detail-summary__counts">
+              已完成 {completed} / 共 {total} 项
+            </p>
           )}
-        </div>
+        </MetricAnchor>
         <div className="detail-summary__side">
           <dl className="detail-side-facts">
             <div className="detail-side-fact">

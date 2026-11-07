@@ -169,11 +169,14 @@ export function buildTheme(dark: boolean): ThemeConfig {
         groupTitleColor: palette.textTertiary,
       },
       Table: {
-        headerBg: palette.bgLayout,
-        headerColor: palette.textSecondary,
+        headerBg: 'transparent',
+        headerColor: palette.textTertiary,
+        headerSplitColor: 'transparent',
         rowHoverBg: dark ? palette.fillTertiary : palette.fillSecondary,
         borderColor: palette.borderSecondary,
         cellPaddingBlock: 10,
+        cellPaddingInline: 12,
+        cellFontSize: 14,
       },
       Card: {
         bodyPadding: 24,
@@ -182,6 +185,15 @@ export function buildTheme(dark: boolean): ThemeConfig {
         primaryShadow: 'none',
         defaultShadow: 'none',
         fontWeight: 500,
+        defaultBg: 'transparent',
+        defaultColor: palette.text,
+        defaultBorderColor: palette.border,
+        defaultHoverBg: palette.fillSecondary,
+        defaultHoverBorderColor: palette.primaryBorder,
+        textHoverBg: palette.fillSecondary,
+        linkHoverBg: 'transparent',
+        paddingInline: 16,
+        contentFontSize: 14,
       },
       Progress: {
         remainingColor: palette.fillSecondary,
@@ -201,6 +213,10 @@ export function buildTheme(dark: boolean): ThemeConfig {
       Tag: {
         defaultBg: palette.bgLayout,
         defaultColor: palette.textSecondary,
+      },
+      Skeleton: {
+        gradientFromColor: palette.fillSecondary,
+        gradientToColor: palette.bgContainer,
       },
       Alert: {
         defaultPadding: '12px 14px',

@@ -1,8 +1,11 @@
-import { Alert, App, Button, Flex, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Flex, Input, Modal, Select, Space, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { DataTable } from '../components/DataTable';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { PageContainer } from '../components/PageContainer';
+import { PriorityTag } from '../components/StatusTag';
 import { TASK_STATUS_LABEL } from '../labels';
 import { useDemoStore } from '../store';
 import type { Goal, PriorityLabel } from '../types';
@@ -59,7 +62,7 @@ export function GoalsPage() {
       title: '目标',
       dataIndex: 'title',
       render: (title: string, goal) => (
-        <Button type="link" style={{ padding: 0, height: 'auto' }} onClick={() => navigate(`/goals/${goal.goalId}`)}>
+        <Button type="link" className="gr-name-button" onClick={() => navigate(`/goals/${goal.goalId}`)}>
           {title}
         </Button>
       ),
@@ -69,7 +72,7 @@ export function GoalsPage() {
       title: '优先级（演示）',
       dataIndex: 'priority',
       width: 140,
-      render: (value: PriorityLabel) => <Tag>{value}</Tag>,
+      render: (value: PriorityLabel) => <PriorityTag priority={value} />,
     },
     { title: '截止日', dataIndex: 'dueDate', width: 120, render: (value: string) => value || '未设置' },
     {
@@ -131,7 +134,6 @@ export function GoalsPage() {
           }
         />
       ) : null}
-      {loading ? <Spin style={{ marginBlock: 32 }} description="正在读取目标" /> : null}
       <Flex gap={12} wrap style={{ marginBottom: 16 }}>
         <Input
           allowClear
@@ -162,14 +164,18 @@ export function GoalsPage() {
         列表计数只包含已确认任务。优先级是演示标签，不是已定稿枚举。示例状态名：{TASK_STATUS_LABEL.TODO} /{' '}
         {TASK_STATUS_LABEL.IN_PROGRESS} / {TASK_STATUS_LABEL.BLOCKED} / {TASK_STATUS_LABEL.COMPLETED}。
       </Typography.Paragraph>
-      <Table<Goal>
-        rowKey="goalId"
-        columns={columns}
-        dataSource={data}
-        scroll={{ x: 860 }}
-        pagination={{ pageSize: 8, hideOnSinglePage: true }}
-        locale={{ emptyText: '没有符合筛选的目标' }}
-      />
+      {loading ? (
+        <DelayedSkeleton active label="正在读取目标" rows={5} variant="table" />
+      ) : (
+        <DataTable<Goal>
+          rowKey="goalId"
+          columns={columns}
+          dataSource={data}
+          scroll={{ x: 860 }}
+          pagination={{ pageSize: 8, hideOnSinglePage: true }}
+          locale={{ emptyText: '没有符合筛选的目标' }}
+        />
+      )}
       <Modal
         title="清空演示数据"
         open={resetOpen}

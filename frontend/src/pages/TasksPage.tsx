@@ -8,16 +8,17 @@ import {
   Modal,
   Select,
   Space,
-  Table,
-  Tag,
   Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { DataTable } from '../components/DataTable';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
+import { PriorityTag, StatusTag } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
@@ -110,7 +111,7 @@ export function TasksPage() {
   if (loading) {
     return (
       <PageContainer title="正在读取任务" breadcrumb={[{ title: '目标列表' }]}>
-        <DelayedSkeleton active label="正在读取任务" rows={6} />
+        <DelayedSkeleton active label="正在读取任务" rows={6} variant="table" />
       </PageContainer>
     );
   }
@@ -165,7 +166,7 @@ export function TasksPage() {
       title: '优先级',
       dataIndex: 'priority',
       width: 110,
-      render: (value: string) => <Tag>{value}</Tag>,
+      render: (value: PriorityLabel) => <PriorityTag priority={value} />,
     },
     { title: '预计分钟', dataIndex: 'plannedMinutes', width: 110 },
     { title: '完成条件', dataIndex: 'completionCriteria' },
@@ -174,11 +175,17 @@ export function TasksPage() {
       key: 'reminder',
       width: 130,
       render: (_, task) => {
-        if (task.status === 'BLOCKED') return <Tag color="warning">受阻</Tag>;
         const event = calendarEvent.get(task.taskId);
-        if (!event) return <Typography.Text type="secondary">—</Typography.Text>;
-        if (event.isOverdue) return <Tag color="error">已逾期</Tag>;
-        if (event.isDueSoon) return <Tag color="warning">即将到期</Tag>;
+        // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
+        if (event?.isOverdue || event?.isDueSoon || task.status === 'BLOCKED') {
+          return (
+            <Space size={4} wrap>
+              {event?.isOverdue ? <StatusTag tone="overdue" /> : null}
+              {event?.isDueSoon ? <StatusTag tone="due-soon" /> : null}
+              {task.status === 'BLOCKED' ? <StatusTag tone="blocked" /> : null}
+            </Space>
+          );
+        }
         return <Typography.Text type="secondary">—</Typography.Text>;
       },
     },
@@ -187,14 +194,18 @@ export function TasksPage() {
       key: 'action',
       width: 160,
       render: (_, task) => (
-        <Space size={0}>
-          <Button type="link" onClick={() => openEdit(task)}>
+        <div className="gr-table-actions">
+          <Button type="link" size="small" onClick={() => openEdit(task)}>
             编辑
           </Button>
-          <Button type="link" onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
+          >
             记一笔
           </Button>
-        </Space>
+        </div>
       ),
     },
   ];
@@ -259,20 +270,28 @@ export function TasksPage() {
         />
       ) : null}
       {tasks.length === 0 ? (
-        <Typography.Paragraph>
-          {real
-            ? '还没有已确认的任务。若方案预览中有待审建议，需要先确认应用。'
-            : '还没有已确认的任务。若方案预览中有待审建议，需要先做原型模拟确认。'}
-        </Typography.Paragraph>
-      ) : null}
-      <Table<Task>
-        rowKey="taskId"
-        columns={columns}
-        dataSource={tasks}
-        scroll={{ x: 1100 }}
-        pagination={false}
-        locale={{ emptyText: '还没有已确认的任务' }}
-      />
+        <EmptyState
+          title="还没有已确认的任务"
+          description={
+            real
+              ? '若方案预览中有待审建议，需要先确认应用。'
+              : '若方案预览中有待审建议，需要先做原型模拟确认。'
+          }
+          actions={
+            <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
+              去方案预览
+            </Button>
+          }
+        />
+      ) : (
+        <DataTable<Task>
+          rowKey="taskId"
+          columns={columns}
+          dataSource={tasks}
+          scroll={{ x: 1100 }}
+          pagination={false}
+        />
+      )}
       <Modal
         title={editing ? `编辑任务：${editing.title}` : '编辑任务'}
         open={editing !== null}

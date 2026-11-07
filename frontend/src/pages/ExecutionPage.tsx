@@ -1,8 +1,10 @@
-import { Alert, App, Button, Flex, Input, InputNumber, Modal, Spin, Table, Typography } from 'antd';
+import { Alert, App, Button, Flex, Input, InputNumber, Modal, Typography } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ExecutionLogForm } from '../components/ExecutionLogForm';
+import { DataTable } from '../components/DataTable';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { PageContainer } from '../components/PageContainer';
 import { createId, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
@@ -26,7 +28,7 @@ export function ExecutionPage() {
   if (loading) {
     return (
       <PageContainer title="正在读取目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Spin description="正在读取目标" />
+        <DelayedSkeleton active label="正在读取目标" rows={5} variant="table" />
       </PageContainer>
     );
   }
@@ -203,8 +205,7 @@ export function ExecutionPage() {
       ) : null}
       <section className="execution-result-table" aria-label="本目标的执行记录">
         <h2 className="execution-section__title">本目标的执行记录</h2>
-        <Table<ExecutionLog>
-          className="dash-table execution-table"
+        <DataTable<ExecutionLog>
           rowKey="logId"
           columns={columns}
           dataSource={logs}
