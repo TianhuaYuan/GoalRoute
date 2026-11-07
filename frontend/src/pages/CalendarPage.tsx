@@ -54,14 +54,18 @@ export function CalendarPage() {
         title: event.title,
         start: event.dueDate,
         allDay: true,
-        backgroundColor: event.isCompleted
+        // FullCalendar 7 已把 backgroundColor / textColor 合并成 color / contrastColor；
+        // 继续写旧字段会被忽略，事件会退回无色底（2026-11-07 实测）。
+        color: event.isCompleted
           ? 'var(--gr-status-completed)'
           : event.isOverdue
             ? 'var(--gr-brick)'
             : event.isDueSoon
               ? 'var(--gr-amber)'
-              : undefined,
-        borderColor: 'transparent',
+              : 'var(--gr-indigo)',
+        // 事件实底在暗色主题会整体提亮，文字必须跟着主题反转；浅色白字 / 暗色深墨均 ≥4.5:1。
+        contrastColor: 'var(--gr-cal-event-text)',
+        className: 'gr-cal-event',
       })),
     [calendar],
   );
@@ -116,13 +120,15 @@ export function CalendarPage() {
         <StatusTag tone="overdue" />
         <StatusTag tone="due-soon" />
       </div>
-      {events.length === 0 ? (
+      {calendar && events.length === 0 ? (
         <EmptyState
           title="还没有带期限的已确认任务"
           description="给已确认任务补上期限后，事件会按天出现在这里；待审方案的期限不会出现。"
         />
       ) : null}
       <FullCalendar
+        // 事件是异步载入的；用 key 在数据到达后重挂一次，initialDate 才会落到第一个事件所在的月份。
+        key={calendar ? 'loaded' : 'pending'}
         plugins={[dayGridPlugin]}
         initialView="dayGridMonth"
         initialDate={events[0]?.start ?? (goal.dueDate || undefined)}
