@@ -178,7 +178,7 @@
     <div class="vline"></div>
     <div class="tier">
       <div class="box store" style="min-width:30vw"><b>PostgreSQL 16</b><span>单一业务库 · Alembic 0001–0007 · 14 张表（含版本表）</span></div>
-      <div class="box side"><b>可观测</b><span>单行 JSON 日志<br>X-Request-ID · 本地诊断端点</span></div>
+      <div class="box side"><b>可观测</b><span>Prometheus · Grafana · Loki<br>4 条告警规则 · 单机自建（非生产 SLO）</span></div>
     </div>
   </div>
   <div class="note" style="margin-top:1.4vh">
@@ -208,7 +208,7 @@
       <p>⑤ 每次正式变更在同一事务内推进版本并写审计</p>
     </div>
   </div>
-  <div class="foot"><span>迁移 head：0004 · 业务表 10 张</span><span class="page"></span></div>
+  <div class="foot"><span>迁移 head：0007 · 业务表 13 张</span><span class="page"></span></div>
 </section>
 
 <!-- 6 确认事务 -->
@@ -355,11 +355,11 @@
     </div>
     <div class="card">
       <h3>安全负向</h3>
-      <p>9 条写路径缺/错 CSRF → 403<br>篡改或登出后令牌 → 401<br>跨账号 12 条路径 → 404<br>npm audit：0 漏洞；运行时依赖 0</p>
+      <p>9 条写路径缺/错 CSRF → 403<br>篡改或登出后令牌 → 401<br>跨账号 19 条带 ID 路由 → 404<br>运行时依赖 0 漏洞；测试工具链告警未进生产</p>
     </div>
     <div class="card">
       <h3>备份与恢复</h3>
-      <p>备份 67691 字节、124 项归档、SHA-256<br>恢复到临时库：11 表、版本 0004<br>开发库未被覆盖；3 条拒绝路径均退出码 1</p>
+      <p>每日 02:30 计划任务 · 保留 7 份<br>恢复演练 RTO 3.79 s（2026-11-04）<br>备份 67691 字节 / 124 项；演练时点 11 表、0004</p>
     </div>
   </div>
   <div class="note" style="margin-top:1.8vh">
@@ -384,7 +384,7 @@
     <div class="card">
       <h3>边界与不承诺</h3>
       <p><b>生产/共享环境：</b>BLOCK，未部署；论文不写“已完成生产部署”。</p>
-      <p><b>备份：</b>仅单机脚本与临时库恢复；无定时/增量、无异地。</p>
+      <p><b>备份：</b>每日 02:30 计划任务、保留 7 份；恢复演练 RTO 3.79 s。<b>无异地副本、无增量</b>。</p>
       <p><b>审计：</b>可追溯，但无回放与撤销工具。</p>
       <p><b>结论：</b>工程链路可运行、可测试、可复现；模型质量与生产可用性不在结论内。</p>
     </div>
@@ -405,6 +405,59 @@
     <p style="font-size:2.3vh"><b>一句话总结：</b>系统把“计划变更”当作一次可审计事务，用幂等、版本与审计换取可解释性；并对未验证部分保持诚实。</p>
   </div>
   <div class="foot"><span>谢谢，请提问</span><span class="page"></span></div>
+</section>
+
+<!-- 附 1 三个真实安全缺陷 -->
+<section class="slide">
+  <div class="kicker">附 · 安全缺陷复盘</div>
+  <h2>三个真实缺陷：怎么发现、怎么修、怎么回归</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>F-1 CSRF 非 ASCII 令牌 500</h3>
+      <p><b>发现：</b>安全审查用非 ASCII 的 <span class="mono">X-XSRF-TOKEN</span> 打写接口。</p>
+      <p><b>影响：</b><span class="mono">hmac.compare_digest</span> 抛 TypeError，被全局处理成 500，恶意输入可制造错误噪音。</p>
+      <p><b>修复：</b>比较前统一 UTF-8 编码，回归为普通不匹配。</p>
+      <p><b>验证：</b>新增用例：非 ASCII 令牌 → 403，不再 500。</p>
+    </div>
+    <div class="card">
+      <h3>F-2 登录时序账号枚举</h3>
+      <p><b>发现：</b>对比“未知邮箱”和“密码错误”两条失败路径的耗时。</p>
+      <p><b>影响：</b>未知邮箱跳过 Argon2，响应更快，可被用来枚举账号。</p>
+      <p><b>修复：</b>未知账号也跑一次固定 dummy 哈希；两条路径同一 401。</p>
+      <p><b>验证：</b>新增用例断言未知邮箱仍调用一次 Argon2 校验。</p>
+    </div>
+    <div class="card">
+      <h3>F-3 load_proposal 越权纵深</h3>
+      <p><b>发现：</b>归属审计逐行核对 Proposal → 目标加载链。</p>
+      <p><b>影响：</b>只校验方案 user_id，未复校验目标归属；正常流程不可达，数据损坏/迁移可能跨账号暴露。</p>
+      <p><b>修复：</b>目标查询同时过滤 <span class="mono">Goal.id + Goal.user_id</span>，不匹配即 404。</p>
+      <p><b>验证：</b>跨账号 19/19 → 404；安全用例全绿。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.4vh"><b>审计口径：</b>62 项检查 60 通过；2 项未关闭均为依赖工具链（pip 与 npm 测试工具），已在局限页如实标注。</div>
+  <div class="foot"><span>证据：docs/security/security-report.md、backend/tests/security/</span><span class="page"></span></div>
+</section>
+
+<!-- 附 2 新能力与前端改造 -->
+<section class="slide">
+  <div class="kicker">附 · 新增能力与前端改造</div>
+  <h2>哪些能现场点，哪些只能讲接口与测试</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>已落地：有页面可点</h3>
+      <p><b>任务看板：</b><span class="mono">/goals/:id/board</span> 四列；改状态复用 PATCH + sourceVersion，不存第二份任务。</p>
+      <p><b>仪表盘：</b><span class="mono">/dashboard</span> 接 stats 七字段：完成率、状态分布、逾期、计划/实际分钟差。</p>
+      <p><b>前端改造：</b>目标详情时间脊柱、方案差异左右对照（#124）、目标/仪表盘/方案预览去卡片外壳、Token 主题体系（含暗色）。</p>
+    </div>
+    <div class="card">
+      <h3>已落地：只有接口与测试</h3>
+      <p><b>R12 会话：</b><span class="mono">POST/GET /agent-sessions</span>、<span class="mono">POST /{id}/messages</span>；消息需 Idempotency-Key，序号服务端自增，同键异体 409；按用户隔离，跨账号 404。<b>前端无会话页，现场只讲接口与用例。</b></p>
+      <p><b>R5 轨迹：</b><span class="mono">GET .../planning-attempts/{id}/trace</span> 只读六步流水线；生成仍零写入。</p>
+      <p><b>方案列表：</b><span class="mono">GET /goals/{id}/proposals</span> 可查版本与拒绝记录；暂无独立历史页。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.4vh"><b>边界：</b>#124 已合入，但只有 jsdom 用例；A11–A13 也<b>未做人工视觉点检</b>，不写成已验收。</div>
+  <div class="foot"><span>原则：接口已落地 ≠ 页面已上线；未点检不写成已验收</span><span class="page"></span></div>
 </section>
 
 </div>
