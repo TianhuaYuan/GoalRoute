@@ -195,8 +195,8 @@
 4. **诊断端点无认证**：`/api/v1/diagnostics/*` 在 `APP_ENV=local` 时无需登录即可读取 5xx 摘要与指标（已脱敏），非 local 返回 404。属既有决策 D-2026-11-04-13，本次保留并记录。
 5. **注册邮箱枚举**：重复邮箱返回 `409 EMAIL_ALREADY_REGISTERED`，会暴露“该邮箱已注册”。登录侧已做统一错误与时序均衡，注册侧未改。
 6. **XSS 与 CSRF 的耦合**：CSRF Cookie 必须对 JS 可读；一旦前端出现 XSS，双重提交可被绕过。XSS 防护属前端责任，本次未做浏览器端验证。
-7. **传输层**：本机为 HTTP，`Secure` 默认关闭；生产需 HTTPS + `SESSION_COOKIE_SECURE=true`。应用层未设置 HSTS，CSP 留给前端宿主。
-8. **生产/共享环境**：仍为 BLOCK，未做真实生产配置验证；`Secure` 属性仅有单元级证据。
+7. **传输层**：compose 默认注入 `SESSION_COOKIE_SECURE=true`（安全默认）；本机回环 `http://localhost` / `http://127.0.0.1` 属浏览器安全上下文，`Secure` cookie 仍可正常设置与回传（2026-11-07 实测：登录 200、`/auth/me` 200、cookie 带 `Secure`），因此本地演示无需关闭该开关；公网必须 HTTPS 并保持默认。测试侧已在 `backend/tests/conftest.py` 把 cookie 策略固定为 `session_cookie_secure=False`，使套件对部署环境免疫。应用层未设置 HSTS，CSP 留给前端宿主。
+8. **生产/共享环境**：仍为 BLOCK，未做真实生产配置验证；`Secure` 目前在回环 http 与单元测试上有证据，生产 HTTPS 环境仍无实测。
 9. **依赖风险**：npm 2 critical + 1 moderate（仅测试工具）与 pip 工具链 12 条（同一包别名重复）仍未关闭，见 §5。
 10. **自动化密钥扫描**：仓库 CI 尚无 secret 扫描；本次为人工 `git grep`/`git log -S` 实证。
 11. **会话固定/并发策略**：已验证登录撤销全部旧会话；未提供“修改密码后撤销会话”功能（当前无修改密码接口）。
