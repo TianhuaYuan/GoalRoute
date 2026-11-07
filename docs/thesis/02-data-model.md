@@ -4,7 +4,7 @@
 
 ## 1. 实体总览
 
-`head` 迁移后共 **11 张表**（含 `alembic_version`），业务表 10 张：
+`head` 迁移后共 **14 张表**（含 `alembic_version`），业务表 13 张：
 
 | 表 | 作用 | 关键约束 |
 | --- | --- | --- |
@@ -18,6 +18,9 @@
 | `proposals` | 待审方案 | `status`（`PENDING_REVIEW`/`APPLIED`/`REJECTED`）；`source_version`、`proposal_revision`；命令与差异快照 |
 | `confirmation_executions` | 确认执行 | 幂等键作用域；结果状态（`APPLIED`/`INTERRUPTED_UNCERTAIN`/`FAILED_ROLLED_BACK`）；租约与时间戳 |
 | `goal_audits` | 目标审计 | 状态变更与 `REOPEN` 操作留痕 |
+| `planning_traces` | 生成轨迹 | 迁移 `0005`；按 `attempt_id` + `sequence` 记录步骤，状态 `OK`/`FALLBACK`/`FAILED` |
+| `agent_sessions` | 智能体会话 | 迁移 `0006`；本人归属，状态 `ACTIVE`/`CLOSED` |
+| `agent_messages` | 会话消息 | 迁移 `0006`；`(session_id, sequence)` 唯一，角色受 CHECK 约束，`0007` 增加消息幂等列 |
 
 ## 2. 关键不变量
 
@@ -36,8 +39,11 @@
 | `0002_business_schema` | 业务表与约束 | `test_schema_constraints.py` 在真实 PostgreSQL 拒绝非法跨目标/跨阶段引用 |
 | `0003_goal_completion_criteria` | 目标完成条件 | `alembic current` 逐级正确 |
 | `0004_execution_log_idempotency` | 执行记录三个可空列 + 部分唯一索引 | 升降级 `head → 0003 → 0002 → 0001 → head` 通过 |
+| `0005_planning_trace` | 新增 `planning_traces`，记录生成步骤与耗时 | 空库 `upgrade head` 通过 |
+| `0006_agent_sessions` | 新增 `agent_sessions` / `agent_messages` | 会话与消息的归属、序号唯一与状态 CHECK |
+| `0007_agent_message_idempotency` | 消息幂等列 | CI 在空库 `upgrade head` 后 `alembic current` 为 `0007` |
 
-真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；`head` 11 张表、版本 `0004`；开发库 `pg_dump -Fc` 2026-11-04 校对时实测 `52974` bytes（归档体积随数据量变化，早期演练记录为 `115112` / `67691` bytes；备份在工作区外，不删卷）。
+真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；当前 `head` 为 `0007`，共 14 张表（业务表 13 张，CI 日志 `0007_agent_message_idempotency (head)`）；开发库 `pg_dump -Fc` 2026-11-04 校对时（当时 `head` 为 `0004`、业务表 11 张）实测 `52974` bytes（归档体积随数据量变化，早期演练记录为 `115112` / `67691` bytes；备份在工作区外，不删卷）。
 
 ## 4. 幂等与恢复的数据设计
 

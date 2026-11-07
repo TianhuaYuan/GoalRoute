@@ -275,10 +275,24 @@ def test_spring_forward_day_week_attribution(
     assert all(event["isOverdue"] for event in calendar["events"])
 
 
+def _expected_overdue_and_due_soon(
+    event: dict, today: date, cutoff: date
+) -> tuple[bool, bool]:
+    """Mirror GET /calendar: overdue and due-soon are exclusive open-task windows.
+
+    `isOverdue` is `dueDate < today` and the task is not COMPLETED.
+    `isDueSoon` is `today <= dueDate <= today + dueSoonDays` and not COMPLETED.
+    """
+
+    due = date.fromisoformat(event["dueDate"])
+    open_task = event["status"] != "COMPLETED"
+    return open_task and due < today, open_task and today <= due <= cutoff
+
+
 def test_fall_back_day_week_and_due_soon_window(
     app_client: tuple[TestClient, list[str]],
 ) -> None:
-    """2026-11-01 is the fall-back day; today in New York is one day behind UTC."""
+    """2026-11-01 is the fall-back day; due-soon follows today + dueSoonDays."""
 
     client, emails = app_client
     _register(client, emails)
@@ -301,11 +315,19 @@ def test_fall_back_day_week_and_due_soon_window(
             ("2026-11-02", "2026-11-08", 210, 0.7),
         ],
     )
-    due_soon = {event["dueDate"]: event["isDueSoon"] for event in calendar["events"]}
-    cutoff = date.fromisoformat(calendar["today"]) + timedelta(days=calendar["dueSoonDays"])
-    assert due_soon == {"2026-11-01": False, "2026-11-02": False, "2026-11-06": True}
-    assert cutoff.isoformat() == "2026-11-06"
+    today = date.fromisoformat(calendar["today"])
     assert calendar["dueSoonDays"] == 3
+    cutoff = today + timedelta(days=calendar["dueSoonDays"])
+    expected_due_soon: dict[str, bool] = {}
+    for event in calendar["events"]:
+        expected_overdue, expected_soon = _expected_overdue_and_due_soon(event, today, cutoff)
+        assert event["isOverdue"] is expected_overdue
+        assert event["isDueSoon"] is expected_soon
+        assert not (expected_overdue and expected_soon)
+        expected_due_soon[event["dueDate"]] = expected_soon
+    due_soon = {event["dueDate"]: event["isDueSoon"] for event in calendar["events"]}
+    assert due_soon == expected_due_soon
+    assert set(due_soon) == {"2026-11-01", "2026-11-02", "2026-11-06"}
 
 
 def test_leap_day_week_spanning_february_and_march(
@@ -373,6 +395,7 @@ def test_year_boundary_week_groups_december_and_january(
     )
 
     calendar = _calendar(client, goal["goalId"], "Asia/Shanghai")
+    assert calendar["today"] == datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
     _assert_weeks(
         calendar,
         [
@@ -380,5 +403,4 @@ def test_year_boundary_week_groups_december_and_january(
             ("2027-01-04", "2027-01-10", 120, 0.4),
         ],
     )
-    assert calendar["today"].startswith("2026-11-")
     assert calendar["events"][0]["dueDate"] == "2026-12-31"

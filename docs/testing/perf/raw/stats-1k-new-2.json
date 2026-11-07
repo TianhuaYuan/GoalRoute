@@ -1,0 +1,59 @@
+{
+  "baseUrl": "http://127.0.0.1:8000",
+  "sampledAt": "2026-11-03T23:50:17+00:00",
+  "mode": "scale-read",
+  "perfEmail": "perf-scale-aa3367b7bb8548b2a668d9f4e4c5d68c@example.com",
+  "host": {
+    "python": "3.12.16",
+    "cpuCount": 20,
+    "platform": "Linux-6.18.40.1-microsoft-standard-WSL2-x86_64-with-glibc2.41"
+  },
+  "method": "async httpx, per-worker sessions, timing around request only, warm-up discarded, nearest-rank percentiles",
+  "rows": [
+    {
+      "endpoint": "goalStats",
+      "concurrency": 1,
+      "samples": 30,
+      "errors": 0,
+      "throughputRps": 39.36,
+      "wallSeconds": 0.762,
+      "n": 30,
+      "min": 17.94,
+      "p50": 23.03,
+      "p95": 36.25,
+      "p99": 38.75,
+      "max": 38.75,
+      "mean": 25.54
+    },
+    {
+      "endpoint": "goalStats",
+      "concurrency": 5,
+      "samples": 30,
+      "errors": 0,
+      "throughputRps": 73.67,
+      "wallSeconds": 0.407,
+      "n": 30,
+      "min": 25.27,
+      "p50": 63.42,
+      "p95": 89.35,
+      "p99": 96.5,
+      "max": 96.5,
+      "mean": 63.47
+    },
+    {
+      "endpoint": "goalStats",
+      "concurrency": 10,
+      "samples": 30,
+      "errors": 0,
+      "throughputRps": 89.6,
+      "wallSeconds": 0.335,
+      "n": 30,
+      "min": 49.59,
+      "p50": 95.53,
+      "p95": 123.54,
+      "p99": 188.57,
+      "max": 188.57,
+      "mean": 93.65
+    }
+  ]
+}
