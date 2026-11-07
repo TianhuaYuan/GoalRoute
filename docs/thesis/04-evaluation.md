@@ -40,8 +40,8 @@
 | 提案生命周期 | `12 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py`；2026-11-04 与 confirm 合并跑 `22 passed` |
 | 确认与恢复 | `10 passed, 1 warning in 3.07s` | `backend/tests/api/test_confirm.py` |
 | 真实库约束负例 | `7 passed`（2026-11-04 校对复跑；早期记录为 `6 passed`） | `backend/tests/db/test_schema_constraints.py` |
-| 迁移可逆 | scratch 库 `0004 → base → 0004`；`base` 仅 `alembic_version`，`head` 11 表 | [迁移可逆复查](../testing/migration-reversibility.md) |
-| 前端单元/页面测试 | 最近一次记录 `9 files / 52 passed`；2026-11-04 静态统计为 `9 files / 53` 条用例（多出 1 条未复跑） | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
+| 迁移可逆 | 2026-11-04 在 scratch 库完成 `0004 → base → 0004`（当时 `head` 11 表）；当前 `head` 为 `0007`，14 张表（业务表 13），CI 每轮空库 `upgrade head` | [迁移可逆复查](../testing/migration-reversibility.md) |
+| 前端单元/页面测试 | CI（2026-11-07）`12 files / 65 passed` | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
 | 最小 CI | PR 与 main 两次运行均 `success`；工作流 `ci.yml` 含后端 `ruff` + `pytest`、前端 `npm test` + `npm run build` | Actions `41675690318` / `41675718580`；`.github/workflows/ci.yml` |
 | 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED currentVersion=sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41）/ 2026-11-04 复跑 |
 | 任务/执行写入 | `200/201/200/409/400/422` 真实响应；统计 `rate=0.3333/planned=600/actual=90/diff=-110` | PR #42；[端到端演示](../demo/end-to-end-demo.md) |

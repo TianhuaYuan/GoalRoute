@@ -29,10 +29,10 @@
 | 后端 | FastAPI + SQLAlchemy + Alembic，Python 3.12 容器 |
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + antd 6，`VITE_DATA_SOURCE` 双数据源 |
-| 迁移 | `0001`～`0004` 四级；`head` 11 张表（含 `alembic_version`） |
-| 全量测试 | 容器内 `109 passed, 1 warning in 31.52s`（2026-11-04，含安全负向、硬日历边界、315 规模、8 条并发与目标编辑用例）；前端 `npm test` → `9 files / 52 passed`；`ruff`/`mypy` 均 `0` 错误 |
+| 迁移 | `0001`～`0007` 七级；`head` 14 张表（含 `alembic_version`，业务表 13 张） |
+| 全量测试 | CI `154 passed, 1 warning in 43.94s`（2026-11-07，含安全负向、硬日历边界、315 规模、并发、目标编辑与智能体会话用例）；前端 `npm test` → `12 files / 65 passed`；`ruff`/`mypy` 均 `0` 错误 |
 | 覆盖率基线 | `2177 statements / 197 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
-| 接口契约 | OpenAPI 实测 26 路径 / 31 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
+| 接口契约 | OpenAPI 实测 30 路径 / 32 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
 | 安全验证 | CSRF 先于资源解析、Session 篡改/登出重放、跨账号 12 条路径 `404`（`D-2026-11-04-18`） |
 | 依赖扫描 | `npm audit` 0 漏洞（198 依赖）；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
