@@ -161,7 +161,12 @@ def list_agent_sessions(
         )
         goals = _goal_public_ids(session, rows)
         return AgentSessionListResponse(
-            items=[_session_out(row, goals.get(row.goal_id)) for row in rows],
+            items=[
+                _session_out(
+                    row, goals.get(row.goal_id) if row.goal_id is not None else None
+                )
+                for row in rows
+            ],
             total=total,
             limit=limit,
             offset=offset,
