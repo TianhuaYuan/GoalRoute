@@ -73,8 +73,8 @@ docker compose --profile frontend-dev up -d frontend-dev           # 重建容�
 ### 首次使用（演示账号与演示数据）
 
 ```powershell
-# 1. 打开演示开关（.env 默认 false；该命令可重复执行）
-(Get-Content .env) -replace '^DEMO_DATA_ENABLED=.*','DEMO_DATA_ENABLED=true' | Set-Content .env
+# 1. 打开演示开关（.env 默认 false；该命令可重复执行，保留无 BOM 的 UTF-8）
+[IO.File]::WriteAllText('.env', ([IO.File]::ReadAllText('.env') -replace '(?m)^DEMO_DATA_ENABLED=.*$','DEMO_DATA_ENABLED=true'))
 # 2. 重建容器让后端读到新变量（restart 不会重读 .env）
 docker compose up -d --force-recreate backend
 # 3. 建固定演示账号并写入一套演示数据
