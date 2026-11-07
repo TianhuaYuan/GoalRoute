@@ -13,8 +13,8 @@
 5. `阻塞` 必须写阻塞 ID（`BLOCK-01`～`BLOCK-04`）或待定决策 ID（`U-xx`）。
 6. 最近更新日期按 Asia/Shanghai 日历日。
 7. 不确定的事实标 `待确认`，不编造 PR、提交或完成状态。
-8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时（2026-11-04）`main` = `6831233`（#110 数据线 squash）。同日已合入：#105、#102、#106、#108、#104、#116、#120、#112、#107、#99、#122。后端实测 **138 passed**，Alembic 单 head `0006_agent_sessions`。未合入：#109/#111/#113/#115（冲突待原线）、#94（数字未校正）、#96（冲突）、#114（冲突）。之后以 `git rev-parse origin/main` 与 GitHub `main` 为准。
-9. **合入顺序与前置条件（2026-11-06 用户固定规矩）**：待合入 PR 严格按 **前端修复 PR → #126 → #114 → #127 → #109 → #111 → #113 → #115** 逐个处理；每个 PR 合入前必须先把最新 `main` merge 回自身分支，再等该 PR 的 `backend` / `frontend` 两个 job 全绿；**测试红一律不合**（含日期漂移造成的失败，漂移必须改成相对时间构造，不许改断言日期）。
+8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时（2026-11-07）`main` = `112b4ff`（#94 论文 squash），同批按序合入 #128/#114/#127/#126/#109/#111/#113/#115。后端实测 **154 passed**，Alembic 单 head `0007_agent_message_idempotency`。仍开放：前端堆叠 #117/#118/#121/#123/#124（前端线，未合入）。之后以 `git rev-parse origin/main` 与 GitHub `main` 为准。
+9. **合入顺序与前置条件（2026-11-06 用户固定规矩）**：待合入 PR 严格按 **前端修复 PR → #126 → #114 → #127 → #109 → #111 → #113 → #115** 逐个处理；每个 PR 合入前必须先把最新 `main` merge 回自身分支，再等该 PR 的 `backend` / `frontend` 两个 job 全绿；**测试红一律不合**（含日期漂移造成的失败，漂移必须改成相对时间构造，不许改断言日期）。**2026-11-07 执行完毕**：#128 → `3412fc3`、#114 → `be0a9eb`、#127 → `b18be03`、#126 → `235aac7`（空 diff）、#109 → `cf98c6f`、#111 → `6bfc930`、#113 → `622cf3c`、#115 → `3501104`、#94 → `112b4ff`；均为 sync 最新 `main` 后双 job 全绿再 squash。
 
 ## 2. 任务表
 
@@ -136,12 +136,15 @@
 | **GR-T-114** | 性能容量 | 1k 规模性能基线 + `goalStats` SQL 聚合 | 已合入 | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | ALLOW（本机开发） | 合入 `7b782fc`；语义由 #120 回归测试在 3 任务与 1000 任务两档锁定（与按行重算参考值差异 ≤1%，1k 耗时守卫 <2000ms 通过）；p95 80.86→27.32ms 与 21 份原始 JSON 来自性能线环境，**当前 main 未重跑 p95**（见 `GR-T-121`） | 2026-11-04 |
 | **GR-T-117** | 后端 / 质量 | stats 聚合回归测试（3 与 1000 任务） | 已合入 | [#120](https://github.com/TianhuaYuan/GoalRoute/pull/120) | ALLOW（本机开发） | `backend/tests/api/test_goal_stats_aggregation.py`；与独立参考实现比对完成率、计划/实际分钟、逾期数、状态分布；2 passed（1.58s），先于 #112 合入作为前置闸 | 2026-11-04 |
 | **GR-T-118** | 基础设施 / 合并入口 | 基础设施减法：单 worker、删除 `worker`/`storage` 档 | 已合入 | [#122](https://github.com/TianhuaYuan/GoalRoute/pull/122) | ALLOW（本机开发） | `D-2026-11-04-45`；`docker compose config --services` 默认仅 `db`/`backend`/`frontend-app`；Redis 保留可选 `cache` 档，关闭时行为不变；未删任何业务数据 | 2026-11-04 |
-| **GR-T-119** | 基础设施 | #109/#111/#113/#115 堆叠链因 `docker-compose.yml` 与最新 `main` 冲突未合入 | 待原线处理 | [#109](https://github.com/TianhuaYuan/GoalRoute/pull/109) | P0 | #111/#113/#115 的 base 指向 #109；#109 必须先由基础设施线 `git merge origin/main` 并做减法（单 worker、去 S3/worker 档），否则整链无法合入；已在 #109 留处理要求 | 2026-11-04 |
-| **GR-T-120** | 前端 | 前端看板与主题已合入；仪表盘去卡片外壳 #114 冲突待解 | 进行中 | [#114](https://github.com/TianhuaYuan/GoalRoute/pull/114) | ALLOW（文档） | #107/#99 已合入（`911e7c2` 前）；#114 与 #99 同文件冲突，已要求前端线 `git merge origin/main` 后重跑 `npm test` 与 `npm run build` | 2026-11-04 |
+| **GR-T-119** | 基础设施 | #109/#111/#113/#115 堆叠链 | 已合入 | [#109](https://github.com/TianhuaYuan/GoalRoute/pull/109) / [#111](https://github.com/TianhuaYuan/GoalRoute/pull/111) / [#113](https://github.com/TianhuaYuan/GoalRoute/pull/113) / [#115](https://github.com/TianhuaYuan/GoalRoute/pull/115) | ALLOW（本机开发） | 2026-11-07 逐条 merge 最新 `main` 解冲突（统一取单 worker、无 `storage`/`worker` 档）后双 job 全绿再 squash：`cf98c6f` / `6bfc930` / `622cf3c` / `3501104` | 2026-11-07 |
+| **GR-T-120** | 前端 | 仪表盘去卡片外壳 | 已合入 | [#114](https://github.com/TianhuaYuan/GoalRoute/pull/114) | ALLOW（文档） | 合入 `be0a9eb`；前端线同步最新 `main` 后双 job SUCCESS | 2026-11-07 |
 | **GR-T-115** | 论文答辩 / 性能容量 | 容量结论进论文并标注未测项 | 待办 | 无 | P1 | 演示 1～5 人余量充足、10～20 人低并发可用、写侧约 2 倍余量；未测：跨机延迟、长稳、>10 并发、多 worker、真实 provider 生成；未测项一律 `Not Verified` | 2026-11-04 |
 | **GR-T-116** | 后端 / 安全合规 | #102 范围外交接：镜像内 `pip` 升级、`slowapi` 限流（429 走既有信封）、7 项未覆盖入台账 | 待办 | 无 | ALLOW（本机开发） | 升级后重建镜像 + 全量测试 + 迁移校验，更新 `docs/security/security-report.md` 结论；限流带测试；登录锁定/口令长度/请求体大小/诊断端点无认证/注册邮箱枚举/XSS 说明/CI 密钥扫描逐条如实标注 | 2026-11-04 |
 | **GR-T-121** | 性能容量 | 当前 `main` 未重跑 p95：只锁语义与耗时守卫 | 待办（如实标注） | [#112](https://github.com/TianhuaYuan/GoalRoute/pull/112) | P1 | 论文与容量结论须写「p95 数字来自性能线环境，`main` 上仅复跑回归与 <2000ms 守卫」；不得表述为 `main` 实测 p95 | 2026-11-04 |
-| **GR-T-122** | 测试 | 硬边界 due-soon 断言改为随日历计算，去掉固定截止 `2026-11-06` | 待审（主 Agent） | [#126](https://github.com/TianhuaYuan/GoalRoute/pull/126) | ALLOW（仅测试与说明） | `test_fall_back_day_week_and_due_soon_window` 仍锁定 2026-11 秋季 DST 周界；`isOverdue`/`isDueSoon` 按日历 `today` 与 `dueSoonDays` 推导（逾期为 `dueDate < today` 且未完成，即将到期为 `today <= dueDate <= today+N` 且未完成，二者互斥）；跨年用例的 `today` 改为对 `Asia/Shanghai` 当天，不再要求 `2026-11-` 前缀；不改日历实现。本机 `pytest -v tests/api/test_hard_boundaries.py` → `4 passed, 1 warning in 0.76s`；全量 `pytest -q` → `148 passed, 1 warning in 30.96s` | 2026-11-05 |
+| **GR-T-122** | 测试 | 硬边界 due-soon 断言改为随日历计算，去掉固定截止 `2026-11-06` | 已合入 | [#126](https://github.com/TianhuaYuan/GoalRoute/pull/126) | ALLOW（仅测试与说明） | 合入 `235aac7`（内容零变化：修复已随 #128 的 `2510a35` 先带入）；`isOverdue`/`isDueSoon` 按日历 `today` 与 `dueSoonDays` 推导，跨年用例 `today` 取 `Asia/Shanghai` 当天 | 2026-11-07 |
+| **GR-T-123** | 前端 / 测试 | 执行页「记录时间」24 小时可更正窗口：相对当前时间构造用例，去时区/日期漂移 | 已合入 | [#128](https://github.com/TianhuaYuan/GoalRoute/pull/128) | ALLOW（仅测试与配置） | 合入 `3412fc3`；`ExecutionPage.test.tsx` 用相对 `Date.now()` 偏移覆盖 2h（窗口内可更正）与 25h（窗口外 `422` 且断言明确文案），`vitest.config.ts` 固定 `TZ=Asia/Shanghai`；frontend SUCCESS | 2026-11-07 |
+| **GR-T-124** | 后端 / R12 | 智能体会话接口：创建、列表、详情含消息、追加消息（确定性桩回复） | 已合入 | [#127](https://github.com/TianhuaYuan/GoalRoute/pull/127) | ALLOW（本机开发） | 合入 `b18be03`（含 `8b39ba8` 台账规矩与 mypy 修复）；`0007` 依赖 `0006`；双 job SUCCESS | 2026-11-07 |
+| **GR-T-125** | 文档 / 论文 | 论文与交付材料数字校正 | 已合入 | [#94](https://github.com/TianhuaYuan/GoalRoute/pull/94) | ALLOW（仅文档） | 合入 `112b4ff`；按实测校正：后端 **154 passed / 43.94s**、迁移 `0007`、业务表 **13**、前端 **12 文件 65 条**、OpenAPI **30 路径 / 32 操作**；历史演练记录保留时点并加注 | 2026-11-07 |
 
 ## 3. 阻塞项（不得开工、不得代审合入）
 
@@ -198,4 +201,5 @@
 | 2026-11-04 | 新增 `GR-T-098`（迁移编号唯一归属）：`0005` = R5 `planning_trace`（已合入），`0006` = 数据线 `agent_sessions`；其余线从 `0007` 起 | 本 PR；[`DECISIONS.md`](DECISIONS.md) `D-2026-11-04-43` |
 | 2026-11-04 | 新增 `GR-T-099`（开发库基线核实）：现行 `users=4 / goals=3 / tasks=126 / proposals=45`；旧值 `6/193/1468` 含性能线 1k 规模数据与测试夹具残留，非“某线重置”；不删业务数据 | 本 PR；开发库只读查询输出 |
 | 2026-11-04 | 新增 `GR-T-095`～`GR-T-097`（A11–A13 前端视觉验收闸）：挂进台账，状态 `待办`，未跑前保持 `Not Verified` | 本 PR；[`09-frontend-acceptance-checklist.md`](../design/09-frontend-acceptance-checklist.md) |
+| 2026-11-07 | 按固定规矩完成合入链：#128 前端执行页时间窗修复 → `3412fc3`；#114 去卡片 → `be0a9eb`；#127 R12 会话接口（含 `8b39ba8` 规矩与 mypy 修复）→ `b18be03`；#126 日期漂移稳定化（空 diff）→ `235aac7`；#109/#111/#113/#115 基础设施堆叠（逐条 sync 最新 `main` 解冲突）→ `cf98c6f`/`6bfc930`/`622cf3c`/`3501104`；#94 论文数字校正 → `112b4ff`。CI 实测：后端 `154 passed, 1 warning in 43.94s`，`alembic current` = `0007_agent_message_idempotency (head)`；前端 `12 files / 65 passed`。快照刷新见 [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md) §1/§7 | 本 PR；[`TASK_LEDGER.md`](TASK_LEDGER.md) |
 | 2026-11-06 | 写入固定合并规矩（使用规则 §1 第 9 条）：顺序 `前端修复 PR → #126 → #114 → #127 → #109 → #111 → #113 → #115`；每个 PR 合入前先 merge 最新 `main` 回自身分支再等双 job 全绿；测试红（含日期漂移）一律不合；论文前端数字口径 `12 文件 65 条`待修复 PR 转绿后定稿 | 用户 2026-11-06 批准确认 |
