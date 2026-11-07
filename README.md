@@ -70,6 +70,21 @@ docker compose --profile frontend-dev up -d frontend-dev           # 重建容�
 >
 > 容器名固定为 `goalroute-*`，重复的工作树会互相接管同一组容器。**一台机器只保留一个活动工作树**：切换前先在该工作树 `docker compose up -d`，并确认 `docker compose config` 里的挂载路径指向当前目录。
 
+### 首次使用（演示账号与演示数据）
+
+```powershell
+# 1. 打开演示开关（.env 默认 false；该命令可重复执行，保留无 BOM 的 UTF-8）
+[IO.File]::WriteAllText('.env', ([IO.File]::ReadAllText('.env') -replace '(?m)^DEMO_DATA_ENABLED=.*$','DEMO_DATA_ENABLED=true'))
+# 2. 重建容器让后端读到新变量（restart 不会重读 .env）
+docker compose up -d --force-recreate backend
+# 3. 建固定演示账号并写入一套演示数据
+docker compose run --rm -v "${PWD}/scripts/seed:/seed" backend python /seed/seed_demo.py
+```
+
+登录账号：`demo@goalroute.dev / DemoPass123!`（脚本幂等，重跑不会重复建行，也不会改已存在账号的口令）。页面上的“填充演示数据”按钮等价于 `POST /api/v1/demo/seed`：写入 2 个目标、12 个任务、4 条执行记录（含逾期与临期），标题统一以 `演示 · ` 前缀标记，`POST /api/v1/demo/reset` 只删这些前缀目标。
+
+> **这个开关只用于本机开发与演示，公开部署必须保持关闭。** `DEMO_DATA_ENABLED=true` 会暴露 `/api/v1/demo/seed` 与 `/api/v1/demo/reset` 两个**写入**接口，任何已登录用户都能调用并改动自己的演示数据；它没有生产环境需要的鉴权、审计与限流。`.env.example` 默认 `false`，不要把打开后的 `.env` 或部署清单带到公开环境。
+
 ## 复现证据
 
 ```powershell

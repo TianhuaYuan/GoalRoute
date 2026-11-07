@@ -15,7 +15,10 @@ Behaviour:
 - re-running the script never duplicates rows and never overwrites existing
   user data or applies a proposal.
 
-Demo credentials: demo@goalroute.local / DemoPass123!
+Demo credentials: demo@goalroute.dev / DemoPass123!
+
+Note: `.local` is a special-use domain rejected by `EmailStr` at login, so the
+demo mailbox uses a normal TLD.
 """
 
 from __future__ import annotations
@@ -38,7 +41,7 @@ from app.services.planning import (
     normalize_commands,
 )
 
-DEMO_EMAIL = "demo@goalroute.local"
+DEMO_EMAIL = "demo@goalroute.dev"
 DEMO_PASSWORD = "DemoPass123!"  # nosec B105 - demo-only, documented in the docstring
 DEMO_NAME = "演示用户"
 GOAL_TITLE = "演示：三个月掌握 Python 基础"
