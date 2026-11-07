@@ -1,18 +1,18 @@
 # GoalRoute 项目状态
 
-> 状态日期：2026-11-04（Asia/Shanghai）。汇总人：程序总负责人。
+> 状态日期：2026-11-07（Asia/Shanghai）。汇总人：程序总负责人。
 > 本页只记录当前仓库事实与已归档决策，不新增产品范围。细则与站立规则见 [`docs/ai/GOVERNANCE.md`](ai/GOVERNANCE.md)。交接注记见 §7。
 > 当前任务与 PR 状态以 [`docs/ai/TASK_LEDGER.md`](ai/TASK_LEDGER.md) 为准；§1 的 `main` 快照是撰写时记录，接手时用 `git rev-parse HEAD` 对齐。
 
 ## 1. 当前阶段
 
-**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `4a34324`（2026-11-03，PR #46 squash，可插拔 plan provider）；本页与台账的补记随 PR #47 合入，此后哈希以 `git rev-parse HEAD` 为准。后端已有业务表：Alembic 修订 `0001_baseline` → `0004_execution_log_idempotency`，`alembic current` 为 `0004 (head)`；本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
+**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `112b4ff`（2026-11-07，#94 论文 squash）。2026-11-07 按台账第 9 条顺序合入：#128 前端执行页时间窗修复（`3412fc3`）、#114 去卡片（`be0a9eb`）、#127 R12 智能体会话（`b18be03`）、#126 日期漂移稳定化（`235aac7`）、#109 单机可观测（`cf98c6f`）、#111 边缘与安全（`6bfc930`）、#113 备份恢复（`622cf3c`）、#115 运维手册（`3501104`）、#94 论文数字校正（`112b4ff`）。其中 #126 为内容零变化（其修复已在 #128 合并时先行带入）；#115 合入后基础设施堆叠链全部收口。后端 Alembic 修订 `0001_baseline` → `0007_agent_message_idempotency`（`main` head，单 head）。仍开放的 5 个前端堆叠 PR（#117/#118/#121/#123/#124）属前端线，未在本轮合入；#117 当前 `CONFLICTING`。本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
 
 | 项 | 事实 |
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| `main` 快照 | `840eb34`（PR #78 squash），已含 #76 前端 Vitest、#77 ruff/mypy 门槛、#78 并发第二轮；本页随文档 PR（#79）更新。`feat/*` 等已合并分支随合并删除 |
+| `main` 快照 | `112b4ff`（PR #94 squash，2026-11-07）。后端 CI 全量测试实测 **154 passed, 1 warning in 43.94s**（`alembic current` = `0007_agent_message_idempotency (head)`）；前端 CI **12 files / 65 passed** + build 通过。接手时用 `git rev-parse origin/main` 对齐 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 
@@ -24,13 +24,13 @@
 | --- | --- |
 | 过程文档；基础工程骨架；前端 Mock | **ALLOW**（Mock 不是正式业务证据；合入仍走程序总负责人代审） |
 | 基础 CRUD、只读工具接口、模型适配层 | **CONDITIONAL** |
-| ORM/Alembic 正式迁移与业务 ORM 写入路径 | **本机开发 ALLOW**（`D-2026-11-03-10` 开启；已落地 `0001`–`0004` 迁移）；生产与共享仍 **BLOCK** |
+| ORM/Alembic 正式迁移与业务 ORM 写入路径 | **本机开发 ALLOW**（`D-2026-11-03-10` 开启；已落地 `0001`–`0007` 迁移）；生产与共享仍 **BLOCK** |
 | 任务状态写入、执行记录写入 | **本机开发 ALLOW**（`D-2026-11-03-13`，PR #42）；生产与共享仍 **BLOCK** |
 | Proposal 生成与持久化 | **本机开发已签关闭**（`D-2026-11-03-16`，PR #46/#47）；生产与共享仍 **BLOCK** |
 | Confirm Apply 正式写入、幂等与崩溃恢复 | **本机开发已签关闭**（`D-2026-11-03-16`，PR #47）；非本机仍 **BLOCK** |
 | 完整业务联调 | **本机开发已签-条件关闭**（`D-2026-11-04-01`，2026-11-04）：接受接口级证据替代 UI 走查；**未做人工 UI 点检**，不表述为完成 UI 联调；生产与共享仍 **BLOCK** |
 
-Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 在本机开发环境书面开启四道闸（`D-2026-11-03-10`），并把数据库目标基线改为 PostgreSQL 16（本机开发）；生产、共享与未知环境仍需用户另行授权。本机闸 1～3 已按 `D-2026-11-03-16` 签为关闭，闸 4（完整业务联调）已按 `D-2026-11-04-01` 以接口级替代证据条件关闭（**未做人工 UI 点检**）；P1 单项复核见 [`p1-closure-gaps.md`](decisions/p1-closure-gaps.md) §10，整体 P1 因独立集成审查未重跑仍不对外宣布关闭。本机 PostgreSQL 16 已通过 Docker 容器就绪（PR #32），Alembic 已在容器内推进到 `0004_execution_log_idempotency (head)`；任务状态与执行记录写入按 `D-2026-11-03-13` 在本机开放（PR #42），非本机仍 BLOCK。
+Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 在本机开发环境书面开启四道闸（`D-2026-11-03-10`），并把数据库目标基线改为 PostgreSQL 16（本机开发）；生产、共享与未知环境仍需用户另行授权。本机闸 1～3 已按 `D-2026-11-03-16` 签为关闭，闸 4（完整业务联调）已按 `D-2026-11-04-01` 以接口级替代证据条件关闭（**未做人工 UI 点检**）；P1 单项复核见 [`p1-closure-gaps.md`](decisions/p1-closure-gaps.md) §10，整体 P1 因独立集成审查未重跑仍不对外宣布关闭。本机 PostgreSQL 16 已通过 Docker 容器就绪（PR #32），Alembic 已在容器内推进到 `0007_agent_message_idempotency (head)`；任务状态与执行记录写入按 `D-2026-11-03-13` 在本机开放（PR #42），非本机仍 BLOCK。
 
 ## 3. 里程碑
 
@@ -39,7 +39,7 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 | 日历日 | 交付 | 相对本页 |
 | --- | --- | --- |
 | 2026-11-13 | 软件原型（主流程页面与交互，可用 Mock） | **Mock 可直接上台**：2026-11-03 单次会话复跑 P-01～P-11 全 PASS，新增 11 张截图（`docs/testing/evidence/2026-11-13-rehearsal-2026-11-03/mock/`）；执行页「记录时间」已放宽。API 演示仅本机真实接口（写入链路 `200/201/409/400/422` 已实证）；浏览器端到端仍 **`Not Verified`**（容器无外网无法装 Playwright，宿主完整链路未跑通，见 `D-2026-11-04-29` 与证据 §22）。节点最终验收仍待用户确认；看板不在范围（`D-2026-11-03-09`） |
-| 2026-12-18 | 一期产品（账号隔离、持久化、建议→确认→写入闭环） | 本机开发四闸已开启；PostgreSQL 16 容器就绪，Alembic 到 `0004`，业务表（goals/stages/tasks/proposals/execution_logs/audits）已落地，任务状态与执行记录写入在本机可用（#42）。P1 仍未关闭，账号隔离/路由/Agent 运行时的完整证据待补 |
+| 2026-12-18 | 一期产品（账号隔离、持久化、建议→确认→写入闭环） | 本机开发四闸已开启；PostgreSQL 16 容器就绪，Alembic 到 `0007`，业务表（goals/stages/tasks/proposals/execution_logs/audits/planning_traces/agent_sessions/agent_messages）已落地，任务状态与执行记录写入在本机可用（#42）。P1 仍未关闭，账号隔离/路由/Agent 运行时的完整证据待补 |
 | 2027-01-17 | 完整系统（多视图、提醒、统计、历史、部署与测试） | 范围不因阶段排序缩减 |
 | 2027-02-26 | 论文完整初稿 | 材料随设计与测试文档积累 |
 
@@ -110,6 +110,7 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 - 2026-11-04 追加（运维化，`D-2026-11-04-22`）：新增 `scripts/backup.ps1`（daemon/容器/healthy 前置检查、`pg_dump -Fc`、`pg_restore --list` 校验、`docker cp` 字节数比对与 SHA-256、同名文件拒绝覆盖）与 `scripts/restore.ps1`（只恢复新建临时库、拒绝 `goalroute_dev` 与已存在库、`--exit-on-error`、校验 11 表与 `alembic_version` 后默认删库，失败保留现场）；`docs/dev/release-and-rollback.md` 写清发布前检查、发布、代码/迁移/数据回滚与脚本契约；`.gitignore` 加 `backups/`。本机实测：备份 `67691` bytes / 归档 124 项；恢复 `tables=11`、`alembicVersion=0004_execution_log_idempotency`、`liveDatabaseTouched=false`；三条拒绝路径退出码 1；容器内 `pytest -q` → `87 passed, 1 warning in 13.34s`。仅本机 Docker，不承诺生产。
 - 2026-11-04 追加（交付收尾，`D-2026-11-04-21`）：`README.md` 测试期望改 `87 passed`、补审计路由与错误码表指针、复现证据补契约/安全/论文/接管步骤；`docs/demo/delivery-checklist.md` 新增 §7「新主 Agent 30 分钟接手验证」（逐段命令 + 通过标准 + BLOCK/待 key/`Not Verified` 边界）。仅文档，未改代码与依赖。
 - 2026-11-04 追加（论文完整草稿，`D-2026-11-04-20`）：新增 `docs/thesis/00-thesis-draft.md`，按通用结构写满摘要→结论（背景、相关工作、系统设计、关键机制、实现、评测、局限），附录给证据索引；所有数字来自真实命令输出，mock 基线显式标注「不代表真实模型效果」，真实模型/生产/人工可用性列入未验证项；`docs/thesis/README.md` 事实表同步为 `87 passed` 并补契约/安全/扫描行。未编造任何实验数据。
+- 2026-11-07 追加（固定合入链收口 + 论文数字校正 + 快照刷新）：按台账 §1 第 9 条完成 #128（`3412fc3`）、#114（`be0a9eb`）、#127（`b18be03`）、#126（`235aac7`，空 diff）、#109（`cf98c6f`）、#111（`6bfc930`）、#113（`622cf3c`）、#115（`3501104`）、#94（`112b4ff`）。每个 PR 合入前均先 merge 最新 `main`，CI `backend`/`frontend` 双 job 全绿后才 squash；测试红一律未合。#127 曾因 mypy（`row.goal_id: int | None` 传入 `dict[int, str].get`）红过一次，修好后重跑双绿。#111/#113/#115 的 `docker-compose.yml`/`docs/dev/docker.md` 冲突统一取 `main` 的单 worker、无 `storage`/`worker` 档事实并保留各条新增（edge 安全段、备份段、替换点）。#94 按实测校正论文与交付材料：后端 `154 passed, 1 warning in 43.94s`、迁移 `0007`、业务表 13 张、前端 `12 files / 65 passed`、OpenAPI `30 路径 / 32 操作`；历史演练记录（当时 11 表 / `0004`）保留并加注时点。基础设施堆叠链全部收口；剩余开放 PR 为前端线 #117/#118/#121/#123/#124（#117 `CONFLICTING`），未在本轮处理。
 - 2026-11-04 追加（硬边界 / 规模 / 并发 / 前端 E2E，`D-2026-11-04-26`/`-27`/`-28`/`-29`）：新增 `test_hard_boundaries.py`（春季/秋季 DST、2028-02-29、跨年，4 条）与 `test_scale_315_tasks_stats_and_calendar`（315 任务，`stats 8.94/9.70/15.93ms`、`calendar 10.31/10.84/16.85ms`）；新增 `test_concurrency.py`（5 条）并修复 `tasks.py::_lock_goal` 锁后未刷新 `revision` 导致的同版本双成功；前端完整 E2E 未跑通，按用户指令标 `Not Verified`，未用截图冒充（容器 DNS/代理不可达；宿主 Chrome 可启动但 Chromium 下载不完整；一次尝试到达目标详情后在生成方案步骤失败），账号/目标已清理（`e2e.*` = 0）。容器内全量 `102 passed, 1 warning in 51.78s`，覆盖率 `2177 / 197 / 91%`。证据 §19–§22。
 - 2026-11-04 追加（前端无障碍与失败重试，`D-2026-11-04-19`）：`AppShell` 加 skip link、`nav` 地标、`role="main"`/`aria-busy`，并把 store `error` 呈现为带「重试」的全局 `Alert`；`CalendarPage` 读取失败文案与重试；`DashboardPage` 图表补 `role="img"`+`aria-label`、无任务时补 `Empty`。未引入 `@ant-design/pro-components`，未新增前端依赖；`npm run build` 通过（2212 modules，19.55s）。读屏/Tab 顺序/axe 扫描仍 `Not Verified`。
 - 2026-11-04 追加（安全负向用例与依赖扫描，`D-2026-11-04-18`）：修复 `GET /api/v1/auth/csrf` 在已带 Session Cookie 时因缺 `CSRF_COOKIE_NAME` 导入而 `500` 的真实缺陷；新增 `backend/tests/api/test_security_negative.py`（3 用例覆盖 CSRF 先于资源解析、Session 篡改与登出重放、跨账号 12 条路径隔离）；`pip-audit` 仅命中基础镜像 `pip 25.0.1`（6 个唯一告警，运行时依赖 0 漏洞）、`npm audit` 0 漏洞（198 依赖），均只报告未改版本。容器内 `pytest -q` → `87 passed, 1 warning in 13.47s`。生产/共享仍 BLOCK。
