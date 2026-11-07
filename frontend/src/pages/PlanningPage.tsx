@@ -2,12 +2,10 @@ import {
   Alert,
   App,
   Button,
-  Card,
   DatePicker,
   Flex,
   Input,
   InputNumber,
-  List,
   Select,
   Spin,
   Tag,
@@ -22,8 +20,13 @@ import { PendingProposalBanner } from '../components/PendingProposalBanner';
 import { ProposalDiffView } from '../components/ProposalDiffView';
 import { API_TAG_TEXT, ENTITY_LABEL, MOCK_TAG_TEXT, MODE_LABEL, OPERATION_LABEL } from '../labels';
 import { hasEffectiveChange, isTaskDraft, stagesForGoal, tasksForGoal } from '../mock/engine';
-import { useDemoStore } from '../store';
+import { useDemoStore, type OperationResult } from '../store';
 import type { ChangeCommand, PriorityLabel, ProposalDiff, TaskDraft } from '../types';
+
+interface Outcome {
+  tone: 'success' | 'error' | 'info';
+  text: string;
+}
 
 function patchCommand(commands: ChangeCommand[], index: number, next: ChangeCommand): ChangeCommand[] {
   return commands.map((command, itemIndex) => (itemIndex === index ? next : command));
@@ -37,6 +40,8 @@ export function PlanningPage() {
   const real = store.mode === 'api';
   const [generating, setGenerating] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [commandsOpen, setCommandsOpen] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const goal = store.state.goals.find((item) => item.goalId === goalId);
 
   if (store.loading) {
@@ -73,9 +78,24 @@ export function PlanningPage() {
     setGenerating(true);
     const result = kind === 'initial' ? await store.generateInitial(goal.goalId) : await store.generateAdjustment(goal.goalId);
     setGenerating(false);
+    setOutcome({ tone: result.ok ? 'success' : 'error', text: result.message });
     if (result.ok) message.success(result.message);
     else message.error(result.message);
   };
+
+  const report = (result: OperationResult) => {
+    setOutcome({ tone: result.ok ? 'success' : 'error', text: result.message });
+  };
+
+  const outcomeLine = outcome ? (
+    <p
+      className={`planning-result planning-result--${outcome.tone}`}
+      role={outcome.tone === 'error' ? 'alert' : 'status'}
+    >
+      {outcome.text}
+    </p>
+  ) : null;
+  const commandsExpanded = commandsOpen || Boolean(pending?.draftDirty);
 
   return (
     <PageContainer
@@ -89,6 +109,7 @@ export function PlanningPage() {
         pending ? null : (
           <Button
             type="primary"
+            loading={generating}
             disabled={generating}
             onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
           >
@@ -110,16 +131,13 @@ export function PlanningPage() {
       </Typography.Paragraph>
 
       {generating ? (
-        <List
-          header="生成说明"
-          dataSource={[
-            real
-              ? '正在调用 planning-attempts（确定性 dev planner，不是模型调用）。正式任务尚未更新。'
-              : '正在生成（原型模拟）。没有调用模型，正式任务尚未更新。',
-          ]}
-          renderItem={(text) => <List.Item>{text}</List.Item>}
-        />
+        <p className="planning-generating" role="status">
+          {real
+            ? '正在调用 planning-attempts（确定性 dev planner，不是模型调用）。正式任务尚未更新。'
+            : '正在生成（原型模拟）。没有调用模型，正式任务尚未更新。'}
+        </p>
       ) : null}
+      {!pending ? outcomeLine : null}
 
       {!pending && latest?.status === 'REJECTED' ? <PendingProposalBanner status="REJECTED" mode={store.mode} /> : null}
       {!pending && latest?.localNotice ? (
@@ -158,9 +176,9 @@ export function PlanningPage() {
       ) : null}
 
       {pending ? (
-        <Flex vertical gap={16} style={{ marginTop: 8 }}>
+        <div className="planning-pending">
           <PendingProposalBanner status="PENDING_REVIEW" mode={store.mode} />
-          <div>
+          <section className="planning-meta" aria-label="方案摘要">
             <Flex gap={8} wrap align="center">
               <Tag>{MODE_LABEL[pending.mode]}</Tag>
               <Tag color={real ? 'blue' : 'gold'}>{real ? API_TAG_TEXT : MOCK_TAG_TEXT}</Tag>
@@ -168,15 +186,20 @@ export function PlanningPage() {
                 方案修订 {pending.proposalRevision} · 来源版本（不透明）{pending.sourceVersion}
               </Typography.Text>
             </Flex>
-            <Typography.Paragraph style={{ marginTop: 8, marginBottom: 0 }}>{pending.summary}</Typography.Paragraph>
-          </div>
-          <List
-            header="生成说明"
-            dataSource={pending.messages}
-            renderItem={(item) => <List.Item>{item.text}</List.Item>}
-            footer="说明文字不是写入通道。看到「已给出待审方案」也不表示任务已经更新。"
-          />
-          <Card>
+            <p className="planning-meta__summary">{pending.summary}</p>
+          </section>
+          {pending.messages.length > 0 ? (
+            <section className="planning-messages" aria-label="生成说明">
+              <h3 className="planning-subsection__title">生成说明</h3>
+              <ul>
+                {pending.messages.map((item) => (
+                  <li key={item.id}>{item.text}</li>
+                ))}
+              </ul>
+              <p className="planning-messages__footnote">说明文字不是写入通道。看到「已给出待审方案」也不表示任务已经更新。</p>
+            </section>
+          ) : null}
+          <section className="planning-change" aria-label="待审差异">
             {pending.structureError ? (
               <Alert
                 type="error"
@@ -195,20 +218,38 @@ export function PlanningPage() {
                 description="差异表仍是上一份已重算的结果。未重算的草稿不会画成前后对比。"
               />
             ) : null}
-            <ProposalDiffView diffs={pending.diffs} labelFor={diffLabel} />
-            <Typography.Title level={5}>编辑命令</Typography.Title>
-            <Typography.Paragraph type="secondary">
-              {real
-                ? '改完后要点「提交修改并重算差异（真实接口）」。这会 PUT /proposals/{proposalId}，由服务端重算差异并递增方案修订。'
-                : '改完后要点「提交修改并重算差异（原型模拟）」。这是将来更新待审方案的本地替身，会递增方案修订。'}
-            </Typography.Paragraph>
-            <Typography.Text>说明</Typography.Text>
-            <Input.TextArea
-              style={{ margin: '8px 0 16px' }}
-              value={pending.draftSummary}
-              onChange={(event) => store.updateDraft(pending.proposalId, { summary: event.target.value })}
-            />
-            <Flex vertical gap={12}>
+            <ProposalDiffView diffs={pending.diffs} labelFor={diffLabel} mode={real ? 'api' : 'mock'} />
+          </section>
+          <section className="planning-commands" aria-label="编辑命令">
+            <button
+              type="button"
+              className="planning-commands__toggle"
+              aria-expanded={commandsExpanded}
+              aria-controls="planning-commands-body"
+              onClick={() => setCommandsOpen((open) => !open)}
+            >
+              <span className="planning-commands__title">{commandsExpanded ? '收起编辑命令' : '展开编辑命令'}</span>
+              <span className="planning-commands__meta">{pending.draftCommands.length} 条命令 · 默认收起</span>
+            </button>
+            <p className="planning-commands__hint">
+              差异读完后需要改命令时再展开；展开后修改内容必须先重算，才能确认应用。
+            </p>
+            {commandsExpanded ? (
+              <div className="planning-commands__body" id="planning-commands-body">
+                <Typography.Paragraph type="secondary">
+                  {real
+                    ? '改完后要点「提交修改并重算差异（真实接口）」。这会 PUT /proposals/{proposalId}，由服务端重算差异并递增方案修订。'
+                    : '改完后要点「提交修改并重算差异（原型模拟）」。这是将来更新待审方案的本地替身，会递增方案修订。'}
+                </Typography.Paragraph>
+                <label className="planning-command-summary">
+                  <span>说明</span>
+                  <Input.TextArea
+                    style={{ marginTop: 8 }}
+                    value={pending.draftSummary}
+                    onChange={(event) => store.updateDraft(pending.proposalId, { summary: event.target.value })}
+                  />
+                </label>
+                <Flex vertical gap={12}>
               {pending.draftCommands.map((command, index) => {
                 const taskAfter = command.after && isTaskDraft(command.after) ? command.after : null;
                 const label =
@@ -234,9 +275,9 @@ export function PlanningPage() {
                       ) : null}
                     </Flex>
                     {taskAfter ? (
-                      <Flex gap={12} wrap style={{ marginTop: 8 }}>
-                        <label style={{ flex: '1 1 200px' }}>
-                          <div>标题</div>
+                      <div className="planning-command-fields">
+                        <label className="planning-command-field planning-command-field--title">
+                          <span>标题</span>
                           <Input
                             value={taskAfter.title}
                             onChange={(event) => {
@@ -247,8 +288,8 @@ export function PlanningPage() {
                             }}
                           />
                         </label>
-                        <label style={{ flex: '1 1 160px' }}>
-                          <div>期限</div>
+                        <label className="planning-command-field planning-command-field--date">
+                          <span>期限</span>
                           <DatePicker
                             style={{ width: '100%' }}
                             value={taskAfter.dueDate ? dayjs(taskAfter.dueDate) : null}
@@ -260,8 +301,8 @@ export function PlanningPage() {
                             }}
                           />
                         </label>
-                        <label style={{ flex: '1 1 120px' }}>
-                          <div>预计分钟</div>
+                        <label className="planning-command-field planning-command-field--minutes">
+                          <span>预计分钟</span>
                           <InputNumber
                             min={0}
                             precision={0}
@@ -275,8 +316,8 @@ export function PlanningPage() {
                             }}
                           />
                         </label>
-                        <label style={{ flex: '1 1 140px' }}>
-                          <div>优先级（演示）</div>
+                        <label className="planning-command-field planning-command-field--priority">
+                          <span>优先级（演示）</span>
                           <Select
                             style={{ width: '100%' }}
                             value={taskAfter.priority}
@@ -293,8 +334,8 @@ export function PlanningPage() {
                             }}
                           />
                         </label>
-                        <label style={{ flex: '1 1 220px' }}>
-                          <div>完成条件</div>
+                        <label className="planning-command-field planning-command-field--criteria">
+                          <span>完成条件</span>
                           <Input
                             value={taskAfter.completionCriteria}
                             onChange={(event) => {
@@ -305,10 +346,10 @@ export function PlanningPage() {
                             }}
                           />
                         </label>
-                      </Flex>
+                      </div>
                     ) : null}
-                    <label style={{ display: 'block', marginTop: 8 }}>
-                      <div>原因</div>
+                    <label className="planning-command-field planning-command-field--reason">
+                      <span>原因</span>
                       <Input
                         value={command.reason ?? ''}
                         onChange={(event) => {
@@ -333,6 +374,7 @@ export function PlanningPage() {
                     setBusy(true);
                     const result = await store.recalculate(pending.proposalId);
                     setBusy(false);
+                    report(result);
                     if (result.ok) message.success(result.message);
                     else message.error(result.message);
                   })();
@@ -352,7 +394,11 @@ export function PlanningPage() {
                 模拟遗漏一项已有任务（看结构错误）
               </Button>
             </Flex>
-            <ConfirmApplyBar
+              </div>
+            ) : null}
+          </section>
+          {outcomeLine}
+          <ConfirmApplyBar
               mode={store.mode}
               confirmDisabled={
                 busy || pending.draftDirty || Boolean(pending.structureError) || !hasEffectiveChange(pending.diffs)
@@ -372,6 +418,7 @@ export function PlanningPage() {
                   setBusy(true);
                   const result = await store.rejectPending(pending.proposalId);
                   setBusy(false);
+                  report(result);
                   if (result.ok) message.info(result.message);
                   else message.error(result.message);
                 })();
@@ -381,13 +428,13 @@ export function PlanningPage() {
                   setBusy(true);
                   const result = await store.confirmShownDiffs(pending.proposalId);
                   setBusy(false);
+                  report(result);
                   if (result.ok) message.success(result.message);
                   else message.error(result.message);
                 })();
               }}
             />
-          </Card>
-        </Flex>
+        </div>
       ) : null}
     </PageContainer>
   );
