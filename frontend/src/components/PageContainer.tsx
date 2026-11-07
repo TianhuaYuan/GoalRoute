@@ -5,18 +5,24 @@ import type { ReactNode } from 'react';
 interface PageContainerProps {
   title: string;
   breadcrumb: BreadcrumbProps['items'];
+  kicker?: string;
+  summary?: ReactNode;
   extra?: ReactNode;
   children: ReactNode;
 }
 
-export function PageContainer({ title, breadcrumb, extra, children }: PageContainerProps) {
+export function PageContainer({ title, breadcrumb, kicker = 'GoalRoute', summary, extra, children }: PageContainerProps) {
   return (
-    <div style={{ maxWidth: 1080, margin: '0 auto' }}>
+    <div className="page-container">
       <Breadcrumb items={breadcrumb} />
-      <Flex justify="space-between" align="flex-start" gap={12} wrap style={{ margin: '12px 0 16px' }}>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          {title}
-        </Typography.Title>
+      <div className="page-kicker">{kicker}</div>
+      <Flex justify="space-between" align="flex-start" gap={16} wrap className="page-heading">
+        <div>
+          <Typography.Title level={1} className="page-title">
+            {title}
+          </Typography.Title>
+          {summary ? <div className="page-summary">{summary}</div> : null}
+        </div>
         {extra}
       </Flex>
       {children}

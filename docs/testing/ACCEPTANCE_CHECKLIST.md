@@ -2,7 +2,9 @@
 
 > 日期按 **Asia/Shanghai**。学校节点来自 `docs/00-project-brief.md` §1、§4.2 与仓库 `README.md`。
 >
-> 本清单提交时**没有一项 Pass**。勾选框保持空白。确认（Confirm Apply）相关项一律 **Pending**：正式 Alembic、Proposal 持久化、Confirm Apply 在 `README.md` 与 `docs/decisions/detailed-design-decision-log.md` §6 仍为 BLOCK，解除前不得标 Pass。
+> 本清单提交时**没有一项 Pass**。勾选框保持空白。确认（Confirm Apply）相关项一律 **Pending**：正式 Alembic、Proposal 持久化、Confirm Apply 在 `README.md` 与 `docs/decisions/detailed-design-decision-log.md` §6 仍为 BLOCK，解除前不得标 Pass。**以上为时间点历史快照，保留不改写。**
+>
+> 【最新状态 2026-11-04 校对】本机开发环境的正式 Alembic（`0001`→`0004`，`alembic current` = `0004 (head)`）、Proposal 持久化、Confirm Apply 已按 `D-2026-11-03-16` 签关闭；闸 4「完整业务联调」按 `D-2026-11-04-01` **条件关闭**（接受接口级证据替代 UI 走查，**未做人工 UI 点检**）。后端 `pytest -q` 实测 `110 passed`，OpenAPI 实测 `26 路径 / 31 操作`。生产/共享环境仍 **BLOCK**。
 >
 > 本文件可以单独审阅。分层、环境、回归行和回报格式见 [`STRATEGY.md`](STRATEGY.md)。逐步用例见 [`cases/R-core.md`](cases/R-core.md)。没有命令、日志摘要和前后快照时，不得把某一行改成 Pass。
 
@@ -10,17 +12,19 @@
 
 ## 当前结论
 
+> 下表为**最新结论（2026-11-04 校对）**；结论词不变，只把已过期的「未实现」原因改为当前事实与判据。原表述完整保留在本文件的提交历史（`git log -p`）与文首历史快照。
+
 | 验收项 | 结论 | 原因 |
 | --- | --- | --- |
-| 未确认不改数 | **Pending** | 业务 API 与正式写入未实现；Confirm / Proposal 仍 BLOCK |
-| 确认后多视图一致 | **Pending** | Confirm Apply 仍 BLOCK；多视图正式读模型不存在 |
-| 归属隔离 | **Pending** | 无账号与业务 API；当前仅有健康检查 |
-| 写入与审计同事务 | **Pending** | Confirm Apply 仍 BLOCK |
-| 2026-11-13 软件原型 | **Pending** | 原型尚未按 `cases/prototype-11-13.md` 走查 |
-| 2026-12-18 一期产品 | **Pending** | 真实数据闭环尚未实现，确认项 BLOCK |
-| 2027-01-17 完整系统 | **Pending** | 依赖前两节点与仍待定的提醒/统计口径 |
+| 未确认不改数 | **Pending** | 本机开发已有接口级证据（生成/编辑/拒绝/确认全链路用例，PR #46/#47）；人工 UI 点检未做，保持 Pending |
+| 确认后多视图一致 | **Pending** | 本机开发已有 `stats` / `calendar` / 详情同源接口用例（`D-2026-11-04-05`、`-07`）；人工 UI 点检未做 |
+| 归属隔离 | **Pending** | 已有跨账号 12 路径隔离负向用例与目标/任务/执行记录归属校验（`test_security_negative.py`）；人工 UI 点检未做 |
+| 写入与审计同事务 | **Pending** | 已有任务状态、确认应用、执行记录更正的审计用例；人工 UI 点检未做 |
+| 2026-11-13 软件原型 | **Pending** | Mock 走查 P-01～P-11 已于 2026-11-03 复跑（`docs/testing/evidence/2026-11-13/`），节点验收待用户确认 |
+| 2026-12-18 一期产品 | **Pending** | 本机开发真实数据闭环已可用（`pytest` 110 passed）；生产/共享环境仍 BLOCK，待用户授权目标环境 |
+| 2027-01-17 完整系统 | **Pending** | 依赖前两节点与仍待定的提醒/统计阈值（U-08） |
 
-已执行工程健康检查（后端 pytest 5 passed、前端 `npm run build` 通过），**未执行任何业务用例**；业务测试命令尚不存在，本文不虚构命令。
+工程健康检查已推进为可复现回归（后端 `pytest -q` 110 passed；前端 `npm test` 最近记录 9 files / 52 passed、源文件静态 53 条；`npm run build` 通过；CI `ci.yml` 已包含后端 `ruff` + `pytest` 与前端 `npm test` + `build`）；业务用例由 `backend/tests/` 下的接口测试覆盖，命令与结果见 [`../thesis/05-test-evidence-index.md`](../thesis/05-test-evidence-index.md)。
 
 ## 证据（标 Pass 之前）
 
@@ -29,7 +33,7 @@
 1. 仓库里真实存在的命令、工作目录、退出码。没有命令则保持 Pending 或 Not Verified。
 2. HTTP 状态与 `error.code`，或页面上可核对的事实。不记录密码、Cookie、密钥或模型原文。
 3. 动作前后的正式数据快照：目标、阶段、任务、执行记录。确认类再加方案状态、语义化审计、确认结果。
-4. 环境：真实 MySQL 或 Mock、提交 SHA、PR 链接。Mock 不能充当 Confirm Apply 的 Pass。
+4. 环境：真实 PostgreSQL 16（本机开发）或 Mock、提交 SHA、PR 链接。Mock 不能充当 Confirm Apply 的 Pass。
 
 结论只用：`Pass`、`Fail`、`Pending`、`Not Verified`。Pending 不是 Pass。
 

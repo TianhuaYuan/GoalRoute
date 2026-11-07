@@ -14,6 +14,15 @@
 | CI | GitHub Actions：后端 `pytest` + `alembic upgrade head`，前端 `npm ci && npm run build`（不部署） |
 | 模型接入 | 可插拔 `PlanProvider`：`mock` / `deterministic` / OpenAI 兼容端点 |
 
+## 阅读入口（6 条）
+
+1. **现在做到哪**：[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) 与 [`docs/ai/TASK_LEDGER.md`](docs/ai/TASK_LEDGER.md)。
+2. **能不能做 / 怎么协作**：[`docs/ai/GOVERNANCE.md`](docs/ai/GOVERNANCE.md)、[`docs/ai/MULTI_AGENT_ORG.md`](docs/ai/MULTI_AGENT_ORG.md)、[`AGENTS.md`](AGENTS.md)。
+3. **产品与接口契约**：[`docs/00-project-brief.md`](docs/00-project-brief.md)、[`docs/design/api-skeleton.md`](docs/design/api-skeleton.md)、[`docs/design/02-data-model.md`](docs/design/02-data-model.md)。
+4. **前端设计规范**：[`docs/design/05-visual-direction-and-tokens.md`](docs/design/05-visual-direction-and-tokens.md) 起至 [`09-frontend-acceptance-checklist.md`](docs/design/09-frontend-acceptance-checklist.md)。
+5. **测试与证据**：[`docs/testing/README.md`](docs/testing/README.md)、[`docs/testing/coverage-baseline.md`](docs/testing/coverage-baseline.md)。
+6. **论文与答辩**：[`docs/thesis/README.md`](docs/thesis/README.md)、[`docs/demo/`](docs/demo/)。未验证项一律标 `Not Verified`。
+
 ## 快速开始（本机 Docker）
 
 前置：Docker Desktop 已启动；端口 `8000` 可用（`5432` 被占用时按下方改端口）。
@@ -30,7 +39,7 @@ docker inspect --format '{{.State.Health.Status}}' goalroute-db   # 期望 healt
 
 # 3. 迁移（新库首次）
 docker compose exec -T backend alembic upgrade head
-docker compose exec -T backend alembic current                    # 0004_execution_log_idempotency (head)
+docker compose exec -T backend alembic current                    # 0005_planning_trace (head)
 
 # 4. 健康检查（真实查库）
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready              # {"status":"ok"}

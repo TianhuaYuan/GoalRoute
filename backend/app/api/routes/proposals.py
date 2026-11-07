@@ -73,6 +73,8 @@ def proposal_out(session, proposal: Proposal, goal: Goal) -> ProposalOut:
         isStale=goal.revision != proposal.source_version,
         createdAt=proposal.created_at,
         updatedAt=proposal.updated_at,
+        rejectionReason=proposal.rejection_reason,
+        decidedAt=proposal.decided_at,
         confirmation=confirmation,
     )
 
@@ -85,7 +87,13 @@ def load_proposal(session, proposal_public_id: str, user: User) -> tuple[Proposa
     ).scalar_one_or_none()
     if proposal is None:
         raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
-    goal = session.execute(select(Goal).where(Goal.id == proposal.goal_id)).scalar_one()
+    goal = session.execute(
+        select(Goal).where(Goal.id == proposal.goal_id, Goal.user_id == user.id)
+    ).scalar_one_or_none()
+    if goal is None:
+        # Defense in depth: a proposal must never expose another account's goal
+        # even if its goal_id were corrupted.
+        raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
     return proposal, goal
 
 
@@ -117,21 +125,24 @@ def update_proposal(
         commands = normalize_commands(payload.commands)
         diffs = evaluate_commands(commands, proposal.source_snapshot)
 
-        updated = cast(Any, session.execute(
-            update(Proposal)
-            .where(
-                Proposal.id == proposal.id,
-                Proposal.status == "PENDING_REVIEW",
-                Proposal.proposal_revision == payload.proposalRevision,
-            )
-            .values(
-                commands=commands,
-                diffs=diffs,
-                summary=payload.summary,
-                proposal_revision=payload.proposalRevision + 1,
-                updated_at=datetime.now(UTC),
-            )
-        )).rowcount
+        updated = cast(
+            Any,
+            session.execute(
+                update(Proposal)
+                .where(
+                    Proposal.id == proposal.id,
+                    Proposal.status == "PENDING_REVIEW",
+                    Proposal.proposal_revision == payload.proposalRevision,
+                )
+                .values(
+                    commands=commands,
+                    diffs=diffs,
+                    summary=payload.summary,
+                    proposal_revision=payload.proposalRevision + 1,
+                    updated_at=datetime.now(UTC),
+                )
+            ),
+        ).rowcount
         session.commit()
         if updated != 1:
             raise ApiError(409, "PROPOSAL_REVISION_CONFLICT", REVISION_CONFLICT)
@@ -154,20 +165,23 @@ def reject_proposal(
             raise ApiError(409, "PROPOSAL_NOT_PENDING", NOT_PENDING)
 
         now = datetime.now(UTC)
-        updated = cast(Any, session.execute(
-            update(Proposal)
-            .where(
-                Proposal.id == proposal.id,
-                Proposal.status == "PENDING_REVIEW",
-                Proposal.proposal_revision == payload.proposalRevision,
-            )
-            .values(
-                status="REJECTED",
-                rejection_reason=payload.reason,
-                decided_at=now,
-                updated_at=now,
-            )
-        )).rowcount
+        updated = cast(
+            Any,
+            session.execute(
+                update(Proposal)
+                .where(
+                    Proposal.id == proposal.id,
+                    Proposal.status == "PENDING_REVIEW",
+                    Proposal.proposal_revision == payload.proposalRevision,
+                )
+                .values(
+                    status="REJECTED",
+                    rejection_reason=payload.reason,
+                    decided_at=now,
+                    updated_at=now,
+                )
+            ),
+        ).rowcount
         session.commit()
         if updated != 1:
             raise ApiError(409, "PROPOSAL_NOT_PENDING", NOT_PENDING)

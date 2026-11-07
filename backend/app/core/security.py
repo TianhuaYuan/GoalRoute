@@ -43,6 +43,17 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+# Verified when the email does not exist so that login spends the same Argon2
+# work whether or not the account is real (no timing-based user enumeration).
+_DUMMY_PASSWORD_HASH = _PASSWORD_HASHER.hash("goalroute-timing-dummy")
+
+
+def verify_login_password(password_hash: str | None, password: str) -> bool:
+    """Verify a login password, using a dummy hash for unknown accounts."""
+
+    return verify_password(password_hash or _DUMMY_PASSWORD_HASH, password)
+
+
 def new_token() -> str:
     return secrets.token_urlsafe(32)
 
@@ -56,7 +67,14 @@ def token_matches_hash(token: str, stored_hash: str) -> bool:
 
 
 def tokens_match(first: str, second: str) -> bool:
-    return hmac.compare_digest(first, second)
+    """Compare two secrets in constant time.
+
+    `hmac.compare_digest` raises `TypeError` for non-ASCII strings; encoding to
+    bytes first turns a hostile header value into a normal mismatch instead of
+    an unhandled exception (which surfaced as `500 INTERNAL_ERROR`).
+    """
+
+    return hmac.compare_digest(first.encode("utf-8"), second.encode("utf-8"))
 
 
 def _max_age(settings: Settings) -> int:
