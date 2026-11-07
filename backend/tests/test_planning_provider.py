@@ -153,6 +153,111 @@ def test_openai_provider_requires_configuration() -> None:
         build_provider(settings)
 
 
+def _provider_content() -> str:
+    return json.dumps(
+        {
+            "commands": [
+                {
+                    "operation": "CREATE",
+                    "entityType": "TASK",
+                    "targetId": None,
+                    "localRef": "task-1",
+                    "after": {"title": "读文档"},
+                    "reason": "retry test",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+
+
+def _retry_provider(handler: Any) -> OpenAICompatibleProvider:
+    return OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+
+
+def test_openai_provider_retries_transient_status_then_succeeds() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        if calls["count"] < 3:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"choices": [{"message": {"content": _provider_content()}}]})
+
+    commands = _retry_provider(handler).plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 3
+    assert commands[0]["operation"] == "CREATE"
+
+
+def test_openai_provider_stops_after_max_attempts() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        return httpx.Response(503)
+
+    with pytest.raises(ProviderError):
+        _retry_provider(handler).plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 3
+
+
+def test_openai_provider_retries_transport_errors() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        if calls["count"] < 2:
+            raise httpx.ConnectError("connection reset", request=request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": _provider_content()}}]})
+
+    commands = _retry_provider(handler).plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 2
+    assert commands[0]["entityType"] == "TASK"
+
+
+def test_generate_plan_records_ordered_trace_without_model_text() -> None:
+    settings = Settings(model_provider="mock")
+    trace: list[dict[str, Any]] = []
+    case = _cases()[0]
+    commands, diffs, label = generate_plan(
+        settings, _goal(case), _snapshot(case), trace=trace
+    )
+    assert label == "mock"
+    assert [item["step"] for item in trace] == [
+        "PROVIDER_SELECT",
+        "PROVIDER_PLAN",
+        "VALIDATE_COMMANDS",
+        "EVALUATE_DIFFS",
+    ]
+    assert trace[0]["provider"] == "mock"
+    assert trace[1]["detail"]["commandCount"] == len(commands)
+    assert trace[3]["detail"]["diffCount"] == len(diffs)
+    assert all(item["durationMs"] >= 0 for item in trace)
+    serialized = json.dumps(trace, ensure_ascii=False)
+    assert "SYSTEM_PROMPT" not in serialized
+    assert "你是 GoalRoute" not in serialized
+
+
+def test_generate_plan_trace_marks_deterministic_fallback() -> None:
+    settings = Settings(model_provider="openai", model_api_key="", model_base_url="", model_name="")
+    trace: list[dict[str, Any]] = []
+    case = _cases()[0]
+    _, _, label = generate_plan(settings, _goal(case), _snapshot(case), trace=trace)
+    assert label.startswith("deterministic(fallback=")
+    assert trace[0]["step"] == "PROVIDER_SELECT"
+    assert trace[0]["status"] == "FAILED"
+    assert trace[1]["step"] == "PROVIDER_PLAN"
+    assert trace[1]["status"] == "FALLBACK"
+    assert trace[1]["provider"] == "deterministic"
+    assert trace[1]["detail"]["reason"]
+    assert trace[-1]["step"] == "EVALUATE_DIFFS"
+
+
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
 def test_deterministic_plan_satisfies_eval_contract(case: dict[str, Any]) -> None:
     settings = Settings(model_provider="mock")

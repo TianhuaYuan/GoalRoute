@@ -33,6 +33,7 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("POST", "/api/v1/goals/{goalId}/planning-attempts"),
     ("GET", "/api/v1/goals/{goalId}/planning-attempts"),
     ("GET", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}"),
+    ("GET", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/trace"),
     ("POST", "/api/v1/goals/{goalId}/planning-attempts/{attemptId}/cancel"),
     # Proposals and confirm
     ("GET", "/api/v1/proposals/{proposalId}"),
@@ -48,6 +49,11 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     # Local-only diagnostics (D-2026-11-04-13/-15)
     ("GET", "/api/v1/diagnostics/errors"),
     ("GET", "/api/v1/diagnostics/metrics"),
+    # Agent sessions (R12, D-2026-11-04-46)
+    ("POST", "/api/v1/agent-sessions"),
+    ("GET", "/api/v1/agent-sessions"),
+    ("GET", "/api/v1/agent-sessions/{sessionId}"),
+    ("POST", "/api/v1/agent-sessions/{sessionId}/messages"),
 }
 
 

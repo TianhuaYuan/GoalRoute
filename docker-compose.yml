@@ -6,8 +6,6 @@
 #   --profile cache          redis
 #   --profile edge           nginx reverse proxy + self-signed TLS
 #   --profile observability  prometheus + grafana + loki/promtail + exporters
-#   --profile storage        S3-compatible object storage (Garage)
-#   --profile worker         async worker placeholder (application side pending)
 #   --profile frontend       one-shot frontend build container (unchanged)
 #   --profile frontend-dev   vite dev server (unchanged)
 #
@@ -86,9 +84,9 @@ services:
         condition: service_healthy
     ports:
       - "8000:8000"
-    # Two worker processes on one host; each process keeps a pool of 2
-    # connections (backend/app/core/db.py), so the DB sees at most 4.
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    # Single worker by design (D-2026-11-04-45): one process keeps in-process
+    # metrics exact; each process keeps a pool of 2 connections.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -361,51 +359,16 @@ services:
     mem_limit: 128m
 
 
-  # --------------------------------------------------------------- storage tier
-  # S3-compatible object storage. Not used by the application yet; the backend
-  # and frontend must opt in (see PR description).
-  garage:
-    <<: *default-restart
-    image: dxflrs/garage:v1.0.1
-    container_name: goalroute-garage
-    profiles: ["storage"]
-    # Garage reads /etc/garage.toml by default (see infra/garage/garage.toml.example).
-    command: ["/garage", "server"]
-    ports:
-      - "3900:3900"
-      - "3903:3903"
-    volumes:
-      - ./infra/garage/garage.toml:/etc/garage.toml:ro
-      - garage_data:/var/lib/garage
-    logging: *default-logging
-    mem_limit: 256m
-
-  # ---------------------------------------------------------------- worker tier
-  # Placeholder only: the backend has no queue consumer yet. Replace the command
-  # once the application side ships one; keep the service name stable.
-  worker:
-    <<: *default-restart
-    image: goalroute-backend:latest
-    container_name: goalroute-worker
-    profiles: ["worker"]
-    environment:
-      APP_ENV: local
-      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/goalroute_dev
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      LOG_JSON: ${LOG_JSON:-true}
-    depends_on:
-      db:
-        condition: service_healthy
-    command: ["python", "-c", "import time; time.sleep(0); print('worker placeholder: application-side consumer pending', flush=True); time.sleep(3600)"]
-    logging: *default-logging
-    mem_limit: 256m
+  # ------------------------------------------------------- deliberately absent
+  # Object storage (S3/Garage) and a background worker tier are NOT part of this
+  # deliverable: files stay on local volumes and long-running work is executed
+  # synchronously. Re-adding either requires a decision record explaining the
+  # cost; see docs/dev/docker.md "替换点".
 
 volumes:
   postgres_data:
   frontend_node_modules:
   redis_data:
-  garage_data:
   prometheus_data:
   grafana_data:
   loki_data:
