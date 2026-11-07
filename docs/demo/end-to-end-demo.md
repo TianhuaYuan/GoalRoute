@@ -11,7 +11,7 @@ Copy-Item .env.example .env      # 已存在则跳过；把 POSTGRES_PASSWORD �
 docker compose up -d db backend
 docker compose exec -T backend alembic upgrade head
 docker compose exec -T backend alembic current
-# 期望：0004_execution_log_idempotency (head)
+# 期望：0007_agent_message_idempotency (head)
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready
 # 期望：{"status":"ok"}
 ```

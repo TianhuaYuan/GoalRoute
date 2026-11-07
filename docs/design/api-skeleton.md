@@ -393,7 +393,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 > 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
 
-### 14.1 实测路由表（27 条路径 / 32 个操作）
+### 14.1 实测路由表（30 条路径 / 36 个操作）
 
 「认证」指服务端 Session；「CSRF」只对 POST/PUT/PATCH/DELETE 生效（GET 跳过）。身份只来自 Cookie，客户端 `userId` 一律不采信。
 
@@ -431,6 +431,10 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 是 | 是 | 仅本人 / 24 小时内 / 仅 `actualMinutes`+`content`，写审计（`D-2026-11-04-10`） |
 | GET | `/api/v1/diagnostics/errors?limit=` | 公开 | — | 仅 `APP_ENV=local`；其他环境 `404`（`D-2026-11-04-13`） |
 | GET | `/api/v1/diagnostics/metrics` | 公开 | — | 仅 `APP_ENV=local`（`D-2026-11-04-15`） |
+| POST | `/api/v1/agent-sessions` | 是 | 是 | `201`；`goalId` 可空，`title` ≤200（`D-2026-11-04-46`） |
+| GET | `/api/v1/agent-sessions?limit=&offset=` | 是 | — | 按用户隔离；`last_activity_at DESC` |
+| GET | `/api/v1/agent-sessions/{sessionId}` | 是 | — | 会话 + `messages`（按 `sequenceNo`）；跨账号 `404` |
+| POST | `/api/v1/agent-sessions/{sessionId}/messages` | 是 | 是 | 需 `Idempotency-Key`；序号服务端自增；重放 `200`、同键异体 `409` |
 
 ### 14.2 错误码总表
 
