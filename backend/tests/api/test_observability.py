@@ -140,6 +140,44 @@ def test_metrics_is_local_only() -> None:
     assert hidden.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
 
 
+def test_metrics_reports_resolved_plan_provider(client: TestClient) -> None:
+    provider = client.get("/api/v1/diagnostics/metrics").json()["planProvider"]
+    assert provider == {
+        "configured": "mock",
+        "effective": "mock",
+        "fallback": False,
+        "fallbackReason": None,
+        "apiKeyConfigured": False,
+        "baseUrlConfigured": False,
+        "modelNameConfigured": False,
+        "networkEgress": False,
+    }
+
+
+def test_metrics_provider_status_never_calls_out(monkeypatch) -> None:
+    def _forbidden(*args, **kwargs):
+        raise AssertionError("provider status must not create an HTTP client")
+
+    monkeypatch.setattr("app.services.providers.httpx.Client", _forbidden)
+    settings = Settings(
+        app_env="local",
+        database_url="postgresql+psycopg://postgres:postgres@127.0.0.1:1/goalroute_dev",
+        db_connect_timeout_seconds=1,
+        cors_origins="",
+        model_provider="openai",
+        model_base_url="http://127.0.0.1:9/v1",
+        model_name="example-model",
+        model_api_key="placeholder-not-a-real-key",
+    )
+    with TestClient(create_app(settings)) as local_client:
+        body = local_client.get("/api/v1/diagnostics/metrics").json()
+    provider = body["planProvider"]
+    assert provider["effective"] == "openai"
+    assert provider["networkEgress"] is True
+    assert provider["apiKeyConfigured"] is True
+    assert "placeholder-not-a-real-key" not in str(body)
+
+
 def test_error_inbox_is_bounded_and_sanitized() -> None:
     inbox = ErrorInbox(capacity=2)
     for index in range(3):

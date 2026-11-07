@@ -287,6 +287,37 @@ def build_provider(settings: Settings) -> PlanProvider:
     )
 
 
+def describe_provider(settings: Settings) -> dict[str, Any]:
+    """Read-only description of the planner provider for this process.
+
+    Never sends a request: it only resolves the configured name the same way
+    `build_provider` does, so a status check costs no quota. `networkEgress`
+    is true only when a planning request would actually call an external
+    endpoint; booleans say whether each input is present, never their value.
+    """
+
+    configured = (settings.model_provider or "mock").strip().lower()
+    status: dict[str, Any] = {
+        "configured": configured,
+        "effective": "deterministic",
+        "fallback": False,
+        "fallbackReason": None,
+        "apiKeyConfigured": bool(settings.model_api_key),
+        "baseUrlConfigured": bool(settings.model_base_url),
+        "modelNameConfigured": bool(settings.model_name),
+        "networkEgress": False,
+    }
+    try:
+        provider = build_provider(settings)
+    except ProviderError as exc:
+        status["fallback"] = True
+        status["fallbackReason"] = str(exc)
+        return status
+    status["effective"] = provider.name
+    status["networkEgress"] = provider.name == "openai"
+    return status
+
+
 TraceStep = dict[str, Any]
 
 

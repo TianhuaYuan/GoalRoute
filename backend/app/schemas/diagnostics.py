@@ -22,6 +22,19 @@ class RecentErrorsOut(BaseModel):
     items: list[RecentErrorOut]
 
 
+class PlanProviderOut(BaseModel):
+    """Resolved planner provider; resolved without contacting any endpoint."""
+
+    configured: str
+    effective: str
+    fallback: bool
+    fallbackReason: str | None = None
+    apiKeyConfigured: bool
+    baseUrlConfigured: bool
+    modelNameConfigured: bool
+    networkEgress: bool
+
+
 class MetricsOut(BaseModel):
     startedAt: str
     uptimeSeconds: float
@@ -30,3 +43,4 @@ class MetricsOut(BaseModel):
     serverErrorCount: int
     averageDurationMs: float
     maxDurationMs: float
+    planProvider: PlanProviderOut
