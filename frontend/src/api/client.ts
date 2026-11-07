@@ -311,4 +311,25 @@ export function correctExecutionLog(
   );
 }
 
+export interface DemoSeedDto {
+  seeded: boolean;
+  goalIds: string[];
+  goalCount: number;
+  taskCount: number;
+  logCount: number;
+}
+
+export interface DemoResetDto {
+  removedGoals: number;
+}
+
+/** 演示数据接口只在后端 `DEMO_DATA_ENABLED=true` 且非生产档位时可用。 */
+export function seedDemoData(): Promise<DemoSeedDto> {
+  return request<DemoSeedDto>('/demo/seed', { method: 'POST' });
+}
+
+export function resetDemoData(): Promise<DemoResetDto> {
+  return request<DemoResetDto>('/demo/reset', { method: 'POST' });
+}
+
 export type { CommandPayload };

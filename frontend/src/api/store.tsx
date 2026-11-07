@@ -304,6 +304,32 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       reset: async () => {
         await refresh();
       },
+      seedDemoData: async () => {
+        try {
+          const result = await api.seedDemoData();
+          await refresh();
+          return ok(
+            `已写入 ${result.goalCount} 个演示目标、${result.taskCount} 个任务、${result.logCount} 条执行记录。`,
+          );
+        } catch (caught) {
+          if (caught instanceof HttpError && caught.status === 404) {
+            return fail('演示数据接口未开启：请在后端设置 DEMO_DATA_ENABLED=true 并重启。');
+          }
+          return fail(api.messageOf(caught));
+        }
+      },
+      resetDemoData: async () => {
+        try {
+          const result = await api.resetDemoData();
+          await refresh();
+          return ok(`已清空 ${result.removedGoals} 个演示目标。`);
+        } catch (caught) {
+          if (caught instanceof HttpError && caught.status === 404) {
+            return fail('演示数据接口未开启：请在后端设置 DEMO_DATA_ENABLED=true 并重启。');
+          }
+          return fail(api.messageOf(caught));
+        }
+      },
       updateDraft: (proposalId, draft) => {
         const proposal = findProposal(proposalId);
         if (!proposal || proposal.status !== 'PENDING_REVIEW') return;

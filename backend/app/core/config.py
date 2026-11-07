@@ -30,6 +30,7 @@ _ENV_FIELDS = {
     "LOG_LEVEL": "log_level",
     "LOG_JSON": "log_json",
     "ERROR_BUFFER_SIZE": "error_buffer_size",
+    "DEMO_DATA_ENABLED": "demo_data_enabled",
 }
 
 
@@ -62,6 +63,8 @@ class Settings(BaseModel):
     log_level: str = "INFO"
     log_json: bool = True
     error_buffer_size: int = Field(default=50, ge=1, le=500)
+    # 演示数据写入开关：默认关闭，只有本机/演示档位显式打开才会注册可用接口。
+    demo_data_enabled: bool = False
 
     @field_validator("database_url")
     @classmethod

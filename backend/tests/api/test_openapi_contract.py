@@ -49,6 +49,9 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     # Local-only diagnostics (D-2026-11-04-13/-15)
     ("GET", "/api/v1/diagnostics/errors"),
     ("GET", "/api/v1/diagnostics/metrics"),
+    # Demo data (local-only, DEMO_DATA_ENABLED, default off)
+    ("POST", "/api/v1/demo/seed"),
+    ("POST", "/api/v1/demo/reset"),
     # Agent sessions (R12, D-2026-11-04-46)
     ("POST", "/api/v1/agent-sessions"),
     ("GET", "/api/v1/agent-sessions"),

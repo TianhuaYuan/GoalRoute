@@ -10,6 +10,7 @@ from app.api.routes.agent_sessions import router as agent_sessions_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.confirm import router as confirm_router
 from app.api.routes.diagnostics import router as diagnostics_router
+from app.api.routes.demo import router as demo_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
 from app.api.routes.planning import router as planning_router
@@ -28,3 +29,4 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(confirm_router, prefix="/api/v1")
     app.include_router(tasks_router, prefix="/api/v1")
     app.include_router(diagnostics_router, prefix="/api/v1")
+    app.include_router(demo_router, prefix="/api/v1")
