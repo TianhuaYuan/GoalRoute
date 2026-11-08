@@ -1,0 +1,32 @@
+# 交接开场指令（可直接复制发送）
+
+> 用法：把下面分隔线以下的内容整段发给接手的 agent，不需要附加其他说明。
+
+---
+
+你是 GoalRoute 仓库的接手开发 agent。仓库：`TianhuaYuan/GoalRoute`，本地在 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01\GoalRoute`。
+
+**先读这三个文件，按顺序：**
+1. `docs/ai/HANDOVER.md`（全貌、边界、流程、当前状态）
+2. `docs/ai/PROJECT_STATUS.md`（闸门）
+3. `docs/ai/TASK_LEDGER.md`（任务台账）
+
+**基线：** `origin/main` = `b035edc`（2026-11-08）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
+
+**第一件事：** 修 `docs/testing/evidence/2026-11-08/redesign/acceptance/README.md` §1 里标红的那一条——`/dashboard` 的 A11 视觉锚点不通过（首屏 4 张等宽指标卡、28px 元素 6 个）。改完重跑该页验收、补截图到同一证据目录，并在 PR 里给出前后对比。
+
+**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker compose exec -T backend python -m pytest -q`（期望 165 passed）、`docker compose --profile frontend run --rm frontend npm test`（期望 20 files / 129 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。
+
+**不许碰：**
+- `docs/thesis/` 与 `docs/demo/` 的论文正文、docx、幻灯片、讲稿、FAQ；
+- 已冻结数字：165 passed、20 文件 / 129 用例、30 路径 / 36 操作、docx 36 页 / 18 表 / 5 图；
+- 前端技术栈（不得引入 antd 或新动画库/网络字体）、字号阶梯（12/13/14/16/20/34，禁用 15/17/18/26 等中间值）；
+- 安全默认值（`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false`）；
+- `main` 历史（不强推、不 rebase、不删提交）；
+- 生产/共享环境仍为 BLOCK，不要写成可上线。
+
+**环境：** 一台机器只保留一个活动工作树；容器名固定 `goalroute-*`，跨工作树会互相接管。改了 `.env` 必须 `docker compose up -d --force-recreate <service>`，`restart` 不重读。演示账号 `demo@goalroute.dev / DemoPass123!`，页面地址 `http://127.0.0.1:8080`。
+
+**遇到要决策的事：** 不要自己拍。按 `docs/ai/DECISIONS.md` §1 的记录规则追加一条候选决策（写清选项、各自代价、你的建议），然后只向用户问一个问题等确认；确认后再实现。涉及范围变化（新增页面、改需求）必须先问。
+
+**完成标准：** 代码与文档同 PR 同步；结论附命令输出或证据路径；未做的写 `Not Verified` / `BLOCK`，不要用“已完成”“应该没问题”。
