@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -30,16 +29,14 @@ afterEach(() => {
 
 function renderPage() {
   return render(
-    <AntApp>
-      <DemoSessionProvider>
-        <MemoryRouter initialEntries={['/login']}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/goals" element={<div>目标列表占位</div>} />
-          </Routes>
-        </MemoryRouter>
-      </DemoSessionProvider>
-    </AntApp>,
+    <DemoSessionProvider>
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/goals" element={<div>目标列表占位</div>} />
+        </Routes>
+      </MemoryRouter>
+    </DemoSessionProvider>,
   );
 }
 

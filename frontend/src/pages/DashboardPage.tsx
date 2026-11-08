@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '../components/ui/table';
 import { useDemoStore } from '../store';
+import { relativeDueLabel } from '../utils/format';
 import type { Goal, GoalStats, TaskStatus } from '../types';
 
 const STATUS_ORDER: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
@@ -189,19 +190,33 @@ export function DashboardPage() {
       </>
     ) : null;
 
+  const weekStart = dayjs().startOf('day').subtract((dayjs().day() + 6) % 7, 'day');
+  const weekLogs = state.logs.filter((log) => dayjs(log.recordedAt).isAfter(weekStart));
+  const weekMinutes = weekLogs.reduce((sum, log) => sum + log.actualMinutes, 0);
+
+  const goalTitles = new Map(state.goals.map((goal) => [goal.goalId, goal.title]));
+  const recentTasks = [...state.tasks]
+    .sort((a, b) => {
+      if (a.dueDate === b.dueDate) return 0;
+      if (a.dueDate === null) return 1;
+      if (b.dueDate === null) return -1;
+      return a.dueDate.localeCompare(b.dueDate);
+    })
+    .slice(0, 3);
+
   const kpis: { label: string; value?: number; text?: string; hint: string }[] = [
-    { label: '已确认任务', value: totals.totalTasks, hint: `${rows.length} 个目标` },
     {
-      label: '已完成',
-      value: totals.completedTasks,
-      hint: completion === null ? '—' : `${completion}%`,
+      label: '总进度',
+      text: completion === null ? '—' : `${completion}%`,
+      hint: `${totals.completedTasks} / ${totals.totalTasks} 已完成`,
     },
     { label: '逾期', value: totals.overdueTasks, hint: overdueFirst ? '先处理' : '无' },
     {
-      label: '计划与实际差（分钟）',
-      text: minutes(totals.plannedActualDifference),
-      hint: `计划 ${totals.plannedMinutes} / 实际 ${totals.actualMinutes}`,
+      label: '本周投入',
+      text: weekMinutes === 0 ? '0 分钟' : `${weekMinutes} 分钟`,
+      hint: `${weekLogs.length} 条记录`,
     },
+    { label: '已确认任务', value: totals.totalTasks, hint: `${rows.length} 个目标` },
   ];
 
   return (
@@ -241,7 +256,7 @@ export function DashboardPage() {
           description="目标已存在，但还没有已确认任务；先在「方案预览」确认初始计划。"
         />
       ) : (
-        <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-8">
           {/* 总量：四项并排，只靠 1px 分隔线分层，不包卡片 */}
           <div className="grid grid-cols-2 border-y border-[var(--gr-hairline)] sm:grid-cols-4">
             {kpis.map((item, index) => (
@@ -257,6 +272,52 @@ export function DashboardPage() {
               </div>
             ))}
           </div>
+
+          {/* 首屏第四类信息：最近 3 条任务，按到期日排序，不靠滚动 */}
+          <section aria-label="最近 3 条任务">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="m-0 text-sm font-semibold text-[var(--gr-ink)]">最近 3 条任务</h2>
+              <Link
+                to="/goals"
+                className="inline-flex min-h-6 items-center text-xs text-[var(--gr-muted)] underline-offset-4 hover:text-[var(--gr-accent)] hover:underline"
+              >
+                全部任务
+              </Link>
+            </div>
+            {recentTasks.length === 0 ? (
+              <p className="mt-2 mb-0 text-sm text-[var(--gr-muted)]">还没有已确认任务。</p>
+            ) : (
+              <ul className="mt-1 divide-y divide-[var(--gr-hairline)] border-b border-[var(--gr-hairline)]">
+                {recentTasks.map((task) => {
+                  const due = relativeDueLabel(task.dueDate, dayjs());
+                  const overdue = due.startsWith('逾期');
+                  return (
+                    <li
+                      key={task.taskId}
+                      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
+                    >
+                      <Link
+                        to={`/goals/${task.goalId}/tasks`}
+                        className="inline-flex min-h-6 min-w-0 items-center truncate text-sm font-medium text-[var(--gr-ink)] underline-offset-4 hover:text-[var(--gr-accent)] hover:underline"
+                      >
+                        {task.title}
+                      </Link>
+                      <span className="truncate text-xs text-[var(--gr-muted)]">
+                        {goalTitles.get(task.goalId) ?? '未知目标'}
+                      </span>
+                      <span
+                        className={`ml-auto shrink-0 text-xs tabular-nums ${
+                          overdue ? 'text-[var(--gr-brick)]' : 'text-[var(--gr-muted)]'
+                        }`}
+                      >
+                        {due}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
           {/* 当前推进：全站唯一一处 BorderBeam，只在有逾期或未完成时出现 */}
           {focus ? (
@@ -418,12 +479,20 @@ export function DashboardPage() {
           </section>
 
           <section aria-labelledby="dash-detail-title">
-            <h2
-              id="dash-detail-title"
-              className="m-0 mb-4 text-xl leading-tight font-semibold text-[var(--gr-ink)]"
-            >
-              目标明细
-            </h2>
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <h2
+                id="dash-detail-title"
+                className="m-0 text-xl leading-tight font-semibold text-[var(--gr-ink)]"
+              >
+                目标明细
+              </h2>
+              <p className="m-0 text-xs text-[var(--gr-muted)]">
+                计划与实际差（合计）
+                <span className="ml-1.5 font-mono text-xs text-[var(--gr-ink)] tabular-nums">
+                  {minutes(totals.plannedActualDifference)}
+                </span>
+              </p>
+            </div>
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">

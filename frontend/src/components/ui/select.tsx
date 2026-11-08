@@ -1,0 +1,87 @@
+// 来源：shadcn/ui（MIT，https://github.com/shadcn-ui/ui）
+// 原路径：apps/v4/registry/new-york-v4/ui/select.tsx
+// 改动：保留 Radix Select 的键盘与读屏行为；把 shadcn 的 SelectTrigger/SelectItem
+// 组合成页面直接可用的受控组件（value / options / onChange），避免每页重写触发器。
+
+import { Check, ChevronDown } from 'lucide-react';
+import { Select as SelectPrimitive } from 'radix-ui';
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+export interface SelectOption {
+  value: string;
+  label: ReactNode;
+  disabled?: boolean;
+}
+
+interface SelectProps {
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+  ariaLabel?: string;
+  placeholder?: string;
+  disabled?: boolean;
+  className?: string;
+  size?: 'sm' | 'md';
+}
+
+export function Select({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  placeholder = '请选择',
+  disabled,
+  className,
+  size = 'md',
+}: SelectProps) {
+  return (
+    <SelectPrimitive.Root value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectPrimitive.Trigger
+        aria-label={ariaLabel}
+        className={cn(
+          'flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background text-foreground',
+          'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+          'disabled:cursor-not-allowed disabled:opacity-50',
+          size === 'sm' ? 'h-7 px-2 text-xs' : 'h-9 px-3 text-sm',
+          className,
+        )}
+      >
+        <SelectPrimitive.Value placeholder={placeholder} />
+        <SelectPrimitive.Icon asChild>
+          <ChevronDown className="size-3.5 shrink-0 opacity-60" />
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Content
+          position="popper"
+          sideOffset={4}
+          className={cn(
+            'z-50 max-h-[280px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border',
+            'bg-popover text-popover-foreground shadow-[var(--shadow-popover)]',
+          )}
+        >
+          <SelectPrimitive.Viewport className="p-1">
+            {options.map((option) => (
+              <SelectPrimitive.Item
+                key={option.value}
+                value={option.value}
+                disabled={option.disabled}
+                className={cn(
+                  'relative flex cursor-pointer select-none items-center rounded-md py-1.5 pr-8 pl-2 text-sm outline-none',
+                  'data-[highlighted]:bg-hover data-[highlighted]:text-foreground',
+                  'data-[state=checked]:font-medium',
+                )}
+              >
+                <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+                <SelectPrimitive.ItemIndicator className="absolute right-2">
+                  <Check className="size-3.5" />
+                </SelectPrimitive.ItemIndicator>
+              </SelectPrimitive.Item>
+            ))}
+          </SelectPrimitive.Viewport>
+        </SelectPrimitive.Content>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
+  );
+}

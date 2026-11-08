@@ -1,4 +1,5 @@
-import { Button, Tag } from 'antd';
+import { Button } from './ui/button';
+import { ShimmerButton } from './ui/shimmer-button';
 import {
   API_CONFIRM_DESCRIPTION,
   API_CONFIRM_TITLE,
@@ -36,27 +37,26 @@ export function ConfirmApplyBar({
     <section className="proposal-confirm" aria-label="确认应用方案">
       <div className="proposal-confirm__row">
         <div className="proposal-confirm__note">
-          <Tag color={real ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
+          <span className={real ? 'gr-badge gr-badge--info' : 'gr-badge'}>
             {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
-          </Tag>
+          </span>
           <span className="proposal-confirm__copy">
             <strong>{real ? API_CONFIRM_TITLE : MOCK_CONFIRM_TITLE}</strong>
             {real ? API_CONFIRM_DESCRIPTION : MOCK_CONFIRM_DESCRIPTION}
           </span>
         </div>
         <div className="proposal-confirm__actions">
-          <Button danger disabled={rejectDisabled} onClick={onReject}>
+          <Button variant="destructive" disabled={rejectDisabled} onClick={onReject}>
             拒绝方案
           </Button>
-          <Button
-            type="primary"
+          <ShimmerButton
             disabled={confirmDisabled}
             aria-disabled={confirmDisabled}
             aria-describedby={reasonId}
             onClick={onConfirm}
           >
             {real ? '确认并应用（真实接口）' : '确认并应用（原型模拟）'}
-          </Button>
+          </ShimmerButton>
         </div>
       </div>
       {disabledReason ? (

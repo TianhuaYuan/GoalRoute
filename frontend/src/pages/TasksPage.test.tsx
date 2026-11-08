@@ -1,5 +1,4 @@
 ﻿import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
@@ -185,15 +184,13 @@ function makeStore(
 
 function pageElement(store: StoreApi) {
   return (
-    <AntApp>
-      <StoreContext.Provider value={store}>
-        <MemoryRouter initialEntries={['/goals/g1/tasks']}>
-          <Routes>
-            <Route path="/goals/:goalId/tasks" element={<TasksPage />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    </AntApp>
+    <StoreContext.Provider value={store}>
+      <MemoryRouter initialEntries={['/goals/g1/tasks']}>
+        <Routes>
+          <Route path="/goals/:goalId/tasks" element={<TasksPage />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 }
 
@@ -265,8 +262,8 @@ describe('TasksPage 到期提醒', () => {
 
     await screen.findAllByText('逾期任务');
     const select = screen.getAllByLabelText('逾期任务的状态')[0];
-    fireEvent.mouseDown(select.closest('.ant-select-selector') ?? select);
-    fireEvent.click((await screen.findAllByTitle('进行中'))[0]);
+    fireEvent.click(select);
+    fireEvent.click(await screen.findByRole('option', { name: '进行中' }));
 
     await waitFor(() => expect(setTaskStatus).toHaveBeenCalledWith('t1', 'IN_PROGRESS'));
   });
@@ -282,21 +279,16 @@ describe('TasksPage 到期提醒', () => {
     await screen.findAllByText('逾期任务');
     fireEvent.click(screen.getAllByRole('button', { name: /编\s*辑/ })[0]);
 
-    const due = (await waitFor(() => {
-      const input = document.querySelector<HTMLInputElement>('.ant-modal .ant-picker input');
-      if (!input) throw new Error('编辑弹窗尚未渲染期限输入框');
-      return input;
-    })) as HTMLInputElement;
+    const due = (await screen.findByLabelText('期限')) as HTMLInputElement;
     fireEvent.change(due, { target: { value: '2026-11-20' } });
-    fireEvent.keyDown(due, { key: 'Enter', code: 'Enter' });
 
-    const priority = document.querySelector<HTMLElement>('.ant-modal .ant-select-content');
-    fireEvent.mouseDown(priority as HTMLElement);
-    fireEvent.click((await screen.findAllByTitle('高'))[0]);
-    fireEvent.change(document.querySelector<HTMLInputElement>('.ant-modal .ant-input-number input') as HTMLInputElement, {
+    const priority = screen.getByLabelText('优先级');
+    fireEvent.click(priority);
+    fireEvent.click(await screen.findByRole('option', { name: '高' }));
+    fireEvent.change(screen.getByLabelText('预计分钟') as HTMLInputElement, {
       target: { value: '90' },
     });
-    fireEvent.change(document.querySelector<HTMLTextAreaElement>('.ant-modal textarea') as HTMLTextAreaElement, {
+    fireEvent.change(screen.getByLabelText('完成条件') as HTMLTextAreaElement, {
       target: { value: '能独立运行' },
     });
 

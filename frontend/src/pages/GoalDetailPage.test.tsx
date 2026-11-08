@@ -1,5 +1,4 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { App as AntApp } from 'antd';
 import dayjs from 'dayjs';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -192,15 +191,13 @@ function makeStore(
 
 function pageElement(store: StoreApi, goalId = 'g1') {
   return (
-    <AntApp>
-      <StoreContext.Provider value={store}>
-        <MemoryRouter initialEntries={[`/goals/${goalId}`]}>
-          <Routes>
-            <Route path="/goals/:goalId" element={<GoalDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    </AntApp>
+    <StoreContext.Provider value={store}>
+      <MemoryRouter initialEntries={[`/goals/${goalId}`]}>
+        <Routes>
+          <Route path="/goals/:goalId" element={<GoalDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>
   );
 }
 

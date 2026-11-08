@@ -1,5 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
+import { useRef } from 'react';
 import { Link } from 'react-router';
+import { AnimatedBeam } from './ui/animated-beam';
 import { Button } from './ui/button';
 import { TASK_STATUS_LABEL } from '../labels';
 import type { Stage, Task, TaskStatus } from '../types';
@@ -108,6 +110,14 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
   ).length;
   const progressPct = totalTasks === 0 ? 0 : Math.round((completedCount / totalTasks) * 100);
   const currentIndex = nodes.findIndex((node) => node.state !== 'complete' && node.rows.length > 0);
+  const spineRef = useRef<HTMLOListElement>(null);
+  // 每个站点一个稳定的 ref 对象：AnimatedBeam 在 effect 里读 ref.current，
+  // 若每次渲染新建 { current } 副本，effect 只能读到 null。
+  const dotRefs = useRef<Array<{ current: HTMLSpanElement | null }>>([]);
+  const dotRefAt = (index: number) => {
+    dotRefs.current[index] ??= { current: null };
+    return dotRefs.current[index];
+  };
 
   return (
     <section className="detail-spine" aria-label="路线脊柱">
@@ -162,7 +172,16 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
               </li>
             </ul>
           </div>
-          <ol className="spine" aria-label={`路线进度 ${progressPct}%`}>
+          <ol className="spine" aria-label={`路线进度 ${progressPct}%`} ref={spineRef}>
+            {currentIndex > 0 ? (
+              <AnimatedBeam
+                containerRef={spineRef}
+                fromRef={dotRefAt(currentIndex - 1)}
+                toRef={dotRefAt(currentIndex)}
+                className="spine__beam"
+                duration={2.4}
+              />
+            ) : null}
             {nodes.map((node, index) => {
               const current = index === currentIndex;
               const walked = node.state === 'complete';
@@ -178,7 +197,7 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                 >
                   <div className="spine__axis" aria-hidden="true">
                     <span className="spine__rail" />
-                    <span className="spine__dot">
+                    <span className="spine__dot" ref={dotRefAt(index)}>
                       <span className="spine__dot-core" />
                     </span>
                   </div>

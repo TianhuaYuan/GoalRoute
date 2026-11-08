@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
@@ -136,15 +135,13 @@ function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
 
 function renderPage(store: StoreApi, query = '') {
   return render(
-    <AntApp>
-      <StoreContext.Provider value={store}>
-        <MemoryRouter initialEntries={[`/goals/g1/execution${query}`]}>
-          <Routes>
-            <Route path="/goals/:goalId/execution" element={<ExecutionPage />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    </AntApp>,
+    <StoreContext.Provider value={store}>
+      <MemoryRouter initialEntries={[`/goals/g1/execution${query}`]}>
+        <Routes>
+          <Route path="/goals/:goalId/execution" element={<ExecutionPage />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>,
   );
 }
 
@@ -184,7 +181,7 @@ describe('ExecutionPage', () => {
       'l1',
       { actualMinutes: 45, content: '完成了变量与循环练习' },
     ]);
-    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(await screen.findByText('已更正执行记录。')).toBeTruthy();
     expect(screen.getAllByText(/已更正执行记录/).length).toBeGreaterThan(0);
   });
 

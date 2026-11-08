@@ -1,10 +1,15 @@
-import { Alert, App, Button, Flex, Input, InputNumber, Modal, Typography } from 'antd';
-import type { TableColumnsType } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ExecutionLogForm } from '../components/ExecutionLogForm';
-import { DataTable } from '../components/DataTable';
+import { toast } from 'sonner';
+import { Alert } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
+import { ExecutionLogForm } from '../components/ExecutionLogForm';
 import { PageContainer } from '../components/PageContainer';
 import { createId, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
@@ -14,7 +19,6 @@ export function ExecutionPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { message } = App.useApp();
   const { state, addLog, correctLog, mode, loading, error, refresh } = useDemoStore();
   const [editing, setEditing] = useState<ExecutionLog | null>(null);
   const [editMinutes, setEditMinutes] = useState<number>(0);
@@ -37,12 +41,11 @@ export function ExecutionPage() {
     return (
       <PageContainer title="读取失败" breadcrumb={[{ title: '目标列表' }]}>
         <Alert
-          type="error"
-          showIcon
+          tone="error"
           title="读取失败"
           description={error}
           action={
-            <Button size="small" onClick={() => void refresh()}>
+            <Button size="sm" variant="outline" onClick={() => void refresh()}>
               重试
             </Button>
           }
@@ -54,7 +57,7 @@ export function ExecutionPage() {
   if (!goal) {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Typography.Paragraph>当前演示用户下没有这个目标。</Typography.Paragraph>
+        <p className="text-sm text-muted-foreground">当前演示用户下没有这个目标。</p>
       </PageContainer>
     );
   }
@@ -82,40 +85,44 @@ export function ExecutionPage() {
     void correctLog(editing.taskId, editing.logId, {
       actualMinutes: editMinutes,
       content: editNote,
-    }).then((result) => {
+    }).then((outcome) => {
       setSaving(false);
-      if (result.ok) {
-        message.success(result.message);
-        setResult(result.message);
+      if (outcome.ok) {
+        toast.success(outcome.message);
+        setResult(outcome.message);
         setEditing(null);
       } else {
-        message.error(result.message);
+        toast.error(outcome.message);
       }
     });
   };
 
-  const columns: TableColumnsType<ExecutionLog> = [
+  const columns: DataTableColumn<ExecutionLog>[] = [
     {
+      key: 'task',
       title: '任务',
       dataIndex: 'taskId',
-      render: (id: string) => taskTitle.get(id) ?? id,
+      render: (id) => taskTitle.get(String(id)) ?? String(id),
     },
-    { title: '记下的是', dataIndex: 'outcome', width: 120 },
-    { title: '内容', dataIndex: 'note' },
-    { title: '实际分钟', dataIndex: 'actualMinutes', width: 110 },
+    { key: 'outcome', title: '记下的是', dataIndex: 'outcome', width: 120 },
+    { key: 'note', title: '内容', dataIndex: 'note' },
+    { key: 'minutes', title: '实际分钟', dataIndex: 'actualMinutes', width: 110 },
     {
+      key: 'recordedAt',
       title: '记录时间',
       dataIndex: 'recordedAt',
       width: 180,
-      render: (value: string) => (value ? value.replace('T', ' ').slice(0, 16) : '—'),
+      render: (value) =>
+        typeof value === 'string' && value ? value.replace('T', ' ').slice(0, 16) : '—',
     },
     {
-      title: '操作',
       key: 'actions',
+      title: '操作',
       width: 100,
       render: (_, log) => (
         <Button
-          size="small"
+          size="xs"
+          variant="outline"
           disabled={!canCorrect(log)}
           title={canCorrect(log) ? undefined : '超过 24 小时，不能再更正'}
           onClick={() => openCorrection(log)}
@@ -136,9 +143,7 @@ export function ExecutionPage() {
       ]}
     >
       <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
+        tone="info"
         title={
           real
             ? '执行记录写入本地开发后端；记录时间以服务端为准。'
@@ -151,7 +156,9 @@ export function ExecutionPage() {
         }
       />
       {!knownTask ? (
-        <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="地址里的 taskId 不是本目标的已确认任务。" />
+        <div className="mt-3">
+          <Alert tone="warning" title="地址里的 taskId 不是本目标的已确认任务。" />
+        </div>
       ) : null}
       <section className="execution-recent" aria-label="最近一次记录">
         <p className="execution-recent__label">最近一次记录</p>
@@ -188,10 +195,10 @@ export function ExecutionPage() {
                 recordedAt: values.recordedAt,
               }).then((outcome) => {
                 if (outcome.ok) {
-                  message.success(outcome.message);
+                  toast.success(outcome.message);
                   setResult(outcome.message);
                 } else {
-                  message.error(outcome.message);
+                  toast.error(outcome.message);
                 }
               });
             }}
@@ -214,31 +221,60 @@ export function ExecutionPage() {
           locale={{ emptyText: '还没有执行记录' }}
         />
       </section>
-      <Modal
+
+      <Dialog
         open={editing !== null}
-        title="更正执行记录"
-        okText="保存更正"
-        confirmLoading={saving}
-        onOk={submitCorrection}
-        onCancel={() => setEditing(null)}
-        destroyOnHidden
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
       >
-        <Typography.Paragraph type="secondary">
-          只能改实际分钟数与备注；越界会被服务端拒绝（24 小时窗口 / 422），每次成功更正写入审计。
-        </Typography.Paragraph>
-        <Typography.Paragraph style={{ marginBottom: 4 }}>实际分钟数</Typography.Paragraph>
-        <InputNumber min={0} value={editMinutes} onChange={(value) => setEditMinutes(value ?? 0)} />
-        <Typography.Paragraph style={{ marginBottom: 4, marginTop: 12 }}>备注</Typography.Paragraph>
-        <Input.TextArea
-          rows={3}
-          value={editNote}
-          onChange={(event) => setEditNote(event.target.value)}
-        />
-      </Modal>
-      <Flex gap={8} wrap style={{ marginTop: 16 }}>
-        <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>回到阶段任务</Button>
-        <Button onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>看日历联动</Button>
-      </Flex>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>更正执行记录</DialogTitle>
+            <DialogDescription>
+              只能改实际分钟数与备注；越界会被服务端拒绝（24 小时窗口 / 422），每次成功更正写入审计。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="correct-minutes">实际分钟数</Label>
+            <Input
+              id="correct-minutes"
+              type="number"
+              min={0}
+              value={editMinutes}
+              aria-label="实际分钟数"
+              onChange={(event) => setEditMinutes(Number(event.target.value || 0))}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="correct-note">备注</Label>
+            <Textarea
+              id="correct-note"
+              rows={3}
+              value={editNote}
+              aria-label="备注"
+              onChange={(event) => setEditNote(event.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)}>
+              取消
+            </Button>
+            <Button disabled={saving} onClick={submitCorrection}>
+              {saving ? '保存中…' : '保存更正'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>
+          回到阶段任务
+        </Button>
+        <Button variant="outline" onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>
+          看日历联动
+        </Button>
+      </div>
     </PageContainer>
   );
 }

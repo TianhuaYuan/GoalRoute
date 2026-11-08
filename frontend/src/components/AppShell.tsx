@@ -1,13 +1,22 @@
+/**
+ * 应用外壳：可折叠侧栏（256/64）、顶栏面包屑、主题与账户菜单、移动端 Sheet、⌘K 命令面板。
+ * 来源：satnaing/shadcn-admin（MIT，Copyright Sat Naing 2024），
+ * 原路径 src/components/layout/app-sidebar.tsx / header.tsx / command-menu.tsx；
+ * 改动：合并为单文件，侧栏暗色与画布同色（1px 描边分隔），路由/目标/主题项按 GoalRoute
+ * 重写，新增 G→B/D/T/P 连按跳转；未逐行复制。
+ */
 import {
   ArrowUpRight,
   Calendar as CalendarIcon,
+  ChevronsLeft,
+  ChevronsRight,
   Columns3,
-  Command as CommandIcon,
   History,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Moon,
+  PanelLeft,
   Plus,
   Search,
   Sparkles,
@@ -21,6 +30,14 @@ import { useDemoStore } from '@/store';
 import { useThemeMode } from '@/theme';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
 import {
   CommandDialog,
   CommandEmpty,
@@ -40,6 +57,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
+/**
+ * 外壳结构参照 satnaing/shadcn-admin（MIT）：
+ * src/components/layout/{app-sidebar,header,nav-group,nav-user,authenticated-layout}.tsx
+ * 原项目是 Vite + React + Tailwind + shadcn + React Router，与本项目同栈。
+ * 改动：导航数据换成 GoalRoute 的目标/视图分组；折叠态改用宽度过渡而不是第二套布局；
+ * 顶栏面包屑按本项目路由生成；账户菜单与主题切换合并为一个触发器。
+ */
 
 interface NavItem {
   label: string;
@@ -51,6 +77,8 @@ interface NavGroup {
   label: string;
   items: NavItem[];
 }
+
+const COLLAPSE_KEY = 'goalroute-sidebar-collapsed';
 
 function navGroups(goalId: string | undefined): NavGroup[] {
   const groups: NavGroup[] = [
@@ -82,57 +110,93 @@ function navGroups(goalId: string | undefined): NavGroup[] {
   return groups;
 }
 
-function Brand() {
+function Brand({ collapsed }: { collapsed: boolean }) {
   return (
-    <Link to="/goals" className="flex h-14 shrink-0 items-center gap-2.5 px-3">
-      <span
-        aria-hidden
-        className="size-2.5 rotate-45 rounded-[3px] bg-primary"
-      />
-      <span className="text-[15px] font-semibold tracking-tight text-foreground">GoalRoute</span>
+    <Link
+      to="/goals"
+      aria-label="GoalRoute 首页"
+      className={cn(
+        'flex h-11 shrink-0 items-center gap-2.5 px-2.5 text-foreground',
+        collapsed && 'justify-center px-0',
+      )}
+    >
+      <span aria-hidden className="size-2.5 rotate-45 rounded-[3px] bg-primary" />
+      {collapsed ? null : <span className="text-[15px] font-semibold tracking-tight">GoalRoute</span>}
     </Link>
   );
 }
 
-function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: () => void }) {
-  return (
+function NavLink({
+  item,
+  active,
+  collapsed,
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  collapsed: boolean;
+  onNavigate: () => void;
+}) {
+  const link = (
     <Link
       to={item.to}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
+      aria-label={collapsed ? item.label : undefined}
       className={cn(
-        'group relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors',
+        'group relative flex h-8 items-center gap-2 rounded-md text-sm transition-colors duration-150',
+        collapsed ? 'justify-center px-0' : 'px-2',
         'hover:bg-hover hover:text-foreground',
-        active && 'bg-secondary font-medium text-foreground'
+        active ? 'bg-secondary font-medium text-foreground' : 'text-muted-foreground',
       )}
     >
       <item.icon className={cn('size-4 shrink-0', active ? 'opacity-90' : 'opacity-60')} />
-      <span className="truncate">{item.label}</span>
+      {collapsed ? null : <span className="truncate">{item.label}</span>}
     </Link>
+  );
+
+  if (!collapsed) return link;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8}>
+        {item.label}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
 function SideNav({
   groups,
   pathname,
+  collapsed,
   onNavigate,
 }: {
   groups: NavGroup[];
   pathname: string;
+  collapsed: boolean;
   onNavigate: () => void;
 }) {
   return (
-    <nav aria-label="主导航" className="flex flex-1 flex-col gap-5 overflow-y-auto px-2 py-3">
+    <nav
+      aria-label="主导航"
+      className={cn('flex flex-1 flex-col gap-4 overflow-y-auto py-2', collapsed ? 'px-1.5' : 'px-2')}
+    >
       {groups.map((group) => (
         <div key={group.label} className="flex flex-col gap-0.5">
-          <div className="px-2 pb-1 text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground/80">
-            {group.label}
-          </div>
+          {collapsed ? (
+            <span aria-hidden className="mx-2 mb-1 h-px bg-[var(--gr-hairline)]" />
+          ) : (
+            <div className="px-2 pb-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground/80">
+              {group.label}
+            </div>
+          )}
           {group.items.map((item) => (
             <NavLink
               key={item.to}
               item={item}
               active={pathname === item.to}
+              collapsed={collapsed}
               onNavigate={onNavigate}
             />
           ))}
@@ -142,30 +206,133 @@ function SideNav({
   );
 }
 
+function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle: string | undefined }) {
+  const parts: { label: string; to?: string }[] = [{ label: '工作台', to: '/dashboard' }];
+  if (pathname === '/goals') parts.push({ label: '目标列表' });
+  else if (pathname === '/goals/new') parts.push({ label: '新建目标' });
+  else if (pathname === '/dashboard') parts.push({ label: '统计' });
+  else if (pathname.startsWith('/goals/')) {
+    parts.push({ label: '目标列表', to: '/goals' });
+    parts.push({ label: goalTitle ?? '目标', to: pathname.split('/').slice(0, 3).join('/') });
+    const leaf = pathname.split('/')[3];
+    const LEAF: Record<string, string> = {
+      tasks: '阶段任务',
+      board: '任务看板',
+      execution: '执行记录',
+      planning: '方案预览',
+      calendar: '日历',
+    };
+    if (leaf && LEAF[leaf]) parts.push({ label: LEAF[leaf] });
+  }
+
+  return (
+    <Breadcrumb className="hidden min-w-0 md:block">
+      <BreadcrumbList className="flex-nowrap gap-1.5 text-[13px]">
+        {parts.map((part, index) => (
+          <span key={`${part.label}-${index}`} className="inline-flex items-center gap-1.5">
+            {index > 0 ? <BreadcrumbSeparator /> : null}
+            <BreadcrumbItem>
+              {part.to && index < parts.length - 1 ? (
+                <BreadcrumbLink asChild>
+                  <Link to={part.to} className="truncate">
+                    {part.label}
+                  </Link>
+                </BreadcrumbLink>
+              ) : (
+                <BreadcrumbPage className="max-w-[280px] truncate">{part.label}</BreadcrumbPage>
+              )}
+            </BreadcrumbItem>
+          </span>
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+}
+
 export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
   const { leave, userLabel } = useDemoSession();
-  const { loading, error, refresh, state } = useDemoStore();
+  const { loading, state } = useDemoStore();
   const { dark, toggle } = useThemeMode();
   const [commandOpen, setCommandOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(COLLAPSE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const goalId = params.goalId;
   const groups = useMemo(() => navGroups(goalId), [goalId]);
   const displayName = userLabel.split(' <')[0];
+  const goalTitle = goalId ? state.goals.find((goal) => goal.goalId === goalId)?.title : undefined;
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
+    } catch {
+      // 隐私模式下不可写时，折叠态只在本次会话内生效。
+    }
+  }, [collapsed]);
+
+  useEffect(() => {
+    let pendingG = false;
+    let gTimer = 0;
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandOpen((open) => !open);
+        return;
+      }
+      const target = event.target;
+      const typing =
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+      if (typing || commandOpen || event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 'g' && !event.shiftKey) {
+        pendingG = true;
+        window.clearTimeout(gTimer);
+        gTimer = window.setTimeout(() => {
+          pendingG = false;
+        }, 1200);
+        return;
+      }
+      if (!pendingG) return;
+      pendingG = false;
+      window.clearTimeout(gTimer);
+      const goalId = params.goalId;
+      const destination =
+        key === 'd'
+          ? '/dashboard'
+          : key === 'b'
+            ? goalId
+              ? `/goals/${goalId}/board`
+              : '/goals'
+            : key === 't'
+              ? goalId
+                ? `/goals/${goalId}/tasks`
+                : '/goals'
+              : key === 'p'
+                ? goalId
+                  ? `/goals/${goalId}/planning`
+                  : '/goals'
+                : null;
+      if (destination) {
+        event.preventDefault();
+        navigate(destination);
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    return () => {
+      window.clearTimeout(gTimer);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [commandOpen, navigate, params.goalId]);
 
   const go = (path: string) => {
     setCommandOpen(false);
@@ -173,203 +340,222 @@ export function AppShell() {
     navigate(path);
   };
 
-  const activeGoal = goalId ? state.goals.find((goal) => goal.goalId === goalId) : undefined;
-
   return (
-    <div className="flex min-h-full flex-col bg-background text-foreground">
-      <a className="skip-link" href="#main-content">
-        跳到主要内容
-      </a>
+    <TooltipProvider>
+      <div className="flex min-h-full flex-col bg-background text-foreground">
+        <a className="skip-link" href="#main-content">
+          跳到主要内容
+        </a>
 
-      <div className="flex min-h-0 flex-1">
-        {/* 侧栏：大屏常驻 */}
-        <aside className="hidden w-[236px] shrink-0 flex-col border-r border-border bg-sidebar md:flex">
-          <Brand />
-          <div className="px-2 pb-3">
-            <button
-              type="button"
-              onClick={() => setCommandOpen(true)}
-              className={cn(
-                'flex h-8 w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm text-muted-foreground',
-                'transition-colors hover:border-input hover:text-foreground'
+        <div className="flex min-h-0 flex-1">
+          {/* 侧栏：与画布同色，仅靠 1px 描边 + 内容区留白分隔（Linear 做法）。 */}
+          <aside
+            className={cn(
+              'hidden shrink-0 flex-col border-r border-[var(--gr-sidebar-border)] bg-[var(--gr-sidebar)] transition-[width] duration-200 md:flex',
+              collapsed ? 'w-[64px]' : 'w-[256px]',
+            )}
+            data-collapsed={collapsed ? 'true' : 'false'}
+          >
+            <div className={cn('flex items-center', collapsed ? 'justify-center' : 'justify-between pr-2')}>
+              <Brand collapsed={collapsed} />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setCollapsed((value) => !value)}
+                aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
+                aria-expanded={!collapsed}
+                className="text-muted-foreground"
+              >
+                {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
+              </Button>
+            </div>
+
+            <div className={cn('pb-2', collapsed ? 'px-1.5' : 'px-2')}>
+              {collapsed ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => setCommandOpen(true)}
+                      aria-label="搜索或跳转"
+                      className="flex h-8 w-full items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      <Search className="size-3.5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" sideOffset={8}>
+                    搜索或跳转 ⌘K
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCommandOpen(true)}
+                  className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:border-input hover:text-foreground"
+                >
+                  <Search className="size-3.5 shrink-0 opacity-70" />
+                  <span className="flex-1 text-left">搜索或跳转</span>
+                  <kbd className="rounded border border-border bg-secondary px-1 font-sans text-[11px] leading-4 text-muted-foreground">
+                    ⌘K
+                  </kbd>
+                </button>
               )}
-            >
-              <Search className="size-3.5 shrink-0 opacity-70" />
-              <span className="flex-1 text-left">搜索或跳转</span>
-              <kbd className="rounded border border-border bg-secondary px-1 font-sans text-[11px] leading-4 text-muted-foreground">
-                ⌘K
-              </kbd>
-            </button>
-          </div>
-          <SideNav groups={groups} pathname={location.pathname} onNavigate={() => setMobileOpen(false)} />
-        </aside>
+            </div>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-card/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/75">
-            {
+            <SideNav
+              groups={groups}
+              pathname={location.pathname}
+              collapsed={collapsed}
+              onNavigate={() => setMobileOpen(false)}
+            />
+          </aside>
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-[var(--gr-hairline)] bg-[var(--gr-canvas)]/92 px-3 backdrop-blur supports-[backdrop-filter]:bg-[var(--gr-canvas)]/75 md:px-5">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
                   <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="打开导航">
-                    <Columns3 className="size-4" />
+                    <PanelLeft className="size-4" />
                   </Button>
                 </SheetTrigger>
-                <SheetContent side="left" className="w-[280px] gap-0 bg-sidebar p-0">
+                <SheetContent side="left" className="w-[280px] gap-0 bg-[var(--gr-sidebar)] p-0">
                   <SheetTitle className="sr-only">主导航</SheetTitle>
-                  <Brand />
+                  <Brand collapsed={false} />
                   <SideNav
                     groups={groups}
                     pathname={location.pathname}
+                    collapsed={false}
                     onNavigate={() => setMobileOpen(false)}
                   />
                 </SheetContent>
               </Sheet>
-            }
-            <div className="flex min-w-0 items-center gap-2">
-              <Link to="/goals" className="flex items-center gap-1.5 text-sm font-medium text-foreground/90 transition-colors hover:text-foreground">
-                工作台
-              </Link>
-            </div>
 
-            <div className="ml-auto flex items-center gap-1.5">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={toggle}
-                aria-label={dark ? '切换到浅色模式' : '切换到深色模式'}
-              >
-                {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="gap-2 px-2 font-normal">
-                    <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-[11px] font-medium text-foreground">
-                      {displayName.slice(0, 1)}
-                    </span>
-                    <span className="hidden max-w-[160px] truncate text-sm text-muted-foreground min-[1400px]:block">
-                      {displayName}
-                    </span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
-                    {userLabel}
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => navigate('/goals/new')}>
-                    <Plus className="size-4" />
-                    新建目标
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={toggle}>
-                    {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-                    {dark ? '浅色模式' : '深色模式'}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      void leave();
-                      navigate('/login', { replace: true });
-                    }}
-                  >
-                    <LogOut className="size-4" />
-                    退出登录
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </header>
+              <RouteBreadcrumb pathname={location.pathname} goalTitle={goalTitle} />
 
-          <main
-            id="main-content"
-            role="main"
-            aria-busy={loading}
-            tabIndex={-1}
-            className="flex-1 px-4 py-6 md:px-8 md:py-8"
-          >
-            {error && location.pathname !== '/goals' ? (
-              <div
-                role="alert"
-                className="mx-auto mb-6 flex w-full max-w-[1120px] items-start justify-between gap-4 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium text-foreground">加载失败</p>
-                  <p className="mt-0.5 text-muted-foreground">{error}</p>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => void refresh()}>
-                  重试
-                </Button>
-              </div>
-            ) : null}
-            <div key={location.pathname} className="gr-route-in mx-auto w-full max-w-[1120px]">
-              <Outlet />
-            </div>
-          </main>
-        </div>
-      </div>
-
-      <CommandDialog
-        open={commandOpen}
-        onOpenChange={setCommandOpen}
-        title="命令面板"
-        description="搜索页面、目标与操作"
-        className="top-[18%] w-[512px] translate-y-0 rounded-[10px] shadow-lg"
-        showCloseButton={false}
-      >
-        <CommandInput placeholder="搜索页面、目标或操作…" />
-        <CommandList>
-          <CommandEmpty>没有找到匹配项</CommandEmpty>
-          <CommandGroup heading="操作">
-            <CommandItem value="新建目标" onSelect={() => go('/goals/new')}>
-              <Plus className="size-4" />
-              新建目标
-            </CommandItem>
-            {activeGoal ? (
-              <CommandItem value="记一笔执行记录" onSelect={() => go(`/goals/${activeGoal.goalId}/execution`)}>
-                <History className="size-4" />
-                记一笔执行记录
-              </CommandItem>
-            ) : null}
-          </CommandGroup>
-          <CommandSeparator />
-          <CommandGroup heading="页面">
-            {groups.flatMap((group) =>
-              group.items.map((item) => (
-                <CommandItem
-                  key={item.to}
-                  value={`${group.label} ${item.label}`}
-                  onSelect={() => go(item.to)}
+              <div className="ml-auto flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={toggle}
+                  aria-label={dark ? '切换到浅色模式' : '切换到深色模式'}
                 >
-                  <item.icon className="size-4" />
-                  {item.label}
-                </CommandItem>
-              ))
-            )}
-          </CommandGroup>
-          {state.goals.length > 0 ? (
-            <>
-              <CommandSeparator />
-              <CommandGroup heading="目标">
-                {state.goals.map((goal) => (
-                  <CommandItem
-                    key={goal.goalId}
-                    value={`${goal.title} ${goal.category}`}
-                    onSelect={() => go(`/goals/${goal.goalId}`)}
-                  >
-                    <Target className="size-4" />
-                    <span className="truncate">{goal.title}</span>
-                    <CommandShortcut>{goal.dueDate}</CommandShortcut>
+                  {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="gap-2 px-2 font-normal">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-[11px] font-medium text-foreground">
+                        {displayName.slice(0, 1)}
+                      </span>
+                      <span className="hidden max-w-[160px] truncate text-sm text-muted-foreground min-[1400px]:block">
+                        {displayName}
+                      </span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
+                      {userLabel}
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => navigate('/goals/new')}>
+                      <Plus className="size-4" />
+                      新建目标
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={toggle}>
+                      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                      {dark ? '浅色模式' : '深色模式'}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        void leave();
+                        navigate('/login', { replace: true });
+                      }}
+                    >
+                      <LogOut className="size-4" />
+                      退出登录
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </header>
+
+            <main
+              id="main-content"
+              role="main"
+              aria-busy={loading}
+              tabIndex={-1}
+              className="min-w-0 flex-1 outline-none"
+            >
+              {/* 外层负责 24/32 留白并贴住侧栏右缘；内层负责 1120 最大宽并居中 */}
+              <div className="w-full px-6 py-6 min-[1440px]:px-8">
+                <div className="mx-auto w-full max-w-[1120px]">
+                  <Outlet />
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+
+        <CommandDialog
+          open={commandOpen}
+          onOpenChange={setCommandOpen}
+          title="搜索或跳转"
+          description="跳转到目标、任务视图，或切换主题"
+        >
+          <CommandInput placeholder="搜索页面或目标…" />
+          <CommandList>
+            <CommandEmpty>没有匹配的页面或目标。</CommandEmpty>
+            {groups.map((group) => (
+              <CommandGroup key={group.label} heading={group.label}>
+                {group.items.map((item) => (
+                  <CommandItem key={item.to} value={`${group.label} ${item.label}`} onSelect={() => go(item.to)}>
+                    <item.icon className="size-4 opacity-60" />
+                    {item.label}
                   </CommandItem>
                 ))}
               </CommandGroup>
-            </>
-          ) : null}
-        </CommandList>
-        <div className="flex items-center justify-between border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <CommandIcon className="size-3" />K 打开 · Esc 关闭
-          </span>
-          <span>回车执行</span>
-        </div>
-      </CommandDialog>
-    </div>
+            ))}
+            <CommandSeparator />
+            <CommandGroup heading="目标">
+              {state.goals.map((goal) => (
+                <CommandItem key={goal.goalId} value={`目标 ${goal.title}`} onSelect={() => go(`/goals/${goal.goalId}`)}>
+                  <Target className="size-4 opacity-60" />
+                  <span className="truncate">{goal.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading="任务">
+              {state.tasks.slice(0, 12).map((task) => (
+                <CommandItem
+                  key={task.taskId}
+                  value={`任务 ${task.title}`}
+                  onSelect={() => go(`/goals/${task.goalId}/tasks`)}
+                >
+                  <ListChecks className="size-4 opacity-60" />
+                  <span className="truncate">{task.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            <CommandSeparator />
+            <CommandGroup heading="操作">
+              <CommandItem value="切换深浅主题" onSelect={toggle}>
+                {dark ? <Sun className="size-4 opacity-60" /> : <Moon className="size-4 opacity-60" />}
+                切换深浅主题
+              </CommandItem>
+              <CommandItem value="退出登录" onSelect={() => go('/login')}>
+                <LogOut className="size-4 opacity-60" />
+                退出登录
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+          <div className="flex items-center justify-between border-t border-[var(--gr-hairline)] px-3 py-1.5 text-[11px] text-muted-foreground">
+            <span>回车跳转 · G 后接 B/D/T/P</span>
+            <CommandShortcut>⌘K 关闭</CommandShortcut>
+          </div>
+        </CommandDialog>
+      </div>
+    </TooltipProvider>
   );
 }
