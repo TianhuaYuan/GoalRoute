@@ -92,7 +92,7 @@ docker compose run --rm -v "${PWD}/scripts/seed:/seed" backend python /seed/seed
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：109 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模、8 条并发与目标编辑用例）
+# 期望：165 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模、8 条并发、目标/任务编辑、智能体会话与规划超时用例）
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
@@ -100,7 +100,7 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 
 - 完整可照着跑的端到端演示（注册 → 目标 → 生成 → 确认 → 改状态 → 记执行 → 更正 → 统计/日历 → 可观测性）：[`docs/demo/end-to-end-demo.md`](docs/demo/end-to-end-demo.md)
 - 交付清单与演示脚本（交付物、一键复现、验收矩阵、8 分钟流程、不承诺项、**新主 Agent 30 分钟接手验证**）：[`docs/demo/delivery-checklist.md`](docs/demo/delivery-checklist.md)
-- 接口契约与错误码总表（OpenAPI 实测 30 路径 / 36 操作，2026-11-07 实测）：[`docs/design/api-skeleton.md` §14](docs/design/api-skeleton.md)
+- 接口契约与错误码总表（对外契约 30 路径 / 36 操作；本机 `/openapi.json` 另含 `demo` 2 条，共 32/38；2026-11-08 核对）：[`docs/design/api-skeleton.md` §14](docs/design/api-skeleton.md)
 - 安全负向用例与依赖扫描（CSRF / 会话 / 跨账号隔离；`pip-audit` / `npm audit`）：证据包 §12
 - 论文完整草稿：[`docs/thesis/00-thesis-draft.md`](docs/thesis/00-thesis-draft.md)
 - 测试证据索引：[`docs/thesis/05-test-evidence-index.md`](docs/thesis/05-test-evidence-index.md)

@@ -1,18 +1,18 @@
 # GoalRoute 项目状态
 
-> 状态日期：2026-11-07（Asia/Shanghai）。汇总人：程序总负责人。
+> 状态日期：2026-11-08（Asia/Shanghai）。汇总人：程序总负责人。
 > 本页只记录当前仓库事实与已归档决策，不新增产品范围。细则与站立规则见 [`docs/ai/GOVERNANCE.md`](ai/GOVERNANCE.md)。交接注记见 §7。
 > 当前任务与 PR 状态以 [`docs/ai/TASK_LEDGER.md`](ai/TASK_LEDGER.md) 为准；§1 的 `main` 快照是撰写时记录，接手时用 `git rev-parse HEAD` 对齐。
 
 ## 1. 当前阶段
 
-**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `112b4ff`（2026-11-07，#94 论文 squash）。2026-11-07 按台账第 9 条顺序合入：#128 前端执行页时间窗修复（`3412fc3`）、#114 去卡片（`be0a9eb`）、#127 R12 智能体会话（`b18be03`）、#126 日期漂移稳定化（`235aac7`）、#109 单机可观测（`cf98c6f`）、#111 边缘与安全（`6bfc930`）、#113 备份恢复（`622cf3c`）、#115 运维手册（`3501104`）、#94 论文数字校正（`112b4ff`）。其中 #126 为内容零变化（其修复已在 #128 合并时先行带入）；#115 合入后基础设施堆叠链全部收口。后端 Alembic 修订 `0001_baseline` → `0007_agent_message_idempotency`（`main` head，单 head）。仍开放的 5 个前端堆叠 PR（#117/#118/#121/#123/#124）属前端线，未在本轮合入；#117 当前 `CONFLICTING`。本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
+**文档、ALLOW 骨架与本机开发阶段。** 文档重建点仍是 `244026e`。代码侧 `main` 为 `28f9f13`（2026-11-08，#159 规划超时单调护栏 squash）；此前为 `112b4ff`（2026-11-07，#94 论文 squash）。2026-11-07 按台账第 9 条顺序合入：#128 前端执行页时间窗修复（`3412fc3`）、#114 去卡片（`be0a9eb`）、#127 R12 智能体会话（`b18be03`）、#126 日期漂移稳定化（`235aac7`）、#109 单机可观测（`cf98c6f`）、#111 边缘与安全（`6bfc930`）、#113 备份恢复（`622cf3c`）、#115 运维手册（`3501104`）、#94 论文数字校正（`112b4ff`）。其中 #126 为内容零变化（其修复已在 #128 合并时先行带入）；#115 合入后基础设施堆叠链全部收口。2026-11-08 又合入 #157（超时用例受控时钟，`69be7f1`）、#158（任务标题行内编辑，`fec48c3`）、#159（规划超时进程内单调护栏，`28f9f13`）。后端 Alembic 修订 `0001_baseline` → `0007_agent_message_idempotency`（`main` head，单 head）。前端堆叠 PR #117/#118/#121/#123/#124 已全部合入，当前无开放 PR。本机开发环境（`D-2026-11-03-12`）已落地任务状态写入与执行记录写入（`D-2026-11-03-13`，仅本机）。
 
 | 项 | 事实 |
 | --- | --- |
 | 仓库 | `TianhuaYuan/GoalRoute` |
 | 文档基线 | `244026eeb2f696037c7bc14b9f18490b6af67dd6`（短哈希 `244026e`），说明为「重建 GoalRoute 文档基线并归档必要设计材料」，提交时间 2026-11-03 11:00 +0800 |
-| `main` 快照 | `112b4ff`（PR #94 squash，2026-11-07）。后端 CI 全量测试实测 **154 passed, 1 warning in 43.94s**（`alembic current` = `0007_agent_message_idempotency (head)`）；前端 CI **12 files / 65 passed** + build 通过。接手时用 `git rev-parse origin/main` 对齐 |
+| `main` 快照 | `28f9f13`（PR #159 squash，2026-11-08）。后端全量测试实测 **165 passed, 1 warning**（`alembic current` = `0007_agent_message_idempotency (head)`）；前端 **20 files / 129 passed** + build 通过；OpenAPI 对外契约 **30 路径 / 36 操作**（不含本机 `demo` 2 条；`/openapi.json` 含这两条时为 32/38）。接手时用 `git rev-parse origin/main` 对齐 |
 | 历史 | 本仓库 `main` 在 `244026e` 重新开始。决策日志里出现的更早哈希属于重建前工作区，不能在当前历史中 `git show` |
 | 集成审查 | 决策日志记录独立详细设计集成审查为 **NOT READY**。该结论针对当时的设计证据，不是本提交已经实现的代码故障 |
 
@@ -118,3 +118,4 @@ Confirm Apply 在**非本机环境**保持 **BLOCK**。用户已于 2026-11-03 �
 - 2026-11-04 追加（最小指标端点，`D-2026-11-04-15`）：新增 `RequestMetrics` 与只读 `GET /api/v1/diagnostics/metrics`（仅 `APP_ENV=local`），字段为总请求/状态码分布/5xx 数/耗时均值与最大值；容器内 `pytest -q` → `79 passed, 1 warning in 10.93s`；`test_observability.py` → `10 passed`；真实 HTTP 重启后 `totalRequests=0` → 请求 `/api/v1/health` 后 `totalRequests=2, statusCounts={"200":2}`；覆盖率 `2129 statements / 200 missed / 91%`。新增 `docs/thesis/06-diagrams.md`（部署/确认时序/数据模型/可观测链路 Mermaid 源文件）。不接指标存储、不做百分位、不解除生产/共享 BLOCK。
 - 2026-11-04 追加（需求缺口审计 + 目标编辑 / 任务提醒 / 变更历史 / 页面级测试，`D-2026-11-04-31`～`-34`）：按 R1–R12、`requirements-gap.md`、`frontend-ia.md` 与实际实现逐条对照，缺口表落在 [`docs/ai/requirements-gap-audit.md`](ai/requirements-gap-audit.md)（R1/R2/R4/R6/R7/R9 已实现；R3/R5/R8/R10/R11 部分；R12 未实现；看板、导出、通知、多语言等明确不做/待裁定）。按核心闭环缺口逐个合入：PR #81 新增 `PATCH /goals/{goalId}`（来源版本冲突 409 + `GoalAudit(GOAL/UPDATE)`，4 条用例）；PR #82 任务页提醒列与汇总（逾期/即将到期/受阻，日历失败降级）；PR #83 目标详情页只读变更历史（`GET /goals/{goalId}/audits`）；PR #84 页面级 Vitest（6 个页面 / 19 条），前端合计 9 文件 / 52 条，CI 因默认 5s 超时失败后把 `testTimeout` 放宽到 20s，双 job 转绿。容器内全量 `109 passed, 1 warning in 31.52s`；OpenAPI 实测 **26 路径 / 31 操作**（§14 已补 PATCH 并更正旧计数），`main` 现为 `2a00562`。生产/共享仍 BLOCK；R12 会话、任务字段编辑、仪表盘真实统计未擅自动工。
 - 2026-11-04 追加（前端单测 / 后端静态门槛 / 并发第二轮，`D-2026-11-04-30`）：前端引入 Vitest + jsdom + Testing Library（`devDependencies`），`frontend/src/api/{adapter,client,store}.test.*` 共 3 文件 / 33 条，`npm test` → `Tests 33 passed (33)`，约 `5.14s`；CI frontend job 在 `npm ci` 后增加 `npm test`，`npm run build` 仍通过（2212 模块）。后端 dev 依赖加 `ruff`/`mypy` 并写入 `pyproject.toml`，CI backend job 在迁移前运行：`ruff` 2 个未使用导入 → `All checks passed!`，`mypy` 36 错误（6 文件）→ `Success: no issues found in 42 source files`（仅类型收窄，未改业务语义）；全量 `105 passed, 1 warning in 27.58s`。`test_concurrency.py` 增至 8 条：跨目标 8 线程（每目标 1×200 + 3×409，均 `sv-3`）、过期租约接管（`FAILED_ROLLED_BACK`/`CONFIRMATION_INTERRUPTED` 后新键 `APPLIED`）、连续 3 次确认失败后第 4 次成功（`BUSINESS_FAILED=3`、`SUCCEEDED=1`、审计=4）；连续 3 轮 `8 passed`（`2.90/2.83/2.68s`）。浏览器 E2E 保持 `Not Verified` 并写明解除前置条件（外网/预装浏览器 + 隔离库写入授权）。证据 §23–§25。
+- 2026-11-08 追加（数字冻结后一次性统一刷新）：冻结真值为后端 `165 passed`、前端 `20 文件 / 129 用例`、OpenAPI 对外契约 `30 路径 / 36 操作`（本机 `/openapi.json` 另含 `demo` 2 条，为 `32/38`）、`main` = `28f9f13`、论文 docx `34 页 / 18 表 / 5 图`（论文侧由论文线落库）。本 PR 只同步代码与工程文档：`README.md`、本页、`docs/ai/TASK_LEDGER.md`、`docs/testing/README.md`、`docs/testing/coverage-baseline.md`、`docs/demo/delivery-checklist.md`、`docs/design/api-skeleton.md` §14，以及 `docs/dev/` 与 `production-readiness.md` 的同口径数字。`docs/thesis/` 与 `docs/demo/` 的论文、幻灯片、讲稿、FAQ 不在本 PR 范围；带日期的历史时点记录保留原数字不改写。

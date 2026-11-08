@@ -90,6 +90,19 @@ TOTAL  2395 statements  194 missed  92% coverage
 
 度量方式：镜像未预装 `pytest-cov` 与主干新依赖 `tenacity`，未改镜像与宿主机环境，使用离线 wheel 在一次性容器内临时安装（`pip install --no-index --find-links /wheels tenacity pytest-cov`）后运行；测试使用独立的 `goalroute_quality_test` 数据库（同一 PostgreSQL 实例，按 Alembic 迁移建表），不写共享 `goalroute_dev` 的业务数据。完整输出见 `docs/testing/evidence/2026-11-defense/pytest-full.txt`。
 
+**2026-11-08 复测（数字冻结，未重测覆盖率）：**
+
+```text
+$ docker compose exec -T backend python -m pytest -q
+165 passed, 1 warning
+
+$ cd frontend && npm test
+Test Files  20 passed (20)
+     Tests  129 passed (129)
+```
+
+本次只确认用例总数与稳定性，未重跑 `--cov`；覆盖率仍以上一节 2026-11-04 实测 `2395 statements / 194 missed / 92%` 为基线。用例数由 `143` 增至 `165`（新增规划超时单调护栏、受控时钟回退、任务标题行内编辑、R12 智能体会话等），前端由 `9 files / 52 passed` 增至 `20 files / 129 passed`。本仓库不设覆盖率门槛，CI 也不跑 `--cov`；新增用例未改变“不设门槛”的口径。
+
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
 
 ## 分模块现状
