@@ -83,8 +83,15 @@ def _attempt_out(
     )
 
 
-def _converge(session, attempt: PlanningAttempt, settings: Settings) -> None:
-    """Close a stale RUNNING attempt without rerunning generation (03 §3.3)."""
+def _converge(
+    session, attempt: PlanningAttempt, settings: Settings, *, deadline_passed: bool = False
+) -> None:
+    """Close a stale RUNNING attempt without rerunning generation (03 §3.3).
+
+    ``deadline_passed`` carries the in-request monotonic overrun (P-2026-11-08-01);
+    callers that converge an attempt seen in an earlier request keep the default
+    and stay on the persisted absolute ``deadline_at``.
+    """
 
     if attempt.status != "RUNNING":
         return
@@ -95,7 +102,7 @@ def _converge(session, attempt: PlanningAttempt, settings: Settings) -> None:
             .where(PlanningAttempt.id == attempt.id, PlanningAttempt.status == "RUNNING")
             .values(status="CANCELLED", finished_at=now)
         )
-    elif now >= attempt.deadline_at:
+    elif deadline_passed or now >= attempt.deadline_at:
         session.execute(
             update(PlanningAttempt)
             .where(PlanningAttempt.id == attempt.id, PlanningAttempt.status == "RUNNING")
@@ -234,6 +241,7 @@ def create_attempt(
             return _attempt_response(_attempt_out(session, existing, goal), 200)
 
         now = datetime.now(UTC)
+        monotonic_started = time.monotonic()
         deadline = now + timedelta(seconds=settings.planning_deadline_seconds)
         attempt = PlanningAttempt(
             user_id=user.id,
@@ -305,27 +313,43 @@ def create_attempt(
                 details={"attemptId": attempt.public_id},
             ) from None
         attempt_public_id = attempt.public_id
-
-        saved = cast(Any, session.execute(
-            update(PlanningAttempt)
-            .where(
-                PlanningAttempt.id == attempt.id,
-                PlanningAttempt.status == "RUNNING",
-                PlanningAttempt.cancel_requested_at.is_(None),
-                PlanningAttempt.executor_owner == _owner(request),
-                PlanningAttempt.executor_epoch == 1,
-                PlanningAttempt.deadline_at > datetime.now(UTC),
-                text("EXISTS (SELECT 1 FROM goals WHERE id = :goal_id AND revision = :rev)").bindparams(
-                    goal_id=goal.id, rev=attempt.source_version
-                ),
+        finished_now = datetime.now(UTC)
+        regression_ms = int((attempt.started_at - finished_now).total_seconds() * 1000)
+        if regression_ms > 0:
+            logger.warning(
+                "planning wall clock regressed by %d ms (startedAt=%s, now=%s)",
+                regression_ms,
+                attempt.started_at.isoformat(),
+                finished_now.isoformat(),
             )
-            .values(status="PENDING_REVIEW", finished_at=datetime.now(UTC))
-        )).rowcount
+        # P-2026-11-08-01: the deadline is enforced on monotonic time inside this
+        # request; the persisted absolute deadline still governs later requests.
+        monotonic_overrun = (
+            time.monotonic() - monotonic_started >= settings.planning_deadline_seconds
+        )
+
+        saved = 0
+        if not monotonic_overrun:
+            saved = cast(Any, session.execute(
+                update(PlanningAttempt)
+                .where(
+                    PlanningAttempt.id == attempt.id,
+                    PlanningAttempt.status == "RUNNING",
+                    PlanningAttempt.cancel_requested_at.is_(None),
+                    PlanningAttempt.executor_owner == _owner(request),
+                    PlanningAttempt.executor_epoch == 1,
+                    PlanningAttempt.deadline_at > finished_now,
+                    text("EXISTS (SELECT 1 FROM goals WHERE id = :goal_id AND revision = :rev)").bindparams(
+                        goal_id=goal.id, rev=attempt.source_version
+                    ),
+                )
+                .values(status="PENDING_REVIEW", finished_at=finished_now)
+            )).rowcount
 
         if saved != 1:
             session.rollback()
             fresh = _load_attempt(session, goal, attempt_public_id)
-            _converge(session, fresh, settings)
+            _converge(session, fresh, settings, deadline_passed=monotonic_overrun)
             _persist_trace(session, user, goal, fresh, trace)
             if fresh.status == "TIMED_OUT":
                 raise ApiError(504, "GENERATION_TIMED_OUT", "Generation timed out.")
