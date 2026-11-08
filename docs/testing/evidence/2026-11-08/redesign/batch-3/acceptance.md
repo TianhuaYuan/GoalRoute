@@ -54,12 +54,13 @@
 2. **不滚动可见进度/逾期/时间**：`dashboard-1440.png` 首屏同屏出现 20% / 2 / 230 分钟 / 最近 3 条任务，无滚动。
 3. **轨道从站点贯到站点**：`detail-1440.png` 的脊柱竖线贯穿全部站点；`frontend/src/components/DetailSpine.tsx` 只用 `AnimatedBeam` 画当前相邻两站（`fromRef(currentIndex-1) → toRef(currentIndex)`），未出现断点或全轨重复动画。
 
-## 六、演示数据按钮 Tab 顺序与首屏（CDP 实测）
+## 六、演示数据按钮：默认收起「维护」+ Tab 序列（CDP 实测）
 
-- 脚本：`.tmp-shots/tab-order.mjs`（真实 `Input.dispatchKeyEvent` 连按 Tab）；原始输出：[tab-order.json](file:///C:/Users/Tianhua/Documents/Trae-CN/temp_20261103_01/GoalRoute/docs/testing/evidence/2026-11-08/redesign/batch-3/tab-order.json)
-- 环境：登录 `demo@goalroute.dev`，路由 `/goals`，1440×900，light，`scrollY=0`
+- 实现：[GoalsPage.tsx](file:///C:/Users/Tianhua/Documents/Trae-CN/temp_20261103_01/GoalRoute/frontend/src/pages/GoalsPage.tsx#L448) `:448-472`，原生 `<details>`/`<summary>`（非 `opacity:0`）。收起时按钮位于 `::details-content`（UA 规则 `content-visibility: hidden`），不在键盘 Tab 序列；展开后是普通按钮，Tab 可达、Enter/Space 可触发。
+- 脚本：`.tmp-shots/tab-order.mjs`（真实 `Input.dispatchKeyEvent`）；原始输出：[tab-order.json](file:///C:/Users/Tianhua/Documents/Trae-CN/temp_20261103_01/GoalRoute/docs/testing/evidence/2026-11-08/redesign/batch-3/tab-order.json)；收起态视觉：[maintenance-collapsed-1440.png](file:///C:/Users/Tianhua/Documents/Trae-CN/temp_20261103_01/GoalRoute/docs/testing/evidence/2026-11-08/redesign/batch-3/maintenance-collapsed-1440.png)
+- 环境：登录 `demo@goalroute.dev`，路由 `/goals`，1440×900，`scrollY=0`，构建 `index-BYqpc35Q.js`
 
-连按 Tab 的前 8 个焦点（`step / tag / 可读名 / rect(top,left)`）：
+折叠态，从页面开头连按 Tab 的前 8 个焦点：
 
 | step | tag | 可读名 | top, left |
 | --- | --- | --- | --- |
@@ -72,18 +73,31 @@
 | 7 | A | `统计`（`href="/dashboard"`） | 219, 8 |
 | 8 | A | `工作台`（`href="/dashboard"`） | 13.8, 276 |
 
-页脚三个维护按钮实测（`document.querySelectorAll('footer button')`，`innerHeight=900`、`scrollY=0`）：
+折叠态，把焦点放到 `<summary>维护</summary>`（`top=765.5, left=288`）后继续按 Tab：
 
-| 按钮 | top | bottom | left | height |
-| --- | --- | --- | --- | --- |
-| `重新拉取` | 765.5 | 793.5 | 324 | 28 |
-| `填充演示数据` | 765.5 | 793.5 | 412 | 28 |
-| `清空演示数据` | 765.5 | 793.5 | 528 | 28 |
+| 顺序 | 焦点 | 说明 |
+| --- | --- | --- |
+| 1 | BODY | 折叠区被整体跳过，焦点直接出页 |
+| 2 | A `跳到主要内容` | 回到页首 |
+| 3 | A `GoalRoute` | 回到页首 |
+
+→ 三个按钮未被聚焦 ✓（没有出现 `重新拉取 / 填充演示数据 / 清空演示数据`）。
+
+展开（纯键盘）：`summary.focus()` → 按 `Enter` → `details.open` 由 `false` 变 `true`，再连按 Tab：
+
+| step | tag | 可读名 | left |
+| --- | --- | --- | --- |
+| 1 | BUTTON | `重新拉取` | 288 |
+| 2 | BUTTON | `填充演示数据` | 376 |
+| 3 | BUTTON | `清空演示数据` | 492 |
+| 4 | A | `跳到主要内容`（回到页首） | 24 |
 
 结论：
 
-- **非第二焦点 ✓**：`填充演示数据` 不在前 8 个焦点内；第 2 个焦点是站点 Logo（`A[aria-label="GoalRoute 首页"]`，指向 `/goals`）。
-- **不在首屏 ✗（未达标）**：三个按钮 `top=765.5`、`bottom=793.5`，均在 `innerHeight=900` 的首屏内。原因：演示数据只有 2 个目标，`/goals` 内容自然高度不足一屏，页脚上浮到 765px 处；未做追加留白或 `min-height` 撑开，因为那属于新的布局改动。
+- **收起态只显示一行「维护」**：`maintenance-collapsed-1440.png` 中页脚仅齿轮图标 + 「维护」，三个按钮不可见。
+- **收起态不在可聚焦序列 ✓**：键盘验证跳过折叠区，直接回页首。
+- **展开后仍可键盘操作 ✓**：Enter 展开成功，Tab 依次到达三个按钮并回绕。
+- 备注：`tab-order.json` 的 `closedState.buttons[].inTabOrder` 用 rect 判断，收起时仍返回 `top=803.5`——这是 `::details-content` 的 `content-visibility: hidden` 保留布局尺寸造成的误报；是否可达以本节真实 Tab 序列为准。
 
 ## 七、未做 + 原因（不默认跳过）
 

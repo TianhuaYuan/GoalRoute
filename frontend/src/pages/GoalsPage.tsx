@@ -1,4 +1,5 @@
 import dayjs, { type Dayjs } from 'dayjs';
+import { Settings2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -444,23 +445,30 @@ export function GoalsPage() {
             </section>
           ) : null}
 
-          {/* 低权重演示数据入口：口径说明与三个维护按钮收在页脚，不占首屏 */}
-          <footer className="mt-10 flex flex-wrap items-center gap-2 border-t border-[var(--gr-hairline)] pt-4">
-            <span className="mr-1 text-xs text-[var(--gr-muted)]">维护</span>
-            {real ? (
-              <Button variant="ghost" size="sm" className="h-7" onClick={() => void reset()}>
-                重新拉取
-              </Button>
-            ) : null}
-            <Button variant="ghost" size="sm" className="h-7" onClick={() => void handleSeed()} disabled={seeding}>
-              填充演示数据
-            </Button>
-            <Button variant="ghost" size="sm" className="h-7" onClick={() => setResetOpen(true)} disabled={clearing}>
-              清空演示数据
-            </Button>
-            <p role="status" className="m-0 ml-1 text-xs text-[var(--gr-slate)]">
-              {notice}
-            </p>
+          {/* 低权重演示数据入口：默认收起，只留一行「维护」；收起时按钮不在 DOM 的 Tab 序列内 */}
+          <footer className="mt-10 border-t border-[var(--gr-hairline)] pt-4">
+            <details className="group">
+              <summary className="inline-flex list-none cursor-pointer select-none items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gr-accent)] [&::-webkit-details-marker]:hidden">
+                <Settings2 className="size-3.5" aria-hidden="true" />
+                维护
+              </summary>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {real ? (
+                  <Button variant="ghost" size="sm" className="h-7" onClick={() => void reset()}>
+                    重新拉取
+                  </Button>
+                ) : null}
+                <Button variant="ghost" size="sm" className="h-7" onClick={() => void handleSeed()} disabled={seeding}>
+                  填充演示数据
+                </Button>
+                <Button variant="ghost" size="sm" className="h-7" onClick={() => void setResetOpen(true)} disabled={clearing}>
+                  清空演示数据
+                </Button>
+                <p role="status" className="m-0 ml-1 text-xs text-[var(--gr-slate)]">
+                  {notice}
+                </p>
+              </div>
+            </details>
           </footer>
         </>
       )}
