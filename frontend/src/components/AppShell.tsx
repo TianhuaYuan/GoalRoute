@@ -24,6 +24,7 @@ import {
   Target,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useDemoSession } from '@/session';
 import { useDemoStore } from '@/store';
@@ -256,6 +257,7 @@ export function AppShell() {
   const { leave, userLabel } = useDemoSession();
   const { loading, state } = useDemoStore();
   const { dark, toggle } = useThemeMode();
+  const reduce = useReducedMotion();
   const [commandOpen, setCommandOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
@@ -490,7 +492,18 @@ export function AppShell() {
               {/* 外层负责 24/32 留白并贴住侧栏右缘；内层负责 1120 最大宽并居中 */}
               <div className="w-full px-6 py-6 min-[1440px]:px-8">
                 <div className="mx-auto w-full max-w-[1120px]">
-                  <Outlet />
+                  {/* 路由转场交给 motion：只动内容区，侧栏与顶栏保持不动 */}
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={location.pathname}
+                      initial={reduce ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduce ? undefined : { opacity: 0, y: -4 }}
+                      transition={{ duration: reduce ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
+                    >
+                      <Outlet />
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
               </div>
             </main>

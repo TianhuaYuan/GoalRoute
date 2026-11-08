@@ -47,44 +47,64 @@
 }
 
 /* ------------------------------------------------------------------ shadcn 语义层
-   变量名走 shadcn 约定，值全部指回 --gr-*，颜色值一个都不新造。
-   这样换主题只改 --gr-* 一处，shadcn 组件与手写页面同时生效。
+   取 tweakcn 的 shadcn「neutral」预设：一整条中性灰阶 + 单一强调色 --accent-strong。
+   色值只在这里出现一次；深浅两套同名 token 换值即可，页面代码不再写颜色。
    ------------------------------------------------------------------------- */
 :root {
-  --background: var(--gr-canvas);
-  --foreground: var(--gr-ink);
-  --card: var(--gr-surface);
-  --card-foreground: var(--gr-ink);
-  --popover: var(--gr-elevated);
-  --popover-foreground: var(--gr-ink);
-  --primary: var(--gr-primary);
-  --primary-foreground: #ffffff;
-  --secondary: var(--gr-neutral-bg);
-  --secondary-foreground: var(--gr-ink);
-  --muted: var(--gr-neutral-bg);
-  --muted-foreground: var(--gr-muted);
-  /* 选中/悬停一律中性灰，品牌绿只留给进度与当前站 */
-  --accent: var(--gr-neutral-bg);
-  --accent-foreground: var(--gr-ink);
-  --destructive: var(--gr-brick);
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #171717;
+  --primary-foreground: #fafafa;
+  --secondary: #f5f5f5;
+  --secondary-foreground: #171717;
+  --muted: #f5f5f5;
+  --muted-foreground: #737373;
+  --accent: #f5f5f5;
+  --accent-foreground: #171717;
+  /* 唯一的彩色：进度、当前站、链接与焦点环都用它 */
+  --accent-strong: #2563eb;
+  --destructive: #e7000b;
   --destructive-foreground: #ffffff;
-  --border: var(--gr-hairline);
-  --input: var(--gr-rule);
-  --ring: var(--gr-ink);
-  --sidebar: var(--gr-sidebar);
-  --sidebar-foreground: var(--gr-ink);
-  --sidebar-accent: var(--gr-neutral-bg);
-  --sidebar-accent-foreground: var(--gr-ink);
-  /* 悬停/选中：浅色中性灰一档、暗色比弹层亮一档，保证选中态看得见 */
-  --hover: #f4f4f5;
+  --border: #e5e5e5;
+  --input: #e5e5e5;
+  --ring: var(--accent-strong);
+  --sidebar: #fafafa;
+  --sidebar-foreground: #0a0a0a;
+  --sidebar-accent: #f5f5f5;
+  --sidebar-accent-foreground: #171717;
+  --hover: #f5f5f5;
   --overlay: rgb(0 0 0 / 0.5);
 }
 
 [data-theme='dark'] {
-  --primary: #ffffff;
-  --primary-foreground: #09090b;
-  --destructive-foreground: #09090b;
-  --hover: #232326;
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --card: #171717;
+  --card-foreground: #fafafa;
+  --popover: #262626;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #171717;
+  --secondary: #262626;
+  --secondary-foreground: #fafafa;
+  --muted: #262626;
+  --muted-foreground: #a3a3a3;
+  --accent: #262626;
+  --accent-foreground: #fafafa;
+  --accent-strong: #3b82f6;
+  --destructive: #ff6467;
+  --destructive-foreground: #0a0a0a;
+  --border: #2a2a2a;
+  --input: #3f3f3f;
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #fafafa;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #fafafa;
+  --hover: #262626;
   --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.48);
   --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.56);
   --overlay: rgb(0 0 0 / 0.6);
@@ -115,6 +135,7 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-hover: var(--hover);
+  --color-accent-strong: var(--accent-strong);
   --color-overlay: var(--overlay);
 }
 
@@ -140,38 +161,35 @@
 
 :root {
   color-scheme: light;
-  /* 中性底：白/灰，不用暖米色。描边对画布 ≥1.2:1，且靠 1px 明度差足够看见 */
-  --gr-canvas: #fafafa;
-  --gr-surface: #ffffff;
-  --gr-elevated: #ffffff;
-  --gr-sidebar: #ffffff;
-  /* 侧栏与画布之间的唯一分隔：1px 描边；暗色下侧栏与画布同色，靠这条线与留白分层 */
-  --gr-sidebar-border: #e4e4e7;
-  --gr-ink: #18181b;
-  --gr-slate: #52525b;
-  --gr-muted: #71717a;
-  --gr-hairline: #e4e4e7;
-  --gr-rule: #d4d4d8;
-  /* 主色 = 墨黑，只给主按钮与强调文字；品牌绿拆成 accent，只给进度与当前站 */
-  --gr-primary: #18181b;
-  --gr-accent: #0f766e;
-  --gr-amber: #b54708;
-  --gr-brick: #b42318;
-  --gr-indigo: #2b5f9e;
-  --gr-status-todo: #52525b;
-  --gr-status-in-progress: #0f766e;
-  --gr-status-blocked: #b54708;
-  --gr-status-completed: #475467;
-  /* 日历事件文字：浅色事件底是深实底，用白字；暗色事件底会提亮，文字在暗色分支反转为深墨 */
+  /* --gr-* 只剩语义别名，值全部指回上面的 shadcn token，不再维护第二套色阶 */
+  --gr-canvas: var(--background);
+  --gr-surface: var(--card);
+  --gr-elevated: var(--popover);
+  --gr-sidebar: var(--sidebar);
+  --gr-sidebar-border: var(--border);
+  --gr-ink: var(--foreground);
+  --gr-slate: #525252;
+  --gr-muted: var(--muted-foreground);
+  --gr-hairline: var(--border);
+  --gr-rule: var(--input);
+  --gr-primary: var(--primary);
+  --gr-accent: var(--accent-strong);
+  --gr-amber: #b45309;
+  --gr-brick: var(--destructive);
+  --gr-indigo: var(--accent-strong);
+  --gr-status-todo: #737373;
+  --gr-status-in-progress: var(--accent-strong);
+  --gr-status-blocked: #b45309;
+  --gr-status-completed: #a3a3a3;
+  /* 日历事件文字：浅色事件底是强调色实底，用白字；暗色反转为深墨 */
   --gr-cal-event-text: #ffffff;
 
-  /* 语义底色：状态必须「文字 + 底色」成对出现（05 T21–T22，12 §3） */
-  --gr-primary-bg: #f0fdfa;
-  --gr-amber-bg: #fffaeb;
-  --gr-brick-bg: #fef3f2;
-  --gr-indigo-bg: #eef4ff;
-  /* 中性标签底：与语义色分开，避免待办/已完成抢占状态色（07 §0） */
-  --gr-neutral-bg: #f4f4f5;
+  /* 语义底色由强调色/状态色与画布混出，不再写死米色 */
+  --gr-primary-bg: color-mix(in oklab, var(--accent-strong) 10%, var(--background));
+  --gr-amber-bg: color-mix(in oklab, #b45309 10%, var(--background));
+  --gr-brick-bg: color-mix(in oklab, var(--destructive) 8%, var(--background));
+  --gr-indigo-bg: var(--muted);
+  --gr-neutral-bg: var(--muted);
 
   /* 字号阶梯：12 / 14 / 16 / 20 / 24 / 30 / 34，不新增 18、28、32、40（05 T31–T34、T42；12 §3） */
   --gr-text-xs: 12px;
@@ -228,34 +246,14 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  /* Linear 做法：侧栏与画布同色（#09090b，比值 1.00:1），不硬拉亮度；
-     层级靠 1px 描边（#2a2a2e 对画布约 1.39:1）与内容区起止留白分隔。 */
-  --gr-canvas: #09090b;
-  --gr-surface: #18181b;
-  --gr-elevated: #1f1f23;
-  --gr-sidebar: #09090b;
-  --gr-sidebar-border: #2a2a2e;
-  --gr-ink: #fafafa;
-  --gr-slate: #d4d4d8;
-  --gr-muted: #a1a1aa;
-  --gr-hairline: #2a2a2e;
-  --gr-rule: #3f3f46;
-  --gr-primary: #ffffff;
-  --gr-accent: #2dd4bf;
-  --gr-amber: #f5a524;
-  --gr-brick: #f87171;
-  --gr-indigo: #93b4f5;
-  --gr-status-todo: #a1a1aa;
-  --gr-status-in-progress: #2dd4bf;
-  --gr-status-blocked: #f5a524;
-  --gr-status-completed: #9ca3af;
-  --gr-cal-event-text: #09090b;
-
-  --gr-primary-bg: #123330;
-  --gr-amber-bg: #33230c;
-  --gr-brick-bg: #3a1a1a;
-  --gr-indigo-bg: #16233a;
-  --gr-neutral-bg: #232326;
+  /* 暗色只改需要单独校准的几档；其余别名跟着上面的 token 自动换值 */
+  --gr-slate: #d4d4d4;
+  --gr-amber: #fbbf24;
+  --gr-indigo: var(--accent-strong);
+  --gr-status-todo: #a3a3a3;
+  --gr-status-blocked: #fbbf24;
+  --gr-status-completed: #737373;
+  --gr-cal-event-text: #0a0a0a;
 
   --gr-shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.48);
 }
@@ -1911,180 +1909,11 @@ body {
   }
 }
 
-/* ------------------------------------------------------------------ 动效基座
-   规范见 docs/design/08-motion-and-feedback.md §11，参数依据
-   docs/design/12-visual-and-motion-references.md 的 M1–M10。
-   只使用 CSS transition / @keyframes，不引入动画库。
+/* ------------------------------------------------------------------ 动效
+   路由转场、列表错峰、卡片悬停、数字滚动与骨架呼吸全部由 motion / 组件库承担
+   （见 AppShell、DataTable、BoardPage、MetricAnchor）；这里不再写 @keyframes
+   去复刻库已有的能力。
    ------------------------------------------------------------------------- */
-
-/* M1 路由转场：只作用于内容区，侧栏与顶栏不动；返回不做反向位移 */
-.gr-route-in {
-  animation: gr-route-in var(--gr-dur-slow) var(--gr-ease-out) both;
-}
-
-@keyframes gr-route-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* M2 列表错峰：仅首次加载挂载；单行 120ms，错峰 30ms，最多前 8 行 */
-.gr-stagger tbody > tr,
-.gr-stagger > li {
-  animation: gr-row-in var(--gr-dur-fast) var(--gr-ease-out) both;
-}
-
-.gr-stagger tbody > tr:nth-child(1),
-.gr-stagger > li:nth-child(1) {
-  animation-delay: 0ms;
-}
-
-.gr-stagger tbody > tr:nth-child(2),
-.gr-stagger > li:nth-child(2) {
-  animation-delay: 30ms;
-}
-
-.gr-stagger tbody > tr:nth-child(3),
-.gr-stagger > li:nth-child(3) {
-  animation-delay: 60ms;
-}
-
-.gr-stagger tbody > tr:nth-child(4),
-.gr-stagger > li:nth-child(4) {
-  animation-delay: 90ms;
-}
-
-.gr-stagger tbody > tr:nth-child(5),
-.gr-stagger > li:nth-child(5) {
-  animation-delay: 120ms;
-}
-
-.gr-stagger tbody > tr:nth-child(6),
-.gr-stagger > li:nth-child(6) {
-  animation-delay: 150ms;
-}
-
-.gr-stagger tbody > tr:nth-child(7),
-.gr-stagger > li:nth-child(7) {
-  animation-delay: 180ms;
-}
-
-.gr-stagger tbody > tr:nth-child(8),
-.gr-stagger > li:nth-child(8) {
-  animation-delay: 210ms;
-}
-
-.gr-stagger tbody > tr:nth-child(n + 9),
-.gr-stagger > li:nth-child(n + 9) {
-  animation-delay: 0ms;
-}
-
-@keyframes gr-row-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* M3 悬停 / 按下 / 禁用：只改颜色，不缩放、不改尺寸 */
-.gr-interactive {
-  transition:
-    background-color var(--gr-dur-fast) var(--gr-ease-out),
-    border-color var(--gr-dur-fast) var(--gr-ease-out),
-    color var(--gr-dur-fast) var(--gr-ease-out);
-}
-
-.gr-interactive:disabled,
-.gr-interactive[aria-disabled='true'] {
-  transition: none;
-}
-
-/* M4 数字变化：即时替换数字，仅用 120ms 底色提示；禁止滚动计数与翻牌 */
-.gr-metric-flash {
-  background-color: var(--gr-primary-bg);
-  transition: background-color var(--gr-dur-fast) var(--gr-ease-out);
-}
-
-/* M6 骨架微光：与真实内容同高；减少动效时退化为静态底色 */
-.gr-skeleton {
-  background-image: linear-gradient(
-    90deg,
-    var(--gr-hairline) 0%,
-    var(--gr-canvas) 50%,
-    var(--gr-hairline) 100%
-  );
-  background-size: 200% 100%;
-  border-radius: var(--gr-radius-xs);
-  animation: gr-shimmer 1.4s linear infinite;
-}
-
-@keyframes gr-shimmer {
-  from {
-    background-position: 200% 0;
-  }
-  to {
-    background-position: -200% 0;
-  }
-}
-
-/* M7 空态入场：180ms 淡入 + 4px 上移；容器最小高度 240px 防抖动 */
-.gr-rise-in {
-  min-height: 240px;
-  animation: gr-rise-in var(--gr-dur-mid) var(--gr-ease-out) both;
-}
-
-@keyframes gr-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* M8 错误态不淡入：直接可见，只保留 120ms 行内高亮 */
-.gr-error-in {
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gr-route-in,
-  .gr-rise-in,
-  .gr-stagger tbody > tr,
-  .gr-stagger > li {
-    animation: none;
-  }
-
-  .gr-skeleton {
-    background: var(--gr-hairline);
-    animation: none;
-  }
-
-  .gr-metric-flash {
-    background: transparent;
-    transition: none;
-  }
-
-  .gr-interactive,
-  .board__col,
-  .board__row {
-    transition: none;
-  }
-
-  .board__row--dragging {
-    transform: none;
-    box-shadow: none;
-  }
-}
 
 /* ------------------------------------------------------------------ 组件层
    统一状态标签、优先级、空态、表格、锚点、骨架与拖拽落位。
@@ -2092,315 +1921,17 @@ body {
    颜色只来自 --gr-* 变量；层级靠留白、描边与字号，不新增阴影（A12）。
    ------------------------------------------------------------------------- */
 
-/* 状态标签：文字 + 底色成对；受限与临期用「实底 / 虚描边」两种形态区分 */
-.gr-status-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 22px;
-  margin-inline-end: 0;
-  padding: 0 var(--gr-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--gr-radius-sm);
-  font-size: var(--gr-text-xs);
-  font-weight: 500;
-  line-height: var(--gr-leading-xs);
-  white-space: nowrap;
-}
+/* 状态标签与优先级标签的配色/尺寸交给 shadcn Badge，本文件不再维护 */
 
-.gr-status-tag__dot {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: var(--gr-radius-xs);
-  background: currentColor;
-}
+/* 空态 / 失败态骨架由 EmptyState 用 motion + 工具类完成 */
 
-.gr-status-tag--todo {
-  border-color: var(--gr-hairline);
-  background: var(--gr-neutral-bg);
-  color: var(--gr-status-todo);
-}
+/* 表格行错峰由 DataTable 的 motion 列表承担 */
 
-.gr-status-tag--progress {
-  border-color: var(--gr-accent);
-  background: var(--gr-primary-bg);
-  color: var(--gr-status-in-progress);
-}
+/* 表格操作列的显隐由 Tailwind 的 group-hover 承担，不再写独立类 */
 
-.gr-status-tag--blocked {
-  border-color: var(--gr-amber);
-  background: var(--gr-amber-bg);
-  color: var(--gr-status-blocked);
-}
+/* 徽标统一用 shadcn Badge，本文件不再定义尺寸与配色 */
 
-.gr-status-tag--done {
-  background: var(--gr-neutral-bg);
-  color: var(--gr-status-completed);
-  font-weight: 400;
-}
-
-.gr-status-tag--done .gr-status-tag__dot {
-  border: 1px solid currentColor;
-  background: transparent;
-}
-
-.gr-status-tag--overdue {
-  border-color: var(--gr-brick);
-  background: var(--gr-brick-bg);
-  color: var(--gr-brick);
-  font-weight: 600;
-}
-
-.gr-status-tag--due-soon {
-  border: 1px dashed var(--gr-amber);
-  background: transparent;
-  color: var(--gr-amber);
-}
-
-.gr-status-dot {
-  display: inline-block;
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--gr-radius-xs);
-  background: var(--gr-status-todo);
-}
-
-.gr-status-dot--progress {
-  background: var(--gr-status-in-progress);
-}
-
-.gr-status-dot--blocked {
-  background: var(--gr-status-blocked);
-}
-
-.gr-status-dot--done {
-  background: var(--gr-status-completed);
-}
-
-.gr-status-dot--overdue {
-  background: var(--gr-brick);
-}
-
-.gr-status-dot--due-soon {
-  background: var(--gr-amber);
-}
-
-/* 优先级：中性灰阶，不复用状态色；高=实底、中=描边、低=纯文字 */
-.gr-priority {
-  height: 20px;
-  margin-inline-end: 0;
-  padding: 0 6px;
-  border-radius: var(--gr-radius-xs);
-  font-size: var(--gr-text-xs);
-  line-height: var(--gr-leading-xs);
-  font-weight: 600;
-}
-
-.gr-priority--high {
-  background: var(--gr-ink);
-  color: var(--gr-surface);
-}
-
-.gr-priority--mid {
-  border: 1px solid var(--gr-rule);
-  background: transparent;
-  color: var(--gr-slate);
-}
-
-.gr-priority--low {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--gr-muted);
-  font-weight: 400;
-}
-
-/* 空态 / 失败态：同一骨架、同一左对齐基线；只有错误态换砖红且不做入场 */
-.gr-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--gr-space-3);
-  padding: var(--gr-space-7) 0 var(--gr-space-6);
-  border-top: 1px solid var(--gr-hairline);
-}
-
-.gr-empty__art {
-  color: var(--gr-rule);
-}
-
-.gr-empty__title {
-  margin: 0;
-  color: var(--gr-ink);
-  font-size: var(--gr-text-lg);
-  font-weight: 600;
-  line-height: var(--gr-leading-lg);
-}
-
-.gr-empty__text {
-  max-width: 480px;
-  margin: 0;
-  color: var(--gr-slate);
-  font-size: var(--gr-text-sm);
-  line-height: var(--gr-leading-sm);
-}
-
-.gr-empty__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gr-space-2);
-  margin-top: var(--gr-space-1);
-}
-
-.gr-empty--error .gr-empty__art,
-.gr-empty--error .gr-empty__title {
-  color: var(--gr-brick);
-}
-
-/* 表格：结构由 DataTable 的原生 table 承担；这里只补行错峰与操作列 */
-.gr-stagger > tr {
-  animation: gr-row-in var(--gr-dur-fast) var(--gr-ease-out) both;
-}
-
-.gr-table-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0;
-  white-space: nowrap;
-  /* 行高不变：操作列宽固定，透明度切换不参与布局 */
-  opacity: 0;
-  transition: opacity 150ms ease;
-}
-
-.gr-table tbody tr:hover .gr-table-actions,
-.gr-table tbody tr:focus-within .gr-table-actions,
-.gr-table-actions:focus-within {
-  opacity: 1;
-}
-
-/* 触屏没有 hover，直接常显，避免操作不可达 */
-@media (hover: none) {
-  .gr-table-actions {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gr-table-actions {
-    transition: none;
-  }
-}
-
-/* 徽标：沿用原 Tag 的尺寸与描边，不引入新色 */
-.gr-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 6px;
-  border: 1px solid var(--gr-rule);
-  border-radius: var(--gr-radius-xs);
-  background: var(--gr-neutral-bg);
-  color: var(--gr-slate);
-  font-size: var(--gr-text-xs);
-  line-height: var(--gr-leading-xs);
-  white-space: nowrap;
-}
-
-.gr-badge--info {
-  border-color: color-mix(in oklab, var(--gr-accent) 40%, var(--gr-hairline));
-  background: var(--gr-primary-bg);
-  color: var(--gr-accent);
-}
-
-/* 表格内的文字链接：可点击但不做成按钮 */
-.gr-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--gr-accent);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-}
-
-.gr-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* 确认按钮的单次微光：只扫一遍，不做无限循环装饰 */
-.gr-shimmer-button__sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    105deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.22) 48%,
-    transparent 62%
-  );
-  transform: translateX(-120%);
-  animation: gr-sheen 1.8s var(--gr-ease-out) 180ms 1 both;
-  pointer-events: none;
-}
-
-[data-theme='dark'] .gr-shimmer-button__sheen {
-  background: linear-gradient(
-    105deg,
-    transparent 30%,
-    rgba(9, 9, 11, 0.18) 48%,
-    transparent 62%
-  );
-}
-
-@keyframes gr-sheen {
-  to {
-    transform: translateX(120%);
-  }
-}
-
-/* 读取超时后的行内骨架 */
-.gr-skeleton,
-.gr-shimmer-bar {
-  background-image: linear-gradient(
-    90deg,
-    var(--gr-hairline) 0%,
-    var(--gr-canvas) 50%,
-    var(--gr-hairline) 100%
-  );
-  background-size: 200% 100%;
-  animation: gr-shimmer 1.4s linear infinite;
-}
-
-.gr-shimmer-bar {
-  display: block;
-  height: 14px;
-  border-radius: var(--gr-radius-xs);
-}
-
-/* 骨架：表格行骨架与真实行高一致，只做静默占位 */
-.gr-skeleton-table {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gr-space-2);
-  padding-top: var(--gr-space-3);
-  border-top: 1px solid var(--gr-rule);
-}
-
-.gr-skeleton-table__row {
-  display: block;
-  width: 100%;
-  height: 40px;
-}
-
-.gr-skeleton-table__row:nth-child(2n) {
-  width: 82%;
-}
-
-.gr-skeleton-table__row:nth-child(3n) {
-  width: 92%;
-}
+/* 链接按钮用 shadcn Button variant="link"；微光用 ui/shimmer-button；骨架用 ui/skeleton */
 
 /* 统计锚点：危险档用左侧 2px 色条 + 砖红数字，仍然不加阴影 */
 .dash-anchor.gr-anchor--danger {
@@ -2426,27 +1957,7 @@ body {
   line-height: var(--gr-leading-xs);
 }
 
-/* 看板落位：从目标列轻落到新列，只做 180ms 透明度 + 4px 归位 */
-.board__row--landed {
-  animation: gr-land var(--gr-dur-mid) var(--gr-ease-out) both;
-}
-
-@keyframes gr-land {
-  from {
-    opacity: 0.55;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .board__row--landed {
-    animation: none;
-  }
-}
+/* 看板落位由 BoardPage 的 motion layout 承担 */
 
 .gr-calendar-legend {
   display: flex;

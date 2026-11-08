@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -40,14 +41,17 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center p-6">
+    <div className="flex min-h-full items-center justify-center bg-muted p-6 dark:bg-background">
       <Card className="w-full max-w-[460px]">
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2">
             <span className="text-2xl font-semibold tracking-tight">GoalRoute</span>
-            <span className={real ? 'gr-badge gr-badge--info' : 'gr-badge'}>
+            <Badge
+              variant="outline"
+              className={real ? 'border-accent-strong/40 text-accent-strong' : 'text-muted-foreground'}
+            >
               {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
-            </span>
+            </Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">

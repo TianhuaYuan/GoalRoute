@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { NumberTicker } from './ui/number-ticker';
+import { Skeleton } from './ui/skeleton';
 
 export interface MetricFact {
   label: string;
@@ -66,10 +68,10 @@ export function MetricAnchor({
         {label}
       </p>
       {loading ? (
-        <span className="gr-skeleton gr-anchor__skeleton" aria-hidden="true" />
+        <Skeleton className="my-1 mb-3 h-10 w-[120px]" aria-hidden="true" />
       ) : (
         <p className="dash-anchor__value tabular-nums" data-testid={valueTestId}>
-          {value}
+          {typeof value === 'number' ? <NumberTicker value={value} startValue={value} /> : value}
         </p>
       )}
       {facts && facts.length > 0 ? (

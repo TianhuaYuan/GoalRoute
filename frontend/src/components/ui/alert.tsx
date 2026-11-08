@@ -1,7 +1,7 @@
 // 来源：shadcn/ui（MIT，https://github.com/shadcn-ui/ui）
 // 原路径：apps/v4/registry/new-york-v4/ui/alert.tsx
 // 改动：只保留页面在用的 info / warning / success / error 四态与 action 插槽；
-// 颜色全部走 --gr-* 语义变量，不新增调色。
+// 底色统一为中性（card），只用左侧 2px 色条与图标表达语义，避免大面积暖色底。
 
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -17,17 +17,17 @@ const TONE_ICON = {
 } as const;
 
 const TONE_CLASS: Record<AlertTone, string> = {
-  info: 'border-[var(--gr-rule)] bg-[color-mix(in_oklab,var(--gr-neutral-bg)_70%,transparent)] text-foreground',
-  success: 'border-[color-mix(in_oklab,var(--gr-accent)_35%,var(--gr-hairline))] bg-[color-mix(in_oklab,var(--gr-accent)_8%,var(--gr-surface))] text-foreground',
-  warning: 'border-[color-mix(in_oklab,var(--gr-amber)_35%,var(--gr-hairline))] bg-[color-mix(in_oklab,var(--gr-amber)_8%,var(--gr-surface))] text-foreground',
-  error: 'border-[color-mix(in_oklab,var(--gr-brick)_40%,var(--gr-hairline))] bg-[color-mix(in_oklab,var(--gr-brick)_8%,var(--gr-surface))] text-foreground',
+  info: 'border-border border-l-2 border-l-muted-foreground/40 bg-card text-foreground',
+  success: 'border-border border-l-2 border-l-accent-strong/60 bg-card text-foreground',
+  warning: 'border-border border-l-2 border-l-amber-600/70 bg-card text-foreground',
+  error: 'border-border border-l-2 border-l-destructive/70 bg-card text-foreground',
 };
 
 const TONE_ICON_CLASS: Record<AlertTone, string> = {
   info: 'text-muted-foreground',
-  success: 'text-[var(--gr-accent)]',
-  warning: 'text-[var(--gr-amber)]',
-  error: 'text-[var(--gr-brick)]',
+  success: 'text-accent-strong',
+  warning: 'text-amber-600 dark:text-amber-400',
+  error: 'text-destructive',
 };
 
 interface AlertProps {

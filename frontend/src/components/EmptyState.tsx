@@ -1,4 +1,6 @@
+import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 
 export type EmptyVariant = 'no-data' | 'no-result' | 'error';
 
@@ -12,22 +14,29 @@ interface EmptyStateProps {
 /**
  * 空态与页内错误态。结构取自 shadcn 的 empty 区块约定：
  * 图标框 + 标题 + 一句行动指引 + 一个动作，左对齐贴内容区基线。
- * - 失败态用砖红，且不做入场淡入（避免"错误在动"）。
- * - 三种变体区分「还没有数据」「筛选无结果」「读取失败」。
+ * - 入场交给 motion（180ms 位移 + 淡入），prefers-reduced-motion 下直接出现。
+ * - 失败态不做入场（避免"错误在动"），只用砖红区分。
  */
 export function EmptyState({ variant = 'no-data', title, description, actions }: EmptyStateProps) {
   const isError = variant === 'error';
+  const reduce = useReducedMotion();
+
   return (
-    <div
-      className={`gr-empty gr-empty--${variant}${isError ? '' : ' gr-rise-in'} flex flex-col items-start gap-3 border-t border-[var(--gr-hairline)] py-12`}
+    <motion.div
+      initial={isError || reduce ? false : { opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduce ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
+      data-variant={variant}
+      className="flex min-h-[240px] flex-col items-start gap-3 border-t border-border py-12"
       role={isError ? 'alert' : 'status'}
     >
       <div
-        className={`flex size-9 items-center justify-center rounded-md border ${
+        className={cn(
+          'flex size-9 items-center justify-center rounded-md border',
           isError
-            ? 'border-[var(--gr-brick)]/30 bg-[var(--gr-brick-bg)] text-[var(--gr-brick)]'
-            : 'border-[var(--gr-hairline)] bg-[var(--gr-neutral-bg)] text-[var(--gr-slate)]'
-        }`}
+            ? 'border-destructive/30 bg-destructive/10 text-destructive'
+            : 'border-border bg-muted text-muted-foreground',
+        )}
         aria-hidden="true"
       >
         {variant === 'no-result' ? (
@@ -53,18 +62,16 @@ export function EmptyState({ variant = 'no-data', title, description, actions }:
         )}
       </div>
       <p
-        className={`m-0 text-lg font-semibold ${isError ? 'text-[var(--gr-brick)]' : 'text-[var(--gr-ink)]'}`}
+        className={cn('m-0 text-lg font-semibold', isError ? 'text-destructive' : 'text-foreground')}
         role="heading"
         aria-level={2}
       >
         {title}
       </p>
       {description ? (
-        <p className="m-0 max-w-[48ch] text-sm leading-relaxed text-[var(--gr-slate)]">
-          {description}
-        </p>
+        <p className="m-0 max-w-[48ch] text-sm leading-relaxed text-muted-foreground">{description}</p>
       ) : null}
       {actions ? <div className="mt-1 flex flex-wrap gap-2">{actions}</div> : null}
-    </div>
+    </motion.div>
   );
 }
