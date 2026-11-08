@@ -151,6 +151,7 @@ export function BoardPage() {
   return (
     <PageContainer
       title="任务看板"
+      summary="四列卡片流是这页的主角：拖拽或改行尾状态即可推进，其余字段去任务列表改。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
@@ -168,17 +169,21 @@ export function BoardPage() {
         </div>
       }
     >
-      <div className="board-note">
-        <Alert
-          tone="info"
-          title={
-            real
+      <details className="board-note group">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+          看板说明与接口约定
+        </summary>
+        <div className="mt-2 max-w-[40em] rounded-md border border-[var(--gr-hairline)] bg-[var(--gr-muted)]/40 px-3 py-2 text-xs leading-[1.6] text-[var(--gr-slate)]">
+          <p className="m-0 font-medium text-[var(--gr-ink)]">
+            {real
               ? '看板、任务列表与日历读取同一份已确认任务；拖拽或点行尾状态都走 PATCH /tasks/{taskId} 与 sourceVersion 校验。'
-              : '看板、任务列表与日历共用同一份已确认任务；拖拽或点行尾状态都会走同一个状态变更。'
-          }
-          description="失败时这一行会回到原列，并在页面上给出失败原因和重试入口，不只用一条提示就消失。"
-        />
-      </div>
+              : '看板、任务列表与日历共用同一份已确认任务；拖拽或点行尾状态都会走同一个状态变更。'}
+          </p>
+          <p className="m-0 mt-1">
+            失败时这一行会回到原列，并在页面上给出失败原因和重试入口，不只用一条提示就消失。
+          </p>
+        </div>
+      </details>
 
       {failure ? (
         <div className="board-failure">
@@ -246,10 +251,12 @@ export function BoardPage() {
                 }}
               >
                 <header className="board__col-head">
-                  <h2 className="board__col-title">{TASK_STATUS_LABEL[status]}</h2>
-                  <span className="board__count">{columnTasks.length}</span>
+                  <span className="flex items-baseline gap-2">
+                    <h2 className="board__col-title">{TASK_STATUS_LABEL[status]}</h2>
+                    <span className="board__count">{columnTasks.length}</span>
+                  </span>
+                  <p className="board__col-hint">{COLUMN_HINT[status]}</p>
                 </header>
-                <p className="board__col-hint">{COLUMN_HINT[status]}</p>
                 {columnTasks.length === 0 ? (
                   <p className="board__col-empty">
                     {over ? '松手放到这里' : '把这一列的行拖过来，或改行尾状态。'}

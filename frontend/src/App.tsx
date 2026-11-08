@@ -13,6 +13,12 @@ import { useDemoSession } from './session';
 
 const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => ({ default: module.CalendarPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const StyleGuidePage = lazy(() =>
+  import('./pages/StyleGuidePage').then((module) => ({ default: module.StyleGuidePage })),
+);
+
+/** 样张页只在开发构建或显式 ?dev=1 时挂载，生产默认不可见 */
+const showStyleGuide = import.meta.env.DEV || new URLSearchParams(window.location.search).get('dev') === '1';
 
 function LoadingBlock({ label }: { label: string }) {
   return (
@@ -70,6 +76,16 @@ export function AppRoutes() {
             </LaterPage>
           }
         />
+        {showStyleGuide ? (
+          <Route
+            path="/styleguide"
+            element={
+              <LaterPage>
+                <StyleGuidePage />
+              </LaterPage>
+            }
+          />
+        ) : null}
       </Route>
       <Route path="/" element={<HomeGate />} />
       <Route path="*" element={<HomeGate />} />

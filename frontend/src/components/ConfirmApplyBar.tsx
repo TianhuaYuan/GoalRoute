@@ -59,7 +59,7 @@ export function ConfirmApplyBar({
             aria-describedby={reasonId}
             onClick={onConfirm}
           >
-            {real ? '确认并应用（真实接口）' : '确认并应用（原型模拟）'}
+            确认并应用
           </ShimmerButton>
         </div>
       </div>

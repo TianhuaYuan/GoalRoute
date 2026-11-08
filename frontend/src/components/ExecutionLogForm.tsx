@@ -64,8 +64,8 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
   };
 
   return (
-    <form className="grid max-w-[640px] gap-4" onSubmit={submit} noValidate>
-      <div className="grid gap-1.5">
+    <form className="grid max-w-[640px] gap-6" onSubmit={submit} noValidate>
+      <div className="grid gap-2">
         <Label htmlFor="execution-task">任务</Label>
         <Select
           value={taskId}
@@ -83,7 +83,7 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
       </div>
 
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm leading-none font-medium">这次记下的是</legend>
+        <legend className="mb-1 text-sm leading-5 font-medium">这次记下的是</legend>
         <div className="flex flex-wrap gap-4">
           {(['完成内容', '受阻原因'] as LogOutcome[]).map((item) => (
             <label className="inline-flex items-center gap-2 text-sm" key={item}>
@@ -101,7 +101,7 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
         </div>
       </fieldset>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="execution-note">内容</Label>
         <Textarea
           id="execution-note"
@@ -112,7 +112,7 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
         />
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="execution-minutes">实际分钟</Label>
         <Input
           id="execution-minutes"
@@ -123,10 +123,12 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
           onChange={(event) => setMinutes(event.target.value)}
           aria-label="实际分钟"
         />
-        <p className="text-xs text-muted-foreground">非负整数。0 表示这次明确没有投入，不是未知。</p>
+        <p className="m-0 max-w-[40em] text-xs leading-[1.6] text-muted-foreground">
+          非负整数。0 表示这次明确没有投入，不是未知。
+        </p>
       </div>
 
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="execution-recorded-at">记录时间</Label>
         <Input
           id="execution-recorded-at"
@@ -135,7 +137,7 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
           onChange={(event) => setRecordedAt(event.target.value)}
           aria-label="记录时间"
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="m-0 max-w-[40em] text-xs leading-[1.6] text-muted-foreground">
           可留空，留空时用当前时间。真实接口模式下本时间只作参考，服务端记录时间为准。系统不验证现实中的学习成果。
         </p>
       </div>

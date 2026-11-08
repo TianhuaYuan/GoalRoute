@@ -178,7 +178,7 @@ describe('PlanningPage', () => {
     expect(
       (await screen.findAllByText(/当前没有待审方案，也没有已确认任务/)).length,
     ).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: '生成初始计划（原型模拟）' }));
+    fireEvent.click(screen.getByRole('button', { name: '生成初始计划' }));
 
     await waitFor(() => expect(generateInitial).toHaveBeenCalledWith('g1'));
   });
@@ -326,7 +326,7 @@ describe('PlanningPage', () => {
       ),
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: '确认并应用（原型模拟）' }));
+    fireEvent.click(await screen.findByRole('button', { name: '确认并应用' }));
 
     await waitFor(() => expect(confirmShownDiffs).toHaveBeenCalledWith('p1'));
     const result = await screen.findByText(/已在浏览器内应用差异，未请求后端/);

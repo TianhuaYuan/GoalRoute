@@ -3,6 +3,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -136,47 +142,52 @@ export function ExecutionPage() {
   return (
     <PageContainer
       title="执行记录"
+      summary="这页只完成一件事：给一个已确认任务记下这次投入的时间与产出；其余入口收在「更多」里。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
         { title: '执行记录' },
       ]}
+      extra={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm">
+              更多
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/tasks`)}>
+              回到阶段任务
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/calendar`)}>
+              看日历联动
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
     >
-      <Alert
-        tone="info"
-        title={
-          real
-            ? '执行记录写入本地开发后端；记录时间以服务端为准。'
-            : '记录时间以你填写的为准。系统不验证现实中的学习成果。'
-        }
-        description={
-          real
-            ? '实际分钟与内容会写入执行记录，并在同一事务推进目标来源版本。记录只新增；创建后 24 小时内仅本人可更正实际分钟数与备注，且写入审计（U-10）；填写的记录时间只作参考，服务端时间才进正式事实。'
-            : '创建后 24 小时内仅本人可更正实际分钟数与备注，更正会写入审计。'
-        }
-      />
+      <details className="mb-4">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+          记录规则与接口约定
+        </summary>
+        <div className="mt-2 max-w-[40em] rounded-md border border-[var(--gr-hairline)] bg-[var(--gr-muted)]/40 px-3 py-2 text-xs leading-[1.6] text-[var(--gr-slate)]">
+          <p className="m-0 font-medium text-[var(--gr-ink)]">
+            {real
+              ? '执行记录写入本地开发后端；记录时间以服务端为准。'
+              : '记录时间以你填写的为准。系统不验证现实中的学习成果。'}
+          </p>
+          <p className="m-0 mt-1">
+            {real
+              ? '实际分钟与内容会写入执行记录，并在同一事务推进目标来源版本。记录只新增；创建后 24 小时内仅本人可更正实际分钟数与备注，且写入审计（U-10）；填写的记录时间只作参考，服务端时间才进正式事实。'
+              : '创建后 24 小时内仅本人可更正实际分钟数与备注，更正会写入审计。'}
+          </p>
+        </div>
+      </details>
       {!knownTask ? (
-        <div className="mt-3">
+        <div className="mb-4">
           <Alert tone="warning" title="地址里的 taskId 不是本目标的已确认任务。" />
         </div>
       ) : null}
-      <section className="execution-recent" aria-label="最近一次记录">
-        <p className="execution-recent__label">最近一次记录</p>
-        {latestLog ? (
-          <p className="execution-recent__body">
-            {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
-            {latestLog.actualMinutes} 分钟
-            {latestLog.recordedAt ? (
-              <span className="execution-recent__meta">
-                {' '}
-                · {latestLog.recordedAt.replace('T', ' ').slice(5, 16)}
-              </span>
-            ) : null}
-          </p>
-        ) : (
-          <p className="execution-recent__body">还没有执行投入记录。</p>
-        )}
-      </section>
       {tasks.length === 0 ? (
         <p className="detail-inline-note">还没有已确认的任务，暂时不能追加执行记录。</p>
       ) : (
@@ -210,6 +221,23 @@ export function ExecutionPage() {
           {result}
         </p>
       ) : null}
+      <section className="execution-recent" aria-label="最近一次记录">
+        <p className="execution-recent__label">最近一次记录</p>
+        {latestLog ? (
+          <p className="execution-recent__body">
+            {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
+            {latestLog.actualMinutes} 分钟
+            {latestLog.recordedAt ? (
+              <span className="execution-recent__meta">
+                {' '}
+                · {latestLog.recordedAt.replace('T', ' ').slice(5, 16)}
+              </span>
+            ) : null}
+          </p>
+        ) : (
+          <p className="execution-recent__body">还没有执行投入记录。</p>
+        )}
+      </section>
       <section className="execution-result-table" aria-label="本目标的执行记录">
         <h2 className="execution-section__title">本目标的执行记录</h2>
         <DataTable<ExecutionLog>
@@ -267,14 +295,6 @@ export function ExecutionPage() {
         </DialogContent>
       </Dialog>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>
-          回到阶段任务
-        </Button>
-        <Button variant="outline" onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>
-          看日历联动
-        </Button>
-      </div>
     </PageContainer>
   );
 }

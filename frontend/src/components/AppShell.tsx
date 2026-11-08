@@ -122,7 +122,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       )}
     >
       <span aria-hidden className="size-2.5 rotate-45 rounded-[3px] bg-primary" />
-      {collapsed ? null : <span className="text-[15px] font-semibold tracking-tight">GoalRoute</span>}
+      {collapsed ? null : <span className="text-lg leading-6 font-semibold tracking-tight">GoalRoute</span>}
     </Link>
   );
 }
@@ -188,7 +188,7 @@ function SideNav({
           {collapsed ? (
             <span aria-hidden className="mx-2 mb-1 h-px bg-[var(--gr-hairline)]" />
           ) : (
-            <div className="px-2 pb-1 text-[11px] font-medium tracking-[0.08em] text-muted-foreground/80">
+            <div className="px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80">
               {group.label}
             </div>
           )}
@@ -228,7 +228,7 @@ function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle:
 
   return (
     <Breadcrumb className="hidden min-w-0 md:block">
-      <BreadcrumbList className="flex-nowrap gap-1.5 text-[13px]">
+      <BreadcrumbList className="flex-nowrap gap-1.5 text-xs">
         {parts.map((part, index) => (
           <span key={`${part.label}-${index}`} className="inline-flex items-center gap-1.5">
             {index > 0 ? <BreadcrumbSeparator /> : null}
@@ -397,7 +397,7 @@ export function AppShell() {
                 >
                   <Search className="size-3.5 shrink-0 opacity-70" />
                   <span className="flex-1 text-left">搜索或跳转</span>
-                  <kbd className="rounded border border-border bg-secondary px-1 font-sans text-[11px] leading-4 text-muted-foreground">
+                  <kbd className="rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground">
                     ⌘K
                   </kbd>
                 </button>
@@ -446,7 +446,7 @@ export function AppShell() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="sm" className="gap-2 px-2 font-normal">
-                      <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-[11px] font-medium text-foreground">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-2xs font-medium text-foreground">
                         {displayName.slice(0, 1)}
                       </span>
                       <span className="hidden max-w-[160px] truncate text-sm text-muted-foreground min-[1400px]:block">
@@ -563,7 +563,7 @@ export function AppShell() {
               </CommandItem>
             </CommandGroup>
           </CommandList>
-          <div className="flex items-center justify-between border-t border-[var(--gr-hairline)] px-3 py-1.5 text-[11px] text-muted-foreground">
+          <div className="flex items-center justify-between border-t border-[var(--gr-hairline)] px-3 py-1.5 text-2xs text-muted-foreground">
             <span>回车跳转 · G 后接 B/D/T/P</span>
             <CommandShortcut>⌘K 关闭</CommandShortcut>
           </div>

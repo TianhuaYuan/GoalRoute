@@ -62,14 +62,14 @@ export function EmptyState({ variant = 'no-data', title, description, actions }:
         )}
       </div>
       <p
-        className={cn('m-0 text-lg font-semibold', isError ? 'text-destructive' : 'text-foreground')}
+        className={cn('m-0 text-lg leading-6 font-semibold', isError ? 'text-destructive' : 'text-foreground')}
         role="heading"
         aria-level={2}
       >
         {title}
       </p>
       {description ? (
-        <p className="m-0 max-w-[48ch] text-sm leading-relaxed text-muted-foreground">{description}</p>
+        <p className="gr-measure m-0 text-sm leading-[1.6] text-muted-foreground">{description}</p>
       ) : null}
       {actions ? <div className="mt-1 flex flex-wrap gap-2">{actions}</div> : null}
     </motion.div>

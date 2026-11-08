@@ -12,22 +12,25 @@
   --font-mono:
     ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
-  /* 字号阶梯：12 meta / 14 正文 / 16 区块小标题 / 20 区块标题 / 28 页标题 / 32 指标
-     与 shadcn 默认一致（text-sm 14），层级靠字号差而不是留白硬撑 */
-  --text-xs: 12px;
-  --text-xs--line-height: 18px;
+  /* 字号只有 6 档：12 标签 / 13 次要 / 14 正文与表格 / 16 区块标题 / 20 页面标题 / 28 标题与大数值。
+     层级由「字号 + 字重 + 颜色」三者叠加，不再靠随便调灰。 */
+  --text-2xs: 12px;
+  --text-2xs--line-height: 16px;
+  --text-xs: 13px;
+  --text-xs--line-height: 20px;
   --text-sm: 14px;
-  --text-sm--line-height: 20px;
+  --text-sm--line-height: 22px;
   --text-base: 14px;
-  --text-base--line-height: 21px;
+  --text-base--line-height: 22px;
   --text-lg: 16px;
   --text-lg--line-height: 24px;
   --text-xl: 20px;
   --text-xl--line-height: 28px;
   --text-2xl: 28px;
-  --text-2xl--line-height: 34px;
-  --text-3xl: 32px;
-  --text-3xl--line-height: 38px;
+  --text-2xl--line-height: 32px;
+  /* 大数值与标题同字号、行高放到 36，保证中文标题比例落在 1.25–1.35 */
+  --text-3xl: 28px;
+  --text-3xl--line-height: 36px;
 
   /* 圆角：输入/按钮 6、卡片与浮层 10、其余 8；不出现 2 与 16 */
   --radius-sm: 4px;
@@ -191,22 +194,27 @@
   --gr-indigo-bg: var(--muted);
   --gr-neutral-bg: var(--muted);
 
-  /* 字号阶梯：12 / 14 / 16 / 20 / 24 / 30 / 34，不新增 18、28、32、40（05 T31–T34、T42；12 §3） */
+  /* 与 @theme 同一套字号：12 / 13 / 14 / 16 / 20 / 28，不再维护第二组值 */
   --gr-text-xs: 12px;
   --gr-text-sm: 14px;
   --gr-text-md: 16px;
   --gr-text-lg: 20px;
-  --gr-text-xl: 24px;
-  --gr-text-2xl: 30px;
-  --gr-text-metric: 34px;
+  --gr-text-xl: 28px;
+  --gr-text-2xl: 28px;
+  --gr-text-metric: 28px;
 
-  /* 行高：中文正文不压到 1.25（05 T39–T40） */
-  --gr-leading-xs: 18px;
+  /* 行高：正文 1.6、标题 1.3、表格 1.5 */
+  --gr-leading-xs: 16px;
   --gr-leading-sm: 22px;
   --gr-leading-md: 24px;
   --gr-leading-lg: 28px;
-  --gr-leading-xl: 32px;
-  --gr-leading-2xl: 38px;
+  --gr-leading-xl: 36px;
+  --gr-leading-2xl: 36px;
+  --gr-leading-body: 1.6;
+  --gr-leading-title: 1.3;
+  --gr-leading-cell: 1.5;
+  /* 正文与摘要的阅读宽度：40 个汉字（14px × 40 = 560px） */
+  --gr-measure: 40em;
 
   /* 圆角：2 / 4 / 6 / 10，8、12、16 一律映射到 10（05 T55–T58；12 §3） */
   --gr-radius-xs: 2px;
@@ -272,6 +280,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  /* 所有数字默认等宽，任务数/进度变化时列宽不跳 */
+  font-variant-numeric: tabular-nums;
+  /* 中英文与数字之间自动留 1/4 字空隙，不靠手敲空格 */
+  text-autospace: normal;
 }
 
 #root {
@@ -282,6 +294,70 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------------------------------------------------------------- 排版原子层
+   三级视觉层级：主=28/36 600 ink；次=16/24 600 ink 或 20/28 600；
+   辅=13/20 400 muted。标签与数值必须两档，不许同字号同颜色。
+   ------------------------------------------------------------------------- */
+.gr-label {
+  color: var(--gr-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 20px;
+}
+
+/* 12/16 只留给微标签、徽标与表头，不承担正文说明 */
+.gr-micro {
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+}
+
+.gr-value {
+  color: var(--gr-ink);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+}
+
+.gr-metric {
+  color: var(--gr-ink);
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 36px;
+}
+
+.gr-body {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.gr-secondary {
+  color: var(--gr-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* 正文与摘要限宽：40 个汉字，禁止通栏 */
+.gr-measure {
+  max-width: var(--gr-measure);
+}
+
+/* 中文全角标点、英文与代码半角；混排时括号不贴汉字 */
+.gr-text {
+  font-size: 14px;
+  line-height: 1.6;
+  line-break: strict;
+  overflow-wrap: break-word;
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+}
+
 /* 仪表盘：单锚点分区，分区之间只用 1px 分隔线 */
 .dash-anchor {
   padding: var(--gr-space-6) 0;
@@ -290,8 +366,10 @@ body {
 
 .dash-conclusion {
   margin: 0 0 var(--gr-space-3);
+  max-width: var(--gr-measure);
   color: var(--gr-slate);
   font-size: 14px;
+  line-height: 1.6;
 }
 
 .dash-anchor__label {
@@ -308,7 +386,7 @@ body {
   font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   font-size: var(--gr-font-metric);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
@@ -325,7 +403,8 @@ body {
 
 .dash-fact dt {
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .dash-fact dd {
@@ -337,12 +416,14 @@ body {
   font-size: 14px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  line-height: 22px;
 }
 
 .dash-fact__hint {
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
+  line-height: 20px;
 }
 
 .dash-meter {
@@ -367,9 +448,9 @@ body {
 .dash-section__title {
   margin: 0 0 var(--gr-space-4);
   color: var(--gr-ink);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.27;
+  line-height: 24px;
 }
 
 .dash-chart {
@@ -403,11 +484,11 @@ body {
 }
 
 .dash-note {
-  max-width: var(--gr-reading-max);
+  max-width: var(--gr-measure);
   margin: var(--gr-space-6) 0 0;
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 /* 日历事件片：FullCalendar 7 通过 color / contrastColor 注入这两个变量，
@@ -504,9 +585,10 @@ body {
 
 .detail-inline-note {
   margin: var(--gr-space-4) 0 0;
+  max-width: var(--gr-measure);
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .detail-facts-section {
@@ -531,13 +613,18 @@ body {
 
 .detail-fact dt {
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 20px;
 }
 
 .detail-fact dd {
   margin: 0;
   color: var(--gr-ink);
   font-size: 14px;
+  font-weight: 500;
+  line-height: 21px;
   overflow-wrap: anywhere;
 }
 
@@ -552,9 +639,9 @@ body {
 .detail-section__title {
   margin: 0 0 var(--gr-space-4);
   color: var(--gr-ink);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.27;
+  line-height: 24px;
 }
 
 /* 历史表行高由 DataTable 的 py-2 统一承担 */
@@ -574,14 +661,15 @@ body {
 .detail-timeline__meta {
   margin: 0;
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .detail-timeline__change {
   margin: var(--gr-space-1) 0 0;
   color: var(--gr-ink);
   font-size: 14px;
-  line-height: 1.5714;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -629,19 +717,23 @@ body {
 .execution-recent__label {
   margin: 0;
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 500;
   letter-spacing: 0.02em;
+  line-height: 20px;
 }
 
 .execution-recent__body {
   margin: 0;
   color: var(--gr-ink);
   font-size: 14px;
+  line-height: 1.6;
 }
 
 .execution-recent__meta {
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .execution-form {
@@ -653,19 +745,20 @@ body {
   margin: 0 0 var(--gr-space-4);
   color: var(--gr-status-in-progress);
   font-size: 14px;
+  line-height: 1.6;
   animation: gr-fade-in 180ms ease-out;
 }
 
 .execution-result-table {
-  margin-top: var(--gr-space-6);
+  margin-top: var(--gr-space-7);
 }
 
 .execution-section__title {
   margin: 0 0 var(--gr-space-4);
   color: var(--gr-ink);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.27;
+  line-height: 24px;
 }
 
 /* 执行记录表行高同样交给 DataTable */
@@ -781,14 +874,14 @@ body {
   color: var(--gr-ink);
   font-size: 16px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 24px;
 }
 
 .proposal-banner__note {
   margin: var(--gr-space-1) 0 0;
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .planning-meta {
@@ -796,11 +889,11 @@ body {
 }
 
 .planning-meta__summary {
-  max-width: var(--gr-reading-max);
+  max-width: var(--gr-measure);
   margin: var(--gr-space-2) 0 0;
   color: var(--gr-ink);
   font-size: 14px;
-  line-height: 1.5714;
+  line-height: 1.6;
 }
 
 .planning-messages {
@@ -812,6 +905,7 @@ body {
   color: var(--gr-ink);
   font-size: 14px;
   font-weight: 600;
+  line-height: 22px;
 }
 
 .planning-messages ul {
@@ -819,13 +913,14 @@ body {
   padding-left: 18px;
   color: var(--gr-slate);
   font-size: 14px;
-  line-height: 1.5714;
+  line-height: 1.6;
 }
 
 .planning-messages__footnote {
   margin: var(--gr-space-2) 0 0;
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .planning-change {
@@ -835,17 +930,17 @@ body {
 .planning-section__title {
   margin: 0;
   color: var(--gr-ink);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 600;
-  line-height: 1.27;
+  line-height: 24px;
 }
 
 .planning-section__note {
-  max-width: var(--gr-reading-max);
+  max-width: var(--gr-measure);
   margin: var(--gr-space-2) 0 var(--gr-space-4);
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 /* 差异对照阅读：左「已有计划」/ 右「AI 建议」，细线只连接同一处差异 */
@@ -880,7 +975,7 @@ body {
   border: 1px solid var(--gr-rule);
   border-radius: 2px;
   color: var(--gr-slate);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -912,12 +1007,12 @@ body {
 
 .diff-row__identity {
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .diff-row__id {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .diff-compare {
@@ -934,7 +1029,7 @@ body {
 .diff-column__label {
   margin: 0 0 var(--gr-space-2);
   color: var(--gr-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -944,7 +1039,7 @@ body {
   margin: 0;
   color: var(--gr-ink);
   font-size: 14px;
-  line-height: 1.5714;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -1009,8 +1104,8 @@ body {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--gr-space-2);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .diff-field__path {
@@ -1033,14 +1128,14 @@ body {
 .diff-row__reason {
   margin: var(--gr-space-3) 0 0;
   color: var(--gr-slate);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .diff-row__reason-label {
   margin-right: var(--gr-space-2);
   color: var(--gr-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -1057,7 +1152,7 @@ body {
 }
 
 .planning-commands {
-  margin-top: var(--gr-space-6);
+  margin-top: var(--gr-space-5);
   padding-top: var(--gr-space-4);
   border-top: 1px solid var(--gr-hairline);
 }
@@ -1096,8 +1191,10 @@ body {
 
 .planning-commands__hint {
   margin: var(--gr-space-2) 0 0;
+  max-width: var(--gr-measure);
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .planning-commands__body {
@@ -1110,7 +1207,8 @@ body {
 
 .planning-command-summary > span {
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .planning-command-fields {
@@ -1129,7 +1227,8 @@ body {
 
 .planning-command-field > span {
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .planning-command-field--reason {
@@ -1139,6 +1238,7 @@ body {
 .planning-result {
   margin: var(--gr-space-4) 0 0;
   font-size: 14px;
+  line-height: 1.6;
   animation: gr-fade-in 180ms ease-out;
 }
 
@@ -1158,6 +1258,7 @@ body {
   margin: var(--gr-space-3) 0 0;
   color: var(--gr-slate);
   font-size: 14px;
+  line-height: 1.6;
 }
 
 .proposal-confirm {
@@ -1188,8 +1289,8 @@ body {
 
 .proposal-confirm__copy {
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .proposal-confirm__copy strong {
@@ -1253,9 +1354,10 @@ body {
 
 .detail-spine__note {
   margin: var(--gr-space-2) 0 var(--gr-space-5);
+  max-width: var(--gr-measure);
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.5714;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .detail-spine__empty {
@@ -1627,11 +1729,11 @@ body {
 }
 
 .detail-spine__note {
-  max-width: var(--gr-reading-max);
+  max-width: var(--gr-measure);
   margin: 0 0 var(--gr-space-4);
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 @media (max-width: 767px) {
@@ -1705,36 +1807,43 @@ body {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: var(--gr-space-2);
   padding: var(--gr-space-3) var(--gr-space-2) 0;
 }
 
 .board__col-title {
   margin: 0;
   color: var(--gr-ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  line-height: 20px;
 }
 
 .board__count {
   color: var(--gr-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  line-height: 16px;
 }
 
+/* 列头压成一行：状态 + 计数 + 一句提示 */
 .board__col-hint {
-  margin: 2px 0 var(--gr-space-3);
-  padding: 0 var(--gr-space-2);
+  margin: 0;
   color: var(--gr-muted);
   font-size: 12px;
+  line-height: 16px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .board__col-empty {
-  margin: 0;
+  margin: var(--gr-space-3) 0 0;
   padding: var(--gr-space-4) var(--gr-space-2);
   border-top: 1px solid var(--gr-hairline);
   color: var(--gr-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .board__rows {
@@ -1860,7 +1969,8 @@ body {
   overflow: hidden;
   color: var(--gr-ink);
   font-size: 14px;
-  line-height: 1.4;
+  font-weight: 500;
+  line-height: 21px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1868,8 +1978,8 @@ body {
 .board__meta {
   margin: 2px 0 0;
   color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 20px;
   /* 1280 下卡片内宽只有 ~124px：允许换行，不裁掉「逾期 N 天 / 阶段 / 时长」 */
   overflow-wrap: anywhere;
   white-space: normal;
@@ -1881,7 +1991,8 @@ body {
 
 .board-footnote {
   margin-top: var(--gr-space-5);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .board-empty {
