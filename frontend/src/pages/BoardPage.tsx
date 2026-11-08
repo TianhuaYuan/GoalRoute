@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
@@ -38,6 +39,7 @@ export function BoardPage() {
   const navigate = useNavigate();
   const { mode, state, loading, setTaskStatus, updateTask } = useDemoStore();
   const real = mode === 'api';
+  const reduce = useReducedMotion();
 
   /** 乐观更新：先按用户意图移动行，服务端返回失败时删除覆盖、回到原列。 */
   const [overrides, setOverrides] = useState<Record<string, TaskStatus>>({});
@@ -259,12 +261,22 @@ export function BoardPage() {
                       const meta = `${relative} · ${stageTitle.get(task.stageId) ?? task.stageId} · ${formatMinutes(task.plannedMinutes)}`;
                       const saving = savingTaskId === task.taskId;
                       return (
-                        <li
+                        <motion.li
                           key={task.taskId}
+                          layout={!reduce}
+                          whileHover={reduce ? undefined : { y: -1 }}
+                          initial={false}
+                          animate={
+                            reduce
+                              ? { opacity: 1 }
+                              : landedId === task.taskId
+                                ? { opacity: [0.55, 1], y: [-4, 0] }
+                                : { opacity: 1, y: 0 }
+                          }
+                          transition={{ duration: reduce ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
                           className={[
                             'board__row',
                             draggingId === task.taskId ? 'board__row--dragging' : '',
-                            landedId === task.taskId ? 'board__row--landed' : '',
                           ]
                             .filter(Boolean)
                             .join(' ')}
@@ -273,12 +285,12 @@ export function BoardPage() {
                           data-status={statusOf(task)}
                           aria-busy={saving}
                           draggable
-                          onDragStart={(event) => {
+                          onDragStartCapture={(event) => {
                             setDraggingId(task.taskId);
                             event.dataTransfer?.setData('text/plain', task.taskId);
                             if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
                           }}
-                          onDragEnd={() => {
+                          onDragEndCapture={() => {
                             setDraggingId(null);
                             setDragOver(null);
                           }}
@@ -317,7 +329,7 @@ export function BoardPage() {
                               onChange={(next) => void move(task, next as TaskStatus)}
                             />
                           </CardSpotlight>
-                        </li>
+                        </motion.li>
                       );
                     })}
                   </ul>

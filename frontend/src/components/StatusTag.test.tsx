@@ -28,12 +28,8 @@ describe('StatusTag', () => {
         <StatusTag tone="due-soon" />
       </div>,
     );
-    expect(screen.getByText('已逾期').closest('.gr-status-tag')?.className).toContain(
-      'gr-status-tag--overdue',
-    );
-    expect(screen.getByText('即将到期').closest('.gr-status-tag')?.className).toContain(
-      'gr-status-tag--due-soon',
-    );
+    expect(screen.getByText('已逾期').closest('[data-tone="overdue"]')).toBeTruthy();
+    expect(screen.getByText('即将到期').closest('[data-tone="due-soon"]')).toBeTruthy();
   });
 
   it('任务状态映射为四态标签', () => {
@@ -49,9 +45,9 @@ describe('StatusTag', () => {
         <PriorityTag priority="低" />
       </div>,
     );
-    expect(screen.getByText('高').closest('.gr-priority')?.className).toContain('gr-priority--high');
-    expect(screen.getByText('中').closest('.gr-priority')?.className).toContain('gr-priority--mid');
-    expect(screen.getByText('低').closest('.gr-priority')?.className).toContain('gr-priority--low');
+    expect(screen.getByText('高').closest('[data-rank="high"]')).toBeTruthy();
+    expect(screen.getByText('中').closest('[data-rank="mid"]')).toBeTruthy();
+    expect(screen.getByText('低').closest('[data-rank="low"]')).toBeTruthy();
   });
 
   it('状态圆点在没有文字时可按图片语义朗读', () => {

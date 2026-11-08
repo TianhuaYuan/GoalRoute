@@ -18,8 +18,8 @@ function LoadingBlock({ label }: { label: string }) {
   return (
     <div role="status" aria-live="polite" className="mx-auto flex max-w-[420px] flex-col gap-3 py-16">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-hairline)]">
-        <span className="gr-shimmer-bar block h-full w-1/3 rounded-full bg-[var(--gr-accent)]" />
+      <span className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+        <span className="block h-full w-1/3 animate-pulse rounded-full bg-primary" />
       </span>
     </div>
   );

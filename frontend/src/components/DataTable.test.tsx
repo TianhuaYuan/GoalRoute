@@ -29,11 +29,11 @@ const columns = [
 afterEach(() => cleanup());
 
 describe('DataTable', () => {
-  it('统一挂上表格与首屏错峰类名', () => {
+  it('首次加载给行列表打开错峰', () => {
     render(<DataTable<Row> rowKey="id" columns={columns} dataSource={[{ id: 'A', name: '目标 A' }]} pagination={false} />);
     const table = screen.getByRole('table');
     expect(table.closest('.gr-table')).toBeTruthy();
-    expect(table.querySelector('tbody.gr-stagger')).toBeTruthy();
+    expect(table.querySelector('tbody[data-stagger="true"]')).toBeTruthy();
     expect(screen.getByText('目标 A')).toBeTruthy();
   });
 
@@ -47,7 +47,7 @@ describe('DataTable', () => {
         stagger={false}
       />,
     );
-    expect(screen.getByRole('table').querySelector('tbody.gr-stagger')).toBeNull();
+    expect(screen.getByRole('table').querySelector('tbody[data-stagger="true"]')).toBeNull();
     expect(screen.getByText('目标 B')).toBeTruthy();
   });
 });

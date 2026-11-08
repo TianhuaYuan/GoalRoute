@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
+import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
@@ -190,8 +191,15 @@ export function PlanningPage() {
           <PendingProposalBanner status="PENDING_REVIEW" mode={store.mode} />
           <section className="planning-meta" aria-label="方案摘要">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="gr-badge">{MODE_LABEL[pending.mode]}</span>
-              <span className={real ? 'gr-badge gr-badge--info' : 'gr-badge'}>{real ? API_TAG_TEXT : MOCK_TAG_TEXT}</span>
+              <Badge variant="outline" className="text-muted-foreground">
+                {MODE_LABEL[pending.mode]}
+              </Badge>
+              <Badge
+                variant="outline"
+                className={real ? 'border-accent-strong/40 text-accent-strong' : 'text-muted-foreground'}
+              >
+                {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
+              </Badge>
               <span className="text-xs text-muted-foreground">
                 方案修订 {pending.proposalRevision} · 来源版本（不透明）{pending.sourceVersion}
               </span>
@@ -267,7 +275,9 @@ export function PlanningPage() {
                 return (
                   <div key={`${command.operation}-${command.targetId ?? command.localRef}-${index}`}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="gr-badge">{OPERATION_LABEL[command.operation]}</span>
+                      <Badge variant="outline" className="text-muted-foreground">
+                        {OPERATION_LABEL[command.operation]}
+                      </Badge>
                       <span className="text-sm">{ENTITY_LABEL[command.entityType]}</span>
                       <span className="text-xs text-muted-foreground">{label}</span>
                       {command.operation === 'CREATE' ? (

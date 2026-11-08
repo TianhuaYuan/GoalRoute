@@ -108,6 +108,9 @@ export function TasksPage() {
   const [editPlannedMinutes, setEditPlannedMinutes] = useState(0);
   const [editCompletionCriteria, setEditCompletionCriteria] = useState('');
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   /** 关闭编辑浮层后把焦点还给触发按钮（Radix 在程序化打开时默认落到 body）。 */
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -194,6 +197,24 @@ export function TasksPage() {
 
   const stages = stagesForGoal(state.stages, goal.goalId);
   const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
+  const keyword = query.trim().toLowerCase();
+  const searchedTasks = keyword
+    ? tasks.filter(
+        (task) =>
+          task.title.toLowerCase().includes(keyword) ||
+          task.completionCriteria.toLowerCase().includes(keyword),
+      )
+    : tasks;
+  /** 批量把选中任务标记为已完成；逐条走同一 PATCH，失败条目回滚由 store 负责。 */
+  const bulkComplete = async () => {
+    setBulkBusy(true);
+    const results = await Promise.all(selected.map((taskId) => setTaskStatus(taskId, 'COMPLETED')));
+    const failed = results.filter((result) => !result.ok).length;
+    setBulkBusy(false);
+    setSelected([]);
+    if (failed === 0) toast.success(`已把 ${results.length} 个任务标记为已完成。`);
+    else toast.error(`${failed} 个任务未更新成功，请刷新后重试。`);
+  };
   const stageTitle = new Map(stages.map((stage) => [stage.stageId, stage.title]));
   const calendarEvent = new Map((calendar?.events ?? []).map((event) => [event.taskId, event]));
   const overdueCount = tasks.filter((task) => calendarEvent.get(task.taskId)?.isOverdue).length;
@@ -264,15 +285,15 @@ export function TasksPage() {
     {
       title: '优先级',
       dataIndex: 'priority',
-      width: 80,
+      width: 72,
       render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
-    { title: '预计分钟', dataIndex: 'plannedMinutes', width: 88, align: 'right' },
-    { title: '完成条件', dataIndex: 'completionCriteria', width: 160, ellipsis: true },
+    { title: '预计分钟', dataIndex: 'plannedMinutes', width: 76, align: 'right' },
+    { title: '完成条件', dataIndex: 'completionCriteria', width: 140, ellipsis: true },
     {
       title: '提醒',
       key: 'reminder',
-      width: 120,
+      width: 100,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
         // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
@@ -291,27 +312,30 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 112,
+      width: 104,
       fixed: 'right',
       render: (_, task) => (
-        <div className="gr-table-actions">
-          <button
-            type="button"
-            className="gr-link"
+        // 悬停/聚焦时才显形，宽度预留由 fixed 列宽保证，不引起行高跳动
+        <div className="flex flex-nowrap items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 max-[900px]:opacity-100">
+          <Button
+            variant="link"
+            size="sm"
+            className="h-7 px-1 text-xs"
             onClick={(event) => {
               editTriggerRef.current = event.currentTarget;
               openEdit(task);
             }}
           >
             编辑
-          </button>
-          <button
-            type="button"
-            className="gr-link"
+          </Button>
+          <Button
+            variant="link"
+            size="sm"
+            className="h-7 px-1 text-xs"
             onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
           >
             记一笔
-          </button>
+          </Button>
         </div>
       ),
     },
@@ -393,10 +417,20 @@ export function TasksPage() {
         <DataTable<Task>
           rowKey="taskId"
           columns={columns}
-          dataSource={tasks}
+          dataSource={searchedTasks}
+          search={{ value: query, onChange: setQuery, placeholder: '搜索任务标题或完成条件' }}
+          rowSelection={{ selectedRowKeys: selected, onChange: setSelected }}
+          toolbar={
+            selected.length > 0 ? (
+              <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => void bulkComplete()}>
+                {bulkBusy ? '正在更新…' : `标记完成（${selected.length}）`}
+              </Button>
+            ) : null
+          }
           scroll={{ x: 1100 }}
           tableLayout="fixed"
           pagination={false}
+          locale={{ emptyText: keyword ? '没有匹配的任务' : '暂无任务' }}
         />
       )}
 

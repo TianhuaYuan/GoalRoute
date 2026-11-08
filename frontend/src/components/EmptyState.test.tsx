@@ -14,7 +14,7 @@ describe('EmptyState', () => {
       />,
     );
     const region = screen.getByRole('status');
-    expect(region.className).toContain('gr-rise-in');
+    expect(region.getAttribute('data-variant')).toBe('no-data');
     expect(screen.getByRole('heading', { level: 2, name: '还没有已确认的任务' })).toBeTruthy();
     expect(screen.getByText('先确认一版方案。')).toBeTruthy();
     expect(screen.getByRole('button', { name: '去方案预览' })).toBeTruthy();
@@ -23,12 +23,12 @@ describe('EmptyState', () => {
   it('错误态用 alert 语义，且不做入场淡入', () => {
     render(<EmptyState variant="error" title="统计读取失败" />);
     const region = screen.getByRole('alert');
-    expect(region.className).toContain('gr-empty--error');
+    expect(region.getAttribute('data-variant')).toBe('error');
     expect(region.className).not.toContain('gr-rise-in');
   });
 
   it('无结果态与空态共用同一骨架', () => {
     render(<EmptyState variant="no-result" title="没有符合筛选的目标" />);
-    expect(screen.getByRole('status').className).toContain('gr-empty--no-result');
+    expect(screen.getByRole('status').getAttribute('data-variant')).toBe('no-result');
   });
 });

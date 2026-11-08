@@ -1,14 +1,25 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Columns3, Search, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
+import { Checkbox } from './ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+import { Input } from './ui/input';
 
 /**
  * DataTable —— 列定义 + 排序 + 行选择 + 空态 + 分页 + 工具栏。
  * 来源：satnaing/shadcn-admin（MIT，Copyright Sat Naing 2024），
- * 原路径 src/components/data-table/data-table.tsx（DataTable 模式与工具栏/分页写法）；
- * 改动：改为受控的 antd 风格列 API，视觉换成原生 table + --gr-* token，加入行错峰与
- * reduced-motion 降级。组件只负责「怎么排、怎么翻页、怎么选」，列内容仍由页面定义。
+ * 原路径 src/components/data-table/data-table.tsx 与 data-table-toolbar.tsx；
+ * 改动：改为受控的 antd 风格列 API，视觉换成原生 table + shadcn token，
+ * 内置「搜索 / 列显隐 / 已选条数」工具条；行错峰交给 motion 的 stagger。
  */
 export interface DataTableColumn<T> {
   key?: string;
@@ -42,6 +53,12 @@ interface DataTableProps<T> {
   tableLayout?: 'fixed' | 'auto';
   locale?: { emptyText?: ReactNode };
   toolbar?: ReactNode;
+  /** 工具条搜索框；不传则不显示。 */
+  search?: {
+    placeholder?: string;
+    value: string;
+    onChange: (value: string) => void;
+  };
   rowSelection?: {
     selectedRowKeys: string[];
     onChange: (keys: string[]) => void;
@@ -51,6 +68,10 @@ interface DataTableProps<T> {
 
 function cellValue<T>(column: DataTableColumn<T>, record: T): unknown {
   return column.dataIndex ? record[column.dataIndex] : undefined;
+}
+
+function columnId<T>(column: DataTableColumn<T>): string {
+  return column.key ?? column.dataIndex ?? String(column.title);
 }
 
 export function DataTable<T extends object>({
@@ -66,15 +87,20 @@ export function DataTable<T extends object>({
   tableLayout = 'auto',
   locale,
   toolbar,
+  search,
   rowSelection,
   onRowClick,
 }: DataTableProps<T>) {
+  const reduce = useReducedMotion();
   const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
   const [page, setPage] = useState(1);
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
+
+  const activeColumns = columns.filter((column) => !hiddenColumns.includes(columnId(column)));
 
   const ordered = useMemo(() => {
     if (!sort) return dataSource;
-    const column = columns.find((item) => (item.key ?? item.dataIndex) === sort.key);
+    const column = columns.find((item) => columnId(item) === sort.key);
     if (!column?.sortValue) return dataSource;
     return [...dataSource].sort((a, b) => {
       const av = column.sortValue!(a);
@@ -91,7 +117,9 @@ export function DataTable<T extends object>({
 
   const keyOf = (record: T) => String(record[rowKey]);
   const allSelected =
-    rowSelection && visible.length > 0 && visible.every((record) => rowSelection.selectedRowKeys.includes(keyOf(record)));
+    rowSelection &&
+    visible.length > 0 &&
+    visible.every((record) => rowSelection.selectedRowKeys.includes(keyOf(record)));
 
   const toggleAll = () => {
     if (!rowSelection) return;
@@ -102,10 +130,89 @@ export function DataTable<T extends object>({
     }
   };
 
+  const showToolbar = Boolean(toolbar || search || rowSelection || columns.length > 2);
+
   return (
     <div className={cn('gr-table flex flex-col gap-2', className)}>
-      {toolbar ? <div className="flex flex-wrap items-center gap-2">{toolbar}</div> : null}
-      <div className="overflow-x-auto rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)]">
+      {showToolbar ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {toolbar}
+          {rowSelection && rowSelection.selectedRowKeys.length > 0 ? (
+            <span className="text-xs tabular-nums text-muted-foreground">
+              已选 {rowSelection.selectedRowKeys.length} 项
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-1 h-6 px-1.5 text-xs"
+                onClick={() => rowSelection.onChange([])}
+              >
+                清除
+              </Button>
+            </span>
+          ) : null}
+          <div className="ml-auto flex items-center gap-2">
+            {search ? (
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search.value}
+                  onChange={(event) => {
+                    search.onChange(event.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={search.placeholder ?? '搜索…'}
+                  aria-label={search.placeholder ?? '搜索'}
+                  className="h-8 w-[200px] pr-7 pl-8 text-xs"
+                />
+                {search.value ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute top-1/2 right-0.5 -translate-y-1/2 text-muted-foreground"
+                    aria-label="清空搜索"
+                    onClick={() => search.onChange('')}
+                  >
+                    <X className="size-3" />
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {columns.length > 2 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                    <Columns3 className="size-3.5" />
+                    列
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">显示列</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {columns.map((column) => {
+                    const id = columnId(column);
+                    return (
+                      <DropdownMenuCheckboxItem
+                        key={id}
+                        checked={!hiddenColumns.includes(id)}
+                        onSelect={(event) => event.preventDefault()}
+                        onCheckedChange={(checked) =>
+                          setHiddenColumns((currentHidden) =>
+                            checked ? currentHidden.filter((item) => item !== id) : [...currentHidden, id],
+                          )
+                        }
+                        className="text-xs capitalize"
+                      >
+                        {column.title}
+                      </DropdownMenuCheckboxItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table
           className={cn(
             'w-full border-collapse text-left',
@@ -115,20 +222,18 @@ export function DataTable<T extends object>({
           style={scroll?.x ? { minWidth: scroll.x } : undefined}
         >
           <thead>
-            <tr className="border-b border-[var(--gr-hairline)]">
+            <tr className="border-b border-border">
               {rowSelection ? (
-                <th scope="col" className="w-10 px-3 py-2">
-                  <input
-                    type="checkbox"
+                <th scope="col" className="w-8 px-2 py-2">
+                  <Checkbox
                     aria-label="选择本页全部行"
                     checked={Boolean(allSelected)}
-                    onChange={toggleAll}
-                    className="size-3.5 accent-[var(--gr-accent)]"
+                    onCheckedChange={toggleAll}
                   />
                 </th>
               ) : null}
-              {columns.map((column) => {
-                const id = column.key ?? column.dataIndex ?? String(column.title);
+              {activeColumns.map((column) => {
+                const id = columnId(column);
                 const sorted = sort?.key === id ? sort.direction : null;
                 return (
                   <th
@@ -137,10 +242,10 @@ export function DataTable<T extends object>({
                     style={column.width ? { width: column.width } : undefined}
                     aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
                     className={cn(
-                      'h-9 px-3 text-xs font-medium text-[var(--gr-muted)] tabular-nums',
+                      'h-9 px-3 text-xs font-medium text-muted-foreground tabular-nums',
                       column.align === 'right' && 'text-right',
                       column.align === 'center' && 'text-center',
-                      column.fixed === 'right' && 'sticky right-0 z-10 bg-[var(--gr-surface)]',
+                      column.fixed === 'right' && 'sticky right-0 z-10 bg-card',
                     )}
                   >
                     {column.sortValue ? (
@@ -155,7 +260,7 @@ export function DataTable<T extends object>({
                                 : null,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-[var(--gr-muted)] transition-colors hover:text-foreground"
+                        className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {column.title}
                         <span aria-hidden="true" className="font-mono text-[10px]">
@@ -170,11 +275,11 @@ export function DataTable<T extends object>({
               })}
             </tr>
           </thead>
-          <tbody className={stagger ? 'gr-stagger' : undefined}>
+          <tbody data-stagger={stagger ? 'true' : undefined}>
             {visible.length === 0 ? (
               <tr>
                 <td
-                  colSpan={columns.length + (rowSelection ? 1 : 0)}
+                  colSpan={activeColumns.length + (rowSelection ? 1 : 0)}
                   className="px-3 py-10 text-center text-sm text-muted-foreground"
                 >
                   {loading ? '正在读取…' : locale?.emptyText ?? '暂无数据'}
@@ -185,37 +290,41 @@ export function DataTable<T extends object>({
                 const key = keyOf(record);
                 const selected = rowSelection?.selectedRowKeys.includes(key) ?? false;
                 return (
-                  <tr
+                  <motion.tr
                     key={key}
+                    initial={stagger && !reduce ? { opacity: 0, y: 4 } : false}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: reduce ? 0 : 0.15,
+                      delay: reduce ? 0 : Math.min(index, 8) * 0.03,
+                      ease: [0.2, 0, 0, 1],
+                    }}
                     data-state={selected ? 'selected' : undefined}
                     onClick={() => onRowClick?.(record)}
                     className={cn(
-                      'border-b border-[var(--gr-hairline)] transition-colors duration-100 last:border-b-0',
-                      'hover:bg-[var(--hover)]',
-                      selected && 'bg-[var(--gr-neutral-bg)]',
+                      'group border-b border-border transition-colors duration-100 last:border-b-0',
+                      'hover:bg-hover',
+                      selected && 'bg-muted',
                       onRowClick && 'cursor-pointer',
                     )}
-                    style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
                   >
                     {rowSelection ? (
-                      <td className="px-3 py-2" onClick={(event) => event.stopPropagation()}>
-                        <input
-                          type="checkbox"
+                      <td className="px-2 py-2" onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
                           aria-label={`选择 ${key}`}
                           checked={selected}
-                          onChange={() => {
+                          onCheckedChange={() =>
                             rowSelection.onChange(
                               selected
                                 ? rowSelection.selectedRowKeys.filter((item) => item !== key)
                                 : [...rowSelection.selectedRowKeys, key],
-                            );
-                          }}
-                          className="size-3.5 accent-[var(--gr-accent)]"
+                            )
+                          }
                         />
                       </td>
                     ) : null}
-                    {columns.map((column) => {
-                      const id = column.key ?? column.dataIndex ?? String(column.title);
+                    {activeColumns.map((column) => {
+                      const id = columnId(column);
                       const raw = cellValue(column, record);
                       const content = column.render
                         ? column.render(raw, record, index)
@@ -229,7 +338,7 @@ export function DataTable<T extends object>({
                             column.align === 'right' && 'text-right',
                             column.align === 'center' && 'text-center',
                             column.ellipsis && 'max-w-0 truncate',
-                            column.fixed === 'right' && 'sticky right-0 z-10 bg-[var(--gr-surface)]',
+                            column.fixed === 'right' && 'sticky right-0 z-10 bg-card group-hover:bg-hover',
                           )}
                           title={column.ellipsis ? String(raw ?? '') : undefined}
                         >
@@ -237,7 +346,7 @@ export function DataTable<T extends object>({
                         </td>
                       );
                     })}
-                  </tr>
+                  </motion.tr>
                 );
               })
             )}

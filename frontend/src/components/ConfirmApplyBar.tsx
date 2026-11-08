@@ -1,3 +1,4 @@
+import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { ShimmerButton } from './ui/shimmer-button';
 import {
@@ -37,9 +38,12 @@ export function ConfirmApplyBar({
     <section className="proposal-confirm" aria-label="确认应用方案">
       <div className="proposal-confirm__row">
         <div className="proposal-confirm__note">
-          <span className={real ? 'gr-badge gr-badge--info' : 'gr-badge'}>
+          <Badge
+            variant="outline"
+            className={real ? 'border-accent-strong/40 text-accent-strong' : 'text-muted-foreground'}
+          >
             {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
-          </span>
+          </Badge>
           <span className="proposal-confirm__copy">
             <strong>{real ? API_CONFIRM_TITLE : MOCK_CONFIRM_TITLE}</strong>
             {real ? API_CONFIRM_DESCRIPTION : MOCK_CONFIRM_DESCRIPTION}
