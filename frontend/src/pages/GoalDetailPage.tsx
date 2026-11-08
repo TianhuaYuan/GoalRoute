@@ -1,15 +1,11 @@
 import {
-  Alert,
   App,
-  Button,
   DatePicker,
-  Flex,
   Form,
   Input,
   InputNumber,
   Modal,
   Select,
-  Typography,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -21,6 +17,7 @@ import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { DetailSpine } from '../components/DetailSpine';
 import { GoalProgressSummary } from '../components/GoalProgressSummary';
 import { PageContainer } from '../components/PageContainer';
+import { Button } from '../components/ui/button';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
 import type { GoalAuditItem, GoalAudits, GoalStats, PriorityLabel } from '../types';
@@ -70,8 +67,7 @@ export function GoalDetailPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const { state, loading, mode, getStats, getAudits, updateGoal } = useDemoStore();
-  const real = mode === 'api';
+  const { state, loading, getStats, getAudits, updateGoal } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
   const goalVersion = goal?.sourceVersion;
   const [stats, setStats] = useState<GoalStats | null>(null);
@@ -140,12 +136,10 @@ export function GoalDetailPage() {
   if (!goal) {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Typography.Paragraph>
-          {real ? '当前登录账号下没有这个目标，或目标已被移除。' : '当前演示用户下没有这个目标。'}
-        </Typography.Paragraph>
-        <Button type="primary" onClick={() => navigate('/goals')}>
-          返回目标列表
-        </Button>
+        <p className="m-0 mb-4 text-sm text-muted-foreground">
+          当前账号下没有这个目标，或目标已被移除。
+        </p>
+        <Button onClick={() => navigate('/goals')}>返回目标列表</Button>
       </PageContainer>
     );
   }
@@ -203,9 +197,9 @@ export function GoalDetailPage() {
       key: 'link',
       width: 180,
       render: (_, item) => (
-        <Typography.Text type="secondary">
+        <span className="text-muted-foreground">
           {item.proposalId ?? item.confirmationId ?? '—'}
-        </Typography.Text>
+        </span>
       ),
     },
   ];
@@ -213,11 +207,10 @@ export function GoalDetailPage() {
   return (
     <PageContainer
       title={goal.title}
+      srOnlyTitle
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: goal.title }]}
       extra={
-        <Button type="primary" onClick={() => navigate(primary.to)}>
-          {primary.label}
-        </Button>
+        <Button onClick={() => navigate(primary.to)}>{primary.label}</Button>
       }
     >
       <GoalProgressSummary
@@ -229,19 +222,24 @@ export function GoalDetailPage() {
         statsLoading={statsLoading}
         onRetryStats={() => setStatsReloadKey((value) => value + 1)}
       />
-      {pending ? (
-        <Alert
-          className="detail-notice"
-          type="warning"
-          showIcon
-          message="方案预览里有待审建议，尚未生效"
-          description="摘要与历史只统计已确认的阶段和任务；待审建议不会出现在下面的数字里。"
-        />
-      ) : (
-        <p className="detail-inline-note">
-          进度摘要、任务列表、日历与任务详情读取同一份已确认数据。
-        </p>
-      )}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1">
+          <Button variant="outline" size="sm" onClick={openEdit}>
+            编辑目标
+          </Button>
+          {secondary.map((item) => (
+            <Button variant="ghost" size="sm" key={item.to} onClick={() => navigate(item.to)}>
+              {item.label}
+            </Button>
+          ))}
+        </div>
+        {pending ? (
+          <span className="inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
+            <span aria-hidden="true" className="size-1.5 rounded-[1px] bg-[var(--gr-amber)]" />
+            方案预览里有待审建议，尚未生效
+          </span>
+        ) : null}
+      </div>
       <DetailSpine
         goalId={goal.goalId}
         stages={stages}
@@ -259,7 +257,7 @@ export function GoalDetailPage() {
             <dd>{goal.category}</dd>
           </div>
           <div className="detail-fact">
-            <dt>{real ? '优先级' : '优先级（演示）'}</dt>
+            <dt>优先级</dt>
             <dd>{goal.priority}</dd>
           </div>
           <div className="detail-fact">
@@ -276,20 +274,12 @@ export function GoalDetailPage() {
           </div>
         </dl>
       </section>
-      <Flex gap={8} wrap className="detail-actions">
-        <Button onClick={openEdit}>编辑目标</Button>
-        {secondary.map((item) => (
-          <Button type="text" key={item.to} onClick={() => navigate(item.to)}>
-            {item.label}
-          </Button>
-        ))}
-      </Flex>
       <section className="detail-history" aria-label="变更历史">
         <h2 className="detail-section__title">变更历史</h2>
         {auditsError ? (
           <div className="detail-error-line" role="alert">
             <span>变更历史读取失败：{auditsError}</span>
-            <Button type="link" size="small" onClick={() => setAuditsReloadKey((value) => value + 1)}>
+            <Button variant="link" size="sm" onClick={() => setAuditsReloadKey((value) => value + 1)}>
               重试
             </Button>
           </div>
@@ -310,13 +300,8 @@ export function GoalDetailPage() {
             dataSource={audits.items}
           />
         ) : audits ? (
-          <p className="detail-inline-note">
-            {real
-              ? '还没有确认或变更记录。'
-              : '演示模式不持久化审计记录；接入 api 模式后可查看确认与变更历史。'}
-          </p>
+          <p className="detail-inline-note">还没有确认或变更记录。</p>
         ) : null}
-        <p className="dash-note">审计为 append-only；这里只读展示，不提供删除或改写。</p>
       </section>
       <Modal
         open={editOpen}
@@ -363,15 +348,15 @@ export function GoalDetailPage() {
             <Input />
           </Form.Item>
           <Form.Item
-            label={real ? '优先级' : '优先级（演示）'}
+            label="优先级"
             name="priority"
             rules={[{ required: true, message: '请选择优先级' }]}
           >
             <Select
               options={[
-                { value: '高', label: real ? '高' : '高（演示）' },
-                { value: '中', label: real ? '中' : '中（演示）' },
-                { value: '低', label: real ? '低' : '低（演示）' },
+                { value: '高', label: '高' },
+                { value: '中', label: '中' },
+                { value: '低', label: '低' },
               ]}
             />
           </Form.Item>

@@ -13,6 +13,7 @@ export default defineConfig({
   define: { __DATA_SOURCE__: JSON.stringify('api') },
   test: {
     environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     restoreMocks: true,
     // 时区固定，避免换机器/换 CI 后日期相关断言漂移。
