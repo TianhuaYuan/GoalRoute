@@ -88,14 +88,14 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2395 stmts / 194 miss / 92%，2026-11-04 最后实测）；2026-11-08 复测 `165 passed`，未重测覆盖率 |
 | CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s）；PR #84（backend pass / frontend pass）；PR #159（backend pass 1m51s / frontend pass 52s） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
-| **A11–A13 视觉验收** | **未点检（Not Verified）** | 只有设计清单与 jsdom 用例；无人工视觉复核、无 axe 扫描、无截图留证；不记通过 |
+| **A11–A13 视觉验收** | **通过（CDP 实测）** | 真实浏览器 Chrome + CDP、1440×900，逐页测九个页面并留九页截图与 `acceptance-measure.json`；A11/A12/A13 逐页通过，五项专项（正文字号、行宽、六档字号、表格与看板对齐、折叠区焦点）全部通过；同一目录含讲稿彩排 `rehearsal-steps.json`（任务 5→8、统计 20 与预期一致）；axe 扫描仍未做；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
 | 任务看板页 | 已实现 | `/goals/:goalId/board` 四列；改状态复用 `PATCH` + `sourceVersion`；PR #99 |
 | 仪表盘页 | 已实现 | `/dashboard` 接 stats 七字段，与目标详情同源；PR #112 / #116 |
 | 智能体会话接口（R12） | 接口已实现，**无前端页面** | `0006`/`0007` 建表；`POST/GET /api/v1/agent-sessions`、`POST /{id}/messages`；消息幂等 + 服务端序号 + 按用户隔离；`test_agent_sessions.py`、`test_requirement_gaps.py` |
 | 规划轨迹接口（R5） | 接口已实现，**无前端页面** | `GET .../planning-attempts/{attemptId}/trace` 只读六步；生成阶段零写入 |
 | 方案/拒绝历史 | 接口已实现，**无独立历史页** | `GET /goals/{goalId}/proposals`；前端仅有审计时间线「变更历史」 |
 | 前端改造（时间脊柱 / 去卡片 / Token） | 已实现 | 目标详情时间脊柱（PR #123）、目标/仪表盘/方案预览去卡片（#116/#117/#121）、Token 主题体系（PR #108） |
-| 方案差异左右对照 | 已实现 | PR #124（`dfa17a5`）左右对照、删除线与理由短句；只有 jsdom 用例，未做人工视觉复核 |
+| 方案差异左右对照 | 已实现 | PR #124（`dfa17a5`）左右对照、删除线与理由短句；jsdom 用例 + 九页截图中的方案预览/差异页；交互细节仍以用例为准 |
 | 三个安全缺陷修复 | 已验证 | CSRF 非 ASCII 500、登录时序枚举、`load_proposal` 越权纵深；`docs/security/security-report.md`、`backend/tests/security/` |
 | 真实模型 provider | 未验证质量 | 无 `MODEL_API_KEY`；走 mock/确定性回退 |
 | 规划器评测（可复跑） | 已完成（仅 mock） | `backend/scripts/evaluate_planner.py`；[评测报告](../testing/planner-eval-2026-11-04.md) |
@@ -141,7 +141,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。
 5. 不把本机单用户性能数字当生产容量：样本 8–20、串行请求、数据量为默认种子方案；并发仅覆盖单进程 ≤10 线程，无 P99、无多实例、无长稳。
 6. 不把浏览器端到端当已通过：本轮 `Not Verified`（容器无外网、宿主完整链路未跑通），不以截图或局部步骤替代；解除需同时满足：可访问外网或预装 Playwright、获准写入隔离测试库、完整链路跑通并留日志。
-7. 不把 A11–A13 当已验收：只有设计清单与 jsdom 用例，人工视觉复核、axe 扫描与截图留证均未做。
+7. 不把 A11–A13 说成「全部验收通过」：本轮验的是视觉三轴与五项专项，方式是真实浏览器 CDP、1440 宽、九页截图（`docs/testing/evidence/2026-11-08/redesign/acceptance/`）；axe 扫描与读屏走查仍未做。
 
 ## 7. 新主 Agent 30 分钟接手验证
 
