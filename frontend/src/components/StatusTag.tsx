@@ -115,7 +115,7 @@ export function PriorityTag({ priority }: PriorityTagProps) {
   return (
     <Badge
       variant="outline"
-      className={`h-5 px-1.5 text-[11px] ${PRIORITY_CLASS[rank]}`}
+      className={`h-5 px-1.5 text-2xs ${PRIORITY_CLASS[rank]}`}
       data-rank={rank}
       aria-label={`优先级 ${priority}`}
     >

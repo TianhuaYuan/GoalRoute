@@ -64,15 +64,15 @@ export function PageContainer({
           ) : null}
           <h1
             className={cn(
-              'm-0 text-2xl leading-[1.25] font-semibold tracking-tight text-foreground',
-              'max-md:text-xl',
+              'm-0 text-xl leading-7 font-semibold tracking-[-0.01em] text-foreground',
+              'max-md:text-lg',
               srOnlyTitle && 'sr-only'
             )}
           >
             {title}
           </h1>
           {summary ? (
-            <p className="mt-1.5 max-w-[720px] text-sm leading-normal text-muted-foreground">{summary}</p>
+            <p className="gr-measure mt-2 text-sm leading-[1.6] text-muted-foreground">{summary}</p>
           ) : null}
         </div>
         {extra ? <div className="flex shrink-0 items-center gap-2">{extra}</div> : null}

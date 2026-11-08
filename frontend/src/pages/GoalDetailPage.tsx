@@ -8,6 +8,12 @@ import { GoalProgressSummary } from '../components/GoalProgressSummary';
 import { PageContainer } from '../components/PageContainer';
 import { Button } from '../components/ui/button';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
+import {
   Dialog,
   DialogContent,
   DialogFooter,
@@ -253,44 +259,56 @@ export function GoalDetailPage() {
     <PageContainer
       title={goal.title}
       srOnlyTitle
+      summary="这页只需要看清路线脊柱：确认或调整方案在右上方，审计记录收在页面底部。"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: goal.title }]}
       extra={
-        <Button onClick={() => navigate(primary.to)}>{primary.label}</Button>
-      }
-    >
-      <GoalProgressSummary
-        goal={goal}
-        tasks={tasks}
-        logs={logs}
-        stats={stats}
-        statsError={statsError}
-        statsLoading={statsLoading}
-        onRetryStats={() => setStatsReloadKey((value) => value + 1)}
-      />
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1">
-          <Button variant="outline" size="sm" onClick={openEdit}>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={openEdit}>
             编辑目标
           </Button>
-          {secondary.map((item) => (
-            <Button variant="ghost" size="sm" key={item.to} onClick={() => navigate(item.to)}>
-              {item.label}
-            </Button>
-          ))}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm">
+                更多
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-36">
+              {secondary.map((item) => (
+                <DropdownMenuItem key={item.to} onSelect={() => navigate(item.to)}>
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" onClick={() => navigate(primary.to)}>
+            {primary.label}
+          </Button>
         </div>
-        {pending ? (
-          <span className="inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
-            <span aria-hidden="true" className="size-1.5 rounded-[1px] bg-[var(--gr-amber)]" />
-            方案预览里有待审建议，尚未生效
-          </span>
-        ) : null}
-      </div>
+      }
+    >
+      {pending ? (
+        <p className="m-0 mb-4 inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
+          <span aria-hidden="true" className="size-1.5 rounded-[1px] bg-[var(--gr-amber)]" />
+          方案预览里有待审建议，尚未生效
+        </p>
+      ) : null}
       <DetailSpine
         goalId={goal.goalId}
         stages={stages}
         tasks={tasks}
         onOpenPlanning={() => navigate(`/goals/${goal.goalId}/planning`)}
       />
+      <div className="mt-12 border-t border-[var(--gr-hairline)] pt-6">
+        <GoalProgressSummary
+          goal={goal}
+          tasks={tasks}
+          logs={logs}
+          stats={stats}
+          statsError={statsError}
+          statsLoading={statsLoading}
+          onRetryStats={() => setStatsReloadKey((value) => value + 1)}
+        />
+      </div>
       <section className="detail-facts-section" aria-label="目标事实">
         <dl className="detail-facts">
           <div className="detail-fact">
@@ -319,8 +337,11 @@ export function GoalDetailPage() {
           </div>
         </dl>
       </section>
-      <section className="detail-history" aria-label="变更历史">
-        <h2 className="detail-section__title">变更历史</h2>
+      <details className="detail-history mt-12 border-t border-[var(--gr-hairline)] pt-4" aria-label="变更历史">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+          变更历史
+        </summary>
+        <div className="mt-4">
         {auditsError ? (
           <div className="detail-error-line" role="alert">
             <span>变更历史读取失败：{auditsError}</span>
@@ -347,7 +368,8 @@ export function GoalDetailPage() {
         ) : audits ? (
           <p className="detail-inline-note">还没有确认或变更记录。</p>
         ) : null}
-      </section>
+        </div>
+      </details>
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-[520px]">
           <DialogHeader>

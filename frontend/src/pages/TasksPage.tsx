@@ -288,7 +288,15 @@ export function TasksPage() {
       width: 72,
       render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
-    { title: '预计分钟', dataIndex: 'plannedMinutes', width: 76, align: 'right' },
+    {
+      title: '预计分钟',
+      dataIndex: 'plannedMinutes',
+      width: 76,
+      align: 'right',
+      render: (value) => (
+        <span className="font-mono tabular-nums">{value as number}</span>
+      ),
+    },
     { title: '完成条件', dataIndex: 'completionCriteria', width: 140, ellipsis: true },
     {
       title: '提醒',
@@ -344,6 +352,7 @@ export function TasksPage() {
   return (
     <PageContainer
       title="阶段任务"
+      summary="筛选后的任务是这页的主角：状态与期限可原地修改，只保留「记录执行」一个主操作。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
@@ -361,23 +370,26 @@ export function TasksPage() {
         </div>
       }
     >
-      <div className="mb-4">
-        <Alert
-          tone="info"
-          title={
-            real
+      {/* 开发信息收进折叠区：不与任务表同权 */}
+      <details className="mb-3 group">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+          说明与接口约定
+        </summary>
+        <div className="mt-2 max-w-[40em] rounded-md border border-[var(--gr-hairline)] bg-[var(--gr-muted)]/40 px-3 py-2 text-xs leading-[1.6] text-[var(--gr-slate)]">
+          <p className="m-0 font-medium text-[var(--gr-ink)]">
+            {real
               ? '任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。'
-              : '任务列表、看板与日历共用同一份已确认任务；看板按状态分列，可直接拖拽或点行尾状态流转。'
-          }
-          description={
-            real
+              : '任务列表、看板与日历共用同一份已确认任务；看板按状态分列，可直接拖拽或点行尾状态流转。'}
+          </p>
+          <p className="m-0 mt-1">
+            {real
               ? '本页只显示已确认的阶段和任务。状态变更与字段编辑都按同一来源版本校验；版本过期返回 409 SOURCE_VERSION_CONFLICT，非法值返回 422 INVALID_REQUEST，每次变更都会写入审计。'
-              : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。演示模式下字段编辑同样只改这一份已确认任务。'
-          }
-        />
-      </div>
+              : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。演示模式下字段编辑同样只改这一份已确认任务。'}
+          </p>
+        </div>
+      </details>
       {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
-        <div className="mb-4">
+        <div className="mb-3">
           <Alert
             tone="warning"
             title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}

@@ -52,10 +52,11 @@ export function GoalNewPage() {
   return (
     <PageContainer
       title="新建目标"
+      summary="这页只完成一件事：把目标描述清楚，创建后再去生成初始计划。"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '新建目标' }]}
     >
-      <form className="grid max-w-[640px] gap-4" onSubmit={submit} noValidate>
-        <div className="grid gap-1.5">
+      <form className="grid max-w-[640px] gap-6" onSubmit={submit} noValidate>
+        <div className="grid gap-2">
           <Label htmlFor="goal-title">标题</Label>
           <Input
             id="goal-title"
@@ -64,11 +65,11 @@ export function GoalNewPage() {
             onChange={(event) => setTitle(event.target.value)}
           />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="goal-category">分类</Label>
           <Input id="goal-category" value={category} onChange={(event) => setCategory(event.target.value)} />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="goal-priority">{mock ? '优先级（演示）' : '优先级'}</Label>
           <Select
             value={priority}
@@ -81,7 +82,7 @@ export function GoalNewPage() {
             ]}
           />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="goal-due">截止日</Label>
           <Input
             id="goal-due"
@@ -91,7 +92,7 @@ export function GoalNewPage() {
             onChange={(event) => setDueDate(event.target.value)}
           />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="goal-weekly">每周可投入时间（分钟）</Label>
           <Input
             id="goal-weekly"
@@ -102,11 +103,11 @@ export function GoalNewPage() {
             value={weeklyMinutes}
             onChange={(event) => setWeeklyMinutes(event.target.value)}
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="m-0 max-w-[40em] text-xs leading-[1.6] text-muted-foreground">
             非负整数。例如 360 约等于每周 6 小时，这只是换算提示，不是排期公式。
           </p>
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="goal-criteria">完成标准</Label>
           <Textarea
             id="goal-criteria"

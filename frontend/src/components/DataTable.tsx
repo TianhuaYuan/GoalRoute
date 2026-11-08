@@ -215,9 +215,8 @@ export function DataTable<T extends object>({
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table
           className={cn(
-            'w-full border-collapse text-left',
+            'w-full border-collapse text-left text-sm leading-[1.5]',
             tableLayout === 'fixed' && 'table-fixed',
-            size === 'small' ? 'text-xs' : 'text-sm',
           )}
           style={scroll?.x ? { minWidth: scroll.x } : undefined}
         >
@@ -242,10 +241,10 @@ export function DataTable<T extends object>({
                     style={column.width ? { width: column.width } : undefined}
                     aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
                     className={cn(
-                      'h-9 px-3 text-xs font-medium text-muted-foreground tabular-nums',
+                      'h-9 px-3 text-2xs font-medium text-muted-foreground tabular-nums',
                       column.align === 'right' && 'text-right',
                       column.align === 'center' && 'text-center',
-                      column.fixed === 'right' && 'sticky right-0 z-10 bg-card',
+                      column.fixed === 'right' && 'sticky right-0 z-10 bg-card text-right',
                     )}
                   >
                     {column.sortValue ? (
@@ -260,7 +259,7 @@ export function DataTable<T extends object>({
                                 : null,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        className="inline-flex items-center gap-1 rounded-sm text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {column.title}
                         <span aria-hidden="true" className="font-mono text-[10px]">
@@ -338,7 +337,8 @@ export function DataTable<T extends object>({
                             column.align === 'right' && 'text-right',
                             column.align === 'center' && 'text-center',
                             column.ellipsis && 'max-w-0 truncate',
-                            column.fixed === 'right' && 'sticky right-0 z-10 bg-card group-hover:bg-hover',
+                            column.fixed === 'right' &&
+                              'sticky right-0 z-10 bg-card text-right group-hover:bg-hover',
                           )}
                           title={column.ellipsis ? String(raw ?? '') : undefined}
                         >

@@ -60,10 +60,10 @@ export function GoalProgressSummary({
 
   return (
     <section aria-label="进度摘要" aria-busy={loading} className="flex flex-col gap-3">
-      <div className="grid gap-6 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-6 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:gap-8">
+      <div className="grid gap-6 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-5 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:gap-8">
         <div className="min-w-0">
-          <p className="m-0 text-xs text-[var(--gr-muted)]">完成率</p>
-          <p className="m-0 mt-1 font-mono text-[34px] leading-none font-semibold text-[var(--gr-ink)] tabular-nums">
+          <p className="gr-label m-0">完成率</p>
+          <p className="gr-metric m-0 mt-1">
             {completionRate === null ? '—' : `${percent}%`}
           </p>
           <div
@@ -80,9 +80,9 @@ export function GoalProgressSummary({
             />
           </div>
           {total === 0 ? (
-            <p className="m-0 mt-3 text-sm text-[var(--gr-slate)]">还没有已确认的任务。</p>
+            <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)]">还没有已确认的任务。</p>
           ) : (
-            <p className="m-0 mt-3 text-sm text-[var(--gr-slate)] tabular-nums">
+            <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)] tabular-nums">
               {`已完成 ${completed} / 共 ${total} 项`}
               <span className="mx-2 text-[var(--gr-rule)]">·</span>
               还差 {remaining} 项
@@ -123,8 +123,8 @@ export function GoalProgressSummary({
                 index === 2 ? '' : 'pr-2'
               }`}
             >
-              <dt className="text-xs text-[var(--gr-muted)]">{fact.label}</dt>
-              <dd className="m-0 mt-2 font-mono text-2xl leading-none font-semibold text-[var(--gr-ink)] tabular-nums">
+              <dt className="gr-label">{fact.label}</dt>
+              <dd className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
                 {fact.value}
               </dd>
             </div>
@@ -134,10 +134,10 @@ export function GoalProgressSummary({
 
       {statsError ? (
         <div role="alert" className="border-l-2 border-l-[var(--gr-amber)] bg-[var(--gr-amber-bg)] px-4 py-3">
-          <p className="m-0 text-sm font-medium text-[var(--gr-amber)]">
+          <p className="m-0 text-sm leading-[1.6] font-medium text-[var(--gr-amber)]">
             统计读取失败，显示的是本地计数
           </p>
-          <p className="mt-1 mb-3 text-xs text-[var(--gr-slate)]">{statsError}。</p>
+          <p className="gr-measure mt-1 mb-3 text-sm leading-[1.6] text-[var(--gr-slate)]">{statsError}。</p>
           {onRetryStats ? (
             <Button size="sm" variant="outline" onClick={onRetryStats}>
               重试

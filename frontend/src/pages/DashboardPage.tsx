@@ -173,12 +173,9 @@ export function DashboardPage() {
   const headerActions =
     state.goals.length > 0 ? (
       <>
-        <Button asChild size="sm" variant="ghost">
-          <Link to="/goals">目标列表</Link>
-        </Button>
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           onClick={() => setReloadKey((value) => value + 1)}
           disabled={statsLoading}
         >
@@ -222,6 +219,7 @@ export function DashboardPage() {
   return (
     <PageContainer
       title="统计"
+      summary="先看四个关键数值判断全局，再看各目标完成率；目标明细表放在最后，供核对。"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '统计' }]}
       extra={headerActions}
     >
@@ -256,68 +254,26 @@ export function DashboardPage() {
           description="目标已存在，但还没有已确认任务；先在「方案预览」确认初始计划。"
         />
       ) : (
-        <div className="flex flex-col gap-8">
-          {/* 总量：四项并排，只靠 1px 分隔线分层，不包卡片 */}
-          <div className="grid grid-cols-2 border-y border-[var(--gr-hairline)] sm:grid-cols-4">
+        <div className="flex flex-col gap-12">
+          {/* 主视觉：四个关键数值 = 主（28/36 + 600），标签 13 muted，说明 13 */}
+          <div className="grid grid-cols-2 gap-y-6 border-y border-[var(--gr-hairline)] py-6 sm:grid-cols-4">
             {kpis.map((item, index) => (
               <div
                 key={item.label}
-                className={`py-4 ${index === 0 ? 'pr-4' : 'px-4'} ${index === 3 ? 'pr-0' : ''}`}
+                className={
+                  index === 0
+                    ? 'pr-4'
+                    : 'border-l border-[var(--gr-hairline)] px-4 sm:pl-6'
+                }
               >
-                <p className="m-0 text-xs text-[var(--gr-muted)]">{item.label}</p>
-                <p className="m-0 mt-1.5 font-mono text-2xl leading-none font-semibold text-[var(--gr-ink)] tabular-nums">
+                <p className="gr-label m-0">{item.label}</p>
+                <p className="gr-metric m-0 mt-1">
                   {item.text ?? <NumberTicker value={item.value ?? 0} />}
                 </p>
                 <p className="m-0 mt-1 text-xs text-[var(--gr-muted)] tabular-nums">{item.hint}</p>
               </div>
             ))}
           </div>
-
-          {/* 首屏第四类信息：最近 3 条任务，按到期日排序，不靠滚动 */}
-          <section aria-label="最近 3 条任务">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 className="m-0 text-sm font-semibold text-[var(--gr-ink)]">最近 3 条任务</h2>
-              <Link
-                to="/goals"
-                className="inline-flex min-h-6 items-center text-xs text-[var(--gr-muted)] underline-offset-4 hover:text-[var(--gr-accent)] hover:underline"
-              >
-                全部任务
-              </Link>
-            </div>
-            {recentTasks.length === 0 ? (
-              <p className="mt-2 mb-0 text-sm text-[var(--gr-muted)]">还没有已确认任务。</p>
-            ) : (
-              <ul className="mt-1 divide-y divide-[var(--gr-hairline)] border-b border-[var(--gr-hairline)]">
-                {recentTasks.map((task) => {
-                  const due = relativeDueLabel(task.dueDate, dayjs());
-                  const overdue = due.startsWith('逾期');
-                  return (
-                    <li
-                      key={task.taskId}
-                      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
-                    >
-                      <Link
-                        to={`/goals/${task.goalId}/tasks`}
-                        className="inline-flex min-h-6 min-w-0 items-center truncate text-sm font-medium text-[var(--gr-ink)] underline-offset-4 hover:text-[var(--gr-accent)] hover:underline"
-                      >
-                        {task.title}
-                      </Link>
-                      <span className="truncate text-xs text-[var(--gr-muted)]">
-                        {goalTitles.get(task.goalId) ?? '未知目标'}
-                      </span>
-                      <span
-                        className={`ml-auto shrink-0 text-xs tabular-nums ${
-                          overdue ? 'text-[var(--gr-brick)]' : 'text-[var(--gr-muted)]'
-                        }`}
-                      >
-                        {due}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
 
           {/* 当前推进：全站唯一一处 BorderBeam，只在有逾期或未完成时出现 */}
           {focus ? (
@@ -332,14 +288,12 @@ export function DashboardPage() {
                   className="motion-reduce:hidden"
                 />
               ) : null}
-              <div className="grid gap-6 p-5 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] sm:gap-8 sm:p-6">
+              <div className="grid gap-6 p-5 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] sm:gap-8">
                 <div className="min-w-0">
-                  <p className="m-0 text-xs font-medium tracking-[0.02em] text-[var(--gr-muted)]">
-                    当前推进
-                  </p>
+                  <p className="gr-label m-0">当前推进</p>
                   <Link
                     to={`/goals/${focus.goal.goalId}`}
-                    className="mt-1.5 inline-flex min-h-6 items-center text-lg font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-150 hover:text-[var(--gr-accent)] hover:underline"
+                    className="mt-1 inline-flex min-h-7 items-center text-xl leading-7 font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-150 hover:text-[var(--gr-accent)] hover:underline"
                   >
                     {focus.goal.title}
                   </Link>
@@ -347,15 +301,15 @@ export function DashboardPage() {
                     {focus.goal.category} · 截止 {focus.goal.dueDate || '未设置'} · 每周{' '}
                     {focus.goal.weeklyAvailableMinutes} 分钟
                   </p>
-                  <p className="m-0 mt-4 max-w-[46ch] text-sm leading-relaxed text-[var(--gr-slate)]">
+                  <p className="gr-measure m-0 mt-4 text-sm leading-[1.6] text-[var(--gr-slate)]">
                     {conclusion}
                   </p>
                   <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-3">
                     <div>
-                      <p className="m-0 text-xs text-[var(--gr-muted)]">{anchorLabel}</p>
+                      <p className="gr-label m-0">{anchorLabel}</p>
                       <p
                         data-testid="dash-anchor-value"
-                        className={`m-0 font-mono text-3xl leading-none font-semibold tabular-nums ${
+                        className={`gr-metric m-0 mt-1 ${
                           overdueFirst ? 'text-[var(--gr-brick)]' : 'text-[var(--gr-ink)]'
                         }`}
                       >
@@ -363,58 +317,56 @@ export function DashboardPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="m-0 text-xs text-[var(--gr-muted)]">已完成 / 总任务</p>
-                      <p className="m-0 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                      <p className="gr-label m-0">已完成 / 总任务</p>
+                      <p className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
                         {`${totals.completedTasks} / ${totals.totalTasks}`}
                       </p>
-                      <p className="m-0 text-xs text-[var(--gr-muted)]">全部目标合计</p>
+                      <p className="m-0 mt-1 text-xs text-[var(--gr-muted)]">全部目标合计</p>
                     </div>
                     <div>
-                      <p className="m-0 text-xs text-[var(--gr-muted)]">当前第几站</p>
-                      <p className="m-0 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                      <p className="gr-label m-0">当前第几站</p>
+                      <p className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
                         {focusStage === null ? '—' : `第 ${focusStage} 站`}
                       </p>
                     </div>
                     <div>
-                      <p className="m-0 text-xs text-[var(--gr-muted)]">3 天内到期</p>
-                      <p className="m-0 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                      <p className="gr-label m-0">3 天内到期</p>
+                      <p className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
                         {focusDueSoon} 项
                       </p>
                     </div>
                   </div>
                 </div>
                 <div className="min-w-0 border-t border-[var(--gr-hairline)] pt-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
-                  <p className="m-0 text-xs text-[var(--gr-muted)]">本目标完成率</p>
-                  <p className="m-0 mt-1 font-mono text-3xl leading-none font-semibold text-[var(--gr-ink)] tabular-nums">
-                    {percentOf(focus.stats.completionRate)}%
-                  </p>
+                  <p className="gr-label m-0">本目标完成率</p>
+                  <p className="gr-metric m-0 mt-1">{percentOf(focus.stats.completionRate)}%</p>
                   <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
                     <div>
-                      <dt className="text-xs text-[var(--gr-muted)]">逾期</dt>
-                      <dd className="m-0 font-mono text-sm font-medium tabular-nums">
+                      <dt className="gr-label">逾期</dt>
+                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
                         {focus.stats.overdueTasks} 项
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[var(--gr-muted)]">任务</dt>
-                      <dd className="m-0 font-mono text-sm font-medium tabular-nums">
+                      <dt className="gr-label">任务</dt>
+                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
                         {`${focus.stats.completedTasks} / ${focus.stats.totalTasks} 项`}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[var(--gr-muted)]">计划分钟</dt>
-                      <dd className="m-0 font-mono text-sm font-medium tabular-nums">
+                      <dt className="gr-label">计划分钟</dt>
+                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
                         {focus.stats.plannedMinutes}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-[var(--gr-muted)]">实际分钟</dt>
-                      <dd className="m-0 font-mono text-sm font-medium tabular-nums">
+                      <dt className="gr-label">实际分钟</dt>
+                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
                         {focus.stats.actualMinutes}
                       </dd>
                     </div>
                   </dl>
-                  <Button asChild size="sm" variant="link" className="mt-4 h-auto px-0 text-[13px]">
+                  <Button asChild size="sm" variant="link" className="mt-4 h-auto px-0 text-xs">
                     <Link to={`/goals/${focus.goal.goalId}`}>打开目标详情</Link>
                   </Button>
                 </div>
@@ -427,7 +379,7 @@ export function DashboardPage() {
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2
                 id="dash-band-title"
-                className="m-0 text-xl leading-tight font-semibold text-[var(--gr-ink)]"
+                className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)]"
               >
                 各目标完成率
               </h2>
@@ -482,7 +434,7 @@ export function DashboardPage() {
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2
                 id="dash-detail-title"
-                className="m-0 text-xl leading-tight font-semibold text-[var(--gr-ink)]"
+                className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)]"
               >
                 目标明细
               </h2>
@@ -585,7 +537,7 @@ export function DashboardPage() {
           <section aria-labelledby="dash-status-title">
             <h2
               id="dash-status-title"
-              className="m-0 mb-4 text-xl leading-tight font-semibold text-[var(--gr-ink)]"
+              className="m-0 mb-4 text-lg leading-6 font-semibold text-[var(--gr-ink)]"
             >
               状态分布
             </h2>
@@ -602,7 +554,53 @@ export function DashboardPage() {
             </ul>
           </section>
 
-          <p className="m-0 max-w-[80ch] border-t border-[var(--gr-hairline)] pt-4 text-xs leading-relaxed text-[var(--gr-muted)]">
+          {/* 辅：最近 3 条任务，放在明细表之后，不与四个关键数值抢注意力 */}
+          <section aria-label="最近 3 条任务" className="border-t border-[var(--gr-hairline)] pt-6">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="m-0 text-sm font-semibold text-[var(--gr-ink)]">最近 3 条任务</h2>
+              <Link
+                to="/goals"
+                className="inline-flex min-h-6 items-center text-xs text-[var(--gr-muted)] underline-offset-4 hover:text-[var(--gr-accent)] hover:underline"
+              >
+                全部任务
+              </Link>
+            </div>
+            {recentTasks.length === 0 ? (
+              <p className="mt-2 mb-0 text-sm text-[var(--gr-muted)]">还没有已确认任务。</p>
+            ) : (
+              <ul className="m-0 mt-1 list-none divide-y divide-[var(--gr-hairline)] border-b border-[var(--gr-hairline)] p-0">
+                {recentTasks.map((task) => {
+                  const due = relativeDueLabel(task.dueDate, dayjs());
+                  const overdue = due.startsWith('逾期');
+                  return (
+                    <li
+                      key={task.taskId}
+                      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
+                    >
+                      <Link
+                        to={`/goals/${task.goalId}/tasks`}
+                        className="inline-flex min-h-6 min-w-0 items-center truncate text-sm font-medium text-[var(--gr-ink)] underline-offset-4 hover:text-[var(--gr-accent)] hover:underline"
+                      >
+                        {task.title}
+                      </Link>
+                      <span className="truncate text-xs text-[var(--gr-muted)]">
+                        {goalTitles.get(task.goalId) ?? '未知目标'}
+                      </span>
+                      <span
+                        className={`ml-auto shrink-0 font-mono text-xs tabular-nums ${
+                          overdue ? 'text-[var(--gr-brick)]' : 'text-[var(--gr-muted)]'
+                        }`}
+                      >
+                        {due}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <p className="gr-measure m-0 border-t border-[var(--gr-hairline)] pt-4 text-xs leading-[1.6] text-[var(--gr-muted)]">
             任务与投入来自同一份已确认数据，统计口径与后端一致；读取失败不会用本地数字补造。
             计划与实际差只统计有执行记录的目标。
             {!real ? <span className="sr-only">演示模式</span> : null}

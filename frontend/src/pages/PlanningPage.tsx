@@ -4,6 +4,12 @@ import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
@@ -110,6 +116,7 @@ export function PlanningPage() {
   return (
     <PageContainer
       title="方案预览"
+      summary="这页只完成一件事：先读差异，再决定确认或退回；编辑命令默认收起。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
@@ -121,22 +128,21 @@ export function PlanningPage() {
             disabled={generating}
             onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
           >
-            {tasks.length === 0
-              ? real
-                ? '生成初始计划（真实接口）'
-                : '生成初始计划（原型模拟）'
-              : real
-                ? '生成调整建议（真实接口）'
-                : '生成调整建议（原型模拟）'}
+            {tasks.length === 0 ? '生成初始计划' : '生成调整建议'}
           </Button>
         )
       }
     >
-      <p className="planning-lede text-sm leading-6 text-muted-foreground">
-        {real
-          ? '本页调用本机后端：生成尝试 → 服务端持久化的待审方案 → 重算 → 确认。幂等键、来源版本冲突与 202 回读的状态见冻结契约第 7 节。'
-          : '正式系统还会核对幂等键、来源版本冲突，并可能返回 202 回读。那些状态见冻结契约第 7 节。本页不做会改写演示事实的假接口。'}
-      </p>
+      <details className="planning-contract mb-4">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+          接口与契约说明
+        </summary>
+        <p className="gr-measure mt-2 mb-0 text-xs leading-[1.6] text-[var(--gr-muted)]">
+          {real
+            ? '本页调用本机后端：生成尝试 → 服务端持久化的待审方案 → 重算 → 确认。幂等键、来源版本冲突与 202 回读的状态见冻结契约第 7 节。'
+            : '正式系统还会核对幂等键、来源版本冲突，并可能返回 202 回读。那些状态见冻结契约第 7 节。本页不做会改写演示事实的假接口。'}
+        </p>
+      </details>
 
       {generating ? (
         <p className="planning-generating" role="status">
@@ -162,16 +168,23 @@ export function PlanningPage() {
             }
           />
           {latest.status === 'APPLIED' ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>
                 {real ? '查看阶段任务' : '去阶段任务改状态'}
               </Button>
-              <Button variant="outline" onClick={() => navigate(`/goals/${goal.goalId}/execution`)}>
-                去执行记录记一笔
-              </Button>
-              <Button variant="outline" onClick={() => navigate(`/goals/${goal.goalId}/calendar`)}>
-                看日历联动
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost">更多入口</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-40">
+                  <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/execution`)}>
+                    去执行记录记一笔
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/calendar`)}>
+                    看日历联动
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           ) : null}
         </div>
@@ -252,8 +265,8 @@ export function PlanningPage() {
               <div className="planning-commands__body" id="planning-commands-body">
                 <p className="text-xs leading-5 text-muted-foreground">
                   {real
-                    ? '改完后要点「提交修改并重算差异（真实接口）」。这会 PUT /proposals/{proposalId}，由服务端重算差异并递增方案修订。'
-                    : '改完后要点「提交修改并重算差异（原型模拟）」。这是将来更新待审方案的本地替身，会递增方案修订。'}
+                    ? '改完后要点「提交修改并重算差异」。这会 PUT /proposals/{proposalId}，由服务端重算差异并递增方案修订。'
+                    : '改完后要点「提交修改并重算差异」。这是将来更新待审方案的本地替身，会递增方案修订。'}
                 </p>
                 <label className="planning-command-summary">
                   <span>说明</span>
@@ -282,6 +295,8 @@ export function PlanningPage() {
                       <span className="text-xs text-muted-foreground">{label}</span>
                       {command.operation === 'CREATE' ? (
                         <Button
+                          size="xs"
+                          variant="ghost"
                           onClick={() => {
                             if (command.localRef) store.removeCreateCommand(pending.proposalId, command.localRef);
                           }}
@@ -403,13 +418,14 @@ export function PlanningPage() {
                   })();
                 }}
               >
-                {real ? '提交修改并重算差异（真实接口）' : '提交修改并重算差异（原型模拟）'}
+                提交修改并重算差异
               </Button>
-              <Button disabled={!pending.draftDirty || busy} onClick={() => store.abandonDraft(pending.proposalId)}>
+              <Button disabled={!pending.draftDirty || busy} onClick={() => store.abandonDraft(pending.proposalId)} variant="outline">
                 放弃未重算的修改
               </Button>
               <Button
                 disabled={pending.mode === 'INITIAL' || busy}
+                variant="ghost"
                 onClick={() => {
                   void store.omitOneExistingTask(pending.proposalId).then((text) => toast.info(text));
                 }}

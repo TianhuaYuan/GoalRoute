@@ -18,14 +18,6 @@ import {
 } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { NumberTicker } from '../components/ui/number-ticker';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../components/ui/table';
 import { useDemoStore } from '../store';
 import type { ExecutionLog, Goal, GoalStats, Task } from '../types';
 import { formatMinutes, relativeDueLabel } from '../utils/format';
@@ -207,6 +199,7 @@ export function GoalsPage() {
   return (
     <PageContainer
       title="目标"
+      summary="挑一个目标，看它的进度、逾期与本周投入；新建目标放在右上角，是这页唯一的主动作。"
       extra={
         <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
       }
@@ -239,26 +232,25 @@ export function GoalsPage() {
         />
       ) : (
         <>
-          {/* KPI：四格，只靠 1px 分隔线分层 */}
-          <div className="mb-8 grid grid-cols-2 border-y border-[var(--gr-hairline)] sm:grid-cols-4">
-            {kpis.map((item, index) => (
-              <div
-                key={item.label}
-                className={`py-4 ${index === 0 ? 'pr-4' : 'px-4'} ${index === 3 ? 'pl-4 pr-0' : ''}`}
-              >
-                <p className="m-0 text-xs text-[var(--gr-muted)]">{item.label}</p>
-                <p className="m-0 mt-1.5 font-mono text-2xl leading-none font-semibold text-[var(--gr-ink)] tabular-nums">
-                  <NumberTicker value={item.value} />
-                  {item.suffix ?? ''}
-                </p>
-                <p className="m-0 mt-1 truncate text-xs text-[var(--gr-muted)] tabular-nums">
-                  {item.hint}
-                </p>
+          {/* 摘要带：统计降为一行事实，权重低于下方目标卡 */}
+          <dl className="mb-6 flex flex-wrap items-baseline gap-x-8 gap-y-2 border-y border-[var(--gr-hairline)] py-3">
+            {kpis.map((item) => (
+              <div key={item.label} className="flex items-baseline gap-2">
+                <dt className="gr-micro text-[var(--gr-muted)]">{item.label}</dt>
+                <dd className="m-0 flex items-baseline gap-2">
+                  <span className="font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                    <NumberTicker value={item.value} />
+                    {item.suffix ?? ''}
+                  </span>
+                  <span className="hidden text-2xs text-[var(--gr-muted)] tabular-nums sm:inline">
+                    {item.hint}
+                  </span>
+                </dd>
               </div>
             ))}
-          </div>
+          </dl>
 
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-1">
               {(['all', 'active', 'done'] as Segment[]).map((key) => (
                 <Button
@@ -316,122 +308,108 @@ export function GoalsPage() {
               }
             />
           ) : (
-            <div className="overflow-hidden rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)]">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="h-9 pl-4 text-xs font-medium text-[var(--gr-muted)]">
-                      目标
-                    </TableHead>
-                    <TableHead className="h-9 text-xs font-medium text-[var(--gr-muted)]">
-                      状态
-                    </TableHead>
-                    <TableHead className="h-9 text-xs font-medium text-[var(--gr-muted)]">
-                      下一里程碑
-                    </TableHead>
-                    <TableHead className="h-9 text-right text-xs font-medium text-[var(--gr-muted)]">
-                      截止日
-                    </TableHead>
-                    <TableHead className="h-9 pr-4 text-right text-xs font-medium text-[var(--gr-muted)]">
-                      投入 / 计划
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.map((row, index) => {
-                    const percent = percentOf(row.stats?.completionRate ?? null);
-                    const completed =
-                      row.stats !== null &&
-                      row.stats.totalTasks > 0 &&
-                      row.stats.completedTasks === row.stats.totalTasks;
-                    return (
-                      <motion.tr
-                        key={row.goal.goalId}
-                        data-slot="table-row"
-                        initial={reduce ? false : { opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          duration: 0.18,
-                          delay: reduce ? 0 : index * 0.04,
-                          ease: [0.2, 0, 0, 1],
-                        }}
-                        className="group h-11 border-b border-[var(--gr-hairline)] transition-colors duration-[80ms] last:border-b-0 hover:bg-[var(--hover)] hover:shadow-[inset_2px_0_0_0_var(--gr-accent)]"
-                      >
-                        <TableCell className="py-1.5 pl-4">
-                          <div className="flex min-w-0 flex-col gap-1">
-                            <Link
-                              to={`/goals/${row.goal.goalId}`}
-                              className="inline-flex min-h-5 w-fit items-center text-sm font-medium text-[var(--gr-ink)] decoration-[var(--gr-accent)] underline-offset-4 group-hover:underline"
-                            >
-                              {row.goal.title}
-                            </Link>
-                            <span className="flex items-center gap-2">
-                              <span className="h-1 w-[120px] overflow-hidden rounded-[2px] bg-[var(--gr-hairline)]">
-                                <span
-                                  className="block h-full bg-[var(--gr-accent)]"
-                                  style={{ width: `${percent}%` }}
-                                />
-                              </span>
-                              <span className="font-mono text-xs text-[var(--gr-muted)] tabular-nums">
-                                {percent}%
-                              </span>
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-1.5">
-                          <span className="flex flex-wrap items-center gap-1.5">
-                            {row.overdue > 0 ? (
-                              <Badge variant="outline" className="border-[var(--gr-brick)]/40 text-[var(--gr-brick)]">
-                                逾期 {row.overdue}
-                              </Badge>
-                            ) : null}
-                            {row.dueSoon > 0 ? (
-                              <Badge variant="outline" className="border-[var(--gr-amber)]/40 text-[var(--gr-amber)]">
-                                临期 {row.dueSoon}
-                              </Badge>
-                            ) : null}
-                            <Badge variant="secondary" className="text-[var(--gr-slate)]">
-                              {completed ? '已完成' : row.stats?.totalTasks === 0 ? '未开始' : '进行中'}
+            <motion.ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
+              {data.map((row, index) => {
+                const percent = percentOf(row.stats?.completionRate ?? null);
+                const completed =
+                  row.stats !== null &&
+                  row.stats.totalTasks > 0 &&
+                  row.stats.completedTasks === row.stats.totalTasks;
+                return (
+                  <motion.li
+                    key={row.goal.goalId}
+                    initial={reduce ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.18,
+                      delay: reduce ? 0 : index * 0.04,
+                      ease: [0.2, 0, 0, 1],
+                    }}
+                  >
+                    <Link
+                      to={`/goals/${row.goal.goalId}`}
+                      className="group flex h-full flex-col gap-3 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-5 transition-colors hover:bg-[var(--hover)]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <h2 className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)] group-hover:underline group-hover:decoration-[var(--gr-accent)] group-hover:underline-offset-4">
+                          {row.goal.title}
+                        </h2>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          {row.overdue > 0 ? (
+                            <Badge variant="outline" className="border-[var(--gr-brick)]/40 text-[var(--gr-brick)]">
+                              逾期 {row.overdue}
                             </Badge>
-                          </span>
-                        </TableCell>
-                        <TableCell className="py-1.5">
-                          {row.nextTask ? (
-                            <span className="flex min-w-0 flex-col">
-                              <span className="truncate text-sm text-[var(--gr-ink)]">
-                                {row.nextTask.title}
-                              </span>
-                              <span className="text-xs text-[var(--gr-muted)]">
-                                {relativeDueLabel(row.nextTask.dueDate)}
-                              </span>
+                          ) : null}
+                          {row.dueSoon > 0 ? (
+                            <Badge variant="outline" className="border-[var(--gr-amber)]/40 text-[var(--gr-amber)]">
+                              临期 {row.dueSoon}
+                            </Badge>
+                          ) : null}
+                          <Badge variant="secondary" className="text-[var(--gr-slate)]">
+                            {completed ? '已完成' : row.stats?.totalTasks === 0 ? '未开始' : '进行中'}
+                          </Badge>
+                        </span>
+                      </div>
+
+                      <span className="flex items-baseline gap-2">
+                        <span className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--gr-hairline)]">
+                          <span className="block h-full bg-[var(--gr-accent)]" style={{ width: `${percent}%` }} />
+                        </span>
+                        <span className="font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                          {percent}%
+                        </span>
+                      </span>
+
+                      <div className="flex flex-col gap-1">
+                        <span className="gr-micro text-[var(--gr-muted)]">下一里程碑</span>
+                        {row.nextTask ? (
+                          <>
+                            <span className="truncate text-sm font-medium text-[var(--gr-ink)]">
+                              {row.nextTask.title}
                             </span>
-                          ) : (
-                            <span className="text-xs text-[var(--gr-muted)]">没有待办任务</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="w-[96px] py-1.5 text-right font-mono text-xs text-[var(--gr-slate)] tabular-nums">
-                          {row.goal.dueDate || '—'}
-                        </TableCell>
-                        <TableCell className="w-[96px] py-1.5 pr-4 text-right font-mono text-xs text-[var(--gr-slate)] tabular-nums">
-                          {row.stats ? `${row.stats.actualMinutes} / ${row.stats.plannedMinutes}` : '—'}
-                        </TableCell>
-                      </motion.tr>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                            <span className="text-2xs text-[var(--gr-muted)]">
+                              {relativeDueLabel(row.nextTask.dueDate)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-sm text-[var(--gr-muted)]">没有待办任务</span>
+                        )}
+                      </div>
+
+                      <dl className="m-0 mt-auto grid grid-cols-3 gap-4 border-t border-[var(--gr-hairline)] pt-3">
+                        <div>
+                          <dt className="gr-micro text-[var(--gr-muted)]">截止日</dt>
+                          <dd className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                            {row.goal.dueDate || '—'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="gr-micro text-[var(--gr-muted)]">逾期任务</dt>
+                          <dd className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                            {row.overdue}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="gr-micro text-[var(--gr-muted)]">投入 / 计划</dt>
+                          <dd className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                            {row.stats ? `${row.stats.actualMinutes} / ${row.stats.plannedMinutes}` : '—'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </Link>
+                  </motion.li>
+                );
+              })}
+            </motion.ul>
           )}
 
+          {/* 最近执行降为折叠区：需要时展开，不与目标卡抢注意力 */}
           {recentLogs.length > 0 ? (
-            <section aria-labelledby="recent-title" className="mt-8">
-              <h2
-                id="recent-title"
-                className="m-0 mb-3 text-base font-semibold text-[var(--gr-ink)]"
-              >
-                最近执行
-              </h2>
-              <ul className="m-0 list-none divide-y divide-[var(--gr-hairline)] border-t border-[var(--gr-hairline)] p-0">
+            <details className="mt-12 border-t border-[var(--gr-hairline)] pt-4">
+              <summary className="inline-flex cursor-pointer list-none select-none items-center gap-1.5 text-sm text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+                最近执行 · {recentLogs.length} 条
+              </summary>
+              <ul className="m-0 mt-3 list-none divide-y divide-[var(--gr-hairline)] border-t border-[var(--gr-hairline)] p-0">
                 {recentLogs.map((log) => (
                   <li key={log.logId} className="flex h-10 items-center justify-between gap-4">
                     <span className="truncate text-sm text-[var(--gr-ink)]">{taskTitleOf(log)}</span>
@@ -442,7 +420,7 @@ export function GoalsPage() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </details>
           ) : null}
 
           {/* 低权重演示数据入口：默认收起，只留一行「维护」；收起时按钮不在 DOM 的 Tab 序列内 */}

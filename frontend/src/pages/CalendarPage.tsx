@@ -1,5 +1,5 @@
 import 'temporal-polyfill/global';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
@@ -10,6 +10,7 @@ import { StatusTag } from '../components/StatusTag';
 import { useDemoStore } from '../store';
 import type { GoalCalendar, GoalCalendarWeek } from '../types';
 import FullCalendar from '@fullcalendar/react';
+import type { CalendarRef } from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
 import zhCnLocale from '@fullcalendar/react/locales/zh-cn';
 import '@fullcalendar/react/skeleton.css';
@@ -28,6 +29,8 @@ export function CalendarPage() {
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [monthTitle, setMonthTitle] = useState('');
+  const calendarRef = useRef<CalendarRef>(null);
 
   useEffect(() => {
     if (!goalId) return;
@@ -82,25 +85,30 @@ export function CalendarPage() {
   return (
     <PageContainer
       title="日历"
+      summary="这页只看一件事：本目标的期限如何落到日历。日历是只读投影，改期限回任务列表。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
         { title: '日历' },
       ]}
     >
-      <div className="mb-4">
-        <Alert
-          tone="info"
-          title="只读投影。事件来自本目标已确认任务的期限，没有单独的日历副本；待审方案的期限不会出现。"
-          description={
-            calendar
+      <details className="mb-4">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+          只读投影说明
+        </summary>
+        <div className="mt-2 max-w-[40em] rounded-md border border-[var(--gr-hairline)] bg-[var(--gr-muted)]/40 px-3 py-2 text-xs leading-[1.6] text-[var(--gr-slate)]">
+          <p className="m-0 font-medium text-[var(--gr-ink)]">
+            事件来自本目标已确认任务的期限，没有单独的日历副本；待审方案的期限不会出现。
+          </p>
+          <p className="m-0 mt-1 tabular-nums">
+            {calendar
               ? `时区：${calendar.timezone}（来源：${TIMEZONE_SOURCE_LABELS[calendar.timezoneSource]}）；今天 ${calendar.today}；即将到期阈值 ${calendar.dueSoonDays} 天；无期限任务 ${calendar.unscheduledTaskCount} 条。`
               : loadError
                 ? '读取失败，可点下方「重试」。'
-                : '正在读取日历投影…'
-          }
-        />
-      </div>
+                : '正在读取日历投影…'}
+          </p>
+        </div>
+      </details>
       {loadError ? (
         <div className="mb-4">
           <Alert
@@ -126,9 +134,24 @@ export function CalendarPage() {
           description="给已确认任务补上期限后，事件会按天出现在这里；待审方案的期限不会出现。"
         />
       ) : null}
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">{monthTitle}</h2>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => calendarRef.current?.getApi().prev()}>
+            上月
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => calendarRef.current?.getApi().next()}>
+            下月
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => calendarRef.current?.getApi().today()}>
+            今天
+          </Button>
+        </div>
+      </div>
       <FullCalendar
         // 事件是异步载入的；用 key 在数据到达后重挂一次，initialDate 才会落到第一个事件所在的月份。
         key={calendar ? 'loaded' : 'pending'}
+        ref={calendarRef}
         plugins={[dayGridPlugin]}
         initialView="dayGridMonth"
         initialDate={events[0]?.start ?? (goal.dueDate || undefined)}
@@ -136,9 +159,10 @@ export function CalendarPage() {
         locales={[zhCnLocale]}
         locale="zh-cn"
         events={events}
-        headerToolbar={{ left: 'prev,next', center: 'title', right: 'today' }}
+        datesSet={(arg) => setMonthTitle(arg.view.title)}
+        headerToolbar={false}
       />
-      <h2 className="mt-6 mb-3 text-base font-semibold text-foreground">每周负载（U-12）</h2>
+      <h2 className="mt-12 mb-3 text-lg leading-6 font-semibold text-foreground">每周负载（U-12）</h2>
       <DataTable<GoalCalendarWeek>
         size="small"
         rowKey="weekStart"
@@ -147,18 +171,36 @@ export function CalendarPage() {
         columns={[
           { title: '周起始（周一）', dataIndex: 'weekStart', width: 160 },
           { title: '周结束', dataIndex: 'weekEnd', width: 160 },
-          { title: '未完成计划分钟', dataIndex: 'plannedMinutes', width: 160 },
+          {
+            title: '未完成计划分钟',
+            dataIndex: 'plannedMinutes',
+            width: 160,
+            align: 'right',
+            render: (value) => (
+              <span className="font-mono tabular-nums">{typeof value === 'number' ? value : '—'}</span>
+            ),
+          },
           {
             title: '每周容量',
             dataIndex: 'capacityMinutes',
             width: 140,
-            render: (value) => (typeof value === 'number' ? value : '—'),
+            align: 'right',
+            render: (value) => (
+              <span className="font-mono tabular-nums">
+                {typeof value === 'number' ? value : '—'}
+              </span>
+            ),
           },
           {
             title: '负载率',
             dataIndex: 'loadRate',
+            align: 'right',
             render: (value) =>
-              typeof value === 'number' ? `${value}×` : '—（容量未设置）',
+              typeof value === 'number' ? (
+                <span className="font-mono tabular-nums">{`${value}×`}</span>
+              ) : (
+                '—（容量未设置）'
+              ),
           },
         ]}
       />
