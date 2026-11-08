@@ -190,7 +190,7 @@ export function PlanningPage() {
         </div>
       ) : null}
       {!pending && !generating ? (
-        <p className="mt-4 text-sm leading-6 text-muted-foreground">
+        <p className="gr-measure mt-4 text-sm leading-6 text-muted-foreground">
           {tasks.length === 0
             ? real
               ? '当前没有待审方案，也没有已确认任务。生成初始计划后，任务列表在确认应用前仍应为空。'

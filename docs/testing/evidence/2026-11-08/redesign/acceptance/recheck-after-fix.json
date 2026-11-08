@@ -1,0 +1,23 @@
+{
+  "tasks": {
+    "small": [],
+    "arrows": [
+      {
+        "size": "12px",
+        "text": "↕"
+      },
+      {
+        "size": "12px",
+        "text": "↕"
+      }
+    ]
+  },
+  "planningEmpty": {
+    "width": 560,
+    "maxWidth": "560px",
+    "fontSize": "14px",
+    "lineHeight": "24px",
+    "height": 48,
+    "chars": 56
+  }
+}
