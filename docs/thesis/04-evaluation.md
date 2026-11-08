@@ -42,7 +42,7 @@
 | 真实库约束负例 | `10 passed`（2026-11-04 校对复跑；早期记录为 `6 passed`） | `backend/tests/db/test_schema_constraints.py` |
 | 迁移可逆 | 2026-11-04 在 scratch 库完成 `0004 → base → 0004`（当时 `head` 11 表）；当前 `head` 为 `0007`，14 张表（业务表 13），CI 每轮空库 `upgrade head` | [迁移可逆复查](../testing/migration-reversibility.md) |
 | 前端单元/页面测试 | CI（2026-11-08）`20 files / 129 passed` | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
-| 前端构建 | 主包 `assets/index-CFH_DBkd.js` `774.35 kB`（gzip `247.04 kB`）、样式包 `assets/index-BSAoOKz7.css` `91.47 kB`（gzip `16.32 kB`）；日历页 `248.94 kB` + `15.55 kB` CSS、统计页 `17.45 kB` 按需加载；总 `19.64 s`（vite `13.19 s`）；主包超 `500 kB` 有构建告警 | `npm run build`（`tsc -b && vite build`） |
+| 前端构建 | 主包约 `777 kB`、样式包约 `94 kB`；日历页约 `250 kB`、统计页约 `18 kB` 按需加载；本机构建耗时约 `20 s` 量级；主包超 `500 kB` 有构建告警 | `npm run build`（`tsc -b && vite build`） |
 | 最小 CI | PR 与 main 两次运行均 `success`；工作流 `ci.yml` 含后端 `ruff` + `pytest`、前端 `npm test` + `npm run build` | Actions `41675690318` / `41675718580`；`.github/workflows/ci.yml` |
 | 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED currentVersion=sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41）/ 2026-11-04 复跑 |
 | 任务/执行写入 | `200/201/200/409/400/422` 真实响应；统计 `rate=0.3333/planned=600/actual=90/diff=-110` | PR #42；[端到端演示](../demo/end-to-end-demo.md) |
