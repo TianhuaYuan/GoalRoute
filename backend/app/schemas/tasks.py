@@ -20,7 +20,7 @@ class TaskStatusUpdateRequest(BaseModel):
 
     Every call must carry `sourceVersion`; at least one mutable field must be
     present. `dueDate` accepts an explicit `null` to clear the date, while
-    `priority`, `plannedMinutes` and `completionCriteria` are non-null.
+    `title`, `priority`, `plannedMinutes` and `completionCriteria` are non-null.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -28,6 +28,7 @@ class TaskStatusUpdateRequest(BaseModel):
     sourceVersion: str
     status: str | None = None
     dueDate: date | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
     priority: str | None = Field(default=None, min_length=1, max_length=32)
     plannedMinutes: int | None = Field(default=None, ge=0)
     completionCriteria: str | None = Field(default=None, min_length=1, max_length=2000)

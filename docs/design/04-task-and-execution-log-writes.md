@@ -111,6 +111,7 @@
 | --- | --- | --- | --- | --- |
 | `sourceVersion` | string | 否 | 必填；不匹配 `409 SOURCE_VERSION_CONFLICT` | 仅用于乐观锁 |
 | `status` | string | 否 | 四态之一；非法值 `422 INVALID_STATUS`；同态/非法迁移 `422 ILLEGAL_STATUS_TRANSITION` | `tasks.status`（完成态写 `completed_at`） |
+| `title` | string | 否 | 1–200 字符；去首尾空白后不得为空（纯空白 `422 INVALID_VALUE`）；超长 `422` | `tasks.title` |
 | `dueDate` | date | 是（显式 `null`） | ISO 日期；服务端不做“不得早于今天”的业务限制 | `tasks.due_date` |
 | `priority` | string | 否 | 1–32 字符；显式 `null` → `422 INVALID_VALUE` | `tasks.priority` |
 | `plannedMinutes` | int | 否 | ≥ 0；显式 `null` → `422 INVALID_VALUE` | `tasks.planned_minutes` |
@@ -119,12 +120,13 @@
 - 请求体至少包含一个可变字段；否则 `422 NO_CHANGE`。
 - 仅提供字段且值全部与库内相同 → `422 NO_CHANGE`（不写审计、不推进版本）。
 - 允许状态与字段同请求更新；状态校验先于字段写入，任一失败整单回滚。
-- 同事务：`tasks` 更新 → `goal_audits`（`entity_type='TASK'`，`operation` 为 `UPDATE`；若本次把 `COMPLETED` 改为 `TODO` 则 `REOPEN`）→ `goals.revision+1`。审计快照含 `status`、`completedAt`、`dueDate`、`priority`、`plannedMinutes`、`completionCriteria` 六键。
+- 同事务：`tasks` 更新 → `goal_audits`（`entity_type='TASK'`，`operation` 为 `UPDATE`；若本次把 `COMPLETED` 改为 `TODO` 则 `REOPEN`）→ `goals.revision+1`。审计快照含 `title`、`status`、`completedAt`、`dueDate`、`priority`、`plannedMinutes`、`completionCriteria` 七键。
 - 前端只提交与当前值不同的字段；`sourceVersion` 仍取目标详情返回的 `sv-N`，成功后整页刷新，不做本地乐观覆盖。
 
 ### 8.2 与既有决策的关系
 
 - 状态转换矩阵沿用 `DEC-01`（`D-2026-11-03-13`），本文件 §3.1 的路径/响应形状不变，只是字段集合扩大。
+- 2026-11-08 按用户指令把 `title` 加入同一路径（1–200 字符，去首尾空白后不得为空）；其余约束、错误码与审计语义不变（`D-2026-11-08-01`）。
 - 执行记录路径（`POST`/`PATCH .../execution-logs`）不受影响；R4 的更正窗口仍是 `D-2026-11-04-10`。
 - 不新增错误码：非法值统一走既有 `422 INVALID_REQUEST` + `details.violations[]`（`INVALID_VALUE` / `NO_CHANGE` / `INVALID_STATUS` / `ILLEGAL_STATUS_TRANSITION`），冲突沿用 `SOURCE_VERSION_CONFLICT`。
 - 前端入口：阶段任务页「编辑」弹窗（antd 6 原生组件，不引入 `pro-components`）；mock 模式同样按字段级更新，并在页面上标注为演示数据。

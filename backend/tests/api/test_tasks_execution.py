@@ -337,6 +337,106 @@ def test_task_field_edits_persist_and_are_audited(
     assert after_snapshot["plannedMinutes"] == 25
 
 
+def test_task_title_edits_validate_and_stay_consistent(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    """`title` joins the same PATCH whitelist (D-2026-11-08-01)."""
+
+    client, emails = app_client
+    _register(client, emails)
+    goal_id, tasks = _confirmed_goal(client)
+    task_id = tasks[0]["taskId"]
+
+    stats_before = client.get(f"/api/v1/goals/{goal_id}/stats", headers=_headers(client)).json()
+
+    renamed = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-2", "title": "  重写后的任务标题  "},
+        headers=_headers(client),
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert renamed.json()["sourceVersion"] == "sv-3"
+    assert renamed.json()["task"]["title"] == "重写后的任务标题"
+
+    detail = client.get(f"/api/v1/goals/{goal_id}", headers=_headers(client)).json()
+    row = next(item for item in detail["tasks"] if item["taskId"] == task_id)
+    assert row["title"] == "重写后的任务标题"
+
+    # 改名只动标题，不改变任务数或状态分布。
+    stats_after = client.get(f"/api/v1/goals/{goal_id}/stats", headers=_headers(client)).json()
+    assert stats_after["totalTasks"] == stats_before["totalTasks"]
+    assert stats_after["statusCounts"] == stats_before["statusCounts"]
+
+    same = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "title": "重写后的任务标题"},
+        headers=_headers(client),
+    )
+    assert same.status_code == 422, same.text
+    assert same.json()["error"]["details"]["violations"][0]["code"] == "NO_CHANGE"
+
+    blank = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "title": "   "},
+        headers=_headers(client),
+    )
+    assert blank.status_code == 422, blank.text
+    violation = blank.json()["error"]["details"]["violations"][0]
+    assert violation["path"] == "title"
+    assert violation["code"] == "INVALID_VALUE"
+
+    empty = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "title": ""},
+        headers=_headers(client),
+    )
+    assert empty.status_code == 422, empty.text
+
+    too_long = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "title": "x" * 201},
+        headers=_headers(client),
+    )
+    assert too_long.status_code == 422, too_long.text
+
+    cleared = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "title": None},
+        headers=_headers(client),
+    )
+    assert cleared.status_code == 422, cleared.text
+    assert cleared.json()["error"]["details"]["violations"][0]["code"] == "INVALID_VALUE"
+
+    stale = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-2", "title": "旧版本标题"},
+        headers=_headers(client),
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["error"]["code"] == "SOURCE_VERSION_CONFLICT"
+
+    # 失败请求不写审计、不推进版本：CREATE + 一次成功改名。
+    with session_scope(client.app.state.session_factory) as session:
+        audits = session.execute(
+            text(
+                "SELECT operation, before_snapshot, after_snapshot FROM goal_audits "
+                "WHERE entity_public_id = :id ORDER BY id"
+            ),
+            {"id": task_id},
+        ).all()
+    assert [audit[0] for audit in audits] == ["CREATE", "UPDATE"]
+    assert audits[1][1]["title"] != "重写后的任务标题"
+    assert audits[1][2]["title"] == "重写后的任务标题"
+
+    _register(client, emails)  # 第二个无关账号：别人名下的任务一律 404
+    hidden = client.patch(
+        f"/api/v1/tasks/{task_id}",
+        json={"sourceVersion": "sv-3", "title": "跨账号改名"},
+        headers=_headers(client),
+    )
+    assert hidden.status_code == 404, hidden.text
+
+
 def test_goal_stats_follow_confirmed_tasks_and_logs(
     app_client: tuple[TestClient, list[str]],
 ) -> None:
