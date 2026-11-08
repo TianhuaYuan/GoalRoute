@@ -1,0 +1,37 @@
+[
+  {
+    "id": "6 方案预览有待审方案",
+    "expected": "待审横幅可见，「确认并应用」可点",
+    "observed": "待审=true，按钮可见=true",
+    "pass": true,
+    "note": "差异以分区卡渲染，非表格"
+  },
+  {
+    "id": "7 确认并应用",
+    "expected": "成功提示 + 出现「查看阶段任务」",
+    "observed": "按钮=true，查看阶段任务=true",
+    "pass": true,
+    "note": ""
+  },
+  {
+    "id": "8 阶段任务写入",
+    "expected": "5→8 条任务",
+    "observed": "任务表行数=8",
+    "pass": true,
+    "note": ""
+  },
+  {
+    "id": "9 统计页",
+    "expected": "3 个目标出现",
+    "observed": "3 目标=true",
+    "pass": true,
+    "note": ""
+  },
+  {
+    "id": "10 确认后任务总数 17→20",
+    "expected": "总任务 20",
+    "observed": "大数值=[\"20%\",\"2\",\"285 分钟\",\"19\",\"2\",\"25%\"]",
+    "pass": false,
+    "note": ""
+  }
+]

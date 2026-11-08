@@ -262,7 +262,7 @@ export function DataTable<T extends object>({
                         className="inline-flex items-center gap-1 rounded-sm text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {column.title}
-                        <span aria-hidden="true" className="font-mono text-[10px]">
+                        <span aria-hidden="true" className="font-mono text-2xs">
                           {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}
                         </span>
                       </button>

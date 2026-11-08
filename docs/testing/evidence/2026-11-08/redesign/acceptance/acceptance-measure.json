@@ -1,0 +1,3949 @@
+{
+  "capturedAt": "2026-11-08T09:40:36.087Z",
+  "login": 200,
+  "goals": [
+    {
+      "id": "01M6TMW5AJCXRAVWH2T1RHA55J",
+      "title": "演示 · 每周三次跑步"
+    },
+    {
+      "id": "01M6TMW59Q8D9PKFQYHPM82E26",
+      "title": "演示 · 八周 Python 基础"
+    },
+    {
+      "id": "01M6TF7VV36CJVKPCCS5K9RTRM",
+      "title": "演示：三个月掌握 Python 基础"
+    }
+  ],
+  "seedGoalId": "01M6TF7VV36CJVKPCCS5K9RTRM",
+  "pages": {
+    "dashboard": {
+      "url": "/dashboard",
+      "title": "GoalRoute",
+      "bodyTextLen": 909,
+      "sizes": {
+        "12": 4,
+        "13": 56,
+        "14": 43,
+        "16": 4,
+        "20": 2,
+        "28": 6
+      },
+      "minFont": 12,
+      "maxFont": 28,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 4
+        },
+        {
+          "size": 13,
+          "count": 56
+        },
+        {
+          "size": 14,
+          "count": 43
+        },
+        {
+          "size": 16,
+          "count": 4
+        },
+        {
+          "size": 20,
+          "count": 2
+        },
+        {
+          "size": 28,
+          "count": 6
+        }
+      ],
+      "below12": [],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "m-0.mt-1.text-xs",
+          "text": "健康 · 截止 2026-12-07 · 每周 180 分钟",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 628,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        },
+        {
+          "tag": "p",
+          "cls": "gr-measure.m-0.border-t",
+          "text": "任务与投入来自同一份已确认数据，统计口径与后端一致；读取失败不会用本地数字补造。",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 520,
+          "numeric": "tabular-nums",
+          "parentCls": "flex.flex-col"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "p",
+          "cls": "gr-metric.m-0.mt-1",
+          "text": "20%",
+          "size": 28,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 264,
+          "numeric": "tabular-nums",
+          "parentCls": "pr-4"
+        },
+        {
+          "tag": "span",
+          "cls": "inline-block.text-foreground.tabular-nums",
+          "text": "2",
+          "size": 28,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 15,
+          "numeric": "tabular-nums",
+          "parentCls": "gr-metric.m-0"
+        },
+        {
+          "tag": "p",
+          "cls": "gr-metric.m-0.mt-1",
+          "text": "230 分钟",
+          "size": 28,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 239,
+          "numeric": "tabular-nums",
+          "parentCls": "border-l.border-[var(--gr-hairline)]"
+        },
+        {
+          "tag": "span",
+          "cls": "inline-block.text-foreground.tabular-nums",
+          "text": "20",
+          "size": 28,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 31,
+          "numeric": "tabular-nums",
+          "parentCls": "gr-metric.m-0"
+        },
+        {
+          "tag": "p",
+          "cls": "gr-metric.m-0.mt-1",
+          "text": "2",
+          "size": 28,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 53,
+          "numeric": "tabular-nums",
+          "parentCls": ""
+        },
+        {
+          "tag": "p",
+          "cls": "gr-metric.m-0.mt-1",
+          "text": "25%",
+          "size": 28,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 385,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0.border-t"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "先看四个关键数值判断全局，再看各目标完成率；目标明细表放在最后，供核对。",
+          "width": 504,
+          "size": 14,
+          "chars": 36,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "总进度",
+          "width": 264,
+          "size": 13,
+          "chars": 20,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-metric.m-0",
+          "text": "20%",
+          "width": 264,
+          "size": 28,
+          "chars": 9,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "4 / 20 已完成",
+          "width": 264,
+          "size": 13,
+          "chars": 20,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "逾期",
+          "width": 239,
+          "size": 13,
+          "chars": 18,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-metric.m-0",
+          "text": "2",
+          "width": 239,
+          "size": 28,
+          "chars": 9,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "先处理",
+          "width": 239,
+          "size": 13,
+          "chars": 18,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "本周投入",
+          "width": 239,
+          "size": 13,
+          "chars": 18,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-metric.m-0",
+          "text": "230 分钟",
+          "width": 239,
+          "size": 28,
+          "chars": 9,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "3 条记录",
+          "width": 239,
+          "size": 13,
+          "chars": 18,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "已确认任务",
+          "width": 239,
+          "size": 13,
+          "chars": 18,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-metric.m-0",
+          "text": "20",
+          "width": 239,
+          "size": 28,
+          "chars": 9,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "3 个目标",
+          "width": 239,
+          "size": 13,
+          "chars": 18,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "当前推进",
+          "width": 628,
+          "size": 13,
+          "chars": 48,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "健康 · 截止 2026-12-07 · 每周 180 分钟",
+          "width": 628,
+          "size": 13,
+          "chars": 48,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-measure.m-0",
+          "text": "20 个已确认任务中 4 个完成，2 个逾期，先处理逾期再推进其余任务。",
+          "width": 560,
+          "size": 14,
+          "chars": 40,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "逾期任务",
+          "width": 53,
+          "size": 13,
+          "chars": 4,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-metric.m-0",
+          "text": "2",
+          "width": 53,
+          "size": 28,
+          "chars": 2,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "已完成 / 总任务",
+          "width": 92,
+          "size": 13,
+          "chars": 7,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "4 / 20",
+          "width": 92,
+          "size": 14,
+          "chars": 7,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "全部目标合计",
+          "width": 92,
+          "size": 13,
+          "chars": 7,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "当前第几站",
+          "width": 66,
+          "size": 13,
+          "chars": 5,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "第 1 站",
+          "width": 66,
+          "size": 14,
+          "chars": 5,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "3 天内到期",
+          "width": 64,
+          "size": 13,
+          "chars": 5,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "1 项",
+          "width": 64,
+          "size": 14,
+          "chars": 5,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "本目标完成率",
+          "width": 385,
+          "size": 13,
+          "chars": 30,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-metric.m-0",
+          "text": "25%",
+          "width": 385,
+          "size": 28,
+          "chars": 14,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.font-mono",
+          "text": "整体 20% · 4 / 20 项",
+          "width": 149,
+          "size": 13,
+          "chars": 11,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.text-xs",
+          "text": "计划与实际差（合计）-1725",
+          "width": 174,
+          "size": 13,
+          "chars": 13,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-measure.m-0",
+          "text": "任务与投入来自同一份已确认数据，统计口径与后端一致；读取失败不会用本地数字补造。 计划与",
+          "width": 520,
+          "size": 13,
+          "chars": 40,
+          "maxWidth": "520px"
+        }
+      ],
+      "wideParas": [
+        {
+          "cls": "gr-label.m-0",
+          "text": "当前推进",
+          "width": 628,
+          "size": 13,
+          "chars": 48,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "健康 · 截止 2026-12-07 · 每周 180 分钟",
+          "width": 628,
+          "size": 13,
+          "chars": 48,
+          "maxWidth": "none"
+        }
+      ],
+      "shadows": [
+        {
+          "tag": "div",
+          "cls": "flex.flex-col.border",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        }
+      ],
+      "nestedCards": [],
+      "tables": [
+        {
+          "index": 0,
+          "headers": [
+            {
+              "text": "目标",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "任务",
+              "align": "right",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "完成率",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "逾期",
+              "align": "right",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "预计",
+              "align": "right",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "实际",
+              "align": "right",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "差",
+              "align": "right",
+              "numeric": "tabular-nums"
+            }
+          ],
+          "cells": [
+            [
+              {
+                "text": "演示 · 每周三次跑步",
+                "align": "start",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "1 / 4",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "25%",
+                "align": "start",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "1 项",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "300",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "85",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "-5",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "演示 · 八周 Python 基础",
+                "align": "start",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "2 / 8",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "25%",
+                "align": "start",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "1 项",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "735",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "200",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "50",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "演示：三个月掌握 Python 基础",
+                "align": "start",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "1 / 8",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "13%",
+                "align": "start",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "—",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "975",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "0",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "—",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ]
+          ]
+        }
+      ],
+      "boardHead": null,
+      "details": [],
+      "buttons": [
+        {
+          "text": "重新读取",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [],
+      "h1": "统计",
+      "summary": "先看四个关键数值判断全局，再看各目标完成率；目标明细表放在最后，供核对。"
+    },
+    "goals": {
+      "url": "/goals",
+      "title": "GoalRoute",
+      "bodyTextLen": 515,
+      "sizes": {
+        "12": 27,
+        "13": 19,
+        "14": 38,
+        "16": 4,
+        "20": 1
+      },
+      "minFont": 12,
+      "maxFont": 20,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 27
+        },
+        {
+          "size": 13,
+          "count": 19
+        },
+        {
+          "size": 14,
+          "count": 38
+        },
+        {
+          "size": 16,
+          "count": 4
+        },
+        {
+          "size": 20,
+          "count": 1
+        }
+      ],
+      "below12": [],
+      "below14Long": [],
+      "maxEls": [
+        {
+          "tag": "h1",
+          "cls": "m-0.text-xl.leading-7",
+          "text": "目标",
+          "size": 20,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 560,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "挑一个目标，看它的进度、逾期与本周投入；新建目标放在右上角，是这页唯一的主动作。",
+          "width": 560,
+          "size": 14,
+          "chars": 40,
+          "maxWidth": "560px"
+        }
+      ],
+      "wideParas": [],
+      "shadows": [
+        {
+          "tag": "input",
+          "cls": "min-w-0.rounded-md.border",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        }
+      ],
+      "nestedCards": [],
+      "tables": [],
+      "boardHead": null,
+      "details": [
+        {
+          "open": false,
+          "summary": "最近执行 · 3 条",
+          "focusables": 0,
+          "computedDisplay": "block"
+        },
+        {
+          "open": false,
+          "summary": "维护",
+          "focusables": 3,
+          "computedDisplay": "block"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "新建目标",
+          "variant": "bg-primary",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "全部",
+          "variant": "bg-secondary",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "进行中",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "已完成",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "重新拉取",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "填充演示数据",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "清空演示数据",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [
+        ""
+      ],
+      "h1": "目标",
+      "summary": "挑一个目标，看它的进度、逾期与本周投入；新建目标放在右上角，是这页唯一的主动作。"
+    },
+    "goal-new": {
+      "url": "/goals/new",
+      "title": "GoalRoute",
+      "bodyTextLen": 216,
+      "sizes": {
+        "12": 4,
+        "13": 6,
+        "14": 14,
+        "16": 1,
+        "20": 1
+      },
+      "minFont": 12,
+      "maxFont": 20,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 4
+        },
+        {
+          "size": 13,
+          "count": 6
+        },
+        {
+          "size": 14,
+          "count": 14
+        },
+        {
+          "size": 16,
+          "count": 1
+        },
+        {
+          "size": 20,
+          "count": 1
+        }
+      ],
+      "below12": [],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "m-0.max-w-[40em].text-xs",
+          "text": "非负整数。例如 360 约等于每周 6 小时，这只是换算提示，不是排期公式。",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 520,
+          "numeric": "tabular-nums",
+          "parentCls": "grid.gap-2"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "h1",
+          "cls": "m-0.text-xl.leading-7",
+          "text": "新建目标",
+          "size": 20,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 406,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "这页只完成一件事：把目标描述清楚，创建后再去生成初始计划。",
+          "width": 406,
+          "size": 14,
+          "chars": 29,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "m-0.max-w-[40em]",
+          "text": "非负整数。例如 360 约等于每周 6 小时，这只是换算提示，不是排期公式。",
+          "width": 520,
+          "size": 13,
+          "chars": 40,
+          "maxWidth": "520px"
+        }
+      ],
+      "wideParas": [],
+      "shadows": [
+        {
+          "tag": "input",
+          "cls": "h-9.w-full.min-w-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "input",
+          "cls": "h-9.w-full.min-w-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "input",
+          "cls": "h-9.w-full.min-w-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "input",
+          "cls": "h-9.w-full.min-w-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        }
+      ],
+      "nestedCards": [],
+      "tables": [],
+      "boardHead": null,
+      "details": [],
+      "buttons": [
+        {
+          "text": "中",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "创建目标",
+          "variant": "bg-primary",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [],
+      "h1": "新建目标",
+      "summary": "这页只完成一件事：把目标描述清楚，创建后再去生成初始计划。"
+    },
+    "goal-detail": {
+      "url": "/goals/01M6TF7VV36CJVKPCCS5K9RTRM",
+      "title": "GoalRoute",
+      "bodyTextLen": 720,
+      "sizes": {
+        "12": 39,
+        "13": 23,
+        "14": 47,
+        "16": 4,
+        "28": 1
+      },
+      "minFont": 12,
+      "maxFont": 28,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 39
+        },
+        {
+          "size": 13,
+          "count": 23
+        },
+        {
+          "size": 14,
+          "count": 47
+        },
+        {
+          "size": 16,
+          "count": 4
+        },
+        {
+          "size": 28,
+          "count": 1
+        }
+      ],
+      "below12": [],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "spine__meta",
+          "text": "站点 01 · 3 项 · 已完成 0/3 · 2 小时 45 分 · 当前站",
+          "size": 12,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 1076,
+          "numeric": "tabular-nums",
+          "parentCls": "spine__body"
+        },
+        {
+          "tag": "p",
+          "cls": "spine__meta",
+          "text": "站点 02 · 5 项 · 已完成 1/5 · 13 小时 30 分",
+          "size": 12,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 1076,
+          "numeric": "tabular-nums",
+          "parentCls": "spine__body"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "p",
+          "cls": "gr-metric.m-0.mt-1",
+          "text": "13%",
+          "size": 28,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 591,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "这页只需要看清路线脊柱：确认或调整方案在右上方，审计记录收在页面底部。",
+          "width": 490,
+          "size": 14,
+          "chars": 35,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "route-head__line",
+          "text": "已铺 1 / 8当前 第 1 站临期 1",
+          "width": 182,
+          "size": 12,
+          "chars": 15,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "spine__meta",
+          "text": "站点 01 · 3 项 · 已完成 0/3 · 2 小时 45 分 · 当前站",
+          "width": 1076,
+          "size": 12,
+          "chars": 90,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "spine__meta",
+          "text": "站点 02 · 5 项 · 已完成 1/5 · 13 小时 30 分",
+          "width": 1076,
+          "size": 12,
+          "chars": 90,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "完成率",
+          "width": 591,
+          "size": 13,
+          "chars": 45,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-metric.m-0",
+          "text": "13%",
+          "width": 591,
+          "size": 28,
+          "chars": 21,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-3",
+          "text": "已完成 1 / 共 8 项·还差 7 项",
+          "width": 591,
+          "size": 14,
+          "chars": 42,
+          "maxWidth": "none"
+        }
+      ],
+      "wideParas": [
+        {
+          "cls": "spine__meta",
+          "text": "站点 01 · 3 项 · 已完成 0/3 · 2 小时 45 分 · 当前站",
+          "width": 1076,
+          "size": 12,
+          "chars": 90,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "spine__meta",
+          "text": "站点 02 · 5 项 · 已完成 1/5 · 13 小时 30 分",
+          "width": 1076,
+          "size": 12,
+          "chars": 90,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "gr-label.m-0",
+          "text": "完成率",
+          "width": 591,
+          "size": 13,
+          "chars": 45,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-3",
+          "text": "已完成 1 / 共 8 项·还差 7 项",
+          "width": 591,
+          "size": 14,
+          "chars": 42,
+          "maxWidth": "none"
+        }
+      ],
+      "shadows": [
+        {
+          "tag": "span",
+          "cls": "route-legend__mark.route-legend__mark--progress",
+          "shadow": "rgb(37, 99, 235) 0px 0px 0px 2px inset"
+        },
+        {
+          "tag": "span",
+          "cls": "route-legend__mark.route-legend__mark--todo",
+          "shadow": "rgb(229, 229, 229) 0px 0px 0px 1px inset"
+        },
+        {
+          "tag": "span",
+          "cls": "spine__dot",
+          "shadow": "oklab(0.954607 -0.00262437 -0.0213356) 0px 0px 0px 3px"
+        },
+        {
+          "tag": "span",
+          "cls": "spine__status.spine__status--todo.spine__milestone",
+          "shadow": "rgb(229, 229, 229) 0px 0px 0px 1px inset"
+        },
+        {
+          "tag": "span",
+          "cls": "spine__status.spine__status--todo.spine__milestone",
+          "shadow": "rgb(229, 229, 229) 0px 0px 0px 1px inset"
+        },
+        {
+          "tag": "span",
+          "cls": "spine__status.spine__status--todo.spine__milestone",
+          "shadow": "rgb(229, 229, 229) 0px 0px 0px 1px inset"
+        },
+        {
+          "tag": "span",
+          "cls": "spine__status.spine__status--todo.spine__milestone",
+          "shadow": "rgb(229, 229, 229) 0px 0px 0px 1px inset"
+        },
+        {
+          "tag": "span",
+          "cls": "spine__status.spine__status--todo.spine__milestone",
+          "shadow": "rgb(229, 229, 229) 0px 0px 0px 1px inset"
+        },
+        {
+          "tag": "span",
+          "cls": "spine__status.spine__status--todo.spine__milestone",
+          "shadow": "rgb(229, 229, 229) 0px 0px 0px 1px inset"
+        },
+        {
+          "tag": "button",
+          "cls": "inline-flex.shrink-0.items-center",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        }
+      ],
+      "nestedCards": [],
+      "tables": [
+        {
+          "index": 0,
+          "headers": [
+            {
+              "text": "时间",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "对象",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "操作",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "变更",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "关联",
+              "align": "left",
+              "numeric": "tabular-nums"
+            }
+          ],
+          "cells": [
+            [
+              {
+                "text": "2026/11/7 17:19:15",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "任务",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "CREATE",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "title: 空 → 复盘与巩固；s",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "01M6TF7VVRDD00X1CY",
+                "align": "left",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "2026/11/7 17:19:15",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "任务",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "CREATE",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "title: 空 → 主体练习与产出",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "01M6TF7VVRDD00X1CY",
+                "align": "left",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "2026/11/7 17:19:15",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "任务",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "CREATE",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "title: 空 → 定义目标与资料",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "01M6TF7VVRDD00X1CY",
+                "align": "left",
+                "numeric": "tabular-nums"
+              }
+            ]
+          ]
+        }
+      ],
+      "boardHead": null,
+      "details": [
+        {
+          "open": false,
+          "summary": "变更历史",
+          "focusables": 1,
+          "computedDisplay": "block"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "编辑目标",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "更多",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记录执行",
+          "variant": "bg-primary",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "列",
+          "variant": "bg-background",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [],
+      "h1": "演示：三个月掌握 Python 基础",
+      "summary": "这页只需要看清路线脊柱：确认或调整方案在右上方，审计记录收在页面底部。"
+    },
+    "tasks": {
+      "url": "/goals/01M6TF7VV36CJVKPCCS5K9RTRM/tasks",
+      "title": "GoalRoute",
+      "bodyTextLen": 907,
+      "sizes": {
+        "10": 2,
+        "12": 22,
+        "13": 40,
+        "14": 62,
+        "16": 1,
+        "20": 1
+      },
+      "minFont": 10,
+      "maxFont": 20,
+      "sizeDistribution": [
+        {
+          "size": 10,
+          "count": 2
+        },
+        {
+          "size": 12,
+          "count": 22
+        },
+        {
+          "size": 13,
+          "count": 40
+        },
+        {
+          "size": 14,
+          "count": 62
+        },
+        {
+          "size": 16,
+          "count": 1
+        },
+        {
+          "size": 20,
+          "count": 1
+        }
+      ],
+      "below12": [
+        {
+          "tag": "span",
+          "cls": "font-mono.text-[10px]",
+          "text": "↕",
+          "size": 10,
+          "weight": "500",
+          "color": "rgb(115, 115, 115)",
+          "width": 6,
+          "numeric": "tabular-nums",
+          "parentCls": "inline-flex.items-center"
+        },
+        {
+          "tag": "span",
+          "cls": "font-mono.text-[10px]",
+          "text": "↕",
+          "size": 10,
+          "weight": "500",
+          "color": "rgb(115, 115, 115)",
+          "width": 6,
+          "numeric": "tabular-nums",
+          "parentCls": "inline-flex.items-center"
+        }
+      ],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "m-0.font-medium.text-[var(--gr-ink)]",
+          "text": "任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。",
+          "size": 13,
+          "weight": "500",
+          "color": "rgb(10, 10, 10)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        },
+        {
+          "tag": "p",
+          "cls": "m-0.mt-1",
+          "text": "本页只显示已确认的阶段和任务。状态变更与字段编辑都按同一来源版本校验；版本过期返",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(82, 82, 82)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "h1",
+          "cls": "m-0.text-xl.leading-7",
+          "text": "阶段任务",
+          "size": 20,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 546,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "筛选后的任务是这页的主角：状态与期限可原地修改，只保留「记录执行」一个主操作。",
+          "width": 546,
+          "size": 14,
+          "chars": 39,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "m-0.font-medium",
+          "text": "任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "本页只显示已确认的阶段和任务。状态变更与字段编辑都按同一来源版本校验；版本过期返回 40",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.text-sm",
+          "text": "提醒：0 项已逾期，1 项即将到期（阈值 3 天），0 项受阻。",
+          "width": 1061,
+          "size": 14,
+          "chars": 76,
+          "maxWidth": "none"
+        }
+      ],
+      "wideParas": [
+        {
+          "cls": "m-0.text-sm",
+          "text": "提醒：0 项已逾期，1 项即将到期（阈值 3 天），0 项受阻。",
+          "width": 1061,
+          "size": 14,
+          "chars": 76,
+          "maxWidth": "none"
+        }
+      ],
+      "shadows": [
+        {
+          "tag": "input",
+          "cls": "min-w-0.rounded-md.border",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "inline-flex.shrink-0.items-center",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "peer.size-4.shrink-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        }
+      ],
+      "nestedCards": [],
+      "tables": [
+        {
+          "index": 0,
+          "headers": [
+            {
+              "text": "",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "阶段↕",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "任务↕",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "状态",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "期限",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "优先级",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "预计分钟",
+              "align": "right",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "完成条件",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "提醒",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "操作",
+              "align": "right",
+              "numeric": "tabular-nums"
+            }
+          ],
+          "cells": [
+            [
+              {
+                "text": "",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "基础语法",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "完成变量与类型练习",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "进行中",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "2026-11-09",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "中",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "45",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "能写出 5 种类型的示例",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "即将到期",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "编辑记一笔",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "基础语法",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "掌握条件与循环",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "待办",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "2026-11-12",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "中",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "60",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "独立写出 3 段分支与循环代码",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "—",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "编辑记一笔",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "基础语法",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "完成 20 个函数练习",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "待办",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "2026-11-16",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "中",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "60",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "函数练习全部通过",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "—",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "编辑记一笔",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ]
+          ]
+        }
+      ],
+      "boardHead": null,
+      "details": [
+        {
+          "open": false,
+          "summary": "说明与接口约定",
+          "focusables": 0,
+          "computedDisplay": "block"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "列表",
+          "variant": "",
+          "cls": "relative.rounded-[5px].font-medium"
+        },
+        {
+          "text": "看板",
+          "variant": "",
+          "cls": "relative.rounded-[5px].font-medium"
+        },
+        {
+          "text": "日历",
+          "variant": "",
+          "cls": "relative.rounded-[5px].font-medium"
+        },
+        {
+          "text": "记录执行",
+          "variant": "bg-primary",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "列",
+          "variant": "bg-background",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "阶段↕",
+          "variant": "",
+          "cls": "inline-flex.items-center.gap-1"
+        },
+        {
+          "text": "任务↕",
+          "variant": "",
+          "cls": "inline-flex.items-center.gap-1"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "完成变量与类型练习",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "进行中",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2026-11-09",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "掌握条件与循环",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2026-11-12",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "完成 20 个函数练习",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2026-11-16",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "完成 CLI 待办小工具",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "已完成",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2026-11-05",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "用 Python 处理 CSV 数据",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2026-11-23",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "定义目标与资料",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2026-11-29",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "主体练习与产出",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2026-12-31",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "",
+          "variant": "border-input.bg-transparent",
+          "cls": "peer.size-4.shrink-0"
+        },
+        {
+          "text": "复盘与巩固",
+          "variant": "",
+          "cls": "gr-inline-title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.items-center.justify-between"
+        },
+        {
+          "text": "2027-01-31",
+          "variant": "",
+          "cls": "gr-link.tabular-nums"
+        },
+        {
+          "text": "编辑",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "记一笔",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [
+        "提醒：0 项已逾期，1 项即将到期（阈值 3 天），0 项受阻。提醒只来自本目标的已确认任务与期限，"
+      ],
+      "h1": "阶段任务",
+      "summary": "筛选后的任务是这页的主角：状态与期限可原地修改，只保留「记录执行」一个主操作。"
+    },
+    "board": {
+      "url": "/goals/01M6TF7VV36CJVKPCCS5K9RTRM/board",
+      "title": "GoalRoute",
+      "bodyTextLen": 674,
+      "sizes": {
+        "12": 13,
+        "13": 36,
+        "14": 21,
+        "16": 1,
+        "20": 1
+      },
+      "minFont": 12,
+      "maxFont": 20,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 13
+        },
+        {
+          "size": 13,
+          "count": 36
+        },
+        {
+          "size": 14,
+          "count": 21
+        },
+        {
+          "size": 16,
+          "count": 1
+        },
+        {
+          "size": 20,
+          "count": 1
+        }
+      ],
+      "below12": [],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "m-0.font-medium.text-[var(--gr-ink)]",
+          "text": "看板、任务列表与日历读取同一份已确认任务；拖拽或点行尾状态都走 PATCH /t",
+          "size": 13,
+          "weight": "500",
+          "color": "rgb(10, 10, 10)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        },
+        {
+          "tag": "p",
+          "cls": "m-0.mt-1",
+          "text": "失败时这一行会回到原列，并在页面上给出失败原因和重试入口，不只用一条提示就消失。",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(82, 82, 82)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        },
+        {
+          "tag": "p",
+          "cls": "board__meta",
+          "text": "4 天后到期 · 基础语法 · 1 小时",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 132,
+          "numeric": "tabular-nums",
+          "parentCls": "board__main"
+        },
+        {
+          "tag": "p",
+          "cls": "board__meta",
+          "text": "8 天后到期 · 基础语法 · 1 小时",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 132,
+          "numeric": "tabular-nums",
+          "parentCls": "board__main"
+        },
+        {
+          "tag": "p",
+          "cls": "board__meta",
+          "text": "15 天后到期 · 项目实战 · 1 小时 30 分",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 132,
+          "numeric": "tabular-nums",
+          "parentCls": "board__main"
+        },
+        {
+          "tag": "p",
+          "cls": "board__meta",
+          "text": "21 天后到期 · 项目实战 · 3 小时 20 分",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 132,
+          "numeric": "tabular-nums",
+          "parentCls": "board__main"
+        },
+        {
+          "tag": "p",
+          "cls": "board__meta",
+          "text": "53 天后到期 · 项目实战 · 3 小时 20 分",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 132,
+          "numeric": "tabular-nums",
+          "parentCls": "board__main"
+        },
+        {
+          "tag": "p",
+          "cls": "board__meta",
+          "text": "84 天后到期 · 项目实战 · 3 小时 20 分",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 132,
+          "numeric": "tabular-nums",
+          "parentCls": "board__main"
+        },
+        {
+          "tag": "p",
+          "cls": "board__meta",
+          "text": "逾期 3 天 · 项目实战 · 2 小时",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 132,
+          "numeric": "tabular-nums",
+          "parentCls": "board__main"
+        },
+        {
+          "tag": "p",
+          "cls": "board-footnote",
+          "text": "拖拽只改变状态，不改期限与预计工时；字段编辑在任务列表的「编辑」里完成，三处读取",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(10, 10, 10)",
+          "width": 1120,
+          "numeric": "tabular-nums",
+          "parentCls": "w-full"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "h1",
+          "cls": "m-0.text-xl.leading-7",
+          "text": "任务看板",
+          "size": 20,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 504,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "四列卡片流是这页的主角：拖拽或改行尾状态即可推进，其余字段去任务列表改。",
+          "width": 504,
+          "size": 14,
+          "chars": 36,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "m-0.font-medium",
+          "text": "看板、任务列表与日历读取同一份已确认任务；拖拽或点行尾状态都走 PATCH /tasks",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "失败时这一行会回到原列，并在页面上给出失败原因和重试入口，不只用一条提示就消失。",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__col-hint",
+          "text": "尚未开始",
+          "width": 48,
+          "size": 12,
+          "chars": 4,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "4 天后到期 · 基础语法 · 1 小时",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "8 天后到期 · 基础语法 · 1 小时",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "15 天后到期 · 项目实战 · 1 小时 30 分",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "21 天后到期 · 项目实战 · 3 小时 20 分",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "53 天后到期 · 项目实战 · 3 小时 20 分",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "84 天后到期 · 项目实战 · 3 小时 20 分",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__col-hint",
+          "text": "正在推进",
+          "width": 48,
+          "size": 12,
+          "chars": 4,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "明天到期 · 基础语法 · 45 分钟",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__col-hint",
+          "text": "需要处理阻塞",
+          "width": 72,
+          "size": 12,
+          "chars": 6,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__col-empty",
+          "text": "把这一列的行拖过来，或改行尾状态。",
+          "width": 268,
+          "size": 13,
+          "chars": 21,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__col-hint",
+          "text": "已记录完成",
+          "width": 60,
+          "size": 12,
+          "chars": 5,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board__meta",
+          "text": "逾期 3 天 · 项目实战 · 2 小时",
+          "width": 132,
+          "size": 13,
+          "chars": 10,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "board-footnote",
+          "text": "拖拽只改变状态，不改期限与预计工时；字段编辑在任务列表的「编辑」里完成，三处读取同一份任",
+          "width": 1120,
+          "size": 13,
+          "chars": 86,
+          "maxWidth": "none"
+        }
+      ],
+      "wideParas": [
+        {
+          "cls": "board-footnote",
+          "text": "拖拽只改变状态，不改期限与预计工时；字段编辑在任务列表的「编辑」里完成，三处读取同一份任",
+          "width": 1120,
+          "size": 13,
+          "chars": 86,
+          "maxWidth": "none"
+        }
+      ],
+      "shadows": [],
+      "nestedCards": [],
+      "tables": [],
+      "boardHead": {
+        "class": "board__col-head",
+        "align": "baseline",
+        "children": [
+          {
+            "cls": "flex.items-baseline",
+            "text": "待办6",
+            "size": "16px",
+            "weight": "400"
+          },
+          {
+            "cls": "board__col-hint",
+            "text": "尚未开始",
+            "size": "12px",
+            "weight": "400"
+          }
+        ]
+      },
+      "details": [
+        {
+          "open": false,
+          "summary": "看板说明与接口约定",
+          "focusables": 0,
+          "computedDisplay": "block"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "列表",
+          "variant": "",
+          "cls": "relative.rounded-[5px].font-medium"
+        },
+        {
+          "text": "看板",
+          "variant": "",
+          "cls": "relative.rounded-[5px].font-medium"
+        },
+        {
+          "text": "日历",
+          "variant": "",
+          "cls": "relative.rounded-[5px].font-medium"
+        },
+        {
+          "text": "记录执行",
+          "variant": "bg-primary",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "掌握条件与循环",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "完成 20 个函数练习",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "用 Python 处理 CSV 数据",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "定义目标与资料",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "主体练习与产出",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "复盘与巩固",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "待办",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "完成变量与类型练习",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "进行中",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "完成 CLI 待办小工具",
+          "variant": "",
+          "cls": "gr-inline-title.board__title"
+        },
+        {
+          "text": "已完成",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        }
+      ],
+      "liveRegions": [],
+      "h1": "任务看板",
+      "summary": "四列卡片流是这页的主角：拖拽或改行尾状态即可推进，其余字段去任务列表改。"
+    },
+    "planning": {
+      "url": "/goals/01M6TF7VV36CJVKPCCS5K9RTRM/planning",
+      "title": "GoalRoute",
+      "bodyTextLen": 282,
+      "sizes": {
+        "12": 5,
+        "13": 10,
+        "14": 14,
+        "16": 1,
+        "20": 1
+      },
+      "minFont": 12,
+      "maxFont": 20,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 5
+        },
+        {
+          "size": 13,
+          "count": 10
+        },
+        {
+          "size": 14,
+          "count": 14
+        },
+        {
+          "size": 16,
+          "count": 1
+        },
+        {
+          "size": 20,
+          "count": 1
+        }
+      ],
+      "below12": [],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "gr-measure.mt-2.mb-0",
+          "text": "本页调用本机后端：生成尝试 → 服务端持久化的待审方案 → 重算 → 确认。幂等",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 520,
+          "numeric": "tabular-nums",
+          "parentCls": "planning-contract.mb-4"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "h1",
+          "cls": "m-0.text-xl.leading-7",
+          "text": "方案预览",
+          "size": 20,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 448,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "这页只完成一件事：先读差异，再决定确认或退回；编辑命令默认收起。",
+          "width": 448,
+          "size": 14,
+          "chars": 32,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "本页调用本机后端：生成尝试 → 服务端持久化的待审方案 → 重算 → 确认。幂等键、来源",
+          "width": 520,
+          "size": 13,
+          "chars": 40,
+          "maxWidth": "520px"
+        },
+        {
+          "cls": "mt-4.text-sm",
+          "text": "当前没有待审方案。可以按已确认任务生成一份调整建议：已完成任务会保留，并可以新增复习任务",
+          "width": 1120,
+          "size": 14,
+          "chars": 80,
+          "maxWidth": "none"
+        }
+      ],
+      "wideParas": [
+        {
+          "cls": "mt-4.text-sm",
+          "text": "当前没有待审方案。可以按已确认任务生成一份调整建议：已完成任务会保留，并可以新增复习任务",
+          "width": 1120,
+          "size": 14,
+          "chars": 80,
+          "maxWidth": "none"
+        }
+      ],
+      "shadows": [],
+      "nestedCards": [],
+      "tables": [],
+      "boardHead": null,
+      "details": [
+        {
+          "open": false,
+          "summary": "接口与契约说明",
+          "focusables": 0,
+          "computedDisplay": "block"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "生成调整建议",
+          "variant": "bg-primary",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [],
+      "h1": "方案预览",
+      "summary": "这页只完成一件事：先读差异，再决定确认或退回；编辑命令默认收起。"
+    },
+    "execution": {
+      "url": "/goals/01M6TF7VV36CJVKPCCS5K9RTRM/execution",
+      "title": "GoalRoute",
+      "bodyTextLen": 543,
+      "sizes": {
+        "12": 11,
+        "13": 15,
+        "14": 24,
+        "16": 2,
+        "20": 1
+      },
+      "minFont": 12,
+      "maxFont": 20,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 11
+        },
+        {
+          "size": 13,
+          "count": 15
+        },
+        {
+          "size": 14,
+          "count": 24
+        },
+        {
+          "size": 16,
+          "count": 2
+        },
+        {
+          "size": 20,
+          "count": 1
+        }
+      ],
+      "below12": [],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "m-0.font-medium.text-[var(--gr-ink)]",
+          "text": "执行记录写入本地开发后端；记录时间以服务端为准。",
+          "size": 13,
+          "weight": "500",
+          "color": "rgb(10, 10, 10)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        },
+        {
+          "tag": "p",
+          "cls": "m-0.mt-1",
+          "text": "实际分钟与内容会写入执行记录，并在同一事务推进目标来源版本。记录只新增；创建后 ",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(82, 82, 82)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        },
+        {
+          "tag": "p",
+          "cls": "m-0.max-w-[40em].text-xs",
+          "text": "非负整数。0 表示这次明确没有投入，不是未知。",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 520,
+          "numeric": "tabular-nums",
+          "parentCls": "grid.gap-2"
+        },
+        {
+          "tag": "p",
+          "cls": "m-0.max-w-[40em].text-xs",
+          "text": "可留空，留空时用当前时间。真实接口模式下本时间只作参考，服务端记录时间为准。系统",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(115, 115, 115)",
+          "width": 520,
+          "numeric": "tabular-nums",
+          "parentCls": "grid.gap-2"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "h1",
+          "cls": "m-0.text-xl.leading-7",
+          "text": "执行记录",
+          "size": 20,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 560,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "这页只完成一件事：给一个已确认任务记下这次投入的时间与产出；其余入口收在「更多」里。",
+          "width": 560,
+          "size": 14,
+          "chars": 40,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "m-0.font-medium",
+          "text": "执行记录写入本地开发后端；记录时间以服务端为准。",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "实际分钟与内容会写入执行记录，并在同一事务推进目标来源版本。记录只新增；创建后 24 小",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.max-w-[40em]",
+          "text": "非负整数。0 表示这次明确没有投入，不是未知。",
+          "width": 520,
+          "size": 13,
+          "chars": 40,
+          "maxWidth": "520px"
+        },
+        {
+          "cls": "m-0.max-w-[40em]",
+          "text": "可留空，留空时用当前时间。真实接口模式下本时间只作参考，服务端记录时间为准。系统不验证现",
+          "width": 520,
+          "size": 13,
+          "chars": 40,
+          "maxWidth": "520px"
+        },
+        {
+          "cls": "execution-recent__label",
+          "text": "最近一次记录",
+          "width": 80,
+          "size": 13,
+          "chars": 6,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "execution-recent__body",
+          "text": "还没有执行投入记录。",
+          "width": 140,
+          "size": 14,
+          "chars": 10,
+          "maxWidth": "none"
+        }
+      ],
+      "wideParas": [],
+      "shadows": [
+        {
+          "tag": "input",
+          "cls": "h-9.w-full.min-w-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "input",
+          "cls": "h-9.w-full.min-w-0",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "inline-flex.shrink-0.items-center",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        }
+      ],
+      "nestedCards": [],
+      "tables": [
+        {
+          "index": 0,
+          "headers": [
+            {
+              "text": "任务",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "记下的是",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "内容",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "实际分钟",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "记录时间",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "操作",
+              "align": "left",
+              "numeric": "tabular-nums"
+            }
+          ],
+          "cells": [
+            [
+              {
+                "text": "还没有执行记录",
+                "align": "center",
+                "numeric": "tabular-nums"
+              }
+            ]
+          ]
+        }
+      ],
+      "boardHead": null,
+      "details": [
+        {
+          "open": false,
+          "summary": "记录规则与接口约定",
+          "focusables": 0,
+          "computedDisplay": "block"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "更多",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "选择已确认的任务",
+          "variant": "border-input.bg-background",
+          "cls": "flex.w-full.items-center"
+        },
+        {
+          "text": "保存执行记录",
+          "variant": "bg-primary",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "列",
+          "variant": "bg-background",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [],
+      "h1": "执行记录",
+      "summary": "这页只完成一件事：给一个已确认任务记下这次投入的时间与产出；其余入口收在「更多」里。"
+    },
+    "calendar": {
+      "url": "/goals/01M6TF7VV36CJVKPCCS5K9RTRM/calendar",
+      "title": "GoalRoute",
+      "bodyTextLen": 1223,
+      "sizes": {
+        "12": 10,
+        "13": 15,
+        "14": 40,
+        "16": 58,
+        "20": 1
+      },
+      "minFont": 12,
+      "maxFont": 20,
+      "sizeDistribution": [
+        {
+          "size": 12,
+          "count": 10
+        },
+        {
+          "size": 13,
+          "count": 15
+        },
+        {
+          "size": 14,
+          "count": 40
+        },
+        {
+          "size": 16,
+          "count": 58
+        },
+        {
+          "size": 20,
+          "count": 1
+        }
+      ],
+      "below12": [],
+      "below14Long": [
+        {
+          "tag": "p",
+          "cls": "m-0.font-medium.text-[var(--gr-ink)]",
+          "text": "事件来自本目标已确认任务的期限，没有单独的日历副本；待审方案的期限不会出现。",
+          "size": 13,
+          "weight": "500",
+          "color": "rgb(10, 10, 10)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        },
+        {
+          "tag": "p",
+          "cls": "m-0.mt-1.tabular-nums",
+          "text": "时区：Asia/Shanghai（来源：用户设置）；今天 2026-11-08；",
+          "size": 13,
+          "weight": "400",
+          "color": "rgb(82, 82, 82)",
+          "width": 494,
+          "numeric": "tabular-nums",
+          "parentCls": "mt-2.max-w-[40em]"
+        }
+      ],
+      "maxEls": [
+        {
+          "tag": "h1",
+          "cls": "m-0.text-xl.leading-7",
+          "text": "日历",
+          "size": 20,
+          "weight": "600",
+          "color": "rgb(10, 10, 10)",
+          "width": 532,
+          "numeric": "tabular-nums",
+          "parentCls": "min-w-0"
+        }
+      ],
+      "paras": [
+        {
+          "cls": "gr-measure.mt-2",
+          "text": "这页只看一件事：本目标的期限如何落到日历。日历是只读投影，改期限回任务列表。",
+          "width": 532,
+          "size": 14,
+          "chars": 38,
+          "maxWidth": "560px"
+        },
+        {
+          "cls": "m-0.font-medium",
+          "text": "事件来自本目标已确认任务的期限，没有单独的日历副本；待审方案的期限不会出现。",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        },
+        {
+          "cls": "m-0.mt-1",
+          "text": "时区：Asia/Shanghai（来源：用户设置）；今天 2026-11-08；即将到期",
+          "width": 494,
+          "size": 13,
+          "chars": 38,
+          "maxWidth": "none"
+        }
+      ],
+      "wideParas": [],
+      "shadows": [
+        {
+          "tag": "button",
+          "cls": "inline-flex.shrink-0.items-center",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "inline-flex.shrink-0.items-center",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        },
+        {
+          "tag": "button",
+          "cls": "inline-flex.shrink-0.items-center",
+          "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0"
+        }
+      ],
+      "nestedCards": [],
+      "tables": [
+        {
+          "index": 0,
+          "headers": [
+            {
+              "text": "周起始（周一）",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "周结束",
+              "align": "left",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "未完成计划分钟",
+              "align": "right",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "每周容量",
+              "align": "right",
+              "numeric": "tabular-nums"
+            },
+            {
+              "text": "负载率",
+              "align": "right",
+              "numeric": "tabular-nums"
+            }
+          ],
+          "cells": [
+            [
+              {
+                "text": "2026-11-09",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "2026-11-15",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "105",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "600",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "0.2×",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "2026-11-16",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "2026-11-22",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "60",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "600",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "0.1×",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ],
+            [
+              {
+                "text": "2026-11-23",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "2026-11-29",
+                "align": "left",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "290",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "600",
+                "align": "right",
+                "numeric": "tabular-nums"
+              },
+              {
+                "text": "0.5×",
+                "align": "right",
+                "numeric": "tabular-nums"
+              }
+            ]
+          ]
+        }
+      ],
+      "boardHead": null,
+      "details": [
+        {
+          "open": false,
+          "summary": "只读投影说明",
+          "focusables": 0,
+          "computedDisplay": "block"
+        }
+      ],
+      "buttons": [
+        {
+          "text": "上月",
+          "variant": "bg-background",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "下月",
+          "variant": "bg-background",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "今天",
+          "variant": "",
+          "cls": "inline-flex.shrink-0.items-center"
+        },
+        {
+          "text": "列",
+          "variant": "bg-background",
+          "cls": "inline-flex.shrink-0.items-center"
+        }
+      ],
+      "liveRegions": [],
+      "h1": "日历",
+      "summary": "这页只看一件事：本目标的期限如何落到日历。日历是只读投影，改期限回任务列表。"
+    }
+  },
+  "focus": {
+    "goals": [
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "flex.h-11",
+        "text": "GoalRoute",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "flex.h-8",
+        "text": "搜索或跳转⌘K",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "统计",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "工作台",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "演演示用户",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "全部",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "进行中",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "已完成",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "input",
+        "cls": "min-w-0.rounded-md",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.flex",
+        "text": "演示 · 每周三次跑步逾期 1临期 1进行中25%下一里程碑跑一次 ",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.flex",
+        "text": "演示 · 八周 Python 基础逾期 1临期 2进行中25%下一里",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.flex",
+        "text": "演示：三个月掌握 Python 基础临期 1进行中13%下一里程碑完",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "summary",
+        "cls": "inline-flex.cursor-pointer",
+        "text": "最近执行 · 3 条",
+        "inClosedDetails": true
+      },
+      {
+        "tag": "summary",
+        "cls": "inline-flex.list-none",
+        "text": "维护",
+        "inClosedDetails": true
+      },
+      {
+        "tag": "BODY",
+        "inClosedDetails": false,
+        "text": ""
+      },
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      }
+    ],
+    "goal-detail": [
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "flex.h-11",
+        "text": "GoalRoute",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "flex.h-8",
+        "text": "搜索或跳转⌘K",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "概览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "阶段任务",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "任务看板",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "执行记录",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "方案预览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "日历",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "统计",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "工作台",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "演演示用户",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "编辑目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "更多",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "记录执行",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "spine__task.spine__task--open",
+        "text": "完成变量与类型练习45 分钟明天到期",
+        "inClosedDetails": false
+      }
+    ],
+    "tasks": [
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "flex.h-11",
+        "text": "GoalRoute",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "flex.h-8",
+        "text": "搜索或跳转⌘K",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "概览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "阶段任务",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "任务看板",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "执行记录",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "方案预览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "日历",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "统计",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "工作台",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "演演示用户",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "relative.rounded-[5px]",
+        "text": "列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "relative.rounded-[5px]",
+        "text": "看板",
+        "inClosedDetails": false
+      }
+    ],
+    "board": [
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "flex.h-11",
+        "text": "GoalRoute",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "flex.h-8",
+        "text": "搜索或跳转⌘K",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "概览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "阶段任务",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "任务看板",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "执行记录",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "方案预览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "日历",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "统计",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "工作台",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "演演示用户",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "relative.rounded-[5px]",
+        "text": "列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "relative.rounded-[5px]",
+        "text": "看板",
+        "inClosedDetails": false
+      }
+    ],
+    "planning": [
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "flex.h-11",
+        "text": "GoalRoute",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "flex.h-8",
+        "text": "搜索或跳转⌘K",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "概览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "阶段任务",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "任务看板",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "执行记录",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "方案预览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "日历",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "统计",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "工作台",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "演演示用户",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "生成调整建议",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "summary",
+        "cls": "inline-flex.cursor-pointer",
+        "text": "接口与契约说明",
+        "inClosedDetails": true
+      }
+    ],
+    "execution": [
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "flex.h-11",
+        "text": "GoalRoute",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "flex.h-8",
+        "text": "搜索或跳转⌘K",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "概览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "阶段任务",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "任务看板",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "执行记录",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "方案预览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "日历",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "统计",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "工作台",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "演演示用户",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "更多",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "summary",
+        "cls": "inline-flex.cursor-pointer",
+        "text": "记录规则与接口约定",
+        "inClosedDetails": true
+      }
+    ],
+    "calendar": [
+      {
+        "tag": "a",
+        "cls": "skip-link",
+        "text": "跳到主要内容",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "flex.h-11",
+        "text": "GoalRoute",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "flex.h-8",
+        "text": "搜索或跳转⌘K",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "新建目标",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "概览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "阶段任务",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "任务看板",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "执行记录",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "方案预览",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "日历",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "group.relative",
+        "text": "统计",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "工作台",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "transition-colors.hover:text-foreground",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "演演示用户",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "目标列表",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "a",
+        "cls": "",
+        "text": "演示：三个月掌握 Python 基础",
+        "inClosedDetails": false
+      },
+      {
+        "tag": "summary",
+        "cls": "inline-flex.cursor-pointer",
+        "text": "只读投影说明",
+        "inClosedDetails": true
+      },
+      {
+        "tag": "button",
+        "cls": "inline-flex.shrink-0",
+        "text": "上月",
+        "inClosedDetails": false
+      }
+    ]
+  }
+}
