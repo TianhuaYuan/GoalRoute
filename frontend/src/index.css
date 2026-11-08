@@ -1,3 +1,140 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* 主题靠根节点的 data-theme 切换，不走 class 约定 */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Tailwind 只放尺度，不放颜色值：颜色一律引用下方的语义变量，
+   与 --gr-*（设计文档 05 T01–T98）保持单一来源。 */
+@theme {
+  --font-sans:
+    -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --font-mono:
+    ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  /* 字号阶梯：12 / 13 / 14 / 16 / 20 / 28 / 32，正文 1.5、标题 1.25 */
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 21px;
+  --text-lg: 16px;
+  --text-lg--line-height: 20px;
+  --text-xl: 20px;
+  --text-xl--line-height: 25px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 34px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 38px;
+
+  /* 圆角：输入/按钮 6、卡片与浮层 10、其余 8；不出现 2 与 16 */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 10px;
+  --radius-3xl: 12px;
+
+  /* 动效只表达因果，120–200ms */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  /* 阴影只给浮层 */
+  --shadow-popover: 0 8px 24px rgb(28 31 36 / 0.08);
+  --shadow-dialog: 0 16px 48px rgb(28 31 36 / 0.16);
+}
+
+/* ------------------------------------------------------------------ shadcn 语义层
+   变量名走 shadcn 约定，值全部指回 --gr-*，颜色值一个都不新造。
+   这样换主题只改 --gr-* 一处，shadcn 组件与手写页面同时生效。
+   ------------------------------------------------------------------------- */
+:root {
+  --background: var(--gr-canvas);
+  --foreground: var(--gr-ink);
+  --card: var(--gr-surface);
+  --card-foreground: var(--gr-ink);
+  --popover: var(--gr-elevated);
+  --popover-foreground: var(--gr-ink);
+  --primary: var(--gr-primary);
+  --primary-foreground: #ffffff;
+  --secondary: var(--gr-neutral-bg);
+  --secondary-foreground: var(--gr-ink);
+  --muted: var(--gr-neutral-bg);
+  --muted-foreground: var(--gr-muted);
+  --accent: var(--gr-primary-bg);
+  --accent-foreground: var(--gr-primary);
+  --destructive: var(--gr-brick);
+  --destructive-foreground: #ffffff;
+  --border: var(--gr-hairline);
+  --input: var(--gr-rule);
+  --ring: var(--gr-primary);
+  --sidebar: var(--gr-surface);
+  --sidebar-foreground: var(--gr-ink);
+  --sidebar-accent: var(--gr-neutral-bg);
+  --sidebar-accent-foreground: var(--gr-ink);
+  /* 悬停/选中：浅色比中性底再深一档，暗色比弹层底再亮一档，保证选中态看得见 */
+  --hover: #efeae1;
+  --overlay: rgb(28 31 36 / 0.32);
+}
+
+[data-theme='dark'] {
+  --primary-foreground: #121417;
+  --destructive-foreground: #121417;
+  --hover: #2c3138;
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.48);
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.56);
+  --overlay: rgb(0 0 0 / 0.56);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-hover: var(--hover);
+  --color-overlay: var(--overlay);
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 :root {
   color-scheme: light;
   --gr-canvas: #f5f2ec;
@@ -128,41 +265,6 @@ body {
 
 #root {
   min-height: 100%;
-}
-
-.page-container {
-  width: 100%;
-  max-width: var(--gr-content-max);
-  margin: 0 auto;
-}
-
-.page-kicker {
-  margin-bottom: var(--gr-space-2);
-  color: var(--gr-muted);
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.page-heading {
-  margin: 0 0 var(--gr-space-4);
-}
-
-.page-title {
-  margin: 0 !important;
-  font-size: 30px !important;
-  line-height: 1.27 !important;
-  letter-spacing: -0.02em;
-}
-
-.page-summary {
-  max-width: var(--gr-reading-max);
-  margin: var(--gr-space-2) 0 0;
-  color: var(--gr-slate);
-  font-size: 14px;
-  line-height: 1.5714;
 }
 
 .tabular-nums {
@@ -658,10 +760,6 @@ body {
   }
 }
 
-#main-content {
-  padding: var(--gr-gutter);
-}
-
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -672,6 +770,7 @@ body {
   color: var(--gr-ink);
   border: 1px solid var(--gr-primary);
   border-radius: 6px;
+  font-size: 13px;
 }
 
 .skip-link:focus {
@@ -683,20 +782,6 @@ body {
   outline: 1px solid var(--gr-primary);
   outline-offset: 0;
   box-shadow: var(--gr-focus-ring);
-}
-
-.app-menu .ant-menu-item-selected {
-  box-shadow: inset 2px 0 0 var(--gr-primary);
-}
-
-@media (max-width: 767px) {
-  #main-content {
-    padding: var(--gr-gutter-narrow);
-  }
-
-  .page-title {
-    font-size: 24px !important;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

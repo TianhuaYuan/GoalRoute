@@ -5,6 +5,7 @@ import 'dayjs/locale/zh-cn';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
+import { Toaster } from 'sonner';
 import { AppRoutes } from './App';
 import { ApiStoreProvider } from './api/store';
 import { DATA_SOURCE } from './data/source';
@@ -22,6 +23,13 @@ function ThemedRoot() {
   return (
     <ConfigProvider locale={zhCN} theme={buildTheme(dark)}>
       <AntdApp>
+        <Toaster
+          theme={dark ? 'dark' : 'light'}
+          position="bottom-right"
+          richColors
+          closeButton
+          toastOptions={{ duration: 3200 }}
+        />
         <DemoSessionProvider>
           <StoreProvider>
             <BrowserRouter>
