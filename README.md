@@ -6,7 +6,7 @@
 
 | 层 | 选型 |
 | --- | --- |
-| 前端 | React 19 · TypeScript · Vite 7 · Ant Design 6 · FullCalendar 7 · ECharts 6 |
+| 前端 | React 19 · TypeScript · Vite 7 · Tailwind CSS 4 · Radix UI（shadcn）· motion · Magic UI · FullCalendar 7 · ECharts 6 |
 | 后端 | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic |
 | 数据库 | PostgreSQL 16 |
 | 运行 | Docker Compose（`db` / `backend` / `frontend`），本机开发全部在容器内 |

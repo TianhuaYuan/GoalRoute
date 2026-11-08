@@ -8,7 +8,7 @@
 
 个人学习计划工具的常见失败点不在「列出任务」，而在「计划与执行之间缺少一条可验证的闭环」：自由文本计划难以稳定落库，AI 生成结果难以安全应用，执行记录与进度统计容易失去一致性。GoalRoute 以「目标—阶段—任务」三层结构为数据骨架，把一次规划建模为**一次可审计的确认事务**：模型只产出结构化方案（proposal），方案经服务端结构校验与差异（diff）计算后由用户显式确认，确认过程以幂等键、源版本号、内容摘要和审计记录共同约束；执行侧提供任务状态机、执行记录与限时纠错，并以只读统计与日历投影反馈进度。
 
-系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 与 CI 环境完成工程验证：后端容器内测试 `165 passed`，语句覆盖率 `91%`（`2177` 条语句、`197` 条未覆盖）；OpenAPI 实测 `30` 条路径 / `36` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端 `20` 个文件、`129` 条 Vitest 用例通过（含主要页面用例），构建通过（主包 `index-P_dy5NgD.js` 759.80 kB、`index-CrpgcESM.css` 96.25 kB）；后端 `ruff` 与 `mypy` 均为 `0` 错误并接入 CI。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
+系统采用 FastAPI + PostgreSQL + React/TypeScript 的分层实现，在本机 Docker 与 CI 环境完成工程验证：后端容器内测试 `165 passed`，语句覆盖率 `91%`（`2177` 条语句、`197` 条未覆盖）；OpenAPI 实测 `30` 条路径 / `36` 个操作，并有契约测试锁定；安全侧覆盖 CSRF、会话生命周期与跨账号隔离的负向用例；前端 `20` 个文件、`129` 条 Vitest 用例通过（含主要页面用例），构建通过（主包 `assets/index-CFH_DBkd.js` 774.35 kB（gzip 247.04 kB）、样式包 `assets/index-BSAoOKz7.css` 91.47 kB（gzip 16.32 kB）；日历页与统计页已拆为按需加载）；后端 `ruff` 与 `mypy` 均为 `0` 错误并接入 CI。**系统尚未接入真实大模型 key**，规划器基线为确定性 mock，文中相关数字仅用于验证工程链路，不代表真实模型效果；生产与共享环境部署仍处于冻结状态。
 
 **关键词**：学习目标管理；结构化生成；确认事务；幂等；审计；FastAPI；PostgreSQL
 
@@ -154,7 +154,7 @@
 
 ### 5.1 技术栈与工程约束
 
-后端 Python 3.12 + FastAPI + SQLAlchemy + Alembic；数据库 PostgreSQL 16；前端 React + TypeScript + Vite + Tailwind CSS 4 / Radix UI（已移除 antd），`VITE_DATA_SOURCE` 支持 mock 与 api 双数据源。密钥仅存于 `.env`；开发流程约束为「不强推、不改历史、不删数据」。
+后端 Python 3.12 + FastAPI + SQLAlchemy + Alembic；数据库 PostgreSQL 16；前端 React + TypeScript + Vite + Tailwind CSS 4 + Radix UI（shadcn 组件层），配合 `motion`（npm 依赖，动效）与 Magic UI（组件源码复用，MIT）；已移除 antd，`VITE_DATA_SOURCE` 支持 mock 与 api 双数据源。密钥仅存于 `.env`；开发流程约束为「不强推、不改历史、不删数据」。
 
 ### 5.2 前端质量
 
@@ -182,9 +182,9 @@ $ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
 TOTAL  2177 statements  197 missed  91%  # 覆盖率在 102 条用例时测得（51.78s）；165 条时未重测
 ```
 
-覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 5 条常规边界、4 条硬日历边界与 8 条并发用例（§6.7、§6.8）。覆盖率不设门禁（`D-2026-11-04-08`）。
+覆盖重点：鉴权与 CSRF、目标 CRUD、规划尝试与方案校验、确认事务（幂等/冲突/失败落态）、任务状态机、执行记录与纠错窗口、统计、日历、审计、诊断端点；另有 6 条常规边界、4 条硬日历边界与 8 条并发用例（§6.7、§6.8）。覆盖率不设门禁（`D-2026-11-04-08`）。
 
-后端静态质量门槛：`ruff check app tests` 与 `mypy`（`app`，42 个文件）均已 `0` 错误，并接入 CI backend job（§6.11）。
+后端静态质量门槛：`ruff check app tests` 与 `mypy`（`app`，46 个文件）均已 `0` 错误，并接入 CI backend job（§6.11）。
 
 ### 6.2 接口契约
 
@@ -202,7 +202,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 - 会话：篡改令牌、登出后重放均 `401`；Session Cookie 为 `HttpOnly` + `SameSite=Lax`。
 - 跨账号隔离：19 条带资源 ID 路由（目标、任务、执行记录、方案、审计、会话与会话消息等）全部 `404`；计数口径为“全部带资源 ID 的路由”，与表4-5 一致。
 
-依赖扫描（只报告、未改版本）：`npm audit` 对 `198` 个依赖报 `0` 漏洞；`pip-audit` 对应用运行时依赖报 `0` 漏洞，唯一命中是基础镜像的 `pip 25.0.1`（6 个唯一告警，修复版 25.3–26.2）。
+依赖扫描（只报告、未改版本）：`npm audit` 审计 `347` 个依赖（prod `136` / dev `129` / optional `83`），全量报 3 条开发依赖告警（`vitest`、`tinypool` 为 critical，`@vitest/mocker` 为 moderate，均有可用修复版本）；`npm audit --omit=dev` 对生产依赖报 `0` 告警。`pip-audit` 对应用运行时依赖报 `0` 漏洞，唯一命中是基础镜像的 `pip 25.0.1`（6 个唯一告警，修复版 25.3–26.2）。
 
 ### 6.4 规划器基线（**Mock，不代表真实模型效果**）
 
@@ -241,7 +241,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 ### 6.7 边界与规模用例
 
-`backend/tests/api/test_boundary_cases.py` 的 5 条用例全部经真实路由与真实数据库，夹具自清理：
+`backend/tests/api/test_boundary_cases.py` 的 6 条用例全部经真实路由与真实数据库，夹具自清理：
 
 - **跨周排期**：`dueDate=今天+28`、`300` 分钟/周，3 个任务落在不同周；每周 `weekStart` 为周一、`weekEnd=weekStart+6`、`capacityMinutes=300`、`loadRate` 与计划分钟一致，周合计与事件合计守恒。
 - **超长目标周期**：`dueDate=今天+3650` 天；任务日期升序且全部落在 `[今天, 截止日]`，最后一个任务晚于 `今天+3000`，日历仍返回 3 个事件且无未排期。
@@ -283,7 +283,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 前端单元测试：Vitest 3.2.4 + jsdom + Testing Library，`20` 个测试文件 / `129` 条用例全绿，覆盖 adapter 的 DTO→视图映射、错误信封解析、CSRF/幂等键请求头、store 的生成/重算/确认/拒绝状态流转，以及统计与日历的降级行为；10 个页面中 8 个有页面级用例，覆盖目标列表、目标详情（编辑与审计时间线）、阶段任务（提醒列与汇总）、看板（四列、拖拽/下拉、失败不搬家）、执行记录（更正回调）、方案预览、仪表盘（聚合、空态、失败重试）与演示登录的渲染、空态、错误态与交互回调；新建目标与日历无独立页面用例。该步骤已接入 CI 的 `frontend` job（`npm test`），页面用例在 CI 上单条可能超过默认 5s，`vitest.config.ts` 将 `testTimeout` 放宽到 `20s`（`D-2026-11-04-34`）。
 
-`npm run build`（`tsc -b && vite build`）通过，主包 `index-P_dy5NgD.js` 759.80 kB、样式包 `index-CrpgcESM.css` 96.25 kB。此前的自动化浏览器探针在 api 模式跑通 9 步主链路（注册 → 建目标 → 生成 → 确认 → 改状态 → 建记录 → 更正 → 统计 → 日历），证据见 [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §6.1。**该结果不是人工可用性点检**。
+`npm run build`（`tsc -b && vite build`）通过，总耗时 `19.64 s`（其中 vite 自身 `13.19 s`）。产物：主包 `assets/index-CFH_DBkd.js` `774.35 kB`（gzip `247.04 kB`）、样式包 `assets/index-BSAoOKz7.css` `91.47 kB`（gzip `16.32 kB`）；日历页拆为 `CalendarPage-C8bcHx8i.js` `248.94 kB` + `CalendarPage-i94Ai3y-.css` `15.55 kB`，统计页拆为 `DashboardPage-D5rhb_uR.js` `17.45 kB`，两者均按需加载。主包超过 Vite 默认 `500 kB` 告警线，构建时确有该警告；拆分只覆盖路由级懒加载，首屏主包仍偏大，进一步压缩需再做依赖分析，本轮未做。此前的自动化浏览器探针在 api 模式跑通 9 步主链路（注册 → 建目标 → 生成 → 确认 → 改状态 → 建记录 → 更正 → 统计 → 日历），证据见 [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §6.1。**该结果不是人工可用性点检**。
 
 本轮 Playwright 端到端**未完成验证**（`Not Verified`）：容器内无外网（`host.docker.internal` 不可解析、直连 DNS `EAI_AGAIN`、宿主代理 `172.18.0.1:7180` `ENETUNREACH`），无法安装 Playwright 或下载 Chromium；转到宿主后 Playwright `1.47.2` 安装成功、系统 Chrome `156.0.8078.80` 可启动（`LAUNCH_OK`），但完整“登录 → 建目标 → 生成 → 确认 → 改状态 → 执行记录 → 统计 → 日历”链路未跑通：一次尝试止步于生成方案步骤，随后对共享开发库的写入被运行环境策略拒绝（未绕过）。该次尝试产生的账号与目标已按序清理（`e2e.*` 用户剩余 `0`），不保留截图作为通过证据。详见证据包 §22。
 
@@ -308,8 +308,8 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 $ ruff check app tests
 All checks passed!
 
-$ mypy        # app/ 42 个文件
-Success: no issues found in 42 source files
+$ mypy        # app/ 46 个文件
+Success: no issues found in 46 source files
 ```
 
 修复前基线为 `ruff` 2 个未使用导入、`mypy` 36 个错误（6 个文件）。修复只做类型收窄（`cast` 与一处 `assert`），未改业务语义；回归 `165 passed`。容器镜像未内置这两个工具且无外网，本轮在宿主 `ruff 0.8.6` / `mypy 1.20.2` 上执行；CI 由 `pip install -e ".[dev]"` 安装同一组工具并在迁移前运行。证据见证据包 §23。

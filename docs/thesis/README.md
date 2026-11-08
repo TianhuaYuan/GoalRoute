@@ -28,13 +28,13 @@
 | --- | --- |
 | 后端 | FastAPI + SQLAlchemy + Alembic，Python 3.12 容器 |
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
-| 前端 | React + TypeScript + Vite + Tailwind CSS 4 / Radix UI（已移除 antd），`VITE_DATA_SOURCE` 双数据源 |
+| 前端 | React + TypeScript + Vite + Tailwind CSS 4 / Radix UI（shadcn 组件层）+ `motion`（动效）+ Magic UI（组件源码复用）；已移除 antd，`VITE_DATA_SOURCE` 双数据源 |
 | 迁移 | `0001`～`0007` 七级；`head` 14 张表（含 `alembic_version`，业务表 13 张） |
 | 全量测试 | CI `165 passed`（2026-11-08，含安全负向、硬日历边界、315 规模、并发、目标编辑与智能体会话用例）；前端 `npm test` → `20 files / 129 passed`；`ruff`/`mypy` 均 `0` 错误 |
 | 覆盖率基线 | `2177 statements / 197 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
 | 接口契约 | OpenAPI 实测 30 路径 / 36 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
 | 安全验证 | CSRF 先于资源解析、Session 篡改/登出重放、跨账号 19 条路径 `404`（`D-2026-11-04-18`） |
-| 依赖扫描 | `npm audit` 0 漏洞（198 依赖）；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
+| 依赖扫描 | `npm audit` 全量 347 依赖（prod 136 / dev 129 / optional 83）有 3 条开发依赖告警（vitest/tinypool critical、@vitest/mocker moderate，均可修复）；`--omit=dev` 生产依赖 0 告警；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
 | 审计查询 | 只读 `GET /goals/{goalId}/audits?since=&until=&entityType=&limit=`（本人、新→旧、时间含边界，`D-2026-11-04-16`） |
 | CI | GitHub Actions 仅测试与构建；最近一次 PR #65 运行 `41699668741` 为 `success`（backend 1m2s / frontend 45s） |

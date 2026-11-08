@@ -172,7 +172,7 @@
   <h2>模块化单体：把复杂度留在事务里，而不是网络里</h2>
   <div class="arch">
     <div class="tier">
-      <div class="box"><b>浏览器 / 前端</b><span>React 19 · TypeScript · Vite<br>Tailwind CSS 4 · Radix UI · mock / api 双模式</span></div>
+      <div class="box"><b>浏览器 / 前端</b><span>React 19 · TypeScript · Vite<br>Tailwind CSS 4 · Radix UI · motion · Magic UI · mock / api 双模式</span></div>
       <div class="box"><b>业务服务</b><span>FastAPI · Pydantic v2<br>规划 / 方案校验 / 确认事务 / 任务状态 / 统计</span></div>
     </div>
     <div class="vline"></div>
@@ -340,6 +340,9 @@
       <p class="sub">无 5xx、无死锁、无重复应用；3 轮均为 8 passed。</p>
     </div>
   </div>
+  <div class="note" style="margin-top:.8vh;padding:.8vh 1vw">
+    <b>构建：</b>主包 774.35 kB（gzip 247.04），样式包 91.47 kB；日历页与统计页已拆为按需加载，主包仍超 500 kB 告警线。
+  </div>
   <div class="foot"><span>登录由 Argon2 主导，属保留的安全成本；不代表生产容量</span><span class="page"></span></div>
 </section>
 
@@ -350,12 +353,12 @@
   <div class="grid3">
     <div class="card">
       <h3>静态质量与 CI</h3>
-      <p>ruff：0 问题<br>mypy：42 文件 0 错误<br>CI：后端迁移 + pytest + ruff + mypy；前端 npm test + build</p>
+      <p>ruff：0 问题<br>mypy：46 文件 0 错误<br>CI：后端迁移 + pytest + ruff + mypy；前端 npm test + build</p>
       <span class="chip ok">多次运行 success</span>
     </div>
     <div class="card">
       <h3>安全负向</h3>
-      <p>9 条写路径缺/错 CSRF → 403<br>篡改或登出后令牌 → 401<br>跨账号 19 条带 ID 路由 → 404<br>运行时依赖 0 漏洞；测试工具链告警未进生产</p>
+      <p>9 条写路径缺/错 CSRF → 403<br>篡改或登出后令牌 → 401<br>跨账号 19 条带 ID 路由 → 404<br>运行时依赖 0 漏洞；开发工具链 3 条告警（vitest/tinypool/@vitest/mocker）未进生产</p>
     </div>
     <div class="card">
       <h3>备份与恢复</h3>
