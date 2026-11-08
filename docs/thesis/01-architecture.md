@@ -18,7 +18,7 @@ GoalRoute 面向「有明确截止时间、需要拆解执行」的个人目标�
 | --- | --- | --- |
 | 后端 | FastAPI、Pydantic v2、SQLAlchemy 2、Alembic | `ADR-0001` D1（数据库基线经 `D-2026-11-03-10` 改为 PostgreSQL 16） |
 | 数据库 | PostgreSQL 16 | 事务、唯一约束、`pg_advisory_xact_lock` 支撑幂等与崩溃恢复 |
-| 前端 | React + TypeScript + Vite + antd 6 | `ADR-0001` D2；不用 `@ant-design/pro-components` |
+| 前端 | React + TypeScript + Vite + Tailwind CSS 4 / Radix UI | `ADR-0001` D2；已移除 antd 与 `@ant-design/pro-components` |
 | 运行 | Docker Compose（postgres + backend + frontend） | `D-2026-11-03-12`，本机开发统一容器化 |
 | 模型接入 | 可插拔 PlanProvider（mock / deterministic / OpenAI 兼容） | `ADR-0001` D3；`D-2026-11-04-02` |
 

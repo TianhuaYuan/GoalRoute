@@ -160,7 +160,7 @@
       <h3>3. 执行闭环</h3>
       <p>受控任务状态机、执行记录与 24 小时限时更正；统计与日历只读投影，不建第二份任务副本。</p>
       <h3 style="margin-top:1.4vh">4. 可验证交付</h3>
-      <p>154 条后端测试、65 条前端用例、契约等值断言、并发与边界用例、备份恢复演练；未验证项显式单列。</p>
+      <p>165 条后端测试、129 条前端用例、契约等值断言、并发与边界用例、备份恢复演练；未验证项显式单列。</p>
     </div>
   </div>
   <div class="foot"><span>所有数字均可在仓库证据包中复跑</span><span class="page"></span></div>
@@ -172,7 +172,7 @@
   <h2>模块化单体：把复杂度留在事务里，而不是网络里</h2>
   <div class="arch">
     <div class="tier">
-      <div class="box"><b>浏览器 / 前端</b><span>React 19 · TypeScript · Vite<br>Ant Design 6 · mock / api 双模式</span></div>
+      <div class="box"><b>浏览器 / 前端</b><span>React 19 · TypeScript · Vite<br>Tailwind CSS 4 · Radix UI · mock / api 双模式</span></div>
       <div class="box"><b>业务服务</b><span>FastAPI · Pydantic v2<br>规划 / 方案校验 / 确认事务 / 任务状态 / 统计</span></div>
     </div>
     <div class="vline"></div>
@@ -312,10 +312,10 @@
   <div class="kicker">10 · 实测数据</div>
   <h2>本机 Docker + 真实 PostgreSQL 16</h2>
   <div class="kpis" style="margin-bottom:2vh">
-    <div class="kpi"><div class="big">154<small>passed</small></div><p>后端测试 · 43.94 s</p></div>
+    <div class="kpi"><div class="big">165<small>passed</small></div><p>后端测试 · CI 全量回归</p></div>
     <div class="kpi"><div class="big">91<small>%</small></div><p>语句覆盖率 · 2177 条语句</p></div>
-    <div class="kpi"><div class="big">30<small>/32</small></div><p>OpenAPI 路径 / 操作</p></div>
-    <div class="kpi"><div class="big">65<small>条</small></div><p>前端用例 · 12 个文件</p></div>
+    <div class="kpi"><div class="big">30<small>/36</small></div><p>OpenAPI 路径 / 操作</p></div>
+    <div class="kpi"><div class="big">129<small>条</small></div><p>前端用例 · 20 个文件</p></div>
   </div>
   <div class="two-col">
     <div class="card">
@@ -363,7 +363,7 @@
     </div>
   </div>
   <div class="note" style="margin-top:1.8vh">
-    <b>契约：</b>30 路径 / 32 操作与设计文档做等值断言；新增或删除路由必须同步文档与测试。
+    <b>契约：</b>30 路径 / 36 操作与设计文档做等值断言；新增或删除路由必须同步文档与测试。
   </div>
   <div class="foot"><span>证据位置：docs/testing/evidence/2026-11-03-gates/</span><span class="page"></span></div>
 </section>
