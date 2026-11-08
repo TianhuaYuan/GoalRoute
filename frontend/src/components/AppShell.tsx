@@ -16,12 +16,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
-import { API_TAG_TEXT, MOCK_TAG_TEXT } from '@/labels';
 import { useDemoSession } from '@/session';
 import { useDemoStore } from '@/store';
 import { useThemeMode } from '@/theme';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -148,7 +146,7 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
-  const { leave, userLabel, mode } = useDemoSession();
+  const { leave, userLabel } = useDemoSession();
   const { loading, error, refresh, state } = useDemoStore();
   const { dark, toggle } = useThemeMode();
   const [commandOpen, setCommandOpen] = useState(false);
@@ -233,9 +231,6 @@ export function AppShell() {
             </div>
 
             <div className="ml-auto flex items-center gap-1.5">
-              <Badge variant="outline" className="hidden text-[11px] font-normal text-muted-foreground sm:inline-flex">
-                {mode === 'api' ? API_TAG_TEXT : MOCK_TAG_TEXT}
-              </Badge>
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -316,7 +311,7 @@ export function AppShell() {
         onOpenChange={setCommandOpen}
         title="命令面板"
         description="搜索页面、目标与操作"
-        className="top-[18%] translate-y-0"
+        className="top-[18%] w-[512px] translate-y-0 rounded-[10px] shadow-lg"
         showCloseButton={false}
       >
         <CommandInput placeholder="搜索页面、目标或操作…" />

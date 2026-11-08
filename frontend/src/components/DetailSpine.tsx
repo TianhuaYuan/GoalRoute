@@ -1,8 +1,6 @@
-import { Button } from 'antd';
-import dayjs from 'dayjs';
-import type { Dayjs } from 'dayjs';
-import type { CSSProperties } from 'react';
+import dayjs, { type Dayjs } from 'dayjs';
 import { Link } from 'react-router';
+import { Button } from './ui/button';
 import { TASK_STATUS_LABEL } from '../labels';
 import type { Stage, Task, TaskStatus } from '../types';
 import { formatMinutes, relativeDueLabel } from '../utils/format';
@@ -115,17 +113,11 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
     <section className="detail-spine" aria-label="路线脊柱">
       <div className="detail-spine__head">
         <h2 className="detail-section__title">路线脊柱</h2>
-        <p className="detail-spine__note">
-          目标是一条路线：阶段是站点，任务是里程碑。实线是已经铺好的路面（完成数 / 总数），
-          红色菱形是逾期路障，琥珀虚线是临期提醒，高亮站点是当前正在走的阶段。
-        </p>
       </div>
       {nodes.length === 0 ? (
         <div className="detail-spine__empty gr-rise-in">
           <p className="detail-spine__empty-title">还没有已确认的阶段和任务。</p>
-          <Button type="primary" onClick={onOpenPlanning}>
-            去生成方案
-          </Button>
+          <Button onClick={onOpenPlanning}>去生成方案</Button>
           <p className="detail-inline-note">方案确认后，阶段会作为站点按顺序出现在这条路线上。</p>
         </div>
       ) : (
@@ -170,13 +162,10 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
               </li>
             </ul>
           </div>
-          <ol
-            className="spine"
-            style={{ '--route-progress': `${progressPct}%` } as CSSProperties}
-            aria-label={`路线进度 ${progressPct}%`}
-          >
+          <ol className="spine" aria-label={`路线进度 ${progressPct}%`}>
             {nodes.map((node, index) => {
               const current = index === currentIndex;
+              const walked = node.state === 'complete';
               return (
                 <li
                   key={node.stage.stageId}
@@ -184,18 +173,23 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                   data-testid="spine-node"
                   data-state={node.state}
                   data-current={current ? 'true' : undefined}
+                  data-walked={walked ? 'true' : undefined}
+                  data-last={index === nodes.length - 1 ? 'true' : undefined}
                 >
                   <div className="spine__axis" aria-hidden="true">
-                    <span className="spine__dot" />
+                    <span className="spine__rail" />
+                    <span className="spine__dot">
+                      <span className="spine__dot-core" />
+                    </span>
                   </div>
                   <div className="spine__body">
+                    <h3 className="spine__stage">{node.stage.title}</h3>
                     <p className="spine__meta">
                       站点 {String(index + 1).padStart(2, '0')} · {node.rows.length} 项 · 已完成{' '}
                       {node.doneCount}/{node.rows.length} · {formatMinutes(node.plannedMinutes)}
                       {node.overdueCount > 0 ? ` · 逾期 ${node.overdueCount}` : ''}
                       {current ? ' · 当前站' : ''}
                     </p>
-                    <h3 className="spine__stage">{node.stage.title}</h3>
                     {node.rows.length === 0 ? (
                       <p className="spine__task-empty">这个站点还没有任务。</p>
                     ) : (
@@ -203,21 +197,27 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                         {node.rows.map(({ task, due }) => {
                           const relative = relativeDueLabel(task.dueDate, today);
                           const milestone = milestoneOf(task, due, today);
+                          const dueText = due === 'completed' ? '已完成' : relative;
                           return (
                             <li key={task.taskId} data-testid="spine-task" data-due={due}>
                               <Link
                                 className={`spine__task spine__task--${DUE_CLASS[due]} gr-interactive`}
                                 to={`/goals/${goalId}/tasks`}
-                                aria-label={`任务：${task.title}，${TASK_STATUS_LABEL[task.status]}，${relative}`}
-                                title={task.dueDate ? `期限 ${task.dueDate}，${relative}` : '未排期'}
+                                aria-label={`任务：${task.title}，${TASK_STATUS_LABEL[task.status]}，${dueText}`}
+                                title={task.dueDate ? `期限 ${task.dueDate}，${dueText}` : '未排期'}
                               >
                                 <span
                                   className={`spine__status spine__status--${STATUS_CLASS[task.status]} spine__milestone spine__milestone--${milestone}`}
                                   aria-hidden="true"
                                 />
-                                <span className="spine__task-title">{task.title}</span>
-                                <span className="spine__task-meta">
-                                  {relative} · {task.priority} · {formatMinutes(task.plannedMinutes)}
+                                <span className="spine__task-title">
+                                  <span className="spine__task-name">{task.title}</span>
+                                  <span className="spine__task-dur">{formatMinutes(task.plannedMinutes)}</span>
+                                </span>
+                                <span
+                                  className={`spine__task-meta${due === 'overdue' ? ' spine__task-meta--over' : ''}`}
+                                >
+                                  {dueText}
                                 </span>
                               </Link>
                             </li>

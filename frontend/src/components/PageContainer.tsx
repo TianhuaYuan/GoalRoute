@@ -15,13 +15,22 @@ export interface PageBreadcrumbItem {
 
 interface PageContainerProps {
   title: string;
+  /** 标题只给读屏和 SEO，不占视觉首屏（详情页用面包屑承担视觉标题） */
+  srOnlyTitle?: boolean;
   breadcrumb?: PageBreadcrumbItem[];
   summary?: ReactNode;
   extra?: ReactNode;
   children: ReactNode;
 }
 
-export function PageContainer({ title, breadcrumb, summary, extra, children }: PageContainerProps) {
+export function PageContainer({
+  title,
+  srOnlyTitle,
+  breadcrumb,
+  summary,
+  extra,
+  children,
+}: PageContainerProps) {
   const trail = breadcrumb ?? [];
 
   return (
@@ -56,7 +65,8 @@ export function PageContainer({ title, breadcrumb, summary, extra, children }: P
           <h1
             className={cn(
               'm-0 text-2xl leading-[1.25] font-semibold tracking-tight text-foreground',
-              'max-md:text-xl'
+              'max-md:text-xl',
+              srOnlyTitle && 'sr-only'
             )}
           >
             {title}

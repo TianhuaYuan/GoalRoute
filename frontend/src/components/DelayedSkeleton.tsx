@@ -1,7 +1,10 @@
-import { Skeleton } from 'antd';
 import { useEffect, useState } from 'react';
+import { Skeleton } from './ui/skeleton';
 
-/** 首屏读取的骨架屏延迟：300ms 内返回就直接出内容，避免闪一下骨架。 */
+/**
+ * 首屏读取的骨架屏延迟：300ms 内返回就直接出内容，避免闪一下骨架。
+ * 骨架形状按真实版式铺（KPI 行 / 卡片 / 表格行），不做转圈。
+ */
 export const SKELETON_DELAY_MS = 300;
 
 export function useDelayedFlag(active: boolean, delay = SKELETON_DELAY_MS): boolean {
@@ -26,30 +29,48 @@ interface DelayedSkeletonProps {
   label: string;
   rows?: number;
   /**
-   * block：整页段落骨架；table：按表格行高铺出的列表骨架。
-   * 两者都只做静默占位，不做计数或循环装饰（12-* 的「不要」清单）。
+   * block：KPI + 卡片 + 表格三段骨架；table：只铺表格行。
+   * 两者都只做静默占位，不做计数或循环装饰。
    */
   variant?: 'block' | 'table';
 }
 
-/**
- * 只有读取超过 300ms 才显示骨架屏；快速返回时什么都不渲染，避免闪烁。
- * 页面无数据可读时用这个替代 Spin。
- */
 export function DelayedSkeleton({ active, label, rows = 3, variant = 'block' }: DelayedSkeletonProps) {
   const visible = useDelayedFlag(active);
   if (!visible) return null;
 
+  const rowKeys = Array.from({ length: rows }, (_, index) => `row-${index}`);
+
   return (
     <div role="status" aria-label={label} data-testid="delayed-skeleton" data-variant={variant}>
       {variant === 'table' ? (
-        <div className="gr-skeleton-table" aria-hidden="true">
-          {Array.from({ length: rows }, (_, index) => (
-            <span className="gr-skeleton gr-skeleton-table__row" key={index} />
+        <div className="flex flex-col gap-3" aria-hidden="true">
+          <Skeleton className="h-9 w-full rounded-md" />
+          {rowKeys.map((key) => (
+            <Skeleton key={key} className="h-12 w-full rounded-md" />
           ))}
         </div>
       ) : (
-        <Skeleton active title={{ width: '40%' }} paragraph={{ rows }} />
+        <div className="flex flex-col gap-8" aria-hidden="true">
+          <div className="grid grid-cols-4 gap-6 border-y border-[var(--gr-hairline)] py-4">
+            {rowKeys.slice(0, 4).length > 0
+              ? Array.from({ length: 4 }, (_, index) => (
+                  <div key={`kpi-${index}`} className="flex flex-col gap-2">
+                    <Skeleton className="h-3 w-16 rounded-sm" />
+                    <Skeleton className="h-7 w-12 rounded-sm" />
+                    <Skeleton className="h-3 w-20 rounded-sm" />
+                  </div>
+                ))
+              : null}
+          </div>
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-5 w-32 rounded-sm" />
+            {rowKeys.map((key) => (
+              <Skeleton key={key} className="h-10 w-full rounded-md" />
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );
