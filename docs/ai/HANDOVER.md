@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `b035edc`（2026-11-08）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `bce3121`（2026-11-08，含 #170 的 A11 修复）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,11 +9,11 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `b035edc`；最近一次是 #169（A11–A13 与 8 分钟彩排实机证据）；当前 0 个开放 PR |
+| 现在在哪 | `origin/main` = `bce3121`；#170 已修 `/dashboard` 的 A11，九页 A11/A12/A13 全通过；当前 0 个开放 PR |
 | 能跑吗 | 能。本机 7 个容器 Up，`/api/v1/ready` 返回 `{"status":"ok"}`，8080 可登录（`demo@goalroute.dev` / `DemoPass123!`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图 |
-| 最大的两个缺口 | ① `/dashboard` 的 A11 视觉锚点**不通过**；② 真实模型未接（无 key，走确定性 mock） |
-| 下一步做什么 | 修 A11（§10 第一行），或补前端缺失页（智能体会话/规划轨迹只有接口） |
+| 最大的缺口 | ① 真实模型未接（无 key，走确定性 mock）；② 智能体会话/规划轨迹/方案历史只有接口没有页面；③ 台账 `GR-T-095` 仍写“待办”，未回填 #170 |
+| 下一步做什么 | 先回填台账（纯文档，§10 第一行），再按 §10 领任务；新增页面类需求先问范围 |
 | 千万别做什么 | 把前端栈换回 antd；为测试方便关安全开关；随手改论文冻结数字；并行改同一文件 |
 
 ---
@@ -33,6 +33,8 @@
 核心流程的产品定义见 [00-project-brief.md](../00-project-brief.md) §3–§4，接口定义见 [api-skeleton.md](../design/api-skeleton.md)。
 
 ## 2. 交付目标：必须的、论文口径的、加分的
+
+> 本节数字取数时间：2026-11-08，`main` = `bce3121`；A11–A13 视觉验收证据在 [docs/testing/evidence/2026-11-08/redesign/acceptance/](../testing/evidence/2026-11-08/redesign/acceptance/README.md)。
 
 | 类别 | 内容 | 判定标准 | 证据 |
 | --- | --- | --- | --- |
@@ -55,7 +57,7 @@
 | 执行记录 + 24h 限窗更正 + 审计 | **A** | 保存后表格 4→5 行 | `test_tasks_execution.py`；`rehearsal-04/05*.png` |
 | 方案生成 → 差异预览 → 编辑/拒绝 → 确认原子写入 | **A** | 幂等、并发互斥、崩溃恢复收敛 | `test_planning_proposals.py`、`test_confirm.py`；`rehearsal-07/08*.png` |
 | 统计、日历投影、提醒（逾期/临期） | **A** | 同一份任务数据派生；U-08 阈值 3 天 | `test_tasks_execution.py`；`rehearsal-06*.png` |
-| 仪表盘 `/dashboard` | **B** | 功能与数据同源可用，但 **A11 不通过**：首屏 4 张等宽指标卡、28px 元素 6 个、无唯一锚点 | [acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1 |
+| 仪表盘 `/dashboard` | **A** | A11 已由 #170 修复：指标区改 5 列栅格，`总进度` 独占 2 列（448px）与全页唯一 28px，其余三项 20px/500 | `dashboard-1440-a11.png`；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1 |
 | 智能体会话 API（R12） | **B** | 建表 + 接口 + 测试齐，**无前端页面** | `test_agent_sessions.py`；`backend/app/api/routes/agent_sessions.py` |
 | 规划轨迹 API（R5） | **B** | 只读六步轨迹，生成阶段零写入，**无前端页面** | `routes/planning.py`；`test_requirement_gaps.py` |
 | 方案/拒绝历史 | **B** | 有 `GET /goals/{id}/proposals`，无独立历史页 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
@@ -165,14 +167,14 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 ## 9. 现在停在哪（实测快照）
 
-采集时间 2026-11-08，采集环境：`GoalRoute-wt-handover`（基于 `origin/main`）。
+采集时间 2026-11-08，`main` = `bce3121`（#170 之后）；采集环境：`GoalRoute-wt-handover`。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `b035edc` | `git rev-parse --short origin/main` |
-| 最近提交 | `b035edc` #169 / `68c6dec` #168 / `424e014` #167 / `6064f63` #166 / `cd70996` #165 / `e2df641` #164 | `git log --oneline -6` |
+| `origin/main` | `bce3121`（#170 的 A11 修复已合入） | `git rev-parse --short origin/main` |
+| 最近提交 | `bce3121` #170 merge / `b5a121e` #170 A11 修复 / `b035edc` #169 / `68c6dec` #168 / `424e014` #167 / `6064f63` #166 | `git log --oneline -6` |
 | 开放 PR | 0 | `gh pr list --state open` |
-| CI（最近 6 次） | 全部 `success`，最新 run `42471440108`（main push，1m21s） | `gh run list --limit 6` |
+| CI | #170 的 PR run `42474154550` success（1m43s）；其 main push run `42474318264` 采集时 `in_progress`；此前 5 次均 success | `gh run list --limit 6` |
 | 运行容器 | 7 个：backend(8000) / frontend(8080) / db(5432) / redis(6379) / grafana(3000) / postgres-exporter(9187) / redis-exporter(9121) | `docker ps` |
 | 后端测试 | `165 passed`（冻结值，来源 CI 与文档；**本次未复跑**） | run `42471440108`；[coverage-baseline](../testing/coverage-baseline.md) |
 | 后端测试文件 | 24 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
@@ -180,22 +182,85 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
 | 论文 docx | `36 页 / 18 表 / 5 图` | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
-| 本地分支 / 工作树 | 92 个分支；5 个工作树（`GoalRoute`、`wt-demo`、`wt-demo2`、`wt-test`、`wt-thesis`） | `git branch`、`git worktree list` |
+| 本地分支 / 工作树 | 92 个分支；6 个工作树（`GoalRoute`、`wt-demo`、`wt-demo2`、`wt-test`、`wt-thesis`、`wt-handover`） | `git branch`、`git worktree list` |
 
 ## 10. 待办与遗留
 
+> 取数时间 2026-11-08，`main` = `bce3121`。每项都给复核命令；未决定的事不要自行处理。
+
+### 10.1 需用户决策：两个工作树的未提交改动
+
+`GoalRoute-wt-demo`：**7 项**（`git -C ../GoalRoute-wt-demo status --porcelain`）
+
+| 文件 | 类型 | 内容 |
+| --- | --- | --- |
+| `frontend/src/pages/TasksPage.tsx` | 已修改 | `+12 / −11`，任务页行内调整 |
+| `docs/demo/fault-fallback.md` | 新增 | 演示故障兜底说明 |
+| `docs/testing/evidence/2026-11-defense/` | 新增目录 | 答辩彩排证据 |
+| `scripts/demo-seed.ps1` | 新增 | 写入演示种子数据 |
+| `scripts/demo-seed-data.json` | 新增 | 种子数据文件 |
+| `scripts/demo-reset.ps1` | 新增 | 重置 `演示 · ` 前缀数据 |
+| `scripts/demo-up.ps1` | 新增 | 一键起演示环境 |
+
+`GoalRoute-wt-test`：**5 项**（`git -C ../GoalRoute-wt-test status --porcelain`），合计 4 个已修改文件 `+31 / −18`，另 1 个未跟踪目录
+
+| 文件 | 类型 | 内容 |
+| --- | --- | --- |
+| `backend/tests/api/test_concurrency_rounds.py` | 已修改 | 并发轮次用例调整 |
+| `backend/tests/api/test_requirement_gaps.py` | 已修改 | 需求缺口用例调整 |
+| `docs/testing/coverage-baseline.md` | 已修改 | 覆盖率基线数字更新 |
+| `docs/testing/evidence/2026-11-defense/pytest-full.txt` | 已修改 | 全量 pytest 输出 |
+| `.wheels/` | 新增目录 | 离线 wheel 缓存 |
+
+三个选项：**提交成新 PR** / **`git diff` 导出补丁后丢弃** / **直接丢弃**。未决定前不要 `worktree remove`（git 会以 dirty 拒绝，且改动会丢）。
+
+### 10.2 已 squash 合并、分支仍存在的 19 个
+
+清理工作树时只删了目录，分支一个没删。对应关系如下（`git -C ../GoalRoute branch` 可逐个核对）：
+
+```
+docs/architecture-defense                  # PR #98
+feat/backend-agent-sessions                # PR #127
+data/model-docs-and-missing-entities       # PR #110
+docs/ui-visual-system-r1                   # PR #106
+docs/frontend-visual-motion-refs           # PR #143
+docs/editorial-consistency                 # PR #104
+fix/frontend-execution-time                # PR #128
+feat/frontend-audit-fixes                  # PR #150
+docs/org-multi-agent-governance            # PR #108
+infra/stack-edge-security                  # PR #111
+infra/stack-backup                         # PR #113
+feat/frontend-ui-decard                    # PR #114
+infra/stack-ops                            # PR #115
+cursor-hard-boundaries                     # PR #126（内容零变化）
+docs/oss-research-2026-11                  # PR #100
+perf/baseline-scale-and-capacity           # PR #112
+docs/product-faq                           # PR #97
+security/hardening-audit                   # PR #102
+docs/status-snapshot-20261107              # PR #129
+```
+
+**必须用 `git branch -D` 而不是 `-d`**：squash 合并把整条分支压成 `main` 的一个新提交，原分支提交不在 `main` 的祖先链上，`-d` 的 ancestry 检查会判“未合并”并拒绝。删前逐个确认对应 PR 已合并，不要批量无差别 `-D`。
+
+### 10.3 容器与环境遗留
+
+| 项 | 事实 | 处理方式 |
+| --- | --- | --- |
+| `GoalRoute-wt-demo2` 上的容器 | `goalroute-frontend-dev-1`，`Exited (1) 29 小时前`，镜像 `node:22-slim`，挂载 `GoalRoute-wt-demo2/frontend` 与卷 `goalroute_frontend_node_modules` | 删该工作树**之前**先 `docker rm goalroute-frontend-dev-1`，否则目录仍被引用 |
+| 已删除的 19 个工作树 | 文件被系统移入**回收站**，磁盘未立即释放（删除前后 `Get-PSDrive C` 差值 `0.00 GB`） | 清空回收站后才真正回收；不要用脚本/工具去清，需用户手动操作 |
+| 运行中容器 | 7 个仍指向 `GoalRoute` 与 `GoalRoute-wt-infra` | 不要停、不要 `docker rm`，它们服务于当前演示环境 |
+
+### 10.4 其他待办
+
 | 项 | 现状 | 需要谁 | 证据 |
 | --- | --- | --- | --- |
-| `/dashboard` A11 视觉锚点 | **不通过**：4 张等宽指标卡平铺，28px 元素 6 个 | 前端可自修；改完补截图 + 更新台账 | [acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1 |
-| 真实模型 | 无 `MODEL_API_KEY`，走确定性 provider | 用户提供 key 与端点 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md) |
-| 生产/共享环境 | **BLOCK** | 用户 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 |
-| 浏览器 E2E 入 CI | 未做；只有一次性 CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
-| `wt-demo` 未提交改动 | 6 项：`M TasksPage.tsx`、`?? fault-fallback.md`、`?? evidence/2026-11-defense/`、`?? scripts/demo-*` | **用户决策**：提交 / 导出补丁 / 丢弃 | `git -C ../GoalRoute-wt-demo status --porcelain` |
-| `wt-test` 未提交改动 | 5 项：两个测试文件、`coverage-baseline.md`、`pytest-full.txt`、`?? .wheels/` | **用户决策** | `git -C ../GoalRoute-wt-test status --porcelain` |
-| squash 遗留分支 | 92 个本地分支多数已合并未删；`git branch --merged main` 会漏报 squash | 用户确认后删，不要自行批量 `-D` | `git branch`；[TASK_LEDGER](TASK_LEDGER.md) |
-| 智能体会话 / 规划轨迹 / 方案历史 | 只有接口与测试，无前端页 | 需要新需求确认 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
-| 覆盖率 | 92%（2026-11-04）后未重测 | 可选 | [coverage-baseline](../testing/coverage-baseline.md) |
-| `AGENTS.md` 技术栈段过期 | 仍写 Ant Design 6 | 前端确认后顺手改 | `AGENTS.md` vs `frontend/package.json` |
+| 台账 `GR-T-095`（A11 视觉锚点） | #170 已修复、九页全通过，但台账仍写 `待办` | 接手的第一个纯文档 PR 即可回填 | [TASK_LEDGER](TASK_LEDGER.md) 第 117 行；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1 |
+| 真实模型 API key | 未接入，全程用确定性 mock 提供方；现场若要演示真模型生成计划，需先配 `MODEL_API_KEY` 并跑通开关与兜底 | 用户提供 key 与端点 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md)；[model-provider-fallback](../dev/model-provider-fallback.md) |
+| 生产/共享环境 | **BLOCK**：缺主机、域名/TLS、密钥托管、容量评估 | 用户 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 |
+| 浏览器 E2E 入 CI | 未做；只有一次性 Chrome headless + CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
+| 智能体会话 / 规划轨迹 / 方案历史 | 只有接口与测试，无前端页 | 新增页面属范围变化，先问用户 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
+| 覆盖率 | 92%（2026-11-04 实测）后未重测 | 可选 | [coverage-baseline](../testing/coverage-baseline.md) |
+| `AGENTS.md` 技术栈段过期 | 仍写 Ant Design 6 / `@ant-design/pro-components` | 前端确认后顺手改 | `AGENTS.md` vs `frontend/package.json` |
 
 ## 11. 读什么、按什么顺序
 

@@ -11,11 +11,11 @@
 2. `docs/ai/PROJECT_STATUS.md`（闸门）
 3. `docs/ai/TASK_LEDGER.md`（任务台账）
 
-**基线：** `origin/main` = `b035edc`（2026-11-08）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
+**基线：** `origin/main` = `bce3121`（2026-11-08，含 #170 的 A11 修复，A11–A13 九页全通过）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
 
-**第一件事：** 修 `docs/testing/evidence/2026-11-08/redesign/acceptance/README.md` §1 里标红的那一条——`/dashboard` 的 A11 视觉锚点不通过（首屏 4 张等宽指标卡、28px 元素 6 个）。改完重跑该页验收、补截图到同一证据目录，并在 PR 里给出前后对比。
+**第一件事：** 回填台账——`docs/ai/TASK_LEDGER.md` 第 117 行 `GR-T-095`（A11 视觉锚点闸）还写 `待办`，但 #170 已修复、证据在 `docs/testing/evidence/2026-11-08/redesign/acceptance/`。改成 `已合入` 并补 PR #170 与证据路径，开一个纯文档 PR 走完流程。之后再从 `HANDOVER.md` §10 领任务。
 
-**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker compose exec -T backend python -m pytest -q`（期望 165 passed）、`docker compose --profile frontend run --rm frontend npm test`（期望 20 files / 129 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。
+**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker compose exec -T backend python -m pytest -q`（期望 165 passed）、`docker compose --profile frontend run --rm frontend npm test`（期望 20 files / 129 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。（上述数字取数时间 2026-11-08，`main` = `bce3121`，以当时实测为准。）
 
 **不许碰：**
 - `docs/thesis/` 与 `docs/demo/` 的论文正文、docx、幻灯片、讲稿、FAQ；
