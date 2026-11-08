@@ -54,7 +54,38 @@
 2. **不滚动可见进度/逾期/时间**：`dashboard-1440.png` 首屏同屏出现 20% / 2 / 230 分钟 / 最近 3 条任务，无滚动。
 3. **轨道从站点贯到站点**：`detail-1440.png` 的脊柱竖线贯穿全部站点；`frontend/src/components/DetailSpine.tsx` 只用 `AnimatedBeam` 画当前相邻两站（`fromRef(currentIndex-1) → toRef(currentIndex)`），未出现断点或全轨重复动画。
 
-## 六、未做 + 原因（不默认跳过）
+## 六、演示数据按钮 Tab 顺序与首屏（CDP 实测）
+
+- 脚本：`.tmp-shots/tab-order.mjs`（真实 `Input.dispatchKeyEvent` 连按 Tab）；原始输出：[tab-order.json](file:///C:/Users/Tianhua/Documents/Trae-CN/temp_20261103_01/GoalRoute/docs/testing/evidence/2026-11-08/redesign/batch-3/tab-order.json)
+- 环境：登录 `demo@goalroute.dev`，路由 `/goals`，1440×900，light，`scrollY=0`
+
+连按 Tab 的前 8 个焦点（`step / tag / 可读名 / rect(top,left)`）：
+
+| step | tag | 可读名 | top, left |
+| --- | --- | --- | --- |
+| 1 | A | `跳到主要内容`（`href="#main-content"`） | 8, 24 |
+| 2 | A | `GoalRoute`（`aria-label="GoalRoute 首页"`，`href="/goals"`） | 0, 0 |
+| 3 | BUTTON | `aria-label="折叠侧栏"` | 6, 215 |
+| 4 | BUTTON | `搜索或跳转⌘K` | 44, 8 |
+| 5 | A | `目标列表`（`href="/goals"`） | 114.5, 8 |
+| 6 | A | `新建目标`（`href="/goals/new"`） | 148.5, 8 |
+| 7 | A | `统计`（`href="/dashboard"`） | 219, 8 |
+| 8 | A | `工作台`（`href="/dashboard"`） | 13.8, 276 |
+
+页脚三个维护按钮实测（`document.querySelectorAll('footer button')`，`innerHeight=900`、`scrollY=0`）：
+
+| 按钮 | top | bottom | left | height |
+| --- | --- | --- | --- | --- |
+| `重新拉取` | 765.5 | 793.5 | 324 | 28 |
+| `填充演示数据` | 765.5 | 793.5 | 412 | 28 |
+| `清空演示数据` | 765.5 | 793.5 | 528 | 28 |
+
+结论：
+
+- **非第二焦点 ✓**：`填充演示数据` 不在前 8 个焦点内；第 2 个焦点是站点 Logo（`A[aria-label="GoalRoute 首页"]`，指向 `/goals`）。
+- **不在首屏 ✗（未达标）**：三个按钮 `top=765.5`、`bottom=793.5`，均在 `innerHeight=900` 的首屏内。原因：演示数据只有 2 个目标，`/goals` 内容自然高度不足一屏，页脚上浮到 765px 处；未做追加留白或 `min-height` 撑开，因为那属于新的布局改动。
+
+## 七、未做 + 原因（不默认跳过）
 
 | 条目 | 状态 | 原因 |
 | --- | --- | --- |
@@ -65,9 +96,9 @@
 | 命令面板 `Esc` 回焦 | 限制 | 命令面板由 `Ctrl+K` 唤起，没有触发按钮，关闭后焦点回 body；任务弹窗已验证回焦到「编辑」按钮 |
 | tweakcn preset | 未采纳 | 会破坏 A–D 已固化的 `--gr-*` 灰度层级；理由记入 `docs/borrowed-sources.md` |
 
-## 七、截图清单（27 张 PNG + 1 份 JSON）
+## 七、截图清单（27 张 PNG + 2 份 JSON）
 
 - 页面 × 视口 × 主题：`dashboard` / `goals` / `detail` / `tasks` / `board` / `planning` 各 `-1440`、`-1280`、`-dark-1440`；`command` 各 `-1440`、`-1280`、`-dark-1440`
 - 三态：`goals-empty-1440.png`、`goals-error-1440.png`、`goals-loading-1440.png`
 - 布局：`layout-alignment-1440.png`、`layout-alignment-1280.png`、`layout-collapsed-1440.png`
-- 交互：`interaction-keys.json`
+- 交互：`interaction-keys.json`（键盘矩阵）、`tab-order.json`（Tab 顺序与页脚按钮 rect）
