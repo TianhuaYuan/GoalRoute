@@ -193,6 +193,7 @@ def _replay(log: ExecutionLog, task: Task, goal: Goal) -> JSONResponse:
 
 def _task_snapshot(task: Task) -> dict[str, object]:
     return {
+        "title": task.title,
         "status": task.status,
         "completedAt": _iso(task.completed_at),
         "dueDate": task.due_date.isoformat() if task.due_date is not None else None,
@@ -212,16 +213,21 @@ def update_task_status(
     """Partial task update: status transition and/or field-level edits.
 
     `sourceVersion` is always required. At least one mutable field must be
-    present; explicit `null` clears `dueDate`, while `status`, `priority`,
-    `plannedMinutes` and `completionCriteria` cannot be cleared.
+    present; explicit `null` clears `dueDate`, while `title`, `status`,
+    `priority`, `plannedMinutes` and `completionCriteria` cannot be cleared.
     """
 
     changes = payload.model_dump(exclude_unset=True, exclude={"sourceVersion"})
     if not changes:
         raise _violation("sourceVersion", "NO_CHANGE", "No task field was provided.")
-    for field in ("status", "priority", "plannedMinutes", "completionCriteria"):
+    for field in ("title", "status", "priority", "plannedMinutes", "completionCriteria"):
         if field in changes and changes[field] is None:
             raise _violation(field, "INVALID_VALUE", f"{field} cannot be cleared.")
+    if "title" in changes:
+        stripped = cast(str, changes["title"]).strip()
+        if not stripped:
+            raise _violation("title", "INVALID_VALUE", "title must not be blank.")
+        changes["title"] = stripped
     if "status" in changes and changes["status"] not in ALLOWED_TRANSITIONS:
         raise _violation("status", "INVALID_STATUS", "status is not one of the four task states.")
 
@@ -256,12 +262,13 @@ def update_task_status(
         else:
             provided = [
                 field
-                for field in ("dueDate", "priority", "plannedMinutes", "completionCriteria")
+                for field in ("title", "dueDate", "priority", "plannedMinutes", "completionCriteria")
                 if field in changes
             ]
             if not provided:
                 raise _violation("sourceVersion", "NO_CHANGE", "No task field was provided.")
             current = {
+                "title": task.title,
                 "dueDate": task.due_date,
                 "priority": task.priority,
                 "plannedMinutes": task.planned_minutes,
@@ -282,6 +289,8 @@ def update_task_status(
                 task.completed_at = None
         if "dueDate" in changes:
             task.due_date = payload.dueDate
+        if "title" in changes:
+            task.title = cast(str, changes["title"])
         if "priority" in changes:
             task.priority = cast(str, payload.priority)
         if "plannedMinutes" in changes:
