@@ -255,19 +255,26 @@ export function DashboardPage() {
         />
       ) : (
         <div className="flex flex-col gap-12">
-          {/* 主视觉：四个关键数值 = 主（28/36 + 600），标签 13 muted，说明 13 */}
-          <div className="grid grid-cols-2 gap-y-6 border-y border-[var(--gr-hairline)] py-6 sm:grid-cols-4">
+          {/* 主视觉：总进度占两列、独占 28/36 + 600，是全页唯一锚点；
+              其余三项一列、20/28 + 500。层级靠位置与留白，不靠继续放大。 */}
+          <div className="grid grid-cols-1 border-y border-[var(--gr-hairline)] py-6 sm:grid-cols-5">
             {kpis.map((item, index) => (
               <div
                 key={item.label}
                 className={
                   index === 0
-                    ? 'pr-4'
-                    : 'border-l border-[var(--gr-hairline)] px-4 sm:pl-6'
+                    ? 'pb-5 sm:col-span-2 sm:pb-0 sm:pr-6'
+                    : 'border-t border-[var(--gr-hairline)] pt-4 sm:border-t-0 sm:border-l sm:px-6 sm:pt-0'
                 }
               >
                 <p className="gr-label m-0">{item.label}</p>
-                <p className="gr-metric m-0 mt-1">
+                <p
+                  className={
+                    index === 0
+                      ? 'gr-metric m-0 mt-1'
+                      : 'm-0 mt-1 text-xl leading-7 font-medium tabular-nums'
+                  }
+                >
                   {item.text ?? <NumberTicker value={item.value ?? 0} />}
                 </p>
                 <p className="m-0 mt-1 text-xs text-[var(--gr-muted)] tabular-nums">{item.hint}</p>
@@ -309,7 +316,7 @@ export function DashboardPage() {
                       <p className="gr-label m-0">{anchorLabel}</p>
                       <p
                         data-testid="dash-anchor-value"
-                        className={`gr-metric m-0 mt-1 ${
+                        className={`m-0 mt-1 text-xl leading-7 font-medium tabular-nums ${
                           overdueFirst ? 'text-[var(--gr-brick)]' : 'text-[var(--gr-ink)]'
                         }`}
                       >
@@ -339,7 +346,9 @@ export function DashboardPage() {
                 </div>
                 <div className="min-w-0 border-t border-[var(--gr-hairline)] pt-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
                   <p className="gr-label m-0">本目标完成率</p>
-                  <p className="gr-metric m-0 mt-1">{percentOf(focus.stats.completionRate)}%</p>
+                  <p className="m-0 mt-1 text-xl leading-7 font-medium tabular-nums">
+                    {percentOf(focus.stats.completionRate)}%
+                  </p>
                   <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
                     <div>
                       <dt className="gr-label">逾期</dt>
