@@ -1,6 +1,6 @@
 # 答辩 FAQ：高频问题与回答要点
 
-> 版本：2026-11-04。所有回答只引用仓库内真实证据；`Not Verified` 的项目如实说明，不夸大。
+> 版本：2026-11-08（按 batch-4 实测刷新）。所有回答只引用仓库内真实证据；`Not Verified` 的项目如实说明，不夸大。
 > 配套：`defense-product-narrative.md`（定位）、`defense-8min-script.md`（现场演示）、`docs/ai/requirements-gap-audit.md`（进度）。
 
 ## Q1. 用一句话说清楚，GoalRoute 和普通待办 App 有什么区别？
@@ -111,7 +111,7 @@
 
 ## Q15. 测试做到什么程度？浏览器 E2E 为什么是 Not Verified？
 
-**30 秒回答**：后端全量测试在本机容器与 CI 内全绿（含契约、安全负向、并发、硬日历边界、315 任务规模、字段编辑、智能体会话），覆盖率 91%；前端 20 个文件 129 条 Vitest，含页面级用例；ruff/mypy 0 错误并接入 CI。浏览器全链路 E2E 因容器无外网无法装 Playwright、共享库写入被拒而标 `Not Verified`；已有一次 API 模式自动化 UI 走查全 PASS，但**未做人工 UI 点检**，所以闸 4 只算条件关闭。
+**30 秒回答**：后端全量测试在本机容器与 CI 内全绿（含契约、安全负向、并发、硬日历边界、315 任务规模、字段编辑、智能体会话），覆盖率 91%（该数字在 102 条用例时测得，165 条时未重测）；前端 20 个文件 129 条 Vitest，含页面级用例；ruff/mypy 0 错误并接入 CI。浏览器全链路 E2E 因容器无外网无法装 Playwright、共享库写入被拒而标 `Not Verified`；已有一次 API 模式自动化 UI 走查全 PASS，但**未做人工 UI 点检**，所以闸 4 只算条件关闭。
 
 **证据**：`README.md` 测试期望、`docs/testing/coverage-baseline.md`、`docs/testing/evidence/`、`D-2026-11-04-01/-12/-29`。
 **不要说**：不要把「接口级证据」说成「已完成 UI 联调」。
@@ -139,7 +139,7 @@
 
 ## Q19. 前端为什么去掉了 antd，改成自建组件层？
 
-**回答**：为了视觉一致性能自己控制：重型组件库会把布局和交互锁死，改造成本反而更高。项目现用 Tailwind CSS 4 + Radix UI 无样式原语，已移除 antd 与 `@ant-design/pro-components`；自建 token 层（字号、行高、间距、语义色、动效时长），组件按同一套语言重做。动效与视觉是有出处的：`docs/design/12-visual-and-motion-references.md` 逐个记录了 Geist、Linear、Stripe、Primer、Carbon、Radix、shadcn 等来源的许可证与可复用边界，避免“抄了但说不清来源”。
+**回答**：为了视觉一致性能自己控制：重型组件库会把布局和交互锁死，改造成本反而更高。项目现采用 Tailwind CSS 4 + Radix UI（shadcn 组件层）的现成方案，动效用 `motion`（npm 依赖），视觉组件按 Magic UI（MIT）源码复用；已移除 antd 与 `@ant-design/pro-components`。字号、行高、间距、语义色、动效时长仍在 CSS 变量层统一，页面不各自写死。动效与视觉是有出处的：`docs/design/12-visual-and-motion-references.md` 逐个记录了 Geist、Linear、Stripe、Primer、Carbon、Radix、shadcn、Magic UI、motion 等来源的许可证与可复用边界，避免“抄了但说不清来源”；源码级来源清单见 `docs/borrowed-sources.md`。
 
 ## Q20. 你的测试数据前后报的不一样？
 
