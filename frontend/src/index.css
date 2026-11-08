@@ -1813,6 +1813,46 @@ body {
   background: var(--gr-status-completed);
 }
 
+/* 行内改标题：普通态与编辑态是同一个盒子（同宽、同内边距、同 1px 边框），
+   进入编辑不改变宽度与行高。字体只做继承，看板卡片仍由下方 .board__title
+   决定字号与行高（本条在其之前，同权重时后者生效），表格继承单元格字号。 */
+.gr-inline-title {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--gr-space-1);
+  border: 1px solid transparent;
+  border-radius: var(--gr-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.gr-inline-title:hover {
+  border-color: var(--gr-rule);
+}
+
+.gr-inline-title:focus-visible {
+  outline: 2px solid var(--gr-primary);
+  outline-offset: -1px;
+}
+
+/* 编辑态只换边框颜色与底色，不新增 padding 或边框宽度，所以不会跳动。 */
+.gr-inline-title--input {
+  border-color: var(--gr-rule);
+  background: var(--gr-surface);
+}
+
 .board__main {
   min-width: 0;
 }

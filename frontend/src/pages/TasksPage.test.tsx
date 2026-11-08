@@ -334,3 +334,55 @@ describe('TasksPage 到期提醒', () => {
     expect(screen.getByTestId('delayed-skeleton')).toBeTruthy();
   });
 });
+
+describe('TasksPage 行内改标题', () => {
+  const state: DemoState = { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] };
+  const triggerName = '修改「逾期任务」的标题';
+  const inputName = '「逾期任务」的标题';
+
+  function renderTasks(updateTask: StoreApi['updateTask']) {
+    return renderPage(makeStore(async () => fullCalendar, state, { updateTask }));
+  }
+
+  it('双击标题进入编辑，Enter 保存只提交 title', async () => {
+    const updateTask = vi.fn(async () => ({ ok: true, message: '已保存任务字段。' }));
+    renderTasks(updateTask);
+
+    fireEvent.doubleClick(await screen.findByRole('button', { name: triggerName }));
+    const input = screen.getByLabelText(inputName) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '新的逾期任务' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith('t1', { title: '新的逾期任务' }));
+    await waitFor(() => expect(screen.queryByLabelText(inputName)).toBeNull());
+  });
+
+  it('Esc 取消不改值，也不发请求', async () => {
+    const updateTask = vi.fn(async () => ({ ok: true, message: '已保存任务字段。' }));
+    renderTasks(updateTask);
+
+    fireEvent.doubleClick(await screen.findByRole('button', { name: triggerName }));
+    const input = screen.getByLabelText(inputName);
+    fireEvent.change(input, { target: { value: '临时标题' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+
+    expect(updateTask).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: triggerName })).toBeTruthy();
+    expect(screen.queryByText('临时标题')).toBeNull();
+  });
+
+  it('保存失败（409 已由 store 回滚）后回到原标题，不留半截输入', async () => {
+    const updateTask = vi.fn(async () => ({ ok: false, message: '版本已变化，请刷新。' }));
+    renderTasks(updateTask);
+
+    fireEvent.doubleClick(await screen.findByRole('button', { name: triggerName }));
+    const input = screen.getByLabelText(inputName);
+    fireEvent.change(input, { target: { value: '被拒绝的标题' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(updateTask).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByLabelText(inputName)).toBeNull());
+    expect(screen.getByRole('button', { name: triggerName })).toBeTruthy();
+    expect(screen.queryByText('被拒绝的标题')).toBeNull();
+  });
+});

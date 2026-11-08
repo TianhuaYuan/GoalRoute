@@ -227,4 +227,19 @@ describe('BoardPage', () => {
 
     expect((await screen.findAllByText('把这一列的行拖过来，或改行尾状态。')).length).toBe(2);
   });
+
+  it('点卡片标题进入编辑，失焦保存走同一个字段更新', async () => {
+    const updateTask = vi.fn(async () => ({ ok: true, message: '已保存任务字段。' }));
+    renderPage(makeStore(state, { updateTask }));
+
+    fireEvent.click(await screen.findByRole('button', { name: '修改「待办任务」的标题' }));
+    const input = screen.getByLabelText('「待办任务」的标题');
+    fireEvent.change(input, { target: { value: '改名后的待办任务' } });
+    fireEvent.blur(input);
+
+    await waitFor(() =>
+      expect(updateTask).toHaveBeenCalledWith('t1', { title: '改名后的待办任务' }),
+    );
+    await waitFor(() => expect(screen.queryByLabelText('「待办任务」的标题')).toBeNull());
+  });
 });

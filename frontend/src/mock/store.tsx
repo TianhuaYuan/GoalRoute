@@ -189,13 +189,17 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         const current = stateRef.current;
         const task = current.tasks.find((item) => item.taskId === taskId);
         if (!task) return { ok: false, message: '找不到要编辑的演示任务。' };
+        const title = input.title?.trim();
+        if (title === '') return { ok: false, message: '标题不能为空。' };
         const next = {
+          title: title ?? task.title,
           dueDate: input.dueDate !== undefined ? input.dueDate : task.dueDate,
           priority: input.priority ?? task.priority,
           plannedMinutes: input.plannedMinutes ?? task.plannedMinutes,
           completionCriteria: input.completionCriteria ?? task.completionCriteria,
         };
         if (
+          next.title === task.title &&
           next.dueDate === task.dueDate &&
           next.priority === task.priority &&
           next.plannedMinutes === task.plannedMinutes &&

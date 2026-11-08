@@ -463,3 +463,58 @@ describe('确认与拒绝', () => {
     expect(api().state.tasks).toHaveLength(1);
   });
 });
+
+describe('行内改标题', () => {
+  const patchTitle = (handler: Handler) => ({
+    method: 'PATCH',
+    pattern: /\/tasks\/t1$/,
+    handler,
+  });
+
+  it('保存成功：只发 title + sourceVersion，并用返回体更新本地状态', async () => {
+    const api = await boot([
+      patchTitle(() => json({ task: { ...taskDto, title: '改名后的脚本' }, sourceVersion: 'sv-2' })),
+      ...standardRoutes({}).routes,
+    ]);
+
+    const result = await api().updateTask('t1', { title: '改名后的脚本' });
+    expect(result.ok).toBe(true);
+    await waitFor(() => expect(api().state.tasks[0].title).toBe('改名后的脚本'));
+    expect(api().state.goals[0].sourceVersion).toBe('sv-2');
+
+    const patch = recordedCalls.find((call) => call.method === 'PATCH');
+    expect(JSON.parse(patch?.body ?? '{}')).toEqual({
+      sourceVersion: 'sv-1',
+      title: '改名后的脚本',
+    });
+  });
+
+  it('空标题被拒：不发请求，数据不变', async () => {
+    const api = await boot(standardRoutes({}).routes);
+
+    const result = await api().updateTask('t1', { title: '   ' });
+    expect(result.ok).toBe(false);
+    expect(result.message).toBe('标题不能为空。');
+    expect(recordedCalls.some((call) => call.method === 'PATCH')).toBe(false);
+    expect(api().state.tasks[0].title).toBe('写第一个脚本');
+  });
+
+  it('409 SOURCE_VERSION_CONFLICT：回滚原标题并自动重新拉取目标', async () => {
+    const routes = [
+      patchTitle(() =>
+        json({ error: { code: 'SOURCE_VERSION_CONFLICT', message: '来源版本已变化' } }, 409),
+      ),
+      ...standardRoutes({}).routes,
+    ];
+    const api = await boot(routes);
+    const goalReads = () =>
+      recordedCalls.filter((call) => call.method === 'GET' && /\/goals\/g1$/.test(call.url)).length;
+    const before = goalReads();
+
+    const result = await api().updateTask('t1', { title: '改名后的脚本' });
+    expect(result.ok).toBe(false);
+    expect(result.message).toBe('版本已变化，请刷新。');
+    await waitFor(() => expect(goalReads()).toBe(before + 1));
+    await waitFor(() => expect(api().state.tasks[0].title).toBe('写第一个脚本'));
+  });
+});
