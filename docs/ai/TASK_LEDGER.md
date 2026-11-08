@@ -145,7 +145,7 @@
 | **GR-T-123** | 前端 / 测试 | 执行页「记录时间」24 小时可更正窗口：相对当前时间构造用例，去时区/日期漂移 | 已合入 | [#128](https://github.com/TianhuaYuan/GoalRoute/pull/128) | ALLOW（仅测试与配置） | 合入 `3412fc3`；`ExecutionPage.test.tsx` 用相对 `Date.now()` 偏移覆盖 2h（窗口内可更正）与 25h（窗口外 `422` 且断言明确文案），`vitest.config.ts` 固定 `TZ=Asia/Shanghai`；frontend SUCCESS | 2026-11-07 |
 | **GR-T-124** | 后端 / R12 | 智能体会话接口：创建、列表、详情含消息、追加消息（确定性桩回复） | 已合入 | [#127](https://github.com/TianhuaYuan/GoalRoute/pull/127) | ALLOW（本机开发） | 合入 `b18be03`（含 `8b39ba8` 台账规矩与 mypy 修复）；`0007` 依赖 `0006`；双 job SUCCESS | 2026-11-07 |
 | **GR-T-125** | 文档 / 论文 | 论文与交付材料数字校正 | 已合入 | [#94](https://github.com/TianhuaYuan/GoalRoute/pull/94) | ALLOW（仅文档） | 合入 `112b4ff`；按实测校正：后端 **154 passed / 43.94s**、迁移 `0007`、业务表 **13**、前端 **12 文件 65 条**、OpenAPI **30 路径 / 32 操作**；历史演练记录保留时点并加注 | 2026-11-07 |
-| **GR-T-126** | 文档 / 程序总负责人 | 数字冻结后一次性统一刷新（代码与工程文档） | 已合入 | 本 PR | ALLOW（仅文档） | 冻结真值：后端 **165 passed**、前端 **20 文件 / 129 用例**、OpenAPI **30 路径 / 36 操作**（本机 `demo` 另 2 条）、`main` = `28f9f13`、论文 docx **34 页 / 18 表 / 5 图**（论文侧由论文线落库）；同步 README、`PROJECT_STATUS.md`、测试索引、覆盖率基线、交付清单、`api-skeleton.md` §14 与 `docs/dev/`；带日期的历史记录不改写 | 2026-11-08 |
+| **GR-T-126** | 文档 / 程序总负责人 | 数字冻结后一次性统一刷新（代码与工程文档） | 已合入 | 本 PR | ALLOW（仅文档） | 冻结真值：后端 **165 passed**、前端 **20 文件 / 129 用例**、OpenAPI **30 路径 / 36 操作**（本机 `demo` 另 2 条）、`main` = `28f9f13`、论文 docx **36 页 / 18 表 / 5 图**（batch-4 后表 6-1 扩至 24 行重排；论文侧由论文线落库）；同步 README、`PROJECT_STATUS.md`、测试索引、覆盖率基线、交付清单、`api-skeleton.md` §14 与 `docs/dev/`；带日期的历史记录不改写 | 2026-11-08 |
 
 ## 3. 阻塞项（不得开工、不得代审合入）
 
