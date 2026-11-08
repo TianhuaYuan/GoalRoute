@@ -247,13 +247,22 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         const task = current.tasks.find((item) => item.taskId === taskId);
         const goal = current.goals.find((item) => item.goalId === task?.goalId);
         if (!task || !goal) return fail('找不到任务或目标。');
+        const title = input.title?.trim();
+        if (title === '') {
+          // 与后端 422 同一句话；空标题不发出请求，本地也不落空值。
+          return fail('标题不能为空。');
+        }
         const payload: {
           sourceVersion: string;
+          title?: string;
           dueDate?: string | null;
           priority?: string;
           plannedMinutes?: number;
           completionCriteria?: string;
         } = { sourceVersion: goal.sourceVersion };
+        if (title !== undefined && title !== task.title) {
+          payload.title = title;
+        }
         if (input.dueDate !== undefined && input.dueDate !== task.dueDate) {
           payload.dueDate = input.dueDate;
         }
@@ -275,6 +284,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
             item.taskId === taskId
               ? {
                   ...item,
+                  title: title ?? item.title,
                   dueDate: input.dueDate !== undefined ? input.dueDate : item.dueDate,
                   priority: input.priority ?? item.priority,
                   plannedMinutes: input.plannedMinutes ?? item.plannedMinutes,
@@ -285,10 +295,27 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         });
         try {
           const result = await api.updateTaskStatus(taskId, payload);
-          await refresh();
+          // 用返回体更新本地状态：后端已校验并回写字段，不再为一次改名整页 refresh。
+          const saved = toTask(result.task);
+          const latest = stateRef.current;
+          commit({
+            ...latest,
+            tasks: latest.tasks.map((item) => (item.taskId === taskId ? saved : item)),
+            goals: latest.goals.map((item) =>
+              item.goalId === saved.goalId ? { ...item, sourceVersion: result.sourceVersion } : item,
+            ),
+          });
           return ok(`已保存任务字段；目标来源版本现为 ${result.sourceVersion}。`);
         } catch (caught) {
           commit(previous);
+          if (caught instanceof HttpError && caught.code === 'SOURCE_VERSION_CONFLICT') {
+            // 别人先改了这份目标：回滚后重新拉取，页面不会停在旧数据上。
+            await refresh();
+            return fail('版本已变化，请刷新。');
+          }
+          if (caught instanceof HttpError && caught.status === 422 && input.title !== undefined) {
+            return fail('标题不能为空。');
+          }
           return fail(api.messageOf(caught));
         }
       },

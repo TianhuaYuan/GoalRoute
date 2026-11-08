@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { CardSpotlight } from '../components/ui/card-spotlight';
+import { InlineTitleEditor } from '../components/InlineTitleEditor';
 import { Select } from '../components/ui/select';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -35,7 +36,7 @@ interface MoveFailure {
 export function BoardPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { mode, state, loading, setTaskStatus } = useDemoStore();
+  const { mode, state, loading, setTaskStatus, updateTask } = useDemoStore();
   const real = mode === 'api';
 
   /** 乐观更新：先按用户意图移动行，服务端返回失败时删除覆盖、回到原列。 */
@@ -289,9 +290,16 @@ export function BoardPage() {
                           >
                             <StatusDot tone={statusTone(statusOf(task))} />
                             <div className="board__main">
-                              <p className="board__title" title={task.title}>
-                                {task.title}
-                              </p>
+                              <InlineTitleEditor
+                                className="board__title"
+                                title={task.title}
+                                onSave={async (title) => {
+                                  const result = await updateTask(task.taskId, { title });
+                                  if (result.ok) toast.success(result.message);
+                                  else toast.error(result.message);
+                                  return result;
+                                }}
+                              />
                               <p className="board__meta" title={meta}>
                                 {meta}
                               </p>

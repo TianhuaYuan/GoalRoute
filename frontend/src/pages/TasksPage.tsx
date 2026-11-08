@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
+import { InlineTitleEditor } from '../components/InlineTitleEditor';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import {
@@ -31,7 +32,7 @@ const PRIORITY_OPTIONS: PriorityLabel[] = ['高', '中', '低'];
 
 /**
  * 行内改期限：点日期进入输入，Enter 保存、Esc 取消。
- * 标题字段不在服务端 PATCH 白名单内（只动前端），仍走编辑弹窗。
+ * 标题同样走行内编辑（InlineTitleEditor），其余字段仍走编辑弹窗。
  */
 function InlineDueDate({
   task,
@@ -208,7 +209,23 @@ export function TasksPage() {
       sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
       render: (stageId) => stageTitle.get(stageId as string) ?? (stageId as string),
     },
-    { title: '任务', dataIndex: 'title', ellipsis: true, sortValue: (task) => task.title },
+    {
+      title: '任务',
+      dataIndex: 'title',
+      ellipsis: true,
+      sortValue: (task) => task.title,
+      render: (_, task) => (
+        <InlineTitleEditor
+          title={task.title}
+          onSave={async (title) => {
+            const result = await updateTask(task.taskId, { title });
+            if (result.ok) toast.success(result.message);
+            else toast.error(result.message);
+            return result;
+          }}
+        />
+      ),
+    },
     {
       title: '状态',
       dataIndex: 'status',

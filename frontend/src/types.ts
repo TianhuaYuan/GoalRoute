@@ -100,6 +100,7 @@ export interface Task {
 
 /** 字段级任务编辑（D-2026-11-04-36）；服务端按 `sourceVersion` 乐观锁校验。 */
 export interface TaskEditInput {
+  title?: string;
   dueDate?: string | null;
   priority?: PriorityLabel;
   plannedMinutes?: number;

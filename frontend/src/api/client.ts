@@ -268,6 +268,7 @@ export function confirmProposal(
 
 export interface TaskUpdatePayload {
   sourceVersion: string;
+  title?: string;
   status?: string;
   dueDate?: string | null;
   priority?: string;
