@@ -17,7 +17,7 @@
 | provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
 
-全量：`154 passed, 1 warning in 43.94s`（2026-11-07，CI 后端 job；覆盖率在同文件 102 条用例时测得 `51.78s`，154 条时未重测）。覆盖率基线 `2177 stmts / 197 miss / 91%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。前端：CI `frontend` job → `12 files / 65 passed`。
+全量：`165 passed`（2026-11-08，CI 后端 job；覆盖率在同文件 102 条用例时测得 `51.78s`，165 条时未重测）。覆盖率基线 `2177 stmts / 197 miss / 91%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。前端：CI `frontend` job → `20 files / 129 passed`。
 
 ## 2. 关键验证点与证据位置
 

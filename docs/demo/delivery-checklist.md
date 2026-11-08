@@ -25,7 +25,7 @@
 | 论文图表 | 图 4-1～4-4、图 6-1（PNG，已嵌入 Word） | `docs/thesis/figures/` |
 | 学校模板清单 | 24 项待按学校模板调整事项 | `docs/thesis/school-template-checklist.md` |
 | 答辩幻灯片 | 15 页自包含 HTML（P1–P13 正文 + P14–P15 补充页；16:9、键盘翻页、可打印 PDF） | `docs/demo/defense-slides.html` |
-| 答辩讲稿 | 8 分钟要点（P1–P13 分段）+ 问答准备；P14–P15 为补充页 | `docs/demo/defense-script-8min.md` |
+| 答辩讲稿 | 8 分钟要点（P1–P13 分段）+ 问答准备；P14–P15 为补充页；现场可照念照点版见 `defense-8min-script.md` | `docs/demo/defense-script-8min.md` |
 | 决策 | 代决记录（含 U-08 阈值、U-10 纠错、可观测性、CI） | `docs/ai/DECISIONS.md` |
 
 ## 2. 一键复现（评审方按顺序执行）
@@ -106,7 +106,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 顺序 | 动作 | 说什么 |
 | --- | --- | --- |
 | 1 | 打开 `/goals`（api 模式，页头「正式接口开发环境」） | 「同一套页面，两个数据源；默认走 api，mock 只在故障时兜底」 |
-| 2 | 打开种子目标 `演示：三个月掌握 Python 基础` → 方案预览（已有待审方案） | 「模型只产出待审方案，不直接改库；生成阶段任务列表仍为空」 |
+| 2 | 打开种子目标 `演示：三个月掌握 Python 基础` → 方案预览（已有待审方案） | 「模型只产出待审方案，不直接改库；种子目标已有 5 条已确认任务，待审方案尚未应用」 |
 | 3 | 确认并应用（带 `Idempotency-Key`） | 「重放返回原结果 `replayed=true`，不会二次写入」 |
 | 4 | （可选）编辑或拒绝方案 | 「终态守卫：拒绝/应用后不可再改，避免事后篡改」 |
 | 5 | 任务列表改状态 | 「只做受控状态转换；必须带当前 `sourceVersion`」 |

@@ -29,7 +29,7 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `110 passed`（2026-11-04 校对复跑）；此前记录为 `82 passed, 1 warning in 11.86s`（时间点） | 容器内 `python -m pytest -q`（真实 PostgreSQL 16） |
+| 后端全量测试 | `165 passed`（2026-11-08 CI 全量回归）；2026-11-04 校对复跑时为 `110 passed`，更早记录为 `82 passed, 1 warning in 11.86s` | 容器内 `python -m pytest -q`（真实 PostgreSQL 16） |
 | 覆盖率基线 | 最近记录 `2177 statements, 197 missed, 91%`（不设门槛）；后续新增用例未重跑 `--cov` | `docs/testing/coverage-baseline.md`（最新一次记录） |
 | 可观测性 | `X-Request-ID` 与错误信封 `requestId` 同值；404/405/500 均为契约信封；本地诊断与指标接口仅 `APP_ENV=local` 可达 | `backend/tests/api/test_observability.py`；[证据 §7](../testing/evidence/2026-11-03-gates/README.md) |
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
@@ -41,7 +41,7 @@
 | 确认与恢复 | `10 passed, 1 warning in 3.07s` | `backend/tests/api/test_confirm.py` |
 | 真实库约束负例 | `7 passed`（2026-11-04 校对复跑；早期记录为 `6 passed`） | `backend/tests/db/test_schema_constraints.py` |
 | 迁移可逆 | 2026-11-04 在 scratch 库完成 `0004 → base → 0004`（当时 `head` 11 表）；当前 `head` 为 `0007`，14 张表（业务表 13），CI 每轮空库 `upgrade head` | [迁移可逆复查](../testing/migration-reversibility.md) |
-| 前端单元/页面测试 | CI（2026-11-07）`12 files / 65 passed` | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
+| 前端单元/页面测试 | CI（2026-11-08）`20 files / 129 passed` | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
 | 最小 CI | PR 与 main 两次运行均 `success`；工作流 `ci.yml` 含后端 `ruff` + `pytest`、前端 `npm test` + `npm run build` | Actions `41675690318` / `41675718580`；`.github/workflows/ci.yml` |
 | 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED currentVersion=sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41）/ 2026-11-04 复跑 |
 | 任务/执行写入 | `200/201/200/409/400/422` 真实响应；统计 `rate=0.3333/planned=600/actual=90/diff=-110` | PR #42；[端到端演示](../demo/end-to-end-demo.md) |
