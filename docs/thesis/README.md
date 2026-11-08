@@ -34,7 +34,7 @@
 | 覆盖率基线 | `2177 statements / 197 missed / 91%`，不设门槛（`D-2026-11-04-08`） |
 | 接口契约 | OpenAPI 实测 30 路径 / 36 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |
 | 安全验证 | CSRF 先于资源解析、Session 篡改/登出重放、跨账号 19 条路径 `404`（`D-2026-11-04-18`） |
-| 依赖扫描 | `npm audit` 全量 347 依赖；开发依赖与生产依赖均为 0 告警（`vitest` 升至 `4.1.12`）；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
+| 依赖扫描 | `npm audit` 全量 337 依赖（prod 136 / dev 119 / optional 83）；开发依赖与生产依赖均为 0 告警（`vitest` 升至 `4.1.12`）；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
 | 审计查询 | 只读 `GET /goals/{goalId}/audits?since=&until=&entityType=&limit=`（本人、新→旧、时间含边界，`D-2026-11-04-16`） |
 | CI | GitHub Actions 仅测试与构建；最近一次 PR #65 运行 `41699668741` 为 `success`（backend 1m2s / frontend 45s） |
