@@ -1,4 +1,3 @@
-import { Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { ENTITY_LABEL, FIELD_LABEL, OPERATION_LABEL, TASK_STATUS_LABEL } from '../labels';
 import type { ProposalDiff, Snapshot, TaskStatus } from '../types';
@@ -42,9 +41,7 @@ function readableIdentity(
   return (
     <span>
       {label}
-      <Typography.Text type="secondary" className="diff-row__id">
-        {id}
-      </Typography.Text>
+      <span className="diff-row__id">{id}</span>
     </span>
   );
 }

@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { theme as antdTheme } from 'antd';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BRAND, buildTheme, ThemeModeProvider, useThemeMode } from './theme';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BRAND, ThemeModeProvider, useThemeMode } from './theme';
 
 beforeAll(() => {
   if (!window.matchMedia) {
@@ -36,19 +35,10 @@ function Probe() {
 }
 
 describe('theme tokens', () => {
-  it('浅色与深色按设计 token T01/T13/T55/T65 映射并切换 antd 算法', () => {
-    const light = buildTheme(false);
-    const dark = buildTheme(true);
-    expect(light.algorithm).toBe(antdTheme.defaultAlgorithm);
-    expect(dark.algorithm).toBe(antdTheme.darkAlgorithm);
-    expect(light.token?.colorPrimary).toBe(BRAND.accent);
-    expect(dark.token?.colorPrimary).toBe(BRAND.accentDark);
-    expect(light.token?.colorBgLayout).toBe('#F5F2EC');
-    expect(dark.token?.colorBgLayout).toBe('#121417');
-    expect(light.token?.borderRadius).toBe(6);
-    expect(light.token?.borderRadiusLG).toBe(10);
-    expect(light.token?.controlHeight).toBe(32);
-    expect(light.token?.motionDurationMid).toBe('180ms');
+  it('品牌常量保持墨绿主色，深浅主题只切换 data-theme', () => {
+    expect(BRAND.accent).toBe('#0E6B5C');
+    expect(BRAND.accentDark).toBe('#5FC9B3');
+    expect(BRAND.fontFamily).toContain('PingFang SC');
   });
 });
 

@@ -1,6 +1,10 @@
-import { Alert, App, Button, Select, Space, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { Alert } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { CardSpotlight } from '../components/ui/card-spotlight';
+import { Select } from '../components/ui/select';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
@@ -31,7 +35,6 @@ interface MoveFailure {
 export function BoardPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { message } = App.useApp();
   const { mode, state, loading, setTaskStatus } = useDemoStore();
   const real = mode === 'api';
 
@@ -42,8 +45,20 @@ export function BoardPage() {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
   const [landedId, setLandedId] = useState<string | null>(null);
+  const landedTimer = useRef<number | null>(null);
 
   useRestoreTaskViewScroll(goalId);
+
+  // 卸载时取消落位计时器，避免测试或切换页面后再更新状态。
+  useEffect(
+    () => () => {
+      if (landedTimer.current !== null) {
+        window.clearTimeout(landedTimer.current);
+        landedTimer.current = null;
+      }
+    },
+    [],
+  );
 
   // 服务端状态追上乐观值后清掉覆盖，避免下次刷新时用旧意图覆盖真实数据。
   useEffect(() => {
@@ -75,7 +90,7 @@ export function BoardPage() {
   if (!goal) {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Button type="primary" onClick={() => navigate('/goals')}>
+        <Button variant="ghost" onClick={() => navigate('/goals')}>
           返回目标列表
         </Button>
       </PageContainer>
@@ -106,11 +121,13 @@ export function BoardPage() {
     const result = await setTaskStatus(task.taskId, next);
     setSavingTaskId(null);
     if (result.ok) {
-      message.success(result.message);
+      toast.success(result.message);
       // 落位反馈：行进入新列后 180ms 淡入归位，只做一次，不循环高亮。
       setLandedId(task.taskId);
-      window.setTimeout(() => {
+      if (landedTimer.current !== null) window.clearTimeout(landedTimer.current);
+      landedTimer.current = window.setTimeout(() => {
         setLandedId((current) => (current === task.taskId ? null : current));
+        landedTimer.current = null;
       }, 240);
       return;
     }
@@ -137,55 +154,55 @@ export function BoardPage() {
         { title: '任务看板' },
       ]}
       extra={
-        <Space size={12}>
+        <div className="flex items-center gap-3">
           <TaskViewSwitch goalId={goal.goalId} current="board" />
           <Button
-            type="primary"
             onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
             disabled={tasks.length === 0}
           >
             记录执行
           </Button>
-        </Space>
+        </div>
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        className="board-note"
-        title={
-          real
-            ? '看板、任务列表与日历读取同一份已确认任务；拖拽或点行尾状态都走 PATCH /tasks/{taskId} 与 sourceVersion 校验。'
-            : '看板、任务列表与日历共用同一份已确认任务；拖拽或点行尾状态都会走同一个状态变更。'
-        }
-        description="失败时这一行会回到原列，并在页面上给出失败原因和重试入口，不只用一条提示就消失。"
-      />
+      <div className="board-note">
+        <Alert
+          tone="info"
+          title={
+            real
+              ? '看板、任务列表与日历读取同一份已确认任务；拖拽或点行尾状态都走 PATCH /tasks/{taskId} 与 sourceVersion 校验。'
+              : '看板、任务列表与日历共用同一份已确认任务；拖拽或点行尾状态都会走同一个状态变更。'
+          }
+          description="失败时这一行会回到原列，并在页面上给出失败原因和重试入口，不只用一条提示就消失。"
+        />
+      </div>
 
       {failure ? (
-        <Alert
-          type="error"
-          showIcon
-          className="board-failure"
-          title={`「${failure.title}」没能改成「${TASK_STATUS_LABEL[failure.to]}」：${failure.message}`}
-          description="这一行已回到原来的列。可以重试，或切到任务列表刷新后再改。"
-          action={
-            <Space size={8}>
-              <Button
-                size="small"
-                onClick={() => {
-                  const task = tasks.find((item) => item.taskId === failure.taskId);
-                  setFailure(null);
-                  if (task) void move(task, failure.to);
-                }}
-              >
-                重试
-              </Button>
-              <Button size="small" onClick={() => setFailure(null)}>
-                关闭
-              </Button>
-            </Space>
-          }
-        />
+        <div className="board-failure">
+          <Alert
+            tone="error"
+            title={`「${failure.title}」没能改成「${TASK_STATUS_LABEL[failure.to]}」：${failure.message}`}
+            description="这一行已回到原来的列。可以重试，或切到任务列表刷新后再改。"
+            action={
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const task = tasks.find((item) => item.taskId === failure.taskId);
+                    setFailure(null);
+                    if (task) void move(task, failure.to);
+                  }}
+                >
+                  重试
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setFailure(null)}>
+                  关闭
+                </Button>
+              </div>
+            }
+          />
+        </div>
       ) : null}
 
       {tasks.length === 0 ? (
@@ -193,7 +210,7 @@ export function BoardPage() {
           title="看板上还没有任务。"
           description="先确认一版初始方案，阶段和任务会出现在这里；也可以从任务列表或日历进入同一份数据。"
           actions={
-            <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
+            <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
               去方案预览
             </Button>
           }
@@ -265,29 +282,33 @@ export function BoardPage() {
                             setDragOver(null);
                           }}
                         >
-                          <StatusDot tone={statusTone(statusOf(task))} />
-                          <div className="board__main">
-                            <p className="board__title" title={task.title}>
-                              {task.title}
-                            </p>
-                            <p className="board__meta" title={meta}>
-                              {meta}
-                            </p>
-                          </div>
-                          <Select<TaskStatus>
-                            className="board__status"
-                            size="small"
-                            variant="borderless"
-                            aria-label={`${task.title}的状态`}
-                            value={statusOf(task)}
-                            loading={saving}
-                            disabled={saving}
-                            options={COLUMNS.map((item) => ({
-                              value: item,
-                              label: TASK_STATUS_LABEL[item],
-                            }))}
-                            onChange={(next) => void move(task, next)}
-                          />
+                          <CardSpotlight
+                            className="board__spotlight"
+                            contentClassName="board__surface"
+                            disabled={!relative.startsWith('逾期')}
+                          >
+                            <StatusDot tone={statusTone(statusOf(task))} />
+                            <div className="board__main">
+                              <p className="board__title" title={task.title}>
+                                {task.title}
+                              </p>
+                              <p className="board__meta" title={meta}>
+                                {meta}
+                              </p>
+                            </div>
+                            <Select
+                              className="board__status"
+                              size="sm"
+                              ariaLabel={`${task.title}的状态`}
+                              value={statusOf(task)}
+                              disabled={saving}
+                              options={COLUMNS.map((item) => ({
+                                value: item,
+                                label: TASK_STATUS_LABEL[item],
+                              }))}
+                              onChange={(next) => void move(task, next as TaskStatus)}
+                            />
+                          </CardSpotlight>
                         </li>
                       );
                     })}
@@ -300,9 +321,9 @@ export function BoardPage() {
       )}
 
       {tasks.length > 0 ? (
-        <Typography.Paragraph type="secondary" className="board-footnote">
+        <p className="board-footnote">
           拖拽只改变状态，不改期限与预计工时；字段编辑在任务列表的「编辑」里完成，三处读取同一份任务。
-        </Typography.Paragraph>
+        </p>
       ) : null}
     </PageContainer>
   );

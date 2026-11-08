@@ -224,6 +224,12 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         const task = current.tasks.find((item) => item.taskId === taskId);
         const goal = current.goals.find((item) => item.goalId === task?.goalId);
         if (!task || !goal) return fail('找不到任务或目标。');
+        // 乐观更新：先落本地状态让进度摘要立刻变化，失败时整份状态回滚。
+        const previous = current;
+        commit({
+          ...current,
+          tasks: current.tasks.map((item) => (item.taskId === taskId ? { ...item, status } : item)),
+        });
         try {
           const result = await api.updateTaskStatus(taskId, {
             status,
@@ -232,6 +238,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           await refresh();
           return ok(`已更新正式任务状态；目标来源版本现为 ${result.sourceVersion}。`);
         } catch (caught) {
+          commit(previous);
           return fail(api.messageOf(caught));
         }
       },
@@ -260,11 +267,28 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           payload.completionCriteria = input.completionCriteria;
         }
         if (Object.keys(payload).length === 1) return ok('没有需要保存的变化。');
+        // 与状态变更一致：先乐观落本地字段，失败回滚整份状态。
+        const previous = current;
+        commit({
+          ...current,
+          tasks: current.tasks.map((item) =>
+            item.taskId === taskId
+              ? {
+                  ...item,
+                  dueDate: input.dueDate !== undefined ? input.dueDate : item.dueDate,
+                  priority: input.priority ?? item.priority,
+                  plannedMinutes: input.plannedMinutes ?? item.plannedMinutes,
+                  completionCriteria: input.completionCriteria ?? item.completionCriteria,
+                }
+              : item,
+          ),
+        });
         try {
           const result = await api.updateTaskStatus(taskId, payload);
           await refresh();
           return ok(`已保存任务字段；目标来源版本现为 ${result.sourceVersion}。`);
         } catch (caught) {
+          commit(previous);
           return fail(api.messageOf(caught));
         }
       },

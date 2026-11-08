@@ -1,20 +1,21 @@
-import {
-  Alert,
-  App,
-  Button,
-  DatePicker,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Typography,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
-import dayjs from 'dayjs';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { DataTable } from '../components/DataTable';
+import { toast } from 'sonner';
+import { DataTable, type DataTableColumn } from '../components/DataTable';
+import { Alert } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Select } from '../components/ui/select';
+import { Textarea } from '../components/ui/textarea';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
@@ -28,10 +29,72 @@ import type { GoalCalendar, PriorityLabel, Task, TaskEditInput, TaskStatus } fro
 const STATUS_OPTIONS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
 const PRIORITY_OPTIONS: PriorityLabel[] = ['高', '中', '低'];
 
+/**
+ * 行内改期限：点日期进入输入，Enter 保存、Esc 取消。
+ * 标题字段不在服务端 PATCH 白名单内（只动前端），仍走编辑弹窗。
+ */
+function InlineDueDate({
+  task,
+  onSave,
+}: {
+  task: Task;
+  onSave: (taskId: string, dueDate: string | null) => Promise<void>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(task.dueDate ?? '');
+  const [busy, setBusy] = useState(false);
+
+  const commit = async () => {
+    setBusy(true);
+    await onSave(task.taskId, value === '' ? null : value);
+    setBusy(false);
+    setEditing(false);
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className="gr-link tabular-nums"
+        aria-label={`修改${task.title}的期限`}
+        onClick={() => {
+          setValue(task.dueDate ?? '');
+          setEditing(true);
+        }}
+      >
+        {task.dueDate ?? '无'}
+      </button>
+    );
+  }
+
+  return (
+    <Input
+      autoFocus
+      type="date"
+      value={value}
+      disabled={busy}
+      aria-label={`${task.title}的期限`}
+      className="h-7 w-[132px] text-xs"
+      onChange={(event) => setValue(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          void commit();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          setEditing(false);
+        }
+      }}
+      onBlur={() => {
+        if (!busy) setEditing(false);
+      }}
+    />
+  );
+}
+
 export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { message } = App.useApp();
   const { state, setTaskStatus, updateTask, mode, loading, getCalendar } = useDemoStore();
   const real = mode === 'api';
   const goal = state.goals.find((item) => item.goalId === goalId);
@@ -44,6 +107,8 @@ export function TasksPage() {
   const [editPlannedMinutes, setEditPlannedMinutes] = useState(0);
   const [editCompletionCriteria, setEditCompletionCriteria] = useState('');
   const [saving, setSaving] = useState(false);
+  /** 关闭编辑浮层后把焦点还给触发按钮（Radix 在程序化打开时默认落到 body）。 */
+  const editTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   useRestoreTaskViewScroll(goalId);
 
@@ -64,7 +129,7 @@ export function TasksPage() {
     if (!editing) return;
     const criteria = editCompletionCriteria.trim();
     if (criteria === '') {
-      message.error('完成条件不能为空。');
+      toast.error('完成条件不能为空。');
       return;
     }
     const input: TaskEditInput = {};
@@ -73,7 +138,7 @@ export function TasksPage() {
     if (editPlannedMinutes !== editing.plannedMinutes) input.plannedMinutes = editPlannedMinutes;
     if (criteria !== editing.completionCriteria) input.completionCriteria = criteria;
     if (Object.keys(input).length === 0) {
-      message.info('没有需要保存的变化。');
+      toast.info('没有需要保存的变化。');
       setEditing(null);
       return;
     }
@@ -81,10 +146,10 @@ export function TasksPage() {
     const result = await updateTask(editing.taskId, input);
     setSaving(false);
     if (result.ok) {
-      message.success(result.message);
+      toast.success(result.message);
       setEditing(null);
     } else {
-      message.error(result.message);
+      toast.error(result.message);
     }
   };
 
@@ -119,7 +184,7 @@ export function TasksPage() {
   if (!goal) {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Button type="primary" onClick={() => navigate('/goals')}>
+        <Button variant="ghost" onClick={() => navigate('/goals')}>
           返回目标列表
         </Button>
       </PageContainer>
@@ -134,60 +199,76 @@ export function TasksPage() {
   const dueSoonCount = tasks.filter((task) => calendarEvent.get(task.taskId)?.isDueSoon).length;
   const blockedCount = tasks.filter((task) => task.status === 'BLOCKED').length;
 
-  const columns: TableColumnsType<Task> = [
+  const columns: DataTableColumn<Task>[] = [
     {
       title: '阶段',
       dataIndex: 'stageId',
       width: 140,
-      ellipsis: { showTitle: true },
-      render: (stageId: string) => stageTitle.get(stageId) ?? stageId,
+      ellipsis: true,
+      sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
+      render: (stageId) => stageTitle.get(stageId as string) ?? (stageId as string),
     },
-    { title: '任务', dataIndex: 'title', ellipsis: { showTitle: true } },
+    { title: '任务', dataIndex: 'title', ellipsis: true, sortValue: (task) => task.title },
     {
       title: '状态',
       dataIndex: 'status',
-      width: 122,
-      render: (status: TaskStatus, task) => (
+      width: 130,
+      render: (status, task) => (
         <Select
-          value={status}
-          style={{ width: 108 }}
-          aria-label={`${task.title}的状态`}
+          value={status as TaskStatus}
+          className="w-[108px]"
+          size="sm"
+          ariaLabel={`${task.title}的状态`}
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
-          onChange={(next: TaskStatus) => {
-            void setTaskStatus(task.taskId, next).then((result) => {
-              if (result.ok) message.success(result.message);
-              else message.error(result.message);
+          onChange={(next) => {
+            void setTaskStatus(task.taskId, next as TaskStatus).then((result) => {
+              if (result.ok) toast.success(result.message);
+              else toast.error(result.message);
             });
           }}
         />
       ),
     },
-    { title: '期限', dataIndex: 'dueDate', width: 96, render: (value: string | null) => value ?? '无' },
+    {
+      title: '期限',
+      dataIndex: 'dueDate',
+      width: 132,
+      render: (_, task) => (
+        <InlineDueDate
+          task={task}
+          onSave={async (taskId, dueDate) => {
+            const result = await updateTask(taskId, { dueDate });
+            if (result.ok) toast.success(result.message);
+            else toast.error(result.message);
+          }}
+        />
+      ),
+    },
     {
       title: '优先级',
       dataIndex: 'priority',
       width: 80,
-      render: (value: PriorityLabel) => <PriorityTag priority={value} />,
+      render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
-    { title: '预计分钟', dataIndex: 'plannedMinutes', width: 84 },
-    { title: '完成条件', dataIndex: 'completionCriteria', width: 150, ellipsis: { showTitle: true } },
+    { title: '预计分钟', dataIndex: 'plannedMinutes', width: 88, align: 'right' },
+    { title: '完成条件', dataIndex: 'completionCriteria', width: 160, ellipsis: true },
     {
       title: '提醒',
       key: 'reminder',
-      width: 112,
+      width: 120,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
         // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
         if (event?.isOverdue || event?.isDueSoon || task.status === 'BLOCKED') {
           return (
-            <Space size={4} wrap>
+            <div className="flex flex-wrap gap-1">
               {event?.isOverdue ? <StatusTag tone="overdue" /> : null}
               {event?.isDueSoon ? <StatusTag tone="due-soon" /> : null}
               {task.status === 'BLOCKED' ? <StatusTag tone="blocked" /> : null}
-            </Space>
+            </div>
           );
         }
-        return <Typography.Text type="secondary">—</Typography.Text>;
+        return <span className="text-muted-foreground">—</span>;
       },
     },
     {
@@ -197,16 +278,23 @@ export function TasksPage() {
       fixed: 'right',
       render: (_, task) => (
         <div className="gr-table-actions">
-          <Button type="link" size="small" onClick={() => openEdit(task)}>
+          <button
+            type="button"
+            className="gr-link"
+            onClick={(event) => {
+              editTriggerRef.current = event.currentTarget;
+              openEdit(task);
+            }}
+          >
             编辑
-          </Button>
-          <Button
-            type="link"
-            size="small"
+          </button>
+          <button
+            type="button"
+            className="gr-link"
             onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
           >
             记一笔
-          </Button>
+          </button>
         </div>
       ),
     },
@@ -221,55 +309,54 @@ export function TasksPage() {
         { title: '阶段任务' },
       ]}
       extra={
-        <Space size={12}>
+        <div className="flex items-center gap-3">
           <TaskViewSwitch goalId={goal.goalId} current="list" />
           <Button
-            type="primary"
             onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
             disabled={tasks.length === 0}
           >
             记录执行
           </Button>
-        </Space>
+        </div>
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        title={
-          real
-            ? '任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。'
-            : '任务列表、看板与日历共用同一份已确认任务；看板按状态分列，可直接拖拽或点行尾状态流转。'
-        }
-        description={
-          real
-            ? '本页只显示已确认的阶段和任务。状态变更与字段编辑都按同一来源版本校验；版本过期返回 409 SOURCE_VERSION_CONFLICT，非法值返回 422 INVALID_REQUEST，每次变更都会写入审计。'
-            : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。演示模式下字段编辑同样只改这一份已确认任务。'
-        }
-      />
-      {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
+      <div className="mb-4">
         <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}
-          description="提醒只来自本目标的已确认任务与期限，不做后台主动推送；同一任务同时逾期和受阻时会在两处分别计入。"
-        />
-      ) : null}
-      {calendarError ? (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title={`提醒读取失败：${calendarError}`}
-          description="任务表仍按已确认任务显示，不补造提醒标记。"
-          action={
-            <Button size="small" onClick={() => setCalendarAttempt((attempt) => attempt + 1)}>
-              重试
-            </Button>
+          tone="info"
+          title={
+            real
+              ? '任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。'
+              : '任务列表、看板与日历共用同一份已确认任务；看板按状态分列，可直接拖拽或点行尾状态流转。'
+          }
+          description={
+            real
+              ? '本页只显示已确认的阶段和任务。状态变更与字段编辑都按同一来源版本校验；版本过期返回 409 SOURCE_VERSION_CONFLICT，非法值返回 422 INVALID_REQUEST，每次变更都会写入审计。'
+              : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。演示模式下字段编辑同样只改这一份已确认任务。'
           }
         />
+      </div>
+      {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
+        <div className="mb-4">
+          <Alert
+            tone="warning"
+            title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}
+            description="提醒只来自本目标的已确认任务与期限，不做后台主动推送；同一任务同时逾期和受阻时会在两处分别计入。"
+          />
+        </div>
+      ) : null}
+      {calendarError ? (
+        <div className="mb-4">
+          <Alert
+            tone="warning"
+            title={`提醒读取失败：${calendarError}`}
+            description="任务表仍按已确认任务显示，不补造提醒标记。"
+            action={
+              <Button variant="outline" size="sm" onClick={() => setCalendarAttempt((attempt) => attempt + 1)}>
+                重试
+              </Button>
+            }
+          />
+        </div>
       ) : null}
       {tasks.length === 0 ? (
         <EmptyState
@@ -280,7 +367,7 @@ export function TasksPage() {
               : '若方案预览中有待审建议，需要先做原型模拟确认。'
           }
           actions={
-            <Button type="primary" onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
+            <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
               去方案预览
             </Button>
           }
@@ -295,61 +382,79 @@ export function TasksPage() {
           pagination={false}
         />
       )}
-      <Modal
-        title={editing ? `编辑任务：${editing.title}` : '编辑任务'}
+
+      <Dialog
         open={editing !== null}
-        okText="保存"
-        cancelText="取消"
-        confirmLoading={saving}
-        onOk={() => void saveEdit()}
-        onCancel={closeEdit}
-        destroyOnHidden
+        onOpenChange={(open) => {
+          if (!open) closeEdit();
+        }}
       >
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <div>
-            <Typography.Text type="secondary">期限</Typography.Text>
-            <DatePicker
-              style={{ width: '100%' }}
-              aria-label="期限"
-              value={editDueDate ? dayjs(editDueDate) : null}
-              onChange={(value) => setEditDueDate(value ? value.format('YYYY-MM-DD') : null)}
-            />
+        <DialogContent
+          className="max-w-[480px]"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            editTriggerRef.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{editing ? `编辑任务：${editing.title}` : '编辑任务'}</DialogTitle>
+            <DialogDescription>
+              保存时会按目标来源版本校验；只提交发生变化的字段，变更会写入审计。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="task-due">期限</Label>
+              <Input
+                id="task-due"
+                type="date"
+                aria-label="期限"
+                value={editDueDate ?? ''}
+                onChange={(event) => setEditDueDate(event.target.value || null)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="task-priority">优先级</Label>
+              <Select
+                value={editPriority}
+                ariaLabel="优先级"
+                options={PRIORITY_OPTIONS.map((item) => ({ value: item, label: item }))}
+                onChange={(value) => setEditPriority(value as PriorityLabel)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="task-minutes">预计分钟</Label>
+              <Input
+                id="task-minutes"
+                type="number"
+                min={0}
+                aria-label="预计分钟"
+                value={editPlannedMinutes}
+                onChange={(event) => setEditPlannedMinutes(Number(event.target.value) || 0)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="task-criteria">完成条件</Label>
+              <Textarea
+                id="task-criteria"
+                aria-label="完成条件"
+                rows={3}
+                maxLength={2000}
+                value={editCompletionCriteria}
+                onChange={(event) => setEditCompletionCriteria(event.target.value)}
+              />
+            </div>
           </div>
-          <div>
-            <Typography.Text type="secondary">优先级</Typography.Text>
-            <Select<PriorityLabel>
-              style={{ width: '100%' }}
-              aria-label="优先级"
-              value={editPriority}
-              options={PRIORITY_OPTIONS.map((item) => ({ value: item, label: item }))}
-              onChange={(value) => setEditPriority(value)}
-            />
-          </div>
-          <div>
-            <Typography.Text type="secondary">预计分钟</Typography.Text>
-            <InputNumber
-              style={{ width: '100%' }}
-              aria-label="预计分钟"
-              min={0}
-              value={editPlannedMinutes}
-              onChange={(value) => setEditPlannedMinutes(value ?? 0)}
-            />
-          </div>
-          <div>
-            <Typography.Text type="secondary">完成条件</Typography.Text>
-            <Input.TextArea
-              aria-label="完成条件"
-              rows={3}
-              maxLength={2000}
-              value={editCompletionCriteria}
-              onChange={(event) => setEditCompletionCriteria(event.target.value)}
-            />
-          </div>
-          <Typography.Text type="secondary">
-            保存时会按目标来源版本校验；只提交发生变化的字段，变更会写入审计。
-          </Typography.Text>
-        </Space>
-      </Modal>
+          <DialogFooter>
+            <Button variant="ghost" onClick={closeEdit} disabled={saving}>
+              取消
+            </Button>
+            <Button onClick={() => void saveEdit()} disabled={saving}>
+              {saving ? '保存中…' : '保存'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageContainer>
   );
 }

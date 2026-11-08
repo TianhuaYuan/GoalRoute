@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DataTable } from './DataTable';
 
-// jsdom 不实现 matchMedia，antd Table 的响应式观察器在挂载时需要它。
+// jsdom 不实现 matchMedia，部分 UI 组件在挂载时需要它。
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({
     matches: false,
@@ -33,7 +33,7 @@ describe('DataTable', () => {
     render(<DataTable<Row> rowKey="id" columns={columns} dataSource={[{ id: 'A', name: '目标 A' }]} pagination={false} />);
     const table = screen.getByRole('table');
     expect(table.closest('.gr-table')).toBeTruthy();
-    expect(table.closest('.gr-stagger')).toBeTruthy();
+    expect(table.querySelector('tbody.gr-stagger')).toBeTruthy();
     expect(screen.getByText('目标 A')).toBeTruthy();
   });
 
@@ -47,7 +47,7 @@ describe('DataTable', () => {
         stagger={false}
       />,
     );
-    expect(screen.getByRole('table').closest('.gr-stagger')).toBeNull();
+    expect(screen.getByRole('table').querySelector('tbody.gr-stagger')).toBeNull();
     expect(screen.getByText('目标 B')).toBeTruthy();
   });
 });

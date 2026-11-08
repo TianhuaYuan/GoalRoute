@@ -1,4 +1,3 @@
-import { Spin } from 'antd';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { AppShell } from './components/AppShell';
@@ -15,21 +14,32 @@ import { useDemoSession } from './session';
 const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => ({ default: module.CalendarPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
 
+function LoadingBlock({ label }: { label: string }) {
+  return (
+    <div role="status" aria-live="polite" className="mx-auto flex max-w-[420px] flex-col gap-3 py-16">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-hairline)]">
+        <span className="gr-shimmer-bar block h-full w-1/3 rounded-full bg-[var(--gr-accent)]" />
+      </span>
+    </div>
+  );
+}
+
 function HomeGate() {
   const { entered, checking } = useDemoSession();
-  if (checking) return <Spin style={{ margin: 48 }} description="正在检查会话" />;
+  if (checking) return <LoadingBlock label="正在检查会话" />;
   return <Navigate to={entered ? '/goals' : '/login'} replace />;
 }
 
 function RequireSession() {
   const { entered, checking } = useDemoSession();
-  if (checking) return <Spin style={{ margin: 48 }} description="正在检查会话" />;
+  if (checking) return <LoadingBlock label="正在检查会话" />;
   if (!entered) return <Navigate to="/login" replace />;
   return <AppShell />;
 }
 
 function LaterPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Spin style={{ margin: 48 }} description="正在打开页面" />}>{children}</Suspense>;
+  return <Suspense fallback={<LoadingBlock label="正在打开页面" />}>{children}</Suspense>;
 }
 
 export function AppRoutes() {

@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
@@ -132,15 +131,13 @@ const state: DemoState = { goals: [goal], stages: [stage], tasks, logs: [], prop
 
 function renderPage(store: StoreApi) {
   return render(
-    <AntApp>
-      <StoreContext.Provider value={store}>
-        <MemoryRouter initialEntries={['/goals/g1/board']}>
-          <Routes>
-            <Route path="/goals/:goalId/board" element={<BoardPage />} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    </AntApp>,
+    <StoreContext.Provider value={store}>
+      <MemoryRouter initialEntries={['/goals/g1/board']}>
+        <Routes>
+          <Route path="/goals/:goalId/board" element={<BoardPage />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>,
   );
 }
 
@@ -175,8 +172,8 @@ describe('BoardPage', () => {
     renderPage(makeStore(state, { setTaskStatus }));
 
     const select = await screen.findByLabelText('待办任务的状态');
-    fireEvent.mouseDown(select.closest('.ant-select-selector') ?? select);
-    fireEvent.click((await screen.findAllByTitle('进行中'))[0]);
+    fireEvent.click(select);
+    fireEvent.click(await screen.findByRole('option', { name: '进行中' }));
 
     await waitFor(() => expect(setTaskStatus).toHaveBeenCalledWith('t1', 'IN_PROGRESS'));
     await waitFor(() =>

@@ -24,14 +24,15 @@ npm run build
 
 ## 依赖
 
-脚手架按当时 registry 安装，并锁在 `package-lock.json`。与 ADR-0001 / 评估 T5 对齐的组合是 Vite 7、React 19、TypeScript、antd 6、`@fullcalendar/react` 7、echarts 6。FullCalendar 7 还需要 `temporal-polyfill` 1.x。
+脚手架按当时 registry 安装，并锁在 `package-lock.json`。与 ADR-0001 / 评估 T5 对齐的组合是 Vite 7、React 19、TypeScript、Tailwind CSS 4、`@fullcalendar/react` 7、echarts 6。FullCalendar 7 还需要 `temporal-polyfill` 1.x。
 
 另外：
 
 - `react-router` 7：七条必做路由
-- `dayjs`：Ant Design `DatePicker` 使用
+- `dayjs`：日历与日期格式化的轻量依赖（不随组件库引入）
+- `motion` / `sonner` / `radix-ui`：动效、提示与无样式交互原语
 
-不安装 `@ant-design/pro-components`、`@ant-design/pro-chat` 或 Umi。
+生产代码不依赖任何组件库运行时；界面由 Tailwind 工具类、`src/components/ui` 中的 shadcn 风格组件与 `index.css` 的 `--gr-*` 语义变量组成。
 
 ## 怎么点
 

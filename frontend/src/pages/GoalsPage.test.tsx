@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { App as AntApp } from 'antd';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
@@ -117,16 +116,14 @@ function makeStore(state: DemoState, extra: Partial<StoreApi> = {}): StoreApi {
 
 function renderPage(store: StoreApi) {
   return render(
-    <AntApp>
-      <StoreContext.Provider value={store}>
-        <MemoryRouter initialEntries={['/goals']}>
-          <Routes>
-            <Route path="/goals" element={<GoalsPage />} />
-            <Route path="/goals/:goalId" element={<div>目标详情占位</div>} />
-          </Routes>
-        </MemoryRouter>
-      </StoreContext.Provider>
-    </AntApp>,
+    <StoreContext.Provider value={store}>
+      <MemoryRouter initialEntries={['/goals']}>
+        <Routes>
+          <Route path="/goals" element={<GoalsPage />} />
+          <Route path="/goals/:goalId" element={<div>目标详情占位</div>} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>,
   );
 }
 

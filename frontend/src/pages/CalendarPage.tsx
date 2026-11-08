@@ -1,7 +1,8 @@
-import { Alert, Button, Typography } from 'antd';
 import 'temporal-polyfill/global';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { Alert } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
 import { DataTable } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
@@ -73,7 +74,7 @@ export function CalendarPage() {
   if (!goal) {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
-        <Typography.Paragraph>当前演示用户下没有这个目标。</Typography.Paragraph>
+        <p className="text-sm text-muted-foreground">当前演示用户下没有这个目标。</p>
       </PageContainer>
     );
   }
@@ -87,33 +88,32 @@ export function CalendarPage() {
         { title: '日历' },
       ]}
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        title="只读投影。事件来自本目标已确认任务的期限，没有单独的日历副本；待审方案的期限不会出现。"
-        description={
-          calendar
-            ? `时区：${calendar.timezone}（来源：${TIMEZONE_SOURCE_LABELS[calendar.timezoneSource]}）；今天 ${calendar.today}；即将到期阈值 ${calendar.dueSoonDays} 天；无期限任务 ${calendar.unscheduledTaskCount} 条。`
-            : loadError
-              ? '读取失败，可点下方「重试」。'
-              : '正在读取日历投影…'
-        }
-      />
-      {loadError ? (
+      <div className="mb-4">
         <Alert
-          type="error"
-          showIcon
-          role="alert"
-          style={{ marginBottom: 16 }}
-          title="日历读取失败"
-          description={loadError}
-          action={
-            <Button size="small" onClick={() => setReloadKey((value) => value + 1)}>
-              重试
-            </Button>
+          tone="info"
+          title="只读投影。事件来自本目标已确认任务的期限，没有单独的日历副本；待审方案的期限不会出现。"
+          description={
+            calendar
+              ? `时区：${calendar.timezone}（来源：${TIMEZONE_SOURCE_LABELS[calendar.timezoneSource]}）；今天 ${calendar.today}；即将到期阈值 ${calendar.dueSoonDays} 天；无期限任务 ${calendar.unscheduledTaskCount} 条。`
+              : loadError
+                ? '读取失败，可点下方「重试」。'
+                : '正在读取日历投影…'
           }
         />
+      </div>
+      {loadError ? (
+        <div className="mb-4">
+          <Alert
+            tone="error"
+            title="日历读取失败"
+            description={loadError}
+            action={
+              <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
+                重试
+              </Button>
+            }
+          />
+        </div>
       ) : null}
       <div className="gr-calendar-legend">
         <StatusTag tone="done" />
@@ -138,9 +138,7 @@ export function CalendarPage() {
         events={events}
         headerToolbar={{ left: 'prev,next', center: 'title', right: 'today' }}
       />
-      <Typography.Title level={5} style={{ marginTop: 24 }}>
-        每周负载（U-12）
-      </Typography.Title>
+      <h2 className="mt-6 mb-3 text-base font-semibold text-foreground">每周负载（U-12）</h2>
       <DataTable<GoalCalendarWeek>
         size="small"
         rowKey="weekStart"
@@ -154,12 +152,13 @@ export function CalendarPage() {
             title: '每周容量',
             dataIndex: 'capacityMinutes',
             width: 140,
-            render: (value: number | null) => value ?? '—',
+            render: (value) => (typeof value === 'number' ? value : '—'),
           },
           {
             title: '负载率',
             dataIndex: 'loadRate',
-            render: (value: number | null) => (value === null ? '—（容量未设置）' : `${value}×`),
+            render: (value) =>
+              typeof value === 'number' ? `${value}×` : '—（容量未设置）',
           },
         ]}
       />

@@ -1,102 +1,133 @@
-import { Alert, Button, Card, Flex, Form, Input, Tag, Typography } from 'antd';
 import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { Alert } from '../components/ui/alert';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import { API_TAG_TEXT, DEMO_USER_LABEL, MOCK_TAG_TEXT } from '../labels';
 import { useDemoSession } from '../session';
-
-interface Credentials {
-  email: string;
-  password: string;
-}
 
 export function LoginPage() {
   const session = useDemoSession();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [form] = Form.useForm<Credentials>();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
   const real = session.mode === 'api';
 
   const run = async (kind: 'signIn' | 'signUp') => {
-    let values: Credentials;
-    try {
-      values = await form.validateFields();
-    } catch {
-      return;
-    }
+    if (!email.trim()) return setFormError('请填写邮箱');
+    if (!password) return setFormError('请填写口令');
+    setFormError(null);
     setBusy(true);
     setMessage(null);
-    const result = kind === 'signIn' ? await session.signIn(values.email, values.password) : await session.signUp(values.email, values.password);
+    const result =
+      kind === 'signIn'
+        ? await session.signIn(email, password)
+        : await session.signUp(email, password);
     setBusy(false);
     setMessage(result.message);
     if (result.ok) navigate('/goals');
   };
 
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void run('signIn');
+  };
+
   return (
-    <Flex align="center" justify="center" style={{ minHeight: '100%', padding: 24 }}>
-      <Card style={{ width: '100%', maxWidth: 460 }}>
-        <Flex gap={8} align="center" style={{ marginBottom: 8 }}>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            GoalRoute
-          </Typography.Title>
-          <Tag color={real ? 'blue' : 'gold'}>{real ? API_TAG_TEXT : MOCK_TAG_TEXT}</Tag>
-        </Flex>
-        {real ? (
-          <>
-            <Typography.Paragraph type="secondary">
-              数据源：真实 API（`/api/v1`）。登录使用本机后端的会话 Cookie；口令只在请求体里传输，不写入本地存储。
-            </Typography.Paragraph>
-            <Form form={form} layout="vertical" requiredMark={false} onFinish={() => void run('signIn')}>
-              <Form.Item name="email" label="邮箱" rules={[{ required: true, message: '请填写邮箱' }]}>
-                <Input autoComplete="username" placeholder="you@example.com" />
-              </Form.Item>
-              <Form.Item name="password" label="口令" rules={[{ required: true, message: '请填写口令' }]}>
-                <Input.Password autoComplete="current-password" />
-              </Form.Item>
-              <Flex gap={8} wrap>
-                <Button type="primary" htmlType="submit" loading={busy}>
-                  登录
-                </Button>
-                <Button htmlType="button" loading={busy} onClick={() => void run('signUp')}>
-                  注册并登录
-                </Button>
-              </Flex>
-            </Form>
-            {message ? <Alert style={{ marginTop: 12 }} type="info" showIcon message={message} /> : null}
-          </>
-        ) : (
-          <>
-            <Typography.Paragraph>
-              这是原型的演示入口。不收集口令，不实现注册，也不会把口令写入本地存储。真实注册与登录留到后续。
-            </Typography.Paragraph>
-            <Typography.Paragraph type="secondary">当前演示身份：{DEMO_USER_LABEL}</Typography.Paragraph>
-            {session.entered ? (
-              <Flex gap={8} wrap>
-                <Button type="primary" onClick={() => navigate('/goals')}>
-                  前往目标
-                </Button>
-                <Button
-                  onClick={() => {
-                    void session.leave();
-                  }}
-                >
-                  离开演示
-                </Button>
-              </Flex>
-            ) : (
-              <Button
-                type="primary"
-                onClick={() => {
-                  session.enter();
-                  navigate('/goals');
-                }}
-              >
-                进入演示
-              </Button>
-            )}
-          </>
-        )}
+    <div className="flex min-h-full items-center justify-center p-6">
+      <Card className="w-full max-w-[460px]">
+        <CardHeader>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            <span className="text-2xl font-semibold tracking-tight">GoalRoute</span>
+            <span className={real ? 'gr-badge gr-badge--info' : 'gr-badge'}>
+              {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          {real ? (
+            <>
+              <p className="text-sm leading-6 text-muted-foreground">
+                数据源：真实 API（`/api/v1`）。登录使用本机后端的会话 Cookie；口令只在请求体里传输，不写入本地存储。
+              </p>
+              <form className="grid gap-3" onSubmit={submit} noValidate>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="login-email">邮箱</Label>
+                  <Input
+                    id="login-email"
+                    type="email"
+                    autoComplete="username"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="login-password">口令</Label>
+                  <Input
+                    id="login-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </div>
+                {formError ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {formError}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={busy}>
+                    {busy ? '登录中…' : '登录'}
+                  </Button>
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => void run('signUp')}>
+                    注册并登录
+                  </Button>
+                </div>
+              </form>
+              {message ? <Alert tone="info" title={message} /> : null}
+            </>
+          ) : (
+            <>
+              <p className="text-sm leading-6">
+                这是原型的演示入口。不收集口令，不实现注册，也不会把口令写入本地存储。真实注册与登录留到后续。
+              </p>
+              <p className="text-sm text-muted-foreground">当前演示身份：{DEMO_USER_LABEL}</p>
+              {session.entered ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => navigate('/goals')}>前往目标</Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      void session.leave();
+                    }}
+                  >
+                    离开演示
+                  </Button>
+                </div>
+              ) : (
+                <div>
+                  <Button
+                    onClick={() => {
+                      session.enter();
+                      navigate('/goals');
+                    }}
+                  >
+                    进入演示
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
       </Card>
-    </Flex>
+    </div>
   );
 }

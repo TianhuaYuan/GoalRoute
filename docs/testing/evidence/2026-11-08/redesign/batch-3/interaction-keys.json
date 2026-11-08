@@ -1,0 +1,36 @@
+{
+  "goalId": "01M6TMW5AJCXRAVWH2T1RHA55J",
+  "sampleTaskTitle": "适应期\t跑 3 公里 × 2 次",
+  "sequences": {
+    "g_b": "/goals/01M6TMW5AJCXRAVWH2T1RHA55J/board",
+    "g_t": "/goals/01M6TMW5AJCXRAVWH2T1RHA55J/tasks",
+    "g_p": "/goals/01M6TMW5AJCXRAVWH2T1RHA55J/planning",
+    "g_d": "/dashboard"
+  },
+  "command": {
+    "open": true,
+    "itemCount": 20,
+    "hasTaskItem": true,
+    "hasTaskGroup": true,
+    "closedByEsc": true
+  },
+  "hover": {
+    "before": {
+      "height": 45,
+      "opacity": "0",
+      "x": 848,
+      "y": 391
+    },
+    "after": {
+      "height": 45,
+      "opacity": "1"
+    },
+    "heightUnchanged": true
+  },
+  "escFocus": {
+    "before": "编辑",
+    "dialogOpen": true,
+    "closed": true,
+    "afterFocus": "编辑"
+  }
+}

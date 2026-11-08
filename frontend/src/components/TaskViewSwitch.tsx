@@ -1,6 +1,6 @@
-import { Segmented } from 'antd';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { Segmented } from '@/components/ui/segmented';
 
 export type TaskView = 'list' | 'board' | 'calendar';
 
@@ -35,8 +35,8 @@ export function TaskViewSwitch({ goalId, current }: TaskViewSwitchProps) {
 
   return (
     <Segmented<TaskView>
-      aria-label="任务视图"
-      size="small"
+      ariaLabel="任务视图"
+      size="sm"
       value={current}
       options={VIEWS}
       onChange={(value) => {

@@ -1,4 +1,3 @@
-import { Tag } from 'antd';
 import type { ReactNode } from 'react';
 import type { PriorityLabel, TaskStatus } from '../types';
 
@@ -40,10 +39,10 @@ interface StatusTagProps {
 export function StatusTag({ tone, children }: StatusTagProps) {
   const text = children ?? TONE_LABEL[tone];
   return (
-    <Tag variant="filled" className={`gr-status-tag gr-status-tag--${tone}`} data-tone={tone}>
+    <span className={`gr-status-tag gr-status-tag--${tone}`} data-tone={tone}>
       <span className="gr-status-tag__dot" aria-hidden="true" />
       <span>{text}</span>
-    </Tag>
+    </span>
   );
 }
 
@@ -90,12 +89,8 @@ interface PriorityTagProps {
 export function PriorityTag({ priority }: PriorityTagProps) {
   const rank = PRIORITY_RANK[priority];
   return (
-    <Tag
-      variant="filled"
-      className={`gr-priority gr-priority--${rank}`}
-      aria-label={`优先级 ${priority}`}
-    >
+    <span className={`gr-priority gr-priority--${rank}`} aria-label={`优先级 ${priority}`}>
       {priority}
-    </Tag>
+    </span>
   );
 }
