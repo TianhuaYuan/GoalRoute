@@ -69,7 +69,7 @@
 | B-05 | 无障碍与键盘可用性、错误态/空态文案、加载失败重试；不引入 axe 等新依赖 | 页面 Alert/空态/重试 + 决策记录 | `DECISIONS.md` `D-2026-11-04-19`；`GoalsPage`/`DashboardPage` 等页面 | **部分**：页面有错误/空态与重试；无自动无障碍检查，人工走查 `Not Verified` |
 | B-06 | 用可自动化方式跑主链路 UI（接口证据之外） | 浏览器自动化走查记录 | `DECISIONS.md` `D-2026-11-04-12`；`docs/testing/evidence/2026-11-03-gates/README.md` §6.1 | **满足（自动化）**；明确不是人工点检 |
 | B-07 | Mock 不得伪装成正式数据；待审不入正式区；占位数字标演示 | Mock store/文案与空态 | `frontend-ia.md` §5 第 1–11 条；`frontend/src/mock/store.tsx`；各页面「演示」标注 | **部分**：总体遵守；但 `docs/research/reference-projects-2026-11.md` 仍把 `@ant-design/pro-components`/`pro-chat` 列为借鉴候选，与 `frontend-ui-kit.md` §1 的禁用口径存在**文档漂移** |
-| B-08 | 页面级测试（渲染、空态、错误态、交互回调） | Vitest + Testing Library 页面用例 | `frontend/src/pages/*.test.tsx`；CI 实测 12 文件 / 65 条（2026-11-07） | **满足**（测试在，CI 跑 build；页面用例本地全绿） |
+| B-08 | 页面级测试（渲染、空态、错误态、交互回调） | Vitest + Testing Library 页面用例 | `frontend/src/pages/*.test.tsx`；CI 实测 20 文件 / 129 条（2026-11-08） | **满足**（测试在，CI 跑 build；页面用例本地全绿） |
 | B-09 | 看板、日历、提醒、仪表盘等视图不得提前承诺；后续做也要同一数据源 | IA 文档“后续视图”与桩说明 | `frontend-ia.md` §1、§4 | **部分**：日历与提醒已实现；看板仍未做（本批计划改 IA 后实现）；仪表盘正从占位换真数据 |
 
 ## 5. 第三组：GitHub 项目利用与流程

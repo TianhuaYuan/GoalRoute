@@ -13,7 +13,7 @@
 5. `阻塞` 必须写阻塞 ID（`BLOCK-01`～`BLOCK-04`）或待定决策 ID（`U-xx`）。
 6. 最近更新日期按 Asia/Shanghai 日历日。
 7. 不确定的事实标 `待确认`，不编造 PR、提交或完成状态。
-8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；本轮写入时（2026-11-07）`main` = `112b4ff`（#94 论文 squash），同批按序合入 #128/#114/#127/#126/#109/#111/#113/#115。后端实测 **154 passed**，Alembic 单 head `0007_agent_message_idempotency`。仍开放：前端堆叠 #117/#118/#121/#123/#124（前端线，未合入）。之后以 `git rev-parse origin/main` 与 GitHub `main` 为准。
+8. 本台账建立时 `main` 为 `fd0ec5b`（PR #17 squash）；最近一次写入时（2026-11-08）`main` = `28f9f13`（#159 规划超时单调护栏 squash）；此前 2026-11-07 为 `112b4ff`（#94 论文 squash），并同批按序合入 #128/#114/#127/#126/#109/#111/#113/#115。数字冻结口径：后端 **165 passed**、前端 **20 文件 / 129 用例**、OpenAPI 对外契约 **30 路径 / 36 操作**（本机 `/openapi.json` 另含 `demo` 2 条，为 `32/38`）；Alembic 单 head `0007_agent_message_idempotency`。当前无开放 PR。之后以 `git rev-parse origin/main` 与 GitHub `main` 为准。
 9. **合入顺序与前置条件（2026-11-06 用户固定规矩）**：待合入 PR 严格按 **前端修复 PR → #126 → #114 → #127 → #109 → #111 → #113 → #115** 逐个处理；每个 PR 合入前必须先把最新 `main` merge 回自身分支，再等该 PR 的 `backend` / `frontend` 两个 job 全绿；**测试红一律不合**（含日期漂移造成的失败，漂移必须改成相对时间构造，不许改断言日期）。**2026-11-07 执行完毕**：#128 → `3412fc3`、#114 → `be0a9eb`、#127 → `b18be03`、#126 → `235aac7`（空 diff）、#109 → `cf98c6f`、#111 → `6bfc930`、#113 → `622cf3c`、#115 → `3501104`、#94 → `112b4ff`；均为 sync 最新 `main` 后双 job 全绿再 squash。
 
 ## 2. 任务表
@@ -145,6 +145,7 @@
 | **GR-T-123** | 前端 / 测试 | 执行页「记录时间」24 小时可更正窗口：相对当前时间构造用例，去时区/日期漂移 | 已合入 | [#128](https://github.com/TianhuaYuan/GoalRoute/pull/128) | ALLOW（仅测试与配置） | 合入 `3412fc3`；`ExecutionPage.test.tsx` 用相对 `Date.now()` 偏移覆盖 2h（窗口内可更正）与 25h（窗口外 `422` 且断言明确文案），`vitest.config.ts` 固定 `TZ=Asia/Shanghai`；frontend SUCCESS | 2026-11-07 |
 | **GR-T-124** | 后端 / R12 | 智能体会话接口：创建、列表、详情含消息、追加消息（确定性桩回复） | 已合入 | [#127](https://github.com/TianhuaYuan/GoalRoute/pull/127) | ALLOW（本机开发） | 合入 `b18be03`（含 `8b39ba8` 台账规矩与 mypy 修复）；`0007` 依赖 `0006`；双 job SUCCESS | 2026-11-07 |
 | **GR-T-125** | 文档 / 论文 | 论文与交付材料数字校正 | 已合入 | [#94](https://github.com/TianhuaYuan/GoalRoute/pull/94) | ALLOW（仅文档） | 合入 `112b4ff`；按实测校正：后端 **154 passed / 43.94s**、迁移 `0007`、业务表 **13**、前端 **12 文件 65 条**、OpenAPI **30 路径 / 32 操作**；历史演练记录保留时点并加注 | 2026-11-07 |
+| **GR-T-126** | 文档 / 程序总负责人 | 数字冻结后一次性统一刷新（代码与工程文档） | 已合入 | 本 PR | ALLOW（仅文档） | 冻结真值：后端 **165 passed**、前端 **20 文件 / 129 用例**、OpenAPI **30 路径 / 36 操作**（本机 `demo` 另 2 条）、`main` = `28f9f13`、论文 docx **34 页 / 18 表 / 5 图**（论文侧由论文线落库）；同步 README、`PROJECT_STATUS.md`、测试索引、覆盖率基线、交付清单、`api-skeleton.md` §14 与 `docs/dev/`；带日期的历史记录不改写 | 2026-11-08 |
 
 ## 3. 阻塞项（不得开工、不得代审合入）
 

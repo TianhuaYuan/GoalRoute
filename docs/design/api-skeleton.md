@@ -393,9 +393,9 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 > 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
 
-### 14.1 实测路由表（32 条路径 / 38 个操作）
+### 14.1 实测路由表（对外契约 30 条路径 / 36 个操作；本机 `demo` 2 条另计，完整表为 32/38）
 
-> **口径以本行为准（2026-11-07 实测，唯一真值）：30 条路径 / 36 个操作**（GET 21、POST 11、PATCH 3、PUT 1）。
+> **口径以本行为准（2026-11-08 实测，唯一真值）：30 条路径 / 36 个操作**（GET 21、POST 11、PATCH 3、PUT 1；**不含** `POST /api/v1/demo/seed`、`POST /api/v1/demo/reset` 两条本机演示入口。本机 `/openapi.json` 会注册这两条（默认关闭，调用返回 `404`），计数为 `32/38`；下方表格是完整 32/38 列表）。
 > 复现命令（后端起来后执行）：
 >
 > ```powershell
@@ -403,7 +403,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 > python -c "import json;d=json.load(open(r'$env:TEMP\openapi.json',encoding='utf-8'));M={'get','post','put','patch','delete'};print('paths',len(d['paths']));print('operations',sum(1 for v in d['paths'].values() for k in v if k in M))"
 > ```
 >
-> 其他文档里出现的 `26/31`、`30/32` 均为旧值，一律以本节为准；改路由时必须同步本节与 `backend/tests/api/test_openapi_contract.py`。
+> 其他文档里出现的 `26/31`、`30/32` 均为旧值，一律以本节为准；本机含 `demo` 的 `32/38` 不是对外契约口径。改路由时必须同步本节与 `backend/tests/api/test_openapi_contract.py`。
 
 「认证」指服务端 Session；「CSRF」只对 POST/PUT/PATCH/DELETE 生效（GET 跳过）。身份只来自 Cookie，客户端 `userId` 一律不采信。
 
