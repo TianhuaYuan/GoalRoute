@@ -809,3 +809,35 @@
 | 是否恢复 Notion | 属 `D-2026-11-03-01` 撤销 | 不读不写 |
 | U-08/U-09/U-10 | 决策日志标 `PENDING_OWNER_DECISION` | 维持待定，不写成已批准 |
 | 生产/共享部署目标 | 用户需给出主机、域名、TLS、数据库、密钥管理方式 | 仅维护 Docker 本机开发档位；生产与共享不签 |
+| 规划超时判定是否加墙钟护栏（`P-2026-11-08-01`） | 属超时语义与可观测字段变更，需用户在方案 A/B 中选定 | 暂不改生产代码；测试已改为受控时钟，见下 |
+
+### P-2026-11-08-01 规划超时判定依赖墙钟（待裁）
+
+**现象与证据（2026-11-08，本机 Docker）**
+
+`backend/tests/api/test_error_inventory.py::test_generation_timeout_returns_504` 在 `main` 全量跑时偶发失败。连跑该文件 10 次，第 2 次复现（其余 9 次通过）：
+
+```text
+assert 201 == 504
+{"status":"PENDING_REVIEW", ...,
+ "startedAt":"2026-11-08T06:33:48.100409Z",
+ "deadlineAt":"2026-11-08T06:33:49.100409Z",
+ "finishedAt":"2026-11-08T06:33:48.096326Z"}
+http_request ... "path": "/goals/{goalId}/planning-attempts", "statusCode": 201, "durationMs": 1348.3
+```
+
+单调计时显示请求实际耗时 1348.3 ms（已越过 1 s 的 `planning_deadline_seconds`），但 `finishedAt` 比 `startedAt` 还早 4 ms：墙钟在生成期间回退了约 1.33 s。route 用墙钟比较 `attempts.deadline_at`，因此把已超期的 attempt 判为按时完成。
+
+**根因分层**
+
+- 测试层（已修）：原用例用 `time.sleep(1.3)` 真实等待，只留 300 ms 余量，并把超时判定交给宿主时钟。现改为注入受控时钟（`monkeypatch.setattr(planning, "datetime", _ControlledClock)`），生成阶段仅把假时钟推进 `planning_deadline_seconds + 1`，无真实等待；超时判定逻辑本身未被绕开（`deadline_at > now` 与 `_converge` 仍会执行）。
+- 生产层（待裁，未改动）：`create_attempt` 用 `datetime.now(UTC)` 与持久化的 `attempts.deadline_at` 比较；`_converge` 同样用墙钟。墙钟回退时，已超期的生成仍可能写入 `PENDING_REVIEW` 提案。
+
+**两种改法**
+
+| 方案 | 做法 | 覆盖范围 | 代价 |
+| --- | --- | --- | --- |
+| A：进程内单调护栏 | 进入生成前取 `time.monotonic()`，生成返回后再取；若单调耗时 ≥ `planning_deadline_seconds`，即使墙钟未到 deadline，也走现有 `_converge` → `504 GENERATION_TIMED_OUT` 路径。跨进程收敛仍用 DB 绝对时间 | 同一请求内的超期判定 | 不覆盖进程重启/多实例；`deadline_at` 语义不变 |
+| B：墙钟回退检测 | 写 `finished_at` 前后检测 `now < started_at`（或 `now < 上一次 now`），发现回退即按超时处理并记录指标/告警（如 `planning_clock_skew`）；同时统一以 DB `now()` 为唯一时钟源，消除 app 与 DB 偏差 | 全部路径 | 需新增观测字段/指标与阈值；「回退但确实未超时」会误判为超时 |
+
+两方案均不改错误码、不改状态转换矩阵、不改已冻结契约；生产/共享环境仍保持 BLOCK，需用户拍板后才动生产代码。

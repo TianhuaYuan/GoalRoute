@@ -8,8 +8,8 @@ planner boundary; the database, route and persistence layers stay real.
 
 from __future__ import annotations
 
-import time
 import uuid
+from datetime import UTC, datetime, timedelta
 
 from _support import (  # noqa: F401 - real_db_client registers the app_client fixture
     cleanup_accounts,
@@ -78,11 +78,31 @@ def test_generation_timeout_returns_504(monkeypatch) -> None:
     emails: list[str] = []
     real_generate = planning.generate_plan
 
-    def slow_generate(*args, **kwargs):
-        time.sleep(1.3)
+    class _ControlledClock:
+        """Route-visible wall clock that only this test moves.
+
+        The old version slept 1.3s against a 1s deadline and relied on the real
+        clock advancing. When the host clock stepped backwards during that
+        sleep, the attempt looked younger than its deadline and the route
+        answered 201 instead of 504.
+        """
+
+        current = datetime(2026, 1, 1, 12, 0, 0, tzinfo=UTC)
+
+        @classmethod
+        def now(cls, tz=None):
+            if tz is None:
+                return cls.current.replace(tzinfo=None)
+            return cls.current.astimezone(tz)
+
+    def overrun_generate(*args, **kwargs):
+        # Pass the deadline without waiting: the timeout is a comparison, not a
+        # measurement of real elapsed time.
+        _ControlledClock.current += timedelta(seconds=settings.planning_deadline_seconds + 1)
         return real_generate(*args, **kwargs)
 
-    monkeypatch.setattr(planning, "generate_plan", slow_generate)
+    monkeypatch.setattr(planning, "datetime", _ControlledClock)
+    monkeypatch.setattr(planning, "generate_plan", overrun_generate)
     try:
         with TestClient(app) as client:
             register(client, emails, prefix="timeout")
