@@ -459,8 +459,8 @@
       <p><b>方案列表：</b><span class="mono">GET /goals/{id}/proposals</span> 可查版本与拒绝记录；暂无独立历史页。</p>
     </div>
   </div>
-  <div class="note" style="margin-top:1.4vh"><b>边界：</b>#124 已合入，但只有 jsdom 用例；A11–A13 也<b>未做人工视觉点检</b>，不写成已验收。</div>
-  <div class="foot"><span>原则：接口已落地 ≠ 页面已上线；未点检不写成已验收</span><span class="page"></span></div>
+  <div class="note" style="margin-top:1.4vh"><b>边界：</b>#124 只有 jsdom 用例；A11–A13 已用真实浏览器 CDP 在 1440 宽实测九页并截图，三项与五项专项通过，证据见 <span class="mono">docs/testing/evidence/2026-11-08/redesign/acceptance/</span>；axe 扫描仍未做。</div>
+  <div class="foot"><span>原则：接口已落地 ≠ 页面已上线；结论按证据范围写</span><span class="page"></span></div>
 </section>
 
 </div>
