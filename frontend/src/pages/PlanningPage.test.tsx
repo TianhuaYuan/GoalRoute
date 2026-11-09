@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, MockProposal } from '../types';
+import { expectThreeBeats } from '../test/narrative';
 import { PlanningPage } from './PlanningPage';
 
 beforeAll(() => {
@@ -178,6 +179,7 @@ describe('PlanningPage', () => {
     expect(
       (await screen.findAllByText(/当前没有待审方案，也没有已确认任务/)).length,
     ).toBeGreaterThan(0);
+    expectThreeBeats(document.body);
     fireEvent.click(screen.getByRole('button', { name: '生成初始计划' }));
 
     await waitFor(() => expect(generateInitial).toHaveBeenCalledWith('g1'));
@@ -206,6 +208,7 @@ describe('PlanningPage', () => {
     );
 
     expect((await screen.findAllByText('读取失败')).length).toBeGreaterThan(0);
+    expectThreeBeats(document.body);
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
 
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
@@ -215,6 +218,8 @@ describe('PlanningPage', () => {
     renderPage(makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }), 'missing');
 
     expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /返回目标列表/ })).toBeTruthy();
+    expectThreeBeats(document.body);
   });
 
   it('待审横幅以 role=status 呈现，且不使用 Alert 卡片外壳', async () => {

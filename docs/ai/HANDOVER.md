@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `bce3121`（2026-11-08，含 #170 的 A11 修复）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `cdaf2bf`（#174 已把 GR-T-095 回填为已合入）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,11 +9,11 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `bce3121`；#170 已修 `/dashboard` 的 A11，九页 A11/A12/A13 全通过；当前 0 个开放 PR |
+| 现在在哪 | `origin/main` = `cdaf2bf`（#174）；GR-T-095 已合入。九页 A11 主路径见验收 README；A12/A13 的主路径测量也在该 README，空态与失败态三段以台账 GR-T-096 / GR-T-097 为准 |
 | 能跑吗 | 能。本机 7 个容器 Up，`/api/v1/ready` 返回 `{"status":"ok"}`，8080 可登录（`demo@goalroute.dev` / `DemoPass123!`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图 |
-| 最大的缺口 | ① 真实模型未接（无 key，走确定性 mock）；② 智能体会话/规划轨迹/方案历史只有接口没有页面；③ 台账 `GR-T-095` 仍写“待办”，未回填 #170 |
-| 下一步做什么 | 先回填台账（纯文档，§10 第一行），再按 §10 领任务；新增页面类需求先问范围 |
+| 最大的缺口 | ① 真实模型未接（无 key，走确定性 mock）；② 智能体会话/规划轨迹/方案历史只有接口没有页面；③ 已关闭：台账 GR-T-095 已由 #174 回填为已合入 |
+| 下一步做什么 | 按 §10 领下一项仍开放的台账；新增页面类需求先问范围 |
 | 千万别做什么 | 把前端栈换回 antd；为测试方便关安全开关；随手改论文冻结数字；并行改同一文件 |
 
 ---
@@ -254,7 +254,7 @@ docs/status-snapshot-20261107              # PR #129
 
 | 项 | 现状 | 需要谁 | 证据 |
 | --- | --- | --- | --- |
-| 台账 `GR-T-095`（A11 视觉锚点） | #170 已修复、九页全通过，但台账仍写 `待办` | 接手的第一个纯文档 PR 即可回填 | [TASK_LEDGER](TASK_LEDGER.md) 第 117 行；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1 |
+| 台账 `GR-T-095`（A11 视觉锚点） | #174 已回填为已合入。核对时 `origin/main` = `cdaf2bf` | 不再作为第一件纯文档 PR | [TASK_LEDGER](TASK_LEDGER.md)；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1、§5 |
 | 真实模型 API key | 未接入，全程用确定性 mock 提供方；现场若要演示真模型生成计划，需先配 `MODEL_API_KEY` 并跑通开关与兜底 | 用户提供 key 与端点 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md)；[model-provider-fallback](../dev/model-provider-fallback.md) |
 | 生产/共享环境 | **BLOCK**：缺主机、域名/TLS、密钥托管、容量评估 | 用户 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 |
 | 浏览器 E2E 入 CI | 未做；只有一次性 Chrome headless + CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |

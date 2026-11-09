@@ -31,4 +31,21 @@ describe('EmptyState', () => {
     render(<EmptyState variant="no-result" title="没有符合筛选的目标" />);
     expect(screen.getByRole('status').getAttribute('data-variant')).toBe('no-result');
   });
+
+  it('补上结果句后露出现状、动作、结果三段', () => {
+    render(
+      <EmptyState
+        title="还没有已确认的任务"
+        description="去方案预览确认初始计划。"
+        result="确认后，任务会出现在这张表里。"
+        actions={<button type="button">去方案预览</button>}
+      />,
+    );
+    const region = screen.getByRole('status');
+    expect(region.getAttribute('data-narrative')).toBe('three-beat');
+    expect(region.querySelector('[data-beat="situation"]')?.textContent).toBe('还没有已确认的任务');
+    expect(region.querySelector('[data-beat="action"]')?.textContent).toBe('去方案预览确认初始计划。');
+    expect(region.querySelector('[data-beat="result"]')?.textContent).toBe('确认后，任务会出现在这张表里。');
+    expect(screen.getByRole('button', { name: '去方案预览' })).toBeTruthy();
+  });
 });

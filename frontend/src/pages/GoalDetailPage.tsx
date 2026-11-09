@@ -6,7 +6,9 @@ import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { DetailSpine } from '../components/DetailSpine';
 import { GoalProgressSummary } from '../components/GoalProgressSummary';
 import { PageContainer } from '../components/PageContainer';
+import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import { EmptyState } from '../components/EmptyState';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -148,11 +150,13 @@ export function GoalDetailPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <p className="m-0 mb-4 text-sm text-muted-foreground">
-          当前账号下没有这个目标，或目标已被移除。
-        </p>
-        <Button onClick={() => navigate('/goals')}>返回目标列表</Button>
+      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+        <EmptyState
+          title="当前账号下没有这个目标，或目标已被移除。"
+          description="返回目标列表，改选一个仍在的目标。"
+          result="打开之后，可以看完成率、路线脊柱和变更历史。"
+          actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
+        />
       </PageContainer>
     );
   }
@@ -343,12 +347,17 @@ export function GoalDetailPage() {
         </summary>
         <div className="mt-4">
         {auditsError ? (
-          <div className="detail-error-line" role="alert">
-            <span>变更历史读取失败：{auditsError}</span>
-            <Button variant="link" size="sm" onClick={() => setAuditsReloadKey((value) => value + 1)}>
-              重试
-            </Button>
-          </div>
+          <Alert
+            tone="error"
+            title={`变更历史读取失败：${auditsError}`}
+            description="点「重试」再读这一份变更历史。"
+            result="读成功后，这张表会列出时间、对象和前后差异；上面的目标事实保持不动。"
+            action={
+              <Button variant="outline" size="sm" onClick={() => setAuditsReloadKey((value) => value + 1)}>
+                重试
+              </Button>
+            }
+          />
         ) : null}
         {auditsLoading && !audits && !auditsError ? (
           <div className="detail-history-skeleton" aria-hidden="true">
@@ -366,7 +375,16 @@ export function GoalDetailPage() {
             dataSource={audits.items}
           />
         ) : audits ? (
-          <p className="detail-inline-note">还没有确认或变更记录。</p>
+          <EmptyState
+            title="还没有确认或变更记录。"
+            description="确认一版方案，或在本页编辑目标。"
+            result="确认或保存之后，这张表会列出时间、对象和前后差异。"
+            actions={
+              <Button asChild variant="outline">
+                <Link to={`/goals/${goal.goalId}/planning`}>去方案预览</Link>
+              </Button>
+            }
+          />
         ) : null}
         </div>
       </details>

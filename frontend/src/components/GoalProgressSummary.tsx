@@ -1,4 +1,5 @@
 import type { ExecutionLog, Goal, GoalStats, Task, TaskStatus } from '../types';
+import { Alert } from './ui/alert';
 import { Button } from './ui/button';
 
 interface GoalProgressSummaryProps {
@@ -133,17 +134,19 @@ export function GoalProgressSummary({
       </div>
 
       {statsError ? (
-        <div role="alert" className="border-l-2 border-l-[var(--gr-amber)] bg-[var(--gr-amber-bg)] px-4 py-3">
-          <p className="m-0 text-sm leading-[1.6] font-medium text-[var(--gr-amber)]">
-            统计读取失败，显示的是本地计数
-          </p>
-          <p className="gr-measure mt-1 mb-3 text-sm leading-[1.6] text-[var(--gr-slate)]">{statsError}。</p>
-          {onRetryStats ? (
-            <Button size="sm" variant="outline" onClick={onRetryStats}>
-              重试
-            </Button>
-          ) : null}
-        </div>
+        <Alert
+          tone="error"
+          title="统计读取失败，显示的是本地计数"
+          description={`${statsError}。点「重试」再读服务端统计。`}
+          result="读成功后，完成率与分钟数会改成服务端读数；重试前这页继续显示本地计数，不把失败藏起来。"
+          action={
+            onRetryStats ? (
+              <Button size="sm" variant="outline" onClick={onRetryStats}>
+                重试
+              </Button>
+            ) : null
+          }
+        />
       ) : null}
     </section>
   );

@@ -1368,7 +1368,9 @@ body {
 .detail-spine__empty-title {
   margin: 0 0 var(--gr-space-3);
   color: var(--gr-ink);
-  font-size: 14px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
 }
 
 .spine {
@@ -1814,10 +1816,10 @@ body {
 .board__col-title {
   margin: 0;
   color: var(--gr-ink);
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  line-height: 20px;
+  line-height: 24px;
 }
 
 .board__count {

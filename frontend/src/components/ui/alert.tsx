@@ -32,24 +32,44 @@ const TONE_ICON_CLASS: Record<AlertTone, string> = {
 
 interface AlertProps {
   tone?: AlertTone;
+  /** 现状 */
   title?: ReactNode;
+  /** 可执行动作 */
   description?: ReactNode;
+  /** 做完之后页面上会出现什么 */
+  result?: ReactNode;
   action?: ReactNode;
   className?: string;
 }
 
-export function Alert({ tone = 'info', title, description, action, className }: AlertProps) {
+export function Alert({ tone = 'info', title, description, result, action, className }: AlertProps) {
   const Icon = TONE_ICON[tone];
+  const narrative = title != null && title !== false && description != null && description !== false && result != null && result !== false;
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
+      data-narrative={narrative ? 'three-beat' : undefined}
       className={cn('flex items-start gap-3 rounded-lg border px-3.5 py-3', TONE_CLASS[tone], className)}
     >
       <Icon className={cn('mt-0.5 size-4 shrink-0', TONE_ICON_CLASS[tone])} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        {title ? <p className="m-0 text-sm font-medium leading-5">{title}</p> : null}
+        {title ? (
+          <p data-beat={narrative ? 'situation' : undefined} className="m-0 text-sm font-medium leading-5">
+            {title}
+          </p>
+        ) : null}
         {description ? (
-          <div className="mt-1 max-w-[40em] text-sm leading-[1.6] text-muted-foreground">{description}</div>
+          <div
+            data-beat={narrative ? 'action' : undefined}
+            className="mt-1 max-w-[40em] text-sm leading-[1.6] text-muted-foreground"
+          >
+            {description}
+          </div>
+        ) : null}
+        {narrative ? (
+          <p data-beat="result" className="mt-1 mb-0 max-w-[40em] text-sm leading-[1.6] text-muted-foreground">
+            {result}
+          </p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

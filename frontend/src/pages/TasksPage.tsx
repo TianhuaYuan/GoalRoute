@@ -187,10 +187,13 @@ export function TasksPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Button variant="ghost" onClick={() => navigate('/goals')}>
-          返回目标列表
-        </Button>
+      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+        <EmptyState
+          title="当前账号下没有这个目标。"
+          description="返回目标列表，改选一个仍在的目标。"
+          result="打开之后，这张表只列出该目标已确认的阶段和任务。"
+          actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
+        />
       </PageContainer>
     );
   }
@@ -402,7 +405,8 @@ export function TasksPage() {
           <Alert
             tone="warning"
             title={`提醒读取失败：${calendarError}`}
-            description="任务表仍按已确认任务显示，不补造提醒标记。"
+            description="点「重试」再读日历投影。"
+            result="读成功后，逾期、临期和受阻会重新标出；在此之前任务表仍按已确认任务显示，不补造提醒标记。"
             action={
               <Button variant="outline" size="sm" onClick={() => setCalendarAttempt((attempt) => attempt + 1)}>
                 重试
@@ -416,9 +420,10 @@ export function TasksPage() {
           title="还没有已确认的任务"
           description={
             real
-              ? '若方案预览中有待审建议，需要先确认应用。'
-              : '若方案预览中有待审建议，需要先做原型模拟确认。'
+              ? '若方案预览中有待审建议，先确认应用。'
+              : '若方案预览中有待审建议，先做原型模拟确认。'
           }
+          result="确认之后，已确认任务会出现在这张表里；待审方案里的任务在确认前不会出现。"
           actions={
             <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
               去方案预览
@@ -442,7 +447,28 @@ export function TasksPage() {
           scroll={{ x: 1100 }}
           tableLayout="fixed"
           pagination={false}
-          locale={{ emptyText: keyword ? '没有匹配的任务' : '暂无任务' }}
+          locale={{
+            emptyText: (
+              <div data-narrative="three-beat" role="status" className="mx-auto max-w-[40em] text-left">
+                <p data-beat="situation" className="m-0 text-sm font-medium text-foreground">
+                  {keyword ? '没有匹配的任务' : '还没有可列出的任务'}
+                </p>
+                <p data-beat="action" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
+                  {keyword ? '点「清空搜索」，或换一个标题、完成条件里的词。' : '回到方案预览确认初始计划。'}
+                </p>
+                <p data-beat="result" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
+                  {keyword
+                    ? '清空后，这张表会重新列出全部已确认任务。'
+                    : '确认后，已确认任务会回到这张表。'}
+                </p>
+                {keyword ? (
+                  <Button className="mt-3" size="sm" variant="outline" onClick={() => setQuery('')}>
+                    清空搜索
+                  </Button>
+                ) : null}
+              </div>
+            ),
+          }}
         />
       )}
 

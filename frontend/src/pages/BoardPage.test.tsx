@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, Stage, Task } from '../types';
+import { expectThreeBeats } from '../test/narrative';
 import { BoardPage } from './BoardPage';
 
 beforeAll(() => {
@@ -213,6 +214,8 @@ describe('BoardPage', () => {
     const retry = screen.getByRole('button', { name: /重\s*试/ });
     fireEvent.click(retry);
     await waitFor(() => expect(setTaskStatus).toHaveBeenCalledTimes(2));
+    expectThreeBeats(document.body);
+    expect(screen.getByText('这一行已回到原来的列，状态没有被改掉。')).toBeTruthy();
   });
 
   it('没有已确认任务时给出空态与去方案预览入口', async () => {
@@ -220,6 +223,15 @@ describe('BoardPage', () => {
 
     expect(await screen.findByText('看板上还没有任务。')).toBeTruthy();
     expect(screen.getByRole('button', { name: /去方案预览/ })).toBeTruthy();
+    expectThreeBeats(document.body);
+  });
+
+  it('目标不存在时给出返回列表的三段说明', async () => {
+    renderPage(makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }));
+
+    expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /返回目标列表/ })).toBeTruthy();
+    expectThreeBeats(document.body);
   });
 
   it('空列给出可执行的引导，而不是只写暂无数据', async () => {

@@ -15,6 +15,7 @@ import { Select } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
 import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
 import { PendingProposalBanner } from '../components/PendingProposalBanner';
 import { ProposalDiffView } from '../components/ProposalDiffView';
@@ -57,7 +58,8 @@ export function PlanningPage() {
         <Alert
           tone="error"
           title="读取失败"
-          description={store.error}
+          description={`${store.error}。检查服务后点「重试」。`}
+          result="重试成功后，这页会回到方案差异或空起点；失败时已确认任务保持不变。"
           action={
             <Button size="sm" variant="outline" onClick={() => void store.refresh()}>
               重试
@@ -70,10 +72,13 @@ export function PlanningPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Button variant="ghost" onClick={() => navigate('/goals')}>
-          返回目标列表
-        </Button>
+      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+        <EmptyState
+          title="当前账号下没有这个目标。"
+          description="返回目标列表，改选一个仍在的目标。"
+          result="打开之后，可以读待审差异，再决定确认或退回。"
+          actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
+        />
       </PageContainer>
     );
   }
@@ -190,13 +195,23 @@ export function PlanningPage() {
         </div>
       ) : null}
       {!pending && !generating ? (
-        <p className="gr-measure mt-4 text-sm leading-6 text-muted-foreground">
-          {tasks.length === 0
-            ? real
-              ? '当前没有待审方案，也没有已确认任务。生成初始计划后，任务列表在确认应用前仍应为空。'
-              : '当前没有待审方案，也没有已确认任务。生成初始计划后，任务列表在模拟确认前仍应为空。'
-            : '当前没有待审方案。可以按已确认任务生成一份调整建议：已完成任务会保留，并可以新增复习任务。原执行记录不会被清掉。'}
-        </p>
+        <div data-narrative="three-beat" role="status" className="mt-4">
+          <p data-beat="situation" className="gr-measure m-0 text-sm leading-6 text-muted-foreground">
+            {tasks.length === 0 ? '当前没有待审方案，也没有已确认任务。' : '当前没有待审方案。'}
+          </p>
+          <p data-beat="action" className="gr-measure m-0 mt-1 text-sm leading-6 text-muted-foreground">
+            {tasks.length === 0
+              ? '点页头「生成初始计划」。'
+              : '点页头「生成调整建议」，按已确认任务生成一份建议。'}
+          </p>
+          <p data-beat="result" className="gr-measure m-0 mt-1 text-sm leading-6 text-muted-foreground">
+            {tasks.length === 0
+              ? real
+                ? '生成后会出现待审方案；任务列表在确认应用前仍应为空。'
+                : '生成后会出现待审方案；任务列表在模拟确认前仍应为空。'
+              : '已完成任务会保留，并可以新增复习任务。原执行记录不会被清掉。'}
+          </p>
+        </div>
       ) : null}
 
       {pending ? (
