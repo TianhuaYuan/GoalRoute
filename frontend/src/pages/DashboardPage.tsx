@@ -6,6 +6,7 @@ import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
 import { StatusDot, statusTone } from '../components/StatusTag';
+import { Alert } from '../components/ui/alert';
 import { BorderBeam } from '../components/ui/border-beam';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -226,22 +227,22 @@ export function DashboardPage() {
       {loading || statsLoading ? (
         <DelayedSkeleton active label="正在读取各目标统计" rows={4} />
       ) : statsError ? (
-        <div
-          role="alert"
-          className="border-l-2 border-l-[var(--gr-brick)] bg-[var(--gr-brick-bg)] px-4 py-3"
-        >
-          <p className="m-0 text-sm font-medium text-[var(--gr-brick)]">统计读取失败</p>
-          <p className="mt-1 mb-3 text-xs text-[var(--gr-slate)]">
-            {statsError}（没有用本地数字替代，表格与推进带暂不显示。）
-          </p>
-          <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
-            重试
-          </Button>
-        </div>
+        <Alert
+          tone="error"
+          title="统计读取失败"
+          description={`${statsError}。点「重试」再读各目标统计。`}
+          result="读成功后，总进度、逾期、本周投入和各目标明细会重新出现；这次不用本地数字代替，失败时表格与推进带先不显示。"
+          action={
+            <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
+              重试
+            </Button>
+          }
+        />
       ) : state.goals.length === 0 ? (
         <EmptyState
           title="还没有目标"
-          description="先新建一个目标，确认初始计划后再回来统计。"
+          description="先新建一个目标。"
+          result="确认初始计划后再回到这里，会看到完成率、逾期和投入。"
           actions={
             <Button asChild>
               <Link to="/goals/new">新建目标</Link>
@@ -251,7 +252,13 @@ export function DashboardPage() {
       ) : totals.totalTasks === 0 ? (
         <EmptyState
           title="还没有已确认任务"
-          description="目标已存在，但还没有已确认任务；先在「方案预览」确认初始计划。"
+          description="到目标列表打开一个目标，在方案预览里确认初始计划。"
+          result="确认后，这里会显示完成率、逾期、本周投入和各目标明细。"
+          actions={
+            <Button asChild>
+              <Link to="/goals">去目标列表</Link>
+            </Button>
+          }
         />
       ) : (
         <div className="flex flex-col gap-12">

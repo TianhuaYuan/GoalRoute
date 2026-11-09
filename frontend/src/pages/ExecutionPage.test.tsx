@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, ExecutionLog, Goal, Stage, Task } from '../types';
+import { expectThreeBeats } from '../test/narrative';
 import { ExecutionPage } from './ExecutionPage';
 
 beforeAll(() => {
@@ -155,6 +156,8 @@ describe('ExecutionPage', () => {
     expect(await screen.findByText('还没有执行记录')).toBeTruthy();
     expect(screen.getByText('最近一次记录')).toBeTruthy();
     expect(screen.getByText('还没有执行投入记录。')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /去方案预览/ })).toBeTruthy();
+    expectThreeBeats(document.body);
   });
 
   it('渲染执行记录并在更正弹窗提交 correctLog', async () => {
@@ -209,6 +212,7 @@ describe('ExecutionPage', () => {
     );
 
     expect((await screen.findAllByText('读取失败')).length).toBeGreaterThan(0);
+    expectThreeBeats(document.body);
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
 
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
@@ -223,5 +227,7 @@ describe('ExecutionPage', () => {
     expect(
       await screen.findByText('地址里的 taskId 不是本目标的已确认任务。'),
     ).toBeTruthy();
+    expect(screen.getByRole('link', { name: /去阶段任务/ })).toBeTruthy();
+    expectThreeBeats(document.body);
   });
 });

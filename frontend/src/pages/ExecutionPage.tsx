@@ -15,6 +15,7 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
+import { EmptyState } from '../components/EmptyState';
 import { ExecutionLogForm } from '../components/ExecutionLogForm';
 import { PageContainer } from '../components/PageContainer';
 import { createId, tasksForGoal } from '../mock/engine';
@@ -49,7 +50,8 @@ export function ExecutionPage() {
         <Alert
           tone="error"
           title="读取失败"
-          description={error}
+          description={`${error}。检查服务后点「重试」。`}
+          result="重试成功后，可以给已确认任务记下投入；失败时已有执行记录保持不变。"
           action={
             <Button size="sm" variant="outline" onClick={() => void refresh()}>
               重试
@@ -62,8 +64,17 @@ export function ExecutionPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <p className="text-sm text-muted-foreground">当前演示用户下没有这个目标。</p>
+      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+        <EmptyState
+          title="当前账号下没有这个目标。"
+          description="返回目标列表，改选一个仍在的目标。"
+          result="打开之后，可以给该目标的已确认任务记下实际分钟和产出。"
+          actions={
+            <Button asChild>
+              <Link to="/goals">返回目标列表</Link>
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }
@@ -185,11 +196,28 @@ export function ExecutionPage() {
       </details>
       {!knownTask ? (
         <div className="mb-4">
-          <Alert tone="warning" title="地址里的 taskId 不是本目标的已确认任务。" />
+          <Alert
+            tone="warning"
+            title="地址里的 taskId 不是本目标的已确认任务。"
+            description="从阶段任务重新选一个已确认任务，或去掉地址里的 taskId。"
+            result="选对之后，表单会停在该任务上，可以记下这次投入。"
+            action={
+              <Button asChild size="sm" variant="outline">
+                <Link to={`/goals/${goal.goalId}/tasks`}>去阶段任务</Link>
+              </Button>
+            }
+          />
         </div>
       ) : null}
       {tasks.length === 0 ? (
-        <p className="detail-inline-note">还没有已确认的任务，暂时不能追加执行记录。</p>
+        <EmptyState
+          title="还没有已确认的任务，暂时不能追加执行记录。"
+          description="去方案预览确认初始计划。"
+          result="确认后可以在这里给任务记下实际分钟和产出；待审方案里的任务现在不能记。"
+          actions={
+            <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>去方案预览</Button>
+          }
+        />
       ) : (
         <div className="execution-form">
           <ExecutionLogForm
@@ -235,7 +263,17 @@ export function ExecutionPage() {
             ) : null}
           </p>
         ) : (
-          <p className="execution-recent__body">还没有执行投入记录。</p>
+          <div data-narrative="three-beat" role="status">
+            <p className="execution-recent__body" data-beat="situation">
+              还没有执行投入记录。
+            </p>
+            <p className="execution-recent__body" data-beat="action">
+              {tasks.length === 0 ? '先确认已确认任务，再回来记一笔。' : '在上方表单记下一次投入。'}
+            </p>
+            <p className="execution-recent__body" data-beat="result">
+              保存后，这里会换成任务名、结果和分钟数，下面的表也会多出一行。
+            </p>
+          </div>
         )}
       </section>
       <section className="execution-result-table" aria-label="本目标的执行记录">
@@ -246,7 +284,21 @@ export function ExecutionPage() {
           dataSource={logs}
           scroll={{ x: 860 }}
           pagination={false}
-          locale={{ emptyText: '还没有执行记录' }}
+          locale={{
+            emptyText: (
+              <div data-narrative="three-beat" role="status" className="mx-auto max-w-[40em] text-left">
+                <p data-beat="situation" className="m-0">
+                  还没有执行记录
+                </p>
+                <p data-beat="action" className="m-0 mt-1">
+                  {tasks.length === 0 ? '先到方案预览确认任务。' : '用上方表单记下一次投入。'}
+                </p>
+                <p data-beat="result" className="m-0 mt-1">
+                  保存成功后，这一行会出现在表里。
+                </p>
+              </div>
+            ),
+          }}
         />
       </section>
 

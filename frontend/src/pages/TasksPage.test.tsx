@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalCalendar, Stage, Task } from '../types';
+import { expectThreeBeats } from '../test/narrative';
 import { TasksPage } from './TasksPage';
 
 beforeAll(() => {
@@ -223,6 +224,8 @@ describe('TasksPage 到期提醒', () => {
 
     expect((await screen.findAllByText('逾期任务')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText(/提醒读取失败：calendar unavailable/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/不补造提醒标记/)).toBeTruthy();
+    expectThreeBeats(document.body);
     expect(screen.queryByText('已逾期')).toBeNull();
     expect(screen.queryByText('即将到期')).toBeNull();
   });
@@ -249,7 +252,9 @@ describe('TasksPage 到期提醒', () => {
     renderPage(makeStore(async () => calendarFor([]), { goals: [goal], stages: [], tasks: [], logs: [], proposals: [] }));
 
     expect(await screen.findByText('还没有已确认的任务')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /去方案预览/ })).toBeTruthy();
     expect(screen.queryByText(/已逾期，/)).toBeNull();
+    expectThreeBeats(document.body);
   });
 
   it('修改任务状态会调用 setTaskStatus，并带上任务与目标', async () => {

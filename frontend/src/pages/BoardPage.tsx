@@ -92,10 +92,13 @@ export function BoardPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: '目标列表' }]}>
-        <Button variant="ghost" onClick={() => navigate('/goals')}>
-          返回目标列表
-        </Button>
+      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+        <EmptyState
+          title="当前账号下没有这个目标。"
+          description="返回目标列表，改选一个仍在的目标。"
+          result="打开之后，看板会按待办、进行中、受阻、已完成四列显示同一份已确认任务。"
+          actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
+        />
       </PageContainer>
     );
   }
@@ -190,7 +193,8 @@ export function BoardPage() {
           <Alert
             tone="error"
             title={`「${failure.title}」没能改成「${TASK_STATUS_LABEL[failure.to]}」：${failure.message}`}
-            description="这一行已回到原来的列。可以重试，或切到任务列表刷新后再改。"
+            description="可以重试，或切到任务列表刷新后再改。"
+            result="这一行已回到原来的列，状态没有被改掉。"
             action={
               <div className="flex items-center gap-2">
                 <Button
@@ -216,7 +220,8 @@ export function BoardPage() {
       {tasks.length === 0 ? (
         <EmptyState
           title="看板上还没有任务。"
-          description="先确认一版初始方案，阶段和任务会出现在这里；也可以从任务列表或日历进入同一份数据。"
+          description="去方案预览，确认一版初始方案。"
+          result="确认后，阶段和任务会出现在这四列；任务列表和日历读的是同一份数据。"
           actions={
             <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
               去方案预览
@@ -258,9 +263,17 @@ export function BoardPage() {
                   <p className="board__col-hint">{COLUMN_HINT[status]}</p>
                 </header>
                 {columnTasks.length === 0 ? (
-                  <p className="board__col-empty">
-                    {over ? '松手放到这里' : '把这一列的行拖过来，或改行尾状态。'}
-                  </p>
+                  <div className="board__col-empty" data-narrative="three-beat" role="status">
+                    <p data-beat="situation" className="m-0">
+                      这一列还没有任务。
+                    </p>
+                    <p data-beat="action" className="m-0 mt-1">
+                      {over ? '松手放到这里' : '把这一列的行拖过来，或改行尾状态。'}
+                    </p>
+                    <p data-beat="result" className="m-0 mt-1">
+                      放下或改状态后，这一行会出现在这一列。
+                    </p>
+                  </div>
                 ) : (
                   <ul className="board__rows">
                     {columnTasks.map((task) => {

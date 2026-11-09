@@ -125,10 +125,17 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
         <h2 className="detail-section__title">路线脊柱</h2>
       </div>
       {nodes.length === 0 ? (
-        <div className="detail-spine__empty gr-rise-in">
-          <p className="detail-spine__empty-title">还没有已确认的阶段和任务。</p>
+        <div className="detail-spine__empty gr-rise-in" data-narrative="three-beat" role="status">
+          <p className="detail-spine__empty-title" data-beat="situation">
+            还没有已确认的阶段和任务。
+          </p>
+          <p className="m-0 mb-3 max-w-[40em] text-sm leading-[1.6] text-[var(--gr-slate)]" data-beat="action">
+            去方案预览生成初始计划。
+          </p>
           <Button onClick={onOpenPlanning}>去生成方案</Button>
-          <p className="detail-inline-note">方案确认后，阶段会作为站点按顺序出现在这条路线上。</p>
+          <p className="m-0 mt-3 max-w-[40em] text-2xs leading-4 text-[var(--gr-muted)]" data-beat="result">
+            方案确认后，阶段会作为站点按顺序出现在这条路线上。
+          </p>
         </div>
       ) : (
         <>

@@ -77,7 +77,16 @@ export function CalendarPage() {
   if (!goal) {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
-        <p className="text-sm text-muted-foreground">当前演示用户下没有这个目标。</p>
+        <EmptyState
+          title="当前账号下没有这个目标。"
+          description="返回目标列表，改选一个仍在的目标。"
+          result="打开之后，月历只显示该目标已确认任务的期限，不另存一份日历。"
+          actions={
+            <Button asChild>
+              <Link to="/goals">返回目标列表</Link>
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }
@@ -114,7 +123,8 @@ export function CalendarPage() {
           <Alert
             tone="error"
             title="日历读取失败"
-            description={loadError}
+            description={`${loadError}。点「重试」再读本目标的日历投影。`}
+            result="读成功后，带期限的已确认任务会按天出现在月历上，周负载表也会列出；失败期间不补造事件。"
             action={
               <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
                 重试
@@ -131,7 +141,13 @@ export function CalendarPage() {
       {calendar && events.length === 0 ? (
         <EmptyState
           title="还没有带期限的已确认任务"
-          description="给已确认任务补上期限后，事件会按天出现在这里；待审方案的期限不会出现。"
+          description="到阶段任务，给已确认任务补上期限。"
+          result="补上之后，事件会按天出现在月历上，周负载也会按周列出计划分钟；待审方案的期限不会出现。"
+          actions={
+            <Button asChild>
+              <Link to={`/goals/${goal.goalId}/tasks`}>去阶段任务</Link>
+            </Button>
+          }
         />
       ) : null}
       <div className="mb-4 flex items-center justify-between gap-4">
@@ -162,8 +178,22 @@ export function CalendarPage() {
         datesSet={(arg) => setMonthTitle(arg.view.title)}
         headerToolbar={false}
       />
-      <h2 className="mt-12 mb-3 text-lg leading-6 font-semibold text-foreground">每周负载（U-12）</h2>
-      <DataTable<GoalCalendarWeek>
+      {calendar && events.length > 0 ? (
+        <>
+          <h2 className="mt-12 mb-3 text-lg leading-6 font-semibold text-foreground">每周负载（U-12）</h2>
+          {calendar.weeks.length === 0 ? (
+            <EmptyState
+              title="还没有可汇总的周负载"
+              description="到阶段任务核对已确认任务的期限。"
+              result="期限落在某一周后，这张表会列出该周的计划分钟、容量和负载率。"
+              actions={
+                <Button asChild>
+                  <Link to={`/goals/${goal.goalId}/tasks`}>去阶段任务</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <DataTable<GoalCalendarWeek>
         size="small"
         rowKey="weekStart"
         pagination={false}
@@ -202,8 +232,11 @@ export function CalendarPage() {
                 '—（容量未设置）'
               ),
           },
-        ]}
-      />
+            ]}
+            />
+          )}
+        </>
+      ) : null}
     </PageContainer>
   );
 }

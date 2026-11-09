@@ -208,7 +208,8 @@ export function GoalsPage() {
         <EmptyState
           variant="error"
           title="目标读取失败"
-          description={`${error}。检查后端服务与网络后重试。`}
+          description={`${error}。检查后端服务与网络后点「重试」。`}
+          result="重试成功后，目标卡片会重新列出来；失败时不显示空表，也不用筛选无结果代替这次失败。"
           actions={
             <Button variant="outline" onClick={() => void reset()}>
               重试
@@ -220,7 +221,8 @@ export function GoalsPage() {
       ) : state.goals.length === 0 ? (
         <EmptyState
           title="还没有目标"
-          description="先创建第一个目标；也可以用一份演示数据快速了解目标 → 阶段 → 任务。"
+          description="先创建第一个目标，或填充一份演示数据。"
+          result="创建或填充之后，这页会列出目标，并可以进入进度与任务。"
           actions={
             <>
               <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
@@ -294,7 +296,8 @@ export function GoalsPage() {
             <EmptyState
               variant="no-result"
               title="没有符合筛选的目标"
-              description="当前关键词或状态没有匹配项；清空筛选可看到全部目标。"
+              description="点「清空筛选」，去掉关键词和状态。"
+              result="清空后会看到全部目标。"
               actions={
                 <Button
                   variant="outline"

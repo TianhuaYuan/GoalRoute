@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalAudits, GoalStats } from '../types';
+import { expectThreeBeats } from '../test/narrative';
 import { GoalDetailPage } from './GoalDetailPage';
 
 beforeAll(() => {
@@ -242,6 +243,7 @@ describe('GoalDetailPage', () => {
     ).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /重\s*试/ })).toBeTruthy();
     expect(screen.getByText('计划分钟')).toBeTruthy();
+    expectThreeBeats(document.body);
   });
 
   it('审计读取失败时显示错误，不隐藏目标详情', async () => {
@@ -253,13 +255,17 @@ describe('GoalDetailPage', () => {
     expect(
       (await screen.findAllByText(/变更历史读取失败：audits unavailable/)).length,
     ).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /重\s*试/ })).toBeTruthy();
+    expectThreeBeats(document.body);
   });
 
   it('目标不存在时显示不可用状态', async () => {
     renderPage(makeStore({}), 'missing');
 
     expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /返回目标列表/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '编辑目标' })).toBeNull();
+    expectThreeBeats(document.body);
   });
 
   it('路线脊柱按阶段顺序渲染节点：完成阶段收拢、逾期任务下沉', async () => {
@@ -304,6 +310,19 @@ describe('GoalDetailPage', () => {
     expect(screen.getByText('路线脊柱')).toBeTruthy();
     expect(screen.getByText(/还没有已确认的阶段/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /去生成方案/ })).toBeTruthy();
+    expectThreeBeats(document.body);
+  });
+
+  it('变更历史为空时说明确认之后会出现记录', async () => {
+    renderPage(
+      makeStore({
+        getAudits: async () => ({ goalId: 'g1', sourceVersion: 'sv-2', items: [] }),
+      }),
+    );
+
+    expect(await screen.findByText('还没有确认或变更记录。')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /去方案预览/ })).toBeTruthy();
+    expectThreeBeats(document.body);
   });
 
   it('读取在 300ms 内完成时不显示骨架屏', async () => {

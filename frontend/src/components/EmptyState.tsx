@@ -6,8 +6,12 @@ export type EmptyVariant = 'no-data' | 'no-result' | 'error';
 
 interface EmptyStateProps {
   variant?: EmptyVariant;
+  /** 现状 */
   title: string;
+  /** 可执行动作 */
   description?: ReactNode;
+  /** 做完之后页面上会出现什么 */
+  result?: ReactNode;
   actions?: ReactNode;
 }
 
@@ -17,9 +21,10 @@ interface EmptyStateProps {
  * - 入场交给 motion（180ms 位移 + 淡入），prefers-reduced-motion 下直接出现。
  * - 失败态不做入场（避免"错误在动"），只用砖红区分。
  */
-export function EmptyState({ variant = 'no-data', title, description, actions }: EmptyStateProps) {
+export function EmptyState({ variant = 'no-data', title, description, result, actions }: EmptyStateProps) {
   const isError = variant === 'error';
   const reduce = useReducedMotion();
+  const narrative = Boolean(description) && result != null && result !== false;
 
   return (
     <motion.div
@@ -27,6 +32,7 @@ export function EmptyState({ variant = 'no-data', title, description, actions }:
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduce ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
       data-variant={variant}
+      data-narrative={narrative ? 'three-beat' : undefined}
       className="flex min-h-[240px] flex-col items-start gap-3 border-t border-border py-12"
       role={isError ? 'alert' : 'status'}
     >
@@ -62,6 +68,7 @@ export function EmptyState({ variant = 'no-data', title, description, actions }:
         )}
       </div>
       <p
+        data-beat={narrative ? 'situation' : undefined}
         className={cn('m-0 text-lg leading-6 font-semibold', isError ? 'text-destructive' : 'text-foreground')}
         role="heading"
         aria-level={2}
@@ -69,7 +76,17 @@ export function EmptyState({ variant = 'no-data', title, description, actions }:
         {title}
       </p>
       {description ? (
-        <p className="gr-measure m-0 text-sm leading-[1.6] text-muted-foreground">{description}</p>
+        <p
+          data-beat={narrative ? 'action' : undefined}
+          className="gr-measure m-0 text-sm leading-[1.6] text-muted-foreground"
+        >
+          {description}
+        </p>
+      ) : null}
+      {narrative ? (
+        <p data-beat="result" className="gr-measure m-0 text-sm leading-[1.6] text-muted-foreground">
+          {result}
+        </p>
       ) : null}
       {actions ? <div className="mt-1 flex flex-wrap gap-2">{actions}</div> : null}
     </motion.div>
