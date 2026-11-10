@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `cdaf2bf`（#174 已把 GR-T-095 回填为已合入）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `8e711a6`（#175 已合入 A12 字号阶梯与 A13 空态失败态；#174 已把 GR-T-095 回填为已合入）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,10 +9,10 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `cdaf2bf`（#174）；GR-T-095 已合入。九页 A11 主路径见验收 README；A12/A13 的主路径测量也在该 README，空态与失败态三段以台账 GR-T-096 / GR-T-097 为准 |
+| 现在在哪 | `origin/main` = `8e711a6`（#175）。GR-T-095（#174）、GR-T-096 / GR-T-097（#175）已合入。字号阶梯 12 / 13 / 14 / 16 / 20 / 28，无 antd、无 `ConfigProvider`。九页 A11–A13 主路径见验收 README |
 | 能跑吗 | 能。本机 7 个容器 Up，`/api/v1/ready` 返回 `{"status":"ok"}`，8080 可登录（`demo@goalroute.dev` / `DemoPass123!`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图 |
-| 最大的缺口 | ① 真实模型未接（无 key，走确定性 mock）；② 智能体会话/规划轨迹/方案历史只有接口没有页面；③ 已关闭：台账 GR-T-095 已由 #174 回填为已合入 |
+| 最大的缺口 | ① 真实模型未接（无 key，走确定性 mock）；② 智能体会话/规划轨迹/方案历史只有接口没有页面；③ 已关闭：GR-T-095（#174）与 GR-T-096 / GR-T-097（#175）已合入，不再当作开放视觉缺口 |
 | 下一步做什么 | 按 §10 领下一项仍开放的台账；新增页面类需求先问范围 |
 | 千万别做什么 | 把前端栈换回 antd；为测试方便关安全开关；随手改论文冻结数字；并行改同一文件 |
 
@@ -130,7 +130,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | --- | --- | --- | --- |
 | **前端栈锁定**：React 19 + Vite 7 + Tailwind 4 + Radix + FullCalendar 7 + ECharts 6 | ADR-0001 D2；全部业务页与设计 token 都按这套实现 | 曾整套重写一次（`be64b2b`，主题/动效/组件全换现成方案）；再换一次等于重做前端 | `frontend/package.json` 依赖清单 |
 | **antd / `@ant-design/pro-components` / Umi 不许回来** | 与 Tailwind + Radix 体系冲突，会同时存在两套样式与两套组件语义 | 已经付出一次全量替换成本；历史文档里的 antd 描述是残留，不是依据 | `Select-String -Path frontend/src/**/*.ts* -Pattern "from 'antd'"` 应为 0 |
-| **字号只用 token 阶梯**：12 / 13 / 14 / 16 / 20 / 34，禁止 15 / 17 / 18 / 26 等中间值补层级 | 相邻层级差 ≥4px、全站最多四级；A11–A13 按这套阶梯度量，`acceptance-measure.json` 是对照基线 | tasks 页曾出现 2 个 10px 排序箭头被判不合格，改 12px 后才通过 | `frontend/src/index.css` 的 `--text-*`；[05-visual-direction](../design/05-visual-direction-and-tokens.md) §217；`acceptance-measure.json` |
+| **字号只用 token 阶梯**：12 / 13 / 14 / 16 / 20 / 28，禁止 15 / 17 / 18 / 26 等中间值，也不再补 34px 档 | #175 把 `--text-*` / `--gr-text-*` 定在这六档（`--text-3xl` 与 `.gr-metric` 都是 28px）。没有 antd，也没有 `ConfigProvider`。未加第七档 | tasks 页曾出现 2 个 10px 排序箭头，改 12px 后才通过；看板列头由 13px/600 改为 16px/600，与 12px hint 拉开 | `frontend/src/index.css`；`frontend/src/theme.hierarchy.test.ts` 锁定阶梯，并断言不含 `ConfigProvider` / antd；[05-visual-direction](../design/05-visual-direction-and-tokens.md) |
 | **不引入新的动画库、不引入网络字体** | `motion` + `tw-animate-css` 已够用；网络字体在离线答辩环境不可用，且有隐私与首屏成本 | 字体走系统栈（`theme.tsx` 的 `fontFamily` / `fontFamilyCode`）；换字体会让全部截图证据失真 | 新增依赖必须能对应明确需求；`index.css` 不应出现 `@import url(...)` |
 | **安全默认不许为测试降级**：`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false` | 这些是产品红线，不是环境变量便利项 | ① 测试曾被 Secure cookie 打红，正确修法是 conftest 固定策略；② CSRF 非 ASCII 曾 500，是真实漏洞修复 | `backend/tests/conftest.py`、`test_security_negative.py` |
 | **已冻结数字不许随手改**：`165 passed`、`20 文件 / 129 用例`、`30 路径 / 36 操作`、docx `36 页 / 18 表 / 5 图` | 全仓多处引用，论文与答辩按同一口径 | 曾整轮统一刷新（#160/#161）；再改需论文线与工程线一起动 | `grep -r "165 passed\|129\|30 路径"` 应一致 |
@@ -167,14 +167,14 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 ## 9. 现在停在哪（实测快照）
 
-采集时间 2026-11-08，`main` = `bce3121`（#170 之后）；采集环境：`GoalRoute-wt-handover`。
+git / CI 于 2026-11-10 对照 `origin/main` = `8e711a6`（#175）复核。容器、测试文件计数、分支与工作树仍是 2026-11-08、`bce3121`、环境 `GoalRoute-wt-handover` 的记录，本次未复跑、未重数。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `bce3121`（#170 的 A11 修复已合入） | `git rev-parse --short origin/main` |
-| 最近提交 | `bce3121` #170 merge / `b5a121e` #170 A11 修复 / `b035edc` #169 / `68c6dec` #168 / `424e014` #167 / `6064f63` #166 | `git log --oneline -6` |
-| 开放 PR | 0 | `gh pr list --state open` |
-| CI | #170 的 PR run `42474154550` success（1m43s）；其 main push run `42474318264` 采集时 `in_progress`；此前 5 次均 success | `gh run list --limit 6` |
+| `origin/main` | `8e711a6`（#175 的 A12/A13 已合入；其前 `cdaf2bf` 为 #174） | `git rev-parse --short origin/main` |
+| 最近提交 | `8e711a6` #175 / `cdaf2bf` #174 / `801f40d` #173 / `6c67aba` #172 / `4af29ec` #171 / `bce3121` #170 | `git log --oneline -6` |
+| 开放 PR | 0 | `gh pr list --state open`（2026-11-10 复核为空） |
+| CI | #175 合入 `main` 的 push run `42577646848` success（1m47s）；该 PR 的 `backend` 与 `frontend` 均为 SUCCESS | `gh run list --commit 8e711a6` |
 | 运行容器 | 7 个：backend(8000) / frontend(8080) / db(5432) / redis(6379) / grafana(3000) / postgres-exporter(9187) / redis-exporter(9121) | `docker ps` |
 | 后端测试 | `165 passed`（冻结值，来源 CI 与文档；**本次未复跑**） | run `42471440108`；[coverage-baseline](../testing/coverage-baseline.md) |
 | 后端测试文件 | 24 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
@@ -186,7 +186,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 ## 10. 待办与遗留
 
-> 取数时间 2026-11-08，`main` = `bce3121`。每项都给复核命令；未决定的事不要自行处理。
+> 10.1–10.3 仍是 2026-11-08、`main` = `bce3121` 的工作树记录，本次未复测。10.4 于 2026-11-10 按 `origin/main` = `8e711a6` 对齐。每项都给复核命令；未决定的事不要自行处理。
 
 ### 10.1 需用户决策：两个工作树的未提交改动
 
@@ -254,7 +254,7 @@ docs/status-snapshot-20261107              # PR #129
 
 | 项 | 现状 | 需要谁 | 证据 |
 | --- | --- | --- | --- |
-| 台账 `GR-T-095`（A11 视觉锚点） | #174 已回填为已合入。核对时 `origin/main` = `cdaf2bf` | 不再作为第一件纯文档 PR | [TASK_LEDGER](TASK_LEDGER.md)；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1、§5 |
+| 台账 `GR-T-095` / `GR-T-096` / `GR-T-097`（A11–A13） | 均已合入。A11 由 #174 回填（#170，`bce3121`）；A12 与 A13 由 #175 合入（`8e711a6`）。A12 阶梯为 12 / 13 / 14 / 16 / 20 / 28，无 antd、无 `ConfigProvider`。A13 空态与失败态三段已写入台账。不再当作开放视觉缺口 | 不再作为第一件纯文档 PR | [TASK_LEDGER](TASK_LEDGER.md)；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1、§5 |
 | 真实模型 API key | 未接入，全程用确定性 mock 提供方；现场若要演示真模型生成计划，需先配 `MODEL_API_KEY` 并跑通开关与兜底 | 用户提供 key 与端点 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md)；[model-provider-fallback](../dev/model-provider-fallback.md) |
 | 生产/共享环境 | **BLOCK**：缺主机、域名/TLS、密钥托管、容量评估 | 用户 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 |
 | 浏览器 E2E 入 CI | 未做；只有一次性 Chrome headless + CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
