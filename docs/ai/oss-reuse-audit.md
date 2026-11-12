@@ -10,7 +10,7 @@
 
 - 门槛：**高星 + 维护活跃 + 许可证清晰（MIT / Apache-2.0 / BSD / ISC 等）**。
 - **不再以“迁移风险”作为否决理由**；只要不破坏既有硬约束即可纳入：
-  - 前端 antd 6，禁 `@ant-design/pro-components`；
+  - 前端现行栈为 Tailwind CSS 4 + Radix；不引入 antd、`@ant-design/*` 或 Umi（2026-11-04 审计原文写的是 antd 6，该句不再当作现行约束）；
   - 冻结的契约与错误码信封（`{"error":{code,message,requestId,details?}}`）；
   - 迁移可逆（Alembic upgrade/downgrade 可往返）；
   - Docker 内可运行、密钥只在 `.env`。

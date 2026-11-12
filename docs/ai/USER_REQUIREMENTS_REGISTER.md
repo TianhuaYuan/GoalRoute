@@ -25,7 +25,7 @@
 
 | 约束 | 出处（原文） |
 | --- | --- |
-| antd 6，禁 `@ant-design/pro-components` | `MAIN_AGENT_HANDBOOK.md` **H-04**：「前端 antd 6、禁 `@ant-design/pro-components`」；`frontend-ui-kit.md` §1「**已批准的前端依赖只有 Ant Design 6 基础组件、FullCalendar 7、ECharts 6。** `@ant-design/pro-components` 不是已批准依赖」；`DECISIONS.md` `D-2026-11-04-19` 授权人原话「不吃 @ant-design/pro-components」。实测：`frontend/package.json` 为 `antd ^6.0.0`，lock 文件 0 命中。 |
+| 前端现行栈为 Tailwind CSS 4 + Radix；不引入 antd、`@ant-design/*` 或 Umi | `MAIN_AGENT_HANDBOOK.md` **H-04**；`AGENTS.md` 当前技术基线；`frontend/package.json`（`tailwindcss`、`radix-ui`，无 `antd`）。2026-11-04 核查曾记 `antd ^6.0.0`，该实测已过期；下文 B-01 保留当时结论，不改写成现在仍满足 antd 6。 |
 | GitHub 为唯一事实源，Notion 停用 | `DECISIONS.md` `D-2026-11-03-01`：「**Notion 已于 2026-11-03 起停用，不读不写。**……GitHub 仓库代码与 `docs/` 为唯一事实源」；`AGENT_ROLES.md` §1 关键约束「单一事实源」。 |
 | 一切规则/文档改动走 PR；squash 合入；不强推/不改历史 | `MAIN_AGENT_HANDBOOK.md` **H-07**；§5.4「合入用 squash」；升级项 **E-03**「强推、改写历史、删数据……先等用户确认」；`AGENTS.md` 小步提交与不并行改同一文件。 |
 | 换主 agent 可接手 | `MAIN_AGENT_HANDBOOK.md` 标题「程序总负责人接手与日常执行手册」；§5「30 分钟接手清单」；`docs/handoffs/TEMPLATE.md`；`DECISIONS.md` `D-2026-11-03-02`「按角色认人，不认 Bot 显示名」。 |

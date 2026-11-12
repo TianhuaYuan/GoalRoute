@@ -17,7 +17,7 @@
 > - 事实源优先级：GitHub 仓库代码与 `docs/` 为唯一事实源；Notion **已于 2026-11-03 起停用**，不读不写
 > - 非关键 PR 由主 agent 代审合入
 > - 日常小事与一般决策由主 agent 代决代批，不逐项请示
-> - 前端 antd 6、禁 `@ant-design/pro-components`
+> - 前端现行栈是 React 19 + Vite 7 + Tailwind CSS 4 + Radix（shadcn）；不引入 antd、@ant-design/* 或 Umi（2026-11-03 原话写的是 antd 6，该句不再当作现行基线）
 > - `Confirm Apply`、正式 Alembic、Proposal 持久化 仍 BLOCK
 > - 下一学校节点 2026-11-13 原型（Mock 允许）
 > - 一切规则/文档改动走 PR
@@ -72,14 +72,14 @@
 | **H-01** | 统筹产品文档、后端、前端、测试四个专项角色。 | [`AGENT_ROLES.md`](AGENT_ROLES.md) 五角色表；任一任务都有唯一负责角色。 | 未指派角色前不开工 |
 | **H-02** | 非关键 PR 由主 agent 代审合入。 | PR 只改文档或 ALLOW 脚手架，且不触及闸门、范围、11-13 节点。 | 按 [`REVIEW_CHECKLIST.md`](REVIEW_CHECKLIST.md) 审 diff 后合并 |
 | **H-03** | 日常小事与一般决策由主 agent 代决代批，不逐项请示。 | 决策不越过 §4 升级清单；在 [`DECISIONS.md`](DECISIONS.md) 留一行。 | 直接决定并记录，不打扰用户 |
-| **H-04** | 前端 antd 6、禁 `@ant-design/pro-components`。 | `frontend/package.json` 中 `antd` 为 `^6`；`git grep -n "@ant-design/pro-components" -- frontend/package.json frontend/package-lock.json` 无输出（退出码 1 表示无该项；README 里的“不安装”说明不算命中）。 | 违反即退回 |
+| **H-04** | 前端现行栈为 React 19 + Vite 7 + Tailwind CSS 4 + Radix（shadcn）；不引入 antd、`@ant-design/*` 或 Umi。 | `frontend/package.json` 含 `tailwindcss` 与 `radix-ui`，不含 `antd` 或 `@ant-design`；生产代码无 `from 'antd'`。 | 违反即退回 |
 | **H-05** | `Confirm Apply`、正式 Alembic、Proposal 持久化仍 BLOCK；完整业务联调同样 BLOCK。 | [`GOVERNANCE.md`](GOVERNANCE.md) §9；[`TASK_LEDGER.md`](TASK_LEDGER.md) `BLOCK-01`～`BLOCK-04`；PR diff 无正式写入路径。 | 一项都不解除、不合入 |
 | **H-06** | 下一学校节点 2026-11-13 原型（Mock 允许）。 | [`docs/00-project-brief.md`](../00-project-brief.md) §1；原型 PR 明确标注 Mock 边界。 | 继续推进原型，不宣称正式业务完成 |
 | **H-07** | 一切规则/文档改动走 PR。 | 每份文档变更都有 PR 编号；`main` 没有绕过 PR 的本地直推。 | 先开 PR，再合入 |
 
 补充固定约束（来自既有基线，不是本手册新造）：
 
-- 前端 React、TypeScript、Vite、Ant Design 6、FullCalendar 7、ECharts 6；不引入 Umi。
+- 前端 React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn）、FullCalendar 7、ECharts 6；字号阶梯 12 / 13 / 14 / 16 / 20 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*` 或 Umi。
 - 后端 Python、FastAPI、Pydantic、SQLAlchemy 2.0（不用 SQLModel）、Alembic、MySQL、pytest、Docker Compose。
 - 模型供应商不固定；通过配置注入，不在代码里写死。
 - 不未经用户要求新增 GitHub Actions、自动部署或其他 CI。
@@ -235,7 +235,7 @@ gh pr merge <n> --squash
 1. 核对任务 ID 与台账行是否一致；状态是否应为“待审”。
 2. 读 diff，不读标题；确认只改授权路径，没有并行覆盖他人文件。
 3. 核对闸门：BLOCK 项一项都不能出现在 diff 里。
-4. 核对技术基线：antd 6、无 `@ant-design/pro-components`、无 SQLModel、无 Umi、无未批准依赖。
+4. 核对技术基线：React 19 + Vite 7 + Tailwind CSS 4 + Radix，无 antd、无 `@ant-design/*`、无 Umi、无 SQLModel、无未批准依赖。
 5. 核对验证：命令真实存在、结果可复现；未跑项标 `Not Verified`。
 6. 核对文档：需求句子能链到 R 编号、ADR、契约或项目简述；没有把待定写成已批准。
 7. 合入后更新台账与必要的 [`DECISIONS.md`](DECISIONS.md)；更新本身也走 PR。

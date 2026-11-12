@@ -52,7 +52,7 @@
 
 - 用户常驻要求：适用 `H-xx`（见 MAIN_AGENT_HANDBOOK §3）。
 - 闸门：<ALLOW / CONDITIONAL / BLOCK>；<写明允许与不允许的具体动作。>
-- 技术栈：<前端 antd 6、禁 @ant-design/pro-components；后端 FastAPI/SQLAlchemy 2.0、不用 SQLModel；等。>
+- 技术栈：<前端 React 19 + Vite 7 + Tailwind CSS 4 + Radix，禁 antd / @ant-design/* / Umi；后端 FastAPI/SQLAlchemy 2.0、不用 SQLModel；等。>
 - 不做：<明确列出本次不做的范围。>
 - 升级：触及 `E-01`～`E-04` 时停止，交程序总负责人，不自行决定。
 - 不得新增 CI、密钥、真实用户数据、未批准依赖。

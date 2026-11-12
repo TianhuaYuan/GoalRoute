@@ -25,8 +25,8 @@
 
 ## 3. 脚手架 / Mock PR
 
-- [ ] 技术栈符合 ADR-0001：Ant Design 6 基础组件、FullCalendar 7、ECharts 6、FastAPI、Pydantic、SQLAlchemy 2.0、Alembic 作为日后工具但本 PR 无正式迁移。
-- [ ] 没有 SQLModel，没有 Umi，没有 `@ant-design/pro-components`。
+- [ ] 技术栈符合现行前端：React 19、Vite 7、Tailwind CSS 4、Radix（shadcn）、FullCalendar 7、ECharts 6；后端为 FastAPI、Pydantic、SQLAlchemy 2.0。Alembic 作为日后工具，但本 PR 无正式迁移。
+- [ ] 没有 SQLModel，没有 Umi，没有 antd，没有 `@ant-design/*`。
 - [ ] Mock 被标明不是正式业务证据。
 - [ ] 没有 Confirm Apply 写入路径，没有 Proposal 持久化实现，没有业务 ORM 正式写入。
 - [ ] 依赖能对应到已接受 ADR 或评估报告，并注明许可证。
