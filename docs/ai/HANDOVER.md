@@ -118,7 +118,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 | 坑 | 事实 |
 | --- | --- |
-| 前端曾用 antd，后整套换掉 | 现在 `package.json` 无 `antd`、无 `@ant-design/*`，`from 'antd'` 引用为 0（本次实测）；`AGENTS.md` 的 Ant Design 6 段已过期，以 `package.json` 为准 |
+| 前端曾用 antd，后整套换掉 | 现在 `package.json` 无 `antd`、无 `@ant-design/*`，`from 'antd'` 引用为 0（本次实测）；`AGENTS.md` 当前技术基线已写成 Tailwind CSS 4 + Radix，与 `package.json` 一致。历史 ADR、台账和证据里的 antd 描述仍是当时记录 |
 | `demo@goalroute.local` 被拒 | 保留域名过不了请求校验，统一用 `demo@goalroute.dev`（`scripts/seed/seed_demo.py`） |
 | 超时判定用墙钟 | 系统时钟回退会击穿超时；#159 改为进程内单调护栏并记录墙钟回退（`28f9f13`） |
 
@@ -260,7 +260,7 @@ docs/status-snapshot-20261107              # PR #129
 | 浏览器 E2E 入 CI | 未做；只有一次性 Chrome headless + CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
 | 智能体会话 / 规划轨迹 / 方案历史 | 只有接口与测试，无前端页 | 新增页面属范围变化，先问用户 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
 | 覆盖率 | 92%（2026-11-04 实测）后未重测 | 可选 | [coverage-baseline](../testing/coverage-baseline.md) |
-| `AGENTS.md` 技术栈段过期 | 仍写 Ant Design 6 / `@ant-design/pro-components` | 前端确认后顺手改 | `AGENTS.md` vs `frontend/package.json` |
+| `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
 
 ## 11. 读什么、按什么顺序
 

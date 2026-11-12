@@ -83,7 +83,7 @@
 约束来自已接受决策，不因“先搜”而改栈：
 
 - 借鉴片段，不照搬大型架构，不整仓二开。见 ADR-0001、ADR-0003 与架构 §7。
-- 不引入 Umi，不引入 `@ant-design/pro-components`（ADR-0001 D2：实测仅兼容 antd ≤5）。ant-design-pro 只作为布局与交互参考。
+- 不引入 Umi、antd、`@ant-design/*` 或 `@ant-design/pro-components`。现行前端是 Tailwind CSS 4 + Radix，不是 Ant Design。ant-design-pro 只作为布局与交互参考。
 - 评估报告中的 AGPL/GPL/无许可证项目只作设计参考，禁止复制代码（ADR-0001）。
 - 参考仓库的技术栈不是 GoalRoute 的技术基线。Full Stack FastAPI Template 可以借鉴目录与 Compose 思路，但其 SQLModel / PostgreSQL 不跟入。
 
@@ -97,11 +97,11 @@ Agent 微循环沿用 [`WORKFLOW.md`](WORKFLOW.md)：理解任务 → 检查现�
 
 ## 7. 技术栈锁定
 
-以下是已接受 ADR 与架构基线，不是本文件新定的产品范围。模型供应商仍按 ADR-0001 D3 **暂不固定**。
+以下不是本文件新定的产品范围。模型供应商仍按 ADR-0001 D3 **暂不固定**。前端一行按现行 `frontend/package.json` 填写；ADR-0001 D2 原文里的 Ant Design 6 已不是现行前端栈。其余行仍转述已接受 ADR 与架构基线。
 
 | 层 | 锁定内容 | 依据 |
 | --- | --- | --- |
-| 前端 | React、TypeScript、Vite、Ant Design 6 基础组件；FullCalendar 7（`@fullcalendar/react`，v6 为回退）；ECharts 6 | ADR-0001 D2；架构 §7 |
+| 前端 | React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn）；FullCalendar 7；ECharts 6。字号阶梯 12 / 13 / 14 / 16 / 20 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*`、`ConfigProvider` 或 Umi | `frontend/package.json`；`AGENTS.md` 当前技术基线 |
 | 后端 | Python、FastAPI、Pydantic、SQLAlchemy 2.0 声明式模型、Alembic、MySQL、pytest、Docker Compose。**不使用 SQLModel** | ADR-0001 D1；项目简述 §5；架构 §6.1 |
 | 智能体 | Pydantic AI 方向（优先 `pydantic-ai-slim` + 所选 provider extra），封装在模型适配层。供应商、base_url、模型名经配置注入 | ADR-0001 依赖清单与 D3；架构 §7 |
 | 结构 | 模块化单体：单一 FastAPI 业务服务，单一 MySQL 业务库 | ADR-0003；架构 §3 |
