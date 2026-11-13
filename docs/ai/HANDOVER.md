@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `8e711a6`（#175 已合入 A12 字号阶梯与 A13 空态失败态；#174 已把 GR-T-095 回填为已合入）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `7c8ea90`（#178 已合入真实 DeepSeek provider 接入、质量口径 v1、提示词 v2.1、R11 方案历史页与 R12 会话页）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,10 +9,10 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `8e711a6`（#175）。GR-T-095（#174）、GR-T-096 / GR-T-097（#175）已合入。字号阶梯 12 / 13 / 14 / 16 / 20 / 28，无 antd、无 `ConfigProvider`。九页 A11–A13 主路径见验收 README |
-| 能跑吗 | 能。本机 7 个容器 Up，`/api/v1/ready` 返回 `{"status":"ok"}`，8080 可登录（`demo@goalroute.dev` / `DemoPass123!`） |
-| 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图 |
-| 最大的缺口 | ① 真实模型未接（无 key，走确定性 mock）；② 智能体会话/规划轨迹/方案历史只有接口没有页面；③ 已关闭：GR-T-095（#174）与 GR-T-096 / GR-T-097（#175）已合入，不再当作开放视觉缺口 |
+| 现在在哪 | `origin/main` = `7c8ea90`（#178）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v2（10 例）+ 质量口径 v1 落地，提示词 v2.1；方案历史页（R11/R5）与会话页（R12）已上线。后端 200 passed / 前端 24 文件 149 用例 |
+| 能跑吗 | 能（后端侧）。2026-11-13 晚实测 `docker ps`：db / backend / redis / grafana 4 个容器 Up，`/api/v1/ready` 返回 `{"status":"ok"}`；**frontend 与两个 exporter 未起**，要演示先 `docker compose up -d frontend`（或加 `--profile observability`） |
+| 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
+| 最大的缺口 | ① 质量口径 v1 只有 30 次调用样本且断言只覆盖设计用例（`empty-goal` 偶发 1.5 倍周负载），≥10 轮分布、消融与确定性 planner 质量对比未做；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检 |
 | 下一步做什么 | 按 §10 领下一项仍开放的台账；新增页面类需求先问范围 |
 | 千万别做什么 | 把前端栈换回 antd；为测试方便关安全开关；随手改论文冻结数字；并行改同一文件 |
 
@@ -58,10 +58,10 @@
 | 方案生成 → 差异预览 → 编辑/拒绝 → 确认原子写入 | **A** | 幂等、并发互斥、崩溃恢复收敛 | `test_planning_proposals.py`、`test_confirm.py`；`rehearsal-07/08*.png` |
 | 统计、日历投影、提醒（逾期/临期） | **A** | 同一份任务数据派生；U-08 阈值 3 天 | `test_tasks_execution.py`；`rehearsal-06*.png` |
 | 仪表盘 `/dashboard` | **A** | A11 已由 #170 修复：指标区改 5 列栅格，`总进度` 独占 2 列（448px）与全页唯一 28px，其余三项 20px/500 | `dashboard-1440-a11.png`；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1 |
-| 智能体会话 API（R12） | **B** | 建表 + 接口 + 测试齐，**无前端页面** | `test_agent_sessions.py`；`backend/app/api/routes/agent_sessions.py` |
-| 规划轨迹 API（R5） | **B** | 只读六步轨迹，生成阶段零写入，**无前端页面** | `routes/planning.py`；`test_requirement_gaps.py` |
-| 方案/拒绝历史 | **B** | 有 `GET /goals/{id}/proposals`，无独立历史页 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
-| 真实模型 provider | **B** | `OpenAICompatibleProvider` 已实现，**无 key、质量未验证** | `backend/app/services/providers.py` L210/L274 |
+| 智能体会话 API（R12） | **A** | 建表 + 接口 + 测试齐；#178 已补前端页 `/goals/:goalId/sessions`（只读正文 + 追加消息） | `test_agent_sessions.py`；`backend/app/api/routes/agent_sessions.py` |
+| 规划轨迹 API（R5） | **A** | 只读六步轨迹，生成阶段零写入；#178 已在方案历史页按需读取 | `routes/planning.py`；`test_requirement_gaps.py` |
+| 方案/拒绝历史 | **A** | #178 已补独立历史页 `/goals/:goalId/proposals`（只读回看） | [delivery-checklist](../demo/delivery-checklist.md) §3 |
+| 真实模型 provider | **B** | **已接入**（DeepSeek `deepseek-flash`，#178）：结构与语义断言 60/60 全过、护栏不漏放不误杀；遗留为质量分布（≥10 轮）、消融与确定性 planner 对比 | `backend/app/services/providers.py`；[real-provider 证据](../testing/evidence/2026-11-13/real-provider/README.md) |
 | 监控栈（Prometheus/Grafana/Loki + 4 告警） | **B** | 本机单实例跑通，无长期存储与值班 | `docker-compose.yml` `observability` profile；`infra/prometheus/alerts.yml` |
 | 边缘安全（限流、体积、安全头） | **B** | profile 可用，未压测、无容量基线 | `infra/nginx/`；[operations](../dev/operations.md) |
 | 备份与恢复 | **A**（脚本级） | 每日 02:30 计划任务、保留 7 份、演练 RTO 3.79 s | `scripts/backup.ps1`、`restore.ps1`；[delivery-checklist](../demo/delivery-checklist.md) §3 |
@@ -167,22 +167,22 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 ## 9. 现在停在哪（实测快照）
 
-git / CI 于 2026-11-10 对照 `origin/main` = `8e711a6`（#175）复核。容器、测试文件计数、分支与工作树仍是 2026-11-08、`bce3121`、环境 `GoalRoute-wt-handover` 的记录，本次未复跑、未重数。
+git / CI 于 2026-11-13 晚对照 `origin/main` = `7c8ea90`（#178）复核。容器与分支为本工作树当场实测；测试计数、覆盖率、OpenAPI 与论文数字沿用 2026-11-13 已归档实测（[coverage-baseline](../testing/coverage-baseline.md)、[PROJECT_STATUS](../PROJECT_STATUS.md) §1），本次未复跑。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `8e711a6`（#175 的 A12/A13 已合入；其前 `cdaf2bf` 为 #174） | `git rev-parse --short origin/main` |
-| 最近提交 | `8e711a6` #175 / `cdaf2bf` #174 / `801f40d` #173 / `6c67aba` #172 / `4af29ec` #171 / `bce3121` #170 | `git log --oneline -6` |
-| 开放 PR | 0 | `gh pr list --state open`（2026-11-10 复核为空） |
-| CI | #175 合入 `main` 的 push run `42577646848` success（1m47s）；该 PR 的 `backend` 与 `frontend` 均为 SUCCESS | `gh run list --commit 8e711a6` |
-| 运行容器 | 7 个：backend(8000) / frontend(8080) / db(5432) / redis(6379) / grafana(3000) / postgres-exporter(9187) / redis-exporter(9121) | `docker ps` |
+| `origin/main` | `7c8ea90`（#178 真实 provider 接入、质量口径 v1、R11/R12 两页 squash；其前 `aa35836` 为 #177） | `git rev-parse --short origin/main` |
+| 最近提交 | `7c8ea90` #178 / `aa35836` #177 / `5e5a758` #176 / `8e711a6` #175 / `cdaf2bf` #174 / `801f40d` #173 | `git log --oneline -6` |
+| 开放 PR | 0（本对齐 PR 之外无其他开放 PR） | `gh pr list --state open` |
+| CI | #178 的 run `43431729885`：`backend` success（1m26s）、`frontend` success（51s） | `gh pr checks 178` |
+| 运行容器 | 4 个：backend(8000) / db(5432) / redis(6379) / grafana(3000)；frontend 与 postgres-exporter / redis-exporter 未起，`/api/v1/ready` 返回 `{"status":"ok"}` | `docker ps`；`curl localhost:8000/api/v1/ready` |
 | 后端测试 | `200 passed`（2026-11-13 容器实测，质量口径 v1 后；覆盖率 `2806 / 168 / 94%`） | `docker compose exec -T backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
 | 后端测试文件 | 25 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
 | 前端测试 | `24 文件 / 149 用例`（2026-11-13 本机实测；新页：方案历史 / 智能体会话） | `npm test`（本机）；`frontend/src/**/*.test.tsx` 计数 |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
 | 论文 docx | `37 页 / 19 表 / 5 图`（2026-11-13 按 md 新口径重生成：新增 §6.5 真实模型评测与表6-3，原 6.5–6.11 顺移为 6.6–6.12；Word 实测 37 页，目录域已刷新） | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
-| 本地分支 / 工作树 | 92 个分支；6 个工作树（`GoalRoute`、`wt-demo`、`wt-demo2`、`wt-test`、`wt-thesis`、`wt-handover`） | `git branch`、`git worktree list` |
+| 本地分支 / 工作树 | 本工作树仅 `main` 一个本地分支；工作树 1 个（`GoalRoute`）；远端分支 86 个（`git branch -a` 计 87 行，`--delete-branch` 已清 `feat/frontend-r5-r12-pages`） | `git branch`、`git worktree list` |
 
 ## 10. 待办与遗留
 
@@ -255,11 +255,13 @@ docs/status-snapshot-20261107              # PR #129
 | 项 | 现状 | 需要谁 | 证据 |
 | --- | --- | --- | --- |
 | 台账 `GR-T-095` / `GR-T-096` / `GR-T-097`（A11–A13） | 均已合入。A11 由 #174 回填（#170，`bce3121`）；A12 与 A13 由 #175 合入（`8e711a6`）。A12 阶梯为 12 / 13 / 14 / 16 / 20 / 28，无 antd、无 `ConfigProvider`。A13 空态与失败态三段已写入台账。不再当作开放视觉缺口 | 不再作为第一件纯文档 PR | [TASK_LEDGER](TASK_LEDGER.md)；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1、§5 |
-| 真实模型 API key | 未接入，全程用确定性 mock 提供方；现场若要演示真模型生成计划，需先配 `MODEL_API_KEY` 并跑通开关与兜底 | 用户提供 key 与端点 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md)；[model-provider-fallback](../dev/model-provider-fallback.md) |
+| 真实模型 API key | **已接入并验证**（#178）：DeepSeek `deepseek-flash`，key 仅本机 `.env`；生成 → 确认 → 追加调整全链已实机走通。演示前确认 `docker compose up -d backend` 且 `/diagnostics/...` 显示 `effective=openai` | key 保管在用户本机 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md)；[real-provider 证据](../testing/evidence/2026-11-13/real-provider/README.md) |
 | 生产/共享环境 | **BLOCK**：缺主机、域名/TLS、密钥托管、容量评估 | 用户 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 |
 | 浏览器 E2E 入 CI | 未做；只有一次性 Chrome headless + CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
-| 智能体会话 / 规划轨迹 / 方案历史 | 只有接口与测试，无前端页 | 新增页面属范围变化，先问用户 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
-| 覆盖率 | 92%（2026-11-04 实测）后未重测 | 可选 | [coverage-baseline](../testing/coverage-baseline.md) |
+| 浏览器/UI 点检真实 provider 路径 | 未做（真实链路证据目前都是接口级） | 可选，演示前建议做一次 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 闸门 4 注记 |
+| 智能体会话 / 规划轨迹 / 方案历史 | **已补前端页**（#178：`/goals/:goalId/proposals`、`/goals/:goalId/sessions`），不再是开放缺口 | — | [delivery-checklist](../demo/delivery-checklist.md) §3 |
+| 覆盖率 | 94%（2806 / 168，2026-11-13 实测） | 已复测，本项关闭 | [coverage-baseline](../testing/coverage-baseline.md) |
+| 质量口径 v1 扩展 | 断言只覆盖设计用例；≥10 轮分布、消融、与确定性 planner 质量对比未做 | 用户决定优先级 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §8 |
 | `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
 
 ## 11. 读什么、按什么顺序
