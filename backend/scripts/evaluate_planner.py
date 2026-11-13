@@ -13,7 +13,8 @@ Each case declares up to three structural/semantic expectations:
 - `completedKept`: no COMPLETED task may appear with an operation other than
   KEEP;
 
-and up to three quality expectations (v1, recorded for every case either way):
+and three quality expectations (v1; asserted for every case since the eval
+set reached version 3, recorded either way):
 
 - `capacityRespected` (Q1): per calendar week the planned minutes of
   non-COMPLETED tasks due that week must not exceed `weeklyAvailableMinutes`;
@@ -21,9 +22,11 @@ and up to three quality expectations (v1, recorded for every case either way):
   minutes than one week of capacity;
 - `dependencyOrder` (Q3): a subtask must not be due before its parent.
 
-The deterministic fallback planner KEEPs everything and always adds three
-capacity-sized tasks, so it satisfies every expectation by construction; a
-failing row therefore measures the real model, not the harness.
+The deterministic fallback planner KEEPs everything and adds three
+capacity-sized tasks placed capacity-aware (D-2026-11-13-08: a saturated
+week is skipped when a week with headroom exists), so it satisfies every
+expectation by construction; a failing row therefore measures the real
+model, not the harness.
 
 Usage (inside the backend container):
 

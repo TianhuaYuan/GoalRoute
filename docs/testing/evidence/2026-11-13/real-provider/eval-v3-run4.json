@@ -1,0 +1,276 @@
+{
+  "generatedAt": "2026-11-13T14:14:17Z",
+  "modelProvider": "openai",
+  "providerLabels": [
+    "openai"
+  ],
+  "cases": 10,
+  "casesPassingMinCreateTasks": 10,
+  "casesPassingAllExpectations": 8,
+  "structuralValidRate": 1.0,
+  "fallbackCount": 0,
+  "fallbackRate": 0.0,
+  "avgDurationMs": 3047.38,
+  "maxDurationMs": 5011.31,
+  "note": "Mock/deterministic run unless providerLabels contains a real model name.",
+  "results": [
+    {
+      "case": "empty-goal-with-deadline",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 9,
+      "creates": 9,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 0,
+      "plannedMinutesSum": 1080,
+      "quality": {
+        "capacityRespected": false,
+        "weeksOverCapacity": {
+          "2026-W47": 840
+        },
+        "maxWeeklyLoadRatio": 1.4,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": false,
+      "failedExpectations": [
+        "capacityRespected"
+      ],
+      "diffs": 9,
+      "durationMs": 3647.38
+    },
+    {
+      "case": "existing-plan-is-kept-once",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 6,
+      "creates": 4,
+      "minCreateTasks": 0,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 1,
+      "plannedMinutesSum": 540,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.375,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 6,
+      "durationMs": 2093.68
+    },
+    {
+      "case": "no-deadline-goal",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 5,
+      "creates": 5,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 0,
+      "plannedMinutesSum": 180,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.6667,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 5,
+      "durationMs": 2189.7
+    },
+    {
+      "case": "completed-task-is-frozen",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 8,
+      "creates": 4,
+      "minCreateTasks": 0,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 3,
+      "plannedMinutesSum": 600,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.3571,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 8,
+      "durationMs": 3337.7
+    },
+    {
+      "case": "blocked-task-is-covered",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 5,
+      "creates": 2,
+      "minCreateTasks": 0,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 2,
+      "plannedMinutesSum": 390,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.5833,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 5,
+      "durationMs": 3602.72
+    },
+    {
+      "case": "tight-weekly-capacity",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 11,
+      "creates": 11,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 0,
+      "plannedMinutesSum": 610,
+      "quality": {
+        "capacityRespected": false,
+        "weeksOverCapacity": {
+          "2026-W47": 210
+        },
+        "maxWeeklyLoadRatio": 1.1667,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": false,
+      "failedExpectations": [
+        "capacityRespected"
+      ],
+      "diffs": 11,
+      "durationMs": 3697.46
+    },
+    {
+      "case": "fuzzy-goal",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 6,
+      "creates": 6,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 0,
+      "plannedMinutesSum": 390,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.8333,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 6,
+      "durationMs": 2875.92
+    },
+    {
+      "case": "long-horizon-goal",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 13,
+      "creates": 13,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 0,
+      "plannedMinutesSum": 3240,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.9524,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 13,
+      "durationMs": 5011.31
+    },
+    {
+      "case": "crowded-existing-plan",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 15,
+      "creates": 0,
+      "minCreateTasks": 0,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 12,
+      "plannedMinutesSum": 1380,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.6667,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 15,
+      "durationMs": 2414.21
+    },
+    {
+      "case": "parent-child-chain",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 5,
+      "creates": 0,
+      "minCreateTasks": 0,
+      "meetsMinCreateTasks": true,
+      "coversExistingTasks": true,
+      "completedKept": true,
+      "existingTasks": 3,
+      "plannedMinutesSum": 420,
+      "quality": {
+        "capacityRespected": true,
+        "weeksOverCapacity": {},
+        "maxWeeklyLoadRatio": 0.8,
+        "oversizedCreates": 0,
+        "dependencyOrderViolations": 0,
+        "unscheduledTasks": 0
+      },
+      "passesExpectations": true,
+      "failedExpectations": [],
+      "diffs": 5,
+      "durationMs": 1603.74
+    }
+  ]
+}

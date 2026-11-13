@@ -14,12 +14,12 @@
 | 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等、进度统计、日历投影、U-08 阈值、U-10 限窗更正、审计查询与账号隔离 | `13 passed` |
 | 可观测性 | `backend/tests/api/test_observability.py` | `X-Request-ID`、安全头、404/405/500 信封、日志字段、错误收件箱、脱敏、诊断/指标接口本地限定 | `12 passed` |
 | 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `10 passed` |
-| provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退、prompt v2 契约、JSON Output 请求约束、容错解析与重试语义 | `48 passed` |
+| provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退、prompt v2/v2.1/v2.3 契约、JSON Output 请求约束、容错解析与重试语义、兜底容量感知放置 | `50 passed` |
 | trace 标签归一化 | `backend/tests/test_planning_trace_labels.py` | 复合回退标签拆分、32 字符上限、`detail.reason` 优先 | `5 passed` |
-| 评测 harness 契约 | `backend/tests/test_evaluate_planner.py` | mock 基线可复现、逐例断言计数 | `2 passed` |
+| 评测 harness 契约 | `backend/tests/test_evaluate_planner.py` | mock 基线可复现（六断言全量）、逐例计数与质量指标、`_quality_metrics` 单元 | `4 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例 10 例（空目标×3、既有计划、已完成任务、受阻任务、小容量、模糊目标、长周期、大快照、父子链） | 已入库，可复跑 |
 
-全量：`200 passed`（2026-11-13 容器实测，真实 PostgreSQL 16）。覆盖率基线 `2806 statements / 168 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。前端：本机 `24 files / 149 passed`（2026-11-13）。
+全量：`201 passed`（2026-11-13 容器实测，真实 PostgreSQL 16）。覆盖率基线 `2836 statements / 169 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。前端：本机 `24 files / 149 passed`（2026-11-13）。
 
 ## 2. 关键验证点与证据位置
 
@@ -44,6 +44,9 @@
 | api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42）；2026-11-04 演示复跑见[端到端演示](../demo/end-to-end-demo.md) |
 | 真实模型评测（v2） | 10 例 × 3 轮 = 30 次调用：30/30 结构合法、30/30 过全部断言、0 回退、平均 2.80 s；证据 [`real-provider/eval-set-v2.md`](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) |
 | 真实模型评测（v2.1，质量口径 v1） | 30/30 过全部断言（含容量/粒度/依赖顺序质量断言）；1 次真实回退（no-op UPDATE）由确定性 planner 兜底后仍通过；证据 `eval-set-v2.md` §8 |
+| 评测集 v3 十轮分布（断言全量） | v2.1 提示词 100 次调用 88/100 行、失败全为容量断言、Q2/Q3 零违规、回退 1/100；证据 `eval-set-v2.md` §9、`eval-v3-run1..10.json` |
+| 确定性 planner 对照 | 同 10 例同断言 10/10 全过；方案千篇一律、大快照零新增——结构上限/内容下限；证据 `eval-set-v2.md` §9.3、`eval-deterministic.json` |
+| 提示词 v2.2/v2.3 迭代 | 各 100 次复测：v2.2 修复小容量用例但回退 6 次；v2.3（现行）回退压回 1 次、9/10 用例十轮全过；空目标类三版均 7–9 败（已知局限）；证据 `eval-set-v2.md` §10、`eval-v2.2/v2.3-run1..10.json` |
 | 真实方案确认应用链 | INITIAL 13 条命令与 ADJUSTMENT 22 条命令均 `APPLIED`，幂等重放与终态守卫成立；证据 [`real-provider/confirm-chain.md`](../testing/evidence/2026-11-13/real-provider/confirm-chain.md) |
 | 已完成任务护栏（真实模型） | 唯一 `COMPLETED` 任务被 `KEEP`、违规 0、写入后 `status`/`title` 不变；证据 [`real-provider/completed-task-guard.md`](../testing/evidence/2026-11-13/real-provider/completed-task-guard.md) |
 

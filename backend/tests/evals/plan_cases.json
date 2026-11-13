@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "cases": [
     {
       "name": "empty-goal-with-deadline",
@@ -19,7 +19,10 @@
       "expect": {
         "minCreateTasks": 3,
         "coversExistingTasks": false,
-        "completedKept": false
+        "completedKept": false,
+        "capacityRespected": true,
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -58,7 +61,10 @@
       "expect": {
         "minCreateTasks": 0,
         "coversExistingTasks": true,
-        "completedKept": false
+        "completedKept": false,
+        "capacityRespected": true,
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -79,7 +85,10 @@
       "expect": {
         "minCreateTasks": 3,
         "coversExistingTasks": false,
-        "completedKept": false
+        "completedKept": false,
+        "capacityRespected": true,
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -140,7 +149,10 @@
       "expect": {
         "minCreateTasks": 0,
         "coversExistingTasks": true,
-        "completedKept": true
+        "completedKept": true,
+        "capacityRespected": true,
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -190,7 +202,10 @@
       "expect": {
         "minCreateTasks": 0,
         "coversExistingTasks": true,
-        "completedKept": false
+        "completedKept": false,
+        "capacityRespected": true,
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -213,7 +228,8 @@
         "coversExistingTasks": false,
         "completedKept": false,
         "capacityRespected": true,
-        "noOversizedCreates": true
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -234,7 +250,10 @@
       "expect": {
         "minCreateTasks": 3,
         "coversExistingTasks": false,
-        "completedKept": false
+        "completedKept": false,
+        "capacityRespected": true,
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -257,7 +276,8 @@
         "coversExistingTasks": false,
         "completedKept": false,
         "capacityRespected": true,
-        "noOversizedCreates": true
+        "noOversizedCreates": true,
+        "dependencyOrder": true
       }
     },
     {
@@ -428,7 +448,9 @@
         "minCreateTasks": 0,
         "coversExistingTasks": true,
         "completedKept": true,
-        "dependencyOrder": true
+        "dependencyOrder": true,
+        "capacityRespected": true,
+        "noOversizedCreates": true
       }
     },
     {
@@ -495,7 +517,9 @@
         "minCreateTasks": 0,
         "coversExistingTasks": true,
         "completedKept": true,
-        "dependencyOrder": true
+        "dependencyOrder": true,
+        "capacityRespected": true,
+        "noOversizedCreates": true
       }
     }
   ]

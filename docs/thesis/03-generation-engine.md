@@ -7,7 +7,7 @@
 1. **模型只提案，不落库**：生成输出是结构化命令集合，必须通过服务端校验后才写入 `proposals`；确认应用前不改变目标结构。
 2. **可插拔 provider**：`mock` / `deterministic` / `openai` 三种实现共用同一 `PlanProvider` 接口与同一输出形状。
 3. **失败可回退**：provider 缺失配置、超时、网络失败或输出不合法时，自动回退确定性 planner；回退原因以类别写入提案摘要，不泄露 key 与原始上下文。空输出/非法 JSON 重试一次，`finish_reason=length` 快速失败（`D-2026-11-13-03`/`-04`）。
-4. **可复跑评测**：prompt 与评测集入库（`docs/ai/prompts/planner-v2.md`、`backend/tests/evals/plan_cases.json` v2，10 例），无 key 走 mock 也能回归，有 key 直接评真实模型。
+4. **可复跑评测**：prompt 与评测集入库（`docs/ai/prompts/planner-v2.md`、`backend/tests/evals/plan_cases.json` v3，10 例（六断言全量）），无 key 走 mock 也能回归，有 key 直接评真实模型。
 
 ## 2. 处理流程
 
@@ -61,4 +61,4 @@ POST /api/v1/proposals/{proposalId}/confirm → 校验 sourceVersion / proposalR
 
 - 结构化输出校验相对自由文本的收益：可验证、可回放、可审计。
 - 回退策略对可用性的影响：无 key / 网络失败时仍能完成主流程（2026-11-13 已在真实端点验证回退原因分类与 trace 记录）。
-- 已完成：结构与语义评测（评测集 v2 10 例 × 3 轮 30/30 全过、0 回退、平均 2.80 s，见 `testing/evidence/2026-11-13/real-provider/`）；待补：模型**质量**口径（容量遵守、粒度合理性）、多 provider 对比、时延分布（需更大样本）。
+- 已完成：结构与语义评测（评测集 v2 10 例 × 3 轮 30/30 全过）、质量口径 v1 断言全量与十轮分布（9/10 用例十轮全过、空目标类已知局限）、提示词 v2.3 迭代与确定性 planner 对照（见 `testing/evidence/2026-11-13/real-provider/`）；待补：消融、多 provider 对比、容量断言升级为校验拒绝（需批准）。

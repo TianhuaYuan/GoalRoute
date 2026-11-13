@@ -1,25 +1,25 @@
 # Planner prompt v2（`MODEL_PROVIDER=openai`）
 
 > 用途：驱动 OpenAI 兼容的 `/chat/completions` 端点生成计划命令。
-> 版本：**v2.1**，2026-11-13 生效，取代 [`planner-v1.md`](planner-v1.md)（v2 → v2.1 补入质量口径四条，见下表末行）。
+> 版本：**v2.3**，2026-11-13 生效，取代 [`planner-v1.md`](planner-v1.md)（v2 → v2.1 补入质量口径四条 → v2.2/v2.3 由 10 轮分布驱动修复，见下表末两行与 [`eval-set-v2.md`](../../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §10）。
 > 触发原因：v1 的 `after` 说明与 `StageDraft` / `TaskDraft` 不一致（STAGE 未提 `order`，TASK 未提 `stageRef`），
 > 且两个模型都在 `extra="forbid"` 下被整份判废。用 DeepSeek `deepseek-flash` 实测：v1 连续 1 次生成 0 条合法命令，
 > 全部落到 `deterministic(fallback=INVALID_PROPOSAL)`；v2 首轮即通过语义校验并产出 14 条 diff。
 > 代码位置：[`backend/app/services/providers.py`](../../../backend/app/services/providers.py)（`SYSTEM_PROMPT`、`build_user_prompt`、`validate_command_shape`）；
 > 评测集：[`backend/tests/evals/plan_cases.json`](../../../backend/tests/evals/plan_cases.json)。
 
-## v1 → v2 → v2.1 变更
+## v1 → v2 → v2.1 → v2.3 变更
 
-| 项 | v1 | v2 | v2.1（2026-11-13 补入） | 原因 |
-| --- | --- | --- | --- | --- |
-| STAGE 的 `after` | 未说明 | 明确只有 `title` + `order` | 不变 | v1 下模型输出 `status` / `startDate` / `endDate` / `objective`，被 `extra="forbid"` 拒绝 |
-| TASK 的 `after` | 列 6 个键，漏 `stageRef`、`parentTaskRef` | 逐个列出 8 个键并说明取值来源 | 不变 | 漏 `stageRef` 直接导致 `after` 校验失败 |
-| 多余键 | 未提 | 明示「不得增删」 | 不变 | 模型倾向补 `status` 等自认为合理的键 |
-| UPDATE 语义 | 未提「必须改动」 | 明示「至少改动一个字段，不改用 KEEP，禁止原样重述」 | 不变 | 真实模型在 ADJUSTMENT 里用 no-op UPDATE 表达「不修改」，触发 `UPDATE must change at least one field` 并整份回落 |
-| user 模板 | 目标字段 + 现有计划 | 增加「今天」与「本次要求（intent）」 | 不变 | v1 无时间基准，模型按训练期年份排期（实测给 2026-05 起的日期，早于当天）；`intent` 字段此前根本没进 prompt |
-| 形状示例 | 无 | 给一份两命令示例并注明不得照抄 | 不变 | 结构化输出靠描述约束的通过率明显低于给形状 |
-| **依赖顺序** | 未提 | 未提 | `parentTaskRef` 键描述追加「子任务的 dueDate 不得早于父任务的 dueDate」 | 质量口径 Q3（`D-2026-11-13-07`）：此前只能事后统计，模型无从知晓 |
-| **周容量** | 未提 | 未提 | 新增规则 7/8：每周（周一为界）到期任务的 `plannedMinutes` 之和 ≤ `weeklyAvailableMinutes`；单任务不超过一周容量 | 质量口径 Q1/Q2。v2 实测中 `fuzzy-goal`（无截止、120 分钟/周）产出 900–960 分钟不封顶，模型不知道容量是硬约束 |
+| 项 | v1 | v2 | v2.1（2026-11-13 补入） | v2.2 → v2.3（2026-11-13 深夜） | 原因 |
+| --- | --- | --- | --- | --- | --- |
+| STAGE 的 `after` | 未说明 | 明确只有 `title` + `order` | 不变 | 不变 | v1 下模型输出 `status` / `startDate` / `endDate` / `objective`，被 `extra="forbid"` 拒绝 |
+| TASK 的 `after` | 列 6 个键，漏 `stageRef`、`parentTaskRef` | 逐个列出 8 个键并说明取值来源 | 不变 | 不变 | 漏 `stageRef` 直接导致 `after` 校验失败 |
+| 多余键 | 未提 | 明示「不得增删」 | 不变 | 规则 7 明令「预算只是思考过程，不得在 after 加额外字段」（v2.3） | v2.2 的「预算」字样诱发模型往 `after` 塞 `weeklyBudget` 类键，10 轮里 6 次整份回退 |
+| UPDATE 语义 | 未提「必须改动」 | 明示「至少改动一个字段，不改用 KEEP，禁止原样重述」 | 不变 | 不变 | 真实模型在 ADJUSTMENT 里用 no-op UPDATE 表达「不修改」，触发 `UPDATE must change at least one field` 并整份回落 |
+| user 模板 | 目标字段 + 现有计划 | 增加「今天」与「本次要求（intent）」 | 不变 | 不变 | v1 无时间基准，模型按训练期年份排期（实测给 2026-05 起的日期，早于当天）；`intent` 字段此前根本没进 prompt |
+| 形状示例 | 无 | 给一份两命令示例并注明不得照抄 | 不变 | 不变 | 结构化输出靠描述约束的通过率明显低于给形状 |
+| **依赖顺序** | 未提 | 未提 | `parentTaskRef` 键描述追加「子任务的 dueDate 不得早于父任务的 dueDate」 | 不变 | 质量口径 Q3（`D-2026-11-13-07`）：此前只能事后统计，模型无从知晓 |
+| **周容量** | 未提 | 未提 | 新增规则 7/8：每周（周一为界）到期任务的 `plannedMinutes` 之和 ≤ `weeklyAvailableMinutes`；单任务不超过一周容量 | 规则 7 改写为**周预算流程**：先按周切额度、逐周装任务、装满跳下一周；截止临近宁可缩分钟/减任务也绝不超载（v2.2），并禁止预算外溢到输出字段（v2.3） | 10 轮分布（`eval-set-v2.md` §9）显示 v2.1 在「截止日期近、没有更晚的周可挪」时失效：模型用加任务代替缩分钟，tight 例 3/10 败（max 1.67）、empty-goal 例 9/10 败（max 1.60）；v2.3 后 tight 例 10 轮全过（max 1.00），empty-goal 例仍 9/10 败（物理放不下的场景，见 §10 局限） |
 
 ## system
 
@@ -64,8 +64,12 @@
 5. 用户提示里的「本次要求」若与目标冲突，以不改变已完成任务为前提。
 6. 只改真正需要改的实体。没把握是否要改的，用 KEEP 而不是 UPDATE。
 7. weeklyAvailableMinutes 是每周可投入分钟的上限。安排 dueDate 与 plannedMinutes 时，
-   让每个日历周（周一为界）内到期任务的 plannedMinutes 总和不超过该上限；
-   某一周放不下就缩小 plannedMinutes，或把任务挪到更晚的周。
+   先按周做预算：从今天到截止日期按周一为界切成若干整周，每周额度是 weeklyAvailableMinutes，
+   逐周往里装任务，某一周装满就跳到下一周，任何一周内到期任务的 plannedMinutes 总和不得超过额度。
+   已到截止日期、没有更晚的周可用时，必须缩小 plannedMinutes 或减少任务数量，
+   绝不把超过额度的分钟排进同一周——宁可整体计划保守，也不要任何一周超载。
+   周预算只是你的思考过程，绝不能因此在上面的 after 字段之外添加任何额外字段
+   （例如 weeklyBudget、week、note 之类的键）。
 8. 目标有 weeklyAvailableMinutes 时，单个任务的 plannedMinutes 不超过该上限；
    需要更长时间的工作应拆成多个任务，而不是造一个巨型任务。
 
@@ -123,7 +127,7 @@
 
 ## 评测
 
-- 数据集：[`backend/tests/evals/plan_cases.json`](../../../backend/tests/evals/plan_cases.json)（v2，10 例，三断言 + 三质量断言可选）
+- 数据集：[`backend/tests/evals/plan_cases.json`](../../../backend/tests/evals/plan_cases.json)（**v3**，10 例，六断言全量启用：三结构断言 + Q1/Q2/Q3 三质量断言）
 - 测试：`backend/tests/test_planning_provider.py`（含 `test_system_prompt_names_every_draft_field` 与
   `test_system_prompt_names_the_quality_rules_the_validator_cannot_check`，逐个核对 draft 字段与质量规则是否都出现在 prompt 里）；
   `backend/tests/test_evaluate_planner.py`（harness 契约 + `_quality_metrics` 单元）

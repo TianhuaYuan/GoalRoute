@@ -559,6 +559,14 @@ def test_system_prompt_names_the_quality_rules_the_validator_cannot_check() -> N
     assert "weeklyAvailableMinutes 是每周可投入分钟的上限" in SYSTEM_PROMPT
     assert "周一为界" in SYSTEM_PROMPT
     assert "单个任务的 plannedMinutes 不超过该上限" in SYSTEM_PROMPT
+    # v2.2: the 10-round distribution showed the model front-loading near-
+    # deadline weeks instead of budgeting per week, so rule 7 now spells out
+    # the weekly-budget procedure and the "prefer a conservative plan" rule.
+    assert "先按周做预算" in SYSTEM_PROMPT
+    assert "宁可整体计划保守，也不要任何一周超载" in SYSTEM_PROMPT
+    # v2.3: the budget wording made the model leak budget keys into `after`,
+    # so rule 7 also forbids extra fields born from the budgeting process.
+    assert "绝不能因此在上面的 after 字段之外添加任何额外字段" in SYSTEM_PROMPT
 
 
 def test_user_prompt_carries_today_and_intent() -> None:
@@ -675,4 +683,67 @@ def test_generate_plan_trace_keeps_violations_on_semantic_failure() -> None:
     assert failed, "the semantic failure must leave a trace entry"
     assert failed[-1]["detail"]["violationCount"] >= 1
     assert failed[-1]["detail"]["firstViolations"][0]["message"]
+
+
+def test_dev_planner_moves_new_tasks_out_of_a_saturated_week() -> None:
+    """Q1 on every case (eval set v3, D-2026-11-13-08).
+
+    The dev planner used to place its three fixed tasks by date ratio alone,
+    which stacked a task on top of an already-full week (the eval case
+    `parent-child-chain` makes criterion Q1 fail by construction). The
+    placement must now scan for a week with headroom, so the fallback keeps
+    satisfying every expectation the harness asserts. The snapshot here is
+    built relative to `today` so the test never rots.
+    """
+    from datetime import timedelta
+
+    from app.services.planning import design_plan
+
+    today = date.today()
+    goal = SimpleNamespace(
+        title="依赖链计划核对",
+        description=None,
+        category="project",
+        priority="NORMAL",
+        due_date=today + timedelta(days=27),
+        weekly_available_minutes=300,
+        completion_criteria=None,
+    )
+    # Saturate the exact week the 0.95-ratio step would land in (today+25).
+    saturated_due = today + timedelta(days=25)
+    snapshot = {
+        "stages": [{"stageId": "stg-1", "title": "准备", "order": 1}],
+        "tasks": [
+            {
+                "taskId": "tsk-1",
+                "title": "写实现方案",
+                "stageRef": "stg-1",
+                "parentTaskRef": None,
+                "status": "TODO",
+                "dueDate": saturated_due.isoformat(),
+                "priority": "HIGH",
+                "plannedMinutes": 300,
+                "completionCriteria": "方案评审通过。",
+            }
+        ],
+    }
+
+    commands = design_plan(goal, snapshot)  # type: ignore[arg-type]
+    creates = [
+        item["after"]
+        for item in commands
+        if item["operation"] == "CREATE" and item["entityType"] == "TASK"
+    ]
+    assert len(creates) == 3
+
+    saturated_week = saturated_due.isocalendar()[:2]
+    loads: dict[tuple[int, int], int] = {saturated_week: 300}
+    for after in creates:
+        due = date.fromisoformat(after["dueDate"])
+        assert due.isocalendar()[:2] != saturated_week, "must not land in the full week"
+        key = due.isocalendar()[:2]
+        loads[key] = loads.get(key, 0) + after["plannedMinutes"]
+        assert due >= today, "due dates must not move before today"
+        assert due <= goal.due_date, "due dates must not move past the goal deadline"
+    assert all(minutes <= 300 for minutes in loads.values()), "Q1: weekly cap"
 

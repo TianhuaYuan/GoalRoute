@@ -157,6 +157,16 @@ TOTAL                                2806    168    94%
 
 以上为 2026-11-13 实测值（`pytest -q --cov=app`，197 passed；189 条时的分模块分布与本次同为 `2806 statements`，分模块百分比未重列，差值集中在 `planning.py`）。
 
+## 第四次复测（2026-11-13 深夜，`GR-T-142`/`GR-T-143`）
+
+```text
+TOTAL  2836 statements  169 missed  94% coverage
+201 passed, 1 warning in 68.25s
+```
+
+- 变更来源：`design_plan` 容量感知放置（`planning.py` +~30 语句）与日期无关单测（+1 条）、提示词 v2.3 断言句（不增计数）。197 → 200 → 201 三步与 2806/168 → 2836/169 的差值全部集中在 `app/services/planning.py`。
+- `providers.py` 89% 不变；真实 HTTP 分支仍未覆盖（同下「已知未覆盖原因」第 1 条）。
+
 
 ## 已知未覆盖原因
 
