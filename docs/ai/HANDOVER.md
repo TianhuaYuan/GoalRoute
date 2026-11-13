@@ -9,10 +9,10 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `7c8ea90`（#178）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v2（10 例）+ 质量口径 v1 落地，提示词 v2.1；方案历史页（R11/R5）与会话页（R12）已上线。后端 200 passed / 前端 24 文件 149 用例 |
+| 现在在哪 | `origin/main` = `7c8ea90`（#178）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线。后端 201 passed / 前端 24 文件 149 用例 |
 | 能跑吗 | 能（后端侧）。2026-11-13 晚实测 `docker ps`：db / backend / redis / grafana 4 个容器 Up，`/api/v1/ready` 返回 `{"status":"ok"}`；**frontend 与两个 exporter 未起**，要演示先 `docker compose up -d frontend`（或加 `--profile observability`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
-| 最大的缺口 | ① 质量口径 v1 只有 30 次调用样本且断言只覆盖设计用例（`empty-goal` 偶发 1.5 倍周负载），≥10 轮分布、消融与确定性 planner 质量对比未做；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检 |
+| 最大的缺口 | ① 容量遵守（Q1）在「截止日期 × 目标体量」冲突场景系统性失败（empty-goal 类用例三版提示词均 7–9/10 败，max 1.6 倍周负载），提示词层修不掉——升级为校验拒绝需用户批准；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检；④ 消融与其他模型/温度对比未做（分布仅单一配置） |
 | 下一步做什么 | 按 §10 领下一项仍开放的台账；新增页面类需求先问范围 |
 | 千万别做什么 | 把前端栈换回 antd；为测试方便关安全开关；随手改论文冻结数字；并行改同一文件 |
 
@@ -40,7 +40,7 @@
 | --- | --- | --- | --- |
 | **必须能演示** | 8 分钟主链路：登录 → 三个演示目标 → 看板拖拽 → 执行记录保存 → 方案预览/确认 → 统计/日历 | 在 8080 上按 [defense-8min-script.md](../demo/defense-8min-script.md) 一次跑完，每步有截图或终端输出 | [evidence/2026-11-08/redesign/acceptance](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §3 全通过 |
 | **必须能复现** | 后端 `165 passed`、前端 `20 文件 / 129 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0007` | 命令跑出上述数字；不一致即失败 | CI run `42471440108`；[coverage-baseline](../testing/coverage-baseline.md) |
-| **论文口径** | docx `37 页 / 19 表 / 5 图`（2026-11-13 重生成）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
+| **论文口径** | docx `39 页 / 19 表 / 5 图`（2026-11-13 第三批手术后 Word 实测）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | **加分项（不作为验收门槛）** | 单机监控栈（Prometheus/Grafana/Loki + 4 条告警）、备份恢复演练（RTO 3.79 s）、边缘限流/安全头、性能基线、315 任务规模、8 条并发用例 | 有命令与真实输出即可，不承诺生产级 | [delivery-checklist](../demo/delivery-checklist.md) §3；[evidence 目录](../testing/evidence/) |
 | **明确不承诺** | 生产可用性、真实模型生成质量、浏览器 E2E 自动化入 CI、A11 人工视觉复核（除已留证据页） | 一律按 `Not Verified` / `BLOCK` 写 | [delivery-checklist](../demo/delivery-checklist.md) §6 |
 
@@ -61,7 +61,7 @@
 | 智能体会话 API（R12） | **A** | 建表 + 接口 + 测试齐；#178 已补前端页 `/goals/:goalId/sessions`（只读正文 + 追加消息） | `test_agent_sessions.py`；`backend/app/api/routes/agent_sessions.py` |
 | 规划轨迹 API（R5） | **A** | 只读六步轨迹，生成阶段零写入；#178 已在方案历史页按需读取 | `routes/planning.py`；`test_requirement_gaps.py` |
 | 方案/拒绝历史 | **A** | #178 已补独立历史页 `/goals/:goalId/proposals`（只读回看） | [delivery-checklist](../demo/delivery-checklist.md) §3 |
-| 真实模型 provider | **B** | **已接入**（DeepSeek `deepseek-flash`，#178）：结构与语义断言 60/60 全过、护栏不漏放不误杀；遗留为质量分布（≥10 轮）、消融与确定性 planner 对比 | `backend/app/services/providers.py`；[real-provider 证据](../testing/evidence/2026-11-13/real-provider/README.md) |
+| 真实模型 provider | **A**（结构）/ **B**（质量分域） | **已接入**（DeepSeek `deepseek-flash`）：评测集 v3 全断言下三版提示词各 10 轮，结构合法 300/300、Q2/Q3 零违规、回退 ≤1%；确定性对照 10/10（结构上限/内容下限分工）。分域局限：empty-goal 类 Q1 系统性失败（9/10，提示词层修不掉）；消融与跨模型对比未做 | `backend/app/services/providers.py`；[real-provider 证据](../testing/evidence/2026-11-13/real-provider/README.md) §7 |
 | 监控栈（Prometheus/Grafana/Loki + 4 告警） | **B** | 本机单实例跑通，无长期存储与值班 | `docker-compose.yml` `observability` profile；`infra/prometheus/alerts.yml` |
 | 边缘安全（限流、体积、安全头） | **B** | profile 可用，未压测、无容量基线 | `infra/nginx/`；[operations](../dev/operations.md) |
 | 备份与恢复 | **A**（脚本级） | 每日 02:30 计划任务、保留 7 份、演练 RTO 3.79 s | `scripts/backup.ps1`、`restore.ps1`；[delivery-checklist](../demo/delivery-checklist.md) §3 |
@@ -133,7 +133,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | **字号只用 token 阶梯**：12 / 13 / 14 / 16 / 20 / 28，禁止 15 / 17 / 18 / 26 等中间值，也不再补 34px 档 | #175 把 `--text-*` / `--gr-text-*` 定在这六档（`--text-3xl` 与 `.gr-metric` 都是 28px）。没有 antd，也没有 `ConfigProvider`。未加第七档 | tasks 页曾出现 2 个 10px 排序箭头，改 12px 后才通过；看板列头由 13px/600 改为 16px/600，与 12px hint 拉开 | `frontend/src/index.css`；`frontend/src/theme.hierarchy.test.ts` 锁定阶梯，并断言不含 `ConfigProvider` / antd；[05-visual-direction](../design/05-visual-direction-and-tokens.md) |
 | **不引入新的动画库、不引入网络字体** | `motion` + `tw-animate-css` 已够用；网络字体在离线答辩环境不可用，且有隐私与首屏成本 | 字体走系统栈（`theme.tsx` 的 `fontFamily` / `fontFamilyCode`）；换字体会让全部截图证据失真 | 新增依赖必须能对应明确需求；`index.css` 不应出现 `@import url(...)` |
 | **安全默认不许为测试降级**：`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false` | 这些是产品红线，不是环境变量便利项 | ① 测试曾被 Secure cookie 打红，正确修法是 conftest 固定策略；② CSRF 非 ASCII 曾 500，是真实漏洞修复 | `backend/tests/conftest.py`、`test_security_negative.py` |
-| **已冻结数字不许随手改**：`200 passed`（2026-11-13 起；此前 165→197→200 同日两批移动）、`24 文件 / 149 用例`（此前 20/129）、`30 路径 / 36 操作`、docx `37 页 / 19 表 / 5 图`（2026-11-13 重生成核计） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动一次（论文 md 线同批），之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二次整体移动（接入真实 provider + 评测集 v2） | `grep -r "197 passed\|149\|30 路径"` 应一致；历史时点记录保留原数字 |
+| **已冻结数字不许随手改**：`201 passed`（2026-11-13 起；此前 165→197→200→201 同日三批移动）、`2836 语句 / 169 missed / 94%`（此前 2806/168）、`24 文件 / 149 用例`（此前 20/129）、`30 路径 / 36 操作`、docx `39 页 / 19 表 / 5 图`（2026-11-13 第三批手术后复测） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动（论文 md 线同批），之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二、三次整体移动（接入真实 provider + 评测集 v2 + 质量口径 10 轮分布） | `grep -r "200 passed\|149\|30 路径"` 应一致；历史时点记录保留原数字 |
 | **单一任务数据源**：看板/日历/统计都从同一份任务表派生 | 需求 §4.1 明确“不得为不同视图维护互相矛盾的任务副本” | 看板改状态复用 `PATCH` + `sourceVersion`（#99），没有另存副本 | 新增视图时先问：数据从哪来，写回走哪个接口 |
 | **模型不得直接改库；未确认/校验失败数据不变** | 核心流程就是“待审方案 + 用户确认” | 确认链路补了幂等、锁、崩溃恢复测试（`test_confirm.py`） | 涉及写入的 PR 必须覆盖失败路径用例 |
 | **生产/共享环境保持 BLOCK** | 缺主机、TLS、密钥托管、容量评估 | 本机能跑 ≠ 可上线；越权宣布会造成交付事故 | 文档里出现“已上线/生产可用”即为错误 |
@@ -176,12 +176,12 @@ git / CI 于 2026-11-13 晚对照 `origin/main` = `7c8ea90`（#178）复核。�
 | 开放 PR | 0（本对齐 PR 之外无其他开放 PR） | `gh pr list --state open` |
 | CI | #178 的 run `43431729885`：`backend` success（1m26s）、`frontend` success（51s） | `gh pr checks 178` |
 | 运行容器 | 4 个：backend(8000) / db(5432) / redis(6379) / grafana(3000)；frontend 与 postgres-exporter / redis-exporter 未起，`/api/v1/ready` 返回 `{"status":"ok"}` | `docker ps`；`curl localhost:8000/api/v1/ready` |
-| 后端测试 | `200 passed`（2026-11-13 容器实测，质量口径 v1 后；覆盖率 `2806 / 168 / 94%`） | `docker compose exec -T backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
+| 后端测试 | `201 passed`（2026-11-13 深夜容器实测，评测集 v3 + 提示词 v2.3 后；覆盖率 `2836 / 169 / 94%`） | `docker compose exec -T backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
 | 后端测试文件 | 25 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
 | 前端测试 | `24 文件 / 149 用例`（2026-11-13 本机实测；新页：方案历史 / 智能体会话） | `npm test`（本机）；`frontend/src/**/*.test.tsx` 计数 |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
-| 论文 docx | `37 页 / 19 表 / 5 图`（2026-11-13 按 md 新口径重生成：新增 §6.5 真实模型评测与表6-3，原 6.5–6.11 顺移为 6.6–6.12；Word 实测 37 页，目录域已刷新） | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
+| 论文 docx | `39 页 / 19 表 / 5 图`（2026-11-13 第三批手术后 Word 实测、目录域刷新：新增十轮分布与提示词迭代两段、表6-3 重写为 v3 口径） | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
 | 本地分支 / 工作树 | 本工作树仅 `main` 一个本地分支；工作树 1 个（`GoalRoute`）；远端分支 86 个（`git branch -a` 计 87 行，`--delete-branch` 已清 `feat/frontend-r5-r12-pages`） | `git branch`、`git worktree list` |
 
 ## 10. 待办与遗留
@@ -260,8 +260,8 @@ docs/status-snapshot-20261107              # PR #129
 | 浏览器 E2E 入 CI | 未做；只有一次性 Chrome headless + CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
 | 浏览器/UI 点检真实 provider 路径 | 未做（真实链路证据目前都是接口级） | 可选，演示前建议做一次 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 闸门 4 注记 |
 | 智能体会话 / 规划轨迹 / 方案历史 | **已补前端页**（#178：`/goals/:goalId/proposals`、`/goals/:goalId/sessions`），不再是开放缺口 | — | [delivery-checklist](../demo/delivery-checklist.md) §3 |
-| 覆盖率 | 94%（2806 / 168，2026-11-13 实测） | 已复测，本项关闭 | [coverage-baseline](../testing/coverage-baseline.md) |
-| 质量口径 v1 扩展 | 断言只覆盖设计用例；≥10 轮分布、消融、与确定性 planner 质量对比未做 | 用户决定优先级 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §8 |
+| 覆盖率 | 94%（2836 / 169，2026-11-13 深夜实测） | 已复测，本项关闭 | [coverage-baseline](../testing/coverage-baseline.md) |
+| 质量口径 v1 扩展 | **已完成**（`GR-T-142`/`-143`）：断言全 10 例、10 轮分布（v2.1 88/100、v2.3 91/100）、确定性对照 10/10、提示词 v2.3 修复 tight 例。**新遗留**：empty-goal 类场景 Q1 系统性失败（9/10），升级为校验拒绝需用户批准 | 用户批准 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §9/§10 |
 | `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
 
 ## 11. 读什么、按什么顺序
