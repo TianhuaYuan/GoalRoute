@@ -13,6 +13,12 @@ import { useDemoSession } from './session';
 
 const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => ({ default: module.CalendarPage })));
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const ProposalHistoryPage = lazy(() =>
+  import('./pages/ProposalHistoryPage').then((module) => ({ default: module.ProposalHistoryPage })),
+);
+const AgentSessionsPage = lazy(() =>
+  import('./pages/AgentSessionsPage').then((module) => ({ default: module.AgentSessionsPage })),
+);
 const StyleGuidePage = lazy(() =>
   import('./pages/StyleGuidePage').then((module) => ({ default: module.StyleGuidePage })),
 );
@@ -60,6 +66,22 @@ export function AppRoutes() {
         <Route path="/goals/:goalId/board" element={<BoardPage />} />
         <Route path="/goals/:goalId/execution" element={<ExecutionPage />} />
         <Route path="/goals/:goalId/planning" element={<PlanningPage />} />
+        <Route
+          path="/goals/:goalId/proposals"
+          element={
+            <LaterPage>
+              <ProposalHistoryPage />
+            </LaterPage>
+          }
+        />
+        <Route
+          path="/goals/:goalId/sessions"
+          element={
+            <LaterPage>
+              <AgentSessionsPage />
+            </LaterPage>
+          }
+        />
         <Route
           path="/goals/:goalId/calendar"
           element={

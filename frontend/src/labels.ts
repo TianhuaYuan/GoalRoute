@@ -1,4 +1,4 @@
-import type { DiffOperation, EntityType, ProposalMode, TaskStatus } from './types';
+import type { DiffOperation, EntityType, ProposalMode, ProposalStatus, TaskStatus } from './types';
 
 export const DEMO_USER_LABEL = '演示用户';
 
@@ -24,6 +24,34 @@ export const ENTITY_LABEL: Record<EntityType, string> = {
 export const MODE_LABEL: Record<ProposalMode, string> = {
   INITIAL: '初始规划',
   ADJUSTMENT: '调整',
+};
+
+/** 方案在历史列表中的状态文案（契约 §4：只有这三种公共状态）。 */
+export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
+  PENDING_REVIEW: '待审',
+  APPLIED: '已应用',
+  REJECTED: '已拒绝',
+};
+
+/** R12 会话状态。 */
+export const SESSION_STATUS_LABEL: Record<'ACTIVE' | 'CLOSED', string> = {
+  ACTIVE: '进行中',
+  CLOSED: '已关闭',
+};
+
+/** 会话消息角色。 */
+export const MESSAGE_ROLE_LABEL: Record<'USER' | 'ASSISTANT' | 'TOOL' | 'SYSTEM', string> = {
+  USER: '用户',
+  ASSISTANT: '助手',
+  TOOL: '工具',
+  SYSTEM: '系统',
+};
+
+/** R5 轨迹单步结果。 */
+export const TRACE_STATUS_LABEL: Record<'OK' | 'FALLBACK' | 'FAILED', string> = {
+  OK: '成功',
+  FALLBACK: '回退',
+  FAILED: '失败',
 };
 
 export const FIELD_LABEL: Record<string, string> = {

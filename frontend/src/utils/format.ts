@@ -21,3 +21,10 @@ export function relativeDueLabel(dueDate: string | null, now: Dayjs = dayjs()): 
   if (days > 1) return `${days} 天后到期`;
   return `逾期 ${Math.abs(days)} 天`;
 }
+
+/** 时间点按本地时区显示到分钟；无效或缺失值统一显示「—」，不暴露裸 ISO 串。 */
+export function formatTimestamp(value: string | null | undefined): string {
+  if (!value) return '—';
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm') : '—';
+}

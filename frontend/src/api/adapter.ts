@@ -220,6 +220,68 @@ export interface GoalCalendarDto {
   unscheduledTaskCount: number;
 }
 
+/** R12 会话与消息：与 `backend/app/schemas/agent_sessions.py` 对齐。 */
+export type AgentMessageRole = 'USER' | 'ASSISTANT' | 'TOOL' | 'SYSTEM';
+
+export interface AgentSessionDto {
+  sessionId: string;
+  goalId: string | null;
+  title: string | null;
+  status: 'ACTIVE' | 'CLOSED';
+  startedAt: string;
+  lastActivityAt: string;
+  createdAt: string;
+}
+
+export interface AgentMessageDto {
+  messageId: string;
+  sessionId: string;
+  role: AgentMessageRole;
+  content: string;
+  sequenceNo: number;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface AgentSessionDetailDto extends AgentSessionDto {
+  messages: AgentMessageDto[];
+}
+
+export interface AgentSessionListDto {
+  items: AgentSessionDto[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AgentMessageCreateDto {
+  message: AgentMessageDto;
+  replayed: boolean;
+}
+
+/** R5 规划轨迹：与 `backend/app/schemas/proposals.py` 的 `PlanningTraceOut` 对齐。 */
+export interface PlanningTraceStepDto {
+  sequence: number;
+  step: string;
+  status: 'OK' | 'FALLBACK' | 'FAILED';
+  provider: string | null;
+  durationMs: number;
+  detail: Record<string, unknown>;
+  recordedAt: string;
+}
+
+export interface PlanningTraceDto {
+  attemptId: string;
+  goalId: string;
+  status: AttemptDto['status'];
+  provider: string | null;
+  mock: boolean;
+  fallbackReason: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  steps: PlanningTraceStepDto[];
+}
+
 export interface ProposalUpdatePayload {
   proposalRevision: number;
   summary: string | null;
@@ -353,6 +415,7 @@ export function toProposal(dto: ProposalDto): MockProposal {
   const summary = dto.summary ?? '（服务端未返回摘要）';
   return {
     proposalId: dto.proposalId,
+    attemptId: dto.attemptId,
     goalId: dto.goalId,
     mode: dto.mode,
     status: dto.status,

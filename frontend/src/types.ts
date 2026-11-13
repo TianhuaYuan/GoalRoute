@@ -125,6 +125,8 @@ export interface PlanMessage {
 
 export interface MockProposal {
   proposalId: string;
+  /** 生成该方案的尝试 ID。真实接口模式用它读取规划轨迹。 */
+  attemptId?: string;
   goalId: string;
   mode: ProposalMode;
   status: ProposalStatus;
