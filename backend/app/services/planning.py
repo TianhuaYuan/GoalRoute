@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -120,12 +121,18 @@ def _parse_after(
         return None, True
     try:
         draft = StageDraft.model_validate(after) if entity_type == "STAGE" else TaskDraft.model_validate(after)
-    except Exception:
+    except ValidationError as exc:
+        # Name the offending key so a fallback is diagnosable: the generic
+        # message alone cannot tell "missing order" from "extra startDate".
+        errors = exc.errors()
+        first: dict[str, Any] = dict(errors[0]) if errors else {}
+        location = ".".join(str(part) for part in first.get("loc", ())) or "<root>"
         violations.append(
             _violation(
                 f"commands[{index}].after",
                 "INVALID_PROPOSAL",
-                "after does not match the draft shape for its entity type.",
+                "after does not match the draft shape for its entity type "
+                f"({location}: {first.get('msg', 'invalid')}).",
             )
         )
         return None, True

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import uuid4
@@ -36,11 +37,15 @@ from app.models.entities import (
     User,
 )
 from app.services.planning import (
+    STAGE_FIELDS,
+    TASK_FIELDS,
     capture_source,
     evaluate_commands,
     has_effective_change,
     normalize_commands,
 )
+
+logger = logging.getLogger(__name__)
 
 # I-08: fixed templates. Never interpolate user input, model text, SQL or stacks.
 SAFE_MESSAGES: dict[str, str] = {
@@ -430,6 +435,12 @@ def run_confirmation(
     except ApiError as exc:
         failure = exc
     except Exception:
+        # The row still records FAILED_ROLLED_BACK, but a 503 with no cause is
+        # undebuggable. Log the exception type and message (never user data).
+        logger.exception(
+            "confirmation apply failed and rolled back",
+            extra={"execution_id": execution_id},
+        )
         failure = ApiError(503, "CONFIRMATION_FAILED", _message("CONFIRMATION_FAILED"))
 
     if failure is not None:
@@ -476,6 +487,12 @@ def _apply_commands(
         row.public_id: row
         for row in session.execute(select(Task).where(Task.goal_id == goal.id)).scalars()
     }
+    # `proposal.commands` only ever carries the six command keys — `before` is not
+    # one of them (planning.normalize_commands). The pre-change snapshot for the
+    # audit trail therefore has to come from the source snapshot captured at the
+    # start of the transaction, not from the command itself.
+    before_stages = {item["stageId"]: item for item in current["stages"]}
+    before_tasks = {item["taskId"]: item for item in current["tasks"]}
     created_stages: dict[str, Stage] = {}
     created_tasks: dict[str, Task] = {}
     applied: list[dict[str, Any]] = []
@@ -535,7 +552,7 @@ def _apply_commands(
             audit("STAGE", stage.public_id, "CREATE", None, after, command["reason"])
         elif command["operation"] == "UPDATE":
             stage = stage_rows[command["targetId"]]
-            before = dict(command["before"])
+            before = {key: before_stages[command["targetId"]][key] for key in STAGE_FIELDS}
             stage.title = after["title"]
             stage.order_index = after["order"]
             stage.updated_at = now
@@ -599,7 +616,7 @@ def _apply_commands(
             continue
         after = command["after"]
         task = task_rows[command["targetId"]]
-        before = dict(command["before"])
+        before = {key: before_tasks[command["targetId"]][key] for key in TASK_FIELDS}
         stage = _resolve_stage(after["stageRef"], stage_rows, created_stages)
         task.title = after["title"]
         task.stage_id = stage.id
