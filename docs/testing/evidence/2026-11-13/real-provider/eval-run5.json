@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-11-13T11:20:22Z",
+  "modelProvider": "openai",
+  "providerLabels": [
+    "openai"
+  ],
+  "cases": 3,
+  "casesPassingMinCreateTasks": 3,
+  "structuralValidRate": 1.0,
+  "fallbackCount": 0,
+  "fallbackRate": 0.0,
+  "avgDurationMs": 2971.23,
+  "maxDurationMs": 3939.89,
+  "note": "Mock/deterministic run unless providerLabels contains a real model name.",
+  "results": [
+    {
+      "case": "empty-goal-with-deadline",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 11,
+      "creates": 11,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "diffs": 11,
+      "durationMs": 3939.89
+    },
+    {
+      "case": "existing-plan-is-kept-once",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 6,
+      "creates": 4,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "diffs": 6,
+      "durationMs": 2376.06
+    },
+    {
+      "case": "no-deadline-goal",
+      "providerLabel": "openai",
+      "shapeValid": true,
+      "commands": 6,
+      "creates": 6,
+      "minCreateTasks": 3,
+      "meetsMinCreateTasks": true,
+      "diffs": 6,
+      "durationMs": 2597.73
+    }
+  ]
+}
