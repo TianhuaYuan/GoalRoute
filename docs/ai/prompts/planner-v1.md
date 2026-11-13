@@ -1,5 +1,8 @@
 # Planner prompt v1（`MODEL_PROVIDER=openai`）
 
+> **已被 v2 取代（2026-11-13）**：v1 的 `after` 说明与 `StageDraft` / `TaskDraft` 契约不一致，真实模型输出 100% 被判废并回退。
+> 现行提示词见 [`planner-v2.md`](planner-v2.md)；本文件只保留作历史对照与论文中的版本对照材料。
+
 > 用途：驱动 OpenAI 兼容的 `/chat/completions` 端点生成计划命令。提示词与校验规则一起版本化；改动必须同时更新 `backend/tests/evals/plan_cases.json` 的期望，并在 PR 里写明评测结果。
 > 代码位置：[`backend/app/services/providers.py`](../../../backend/app/services/providers.py)（`SYSTEM_PROMPT`、`validate_command_shape`）；评测集：[`backend/tests/evals/plan_cases.json`](../../../backend/tests/evals/plan_cases.json)。
 

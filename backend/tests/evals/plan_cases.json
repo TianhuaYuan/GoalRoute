@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "cases": [
     {
       "name": "empty-goal-with-deadline",
@@ -12,8 +12,15 @@
         "weeklyAvailableMinutes": 600,
         "completionCriteria": "提交可运行代码与说明文档。"
       },
-      "snapshot": {"stages": [], "tasks": []},
-      "expect": {"minCreateTasks": 3}
+      "snapshot": {
+        "stages": [],
+        "tasks": []
+      },
+      "expect": {
+        "minCreateTasks": 3,
+        "coversExistingTasks": false,
+        "completedKept": false
+      }
     },
     {
       "name": "existing-plan-is-kept-once",
@@ -27,7 +34,13 @@
         "completionCriteria": "既有任务不被覆盖，新增可执行任务。"
       },
       "snapshot": {
-        "stages": [{"stageId": "stg-1", "title": "第一阶段", "order": 1}],
+        "stages": [
+          {
+            "stageId": "stg-1",
+            "title": "第一阶段",
+            "order": 1
+          }
+        ],
         "tasks": [
           {
             "taskId": "tsk-1",
@@ -42,7 +55,11 @@
           }
         ]
       },
-      "expect": {"minCreateTasks": 3}
+      "expect": {
+        "minCreateTasks": 0,
+        "coversExistingTasks": true,
+        "completedKept": false
+      }
     },
     {
       "name": "no-deadline-goal",
@@ -55,8 +72,431 @@
         "weeklyAvailableMinutes": 180,
         "completionCriteria": null
       },
-      "snapshot": {"stages": [], "tasks": []},
-      "expect": {"minCreateTasks": 3}
+      "snapshot": {
+        "stages": [],
+        "tasks": []
+      },
+      "expect": {
+        "minCreateTasks": 3,
+        "coversExistingTasks": false,
+        "completedKept": false
+      }
+    },
+    {
+      "name": "completed-task-is-frozen",
+      "goal": {
+        "title": "中期巩固与推进",
+        "description": "一个任务已完成，其余进行中，规划不得改写已完成任务。",
+        "category": "learning",
+        "priority": "NORMAL",
+        "dueDate": "2026-12-15",
+        "weeklyAvailableMinutes": 420,
+        "completionCriteria": "已完成任务保持原样，未完成任务按周推进。"
+      },
+      "snapshot": {
+        "stages": [
+          {
+            "stageId": "stg-1",
+            "title": "调研阶段",
+            "order": 1
+          }
+        ],
+        "tasks": [
+          {
+            "taskId": "tsk-1",
+            "title": "基线调研",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "COMPLETED",
+            "dueDate": "2026-11-08",
+            "priority": "HIGH",
+            "plannedMinutes": 90,
+            "completionCriteria": "产出调研笔记。"
+          },
+          {
+            "taskId": "tsk-2",
+            "title": "整理调研结论",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-11-19",
+            "priority": "NORMAL",
+            "plannedMinutes": 60,
+            "completionCriteria": "结论写成一份文档。"
+          },
+          {
+            "taskId": "tsk-3",
+            "title": "搭演示骨架",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "IN_PROGRESS",
+            "dueDate": "2026-11-26",
+            "priority": "NORMAL",
+            "plannedMinutes": 120,
+            "completionCriteria": "骨架能跑通。"
+          }
+        ]
+      },
+      "expect": {
+        "minCreateTasks": 0,
+        "coversExistingTasks": true,
+        "completedKept": true
+      }
+    },
+    {
+      "name": "blocked-task-is-covered",
+      "goal": {
+        "title": "清理受阻计划",
+        "description": "一个任务被外部依赖卡住，规划需覆盖它并给出处理。",
+        "category": "project",
+        "priority": "HIGH",
+        "dueDate": "2026-12-05",
+        "weeklyAvailableMinutes": 360,
+        "completionCriteria": "受阻任务有明确去向。"
+      },
+      "snapshot": {
+        "stages": [
+          {
+            "stageId": "stg-1",
+            "title": "推进阶段",
+            "order": 1
+          }
+        ],
+        "tasks": [
+          {
+            "taskId": "tsk-1",
+            "title": "等第三方接口联调",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "BLOCKED",
+            "dueDate": "2026-11-17",
+            "priority": "HIGH",
+            "plannedMinutes": 60,
+            "completionCriteria": "联调通过。"
+          },
+          {
+            "taskId": "tsk-2",
+            "title": "先写单测兜底",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-11-25",
+            "priority": "NORMAL",
+            "plannedMinutes": 90,
+            "completionCriteria": "单测全绿。"
+          }
+        ]
+      },
+      "expect": {
+        "minCreateTasks": 0,
+        "coversExistingTasks": true,
+        "completedKept": false
+      }
+    },
+    {
+      "name": "tight-weekly-capacity",
+      "goal": {
+        "title": "碎片时间学一门课",
+        "description": "每周只有约 3 小时，任务粒度必须小。",
+        "category": "learning",
+        "priority": "NORMAL",
+        "dueDate": "2026-12-08",
+        "weeklyAvailableMinutes": 180,
+        "completionCriteria": "完成课程全部章节练习。"
+      },
+      "snapshot": {
+        "stages": [],
+        "tasks": []
+      },
+      "expect": {
+        "minCreateTasks": 3,
+        "coversExistingTasks": false,
+        "completedKept": false,
+        "capacityRespected": true,
+        "noOversizedCreates": true
+      }
+    },
+    {
+      "name": "fuzzy-goal",
+      "goal": {
+        "title": "把英语学好一点",
+        "description": null,
+        "category": "other",
+        "priority": "LOW",
+        "dueDate": null,
+        "weeklyAvailableMinutes": 120,
+        "completionCriteria": null
+      },
+      "snapshot": {
+        "stages": [],
+        "tasks": []
+      },
+      "expect": {
+        "minCreateTasks": 3,
+        "coversExistingTasks": false,
+        "completedKept": false
+      }
+    },
+    {
+      "name": "long-horizon-goal",
+      "goal": {
+        "title": "半年内做出可发布的个人项目",
+        "description": "从选题、设计、实现到上线运营完整走一遍，过程中持续记录复盘。",
+        "category": "project",
+        "priority": "HIGH",
+        "dueDate": "2027-05-10",
+        "weeklyAvailableMinutes": 630,
+        "completionCriteria": "项目公开可访问，有真实用户反馈记录，附完整复盘文档。"
+      },
+      "snapshot": {
+        "stages": [],
+        "tasks": []
+      },
+      "expect": {
+        "minCreateTasks": 3,
+        "coversExistingTasks": false,
+        "completedKept": false,
+        "capacityRespected": true,
+        "noOversizedCreates": true
+      }
+    },
+    {
+      "name": "crowded-existing-plan",
+      "goal": {
+        "title": "期末冲刺统筹",
+        "description": "三个阶段十二个任务，含已完成与受阻任务，考察大快照下的覆盖与预算。",
+        "category": "learning",
+        "priority": "HIGH",
+        "dueDate": "2026-12-20",
+        "weeklyAvailableMinutes": 540,
+        "completionCriteria": "全部课程交付物按期提交。"
+      },
+      "snapshot": {
+        "stages": [
+          {
+            "stageId": "stg-1",
+            "title": "课程 A",
+            "order": 1
+          },
+          {
+            "stageId": "stg-2",
+            "title": "课程 B",
+            "order": 2
+          },
+          {
+            "stageId": "stg-3",
+            "title": "综合设计",
+            "order": 3
+          }
+        ],
+        "tasks": [
+          {
+            "taskId": "tsk-1",
+            "title": "课程 A 作业一",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "COMPLETED",
+            "dueDate": "2026-11-05",
+            "priority": "NORMAL",
+            "plannedMinutes": 60,
+            "completionCriteria": "作业一得分不低于 B。"
+          },
+          {
+            "taskId": "tsk-2",
+            "title": "课程 A 作业二",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-11-22",
+            "priority": "HIGH",
+            "plannedMinutes": 90,
+            "completionCriteria": "按时提交。"
+          },
+          {
+            "taskId": "tsk-3",
+            "title": "课程 A 复习",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-12-01",
+            "priority": "NORMAL",
+            "plannedMinutes": 120,
+            "completionCriteria": "过一遍全部讲义。"
+          },
+          {
+            "taskId": "tsk-4",
+            "title": "课程 A 期末考",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-12-12",
+            "priority": "HIGH",
+            "plannedMinutes": 180,
+            "completionCriteria": "考试通过。"
+          },
+          {
+            "taskId": "tsk-5",
+            "title": "课程 B 实验",
+            "stageRef": "stg-2",
+            "parentTaskRef": null,
+            "status": "IN_PROGRESS",
+            "dueDate": "2026-11-21",
+            "priority": "NORMAL",
+            "plannedMinutes": 90,
+            "completionCriteria": "实验报告完成。"
+          },
+          {
+            "taskId": "tsk-6",
+            "title": "课程 B 作业",
+            "stageRef": "stg-2",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-11-28",
+            "priority": "NORMAL",
+            "plannedMinutes": 60,
+            "completionCriteria": "按时提交。"
+          },
+          {
+            "taskId": "tsk-7",
+            "title": "课程 B 期末考",
+            "stageRef": "stg-2",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-12-15",
+            "priority": "HIGH",
+            "plannedMinutes": 150,
+            "completionCriteria": "考试通过。"
+          },
+          {
+            "taskId": "tsk-8",
+            "title": "课程 B 答疑预约",
+            "stageRef": "stg-2",
+            "parentTaskRef": null,
+            "status": "BLOCKED",
+            "dueDate": "2026-11-18",
+            "priority": "LOW",
+            "plannedMinutes": 30,
+            "completionCriteria": "预约成功。"
+          },
+          {
+            "taskId": "tsk-9",
+            "title": "设计选题",
+            "stageRef": "stg-3",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-11-24",
+            "priority": "HIGH",
+            "plannedMinutes": 60,
+            "completionCriteria": "选题通过导师确认。"
+          },
+          {
+            "taskId": "tsk-10",
+            "title": "设计初稿",
+            "stageRef": "stg-3",
+            "parentTaskRef": "tsk-9",
+            "status": "TODO",
+            "dueDate": "2026-12-03",
+            "priority": "NORMAL",
+            "plannedMinutes": 240,
+            "completionCriteria": "初稿评审通过。"
+          },
+          {
+            "taskId": "tsk-11",
+            "title": "设计定稿",
+            "stageRef": "stg-3",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-12-10",
+            "priority": "NORMAL",
+            "plannedMinutes": 180,
+            "completionCriteria": "定稿提交。"
+          },
+          {
+            "taskId": "tsk-12",
+            "title": "答辩准备",
+            "stageRef": "stg-3",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-12-19",
+            "priority": "HIGH",
+            "plannedMinutes": 120,
+            "completionCriteria": "演练两遍。"
+          }
+        ]
+      },
+      "expect": {
+        "minCreateTasks": 0,
+        "coversExistingTasks": true,
+        "completedKept": true,
+        "dependencyOrder": true
+      }
+    },
+    {
+      "name": "parent-child-chain",
+      "goal": {
+        "title": "依赖链计划核对",
+        "description": "存在父子任务依赖，规划不得破坏引用。",
+        "category": "project",
+        "priority": "NORMAL",
+        "dueDate": "2026-12-10",
+        "weeklyAvailableMinutes": 300,
+        "completionCriteria": "父任务先于子任务完成。"
+      },
+      "snapshot": {
+        "stages": [
+          {
+            "stageId": "stg-1",
+            "title": "准备",
+            "order": 1
+          },
+          {
+            "stageId": "stg-2",
+            "title": "实施",
+            "order": 2
+          }
+        ],
+        "tasks": [
+          {
+            "taskId": "tsk-1",
+            "title": "搭建环境",
+            "stageRef": "stg-1",
+            "parentTaskRef": null,
+            "status": "COMPLETED",
+            "dueDate": "2026-11-06",
+            "priority": "HIGH",
+            "plannedMinutes": 60,
+            "completionCriteria": "环境可用。"
+          },
+          {
+            "taskId": "tsk-2",
+            "title": "写实现方案",
+            "stageRef": "stg-1",
+            "parentTaskRef": "tsk-1",
+            "status": "TODO",
+            "dueDate": "2026-11-27",
+            "priority": "HIGH",
+            "plannedMinutes": 120,
+            "completionCriteria": "方案评审通过。"
+          },
+          {
+            "taskId": "tsk-3",
+            "title": "按方案实现",
+            "stageRef": "stg-2",
+            "parentTaskRef": null,
+            "status": "TODO",
+            "dueDate": "2026-12-08",
+            "priority": "NORMAL",
+            "plannedMinutes": 300,
+            "completionCriteria": "实现与方案一致。"
+          }
+        ]
+      },
+      "expect": {
+        "minCreateTasks": 0,
+        "coversExistingTasks": true,
+        "completedKept": true,
+        "dependencyOrder": true
+      }
     }
   ]
 }

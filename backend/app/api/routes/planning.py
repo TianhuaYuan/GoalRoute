@@ -184,6 +184,35 @@ def _trace_step(
     }
 
 
+TRACE_PROVIDER_MAX = 32
+
+
+def _trace_provider(item: dict[str, Any]) -> tuple[str | None, dict[str, Any]]:
+    """Split a provider label into the bounded name plus its fallback reason.
+
+    `planning_traces.provider` is capped at 32 characters, while the proposal
+    summary carries labels like `deterministic(fallback=INVALID_PROPOSAL)`.
+    Writing that label straight into the column raised a CheckViolation and,
+    because the whole batch commits at once, silently dropped every step of the
+    trace. The name goes to the column, the reason goes to `detail`.
+    """
+
+    detail = dict(item.get("detail") or {})
+    raw = item.get("provider")
+    if not raw:
+        return None, detail
+    label = str(raw)
+    if "(" in label:
+        base, _, rest = label.partition("(")
+        inner = rest.rstrip(")").strip()
+        reason = inner.partition("=")[2] if "=" in inner else inner
+        if reason:
+            detail.setdefault("fallbackReason", reason)
+        label = base
+    label = label.strip()[:TRACE_PROVIDER_MAX]
+    return (label or None), detail
+
+
 def _persist_trace(
     session, user: User, goal: Goal, attempt: PlanningAttempt, trace: list[dict[str, Any]]
 ) -> None:
@@ -192,8 +221,10 @@ def _persist_trace(
     if not trace:
         return
     try:
-        session.add_all(
-            [
+        rows = []
+        for index, item in enumerate(trace, start=1):
+            provider, detail = _trace_provider(item)
+            rows.append(
                 PlanningTrace(
                     user_id=user.id,
                     goal_id=goal.id,
@@ -201,13 +232,12 @@ def _persist_trace(
                     sequence=index,
                     step=str(item["step"])[:32],
                     status=str(item["status"]),
-                    provider=(str(item["provider"]) if item.get("provider") else None),
+                    provider=provider,
                     duration_ms=int(item.get("durationMs") or 0),
-                    detail=item.get("detail") or {},
+                    detail=detail,
                 )
-                for index, item in enumerate(trace, start=1)
-            ]
-        )
+            )
+        session.add_all(rows)
         session.commit()
     except Exception:  # noqa: BLE001 - observability must not fail the request
         session.rollback()
@@ -291,7 +321,7 @@ def create_attempt(
         )
         try:
             commands, diffs, provider_name = generate_plan(
-                settings, goal, snapshot, trace=trace
+                settings, goal, snapshot, trace=trace, intent=payload.intent
             )
         except ApiError:
             session.execute(

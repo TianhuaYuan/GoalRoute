@@ -1,4 +1,8 @@
 import type {
+  AgentMessageCreateDto,
+  AgentSessionDetailDto,
+  AgentSessionDto,
+  AgentSessionListDto,
   AttemptDto,
   CommandPayload,
   ConfirmationDto,
@@ -10,6 +14,7 @@ import type {
   GoalDetailDto,
   GoalDto,
   GoalStatsDto,
+  PlanningTraceDto,
   ProposalDto,
   ProposalUpdatePayload,
   TaskStatusUpdateDto,
@@ -340,3 +345,39 @@ export function resetDemoData(): Promise<DemoResetDto> {
 }
 
 export type { CommandPayload };
+
+/** R5：读取一次生成尝试的只读规划轨迹。 */
+export function getAttemptTrace(goalId: string, attemptId: string): Promise<PlanningTraceDto> {
+  return request<PlanningTraceDto>(
+    `/goals/${encodeURIComponent(goalId)}/planning-attempts/${encodeURIComponent(attemptId)}/trace`,
+  );
+}
+
+/** R12：会话列表（本人、按最近活动倒序）。 */
+export function listAgentSessions(limit = 20, offset = 0): Promise<AgentSessionListDto> {
+  return request<AgentSessionListDto>(`/agent-sessions?limit=${limit}&offset=${offset}`);
+}
+
+export function createAgentSession(payload: {
+  goalId?: string | null;
+  title?: string | null;
+}): Promise<AgentSessionDto> {
+  return request<AgentSessionDto>('/agent-sessions', { method: 'POST', body: payload });
+}
+
+export function getAgentSession(sessionId: string): Promise<AgentSessionDetailDto> {
+  return request<AgentSessionDetailDto>(`/agent-sessions/${encodeURIComponent(sessionId)}`);
+}
+
+/** 追加消息：服务端分配 `sequenceNo`，幂等键必须是 UUID。 */
+export function appendAgentMessage(
+  sessionId: string,
+  payload: { role: 'USER' | 'ASSISTANT' | 'TOOL' | 'SYSTEM'; content: string },
+  idempotencyKey: string,
+): Promise<AgentMessageCreateDto> {
+  return request<AgentMessageCreateDto>(`/agent-sessions/${encodeURIComponent(sessionId)}/messages`, {
+    method: 'POST',
+    body: payload,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}

@@ -694,3 +694,109 @@ def test_terminated_lock_holder_releases_lock_and_converges(
     assert converged.status_code == 200, converged.text
     assert converged.json()["status"] == "FAILED_ROLLED_BACK"
     assert _goal_revision(client, goal["goalId"]) == "sv-1"
+
+
+def test_confirm_applies_update_commands(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    """UPDATE commands must actually apply.
+
+    `proposal.commands` only ever carries the six command keys from
+    `planning.normalize_commands`; the pre-change snapshot for the audit trail
+    has to be read back from the source snapshot. Before this was fixed the
+    apply path raised `KeyError: 'before'` and aborted the whole transaction
+    with a generic 503. The deterministic planner emits only KEEP and CREATE, so
+    no other test could reach that branch.
+    """
+
+    client, emails = app_client
+    _register(client, emails)
+    goal, proposal = _goal_and_proposal(client)
+    assert _confirm(client, proposal, str(uuid.uuid4())).status_code == 200
+
+    attempt = client.post(
+        f"/api/v1/goals/{goal['goalId']}/planning-attempts",
+        json={"clientRequestId": str(uuid.uuid4()), "mode": "ADJUSTMENT"},
+        headers=_headers(client),
+    ).json()
+    second = client.get(
+        f"/api/v1/proposals/{attempt['proposalId']}", headers=_headers(client)
+    ).json()
+
+    kept_tasks = [
+        item
+        for item in second["diffs"]
+        if item["entityType"] == "TASK" and item["operation"] == "KEEP"
+    ]
+    assert kept_tasks, "the adjustment attempt must keep the existing tasks"
+    target = kept_tasks[0]
+    renamed = "改名后的任务标题"
+
+    commands = []
+    for item in second["diffs"]:
+        if item["entityType"] == "TASK" and item["targetId"] == target["targetId"]:
+            after = dict(item["after"])
+            after["title"] = renamed
+            commands.append(
+                {
+                    "operation": "UPDATE",
+                    "entityType": "TASK",
+                    "targetId": item["targetId"],
+                    "after": after,
+                    "reason": "rename for the regression test",
+                }
+            )
+        elif item["operation"] == "CREATE":
+            commands.append(
+                {
+                    "operation": "CREATE",
+                    "entityType": item["entityType"],
+                    "localRef": item["localRef"],
+                    "after": dict(item["after"]),
+                    "reason": item["reason"],
+                }
+            )
+        else:
+            commands.append(
+                {
+                    "operation": "KEEP",
+                    "entityType": item["entityType"],
+                    "targetId": item["targetId"],
+                    "reason": item["reason"],
+                }
+            )
+
+    put = client.put(
+        f"/api/v1/proposals/{second['proposalId']}",
+        json={
+            "proposalRevision": second["proposalRevision"],
+            "summary": second["summary"],
+            "commands": commands,
+        },
+        headers=_headers(client),
+    )
+    assert put.status_code == 200, put.text
+    updated_proposal = put.json()
+    assert any(
+        item["operation"] == "UPDATE" and item["entityType"] == "TASK"
+        for item in updated_proposal["diffs"]
+    )
+
+    applied = _confirm(client, updated_proposal, str(uuid.uuid4()))
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["status"] == "APPLIED"
+
+    detail = client.get(f"/api/v1/goals/{goal['goalId']}", headers=_headers(client)).json()
+    titles = {task["taskId"]: task["title"] for task in detail["tasks"]}
+    assert titles[target["targetId"]] == renamed
+
+    with session_scope(client.app.state.session_factory) as session:
+        row = session.execute(
+            text(
+                "SELECT before_snapshot, after_snapshot FROM goal_audits "
+                "WHERE entity_public_id = :entity AND operation = 'UPDATE'"
+            ),
+            {"entity": target["targetId"]},
+        ).one()
+    assert row[0]["title"] == target["after"]["title"]
+    assert row[1]["title"] == renamed

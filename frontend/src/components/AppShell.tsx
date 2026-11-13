@@ -11,10 +11,12 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Columns3,
+  FileClock,
   History,
   LayoutDashboard,
   ListChecks,
   LogOut,
+  MessagesSquare,
   Moon,
   PanelLeft,
   Plus,
@@ -100,6 +102,8 @@ function navGroups(goalId: string | undefined): NavGroup[] {
         { label: '任务看板', to: `/goals/${goalId}/board`, icon: Columns3 },
         { label: '执行记录', to: `/goals/${goalId}/execution`, icon: History },
         { label: '方案预览', to: `/goals/${goalId}/planning`, icon: Sparkles },
+        { label: '方案历史', to: `/goals/${goalId}/proposals`, icon: FileClock },
+        { label: '会话记录', to: `/goals/${goalId}/sessions`, icon: MessagesSquare },
         { label: '日历', to: `/goals/${goalId}/calendar`, icon: CalendarIcon },
       ],
     });
@@ -221,6 +225,8 @@ function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle:
       board: '任务看板',
       execution: '执行记录',
       planning: '方案预览',
+      proposals: '方案历史',
+      sessions: '会话记录',
       calendar: '日历',
     };
     if (leaf && LEAF[leaf]) parts.push({ label: LEAF[leaf] });

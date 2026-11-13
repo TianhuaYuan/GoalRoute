@@ -11,8 +11,8 @@
 | --- | --- |
 | 代码位置 | [`backend/app/services/providers.py`](../../backend/app/services/providers.py) |
 | 支持形态 | `mock`（默认）、`deterministic`（确定性 planner）、`openai`（任意 OpenAI 兼容 `/chat/completions` 端点） |
-| 已实现 | 结构化输出校验（命令形状 + 语义校验）、失败回退确定性 planner、提案摘要记录 `provider=<name>` 或 `deterministic(fallback=<原因>)` |
-| 未实现 | 真实模型输出质量评测（无 key）；多轮工具调用；流式输出 |
+| 已实现 | 结构化输出校验（命令形状 + 语义校验）、失败回退确定性 planner、提案摘要记录 `provider=<name>` 或 `deterministic(fallback=<原因>)`；2026-11-13 起真实 provider 端到端可用（生成、trace 六步、评测脚本） |
+| 未实现 | 多轮工具调用；流式输出；规模足够支撑质量结论的评测集（当前仅 3 例） |
 | 安全边界 | key 只从 `.env` 注入；不写数据库、不写日志、不进提案摘要；`Authorization` 头只在进程内构造 |
 
 ## 2. 配置键
@@ -42,6 +42,8 @@ MODEL_TIMEOUT_SECONDS=30
 
 ## 3. 开关与验证步骤（容器内）
 
+> 注入路径（2026-11-13 核对）：`docker-compose.yml` 的 `backend.environment` 显式映射 `MODEL_PROVIDER`、`MODEL_BASE_URL`、`MODEL_NAME`、`MODEL_API_KEY`、`MODEL_TIMEOUT_SECONDS`、`PLANNING_DEADLINE_SECONDS`。这些值由 Compose 在 `up` 时从宿主 `.env` 读取，因此「改 `.env` → `docker compose up -d --force-recreate backend`」即可生效；`restart` 不会重读。此前 compose 未映射这组键，导致 `.env` 里写了也不进容器，已在本轮修正。
+
 ```bash
 # 1) 无 key 基线：确认全链路可用
 docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY='*' backend pytest -q tests/test_planning_provider.py
@@ -64,7 +66,10 @@ docker compose up -d backend
 | `MODEL_PROVIDER` 为空 / `mock` | 确定性 planner | 摘要 `provider=mock` |
 | `openai` 但缺 `MODEL_API_KEY`/`BASE_URL`/`NAME` | 回退确定性 planner | 摘要 `deterministic(fallback=...)` |
 | 网络失败 / HTTP ≥ 400 / 非 JSON / 形状不符 | 回退确定性 planner | 同上；尝试仍为 `PENDING_REVIEW` |
+| 输出为空或纯空格、非法 JSON、`finish_reason ∈ {length, insufficient_system_resource, aborted}` | **先重试一次**（`OUTPUT_MAX_ATTEMPTS=2`），两次仍不可用才回退 | 摘要 `deterministic(fallback=provider output is empty / not valid JSON / finish_reason=...)` |
 | 确定性 planner 自身也无法产出合法命令 | 尝试 `FAILED` + `502 MODEL_OUTPUT_INVALID` | 响应 `details.attemptId` |
+
+供应商侧约束（2026-11-13 核对官方文档）：`response_format.type` 只有 `text` 与 `json_object`，`/chat/completions` 不支持 `json_schema`，`strict` 只存在于工具调用；JSON Output 要求提示词含 `json` 字样与样例、设 `max_tokens` 防截断、对空内容兜底重试。实现见 `providers.py` 的 `SYSTEM_PROMPT` / `OUTPUT_MAX_TOKENS` / `RetryableOutputError`。
 
 契约未新增公共错误码；provider 失败沿用既有 `MODEL_OUTPUT_INVALID` 与回退摘要表达。
 
@@ -72,7 +77,8 @@ docker compose up -d backend
 
 - 评测集：[`backend/tests/evals/plan_cases.json`](../../backend/tests/evals/plan_cases.json)（目标/快照/期望的最少新建任务数等）。
 - 现有测试：[`backend/tests/test_planning_provider.py`](../../backend/tests/test_planning_provider.py)，覆盖 mock、确定性、OpenAI 兼容解析、坏输出拒绝与回退。
-- prompt：[`docs/ai/prompts/planner-v1.md`](prompts/planner-v1.md)。
+- prompt：[`docs/ai/prompts/planner-v2.md`](prompts/planner-v2.md)（v1 已取代，见该文件开头说明）。
+- 真实评测命令：`docker compose exec -T backend python scripts/evaluate_planner.py`。2026-11-13 前该脚本用 `Settings()`（纯字段默认值），无论 `.env` 怎么写都只跑 mock；现已改为 `Settings.from_env()`。
 - **真实 provider 的质量评测与对比报告等 key 到位后再产出**；在此之前不写「真实模型效果」结论。评测指标口径见 [`docs/thesis/04-evaluation.md`](../thesis/04-evaluation.md)。
 
 ## 6. 安全与合规

@@ -1,4 +1,4 @@
-﻿# 覆盖率基线（只记录现状，不设门槛）
+# 覆盖率基线（只记录现状，不设门槛）
 
 > 记录日期：2026-11-04（Asia/Shanghai）
 > 范围：`backend/app`，真实 PostgreSQL 16，容器内运行。
@@ -103,23 +103,59 @@ Test Files  20 passed (20)
 
 本次只确认用例总数与稳定性，未重跑 `--cov`；覆盖率仍以上一节 2026-11-04 实测 `2395 statements / 194 missed / 92%` 为基线。用例数由 `143` 增至 `165`（新增规划超时单调护栏、受控时钟回退、任务标题行内编辑、R12 智能体会话等），前端由 `9 files / 52 passed` 增至 `20 files / 129 passed`。本仓库不设覆盖率门槛，CI 也不跑 `--cov`；新增用例未改变“不设门槛”的口径。
 
+**2026-11-13 复测（真实 provider 打通 + UPDATE 应用缺陷修复后）：**
+
+```text
+$ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
+TOTAL                                2806    174    94%
+189 passed, 1 warning in 70.38s (0:01:10)
+```
+
+语句总数 `2395 → 2806`（+411，来自 R5/R12 路由与真实 provider 分支），未覆盖 `194 → 174`（−20），整体 `92% → 94%`。用例数 `165 → 189`（+24：真实 provider 调用约束 11 条、trace 标签归一化 5 条、JSON Output 重试 6 条、UPDATE 应用回归 1 条、其他 1 条）。
+
+本轮的关键发现与覆盖率直接相关：`app/services/confirm.py` 的 UPDATE 写入分支**从来没有被任何用例执行过**——确定性 planner 只产出 `KEEP` 与 `CREATE`，而 `test_confirm.py` 里虽然写了 UPDATE 分支的构造逻辑，mock provider 永远走不到。真实模型第一次产出 18 条 `UPDATE/TASK` 就把它打穿了（`KeyError: 'before'`，整事务回滚成无因 503）。修复后新增的 `test_confirm_applies_update_commands` 才让这条路径变成可达。
+
+这条经验对覆盖率口径的含义：**语句覆盖率不会告诉你「这条分支在生产里是否可能被触发」**。`confirm.py` 之前是 90% 左右，但缺的那部分正好是唯一会写 `UPDATE` 的路径。
+
 本仓库**不设置覆盖率门槛**，CI 也不做覆盖率卡点。原因是：当前测试数量与模块重要度不完全对应，用单一百分比当验收线会诱导写无断言测试。基线只用于回归对比——后续改动导致覆盖明显下降时人工复核。
+
+**2026-11-13 第二次复测（评测集扩充到 10 例后）：**
+
+```text
+$ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
+TOTAL                                2806    167    94%
+197 passed, 1 warning in 72.82s (0:01:12)
+```
+
+语句总数不变（`2806`：本轮只动了 `scripts/evaluate_planner.py` 与 `tests/evals/plan_cases.json`，都不在 `--cov=app` 范围内），未覆盖 `174 → 167`（−7，来自评测集参数化用例对 `planning.py` 语义校验分支的更多触达），整体维持 `94%`。用例数 `189 → 197`（+8：评测 harness 契约 1 条、`test_deterministic_plan_satisfies_eval_contract` 参数化 3 → 10 例）。
+
+**2026-11-13 第三次复测（质量口径 v1 + 提示词 v2.1 后）：**
+
+```text
+$ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term
+TOTAL                                2806    168    94%
+200 passed, 1 warning in 77.81s (0:01:17)
+```
+
+语句总数不变（`2806`：`providers.py` 只改了 `SYSTEM_PROMPT` 字符串常量，行数不变）；未覆盖 `167 → 168`（+1，执行顺序导致的边缘分支波动），整体维持 `94%`。用例数 `197 → 200`（+3：提示词质量规则契约 1、harness 质量记录 1、`_quality_metrics` 单元 1）。
 
 ## 分模块现状
 
 | 模块 | 覆盖率 | 主要未覆盖点 |
 | --- | --- | --- |
-| `app/models/entities.py`、`app/schemas/*` | 97%–100% | `schemas/proposals.py` 232–236 |
+| `app/models/entities.py`、`app/schemas/*` | 97%–100% | `schemas/proposals.py` 少数校验分支 |
 | `app/api/routes/goals.py` | 98% | 三处防御分支 |
-| `app/api/routes/tasks.py` | 90% | 部分非法状态/错误分支 |
-| `app/api/routes/planning.py` | 84% | provider 异常与回退路径 |
+| `app/api/routes/tasks.py` | 91% | 部分非法状态/错误分支 |
+| `app/api/routes/planning.py` | 93% | provider 超时与取消的残余分支 |
 | `app/api/routes/proposals.py` | 94% | 拒绝/复核竞态残余分支 |
 | `app/api/routes/auth.py` | 96% | 会话过期与登出边界 |
 | `app/api/routes/confirm.py` | 98% | 恢复分支 |
-| `app/services/confirm.py` | 84% | 并发冲突与恢复分支 |
-| `app/services/planning.py` | 78% | 真实 provider 路径与降级分支 |
-| `app/services/providers.py` | 82% | 真实 HTTP provider（无 key 未跑） |
+| `app/services/confirm.py` | 90% | 并发冲突与恢复分支（UPDATE 应用路径 2026-11-13 起已覆盖） |
+| `app/services/planning.py` | 82% | 语义校验的边缘拒绝理由 |
+| `app/services/providers.py` | 89% | 真实 HTTP 端到端的极少数异常分支（HTTP 层已用 `httpx.MockTransport` 覆盖） |
 | `app/main.py` | 83% | 中间件异常分支 |
+
+以上为 2026-11-13 实测值（`pytest -q --cov=app`，197 passed；189 条时的分模块分布与本次同为 `2806 statements`，分模块百分比未重列，差值集中在 `planning.py`）。
 
 
 ## 已知未覆盖原因

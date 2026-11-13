@@ -12,17 +12,40 @@ import httpx
 import pytest
 
 from app.core.config import Settings
+from app.core.errors import ApiError
+from app.schemas.proposals import StageDraft, TaskDraft
+from app.services.planning import evaluate_commands
 from app.services.providers import (
+    OUTPUT_MAX_TOKENS,
+    SYSTEM_PROMPT,
     MockProvider,
     OpenAICompatibleProvider,
     ProviderError,
     build_provider,
+    build_user_prompt,
     describe_provider,
     generate_plan,
     validate_command_shape,
 )
 
 EVAL_CASES = Path(__file__).parent / "evals" / "plan_cases.json"
+
+# Minimal structurally valid planner payload, reused by the wrapping tests.
+_VALID_PAYLOAD = json.dumps(
+    {
+        "commands": [
+            {
+                "operation": "CREATE",
+                "entityType": "STAGE",
+                "targetId": None,
+                "localRef": "s1",
+                "after": {"title": "阶段", "order": 1},
+                "reason": "wrapped payload",
+            }
+        ]
+    },
+    ensure_ascii=False,
+)
 
 
 def _goal(case: dict[str, Any]) -> SimpleNamespace:
@@ -197,6 +220,173 @@ def test_openai_provider_rejects_non_json() -> None:
         provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        # Providers still wrap JSON objects even with response_format=json_object.
+        "```json\n" + _VALID_PAYLOAD + "\n```",
+        "```\n" + _VALID_PAYLOAD + "\n```",
+        "这是计划：\n" + _VALID_PAYLOAD + "\n希望有帮助。",
+        "\n\n  " + _VALID_PAYLOAD + "  \n",
+        # DeepSeek occasionally appends a second object (a closing note, a
+        # duplicate) which breaks "first brace .. last brace" extraction.
+        _VALID_PAYLOAD + '\n{"note": "以上为初稿"}',
+    ],
+    ids=["fence-json", "fence-plain", "prose-around", "whitespace", "trailing-object"],
+)
+def test_openai_provider_tolerates_wrapped_json(content: str) -> None:
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+    )
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=transport,
+    )
+    commands = provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert commands[0]["entityType"] == "STAGE"
+
+
+def test_openai_provider_reports_empty_output_distinctly() -> None:
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, json={"choices": [{"message": {"content": "   "}}]})
+    )
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=transport,
+    )
+    with pytest.raises(ProviderError, match="empty"):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+
+
+def test_openai_provider_retries_once_on_empty_output() -> None:
+    """DeepSeek turns unparseable output into spaces and keeps finish_reason=stop.
+
+    The documented mitigation is to re-request, so one empty reply must not cost
+    a fallback to the deterministic planner.
+    """
+
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        content = "   " if calls["count"] == 1 else _VALID_PAYLOAD
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
+        )
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    commands = provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 2
+    assert commands[0]["entityType"] == "STAGE"
+
+
+def test_openai_provider_gives_up_after_the_output_attempt_budget() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        return httpx.Response(200, json={"choices": [{"message": {"content": ""}}]})
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 2
+
+
+@pytest.mark.parametrize("finish_reason", ["insufficient_system_resource", "aborted"])
+def test_openai_provider_retries_transient_finish_reasons(finish_reason: str) -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {"message": {"content": _VALID_PAYLOAD}, "finish_reason": finish_reason}
+                ]
+            },
+        )
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError, match="finish_reason"):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 2
+
+
+def test_openai_provider_fails_fast_when_the_token_budget_is_exceeded() -> None:
+    """`length` means the budget is too small; a same-budget retry cannot help.
+
+    A 13-entity ADJUSTMENT plan hit this with max_tokens=4096, because DeepSeek
+    counts reasoning tokens inside completion_tokens.
+    """
+
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": _VALID_PAYLOAD}, "finish_reason": "length"}]},
+        )
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError, match="max_tokens"):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls["count"] == 1
+
+
+def test_openai_provider_sends_json_output_constraints() -> None:
+    """JSON Output has documented obligations: json_object, max_tokens, "json" in prompt."""
+
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": _VALID_PAYLOAD}, "finish_reason": "stop"}]},
+        )
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+
+    assert captured["response_format"] == {"type": "json_object"}
+    assert captured["max_tokens"] == OUTPUT_MAX_TOKENS
+    assert OUTPUT_MAX_TOKENS >= 8192  # an ADJUSTMENT plan needs room for reasoning
+    assert "json" in captured["messages"][0]["content"].lower()
+    assert '"commands"' in captured["messages"][0]["content"]
+
+
 def test_openai_provider_requires_configuration() -> None:
     settings = Settings(model_provider="openai", model_api_key="", model_base_url="", model_name="")
     with pytest.raises(ProviderError):
@@ -337,3 +527,152 @@ def test_generate_plan_falls_back_when_provider_is_misconfigured() -> None:
     assert label.startswith("deterministic(fallback=")
     assert len(diffs) >= case["expect"]["minCreateTasks"]
     assert commands[0]["operation"] in {"KEEP", "CREATE"}
+
+
+# --- prompt/schema alignment -------------------------------------------------
+# A real provider is rejected unless its `after` objects match StageDraft and
+# TaskDraft exactly (extra="forbid"). The system prompt is the only place the
+# model is told those shapes, so it has to name every required key.
+
+
+def test_system_prompt_names_every_draft_field() -> None:
+    stage_fields = set(StageDraft.model_fields)
+    task_fields = set(TaskDraft.model_fields)
+    assert {"title", "order"} == stage_fields
+    for field in stage_fields | task_fields:
+        assert field in SYSTEM_PROMPT, f"SYSTEM_PROMPT never mentions {field}"
+    assert "DELETE" in SYSTEM_PROMPT
+    assert "不得增删" in SYSTEM_PROMPT
+
+
+def test_system_prompt_names_the_quality_rules_the_validator_cannot_check() -> None:
+    """Prompt v2.1: rules the harness measures but `evaluate_commands` cannot.
+
+    Task depth, same-stage parents, dueDate ordering and weekly capacity are
+    quality criteria computed in the eval harness (D-2026-11-13-07); the model
+    is only told about them through the system prompt, so the prompt has to
+    state each one explicitly.
+    """
+    assert "子任务必须与父任务同阶段" in SYSTEM_PROMPT
+    assert "一层子任务" in SYSTEM_PROMPT
+    assert "子任务的 dueDate 不得早于父任务的 dueDate" in SYSTEM_PROMPT
+    assert "weeklyAvailableMinutes 是每周可投入分钟的上限" in SYSTEM_PROMPT
+    assert "周一为界" in SYSTEM_PROMPT
+    assert "单个任务的 plannedMinutes 不超过该上限" in SYSTEM_PROMPT
+
+
+def test_user_prompt_carries_today_and_intent() -> None:
+    case = _cases()[0]
+    prompt = build_user_prompt(_goal(case), _snapshot(case), "本周只能投入三小时")
+    assert date.today().isoformat() in prompt
+    assert "本周只能投入三小时" in prompt
+    # No intent means no dangling section rather than an empty heading.
+    assert "本次要求" not in build_user_prompt(_goal(case), _snapshot(case))
+
+
+def test_openai_provider_sends_intent_and_today_to_the_model() -> None:
+    captured: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.update(json.loads(request.content))
+        content = json.dumps({"commands": []})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid",
+        api_key="test-key",
+        model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    case = _cases()[0]
+    with pytest.raises(ProviderError):
+        provider.plan(_goal(case), _snapshot(case), "把每周时间砍到三小时")
+
+    messages = captured["messages"]
+    assert messages[0]["role"] == "system"
+    assert messages[1]["role"] == "user"
+    assert "把每周时间砍到三小时" in messages[1]["content"]
+    assert date.today().isoformat() in messages[1]["content"]
+
+
+def test_generate_plan_forwards_intent_to_the_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    class _Recorder:
+        name = "openai"
+
+        def plan(self, goal, snapshot, intent=None):  # noqa: ANN001, ANN202
+            seen["intent"] = intent
+            return MockProvider().plan(goal, snapshot)
+
+    monkeypatch.setattr("app.services.providers.build_provider", lambda _settings: _Recorder())
+    case = _cases()[0]
+    settings = Settings(model_provider="openai", model_api_key="k", model_base_url="http://x", model_name="m")
+    generate_plan(settings, _goal(case), _snapshot(case), intent="减少投入时间")
+    assert seen["intent"] == "减少投入时间"
+
+
+def test_trace_failure_records_the_offending_field() -> None:
+    """A shape mismatch has to name the key, otherwise a fallback is undebuggable."""
+
+    command = {
+        "operation": "CREATE",
+        "entityType": "STAGE",
+        "targetId": None,
+        "localRef": "s1",
+        "after": {"title": "阶段", "status": "TODO"},
+        "reason": "missing order",
+    }
+    with pytest.raises(ApiError) as excinfo:
+        evaluate_commands([command], {"revision": 1, "stages": [], "tasks": []})
+    violations = excinfo.value.details["violations"]
+    assert "order" in violations[0]["message"]
+
+
+def test_generate_plan_trace_keeps_violations_on_semantic_failure() -> None:
+    """The code alone ("INVALID_PROPOSAL") hides which rule broke."""
+
+    case = _cases()[0]
+    trace: list[dict[str, Any]] = []
+
+    class _BadProvider:
+        name = "openai"
+
+        def plan(self, goal, snapshot, intent=None):  # noqa: ANN001, ANN202
+            return [
+                {
+                    "operation": "CREATE",
+                    "entityType": "TASK",
+                    "targetId": None,
+                    "localRef": "t1",
+                    "after": {
+                        "title": "脱离阶段的任务",
+                        "stageRef": "does-not-exist",
+                        "parentTaskRef": None,
+                        "status": "TODO",
+                        "dueDate": "2026-12-01",
+                        "priority": "HIGH",
+                        "plannedMinutes": 60,
+                        "completionCriteria": "完成",
+                    },
+                    "reason": "bad stageRef",
+                }
+            ]
+
+    import app.services.providers as providers_module
+
+    original = providers_module.build_provider
+    providers_module.build_provider = lambda _settings: _BadProvider()
+    try:
+        settings = Settings(model_provider="openai", model_api_key="k",
+                            model_base_url="http://x", model_name="m")
+        _, _, label = generate_plan(settings, _goal(case), _snapshot(case), trace=trace)
+    finally:
+        providers_module.build_provider = original
+
+    assert label.startswith("deterministic(fallback=INVALID_PROPOSAL)")
+    failed = [item for item in trace if item["status"] == "FAILED"]
+    assert failed, "the semantic failure must leave a trace entry"
+    assert failed[-1]["detail"]["violationCount"] >= 1
+    assert failed[-1]["detail"]["firstViolations"][0]["message"]
+

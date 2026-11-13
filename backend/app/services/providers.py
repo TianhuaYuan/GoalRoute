@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
+from datetime import date
 from typing import Any, Protocol
 
 import httpx
@@ -34,15 +36,59 @@ ENTITY_TYPES = frozenset({"STAGE", "TASK"})
 PROVIDER_NAMES = frozenset({"mock", "deterministic", "openai"})
 
 SYSTEM_PROMPT = """你是 GoalRoute 的计划生成器。根据用户目标与现有计划，输出一个 JSON 对象。
-要求：
-1. 只输出 JSON，不要 Markdown 代码块，不要解释。
-2. 顶层键为 commands，值为数组。
-3. commands 中每个元素包含 operation、entityType、targetId、localRef、after、reason。
-4. operation 只能是 CREATE / UPDATE / KEEP；不接受 DELETE。
-5. 现有每个 stage 与 task 必须出现且仅出现一次（不修改用 KEEP，修改用 UPDATE 并给 after）。
-6. CREATE 必须给 localRef（本次内唯一）且 targetId 为 null；UPDATE/KEEP 必须给 targetId 且 localRef 为 null。
-7. TASK 的 after 必须包含 title、status、dueDate（YYYY-MM-DD）、priority、plannedMinutes、completionCriteria。
-8. 任务日期不得晚于目标截止日期；不要新增超过 12 个任务。
+
+只输出这个 JSON，不要 Markdown 代码块，不要解释，不要输出思考过程。
+顶层形状：{"commands": [ ... ]}
+
+【command 的键】固定为 operation、entityType、targetId、localRef、after、reason，共六个，
+不得增删。多余或缺失的键都会让整份方案被判为无效。
+
+- operation：只能是 CREATE、UPDATE、KEEP，不接受 DELETE。
+- entityType：只能是 STAGE 或 TASK。
+- CREATE：localRef 必填（本次内唯一，建议 s1/s2/t1/t2），targetId 必须为 null，after 必填。
+- UPDATE：targetId 必填（取现有计划的 stageId/taskId），localRef 必须为 null，after 必填，
+  且 after 与现有值相比**至少要改动一个字段**。不需要修改的实体一律用 KEEP，
+  禁止用 UPDATE 原样重述（会被判为无效方案）。
+- KEEP：targetId 必填，localRef 必须为 null，after 为 null。
+
+【after 的键】同样固定，不得增删：
+- entityType 为 STAGE 时，after 只能有 title、order 两个键。
+  title 是字符串（1-200 字）；order 是整数（>=1），同一份方案内不得重复。
+- entityType 为 TASK 时，after 只能有 title、stageRef、parentTaskRef、status、dueDate、
+  priority、plannedMinutes、completionCriteria 八个键，八个都必须给，不能省略：
+  - title：字符串（1-200 字）
+  - stageRef：字符串，必须是现有阶段的 stageId，或本次 CREATE 的阶段的 localRef
+  - parentTaskRef：字符串或 null，必须是现有任务的 taskId，或本次 CREATE 的任务的 localRef；
+    子任务必须与父任务同阶段，且层次最多为「任务 + 一层子任务」；
+    子任务的 dueDate 不得早于父任务的 dueDate
+  - status："TODO"、"IN_PROGRESS"、"BLOCKED"、"COMPLETED" 之一
+  - dueDate："YYYY-MM-DD"，且不得早于今天、不得晚于目标截止日期
+  - priority：字符串（1-32 字）
+  - plannedMinutes：整数（>=0）
+  - completionCriteria：字符串（1-2000 字），写清可检查的完成标准
+
+【其他规则】
+1. 现有每个阶段、每个任务都必须出现且仅出现一次：不改用 KEEP，改则用 UPDATE 并给出完整 after。
+2. 状态为 COMPLETED 的任务只能 KEEP，不得修改。
+3. 新增任务不超过 12 个；新建目标通常需要 1-3 个阶段。
+4. 不得编造现有计划里没有的 stageId 或 taskId。
+5. 用户提示里的「本次要求」若与目标冲突，以不改变已完成任务为前提。
+6. 只改真正需要改的实体。没把握是否要改的，用 KEEP 而不是 UPDATE。
+7. weeklyAvailableMinutes 是每周可投入分钟的上限。安排 dueDate 与 plannedMinutes 时，
+   让每个日历周（周一为界）内到期任务的 plannedMinutes 总和不超过该上限；
+   某一周放不下就缩小 plannedMinutes，或把任务挪到更晚的周。
+8. 目标有 weeklyAvailableMinutes 时，单个任务的 plannedMinutes 不超过该上限；
+   需要更长时间的工作应拆成多个任务，而不是造一个巨型任务。
+
+【形状示例】下方示例里的标题与日期只是占位，必须按真实目标和今天日期重新生成，不要照抄：
+{"commands":[
+{"operation":"CREATE","entityType":"STAGE","targetId":null,"localRef":"s1",
+ "after":{"title":"阶段标题","order":1},"reason":"为空计划建立第一个阶段"},
+{"operation":"CREATE","entityType":"TASK","targetId":null,"localRef":"t1",
+ "after":{"title":"任务标题","stageRef":"s1","parentTaskRef":null,"status":"TODO",
+ "dueDate":"2026-12-31","priority":"HIGH","plannedMinutes":120,
+ "completionCriteria":"可检查的完成标准"},"reason":"首个可执行任务"}
+]}
 """
 
 
@@ -54,8 +100,33 @@ class TransientProviderError(ProviderError):
     """Retryable provider failure (HTTP 429/5xx or transport error)."""
 
 
+class RetryableOutputError(ProviderError):
+    """Output the caller may re-request: empty, truncated or not JSON.
+
+    DeepSeek replaces non-JSON output with spaces and still reports
+    `finish_reason=stop`, so "empty content" is not distinguishable from a
+    genuine failure without a retry. The official guidance is to retry.
+    """
+
+
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+# Transient finish reasons: the same request may succeed on a retry.
+RETRYABLE_FINISH_REASONS = frozenset({"insufficient_system_resource", "aborted"})
 PROVIDER_MAX_ATTEMPTS = 3
+# DeepSeek counts reasoning tokens inside completion_tokens, and an ADJUSTMENT
+# plan has to echo every existing stage and task plus the new ones. 4096 was
+# measurably too small: a 13-entity adjustment hit `finish_reason=length` with
+# thinking enabled. 16384 leaves room for reasoning plus ~25 commands
+# (observed worst case is roughly 4-6k) while still bounding runaway cost.
+OUTPUT_MAX_TOKENS = 16384
+OUTPUT_MAX_ATTEMPTS = 2
+# Planning is a structured transformation of data we already hold, not open-ended
+# reasoning. With DeepSeek's default `reasoning_effort=high`, an ADJUSTMENT plan
+# over 13 existing entities spent >30 s thinking and blew the per-request
+# timeout (and, at max_tokens=4096, the token budget) before emitting any JSON.
+# Disabling thinking also makes `temperature` effective again, so replays stay
+# reproducible. Raise to "low"/"high" here if plan quality ever demands it.
+REASONING_EFFORT = "none"
 
 
 @retry(
@@ -81,7 +152,12 @@ def _post_chat(
 class PlanProvider(Protocol):
     name: str
 
-    def plan(self, goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]: ...
+    def plan(
+        self,
+        goal: Goal,
+        snapshot: dict[str, Any],
+        intent: str | None = None,
+    ) -> list[dict[str, Any]]: ...
 
 
 def _command(
@@ -172,7 +248,14 @@ class DeterministicProvider:
 
     name = "deterministic"
 
-    def plan(self, goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    def plan(
+        self,
+        goal: Goal,
+        snapshot: dict[str, Any],
+        intent: str | None = None,
+    ) -> list[dict[str, Any]]:
+        # The local planner has no natural-language channel; it stays
+        # deterministic so replays of the same goal always agree.
         return design_plan(goal, snapshot)
 
 
@@ -181,11 +264,20 @@ class MockProvider:
 
     name = "mock"
 
-    def plan(self, goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    def plan(
+        self,
+        goal: Goal,
+        snapshot: dict[str, Any],
+        intent: str | None = None,
+    ) -> list[dict[str, Any]]:
         return design_plan(goal, snapshot)
 
 
-def build_user_prompt(goal: Goal, snapshot: dict[str, Any]) -> str:
+def build_user_prompt(
+    goal: Goal,
+    snapshot: dict[str, Any],
+    intent: str | None = None,
+) -> str:
     goal_fields = {
         "title": goal.title,
         "description": goal.description,
@@ -199,12 +291,17 @@ def build_user_prompt(goal: Goal, snapshot: dict[str, Any]) -> str:
         "stages": snapshot.get("stages", []),
         "tasks": snapshot.get("tasks", []),
     }
-    return (
-        "目标字段：\n"
-        f"{json.dumps(goal_fields, ensure_ascii=False, indent=2)}\n\n"
+    sections = [
+        # Without an explicit today the model has to guess the time base and
+        # tends to schedule against dates that already passed.
+        f"今天：{date.today().isoformat()}",
+        "目标字段：\n" f"{json.dumps(goal_fields, ensure_ascii=False, indent=2)}",
         "现有计划（必须全部出现一次，KEEP 或 UPDATE）：\n"
-        f"{json.dumps(existing, ensure_ascii=False, indent=2)}\n"
-    )
+        f"{json.dumps(existing, ensure_ascii=False, indent=2)}",
+    ]
+    if intent:
+        sections.append("本次要求：\n" f"{intent}")
+    return "\n\n".join(sections) + "\n"
 
 
 class OpenAICompatibleProvider:
@@ -227,16 +324,47 @@ class OpenAICompatibleProvider:
         self._timeout = timeout_seconds
         self._transport = transport
 
-    def plan(self, goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
+    def plan(
+        self,
+        goal: Goal,
+        snapshot: dict[str, Any],
+        intent: str | None = None,
+    ) -> list[dict[str, Any]]:
         body = {
             "model": self._model,
             "temperature": 0.2,
+            # DeepSeek JSON Output: `json_object` is the only strict-enough
+            # value on /chat/completions (`json_schema` is not offered there;
+            # `strict` exists only for tool calls). The docs require the prompt
+            # to contain the word "json" plus a sample, and to bound
+            # `max_tokens` — otherwise a truncated body is silently invalid.
             "response_format": {"type": "json_object"},
+            "max_tokens": OUTPUT_MAX_TOKENS,
+            "reasoning_effort": REASONING_EFFORT,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": build_user_prompt(goal, snapshot)},
+                {"role": "user", "content": build_user_prompt(goal, snapshot, intent)},
             ],
         }
+        last_error: ProviderError | None = None
+        for attempt in range(1, OUTPUT_MAX_ATTEMPTS + 1):
+            try:
+                return validate_command_shape(_parse_json_object(self._complete(body)))
+            except RetryableOutputError as exc:
+                # The API replaces non-JSON output with spaces and still reports
+                # `stop`, so one retry is the documented mitigation.
+                last_error = exc
+                logger.warning(
+                    "provider output unusable (attempt %d/%d): %s",
+                    attempt,
+                    OUTPUT_MAX_ATTEMPTS,
+                    exc,
+                )
+        raise last_error or ProviderError("provider output is unusable")
+
+    def _complete(self, body: dict[str, Any]) -> str:
+        """POST once and return the message content, or raise."""
+
         try:
             with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
                 response = _post_chat(
@@ -256,19 +384,64 @@ class OpenAICompatibleProvider:
         if response.status_code >= 400:
             raise ProviderError(f"provider returned HTTP {response.status_code}")
         try:
-            message = response.json()["choices"][0]["message"]["content"]
+            choice = response.json()["choices"][0]
+            message = choice["message"]["content"]
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise ProviderError("provider response is not a chat completion") from exc
-        text = message.strip()
-        if text.startswith("```"):
-            text = text.strip("`")
-            if text.startswith("json"):
-                text = text[4:]
+
+        finish_reason = choice.get("finish_reason")
+        if finish_reason == "length":
+            # Same-budget retry cannot fix a token budget that is genuinely too
+            # small, and thinking mode makes the second attempt just as long.
+            raise ProviderError(
+                f"provider output exceeded max_tokens={OUTPUT_MAX_TOKENS} (finish_reason=length)"
+            )
+        if finish_reason in RETRYABLE_FINISH_REASONS:
+            raise RetryableOutputError(f"provider stopped with finish_reason={finish_reason}")
+        if not isinstance(message, str) or not message.strip():
+            raise RetryableOutputError("provider output is empty")
+        return message
+
+
+_FENCE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
+
+
+def _parse_json_object(text: str) -> Any:
+    """Decode the model's JSON, tolerating fences, prose and trailing notes.
+
+    `response_format=json_object` is a hint, not a guarantee: providers still
+    wrap the object in ``` fences, prepend a sentence, or append a second
+    object / a closing remark. Those wrappers are cheap to strip and each one
+    would otherwise cost a full fallback to the deterministic planner.
+    A genuinely malformed body still fails.
+    """
+
+    body = text.strip()
+    candidates: list[str] = [body]
+    fenced = _FENCE.search(body)
+    if fenced:
+        candidates.append(fenced.group(1).strip())
+    start, end = body.find("{"), body.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(body[start : end + 1])
+
+    for candidate in candidates:
+        if not candidate:
+            continue
         try:
-            payload = json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise ProviderError("provider output is not valid JSON") from exc
-        return validate_command_shape(payload)
+            return json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+
+    # Last resort: decode the first complete object starting at the first `{`,
+    # ignoring whatever follows it (a second object, a closing sentence, ...).
+    if start != -1:
+        try:
+            obj, _ = json.JSONDecoder().raw_decode(body, start)
+            return obj
+        except json.JSONDecodeError:
+            pass
+    raise RetryableOutputError("provider output is not valid JSON")
 
 
 def build_provider(settings: Settings) -> PlanProvider:
@@ -397,12 +570,17 @@ def generate_plan(
     snapshot: dict[str, Any],
     *,
     trace: list[TraceStep] | None = None,
+    intent: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
     """Return `(commands, diffs, provider_label)`.
 
     Tries the configured provider; on any provider or validation failure falls
     back to the deterministic planner. The label is stored with the proposal so
     the fallback is visible without schema changes.
+
+    `intent` is the user's own wording for this attempt (Contract §3.2). It is
+    forwarded to model-backed providers only; the deterministic planner ignores
+    it so replays stay reproducible.
 
     When `trace` is provided, pipeline metadata (step name, status, provider,
     duration, counts and failure reason) is appended for R5. No prompt text or
@@ -429,7 +607,7 @@ def generate_plan(
 
     started = time.perf_counter()
     try:
-        commands = provider.plan(goal, snapshot)
+        commands = provider.plan(goal, snapshot, intent)
     except (ProviderError, ApiError) as exc:
         reason = getattr(exc, "code", None) or str(exc)
         _record_trace(
@@ -470,10 +648,28 @@ def generate_plan(
         diffs = evaluate_commands(normalized, snapshot)
     except ApiError as exc:
         reason = getattr(exc, "code", None) or "INVALID_COMMANDS"
+        # The code alone ("INVALID_PROPOSAL") says nothing about which rule the
+        # model broke. Store the first few violation paths/messages: those are
+        # schema knowledge, not model output.
+        violations = (getattr(exc, "details", None) or {}).get("violations") or []
         _record_trace(
-            trace, "EVALUATE_DIFFS", "FAILED", started, provider.name, {"reason": reason}
+            trace,
+            "EVALUATE_DIFFS",
+            "FAILED",
+            started,
+            provider.name,
+            {
+                "reason": reason,
+                "violationCount": len(violations),
+                "firstViolations": violations[:3],
+            },
         )
-        logger.warning("plan provider fell back to deterministic planner: %s", reason)
+        logger.warning(
+            "plan provider fell back to deterministic planner: %s (%d violations, first: %s)",
+            reason,
+            len(violations),
+            violations[0]["message"] if violations else "n/a",
+        )
         return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False)
 
     _record_trace(
