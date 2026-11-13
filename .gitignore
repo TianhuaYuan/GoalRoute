@@ -55,3 +55,5 @@ backups/
 tmp/
 temp/
 .cache/
+# Agent workspace (session memory, local notes); never part of the thesis repo
+.workbuddy/
