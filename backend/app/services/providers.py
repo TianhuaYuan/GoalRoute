@@ -75,8 +75,12 @@ SYSTEM_PROMPT = """你是 GoalRoute 的计划生成器。根据用户目标与�
 5. 用户提示里的「本次要求」若与目标冲突，以不改变已完成任务为前提。
 6. 只改真正需要改的实体。没把握是否要改的，用 KEEP 而不是 UPDATE。
 7. weeklyAvailableMinutes 是每周可投入分钟的上限。安排 dueDate 与 plannedMinutes 时，
-   让每个日历周（周一为界）内到期任务的 plannedMinutes 总和不超过该上限；
-   某一周放不下就缩小 plannedMinutes，或把任务挪到更晚的周。
+   先按周做预算：从今天到截止日期按周一为界切成若干整周，每周额度是 weeklyAvailableMinutes，
+   逐周往里装任务，某一周装满就跳到下一周，任何一周内到期任务的 plannedMinutes 总和不得超过额度。
+   已到截止日期、没有更晚的周可用时，必须缩小 plannedMinutes 或减少任务数量，
+   绝不把超过额度的分钟排进同一周——宁可整体计划保守，也不要任何一周超载。
+   周预算只是你的思考过程，绝不能因此在上面的 after 字段之外添加任何额外字段
+   （例如 weeklyBudget、week、note 之类的键）。
 8. 目标有 weeklyAvailableMinutes 时，单个任务的 plannedMinutes 不超过该上限；
    需要更长时间的工作应拆成多个任务，而不是造一个巨型任务。
 

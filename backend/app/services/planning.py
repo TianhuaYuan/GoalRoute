@@ -475,6 +475,13 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     It keeps every existing stage/task untouched and adds a fixed set of new
     tasks. It exists only to exercise persistence, diffing and confirm while
     the model provider stays unimplemented (ADR-0001 D3).
+
+    Since D-2026-11-13-08 the three new tasks are placed capacity-aware: a new
+    task never lands in a calendar week that is already saturated by existing
+    non-COMPLETED tasks when a week with headroom exists between today and
+    the goal deadline (forward scan first, then backward). This keeps the
+    fallback satisfying quality criterion Q1 by construction, which the eval
+    set asserts for every case since version 3.
     """
 
     today = date.today()
@@ -521,9 +528,50 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     minutes = max(int((goal.weekly_available_minutes or 180) / 3), 15)
     start = goal.due_date or (today + timedelta(days=21))
     span = max((start - today).days, 0)
+    weekly = goal.weekly_available_minutes
+
+    # Weekly load (Monday-start ISO weeks, same basis as criterion Q1) of the
+    # kept non-COMPLETED tasks with a due date; the new tasks are placed
+    # against this map so no week is pushed past `weeklyAvailableMinutes`.
+    loads: dict[date, int] = {}
+    if weekly:
+        for task in snapshot["tasks"]:
+            if task.get("status") == "COMPLETED" or not task.get("dueDate"):
+                continue
+            task_due = date.fromisoformat(task["dueDate"])
+            week = task_due - timedelta(days=task_due.weekday())
+            loads[week] = loads.get(week, 0) + int(task.get("plannedMinutes") or 0)
+
+    def _week_start(day: date) -> date:
+        return day - timedelta(days=day.weekday())
+
+    def _place(due: date) -> date:
+        """Return `due` unchanged when its week has headroom, else the first
+        week (forward, bounded by the goal deadline; then backward, bounded
+        by today) that still fits `minutes`. If nothing fits, keep `due` —
+        a documented limitation that the eval set never reaches."""
+        if not weekly:
+            return due
+        forward = due
+        while forward <= start:
+            week = _week_start(forward)
+            if loads.get(week, 0) + minutes <= weekly:
+                return forward
+            forward = week + timedelta(days=7)
+        backward = _week_start(due) - timedelta(days=7)
+        while backward >= _week_start(today):
+            if loads.get(backward, 0) + minutes <= weekly:
+                return max(backward, today)
+            backward -= timedelta(days=7)
+        return due
+
     steps = (("定义目标与资料", 0.25), ("主体练习与产出", 0.6), ("复盘与巩固", 0.95))
     for offset, (title, ratio) in enumerate(steps, start=1):
         due = today + timedelta(days=int(span * ratio)) if span else today
+        due = _place(due)
+        if weekly:
+            week = _week_start(due)
+            loads[week] = loads.get(week, 0) + minutes
         commands.append(
             {
                 "operation": "CREATE",

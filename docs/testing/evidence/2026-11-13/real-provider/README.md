@@ -1,6 +1,6 @@
 # 真实 provider 评测证据（DeepSeek `deepseek-flash`，2026-11-13）
 
-> 口径：本目录是**可行性与语义护栏证据**，不是质量结论。评测集 v1 为 3 个用例、v2 已扩充到 10 个用例（见 [`eval-set-v2.md`](eval-set-v2.md)）；样本量仍不足以支撑「模型能力」判断，只能说明「配置正确、链路打通、输出能稳定通过结构与语义校验」。
+> 口径：本目录是**可行性与语义护栏证据 + 质量口径 v1 的 10 轮分布**。评测集 v1 为 3 例、v2 为 10 例、v3 在全部用例上启用质量断言（见 [`eval-set-v2.md`](eval-set-v2.md) §9/§10）；v3 的 3 × 10 轮分布可支撑「9/10 用例容量规则稳定生效、1 类用例系统性超载」的分域结论，仍不外推到其他模型。
 > 不含任何密钥。请求侧凭据只在容器进程内构造，历史命令与截图中均未出现。
 
 ## 1. 环境
@@ -12,8 +12,8 @@
 | 模型 | `deepseek-flash`（官方文档：由 DeepSeek-V4.1-Flash-1017 承载） |
 | provider 选择 | `MODEL_PROVIDER=openai`，`describe_provider` → `effective=openai`、`fallback=false`、`networkEgress=true` |
 | 运行位置 | `docker compose exec backend python scripts/evaluate_planner.py` |
-| 代码版本 | 工作区 `GR-T-131`～`GR-T-138` 修复后（prompt v2 + JSON Output 约束 + `reasoning_effort=none` + trace 标签归一化 + UPDATE 应用修复 + 已完成任务护栏补测） |
-| 后端测试 | `pytest -q` → **189 passed**；`ruff` / `mypy` 0 错 |
+| 代码版本 | 工作区 `GR-T-131`～`GR-T-138` 修复后起步；`GR-T-139`～`GR-T-141`（评测集 v2/质量口径 v1/提示词 v2.1）与 `GR-T-142`/`GR-T-143`（评测集 v3 断言全量 + 兜底容量感知 + 10 轮分布 + 提示词 v2.3）后续同日迭代。现行提示词 **v2.3** |
+| 后端测试 | `pytest -q` → **201 passed**；`ruff` / `mypy` 0 错；覆盖率 2836 语句 / 169 missed / 94% |
 
 ## 2. 文件
 
@@ -22,7 +22,11 @@
 | `eval-run1.json` … `eval-run5.json` | 3 例版评测集（v1）连续 5 次评测的原始 JSON 报告；**已被 v2 取代，仅作历史基线** |
 | `eval-v2-run1.json` … `eval-v2-run3.json` | 10 例扩充评测集（v2，提示词 v2）3 轮原始 JSON 报告，口径见 `eval-set-v2.md` |
 | `eval-v2.1-run1.json` … `eval-v2.1-run3.json` | 同一评测集在提示词 v2.1（补入容量/依赖顺序规则）+ 质量口径 v1 下的 3 轮报告，见 `eval-set-v2.md` §8 |
-| `eval-set-v2.md` | v2 用例设计、聚合结果（30/30 结构与语义全过、0 回退、平均 2.80 s）与观察 |
+| `eval-v3-run1.json` … `eval-v3-run10.json` | 评测集 v3（全部用例启用 Q1/Q2/Q3 断言）+ 提示词 v2.1 的 **10 轮分布**（100 次真实调用），见 `eval-set-v2.md` §9 |
+| `eval-v2.2-run1.json` … `eval-v2.2-run10.json` | 提示词 v2.2（周预算流程）10 轮：tight 修复但回退 6/100，见 `eval-set-v2.md` §10 |
+| `eval-v2.3-run1.json` … `eval-v2.3-run10.json` | **现行提示词 v2.3** 10 轮（91/100 过、回退 1/100），见 `eval-set-v2.md` §10.1 |
+| `eval-deterministic.json` | 确定性 planner 在同 10 例同断言下的对照（本地计算，无 API 调用），见 `eval-set-v2.md` §9.3 |
+| `eval-set-v2.md` | v2 用例设计、v2.1 质量口径（§8）、v3 断言扩展与 10 轮分布（§9）、v2.2→v2.3 迭代与最终口径（§10） |
 | `confirm-chain.md` | 真实方案走完「确认 → 原子写入 → 回读」的执行记录，含幂等重放与终态守卫；§6 是 ADJUSTMENT 连续四次失败的定位与修复 |
 | `completed-task-guard.md` | 存在已完成任务时，真实模型调整方案的语义护栏（`COMPLETED_TASK_MUST_KEEP`）验证 |
 | 本文件 | 聚合口径与结论边界 |
@@ -86,7 +90,8 @@ docker compose exec -T backend python -m pytest tests/test_planning_provider.py 
 
 ## 7. 结论边界
 
-- **可以**据此声明：真实 provider 配置可用、端到端链路打通、输出结构稳定、回退机制可观测（trace 六步 + `fallbackReason`）；真实模型产出的方案能走完确认写入（`confirm-chain.md`）；存在已完成任务时语义护栏在真实输出上生效、既不漏放也不误杀（`completed-task-guard.md`）。
-- **不可**据此声明：模型计划质量优于确定性 planner、或某一模型在同类任务上的优劣。v1 的 15 次与 v2 的 30 次调用都不足以支撑这类结论；v2 也没有做与确定性 planner 的质量对比，只做了结构/语义断言（两者都是全过，无法区分）。
+- **可以**据此声明：真实 provider 配置可用、端到端链路打通、输出结构稳定、回退机制可观测（trace 六步 + `fallbackReason`）；真实模型产出的方案能走完确认写入（`confirm-chain.md`）；存在已完成任务时语义护栏在真实输出上生效、既不漏放也不误杀（`completed-task-guard.md`）；质量口径 v1 的 10 轮分布（§9/§10）显示 Q2/Q3 三版共 300 次调用零违规、9/10 用例的容量断言 10 轮全过、tight 例由 v2.2/v2.3 的周预算流程修复（3 败 → 0 败）。
+- **不可**据此声明：容量遵守是普遍能力——`empty-goal-with-deadline`（截止日期 × 目标体量冲突）在三个提示词版本下均 7–9 / 10 败（maxRatio 最高 1.60）；把 Q1 升级为校验拒绝是行为改变，需用户批准，未做。
 - **不可**据此声明「模型从不违规」：护栏只在 1 个目标、1 轮 ADJUSTMENT 上被观察到尊重，样本量为 1。
 - **不可**把某一次的计划规模当常量：同 prompt 同模型的两个新目标分别产出 6 个与 10 个任务（`temperature=0.2` 下的采样差异），正文只能写「一次实测为 N」。
+- **不可**外推到其他模型/温度：全部数据来自 `deepseek-flash`、`temperature=0.2`、`reasoning_effort=none` 单一配置。
