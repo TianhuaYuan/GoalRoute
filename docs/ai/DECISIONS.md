@@ -15,7 +15,114 @@
 
 ---
 
-## 2. 2026-11-08
+## 2. 2026-11-13
+
+### D-2026-11-13-01 模型供应商定版：DeepSeek `deepseek-flash`（用户授权）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-13：「我用的是 https://api-docs.deepseek.com/zh-cn/ 模型 deepseek-flash，key 我去 env 填写」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 按 ADR-0001 D3「原型期定版」把 `MODEL_PROVIDER=openai`、`MODEL_BASE_URL=https://api.deepseek.com`、`MODEL_NAME=deepseek-flash` 写入本机 `.env`；`MODEL_API_KEY` 由用户本人填写，任何 Agent 不读取、不转述、不提交该值。端点与模型标识以官方文档为准：base_url 不带 `/v1`，代码 `provider.base_url.rstrip('/') + '/chat/completions'` 与之匹配。 |
+| 边界 | 不改 `providers.py` 的调用与回退逻辑；不改冻结契约、错误码与状态机；key 只存本机 `.env`（`.gitignore` 已覆盖），不入代码、文档、日志、提案摘要与截图；无 key 时仍回退确定性 planner；生产/共享环境 BLOCK 不变。 |
+| 依据 | `docs/ai/MODEL_PROVIDER_SETUP.md` §2–§4；ADR-0001 D3 复核触发点；`backend/app/services/providers.py` L218–L224 |
+| 证据 | 官方文档 base_url 与 model 取值（2026-11-13 读取 `https://api-docs.deepseek.com/zh-cn/`）；`docker compose up -d --force-recreate backend` 后 `/api/v1/ready` = `{"status":"ok"}`；真实生成与评测结果待 key 到位后另行记录，未跑前标 `Not Verified` |
+| 生效日期 | 2026-11-13 |
+
+---
+
+### D-2026-11-13-02 真实 provider 可用性修复：提示词与 draft 契约对齐、intent 透传、trace 标签限长（用户授权范围调整）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-13：填好 key 后「继续」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 在 `D-2026-11-13-01` 的「不改 `providers.py` 调用与回退逻辑」边界上做**收窄解除**，仅限四项：① 重写 `SYSTEM_PROMPT` 与 `build_user_prompt`，使其与 `StageDraft` / `TaskDraft` 逐字段一致，并把「今天」与请求 `intent` 送进 prompt；② `PlanProvider.plan` 增加带默认值的 `intent` 形参（向后兼容，不改变 HTTP 契约）；③ `planning_traces.provider` 落库前拆成「provider 名 + `detail.fallbackReason`」并硬限 32 字符；④ `evaluate_planner.py` 改用 `Settings.from_env()`，并让 JSON 提取容忍代码围栏与前后散文。 |
+| 边界 | **不改**：回退到确定性 planner 的机制与触发条件；`provider=mock|deterministic|openai` 三个名字；提案 `summary` 的 `deterministic(fallback=...)` 文案；数据库结构（因此不加宽 `provider` 列，只在写入边界归一化）；公共错误码；冻结契约与闸门。key 仍只在本机 `.env`，本轮验证未读取、未回显、未落盘。 |
+| 依据 | 实测：`deepseek-flash` 对 v1 提示词返回的 STAGE 带 `status`/`startDate`/`endDate`/`objective`、TASK 缺 `stageRef`，被 `extra="forbid"` 整份判废并 100% 回落；`ck_planning_traces_provider_length` 使复合标签写入抛 `CheckViolation`，且整批 commit 导致 trace 一条不落地；`evaluate_planner.py` 的 `Settings()` 恒为默认值，`.env` 配好了也只跑 mock |
+| 证据 | `pytest -q` → **181 passed**（新增 16 条：`test_planning_provider.py` 11 条、`test_planning_trace_labels.py` 5 条）；真实链路 `POST /goals/{id}/planning-attempts` → `201`，`summary=Planner output via provider=openai.`，`diffs=14`，trace 六步 `provider="openai"`、`fallbackReason=null`；`evaluate_planner.py` 连跑两次均 `providerLabels=["openai"]`、3/3 用例达 `minCreateTasks`、`fallbackCount=0`（n=3，不足以下质量结论） |
+| 可撤销条件 | 用户提出异议即整体回退本轮提交；回退后 `D-2026-11-13-01` 的原始边界自动恢复 |
+| 生效日期 | 2026-11-13 |
+
+---
+
+### D-2026-11-13-03 按官方 JSON Output 约束收紧模型调用：显式 `max_tokens` + 空输出重试一次（用户提示）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-13：「deepseek 有专门的请求头严格限制输出格式的，你可以用来限制不合法的 json」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 在 `providers.py` 的 `OpenAICompatibleProvider` 内：① 请求体显式带 `max_tokens=4096`；② 新增 `RetryableOutputError`，对「空 / 纯空格输出」「非法 JSON」「`finish_reason ∈ {length, insufficient_system_resource, aborted}`」重试一次（`OUTPUT_MAX_ATTEMPTS=2`）后再回退；③ 记录每次重试的 warning。 |
+| 事实核对 | 官方 Chat Completions 参考（2026-11-13 读取 `https://api-docs.deepseek.com/api/create-chat-completion`）写明 `response_format.type` **只有 `text` 与 `json_object`**；`strict` 只存在于 `tools[].function.strict`（Beta）。因此**不能**用 OpenAI 式 `json_schema` 强约束，用户所指的「严格限制输出格式」在本端点等价于 JSON Output。官方 JSON Output 指南（`/zh-cn/guides/json_mode`）另有三条硬要求：提示词须含 `json` 字样与样例、须设 `max_tokens` 防截断、输出无法识别为 JSON 时 API 会把非 JSON 内容替换成空格且 `finish_reason` 仍为 `stop`（官方建议对空内容做重试兜底）。 |
+| 边界 | 不改 `response_format` 形态（仍是 `json_object`，不引入 `json_schema`）；不改校验分层与回退目标；不改公共错误码；重试次数上限为 1 次，总耗时仍受 `PLANNING_DEADLINE_SECONDS=120` 约束；不新增依赖与配置键。 |
+| 依据 | 修复前实测：约 9 次真实调用中出现 1 次 `provider output is not valid JSON` 回落，形态与官方描述的「非 JSON 内容被替换为空格、`finish_reason` 仍为 `stop`」一致 |
+| 证据 | `pytest -q` → **188 passed**（新增 6 条：空输出重试成功、重试预算耗尽、三种 `finish_reason` 触发重试、请求体含 `response_format`/`max_tokens`/`json` 与样例）；`ruff`/`mypy` 0 错；真实评测 5 轮 × 3 用例 = **15 次调用，0 回落**，14/15 达到用例期望，平均 5.75 s（见 [`docs/testing/evidence/2026-11-13/real-provider/`](../testing/evidence/2026-11-13/real-provider/README.md)；n=15，不作为质量结论） |
+| 可撤销条件 | 用户要求改回「不重试、直接回退」即撤销本条；`max_tokens` 取值可按用户指定调整 |
+| 生效日期 | 2026-11-13 |
+
+---
+
+### D-2026-11-13-04 规划调用关闭 thinking、放宽输出预算；修复 UPDATE 命令从未可应用的既有缺陷
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-13：「持续进行和执行，不要停止」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | ① `providers.py`：`OUTPUT_MAX_TOKENS` 4096 → **16384**（`D-2026-11-13-03` 的取值修正）；新增 `reasoning_effort="none"`，即规划请求关闭 thinking；`finish_reason=length` 由「重试」改为**直接失败**（同预算重试不可能变好）。② `confirm.py`：`_apply_commands` 的 UPDATE 分支不再读不存在的 `command["before"]`，改从本次事务起始的 `capture_source` 快照取 before；`run_confirmation` 的兜底 `except Exception` 补 `logger.exception`。③ prompt v2 增补「UPDATE 至少改动一个字段 / 不改用 KEEP / 禁止原样重述」与「没把握就用 KEEP」。 |
+| 事实依据 | 同一目标（3 阶段 / 13 任务）连续三次失败：`max_tokens=4096` 撞 `finish_reason=length`（66.5 s）；`reasoning_effort=high` 撞 `MODEL_TIMEOUT_SECONDS=30`，transport 重试放大到 122.6 s；模型用 no-op UPDATE 触发 `UPDATE must change at least one field`。第四次方案生成成功但确认返回无因 `503 CONFIRMATION_FAILED`，补日志后拿到 `KeyError: 'before'`——`proposal.commands` 只存 `normalize_commands` 的 6 个键，从不含 `before`；确定性 planner 只产 KEEP/CREATE，所以该分支从未被执行过。 |
+| 边界 | 不改冻结契约、错误码语义、状态机、数据库结构；不改 JSON Output 形态（仍 `json_object`）；不引入新依赖与配置键；`reasoning_effort` 以模块常量暴露，可改回 `low`/`high` 复测；确认链的幂等与终态守卫行为不变。 |
+| 证据 | `pytest -q` → **189 passed**（新增 `test_confirm_applies_update_commands`、`test_openai_provider_fails_fast_when_the_token_budget_is_exceeded`）；`ruff`/`mypy` 0 错；真实评测 5 轮 × 3 用例 15 次调用 **15/15 达标、0 回落、平均 2.77 s**（关 thinking 前为 14/15、5.75 s）；ADJUSTMENT 真实方案 22 条命令（18 条 UPDATE/TASK）确认 `APPLIED`、`sv-5 → sv-6`、19 个任务 ID 全部保留、同 Key 重放与换 Key 重试均被正确处置 |
+| 可撤销条件 | 用户要求保留 thinking 或调整 `max_tokens` 取值即按新值复测并追加决策；UPDATE 修复属缺陷修复，回退会导致 UPDATE 命令不可应用 |
+| 生效日期 | 2026-11-13 |
+
+---
+
+### D-2026-11-13-05 评测集扩充到 10 例；判定口径升级为三断言；`plannedMinutesSum` 口径修正
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-13 评审问答中选定「扩到 8–10 例」与「论文线 md + docx 一起刷新」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | ① `tests/evals/plan_cases.json` 3 → **10 例**（`version: 2`），新增：已完成任务冻结、受阻任务覆盖、小容量、模糊目标、长周期、12 任务大快照、父子链；**删除 `existing-plan-is-kept-once` 的 `minCreateTasks=3` 断言**——该断言是确定性 planner「总是补 3 任务」的行为残留，对既有计划场景不成立。② `scripts/evaluate_planner.py` 判定升级为三断言：`minCreateTasks` / `coversExistingTasks`（每个既有任务恰好一次 KEEP 或 UPDATE）/ `completedKept`（COMPLETED 任务不得以非 KEEP 出现）；行级新增 `plannedMinutesSum`，且**改从 diff 统计**（KEEP 命令 `after=None`，diff 才带全量字段）。③ 断言设计保证确定性回退天然全过，失败行只度量真实模型。 |
+| 事实依据 | v1 只有 3 例、结构断言，`README.md` §7 自认「样本不足以支撑判断」；用户批准扩充。设计过程中初版数据被系统自身校验打回两次（三层父子链违反 `Task depth is limited to a task plus one subtask level.`；跨阶段父子违反 `A subtask must stay in the same stage as its parent task.`），反向确认了 `evaluate_commands` 的有效性，也暴露出这两条规则未写入 prompt v2 的隐性契约。 |
+| 边界 | 不改 provider、确认链、数据库、错误码；容量遵守只记录不判定（尚无可靠断言口径）；阶段数不设断言（确定性回退只建 1 阶段，硬断言会把回退误判为失败）；`existing-plan-is-kept-once` 改为只断覆盖性后，不再要求任何新建。 |
+| 证据 | `pytest -q` → **197 passed**（`test_evaluate_planner.py` 1 → 2 条，`test_deterministic_plan_satisfies_eval_contract` 参数化 3 → 10）；`ruff`/`mypy` 0 错；真实 provider 3 轮 × 10 例 = **30 次调用：30/30 结构合法、30/30 通过全部断言、0 回退、平均 2.80 s**；`crowded-existing-plan` 三轮 `plannedMinutesSum` 恒为 1380（= 既有 12 任务分钟总和），覆盖性获数值级证据。见 [`eval-set-v2.md`](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) 与 `eval-v2-run1..3.json` |
+| 可撤销条件 | 用户要求增删用例或改断言口径，即以新 `version` 号追加并复跑；v1 数据保留作历史基线不删 |
+| 生效日期 | 2026-11-13 |
+
+---
+
+### D-2026-11-13-06 冻结口径整体移动：后端 165→197、前端 20/129→24/149、覆盖率 91%→94%，论文 md 线同批同步
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-13 评审问答中选定「md + docx 一起刷新」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | 按 `HANDOVER` §6「论文线与工程线一起动」规则，把 2026-11-08 冻结口径整体移动到 2026-11-13 实测值：后端 `165 passed` → **`197 passed`**（容器实测）、前端 `20 文件 / 129 用例` → **`24 文件 / 149 用例`**（本机实测）、覆盖率 `2177/197/91%` → **`2806/167/94%`**、真实模型口径从「无 key 未评测」改为「已接入并实测，30 次调用结构与语义断言全过、零回退，样本量不足以判质量」。论文线同步 `docs/thesis/00-thesis-draft.md`（摘要、§4.1、§6.1、§6.4a 新增、§6.10、§7、§8、附录 A）、`03-generation-engine.md`、`04-evaluation.md`、`05-test-evidence-index.md`、`README.md`；工程线同步 `PROJECT_STATUS.md` §1/§8、`HANDOVER.md` §6/§9、`TASK_LEDGER.md` §1 规则 8。docx 已于同日外科手术式更新（非重排重写）：中英文摘要、本文工作、§6.2/§6.4 尾段、§6.9、表3-1、表6-7（原表6-6）、§7.3/§7.4、附注逐处改写，插入 §6.5 真实模型评测（含表6-3），原 6.5–6.11 顺移为 6.6–6.12、表6-3..6-6 顺移为 6-4..6-7；Word 实测 **`37 页 / 19 表 / 5 图`**，目录域已刷新。 |
+| 事实依据 | `HANDOVER` §6 明文「已冻结数字不许随手改……再改需论文线与工程线一起动」；`04-evaluation.md` 开头「当前没有真实大模型 provider 的 key」在 2026-11-13 已成事实错误。用户在评审问答中批准整体移动。 |
+| 边界 | `30 路径 / 36 操作` 与 Alembic `0007` 不变；带日期的历史时点记录保留原数字不改写；docx 在重生成完成前仍按 2026-11-04 版本标注；生产/共享环境 BLOCK 不变；真实模型数字的新口径继续受 `D-2026-11-13-05` 的结论边界约束（不作质量结论）。 |
+| 证据 | `pytest -q` → **197 passed**（`2806 / 167 / 94%`）；前端 `npm test` → **24 files / 149 passed**；真实评测 v2 30/30（`eval-set-v2.md`）；本次 PR 的论文与治理文档 diff |
+| 可撤销条件 | 下一次数字整体移动同样需用户显式批准；单侧改写任一冻结数字即为违规 |
+| 生效日期 | 2026-11-13 |
+
+---
+
+### D-2026-11-13-07 质量口径 v1 定义并落地；提示词 v2 → v2.1；后端计数 197 → 200
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-13 晚：「补入。定义」——批准把评测集 v2 暴露的隐性规则补进提示词、并定义模型质量口径） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | ① **质量口径 v1**（三指标 + 三可选断言，`scripts/evaluate_planner.py::_quality_metrics`）：Q1 容量遵守——按 U-12 同口径计算每个日历周（周一为界）非 COMPLETED 且当周到期任务的 `plannedMinutes` 之和 ≤ `weeklyAvailableMinutes`，无截止日期任务不计负载、单列 `unscheduledTasks`；Q2 单任务粒度——CREATE 任务的 `plannedMinutes` ≤ 一周容量；Q3 依赖顺序——子任务 `dueDate` ≥ 父任务。三项均**由 diff 统计**（KEEP 命令 `after=None`，命令视图会让保留任务从负载中消失，与 `plannedMinutesSum` 是同一个坑第二次踩中）；违规只计为质量观察，不判方案无效（区分「无效」与「不好」）。② **提示词 v2 → v2.1**：`parentTaskRef` 追加「子任务 dueDate 不得早于父任务」；新增规则 7（周容量摊排）与规则 8（单任务不超过一周容量）。订正：深度 ≤2 与子任务同阶段两条在 v2 的 `parentTaskRef` 键描述里**已写明**，`eval-set-v2.md` §2 初稿「未写入提示词」的表述有误。③ 断言启用：tight / long-horizon 启用 Q1+Q2，parent-child / crowded 启用 Q3；确定性回退天然满足全部质量断言。④ 冻结口径随本批再移一格：后端 `197 → 200 passed`（+3：提示词质量规则契约 1、harness 质量记录 1、`_quality_metrics` 单元 1）、覆盖率 `167 → 168 missed`（仍 94%）；与 `D-2026-11-13-06` 同属用户当日批准的论文线+工程线联动，一并生效。 |
+| 事实依据 | v2 实测中 `fuzzy-goal`（无截止、120 分钟/周）产出 900–960 分钟不封顶——模型不知道容量是约束；「质量」此前没有任何可判定口径。v2.1 实测 3 轮 × 10 例：30/30 过全部断言；29/30 由模型直接产出、run3 出现关 thinking 后**第一次真实回退**（crowded 上 1 条 no-op UPDATE → `INVALID_PROPOSAL`），确定性兜底后该用例仍通过——回退目标「主链路不断」首次被真实触发验证；`fuzzy-goal` 的 maxRatio 降至 0.83–1.0（模型自行按周摊开），规则起效的直接证据；非断言用例 `empty-goal-with-deadline` maxRatio 最高 1.5，容量遵守记录为「设计用例内满足」，不是普遍能力。 |
+| 边界 | Q1/Q2/Q3 不进 `evaluate_commands`（校验层继续只管「无效」，质量留给 harness 观察）；质量断言只对设计用例启用，其余用例只记录；样本仍 30 次调用，质量结论需 ≥10 轮分布；不引入新依赖与配置。 |
+| 证据 | `pytest -q` → **200 passed**；`ruff`/`mypy` 0 错；覆盖率 `2806 / 168 / 94%`；v2.1 三轮报告 `eval-v2.1-run1..3.json`；回退日志 `docker compose logs backend`（`UPDATE must change at least one field`）；[`eval-set-v2.md`](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §8；[`planner-v2.md`](prompts/planner-v2.md) |
+| 可撤销条件 | 质量口径要改定义（如跨周任务分摊、粒度阈值）即以新版本号追加并复跑；提示词回退到 v2 需同步删掉质量断言，否则断言会系统性失败 |
+| 生效日期 | 2026-11-13 |
+
+---
+
+## 3. 2026-11-08
 
 ### D-2026-11-08-01 任务标题行内编辑（用户授权）
 
@@ -42,7 +149,7 @@
 | 生效日期 | 2026-11-08 |
 | 可撤销条件 | 若后续统一改造时钟源（全链路单调 + 持久化相对时长），以新决策覆盖本条目 |
 
-## 3. 2026-11-04
+## 4. 2026-11-04
 
 ### D-2026-11-04-46 R12 最小会话接口（用户授权）
 
@@ -603,7 +710,7 @@
 | 可撤销条件 | 学校模板与字数/引用规范到手后按模板重排；重排新增记录，不改写素材中已记录的事实 |
 | 证据 | `docs/thesis/README.md` 与同目录五份素材；`TASK_LEDGER.md` `GR-T-052` |
 
-## 4. 2026-11-03
+## 5. 2026-11-03
 
 ### D-2026-11-03-16 四道闸与 P1 单项的代审签字（本机开发 / 设计基线）
 
@@ -798,7 +905,7 @@
 
 ---
 
-## 5. 沿用但不在本文件重新授权的既有决策
+## 6. 沿用但不在本文件重新授权的既有决策
 
 以下决策早于本文件，仍按原文生效；本文件只做索引，不改变其条件：
 
@@ -812,7 +919,7 @@
 
 ---
 
-## 6. 待用户拍板（尚未形成授权）
+## 7. 待用户拍板（尚未形成授权）
 
 | 事项 | 为什么需要用户 | 当前默认 |
 | --- | --- | --- |

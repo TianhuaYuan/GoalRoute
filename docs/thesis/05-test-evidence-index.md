@@ -1,4 +1,4 @@
-﻿# 测试与验证证据索引
+# 测试与验证证据索引
 
 > 素材草稿，待校方模板校准。事实来源：仓库测试文件与已合并 PR 的真实输出。
 > 运行方式：Docker 容器内 pytest；命令见 [`docs/dev/docker.md`](../dev/docker.md)。
@@ -8,16 +8,18 @@
 | 层 | 文件 | 覆盖 | 已知结果 |
 | --- | --- | --- | --- |
 | 健康检查 | `backend/tests/api/test_health.py` | `/health`、`/api/v1/health`、`/api/v1/ready` | 随全量通过 |
-| 认证与目标 | `backend/tests/api/test_auth_goals.py` | Session/CSRF、目标读写、完成条件 | 随全量通过 |
-| 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、终态守卫、确认前校验、版本冲突 | `12 passed` |
-| 确认与恢复 | `backend/tests/api/test_confirm.py` | 幂等重放、租约、锁终止、收敛状态 | `10 passed` |
-| 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等、进度统计、日历投影、U-08 阈值、U-10 限窗更正、审计查询与账号隔离 | `11 passed` |
-| 可观测性 | `backend/tests/api/test_observability.py` | `X-Request-ID`、安全头、404/405/500 信封、日志字段、错误收件箱、脱敏、诊断/指标接口本地限定 | `10 passed` |
-| 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `6 passed` |
-| provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退 | `14 passed` |
-| 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例（空目标、既有计划保留） | 已入库，可复跑 |
+| 认证与目标 | `backend/tests/api/test_auth_goals.py` | Session/CSRF、目标读写、完成条件 | `15 passed` |
+| 生成与提案 | `backend/tests/api/test_planning_proposals.py` | 生成幂等、编辑、拒绝、终态守卫、确认前校验、版本冲突 | `15 passed` |
+| 确认与恢复 | `backend/tests/api/test_confirm.py` | 幂等重放、租约、锁终止、收敛状态、UPDATE 应用与审计前后值 | `11 passed` |
+| 任务与执行 | `backend/tests/api/test_tasks_execution.py` | 状态机、版本冲突、执行记录幂等、进度统计、日历投影、U-08 阈值、U-10 限窗更正、审计查询与账号隔离 | `13 passed` |
+| 可观测性 | `backend/tests/api/test_observability.py` | `X-Request-ID`、安全头、404/405/500 信封、日志字段、错误收件箱、脱敏、诊断/指标接口本地限定 | `12 passed` |
+| 数据库约束 | `backend/tests/db/test_schema_constraints.py` | 跨目标/跨阶段引用负例 | `10 passed` |
+| provider 单元 | `backend/tests/test_planning_provider.py` | mock/确定性/OpenAI 兼容解析、坏输出拒绝、回退、prompt v2 契约、JSON Output 请求约束、容错解析与重试语义 | `48 passed` |
+| trace 标签归一化 | `backend/tests/test_planning_trace_labels.py` | 复合回退标签拆分、32 字符上限、`detail.reason` 优先 | `5 passed` |
+| 评测 harness 契约 | `backend/tests/test_evaluate_planner.py` | mock 基线可复现、逐例断言计数 | `2 passed` |
+| 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例 10 例（空目标×3、既有计划、已完成任务、受阻任务、小容量、模糊目标、长周期、大快照、父子链） | 已入库，可复跑 |
 
-全量：`165 passed`（2026-11-08，CI 后端 job；覆盖率在同文件 102 条用例时测得 `51.78s`，165 条时未重测）。覆盖率基线 `2177 stmts / 197 miss / 91%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。前端：CI `frontend` job → `20 files / 129 passed`。
+全量：`200 passed`（2026-11-13 容器实测，真实 PostgreSQL 16）。覆盖率基线 `2806 statements / 168 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，不设门槛）。前端：本机 `24 files / 149 passed`（2026-11-13）。
 
 ## 2. 关键验证点与证据位置
 
@@ -40,8 +42,12 @@
 | 前端构建 | `tsc -b && vite build` 通过（2026-11-08 复跑）：主包约 `777 kB`、样式包约 `94 kB`；日历页约 `250 kB`、统计页约 `18 kB` 按需加载；本机构建耗时约 `20 s` 量级；主包超 `500 kB` 有告警 |
 | 最小 CI | Actions `41675690318`（PR）与 `41675718580`（main）均 `success` |
 | api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42）；2026-11-04 演示复跑见[端到端演示](../demo/end-to-end-demo.md) |
+| 真实模型评测（v2） | 10 例 × 3 轮 = 30 次调用：30/30 结构合法、30/30 过全部断言、0 回退、平均 2.80 s；证据 [`real-provider/eval-set-v2.md`](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) |
+| 真实模型评测（v2.1，质量口径 v1） | 30/30 过全部断言（含容量/粒度/依赖顺序质量断言）；1 次真实回退（no-op UPDATE）由确定性 planner 兜底后仍通过；证据 `eval-set-v2.md` §8 |
+| 真实方案确认应用链 | INITIAL 13 条命令与 ADJUSTMENT 22 条命令均 `APPLIED`，幂等重放与终态守卫成立；证据 [`real-provider/confirm-chain.md`](../testing/evidence/2026-11-13/real-provider/confirm-chain.md) |
+| 已完成任务护栏（真实模型） | 唯一 `COMPLETED` 任务被 `KEEP`、违规 0、写入后 `status`/`title` 不变；证据 [`real-provider/completed-task-guard.md`](../testing/evidence/2026-11-13/real-provider/completed-task-guard.md) |
 
-证据目录：[`docs/testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md)。
+证据目录：[`docs/testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md)、[`docs/testing/evidence/2026-11-13/real-provider/README.md`](../testing/evidence/2026-11-13/real-provider/README.md)。
 
 ## 3. 未验证项（必须显式保留）
 
@@ -52,7 +58,8 @@
 | A11–A13 视觉验收 | 通过（CDP 实测） | 真实浏览器 1440 宽九页截图与 `acceptance-measure.json`；三项与五项专项全通过；axe/读屏未做；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
 | 进程级 `kill -9` 独立复现 | 未做 | 当前用终止数据库后端连接等效验证 |
 | 提交响应丢失的网络层记录 | 未做 | 缺网络故障注入环境 |
-| 真实模型质量评测 | 未做 | 缺 `MODEL_API_KEY` |
+| 真实模型**质量**评测 | 部分 | 质量口径 v1 已定义（容量/粒度/依赖顺序）并实测：设计用例 30/30 全过、非设计用例偶发 1.5 倍周负载；≥10 轮分布、消融与质量对比未做 |
+| 真实模型主动违规触发护栏 | 未做 | 无法稳定构造模型坚持改写已完成任务的输入；护栏由接口用例锁定（`COMPLETED_TASK_MUST_KEEP`） |
 | 生产库迁移/备份演练 | 未做 | 缺目标环境 |
 | 覆盖率作为门槛 | 未启用 | 按用户要求只记录基线，不设虚高门槛（`D-2026-11-04-08`） |
 

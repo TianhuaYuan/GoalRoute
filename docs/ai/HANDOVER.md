@@ -40,7 +40,7 @@
 | --- | --- | --- | --- |
 | **必须能演示** | 8 分钟主链路：登录 → 三个演示目标 → 看板拖拽 → 执行记录保存 → 方案预览/确认 → 统计/日历 | 在 8080 上按 [defense-8min-script.md](../demo/defense-8min-script.md) 一次跑完，每步有截图或终端输出 | [evidence/2026-11-08/redesign/acceptance](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §3 全通过 |
 | **必须能复现** | 后端 `165 passed`、前端 `20 文件 / 129 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0007` | 命令跑出上述数字；不一致即失败 | CI run `42471440108`；[coverage-baseline](../testing/coverage-baseline.md) |
-| **论文口径** | docx `36 页 / 18 表 / 5 图`；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
+| **论文口径** | docx `37 页 / 19 表 / 5 图`（2026-11-13 重生成）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | **加分项（不作为验收门槛）** | 单机监控栈（Prometheus/Grafana/Loki + 4 条告警）、备份恢复演练（RTO 3.79 s）、边缘限流/安全头、性能基线、315 任务规模、8 条并发用例 | 有命令与真实输出即可，不承诺生产级 | [delivery-checklist](../demo/delivery-checklist.md) §3；[evidence 目录](../testing/evidence/) |
 | **明确不承诺** | 生产可用性、真实模型生成质量、浏览器 E2E 自动化入 CI、A11 人工视觉复核（除已留证据页） | 一律按 `Not Verified` / `BLOCK` 写 | [delivery-checklist](../demo/delivery-checklist.md) §6 |
 
@@ -133,7 +133,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | **字号只用 token 阶梯**：12 / 13 / 14 / 16 / 20 / 28，禁止 15 / 17 / 18 / 26 等中间值，也不再补 34px 档 | #175 把 `--text-*` / `--gr-text-*` 定在这六档（`--text-3xl` 与 `.gr-metric` 都是 28px）。没有 antd，也没有 `ConfigProvider`。未加第七档 | tasks 页曾出现 2 个 10px 排序箭头，改 12px 后才通过；看板列头由 13px/600 改为 16px/600，与 12px hint 拉开 | `frontend/src/index.css`；`frontend/src/theme.hierarchy.test.ts` 锁定阶梯，并断言不含 `ConfigProvider` / antd；[05-visual-direction](../design/05-visual-direction-and-tokens.md) |
 | **不引入新的动画库、不引入网络字体** | `motion` + `tw-animate-css` 已够用；网络字体在离线答辩环境不可用，且有隐私与首屏成本 | 字体走系统栈（`theme.tsx` 的 `fontFamily` / `fontFamilyCode`）；换字体会让全部截图证据失真 | 新增依赖必须能对应明确需求；`index.css` 不应出现 `@import url(...)` |
 | **安全默认不许为测试降级**：`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false` | 这些是产品红线，不是环境变量便利项 | ① 测试曾被 Secure cookie 打红，正确修法是 conftest 固定策略；② CSRF 非 ASCII 曾 500，是真实漏洞修复 | `backend/tests/conftest.py`、`test_security_negative.py` |
-| **已冻结数字不许随手改**：`165 passed`、`20 文件 / 129 用例`、`30 路径 / 36 操作`、docx `36 页 / 18 表 / 5 图` | 全仓多处引用，论文与答辩按同一口径 | 曾整轮统一刷新（#160/#161）；再改需论文线与工程线一起动 | `grep -r "165 passed\|129\|30 路径"` 应一致 |
+| **已冻结数字不许随手改**：`200 passed`（2026-11-13 起；此前 165→197→200 同日两批移动）、`24 文件 / 149 用例`（此前 20/129）、`30 路径 / 36 操作`、docx `37 页 / 19 表 / 5 图`（2026-11-13 重生成核计） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动一次（论文 md 线同批），之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二次整体移动（接入真实 provider + 评测集 v2） | `grep -r "197 passed\|149\|30 路径"` 应一致；历史时点记录保留原数字 |
 | **单一任务数据源**：看板/日历/统计都从同一份任务表派生 | 需求 §4.1 明确“不得为不同视图维护互相矛盾的任务副本” | 看板改状态复用 `PATCH` + `sourceVersion`（#99），没有另存副本 | 新增视图时先问：数据从哪来，写回走哪个接口 |
 | **模型不得直接改库；未确认/校验失败数据不变** | 核心流程就是“待审方案 + 用户确认” | 确认链路补了幂等、锁、崩溃恢复测试（`test_confirm.py`） | 涉及写入的 PR 必须覆盖失败路径用例 |
 | **生产/共享环境保持 BLOCK** | 缺主机、TLS、密钥托管、容量评估 | 本机能跑 ≠ 可上线；越权宣布会造成交付事故 | 文档里出现“已上线/生产可用”即为错误 |
@@ -176,12 +176,12 @@ git / CI 于 2026-11-10 对照 `origin/main` = `8e711a6`（#175）复核。容�
 | 开放 PR | 0 | `gh pr list --state open`（2026-11-10 复核为空） |
 | CI | #175 合入 `main` 的 push run `42577646848` success（1m47s）；该 PR 的 `backend` 与 `frontend` 均为 SUCCESS | `gh run list --commit 8e711a6` |
 | 运行容器 | 7 个：backend(8000) / frontend(8080) / db(5432) / redis(6379) / grafana(3000) / postgres-exporter(9187) / redis-exporter(9121) | `docker ps` |
-| 后端测试 | `165 passed`（冻结值，来源 CI 与文档；**本次未复跑**） | run `42471440108`；[coverage-baseline](../testing/coverage-baseline.md) |
-| 后端测试文件 | 24 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
-| 前端测试 | `20 文件 / 129 用例`（文件数本次实测 20；用例数取 CI/文档） | `frontend/src/**/*.test.tsx` 计数 |
+| 后端测试 | `200 passed`（2026-11-13 容器实测，质量口径 v1 后；覆盖率 `2806 / 168 / 94%`） | `docker compose exec -T backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
+| 后端测试文件 | 25 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
+| 前端测试 | `24 文件 / 149 用例`（2026-11-13 本机实测；新页：方案历史 / 智能体会话） | `npm test`（本机）；`frontend/src/**/*.test.tsx` 计数 |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
-| 论文 docx | `36 页 / 18 表 / 5 图` | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
+| 论文 docx | `37 页 / 19 表 / 5 图`（2026-11-13 按 md 新口径重生成：新增 §6.5 真实模型评测与表6-3，原 6.5–6.11 顺移为 6.6–6.12；Word 实测 37 页，目录域已刷新） | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
 | 本地分支 / 工作树 | 92 个分支；6 个工作树（`GoalRoute`、`wt-demo`、`wt-demo2`、`wt-test`、`wt-thesis`、`wt-handover`） | `git branch`、`git worktree list` |
 
 ## 10. 待办与遗留

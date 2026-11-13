@@ -6,8 +6,8 @@
 
 1. **模型只提案，不落库**：生成输出是结构化命令集合，必须通过服务端校验后才写入 `proposals`；确认应用前不改变目标结构。
 2. **可插拔 provider**：`mock` / `deterministic` / `openai` 三种实现共用同一 `PlanProvider` 接口与同一输出形状。
-3. **失败可回退**：provider 缺失配置、超时、网络失败或输出不合法时，自动回退确定性 planner；回退原因以类别写入提案摘要，不泄露 key 与原始上下文。
-4. **可复跑评测**：prompt 与评测集入库（`docs/ai/prompts/planner-v1.md`、`backend/tests/evals/plan_cases.json`），无 key 也能回归。
+3. **失败可回退**：provider 缺失配置、超时、网络失败或输出不合法时，自动回退确定性 planner；回退原因以类别写入提案摘要，不泄露 key 与原始上下文。空输出/非法 JSON 重试一次，`finish_reason=length` 快速失败（`D-2026-11-13-03`/`-04`）。
+4. **可复跑评测**：prompt 与评测集入库（`docs/ai/prompts/planner-v2.md`、`backend/tests/evals/plan_cases.json` v2，10 例），无 key 走 mock 也能回归，有 key 直接评真实模型。
 
 ## 2. 处理流程
 
@@ -49,10 +49,10 @@ POST /api/v1/proposals/{proposalId}/confirm → 校验 sourceVersion / proposalR
 
 | 动作 | 状态变化 | 已实现 | 证据 |
 | --- | --- | --- | --- |
-| 生成 | — → `PENDING_REVIEW` | 是 | `test_planning_proposals.py` 12 passed |
+| 生成 | — → `PENDING_REVIEW` | 是 | `test_planning_proposals.py` 15 passed |
 | 编辑（PUT） | `PENDING_REVIEW`，`proposalRevision+1` | 是 | 同上 |
 | 拒绝 | `PENDING_REVIEW` → `REJECTED`（终态） | 是 | 同上 |
-| 确认 | `PENDING_REVIEW` → `APPLIED` | 是 | `test_confirm.py` 10 passed |
+| 确认 | `PENDING_REVIEW` → `APPLIED` | 是 | `test_confirm.py` 11 passed |
 | 终态守卫 | `REJECTED` / `APPLIED` 不可编辑、不可拒绝、不可再确认 | 是 | `test_terminal_proposal_guards` |
 | 过期 | 无新增终态；读取返回 `isStale=true` 且差异可读、确认冲突 | 是（契约口径，`D-2026-11-04-04`） | 契约 §3.3；`409 SOURCE_VERSION_CONFLICT` |
 | 过期的物理清理 | 不实现 | 否 | U-09 未定；不删数据 |
@@ -60,5 +60,5 @@ POST /api/v1/proposals/{proposalId}/confirm → 校验 sourceVersion / proposalR
 ## 6. 可写入论文的分析点
 
 - 结构化输出校验相对自由文本的收益：可验证、可回放、可审计。
-- 回退策略对可用性的影响：无 key / 网络失败时仍能完成主流程。
-- 待补实验：真实模型质量、命令合法率、回退率、时延分布（缺 key 与生产环境）。
+- 回退策略对可用性的影响：无 key / 网络失败时仍能完成主流程（2026-11-13 已在真实端点验证回退原因分类与 trace 记录）。
+- 已完成：结构与语义评测（评测集 v2 10 例 × 3 轮 30/30 全过、0 回退、平均 2.80 s，见 `testing/evidence/2026-11-13/real-provider/`）；待补：模型**质量**口径（容量遵守、粒度合理性）、多 provider 对比、时延分布（需更大样本）。
