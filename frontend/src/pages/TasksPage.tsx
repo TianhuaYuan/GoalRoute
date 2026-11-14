@@ -406,27 +406,28 @@ export function TasksPage() {
     },
   ];
 
-  /** 桌面表格与移动卡片共用同一段空态文案，避免两处口径漂移。 */
+  /** 桌面表格与移动卡片共用同一段空态，避免两处口径漂移。 */
   const emptyResult = (
-    <div role="status" className="mx-auto max-w-[40em] text-left">
-      <p className="m-0 text-sm font-medium text-foreground">
-        {keyword ? '没有符合条件的任务' : '还没有任务'}
-      </p>
-      {keyword ? (
-        <Button className="mt-3" size="sm" variant="outline" onClick={() => setQuery('')}>
-          清除筛选
-        </Button>
-      ) : (
-        <Button
-          className="mt-3"
-          size="sm"
-          variant="outline"
-          onClick={() => navigate(`/goals/${goal.goalId}/planning`)}
-        >
-          打开方案预览
-        </Button>
-      )}
-    </div>
+    <EmptyState
+      size="compact"
+      bordered={false}
+      title={keyword ? '没有符合条件的任务' : '还没有任务'}
+      actions={
+        keyword ? (
+          <Button size="sm" variant="outline" onClick={() => setQuery('')}>
+            清除筛选
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate(`/goals/${goal.goalId}/planning`)}
+          >
+            打开方案预览
+          </Button>
+        )
+      }
+    />
   );
 
   return (
@@ -593,7 +594,7 @@ export function TasksPage() {
             </p>
           }
           locale={{
-            emptyText: emptyResult,
+            emptyText: <div className="mx-auto max-w-[40em] text-left">{emptyResult}</div>,
           }}
         />
       )}

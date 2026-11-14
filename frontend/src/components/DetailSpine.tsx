@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { Link } from 'react-router';
 import { AnimatedBeam } from './ui/animated-beam';
 import { Button } from './ui/button';
+import { EmptyState } from './EmptyState';
 import { TASK_STATUS_LABEL } from '../labels';
 import type { Stage, Task, TaskStatus } from '../types';
 import { formatMinutes, relativeDueLabel } from '../utils/format';
@@ -125,10 +126,12 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
         <h2 className="detail-section__title">路线</h2>
       </div>
       {nodes.length === 0 ? (
-        <div className="detail-spine__empty gr-rise-in" role="status">
-          <p className="detail-spine__empty-title">还没有阶段和任务</p>
-          <Button onClick={onOpenPlanning}>生成初始计划</Button>
-        </div>
+        <EmptyState
+          size="compact"
+          bordered={false}
+          title="还没有阶段和任务"
+          actions={<Button onClick={onOpenPlanning}>生成初始计划</Button>}
+        />
       ) : (
         <>
           <div className="route-head">

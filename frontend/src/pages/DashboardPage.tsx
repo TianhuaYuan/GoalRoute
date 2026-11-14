@@ -410,7 +410,7 @@ export function DashboardPage() {
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2
                 id="dash-band-title"
-                className="m-0 text-h2 font-semibold text-[var(--gr-ink)]"
+                className="m-0 text-xl font-semibold text-[var(--gr-ink)]"
               >
                 各目标完成率
               </h2>
@@ -449,7 +449,7 @@ export function DashboardPage() {
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2
                 id="dash-detail-title"
-                className="m-0 text-h2 font-semibold text-[var(--gr-ink)]"
+                className="m-0 text-xl font-semibold text-[var(--gr-ink)]"
               >
                 目标明细
               </h2>
@@ -551,7 +551,7 @@ export function DashboardPage() {
           <section aria-labelledby="dash-status-title">
             <h2
               id="dash-status-title"
-              className="m-0 mb-4 text-h2 font-semibold text-[var(--gr-ink)]"
+              className="m-0 mb-4 text-xl font-semibold text-[var(--gr-ink)]"
             >
               状态分布
             </h2>

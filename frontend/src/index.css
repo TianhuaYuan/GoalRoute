@@ -568,21 +568,6 @@ body {
   line-height: 21px;
 }
 
-.dash-meter {
-  height: 6px;
-  margin-top: var(--gr-space-4);
-  overflow: hidden;
-  background: var(--gr-hairline);
-  border-radius: 999px;
-}
-
-.dash-meter__fill {
-  height: 100%;
-  background: var(--gr-accent);
-  border-radius: 999px;
-  transition: width var(--gr-dur-mid) var(--gr-ease-out);
-}
-
 .dash-section {
   margin-top: var(--gr-space-6);
 }
@@ -746,18 +731,6 @@ body {
   grid-template-columns: 5fr 3fr;
   column-gap: var(--gr-space-6);
   align-items: start;
-}
-
-.detail-summary__anchor {
-  min-width: 0;
-}
-
-.detail-summary__anchor .dash-anchor__value {
-  margin: var(--gr-space-2) 0 var(--gr-space-3);
-}
-
-.detail-summary__anchor .dash-meter {
-  margin-top: 0;
 }
 
 .detail-anchor__skeleton {
@@ -1596,19 +1569,6 @@ body {
   line-height: 21px;
 }
 
-.detail-spine__empty {
-  padding: var(--gr-space-5) 0;
-  border-top: 1px solid var(--gr-hairline);
-}
-
-.detail-spine__empty-title {
-  margin: 0 0 var(--gr-space-3);
-  color: var(--gr-ink);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-}
-
 .spine {
   position: relative;
   margin: 0;
@@ -2341,7 +2301,7 @@ body {
 
 /* ------------------------------------------------------------------ 动效
    路由转场、列表错峰、卡片悬停、数字滚动与骨架呼吸全部由 motion / 组件库承担
-   （见 AppShell、DataTable、BoardPage、MetricAnchor）；这里不再写 @keyframes
+   （见 AppShell、DataTable、BoardPage）；这里不再写 @keyframes
    去复刻库已有的能力。
    ------------------------------------------------------------------------- */
 
