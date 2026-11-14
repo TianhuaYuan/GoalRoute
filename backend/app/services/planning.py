@@ -14,18 +14,17 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
+from app.core.timezone import USER_TIMEZONE
 from app.models.entities import Goal, Stage, Task
 from app.schemas.proposals import StageDraft, TaskDraft
 
 STAGE_FIELDS = ("title", "order")
-USER_TIMEZONE = ZoneInfo("Asia/Shanghai")
 TASK_FIELDS = (
     "title",
     "stageRef",

@@ -439,6 +439,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | GET | `/api/v1/tasks/{taskId}/execution-logs` | 是 | — | 只读列表 |
 | POST | `/api/v1/tasks/{taskId}/execution-logs` | 是 | 是 | `201`；`Idempotency-Key` 去重 |
 | PATCH | `/api/v1/tasks/{taskId}/execution-logs/{logId}` | 是 | 是 | 仅本人 / 24 小时内 / 仅 `actualMinutes`+`content`，写审计（`D-2026-11-04-10`） |
+| GET | `/api/v1/execution-logs?from=&to=` | 是 | — | 跨任务按日读取；`from`/`to` 必填（缺一 `422`），区间按 `Asia/Shanghai` 日历日闭区间 |
 | GET | `/api/v1/diagnostics/errors?limit=` | 公开 | — | 仅 `APP_ENV=local`；其他环境 `404`（`D-2026-11-04-13`） |
 | GET | `/api/v1/diagnostics/metrics` | 公开 | — | 仅 `APP_ENV=local`（`D-2026-11-04-15`） |
 | POST | `/api/v1/demo/seed` | 是 | 是 | 仅 `DEMO_DATA_ENABLED=true`（默认关闭）；写入两个演示目标、12 个任务、4 条执行记录（含逾期与临期），重复调用先清旧演示数据 |

@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import delete, func, select
@@ -19,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_user_with_csrf
 from app.core.db import session_scope
 from app.core.errors import ApiError
+from app.core.timezone import USER_TIMEZONE
 from app.models.entities import (
     AgentMessage,
     AgentSession,
@@ -37,7 +37,6 @@ from app.schemas.demo import DemoResetOut, DemoSeedOut
 
 router = APIRouter(prefix="/demo", tags=["demo"])
 
-USER_TIMEZONE = ZoneInfo("Asia/Shanghai")
 DEMO_TITLE_PREFIX = "演示 · "
 DEMO_DESCRIPTION = "演示数据，可通过「清空演示数据」一键重置。"
 
