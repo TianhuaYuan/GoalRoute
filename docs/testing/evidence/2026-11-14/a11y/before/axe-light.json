@@ -1,0 +1,4182 @@
+{
+  "capturedAt": "2026-11-14T14:31:35.588Z",
+  "base": "http://127.0.0.1:8080",
+  "theme": "light",
+  "axeVersion": "axe-core@4.14.0",
+  "pages": {
+    "login": {
+      "url": "http://127.0.0.1:8080/login",
+      "themeOnPage": "light",
+      "violationTotal": 8,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".mt-3"
+              ],
+              "html": "<p class=\"mt-3 text-sm leading-6 text-muted-foreground\">阶段、任务、执行记录和日历读同一份数据；调整计划先看差异，再决定是否应用。</p>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "10.5pt (14px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-one-main",
+          "impact": "moderate",
+          "help": "Document should have one main landmark",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-one-main?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                "html"
+              ],
+              "html": "<html lang=\"zh-CN\" data-theme=\"light\" style=\"color-scheme: light;\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "page-has-main",
+                  "message": "Document does not have a main landmark",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 6,
+          "nodes": [
+            {
+              "target": [
+                ".text-xl"
+              ],
+              "html": "<span class=\"text-xl font-semibold tracking-tight text-foreground\">GoalRoute</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "h1"
+              ],
+              "html": "<h1 class=\"mt-6 text-3xl font-semibold tracking-tight text-foreground\">把长期目标拆成每天能推进的一步</h1>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".mt-3"
+              ],
+              "html": "<p class=\"mt-3 text-sm leading-6 text-muted-foreground\">阶段、任务、执行记录和日历读同一份数据；调整计划先看差异，再决定是否应用。</p>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".\\@container\\/card-header"
+              ],
+              "html": "<div data-slot=\"card-header\" class=\"@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-5 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-5\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.grid:nth-child(1)"
+              ],
+              "html": "<div class=\"grid gap-1.5\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.grid:nth-child(2)"
+              ],
+              "html": "<div class=\"grid gap-1.5\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": []
+    },
+    "goals": {
+      "url": "http://127.0.0.1:8080/goals",
+      "themeOnPage": "light",
+      "violationTotal": 11,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 7,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "li:nth-child(1) > .gr-card.gr-card--interactive.rounded-lg > .flex-col.gap-2 > .flex-wrap.gap-1\\.5.items-center > .border-accent-strong\\/30.bg-accent-strong\\/10.text-accent-strong > span"
+              ],
+              "html": "<span>进行中</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.48 (foreground color: #2563eb, background color: #e9effd, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#2563eb",
+                    "bgColor": "#e9effd",
+                    "contrastRatio": 4.48,
+                    "fontSize": "9.8pt (13px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "li:nth-child(2) > .gr-card.gr-card--interactive.rounded-lg > .flex-col.gap-2 > .flex-wrap.gap-1\\.5.items-center > .border-accent-strong\\/30.bg-accent-strong\\/10.text-accent-strong > span"
+              ],
+              "html": "<span>进行中</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.48 (foreground color: #2563eb, background color: #e9effd, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#2563eb",
+                    "bgColor": "#e9effd",
+                    "contrastRatio": 4.48,
+                    "fontSize": "9.8pt (13px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "li:nth-child(3) > .gr-card.gr-card--interactive.rounded-lg > .flex-col.gap-2 > .flex-wrap.gap-1\\.5.items-center > .border-accent-strong\\/30.bg-accent-strong\\/10.text-accent-strong > span"
+              ],
+              "html": "<span>进行中</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.48 (foreground color: #2563eb, background color: #e9effd, font size: 9.8pt (13px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#2563eb",
+                    "bgColor": "#e9effd",
+                    "contrastRatio": 4.48,
+                    "fontSize": "9.8pt (13px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                "ol"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 2,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(1) > li[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(2) > li[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">目标列表</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": []
+    },
+    "goal-detail": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+      "themeOnPage": "light",
+      "violationTotal": 20,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 6,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\].ml-auto.font-mono"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodeCount": 8,
+          "nodes": [
+            {
+              "target": [
+                "a[aria-label=\"任务：写第一个小脚本，进行中，明天到期\"]"
+              ],
+              "html": "<a class=\"spine__task spine__task--open gr-interactive\" aria-label=\"任务：写第一个小脚本，进行中，明天到期\" title=\"期限 2026-11-15，明天到期\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "a[aria-label=\"任务：装好环境并跑通 Hello World，已完成，已完成\"]"
+              ],
+              "html": "<a class=\"spine__task spine__task--settled gr-interactive\" aria-label=\"任务：装好环境并跑通 Hello World，已完成，已完成\" title=\"期限 2026-11-07，已完成\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "a[aria-label=\"任务：掌握变量与循环，已完成，已完成\"]"
+              ],
+              "html": "<a class=\"spine__task spine__task--settled gr-interactive\" aria-label=\"任务：掌握变量与循环，已完成，已完成\" title=\"期限 2026-11-10，已完成\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".spine__task--sink"
+              ],
+              "html": "<a class=\"spine__task spine__task--sink gr-interactive\" aria-label=\"任务：拆函数练习，待办，逾期 2 天\" title=\"期限 2026-11-12，逾期 2 天\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "a[aria-label=\"任务：读标准库文档，待办，3 天后到期\"]"
+              ],
+              "html": "<a class=\"spine__task spine__task--open gr-interactive\" aria-label=\"任务：读标准库文档，待办，3 天后到期\" title=\"期限 2026-11-17，3 天后到期\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "a[aria-label=\"任务：命令行记账工具，待办，8 天后到期\"]"
+              ],
+              "html": "<a class=\"spine__task spine__task--open gr-interactive\" aria-label=\"任务：命令行记账工具，待办，8 天后到期\" title=\"期限 2026-11-22，8 天后到期\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "a[aria-label=\"任务：给项目加测试，待办，12 天后到期\"]"
+              ],
+              "html": "<a class=\"spine__task spine__task--open gr-interactive\" aria-label=\"任务：给项目加测试，待办，12 天后到期\" title=\"期限 2026-11-26，12 天后到期\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "a[aria-label=\"任务：写复盘笔记，待办，20 天后到期\"]"
+              ],
+              "html": "<a class=\"spine__task spine__task--open gr-interactive\" aria-label=\"任务：写复盘笔记，待办，20 天后到期\" title=\"期限 2026-12-04，20 天后到期\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks\" data-discover=\"true\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".flex-nowrap"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 3,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(1) > .gap-1\\.5.inline-flex[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(2) > .gap-1\\.5.inline-flex[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(3) > .gap-1\\.5.inline-flex[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">演示 · 八周 Python 基础</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodeCount": 1,
+          "targets": [
+            [
+              ".mx-2"
+            ]
+          ]
+        }
+      ]
+    },
+    "board": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+      "themeOnPage": "light",
+      "violationTotal": 23,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 16,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\]"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "section[aria-label=\"待办列，共 5 项\"] > .board__col-head > .board__col-hint"
+              ],
+              "html": "<p class=\"board__col-hint\">尚未开始</p>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"拆函数练习的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"读标准库文档的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"命令行记账工具的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"给项目加测试的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"写复盘笔记的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "section[aria-label=\"进行中列，共 1 项\"] > .board__col-head > .board__col-hint"
+              ],
+              "html": "<p class=\"board__col-hint\">正在推进</p>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".bg-\\[var\\(--gr-primary-bg\\)\\] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">进行中</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.35 (foreground color: #2563eb, background color: #e4ecfb, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#2563eb",
+                    "bgColor": "#e4ecfb",
+                    "contrastRatio": 4.35,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "section[aria-label=\"受阻列，共 0 项\"] > .board__col-head > .board__col-hint"
+              ],
+              "html": "<p class=\"board__col-hint\">需要处理阻塞</p>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "section[aria-label=\"已完成列，共 2 项\"] > .board__col-head > .board__col-hint"
+              ],
+              "html": "<p class=\"board__col-hint\">已记录完成</p>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".flex-nowrap"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(1) > .gap-1\\.5.inline-flex[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(2) > .gap-1\\.5.inline-flex[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(3) > .gap-1\\.5.inline-flex[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA\" data-discover=\"true\">演示 · 八周 Python 基础</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(4) > .gap-1\\.5.inline-flex[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">任务看板</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodeCount": 4,
+          "targets": [
+            [
+              "section[aria-label=\"待办列，共 5 项\"] > .board__col-head > .items-baseline.gap-2.flex > .board__count"
+            ],
+            [
+              "section[aria-label=\"进行中列，共 1 项\"] > .board__col-head > .items-baseline.gap-2.flex > .board__count"
+            ],
+            [
+              "section[aria-label=\"受阻列，共 0 项\"] > .board__col-head > .items-baseline.gap-2.flex > .board__count"
+            ],
+            [
+              "section[aria-label=\"已完成列，共 2 项\"] > .board__col-head > .items-baseline.gap-2.flex > .board__count"
+            ]
+          ]
+        }
+      ]
+    },
+    "tasks": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+      "themeOnPage": "light",
+      "violationTotal": 28,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 12,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".flex-col.gap-0\\.5:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".flex-col.gap-0\\.5:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\].ml-auto.font-mono"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".flex-col.gap-0\\.5:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".flex-col.gap-0\\.5:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".bg-\\[var\\(--gr-primary-bg\\)\\] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">进行中</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.35 (foreground color: #2563eb, background color: #e4ecfb, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#2563eb",
+                    "bgColor": "#e4ecfb",
+                    "contrastRatio": 4.35,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"拆函数练习的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"读标准库文档的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"命令行记账工具的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"给项目加测试的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"写复盘笔记的状态\"] > span"
+              ],
+              "html": "<span style=\"pointer-events: none;\">待办</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.31 (foreground color: #737373, background color: #f4f4f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f4f4f5",
+                    "contrastRatio": 4.31,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodeCount": 9,
+          "nodes": [
+            {
+              "target": [
+                "#radix-_r_c_"
+              ],
+              "html": "<button data-slot=\"dropdown-menu-trigge...\" data-variant=\"outline\" data-size=\"sm\" class=\"inline-flex shrink-0...\" aria-label=\"选择要显示的列\" title=\"显示列\" type=\"button\" id=\"radix-_r_c_\" aria-haspopup=\"menu\" aria-expanded=\"false\" data-state=\"closed\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改装好环境并跑通 Hello World的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改装好环境并跑通 Hello World的期限\">2026-11-07</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改掌握变量与循环的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改掌握变量与循环的期限\">2026-11-10</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改写第一个小脚本的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改写第一个小脚本的期限\">2026-11-15</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改拆函数练习的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改拆函数练习的期限\">2026-11-12</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改读标准库文档的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改读标准库文档的期限\">2026-11-17</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改命令行记账工具的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改命令行记账工具的期限\">2026-11-22</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改给项目加测试的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改给项目加测试的期限\">2026-11-26</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                "button[aria-label=\"修改写复盘笔记的期限\"]"
+              ],
+              "html": "<button type=\"button\" class=\"gr-link whitespace-nowrap tabular-nums\" aria-label=\"修改写复盘笔记的期限\">2026-12-04</button>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block > ol"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(1) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(2) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(3) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA\" data-discover=\"true\">演示 · 八周 Python 基础</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(4) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">阶段任务</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "aria-prohibited-attr",
+          "impact": "serious",
+          "nodeCount": 8,
+          "targets": [
+            [
+              ".duration-100.last\\:border-b-0:nth-child(1) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(2) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(3) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(4) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(5) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(6) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(7) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(8) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    "execution": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+      "themeOnPage": "light",
+      "violationTotal": 14,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 6,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\]"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                "#radix-_r_c_"
+              ],
+              "html": "<button data-slot=\"dropdown-menu-trigge...\" data-variant=\"outline\" data-size=\"sm\" class=\"inline-flex shrink-0...\" aria-label=\"选择要显示的列\" title=\"显示列\" type=\"button\" id=\"radix-_r_c_\" aria-haspopup=\"menu\" aria-expanded=\"false\" data-state=\"closed\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".flex-nowrap"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(1) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(2) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(3) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA\" data-discover=\"true\">演示 · 八周 Python 基础</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(4) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">执行记录</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": []
+    },
+    "planning": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+      "themeOnPage": "light",
+      "violationTotal": 13,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 6,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\]"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".flex-nowrap"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(1) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(2) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(3) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA\" data-discover=\"true\">演示 · 八周 Python 基础</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(4) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">方案预览</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": []
+    },
+    "calendar": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+      "themeOnPage": "light",
+      "violationTotal": 27,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 19,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\]"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col.flex:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-10-26\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">26日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-10-27\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">27日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-10-28\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">28日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-10-29\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">29日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-10-30\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">30日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-10-31\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">31日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-12-01\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">1日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-12-02\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">2日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-12-03\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">3日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-12-04\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">4日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-12-04\"] > .fc-l7.fc-mU > .fc-Ru[role=\"list\"] > .fc-r6.fc-2W.fc-kE > .gr-cal-event--normal.gr-cal-event.fc-Ad > .fc-mP.fc-OV > .fc-QU"
+              ],
+              "html": "<div class=\"fc-QU\">写复盘笔记</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 2.09 (foreground color: #adadad, background color: #f7f7f8, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#adadad",
+                    "bgColor": "#f7f7f8",
+                    "contrastRatio": 2.09,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-12-05\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">5日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                "div[data-date=\"2026-12-06\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+              ],
+              "html": "<div aria-hidden=\"true\">6日</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.26 (foreground color: #8b8b8b, background color: #fafafa, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8b8b8b",
+                    "bgColor": "#fafafa",
+                    "contrastRatio": 3.26,
+                    "fontSize": "12.0pt (16px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "label-content-name-mismatch",
+          "impact": "serious",
+          "help": "Elements must have their visible text as part of their accessible name",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/label-content-name-mismatch?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "wcag21a",
+            "wcag253",
+            "EN-301-549",
+            "EN-9.2.5.3",
+            "RGAAv4",
+            "RGAA-6.1.5"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                "#radix-_r_c_"
+              ],
+              "html": "<button data-slot=\"dropdown-menu-trigge...\" data-variant=\"outline\" data-size=\"sm\" class=\"inline-flex shrink-0...\" aria-label=\"选择要显示的列\" title=\"显示列\" type=\"button\" id=\"radix-_r_c_\" aria-haspopup=\"menu\" aria-expanded=\"false\" data-state=\"closed\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "label-content-name-mismatch",
+                  "message": "Text inside the element is not included in the accessible name",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".flex-nowrap"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(1) > li[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(2) > li[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(3) > li[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA\" data-discover=\"true\">演示 · 八周 Python 基础</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex.items-center:nth-child(4) > li[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">日历</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": [
+        {
+          "id": "aria-prohibited-attr",
+          "impact": "serious",
+          "nodeCount": 1,
+          "targets": [
+            [
+              ".gr-calendar-legend"
+            ]
+          ]
+        },
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodeCount": 1,
+          "targets": [
+            [
+              "div[aria-current=\"date\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    "proposals": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+      "themeOnPage": "light",
+      "violationTotal": 13,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 6,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\]"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".flex-nowrap"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(1) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(2) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(3) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA\" data-discover=\"true\">演示 · 八周 Python 基础</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(4) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">方案历史</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": []
+    },
+    "sessions": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+      "themeOnPage": "light",
+      "violationTotal": 13,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/color-contrast?application=axeAPI",
+          "tags": [
+            "cat.color",
+            "wcag2aa",
+            "wcag143",
+            "TTv5",
+            "TT13.c",
+            "EN-301-549",
+            "EN-9.1.4.3",
+            "ACT",
+            "RGAAv4",
+            "RGAA-3.2.1"
+          ],
+          "nodeCount": 6,
+          "nodes": [
+            {
+              "target": [
+                "kbd"
+              ],
+              "html": "<kbd class=\"rounded border border-border bg-secondary px-1 font-sans text-2xs leading-4 text-muted-foreground\">⌘K</kbd>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.34 (foreground color: #737373, background color: #f5f5f5, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#f5f5f5",
+                    "contrastRatio": 4.34,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(1) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(2) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">当前目标</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".text-\\[var\\(--gr-muted\\)\\]"
+              ],
+              "html": "<span class=\"ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums\">25%</span>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 4.12 (foreground color: #737373, background color: #efefef, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#737373",
+                    "bgColor": "#efefef",
+                    "contrastRatio": 4.12,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(3) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">视图</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-0\\.5.flex-col:nth-child(4) > .pb-1.tracking-\\[0\\.08em\\].text-muted-foreground\\/80"
+              ],
+              "html": "<div class=\"px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80\">设置</div>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "color-contrast",
+                  "message": "Element has insufficient color contrast of 3.23 (foreground color: #8f8f8f, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1",
+                  "data": {
+                    "fgColor": "#8f8f8f",
+                    "bgColor": "#ffffff",
+                    "contrastRatio": 3.23,
+                    "fontSize": "9.0pt (12px)",
+                    "fontWeight": "normal",
+                    "messageKey": null,
+                    "expectedContrastRatio": "4.5:1"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "landmark-unique",
+          "impact": "moderate",
+          "help": "Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/landmark-unique?application=axeAPI",
+          "tags": [
+            "cat.semantics",
+            "best-practice"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".md\\:block"
+              ],
+              "html": "<nav aria-label=\"breadcrumb\" data-slot=\"breadcrumb\" class=\"hidden min-w-0 md:block\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "landmark-is-unique",
+                  "message": "The landmark must have a unique aria-label, aria-labelledby, or title to make landmarks distinguishable",
+                  "data": {
+                    "role": "navigation",
+                    "accessibleText": "breadcrumb"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "impact": "serious",
+          "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/list?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".flex-nowrap"
+              ],
+              "html": "<ol data-slot=\"breadcrumb-list\" class=\"flex items-center break-words text-muted-foreground sm:gap-2.5 flex-nowrap gap-1.5 text-xs\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "only-listitems",
+                  "message": "List element has direct children that are not allowed: span",
+                  "data": {
+                    "values": "span"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "listitem",
+          "impact": "serious",
+          "help": "<li> elements must be contained in a <ul> or <ol>",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/listitem?application=axeAPI",
+          "tags": [
+            "cat.structure",
+            "wcag2a",
+            "wcag131",
+            "EN-301-549",
+            "EN-9.1.3.1",
+            "RGAAv4",
+            "RGAA-9.3.1"
+          ],
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(1) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/dashboard\" data-discover=\"true\">工作台</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(2) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals\" data-discover=\"true\">目标列表</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(3) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><a class=\"transition-colors hover:text-foreground truncate\" data-slot=\"breadcrumb-link\" href=\"/goals/01M7BX4PWPGJWDGBBC1KW928XA\" data-discover=\"true\">演示 · 八周 Python 基础</a></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            },
+            {
+              "target": [
+                ".gap-1\\.5.inline-flex:nth-child(4) > .gap-1\\.5[data-slot=\"breadcrumb-item\"]"
+              ],
+              "html": "<li data-slot=\"breadcrumb-item\" class=\"inline-flex items-center gap-1.5\"><span data-slot=\"breadcrumb-page\" role=\"link\" aria-disabled=\"true\" aria-current=\"page\" class=\"font-normal text-foreground max-w-[280px] truncate\">会话记录</span></li>",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "listitem",
+                  "message": "List item does not have a <ul> or <ol> parent element. Ensure the <li> is a direct child of a <ul> or <ol>, or that the parent has role=\"list\".",
+                  "data": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "impact": "moderate",
+          "help": "All page content should be contained by landmarks",
+          "helpUrl": "https://dequeuniversity.com/rules/axe/4.14/region?application=axeAPI",
+          "tags": [
+            "cat.keyboard",
+            "best-practice",
+            "RGAAv4",
+            "RGAA-9.2.1"
+          ],
+          "nodeCount": 1,
+          "nodes": [
+            {
+              "target": [
+                ".text-center"
+              ],
+              "html": "<div data-slot=\"dialog-header\" class=\"flex flex-col gap-2 text-center sm:text-left sr-only\">",
+              "failureSummary": "",
+              "checks": [
+                {
+                  "id": "region",
+                  "message": "Some page content is not contained by landmarks",
+                  "data": {
+                    "isIframe": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "incomplete": []
+    }
+  },
+  "loginStatus": 200,
+  "goal": {
+    "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+    "title": "演示 · 八周 Python 基础"
+  }
+}

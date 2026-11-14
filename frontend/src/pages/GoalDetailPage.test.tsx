@@ -297,7 +297,10 @@ describe('GoalDetailPage', () => {
     const link = row.querySelector('a') as HTMLAnchorElement;
     expect(link).toBeTruthy();
     expect(link.getAttribute('href')).toBe('/goals/g1/tasks');
-    expect(link.getAttribute('aria-label')).toMatch(/变量与类型/);
+    // 可访问名直接用链接内容（标题 + 读屏状态 + 期限），避免 aria-label 与可见文字不一致
+    expect(link.getAttribute('aria-label')).toBeNull();
+    expect(link.textContent).toMatch(/变量与类型/);
+    expect(link.textContent).toMatch(/已完成/);
     expect(link.getAttribute('title')).toContain(dayFromToday(-6));
     expect(link.tabIndex).toBe(0);
     expect(row.dataset.due).toBe('completed');

@@ -1,0 +1,27 @@
+{
+  "capturedAt": "2026-11-14T14:43:42.634Z",
+  "base": "http://127.0.0.1:8080",
+  "theme": "dark",
+  "axeVersion": "axe-core@4.14.0",
+  "pages": {
+    "goal-new": {
+      "url": "http://127.0.0.1:8080/goals/new",
+      "themeOnPage": "dark",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    },
+    "settings-model": {
+      "url": "http://127.0.0.1:8080/settings/model",
+      "themeOnPage": "dark",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    }
+  },
+  "loginStatus": 200,
+  "goal": {
+    "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+    "title": "演示 · 八周 Python 基础"
+  }
+}

@@ -40,7 +40,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-muted px-6 py-12 dark:bg-background">
+    <main className="flex min-h-full items-center justify-center bg-muted px-6 py-12 dark:bg-background">
       <div className="grid w-full max-w-[960px] items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
         <section className="max-w-[440px]">
           <div className="flex items-center gap-2.5">
@@ -150,6 +150,6 @@ export function LoginPage() {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </main>
   );
 }

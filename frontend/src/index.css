@@ -66,11 +66,11 @@
   --secondary: #f5f5f5;
   --secondary-foreground: #171717;
   --muted: #f4f4f5;
-  --muted-foreground: #737373;
+  --muted-foreground: #6b6b6b;
   --accent: #f5f5f5;
   --accent-foreground: #171717;
   /* 唯一的彩色：进度、当前站、链接与焦点环都用它 */
-  --accent-strong: #2563eb;
+  --accent-strong: #1f5fd8;
   --destructive: #e7000b;
   --destructive-foreground: #ffffff;
   --border: #e5e5e5;
@@ -181,8 +181,8 @@
   --gr-ink: var(--foreground);
   --gr-slate: #525252;
   --gr-muted: var(--muted-foreground);
-  /* 日历跨月日期：压在 #fafafa 上约 3.3:1，既不抢当月日期，也满足可读下限 */
-  --gr-cal-outside-fg: #8b8b8b;
+  /* 日历跨月日期：压在 #fafafa 上 4.54:1，低于当月日期但达到正文 4.5:1 下限 */
+  --gr-cal-outside-fg: #737373;
   --gr-hairline: var(--border);
   --gr-rule: var(--input);
   /* 表格行线：浅色沿用 --border；深色退到装饰档，避免 3:1 轮廓线在密集行间过重 */
@@ -290,7 +290,7 @@
   --gr-slate: #c9ced8; /* 12.33:1 */
   --gr-muted: #a4abba;
   /* 日历跨月日期：在深色画布上明显低于当月日期，避免与 11/2 混读 */
-  --gr-cal-outside-fg: #6b7280;
+  --gr-cal-outside-fg: #757e8f;
   --gr-hairline: #2a2f39; /* 纯分隔线，不承担轮廓职责 */
   --gr-rule: #3f4757;
   --gr-row-line: #3a4150; /* 表格行线：装饰档，和卡片约 1.6:1 */
@@ -642,7 +642,8 @@ body {
 }
 
 .gr-calendar .gr-cal-outside .gr-cal-event {
-  opacity: 0.45;
+  /* 0.45 时跨月事件文字实测 2.1:1（浅）/ 3.2:1（深），压到 0.85 后仍弱于当月事件但过 AA */
+  opacity: 0.85;
 }
 
 /* 今天：日期数字本身变成强调色胶囊，比整格描边更干净，也不会和邻格日期挤在一起 */

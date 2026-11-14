@@ -59,12 +59,12 @@ function InlineDueDate({
       <button
         type="button"
         className="gr-link whitespace-nowrap tabular-nums"
-        aria-label={`修改${task.title}的期限`}
         onClick={() => {
           setValue(task.dueDate ?? '');
           setEditing(true);
         }}
       >
+        <span className="sr-only">{`修改${task.title}的期限：`}</span>
         {task.dueDate ?? '无'}
       </button>
     );
@@ -461,7 +461,7 @@ export function TasksPage() {
           columns={columns}
           dataSource={searchedTasks}
           search={{ value: query, onChange: setQuery, placeholder: '搜索标题或完成条件' }}
-          rowSelection={{ selectedRowKeys: selected, onChange: setSelected }}
+          rowSelection={{ selectedRowKeys: selected, onChange: setSelected, rowLabel: (task) => task.title }}
           toolbar={
             selected.length > 0 ? (
               <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => void bulkComplete()}>
