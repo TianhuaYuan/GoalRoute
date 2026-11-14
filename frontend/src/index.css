@@ -676,6 +676,32 @@ body {
   color: var(--gr-cal-outside-fg);
 }
 
+/* <768：单元格约 46px 宽，标题会逐字竖排（实测 4~7 行）。字号档位不动（A12：12/13/14/16/20/28），
+   改用「两行截断 + 点一下展开」：默认 clamp 2 行，点事件块切到 --open 展开全文，再点收回。
+   完整标题同时写进事件块的 title 属性，桌面悬停可见。≥768 不动。 */
+@media (max-width: 767px) {
+  .gr-calendar .gr-cal-event {
+    min-height: 18px;
+    padding: 0 4px;
+    border-left-width: 2px;
+  }
+
+  .gr-calendar .gr-cal-event .gr-cal-event__title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .gr-calendar .gr-cal-event--open .gr-cal-event__title {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+  }
+}
+
 .gr-calendar .gr-cal-outside .gr-cal-event {
   /* 0.45 时跨月事件文字实测 2.1:1（浅）/ 3.2:1（深），压到 0.85 后仍弱于当月事件但过 AA */
   opacity: 0.85;
@@ -2241,6 +2267,41 @@ body {
 @media (max-width: 900px) {
   .board {
     grid-template-columns: repeat(4, 240px);
+  }
+}
+
+/* <768：四列改为纵向分组（列头 + 卡片区），不再横向滚；跨列拖拽同步禁用，
+   卡片上的状态选择承担移动操作。≥768 仍是四列横排，1280/1440 不受影响。 */
+@media (max-width: 767px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gr-space-3);
+    overflow-x: visible;
+    padding-bottom: 0;
+    scroll-snap-type: none;
+  }
+
+  .board__col {
+    min-width: 0;
+    padding: var(--gr-space-2) var(--gr-space-3);
+  }
+
+  .board__col-head {
+    padding-bottom: var(--gr-space-1);
+  }
+
+  /* 堆叠后同屏要塞下更多组，卡与组只收紧间距，字号/配色不动 */
+  .board__rows {
+    gap: 8px;
+  }
+
+  .board__surface {
+    gap: 4px var(--gr-space-2);
+    padding: 8px 10px 9px;
+  }
+
+  .board__row {
+    cursor: default;
   }
 }
 

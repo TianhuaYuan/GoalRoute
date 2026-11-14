@@ -22,10 +22,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../com
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
-import { PriorityTag, StatusTag, TaskStatusSelect } from '../components/StatusTag';
+import { PriorityTag, StatusTag, TaskStatusSelect, TaskStatusTag } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import { useDemoStore } from '../store';
 import type { GoalCalendar, PriorityLabel, Task, TaskEditInput, TaskStatus } from '../types';
 
@@ -122,6 +123,8 @@ export function TasksPage() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  /** <768 换成卡片列表（任务名 + 状态/期限徽标 + 编辑/记一笔），不再十列横滚。 */
+  const compact = useMediaQuery('(max-width: 767px)');
   /** 关闭编辑浮层后把焦点还给触发按钮（Radix 在程序化打开时默认落到 body）。 */
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -377,6 +380,26 @@ export function TasksPage() {
     },
   ];
 
+  /** 桌面表格与移动卡片共用同一段空态文案，避免两处口径漂移。 */
+  const emptyResult = (
+    <div data-narrative="three-beat" role="status" className="mx-auto max-w-[40em] text-left">
+      <p data-beat="situation" className="m-0 text-sm font-medium text-foreground">
+        {keyword ? '没有匹配的任务' : '还没有可列出的任务'}
+      </p>
+      <p data-beat="action" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
+        {keyword ? '点「清空搜索」，或换一个标题、完成条件里的词。' : '回到方案预览确认初始计划。'}
+      </p>
+      <p data-beat="result" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
+        {keyword ? '清空后，这张表会重新列出全部已确认任务。' : '确认后，已确认任务会回到这张表。'}
+      </p>
+      {keyword ? (
+        <Button className="mt-3" size="sm" variant="outline" onClick={() => setQuery('')}>
+          清空搜索
+        </Button>
+      ) : null}
+    </div>
+  );
+
   return (
     <PageContainer
       title="阶段任务"
@@ -455,6 +478,82 @@ export function TasksPage() {
             </Button>
           }
         />
+      ) : compact ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="搜索标题或完成条件"
+              aria-label="搜索任务"
+              className="h-10 flex-1 text-xs"
+            />
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {`${searchedTasks.length} 条`}
+            </span>
+          </div>
+          {searchedTasks.length === 0 ? (
+            emptyResult
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {searchedTasks.map((task) => {
+                const event = calendarEvent.get(task.taskId);
+                return (
+                  <li key={task.taskId} className="gr-card p-3" data-testid="task-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="m-0 min-w-0 text-sm leading-[1.45] font-medium text-foreground">
+                        {task.title}
+                      </p>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="gr-hit text-muted-foreground hover:text-foreground"
+                          aria-label={`编辑${task.title}`}
+                          title="编辑"
+                          onClick={(clickEvent) => {
+                            editTriggerRef.current = clickEvent.currentTarget;
+                            openEdit(task);
+                          }}
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="gr-hit text-muted-foreground hover:text-foreground"
+                          aria-label={`给${task.title}记一笔`}
+                          title="记一笔"
+                          onClick={() =>
+                            navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)
+                          }
+                        >
+                          <PenLine className="size-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <TaskStatusTag status={task.status} />
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {task.dueDate ?? '无期限'}
+                      </span>
+                      <PriorityTag priority={task.priority} />
+                      {event?.isOverdue ? <StatusTag tone="overdue" /> : null}
+                      {event?.isDueSoon ? <StatusTag tone="due-soon" /> : null}
+                      {task.status === 'BLOCKED' ? <StatusTag tone="blocked" /> : null}
+                    </div>
+                    <p className="m-0 mt-1 text-xs text-muted-foreground">
+                      {`${stageTitle.get(task.stageId) ?? task.stageId} · 计划 ${task.plannedMinutes} 分钟`}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="m-0 text-xs text-[var(--gr-muted)] tabular-nums">
+            {`共 ${searchedTasks.length} 条 · 计划 ${searchedTasks.reduce((sum, task) => sum + task.plannedMinutes, 0)} 分钟`}
+          </p>
+        </div>
       ) : (
         <DataTable<Task>
           rowKey="taskId"
@@ -478,26 +577,7 @@ export function TasksPage() {
             </p>
           }
           locale={{
-            emptyText: (
-              <div data-narrative="three-beat" role="status" className="mx-auto max-w-[40em] text-left">
-                <p data-beat="situation" className="m-0 text-sm font-medium text-foreground">
-                  {keyword ? '没有匹配的任务' : '还没有可列出的任务'}
-                </p>
-                <p data-beat="action" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
-                  {keyword ? '点「清空搜索」，或换一个标题、完成条件里的词。' : '回到方案预览确认初始计划。'}
-                </p>
-                <p data-beat="result" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
-                  {keyword
-                    ? '清空后，这张表会重新列出全部已确认任务。'
-                    : '确认后，已确认任务会回到这张表。'}
-                </p>
-                {keyword ? (
-                  <Button className="mt-3" size="sm" variant="outline" onClick={() => setQuery('')}>
-                    清空搜索
-                  </Button>
-                ) : null}
-              </div>
-            ),
+            emptyText: emptyResult,
           }}
         />
       )}

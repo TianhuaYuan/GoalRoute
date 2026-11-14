@@ -175,6 +175,16 @@ export function CalendarPage() {
           locales={[zhCnLocale]}
           locale="zh-cn"
           events={events}
+          // FullCalendar 7 的内部类名是压缩后的（fc-XX），样式挂不上去；
+          // 这里用自己的节点承接标题，窄屏两行截断才有一致的落点。
+          eventContent={(arg) => <div className="gr-cal-event__title">{arg.event.title}</div>}
+          eventDidMount={(info) => {
+            // 小屏事件块默认两行截断，完整标题挂在 title 上；点事件块可展开/收起（仅 <768 生效）。
+            info.el.setAttribute('title', `${info.event.title}（点一下展开或收起）`);
+          }}
+          eventClick={(info) => {
+            info.el.classList.toggle('gr-cal-event--open');
+          }}
           datesSet={(arg) => {
             setMonthTitle(arg.view.title);
             // currentStart 是可见区间的起点（月视图会从上一月的周一开始），
