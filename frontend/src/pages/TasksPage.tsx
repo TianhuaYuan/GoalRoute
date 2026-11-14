@@ -1,4 +1,4 @@
-import { Info } from 'lucide-react';
+import { Info, Pencil, PenLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -58,7 +58,7 @@ function InlineDueDate({
     return (
       <button
         type="button"
-        className="gr-link tabular-nums"
+        className="gr-link whitespace-nowrap tabular-nums"
         aria-label={`修改${task.title}的期限`}
         onClick={() => {
           setValue(task.dueDate ?? '');
@@ -239,7 +239,8 @@ export function TasksPage() {
     {
       title: '阶段',
       dataIndex: 'stageId',
-      width: 96,
+      // 可压列：阶段名最长 5 字，76px 下靠省略号收口，完整值走 title。
+      width: 76,
       ellipsis: true,
       sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
       render: (stageId) => stageTitle.get(stageId as string) ?? (stageId as string),
@@ -247,7 +248,8 @@ export function TasksPage() {
     {
       title: '任务',
       dataIndex: 'title',
-      width: 220,
+      // 可压列：标题单行截断，完整标题点开行内编辑即可见。
+      width: 168,
       ellipsis: true,
       sortValue: (task) => task.title,
       render: (_, task) => (
@@ -285,6 +287,7 @@ export function TasksPage() {
     {
       title: '期限',
       dataIndex: 'dueDate',
+      // 保底列：日期文本约 70px，再窄会从连字符处折成两行。
       width: 96,
       render: (_, task) => (
         <InlineDueDate
@@ -306,7 +309,7 @@ export function TasksPage() {
     {
       title: '预计分钟',
       dataIndex: 'plannedMinutes',
-      width: 76,
+      width: 72,
       align: 'right',
       render: (value) => (
         <span className="font-mono tabular-nums">{value as number}</span>
@@ -315,13 +318,15 @@ export function TasksPage() {
     {
       title: '完成条件',
       dataIndex: 'completionCriteria',
-      // 不设宽：1440 下吃掉剩余空间，20 字以内单行读完；1280 下自然收窄、两行折行
+      // 保底列：1280 下也至少留 200px（内容宽约 176px），保证多数条件一行、最长两行。
+      width: 200,
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
     {
       title: '提醒',
       key: 'reminder',
-      width: 76,
+      // 保底列：最宽的「即将到期」徽章约 70px，窄于 94px 会溢到操作列。
+      width: 94,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
         // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
@@ -340,29 +345,33 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 100,
+      // 图标常显：不再用 opacity-0 预留整列空气；76px 刚好放下两个 24px 图标。
+      width: 76,
       fixed: 'right',
       render: (_, task) => (
-        // 悬停/聚焦时才显形，宽度预留由 fixed 列宽保证，不引起行高跳动
-        <div className="flex flex-nowrap items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 max-[900px]:opacity-100">
+        <div className="flex flex-nowrap items-center gap-0.5">
           <Button
-            variant="link"
-            size="sm"
-            className="h-7 px-1 text-xs"
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground hover:text-foreground"
+            aria-label={`编辑${task.title}`}
+            title="编辑"
             onClick={(event) => {
               editTriggerRef.current = event.currentTarget;
               openEdit(task);
             }}
           >
-            编辑
+            <Pencil className="size-3.5" aria-hidden="true" />
           </Button>
           <Button
-            variant="link"
-            size="sm"
-            className="h-7 px-1 text-xs"
+            variant="ghost"
+            size="icon-xs"
+            className="text-muted-foreground hover:text-foreground"
+            aria-label={`给${task.title}记一笔`}
+            title="记一笔"
             onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
           >
-            记一笔
+            <PenLine className="size-3.5" aria-hidden="true" />
           </Button>
         </div>
       ),
@@ -452,7 +461,7 @@ export function TasksPage() {
           rowKey="taskId"
           columns={columns}
           dataSource={searchedTasks}
-          search={{ value: query, onChange: setQuery, placeholder: '搜索任务标题或完成条件' }}
+          search={{ value: query, onChange: setQuery, placeholder: '搜索标题或完成条件' }}
           rowSelection={{ selectedRowKeys: selected, onChange: setSelected }}
           toolbar={
             selected.length > 0 ? (
