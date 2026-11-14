@@ -287,10 +287,15 @@ export function ModelSettingsPage() {
                         placeholder="https://api.openai.com/v1"
                         autoComplete="off"
                         aria-invalid={Boolean(fieldErrors.baseUrl)}
+                        aria-describedby={fieldErrors.baseUrl ? 'model-base-url-error' : undefined}
                         disabled={form.provider !== 'openai'}
                       />
                       <p className="text-xs text-muted-foreground">以 /v1 结尾</p>
-                      {fieldErrors.baseUrl ? <p className="text-xs text-destructive">{fieldErrors.baseUrl}</p> : null}
+                      {fieldErrors.baseUrl ? (
+                        <p id="model-base-url-error" className="text-xs text-destructive" role="alert">
+                          {fieldErrors.baseUrl}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="space-y-1.5">
@@ -302,9 +307,14 @@ export function ModelSettingsPage() {
                         placeholder="gpt-4o-mini"
                         autoComplete="off"
                         aria-invalid={Boolean(fieldErrors.modelName)}
+                        aria-describedby={fieldErrors.modelName ? 'model-name-error' : undefined}
                         disabled={form.provider !== 'openai'}
                       />
-                      {fieldErrors.modelName ? <p className="text-xs text-destructive">{fieldErrors.modelName}</p> : null}
+                      {fieldErrors.modelName ? (
+                        <p id="model-name-error" className="text-xs text-destructive" role="alert">
+                          {fieldErrors.modelName}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="space-y-1.5">
@@ -317,8 +327,14 @@ export function ModelSettingsPage() {
                         placeholder="输入新的 API 密钥"
                         autoComplete="new-password"
                         aria-invalid={Boolean(fieldErrors.apiKey)}
+                        aria-describedby={fieldErrors.apiKey ? 'model-api-key-error' : undefined}
                         disabled={form.provider !== 'openai'}
                       />
+                      {fieldErrors.apiKey ? (
+                        <p id="model-api-key-error" className="text-xs text-destructive" role="alert">
+                          {fieldErrors.apiKey}
+                        </p>
+                      ) : null}
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
                           <KeyRound className="size-3.5" aria-hidden="true" />
@@ -340,7 +356,6 @@ export function ModelSettingsPage() {
                           </span>
                         ) : null}
                       </div>
-                      {fieldErrors.apiKey ? <p className="text-xs text-destructive">{fieldErrors.apiKey}</p> : null}
                     </div>
 
                     <div className="space-y-1.5">
@@ -353,10 +368,15 @@ export function ModelSettingsPage() {
                         value={form.timeoutSeconds}
                         onChange={(event) => patchForm({ timeoutSeconds: event.target.value })}
                         aria-invalid={Boolean(fieldErrors.timeoutSeconds)}
+                        aria-describedby={
+                          fieldErrors.timeoutSeconds ? 'model-timeout-error' : undefined
+                        }
                         className="max-w-[140px]"
                       />
                       {fieldErrors.timeoutSeconds ? (
-                        <p className="text-xs text-destructive">{fieldErrors.timeoutSeconds}</p>
+                        <p id="model-timeout-error" className="text-xs text-destructive" role="alert">
+                          {fieldErrors.timeoutSeconds}
+                        </p>
                       ) : null}
                     </div>
                   </CardContent>

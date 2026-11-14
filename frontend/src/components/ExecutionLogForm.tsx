@@ -36,7 +36,7 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
   const [note, setNote] = useState('');
   const [minutes, setMinutes] = useState('');
   const [recordedAt, setRecordedAt] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (initialTaskId && tasks.some((task) => task.taskId === initialTaskId)) {
@@ -46,10 +46,12 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!taskId) return setError('请选择任务');
-    if (!note.trim()) return setError('请写下完成内容或受阻原因');
-    if (minutes.trim() === '' || Number(minutes) < 0) return setError('请填写实际分钟');
-    setError(null);
+    const next: Record<string, string> = {};
+    if (!taskId) next.task = '请选择任务';
+    if (!note.trim()) next.note = '请写下完成内容或受阻原因';
+    if (minutes.trim() === '' || Number(minutes) < 0) next.minutes = '请填写实际分钟';
+    setFieldErrors(next);
+    if (Object.keys(next).length > 0) return;
     onSubmit({
       taskId,
       actualMinutes: Number(minutes),
@@ -68,15 +70,23 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
       <div className="grid gap-2">
         <Label htmlFor="execution-task">任务</Label>
         <Select
+          id="execution-task"
           value={taskId}
           ariaLabel="任务"
           placeholder="选择任务"
+          invalid={Boolean(fieldErrors.task)}
+          describedBy={fieldErrors.task ? 'execution-task-error' : undefined}
           onChange={setTaskId}
           options={tasks.map((task) => ({
             value: task.taskId,
             label: `${task.title}（${TASK_STATUS_LABEL[task.status]}）`,
           }))}
         />
+        {fieldErrors.task ? (
+          <p id="execution-task-error" className="text-sm text-destructive" role="alert">
+            {fieldErrors.task}
+          </p>
+        ) : null}
       </div>
 
       <fieldset className="grid gap-2">
@@ -104,9 +114,16 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
           id="execution-note"
           rows={4}
           value={note}
+          aria-invalid={fieldErrors.note ? true : undefined}
+          aria-describedby={fieldErrors.note ? 'execution-note-error' : undefined}
           onChange={(event) => setNote(event.target.value)}
           placeholder="写下你实际做了什么，或卡在哪里"
         />
+        {fieldErrors.note ? (
+          <p id="execution-note-error" className="text-sm text-destructive" role="alert">
+            {fieldErrors.note}
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-2">
@@ -117,9 +134,16 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
           min={0}
           step={1}
           value={minutes}
+          aria-invalid={fieldErrors.minutes ? true : undefined}
+          aria-describedby={fieldErrors.minutes ? 'execution-minutes-error' : undefined}
           onChange={(event) => setMinutes(event.target.value)}
           aria-label="投入（分钟）"
         />
+        {fieldErrors.minutes ? (
+          <p id="execution-minutes-error" className="text-sm text-destructive" role="alert">
+            {fieldErrors.minutes}
+          </p>
+        ) : null}
       </div>
 
       <div className="grid gap-2">
@@ -132,12 +156,6 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
           aria-label="记录时间"
         />
       </div>
-
-      {error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      ) : null}
 
       <div>
         <Button type="submit" disabled={tasks.length === 0}>

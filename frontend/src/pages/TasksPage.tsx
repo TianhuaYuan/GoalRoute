@@ -119,6 +119,7 @@ export function TasksPage() {
   const [editPriority, setEditPriority] = useState<PriorityLabel>('中');
   const [editPlannedMinutes, setEditPlannedMinutes] = useState(0);
   const [editCompletionCriteria, setEditCompletionCriteria] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -137,20 +138,23 @@ export function TasksPage() {
     setEditPriority(task.priority);
     setEditPlannedMinutes(task.plannedMinutes);
     setEditCompletionCriteria(task.completionCriteria);
+    setEditError(null);
   };
 
   const closeEdit = () => {
     if (saving) return;
     setEditing(null);
+    setEditError(null);
   };
 
   const saveEdit = async () => {
     if (!editing) return;
     const criteria = editCompletionCriteria.trim();
     if (criteria === '') {
-      toast.error('完成标准不能为空');
+      setEditError('完成标准不能为空');
       return;
     }
+    setEditError(null);
     const input: TaskEditInput = {};
     if (editDueDate !== editing.dueDate) input.dueDate = editDueDate;
     if (editPriority !== editing.priority) input.priority = editPriority;
@@ -632,8 +636,18 @@ export function TasksPage() {
                 rows={3}
                 maxLength={2000}
                 value={editCompletionCriteria}
-                onChange={(event) => setEditCompletionCriteria(event.target.value)}
+                aria-invalid={editError ? true : undefined}
+                aria-describedby={editError ? 'task-criteria-error' : undefined}
+                onChange={(event) => {
+                  setEditCompletionCriteria(event.target.value);
+                  if (editError) setEditError(null);
+                }}
               />
+              {editError ? (
+                <p id="task-criteria-error" className="text-sm text-destructive" role="alert">
+                  {editError}
+                </p>
+              ) : null}
             </div>
           </div>
           <DialogFooter>

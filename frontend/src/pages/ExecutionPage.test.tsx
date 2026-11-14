@@ -218,6 +218,31 @@ describe('ExecutionPage', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
+  it('空表单提交时字段标 aria-invalid，并用 aria-describedby 指向错误文案', async () => {
+    renderPage(
+      makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [], proposals: [] }),
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /保\s*存/ }));
+
+    const note = screen.getByLabelText('内容');
+    expect(note.getAttribute('aria-invalid')).toBe('true');
+    const noteErrorId = note.getAttribute('aria-describedby');
+    expect(noteErrorId).toBe('execution-note-error');
+    expect(document.getElementById(noteErrorId!)?.textContent).toBe('请写下完成内容或受阻原因');
+
+    const minutes = screen.getByLabelText('投入（分钟）');
+    expect(minutes.getAttribute('aria-invalid')).toBe('true');
+    const minutesErrorId = minutes.getAttribute('aria-describedby');
+    expect(document.getElementById(minutesErrorId!)?.textContent).toBe('请填写实际分钟');
+
+    const taskTrigger = screen.getByLabelText('任务');
+    expect(taskTrigger.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(taskTrigger.getAttribute('aria-describedby')!)?.textContent).toBe(
+      '请选择任务',
+    );
+  });
+
   it('地址里的 taskId 不属于本目标时给出警示', async () => {
     renderPage(
       makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [], proposals: [] }),

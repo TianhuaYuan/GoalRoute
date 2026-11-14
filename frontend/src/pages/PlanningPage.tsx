@@ -214,7 +214,7 @@ export function PlanningPage() {
           ) : null}
           <section className="planning-change" aria-label="待审差异">
             {pending.structureError ? (
-              <div className="mb-4">
+              <div className="mb-4" id="planning-structure-error">
                 <Alert tone="error" title="结构错误" description={pending.structureError} />
               </div>
             ) : null}
@@ -243,6 +243,8 @@ export function PlanningPage() {
                   <Textarea
                     className="mt-2"
                     value={pending.draftSummary}
+                    aria-invalid={pending.structureError ? true : undefined}
+                    aria-describedby={pending.structureError ? 'planning-structure-error' : undefined}
                     onChange={(event) => store.updateDraft(pending.proposalId, { summary: event.target.value })}
                   />
                 </label>
@@ -281,6 +283,8 @@ export function PlanningPage() {
                           <span>标题</span>
                           <Input
                             value={taskAfter.title}
+                            aria-invalid={pending.structureError ? true : undefined}
+                            aria-describedby={pending.structureError ? 'planning-structure-error' : undefined}
                             onChange={(event) => {
                               const after: TaskDraft = { ...taskAfter, title: event.target.value };
                               store.updateDraft(pending.proposalId, {
@@ -294,6 +298,7 @@ export function PlanningPage() {
                           <Input
                             type="date"
                             aria-label="期限"
+                            aria-describedby={pending.structureError ? 'planning-structure-error' : undefined}
                             value={taskAfter.dueDate ?? ''}
                             onChange={(event) => {
                               const after: TaskDraft = {
@@ -312,6 +317,7 @@ export function PlanningPage() {
                             type="number"
                             min={0}
                             aria-label="预计分钟"
+                            aria-describedby={pending.structureError ? 'planning-structure-error' : undefined}
                             value={taskAfter.plannedMinutes}
                             onChange={(event) => {
                               const after: TaskDraft = {
@@ -328,6 +334,7 @@ export function PlanningPage() {
                           <span>优先级</span>
                           <Select
                             ariaLabel="优先级"
+                            describedBy={pending.structureError ? 'planning-structure-error' : undefined}
                             value={taskAfter.priority}
                             options={[
                               { value: '高', label: '高' },
@@ -346,6 +353,8 @@ export function PlanningPage() {
                           <span>完成标准</span>
                           <Input
                             value={taskAfter.completionCriteria}
+                            aria-invalid={pending.structureError ? true : undefined}
+                            aria-describedby={pending.structureError ? 'planning-structure-error' : undefined}
                             onChange={(event) => {
                               const after: TaskDraft = { ...taskAfter, completionCriteria: event.target.value };
                               store.updateDraft(pending.proposalId, {
@@ -360,6 +369,8 @@ export function PlanningPage() {
                       <span>原因</span>
                       <Input
                         value={command.reason ?? ''}
+                        aria-invalid={pending.structureError ? true : undefined}
+                        aria-describedby={pending.structureError ? 'planning-structure-error' : undefined}
                         onChange={(event) => {
                           store.updateDraft(pending.proposalId, {
                             commands: patchCommand(pending.draftCommands, index, {

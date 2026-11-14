@@ -1,0 +1,718 @@
+{
+  "capturedAt": "2026-11-14T18:07:03.919Z",
+  "base": "http://127.0.0.1:8080",
+  "themes": {
+    "light": {
+      "rows": [
+        {
+          "label": "新建目标",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(31, 95, 216)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(250, 250, 250) 0px 0px 0px 2px",
+          "ownBg": "rgb(23, 23, 23)",
+          "resolvedOwnBg": [
+            23,
+            23,
+            23
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 5.46,
+          "ringVsOwn": 3.15,
+          "gapVsOwn": 17.18,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "default",
+          "theme": "light",
+          "active": {
+            "restBg": "rgb(23, 23, 23)",
+            "pressedBg": "oklab(0.204625 0.00000931323 0.00000409782 / 0.8)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.009,
+            "pressedLum": 0.058,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 72,
+            "pressedTop": 73,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "重新读取",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(31, 95, 216)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(250, 250, 250) 0px 0px 0px 2px",
+          "ownBg": "rgba(0, 0, 0, 0)",
+          "resolvedOwnBg": [
+            250,
+            250,
+            250
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 5.46,
+          "ringVsOwn": 5.46,
+          "gapVsOwn": 1,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "ghost",
+          "theme": "light",
+          "active": {
+            "restBg": "rgba(0, 0, 0, 0)",
+            "pressedBg": "oklab(0.970145 0.0000441968 0.0000194311 / 0.8)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.956,
+            "pressedLum": 0.922,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 72,
+            "pressedTop": 73,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "打开目标详情",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(31, 95, 216)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(250, 250, 250) 0px 0px 0px 2px",
+          "ownBg": "rgb(250, 250, 250)",
+          "resolvedOwnBg": [
+            250,
+            250,
+            250
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 5.46,
+          "ringVsOwn": 5.46,
+          "gapVsOwn": 1,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "outline",
+          "theme": "light",
+          "active": {
+            "restBg": "rgb(250, 250, 250)",
+            "pressedBg": "oklab(0.970145 0.0000441968 0.0000194311 / 0.7)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.956,
+            "pressedLum": 0.93,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 466,
+            "pressedTop": 467,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "全部",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(31, 95, 216)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(250, 250, 250) 0px 0px 0px 2px",
+          "ownBg": "rgb(245, 245, 245)",
+          "resolvedOwnBg": [
+            245,
+            245,
+            245
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 5.46,
+          "ringVsOwn": 5.22,
+          "gapVsOwn": 1.04,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "secondary",
+          "theme": "light",
+          "active": {
+            "restBg": "rgb(245, 245, 245)",
+            "pressedBg": "oklab(0.970145 0.0000441968 0.0000194311 / 0.7)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.913,
+            "pressedLum": 0.93,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 185,
+            "pressedTop": 186,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "进行中",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(31, 95, 216)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(250, 250, 250) 0px 0px 0px 2px",
+          "ownBg": "rgba(0, 0, 0, 0)",
+          "resolvedOwnBg": [
+            250,
+            250,
+            250
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 5.46,
+          "ringVsOwn": 5.46,
+          "gapVsOwn": 1,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "ghost-pill",
+          "theme": "light",
+          "active": {
+            "restBg": "rgba(0, 0, 0, 0)",
+            "pressedBg": "oklab(0.970145 0.0000441968 0.0000194311 / 0.8)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.956,
+            "pressedLum": 0.922,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 185,
+            "pressedTop": 186,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "列表",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "1px",
+          "outlineOffset": "0px",
+          "outlineColor": "rgb(23, 23, 23)",
+          "boxShadow": "rgb(23, 23, 23) 0px 0px 0px 2px",
+          "ownBg": "rgba(0, 0, 0, 0)",
+          "resolvedOwnBg": [
+            255,
+            255,
+            255
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 17.18,
+          "ringVsOwn": 17.93,
+          "gapVsOwn": 17.93,
+          "gapVsPage": 17.18,
+          "translate": "none",
+          "transform": "none",
+          "key": "segmented",
+          "theme": "light",
+          "active": {
+            "restBg": "rgba(0, 0, 0, 0)",
+            "pressedBg": "rgba(0, 0, 0, 0)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.956,
+            "pressedLum": 0.956,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "none",
+            "restTop": 76,
+            "pressedTop": 76,
+            "pressedShiftY": 0
+          }
+        },
+        {
+          "label": "显示列",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(31, 95, 216)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(250, 250, 250) 0px 0px 0px 2px",
+          "ownBg": "rgb(250, 250, 250)",
+          "resolvedOwnBg": [
+            250,
+            250,
+            250
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 5.46,
+          "ringVsOwn": 5.46,
+          "gapVsOwn": 1,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "icon-sm",
+          "theme": "light",
+          "active": {
+            "restBg": "rgb(250, 250, 250)",
+            "pressedBg": "rgb(250, 250, 250)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.956,
+            "pressedLum": 0.956,
+            "isActive": false,
+            "restTranslate": "none",
+            "pressedTranslate": "none",
+            "restTop": 206,
+            "pressedTop": 206,
+            "pressedShiftY": 0
+          }
+        },
+        {
+          "label": "清空",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(31, 95, 216)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(250, 250, 250) 0px 0px 0px 2px",
+          "ownBg": "rgb(231, 0, 11)",
+          "resolvedOwnBg": [
+            231,
+            0,
+            11
+          ],
+          "pageBg": [
+            250,
+            250,
+            250
+          ],
+          "ringVsPage": 5.46,
+          "ringVsOwn": 1.19,
+          "gapVsOwn": 4.57,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "destructive",
+          "theme": "light",
+          "active": {
+            "restBg": "rgb(231, 0, 11)",
+            "pressedBg": "oklab(0.583053 0.209806 0.113808 / 0.8)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.17,
+            "pressedLum": 0.203,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 473,
+            "pressedTop": 474,
+            "pressedShiftY": 1
+          }
+        }
+      ],
+      "clickProof": {
+        "theme": "light",
+        "activeElement": true,
+        "focusVisible": false,
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "boxShadow": "none"
+      }
+    },
+    "dark": {
+      "rows": [
+        {
+          "label": "新建目标",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(91, 157, 255)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(11, 13, 16) 0px 0px 0px 2px",
+          "ownBg": "rgb(91, 157, 255)",
+          "resolvedOwnBg": [
+            91,
+            157,
+            255
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 7.15,
+          "ringVsOwn": 1,
+          "gapVsOwn": 7.15,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "default",
+          "theme": "dark",
+          "active": {
+            "restBg": "rgb(91, 157, 255)",
+            "pressedBg": "oklab(0.697313 -0.0327271 -0.156297 / 0.8)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.336,
+            "pressedLum": 0.214,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 72,
+            "pressedTop": 73,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "重新读取",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(91, 157, 255)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(11, 13, 16) 0px 0px 0px 2px",
+          "ownBg": "rgba(0, 0, 0, 0)",
+          "resolvedOwnBg": [
+            11,
+            13,
+            16
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 7.15,
+          "ringVsOwn": 7.15,
+          "gapVsOwn": 1,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "ghost",
+          "theme": "dark",
+          "active": {
+            "restBg": "rgba(0, 0, 0, 0)",
+            "pressedBg": "oklab(0.36207 -0.00751154 -0.044187 / 0.5)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.004,
+            "pressedLum": 0.018,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 72,
+            "pressedTop": 73,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "打开目标详情",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(91, 157, 255)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(11, 13, 16) 0px 0px 0px 2px",
+          "ownBg": "oklab(0.536366 -0.00343725 -0.0237475 / 0.3)",
+          "resolvedOwnBg": [
+            38,
+            42,
+            48
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 7.15,
+          "ringVsOwn": 5.3,
+          "gapVsOwn": 1.35,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "outline",
+          "theme": "dark",
+          "active": {
+            "restBg": "oklab(0.536366 -0.00343725 -0.0237475 / 0.3)",
+            "pressedBg": "oklab(0.536366 -0.00343725 -0.0237475 / 0.5)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.023,
+            "pressedLum": 0.046,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 466,
+            "pressedTop": 467,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "全部",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(91, 157, 255)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(11, 13, 16) 0px 0px 0px 2px",
+          "ownBg": "rgb(34, 39, 47)",
+          "resolvedOwnBg": [
+            34,
+            39,
+            47
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 7.15,
+          "ringVsOwn": 5.51,
+          "gapVsOwn": 1.3,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "secondary",
+          "theme": "dark",
+          "active": {
+            "restBg": "rgb(34, 39, 47)",
+            "pressedBg": "oklab(0.271228 -0.00292607 -0.0162921 / 0.7)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.02,
+            "pressedLum": 0.013,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 185,
+            "pressedTop": 186,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "进行中",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(91, 157, 255)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(11, 13, 16) 0px 0px 0px 2px",
+          "ownBg": "rgba(0, 0, 0, 0)",
+          "resolvedOwnBg": [
+            11,
+            13,
+            16
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 7.15,
+          "ringVsOwn": 7.15,
+          "gapVsOwn": 1,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "ghost-pill",
+          "theme": "dark",
+          "active": {
+            "restBg": "rgba(0, 0, 0, 0)",
+            "pressedBg": "oklab(0.36207 -0.00751154 -0.044187 / 0.5)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.004,
+            "pressedLum": 0.018,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 185,
+            "pressedTop": 186,
+            "pressedShiftY": 1
+          }
+        },
+        {
+          "label": "列表",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "1px",
+          "outlineOffset": "0px",
+          "outlineColor": "rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "ownBg": "rgba(0, 0, 0, 0)",
+          "resolvedOwnBg": [
+            28,
+            32,
+            41
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 7.15,
+          "ringVsOwn": 5.99,
+          "gapVsOwn": 5.99,
+          "gapVsPage": 7.15,
+          "translate": "none",
+          "transform": "none",
+          "key": "segmented",
+          "theme": "dark",
+          "active": {
+            "restBg": "rgba(0, 0, 0, 0)",
+            "pressedBg": "rgba(0, 0, 0, 0)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.004,
+            "pressedLum": 0.004,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "none",
+            "restTop": 76,
+            "pressedTop": 76,
+            "pressedShiftY": 0
+          }
+        },
+        {
+          "label": "显示列",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(91, 157, 255)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(11, 13, 16) 0px 0px 0px 2px",
+          "ownBg": "oklab(0.536366 -0.00343725 -0.0237475 / 0.3)",
+          "resolvedOwnBg": [
+            38,
+            42,
+            48
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 7.15,
+          "ringVsOwn": 5.3,
+          "gapVsOwn": 1.35,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "icon-sm",
+          "theme": "dark",
+          "active": {
+            "restBg": "oklab(0.536366 -0.00343725 -0.0237475 / 0.3)",
+            "pressedBg": "oklab(0.536366 -0.00343725 -0.0237475 / 0.3)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.023,
+            "pressedLum": 0.023,
+            "isActive": false,
+            "restTranslate": "none",
+            "pressedTranslate": "none",
+            "restTop": 206,
+            "pressedTop": 206,
+            "pressedShiftY": 0
+          }
+        },
+        {
+          "label": "清空",
+          "focusVisible": true,
+          "activeElement": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "2px",
+          "outlineOffset": "2px",
+          "outlineColor": "rgb(242, 244, 247)",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(11, 13, 16) 0px 0px 0px 2px",
+          "ownBg": "oklab(0.637065 0.18485 0.100544 / 0.6)",
+          "resolvedOwnBg": [
+            148,
+            46,
+            40
+          ],
+          "pageBg": [
+            11,
+            13,
+            16
+          ],
+          "ringVsPage": 17.66,
+          "ringVsOwn": 7.11,
+          "gapVsOwn": 2.48,
+          "gapVsPage": 1,
+          "translate": "none",
+          "transform": "none",
+          "key": "destructive",
+          "theme": "dark",
+          "active": {
+            "restBg": "oklab(0.637065 0.18485 0.100544 / 0.6)",
+            "pressedBg": "oklab(0.637065 0.18485 0.100544 / 0.8)",
+            "restTransform": "none",
+            "pressedTransform": "none",
+            "restLum": 0.084,
+            "pressedLum": 0.145,
+            "isActive": true,
+            "restTranslate": "none",
+            "pressedTranslate": "0px 1px",
+            "restTop": 473,
+            "pressedTop": 474,
+            "pressedShiftY": 1
+          }
+        }
+      ],
+      "clickProof": {
+        "theme": "dark",
+        "activeElement": true,
+        "focusVisible": false,
+        "outlineWidth": "3px",
+        "outlineStyle": "none",
+        "boxShadow": "none"
+      }
+    }
+  }
+}
