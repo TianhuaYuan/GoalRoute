@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `17e07e5`（#224 PR-D 清点；其前 `80e0110` 为 #223 PR-B 文案、`16e4dc0` 为 #222 PR-C 复核、`27b25cb` 为 #221 PR-C 清点、`2372bb1` 为 #220 PR-B1 表格自适应、`61d5298` 为 #219 主角核验、`cdba449` 为 #218 深色回归、`5e77dd6` 为 #217 PR-A 后 6 列复核、`783bcda` 为 #216 PR-A 字号阶梯与默认 6 列、`0845ffe` 为 #213 时区口径；再前 `08b6479` 为 #206 视觉收尾、`2ed185d` 为 #194 模型配置页与运行期热更新、`b53e501` 为 #189 第五轮深色主题与证据入库）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `c8e8b52`（#226 交接文档刷新；其前 `3bf0209` 为 #225 PR-C 第一批落地、`17e07e5` 为 #224 PR-D 清点、`80e0110` 为 #223 PR-B 文案、`16e4dc0` 为 #222 PR-C 复核、`27b25cb` 为 #221 PR-C 清点、`2372bb1` 为 #220 PR-B1 表格自适应、`61d5298` 为 #219 主角核验、`cdba449` 为 #218 深色回归、`5e77dd6` 为 #217 PR-A 后 6 列复核、`783bcda` 为 #216 PR-A 字号阶梯与默认 6 列、`0845ffe` 为 #213 时区口径；再前 `08b6479` 为 #206 视觉收尾、`2ed185d` 为 #194 模型配置页与运行期热更新、`b53e501` 为 #189 第五轮深色主题与证据入库）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -211,14 +211,14 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 
 git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `08b6479`（#206）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
 
-**2026-11-15 更新**：`origin/main` 已前进到 `17e07e5`（#224）。下表标「11-15」的行是本轮实测；其余行仍是 2026-11-14 读数（容器、卷、磁盘、论文 docx 未重测），不要当成今天的状态引用。
+**2026-11-15 更新**：`origin/main` 已前进到 `c8e8b52`（#226）。下表标「11-15」的行是本轮实测；其余行仍是 2026-11-14 读数（容器、卷、磁盘、论文 docx 未重测），不要当成今天的状态引用。本页补记（#227）合并后，`main` 只会比 `c8e8b52` 多一个纯文档提交，代码状态与下表一致；接手时以 `git ls-remote origin main` 为准，若多出的提交标题含 `docs(handover)` 即属本页自身。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main`（11-15） | `17e07e5`（#224 PR-D 清点；其前 `80e0110` 为 #223、`16e4dc0` 为 #222、`27b25cb` 为 #221、`2372bb1` 为 #220、`61d5298` 为 #219、`cdba449` 为 #218、`5e77dd6` 为 #217、`783bcda` 为 #216、`0845ffe` 为 #213） | `git ls-remote origin main` |
-| 最近提交（11-15） | `17e07e5` #224 / `80e0110` #223 / `16e4dc0` #222 / `27b25cb` #221 / `2372bb1` #220 / `61d5298` #219 | `git log --oneline -6` |
-| 开放 PR（11-15） | 0（#216–#224 已全部合入；PR-C/PR-D 的实现尚未开分支） | `gh pr list --state open` |
-| CI（11-15） | `17e07e5`（#224）的 run `43621982050`：`backend` pass（1m52s）、`frontend` pass（46s）；#222/#221/#220/#219 同批均双绿 | `gh pr checks`；`gh run view 43621982050` |
+| `origin/main`（11-15） | `c8e8b52`（#226；其前 `3bf0209` 为 #225、`17e07e5` 为 #224、`80e0110` 为 #223、`16e4dc0` 为 #222、`27b25cb` 为 #221、`2372bb1` 为 #220、`61d5298` 为 #219、`cdba449` 为 #218、`5e77dd6` 为 #217、`783bcda` 为 #216、`0845ffe` 为 #213） | `git ls-remote origin main` |
+| 最近提交（11-15） | `c8e8b52` #226 / `3bf0209` #225 / `17e07e5` #224 / `80e0110` #223 / `16e4dc0` #222 / `27b25cb` #221 | `git log --oneline -6` |
+| 开放 PR（11-15） | 0（#216–#226 已全部合入；PR-C 余下五类与 PR-D 实现尚未开分支） | `gh pr list --state open` |
+| CI（11-15） | `c8e8b52`（#226）的 run `43622527970`：`backend` pass（1m54s）、`frontend` pass（1m15s）；#225 `3bf0209`、#224 `17e07e5`（run `43621982050`）、#222/#221/#220/#219 同批均双绿 | `gh pr checks`；`gh run view 43622527970` |
 | 运行容器 | 9 个 Up：5 个 GoalRoute healthy（backend 8000 / db 5432 / redis 6379 / grafana 3000 / frontend 8080）+ 4 个 shiping-ragflow（es / mysql / redis / ragflow-cpu）；`docker ps -a` 中**已退出容器 0 个**（10 个已于当日清理，回收可写层约 65.5 MB）。`/api/v1/ready` 返回 `{"status":"ok"}`；`http://127.0.0.1:8080/` 返回 200，线上 `index-C0-kBLhq.js` 的 SHA256 与磁盘 `frontend/dist` 同名文件一致（`AAF513CF…B8B9EF`） | `docker ps -a`；`Invoke-WebRequest`；`Get-FileHash` |
 | 热更新实测 | 后端容器 `StartedAt` = `2026-11-14T10:02:32.053252296Z`；在 `/settings/model` 里把 provider 由 mock 切到 openai 并各生成一次调整建议后，`StartedAt` **未变**、`RestartCount=0`：配置改动从数据库即时读取生效，不重启后端容器 | `docker inspect goalroute-backend`；[e2e-result.json](../testing/evidence/2026-11-14/model-settings/e2e-result.json) |
 | 后端测试 | `214 passed`（2026-11-14 容器实测；26 个测试文件，`--collect-only` 合计 214；较上一版 +13，来自 `test_model_settings.py`）；覆盖率 `2836 / 169 / 94%` 沿用 2026-11-13 同批 | `docker exec goalroute-backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
@@ -332,12 +332,15 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | #221 / #222 | `27b25cb` / `16e4dc0` | PR-C 清点：九类重复实现（卡片/空态/状态/进度条/表格/圆角/按钮/页头/面包屑）的使用点、标准件与收敛方案；#222 按 PR-B1 后的树复核行号 | [`pr-c-plan.md`](../testing/evidence/2026-11-15/pr-c/pr-c-plan.md) |
 | #223 | `80e0110` | PR-B：全站文案改写（空态 / 术语 / 删除机制说明） | [`pr-b/README.md`](../testing/evidence/2026-11-15/pr-b/README.md) |
 | #224 | `17e07e5` | PR-D 清点：18 类控件 × 7 态矩阵、每页 Tab 次数、逐页错误态、三档结论 | [`pr-d-plan.md`](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) |
+| #225 | `3bf0209` | PR-C 第一批落地：面包屑只留顶栏（删 `PageContainer` 的 breadcrumb 属性与 10 页 27 处传参）、圆角收敛四档 4/8/12/999、按钮删零引用 `link`/`lg`/`icon`、新增 `ProgressBar` 统一 5 处、PR-B 两处文案补漏。`npm test` 26/163 全绿，768–1440 × 6 页 24 状态零溢出 | [`pr-c/`](../testing/evidence/2026-11-15/pr-c/) |
+| #226 | `c8e8b52` | 交接文档刷新（本页主体） | — |
+| #227 | `9fcebad` | 交接文档补记：更正「PR-C 实现未开始」为「部分已合（#225）」，同步 main 口径 | — |
 
 **在办 / 未开始（不要替它们写结论）**
 
 | 项 | 状态 | 输入 | 备注 |
 | --- | --- | --- | --- |
-| PR-C 实现 | 未开始，已交前端实现线 | [pr-c-plan.md](../testing/evidence/2026-11-15/pr-c/pr-c-plan.md) | 面包屑、圆角、按钮三处已由用户拍板，按文档执行；本页不预判结果 |
+| PR-C 实现（余下五类） | 部分已合：#225 已落地面包屑/圆角/按钮/进度条；仍在办：卡片、空态、状态、表格、页头五类 | [pr-c-plan.md](../testing/evidence/2026-11-15/pr-c/pr-c-plan.md) | 面包屑、圆角、按钮三处由用户拍板后已合；余下五类的范围以用户发话为准，本页不预判结果 |
 | PR-D 实现 | 未开始 | [pr-d-plan.md](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) | 文档给了「必修 4 / 可延后 5 / 不建议 3」；实现范围由用户定 |
 | PR-E | 未开始 | 无 | 尚无清点文档 |
 
