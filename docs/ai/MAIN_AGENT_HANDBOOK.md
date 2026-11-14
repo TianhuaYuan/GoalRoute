@@ -79,7 +79,7 @@
 
 补充固定约束（来自既有基线，不是本手册新造）：
 
-- 前端 React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn）、FullCalendar 7、ECharts 6；字号阶梯 12 / 13 / 14 / 16 / 20 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*` 或 Umi。
+- 前端 React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn）、FullCalendar 7、ECharts 6；字号阶梯 12 / 13 / 16 / 20 / 24 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*` 或 Umi。
 - 后端 Python、FastAPI、Pydantic、SQLAlchemy 2.0（不用 SQLModel）、Alembic、MySQL、pytest、Docker Compose。
 - 模型供应商不固定；通过配置注入，不在代码里写死。
 - 不未经用户要求新增 GitHub Actions、自动部署或其他 CI。

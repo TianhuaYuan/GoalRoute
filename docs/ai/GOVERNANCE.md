@@ -101,7 +101,7 @@ Agent 微循环沿用 [`WORKFLOW.md`](WORKFLOW.md)：理解任务 → 检查现�
 
 | 层 | 锁定内容 | 依据 |
 | --- | --- | --- |
-| 前端 | React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn）；FullCalendar 7；ECharts 6。字号阶梯 12 / 13 / 14 / 16 / 20 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*`、`ConfigProvider` 或 Umi | `frontend/package.json`；`AGENTS.md` 当前技术基线 |
+| 前端 | React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn）；FullCalendar 7；ECharts 6。字号阶梯 12 / 13 / 16 / 20 / 24 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*`、`ConfigProvider` 或 Umi | `frontend/package.json`；`AGENTS.md` 当前技术基线 |
 | 后端 | Python、FastAPI、Pydantic、SQLAlchemy 2.0 声明式模型、Alembic、MySQL、pytest、Docker Compose。**不使用 SQLModel** | ADR-0001 D1；项目简述 §5；架构 §6.1 |
 | 智能体 | Pydantic AI 方向（优先 `pydantic-ai-slim` + 所选 provider extra），封装在模型适配层。供应商、base_url、模型名经配置注入 | ADR-0001 依赖清单与 D3；架构 §7 |
 | 结构 | 模块化单体：单一 FastAPI 业务服务，单一 MySQL 业务库 | ADR-0003；架构 §3 |

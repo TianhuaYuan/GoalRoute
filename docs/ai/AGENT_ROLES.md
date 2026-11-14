@@ -28,7 +28,7 @@
 - **先归档再发明**：从已归档必要文档起步。事实顺序是选题报告与答辩提纲 v7 → `docs/00-project-brief.md` → `docs/requirements.md` / `docs/architecture.md` / ADR / 冻结契约。
 - **先搜再造**：改功能或 UI 前，先搜 GitHub 上可比开源与热门前端 UI/UX（含 ant-design-pro 等）。借鉴记入 `docs/research/`，检查许可与成本。不照搬大型架构。不引入 Umi 或 `@ant-design/pro-components`（ADR-0001 D2）。
 - **企业级流程**：标准化需求、测试和多 Agent 文档；用 Issue 跟踪；PR 必须审查；任务状态同步到 [`TASK_LEDGER.md`](TASK_LEDGER.md)。步骤见 [`ENGINEERING_FLOW.md`](ENGINEERING_FLOW.md) 与 [`WORKFLOW.md`](WORKFLOW.md)。
-- **技术栈锁定**：前端 React 19 / TypeScript / Vite 7 / Tailwind CSS 4 / Radix（shadcn）、FullCalendar 7、ECharts 6；字号阶梯 12 / 13 / 14 / 16 / 20 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*` 或 Umi。后端 Python / FastAPI / Pydantic / SQLAlchemy 2.0（不用 SQLModel）/ Alembic / PostgreSQL 16 / pytest / Docker Compose。智能体走 Pydantic AI 方向，供应商不预先固定（ADR-0001 D3）。后端结构是模块化单体（ADR-0003）。
+- **技术栈锁定**：前端 React 19 / TypeScript / Vite 7 / Tailwind CSS 4 / Radix（shadcn）、FullCalendar 7、ECharts 6；字号阶梯 12 / 13 / 16 / 20 / 24 / 28，令牌为 `--gr-*` / Tailwind。不引入 antd、`@ant-design/*` 或 Umi。后端 Python / FastAPI / Pydantic / SQLAlchemy 2.0（不用 SQLModel）/ Alembic / PostgreSQL 16 / pytest / Docker Compose。智能体走 Pydantic AI 方向，供应商不预先固定（ADR-0001 D3）。后端结构是模块化单体（ADR-0003）。
 - **业务铁律**：Proposal → Confirm。智能体只读并给建议。未确认或失败不改正式数据。确认后同一事务写入并重读核对。用户归属隔离。多视图同一数据源。依据 `AGENTS.md`、R5–R8、ADR-0004/0005、冻结契约 §2。
 - **闸门**：Confirm Apply、正式 Alembic / 业务 ORM 写入路径、Proposal 持久化、完整业务联调在设计 P1 关闭前是 **BLOCK**。文档、Mock、工程骨架为 **ALLOW**（脚手架经程序总负责人代审后合入）。基础 CRUD、只读工具接口、模型适配层是 **CONDITIONAL**。
 - **里程碑（Asia/Shanghai 日历日）**：2026-11-13 原型；2026-12-18 一期；2027-01-17 完整系统；2027-02-26 论文初稿。来源：项目简述 §1、§4.2。

@@ -22,7 +22,7 @@ GoalRoute 是一个面向个人学习目标和个人项目的目标规划与执�
 
 ## 当前技术基线
 
-- 前端：React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn 组件层）；FullCalendar 7 用于日历视图，ECharts 6 用于统计图表。主题令牌用 `--gr-*` 与 Tailwind，字号阶梯为 12 / 13 / 14 / 16 / 20 / 28。不引入 antd、`@ant-design/*`、`ConfigProvider` 或 Umi。ADR-0001 D2 原文写的 Ant Design 6 已不是现行前端栈。
+- 前端：React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn 组件层）；FullCalendar 7 用于日历视图，ECharts 6 用于统计图表。主题令牌用 `--gr-*` 与 Tailwind，字号阶梯为 12 / 13 / 16 / 20 / 24 / 28。不引入 antd、`@ant-design/*`、`ConfigProvider` 或 Umi。ADR-0001 D2 原文写的 Ant Design 6 已不是现行前端栈。
 - 后端：Python 3.12、FastAPI、Pydantic v2、SQLAlchemy 2.0、Alembic；**PostgreSQL 16** 保存业务数据（`D-2026-11-03-10`）。不使用 SQLModel（ADR-0001 D1）。正式 Alembic 迁移已在本机开发环境签关闭（`D-2026-11-03-16`）；生产/共享环境仍 BLOCK。
 - 部署：Docker Compose。
 - 测试：后端关键流程使用 pytest；测试具体命令以仓库实际配置为准。
