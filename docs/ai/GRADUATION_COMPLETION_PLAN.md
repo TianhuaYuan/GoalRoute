@@ -14,7 +14,7 @@
 
 | 项 | 现状 | 缺什么 | 依赖 | 完成判据 |
 | --- | --- | --- | --- | --- |
-| 真实生成引擎 | **已落地（2026-11-03，PR #46）**：`app/services/providers.py` 提供 `mock` / 确定性 / OpenAI 兼容三态，结构化校验 + 失败回退 + prompt 与评测集已入库；无 key 时全链路走 mock（提案摘要可见 `provider=mock`）；接入说明见 [`MODEL_PROVIDER_SETUP.md`](MODEL_PROVIDER_SETUP.md)；真实模型质量未评测 | 用用户提供的 key 跑真实样本并产出评测报告 | 用户提供 provider/key（**必须用户配合**） | `MODEL_PROVIDER=mock` 与 `=openai` 均可跑通；坏输出被 schema 拒绝并回退；评测集断言全绿 |
+| 真实生成引擎 | **已落地（2026-11-03，PR #46）**：`app/services/providers.py` 提供 `mock` / 确定性 / OpenAI 兼容三态，结构化校验 + 失败回退 + prompt 与评测集已入库；无 key 时全链路走 mock（提案摘要可见 `provider=mock`）；接入说明见 [`MODEL_PROVIDER_SETUP.md`](MODEL_PROVIDER_SETUP.md)；真实 provider 已于 2026-11-13 接入并跑通真实端点（#178），当前环境 `.env` 已配置 DeepSeek `deepseek-flash`，运行时 `effective=openai`、`fallback=false`，并产出 10 轮 × 3 版提示词的分域质量分布 | 消融实验与跨模型/温度对比；人工语义评分 | 已完成（key 仅存本机 `.env`） | `MODEL_PROVIDER=mock` 与 `=openai` 均可跑通；坏输出被 schema 拒绝并回退；评测集断言全绿 |
 | Proposal 全生命周期 | **契约范围内已落地（2026-11-04）**：`INITIAL` / `ADJUSTMENT` 两种生成模式、`GET` 读取、`PUT` 编辑（`proposalRevision+1`）、`REJECT` 终态、confirm 应用、过期读取与确认冲突、幂等重放均有真实 HTTP 用例（PR #36 / #47）；终态守卫与 `isStale` 读取由 `test_terminal_proposal_guards` / stale 用例补证（`D-2026-11-04-04`）。口径澄清：契约只有两种 mode，**「UPDATE」对应 `PUT` 编辑、「REOPEN」属于任务状态重开（PR #42）**，不是第三种生成模式 | 过期提案的**物理清理**策略（U-09 保留期未定，且不删数据，当前不实现）；独立集成审查重跑 | 真实生成引擎（复用同一输出校验） | 读取/编辑/拒绝/确认/过期冲突各有真实 HTTP 用例；REJECT 后不可 confirm、APPLIED 后不可编辑/拒绝；过期读取 `isStale=true` 且差异可读、确认返回 `409 SOURCE_VERSION_CONFLICT` |
 | 任务 / 执行 / 进度 / 日历闭环 | **已落地（2026-11-04，PR #55）**：任务状态写入、执行记录追加与 24h 限窗更正（U-10）、审计同事务；`GET /goals/{goalId}/stats`（U-12）与 `GET /goals/{goalId}/calendar`（U-08 阈值 `DUE_SOON_DAYS` 默认 3，可配）均有真实库用例；前端 api 模式已接 stats/calendar/PATCH/执行记录/方案拒绝编辑，并完成一次自动化浏览器主链路走查 | 日历跨时区展示人工复核 | 无 | 记一条执行记录后进度在同一 `sv-*` 上变化；刷新后一致；契约测试覆盖 |
 | 权限与审计 | **已落地（2026-11-04，PR #60）**：会话 Cookie + CSRF 双提交、所有权校验、`goal_audits` 同事务写入；新增只读 `GET /goals/{goalId}/audits`（按目标/时间/实体类型，`D-2026-11-04-16`）；新增越权负向用例：他人 detail/stats/calendar/proposals/audits 读取与任务 `PATCH`、执行记录 `POST` 一律 `404` 且不推进版本。仍无角色/多租户（不在本轮范围） | 角色与多租户模型（需产品定义） | 无 | 他人资源一律 404/403；审计可按目标与时间范围查询；越权测试在容器内通过 |
@@ -44,7 +44,7 @@
 | 文档 | **半成品**：设计、契约、决策、台账、证据包齐全；论文素材已按通用工程结构起草（[`docs/thesis/`](../thesis/README.md)，2026-11-04），待校方模板校准 | 论文目录映射（章 → 现有文档）、系统说明书的"实现 vs 设计"对照 | 核心功能稳定 | 论文每章能指向仓库文档或实验输出，无空章节 |
 | 架构图 | **无**：仅有文字架构与模块划分 | 部署图、确认事务时序图、数据模型图（可渲染源文件） | 确认流程固化 | 三张图有源文件（Mermaid/PlantUML），与代码一致 |
 | 演示 | **半成品**：Mock 主路径可演示；api 浏览器写入未验证 | 演示手册、api 写入的人工点检路径、失败兜底讲法 | 前端 minor 清理 | 照手册可完成一次无卡顿演示；api 环节有人工点检清单 |
-| 评测报告 | **Mock 基线已产出（2026-11-04）**：`backend/scripts/evaluate_planner.py` 可复跑（结构合法率/回退率/最少新建任务/耗时），报告 [`docs/testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)；3/3 合法、0 回退、均值 `0.09 ms`（**仅 mock**） | 真实 provider 对比实验；更大评测集；人工语义评分 | 真实生成引擎 key（用户侧） | 评测脚本可复跑，产出固定格式报告；mock 与真实 provider 可对比 |
+| 评测报告 | **Mock 基线已产出（2026-11-04）**：`backend/scripts/evaluate_planner.py` 可复跑（结构合法率/回退率/最少新建任务/耗时），报告 [`docs/testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)；3/3 合法、0 回退、均值 `0.09 ms`（**仅 mock**）；真实 provider 端到端与 10 轮分布已于 2026-11-13 补齐 | 人工语义评分；更大评测集；消融与跨模型对比 | 已完成（DeepSeek key 本机配置） | 评测脚本可复跑，产出固定格式报告；mock 与真实 provider 可对比 |
 
 ## 5. 依赖顺序（只排先后，不排日期）
 

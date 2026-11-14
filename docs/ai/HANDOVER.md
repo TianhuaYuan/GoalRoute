@@ -96,7 +96,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | `POSTGRES_PASSWORD` | **必改** | 数据卷已存在时必须与建卷时一致；换口令只能 `down -v`（会清库） |
 | `POSTGRES_HOST_PORT` | `5432` 被占用改 `5433` | 容器内仍是 5432，`DATABASE_URL` 不用动 |
 | `DEMO_DATA_ENABLED` | 需要演示数据时改 `true` | 打开后暴露两个**写**接口；公开环境必须 `false` |
-| `MODEL_PROVIDER` / `MODEL_API_KEY` 等 | 接真实模型时 | 留空 = 确定性 provider，无 key 也能跑通 |
+| `MODEL_PROVIDER` / `MODEL_API_KEY` 等 | 接真实模型时 | 留空 = 确定性 provider，无 key 也能跑通；当前本机已配 DeepSeek key，诊断 `effective=openai`、`fallback=false` |
 | `GRAFANA_ADMIN_PASSWORD` | 仅 `--profile observability` | 其余场景留占位值 |
 | `SESSION_COOKIE_SECURE` | 一般不动 | 默认 `true`；`localhost` 属安全上下文，不受影响 |
 
@@ -181,7 +181,7 @@ git / CI / 容器 / 分支 / 测试于 2026-11-14 早对照 `origin/main` = `c36
 | 前端测试 | `24 文件 / 149 用例`（2026-11-14 本机 `npm ci` 后实测） | `npm test`（本机） |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
-| 论文 docx | `39 页 / 21159 字 / 19 表 / 5 图`（2026-11-14 Word COM 重生成后实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
+| 论文 docx | `39 页 / 21233 字 / 19 表 / 5 图`（2026-11-14 provider 口径修正后 Word COM 重生成实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
 | 本地分支 / 工作树 | 本地分支 1 个（`main`），工作树 1 个（`D:/Project/graduation project/GoalRoute`，`c3668d0 [main]`），远端分支 84 个 | `git branch`、`git worktree list`、`git for-each-ref refs/remotes/origin` |
 
 ## 10. 待办与遗留

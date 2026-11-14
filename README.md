@@ -149,7 +149,8 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 - **已实现并可复现**：账号隔离、目标/阶段/任务持久化、目标字段编辑（来源版本 + 审计）、Proposal 生成/编辑/拒绝/确认、任务状态写入、任务到期提醒（逾期/临期/受阻）、执行记录（24 小时内本人纠错）、只读统计/日历/审计与变更历史、迁移可逆、最小 CI；OpenAPI 路由集合由契约测试锁定，CSRF/会话/跨账号隔离有负向用例；前端 6 个主要页面有 Vitest 页面级用例。
 - **闸门**：正式 Alembic、Proposal 持久化、Confirm Apply 已在本机开发环境签关闭；闸 4「完整业务联调」为**条件关闭（替代证据）**，未做人工浏览器 UI 点检（`D-2026-11-04-01`）。
 - **BLOCK**：生产/共享/未知环境（缺主机、域名、TLS、密钥管理方式）；不造环境、不假装可签。
-- **模型**：无 key 时走 `mock`/`deterministic` 跑通全链路；真实 provider 接入见 [`docs/ai/MODEL_PROVIDER_SETUP.md`](docs/ai/MODEL_PROVIDER_SETUP.md)。
+- **模型**：已接入真实 provider（OpenAI 兼容，DeepSeek `deepseek-flash`）；本机 `.env` 配好 key 时走真实端点，未配 key 时回退 `mock`/`deterministic` 跑通全链路。接入说明见 [`docs/ai/MODEL_PROVIDER_SETUP.md`](docs/ai/MODEL_PROVIDER_SETUP.md)。
+
 - **排期**：学校日期节点已解除，改为依赖驱动推进至毕业设计完成（`D-2026-11-03-14`）。
 
 ## 目录

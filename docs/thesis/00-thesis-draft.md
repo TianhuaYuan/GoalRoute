@@ -121,7 +121,7 @@
 
 消息幂等由三样东西共同保证：`sessionId/role/content` 规范化 JSON 的 SHA-256 指纹；`agent_sessions` 行锁内取 `max(sequence_no)+1`；`(session_id, sequence_no)` 唯一与 `(session_id, idempotency_key)` 部分唯一索引。同键同体返回 `200` 且 `replayed=true`；同键异体 `409 IDEMPOTENCY_KEY_REUSED`；会话关闭 `409 SESSION_CLOSED`；序号冲突先回查再重放或 `409 SEQUENCE_CONFLICT`；非 UUID 键在进事务前返回 `400`。
 
-明确不做：流式、服务端模型调用、把历史记录当事实来源。`ASSISTANT` 消息由调用方以确定性 stub 通过同一端点写入；新会话读取正式数据而不是沿用旧对话。该取舍让 R12 先成为“可验证的后端会话底座”。
+会话链路明确不做：流式、服务端模型调用（规划链路的真实 provider 调用不在此列，见 §6.5）、把历史记录当事实来源。`ASSISTANT` 消息由调用方以确定性 stub 通过同一端点写入；新会话读取正式数据而不是沿用旧对话。该取舍让 R12 先成为“可验证的后端会话底座”。
 
 #### 4.5.2 工具轨迹（R5）
 
@@ -216,6 +216,8 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 | 回退次数 | 0 | 未触发确定性回退 |
 | 平均耗时 | 0.09 ms | 单进程、本机容器 |
 | 最大耗时 | 0.18 ms | 同上 |
+
+> 口径说明：本表与后续可复现对比使用**确定性 mock provider**——它不访问外部服务、同一输入结果稳定，适合验证结构、契约与链路，不受额度、网络与模型采样波动影响。真实 provider（DeepSeek `deepseek-flash`，2026-11-13 接入）另用于可行性验证与分布采样；采样非确定性，不据此宣称质量或准确率。
 
 该组数字只证明「评测脚本可复跑、链路可测」，**不能**外推为真实模型的质量或延迟。详见 [`../testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)。
 

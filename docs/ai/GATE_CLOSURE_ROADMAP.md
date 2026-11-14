@@ -42,7 +42,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 已具备证据 | 尝试 → 方案落库；同 `clientRequestId` 重放/冲突；diff 重建与 `proposalRevision`；DELETE/缺实体/无变化拒绝；完成态任务只能 KEEP；provider 可插拔与确定性回退；无 key 时提案摘要 `provider=mock`；`test_planning_proposals.py` 11 passed、`test_planning_provider.py` 14 passed（PR #46 / #47） |
-| 缺口 | 独立集成审查未重跑；真实模型输出质量评测（无 key，只有 mock + 确定性基线） |
+| 缺口 | 独立集成审查未重跑；真实模型输出质量未做系统评测（#178 已接入真实端点并留存可行性/分布采样，评测基线仍为 mock + 确定性对照） |
 | 解除判据 | 生命周期用例全绿；provider 回退可见；评测集可复跑 |
 | 谁签 | 程序总负责人（代审） |
 | 顺序 | 3 |

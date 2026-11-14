@@ -1,6 +1,7 @@
 # 真实模型 provider 接入说明
 
-> 状态：操作说明（2026-11-04）。依据 `D-2026-11-04-02`、ADR-0001 D3、PR #46。
+> 状态：操作说明（2026-11-04，2026-11-14 复核）。依据 `D-2026-11-04-02`、`D-2026-11-13-01`、PR #46 / #178。
+> 当前环境实测：`MODEL_PROVIDER=openai`、`MODEL_BASE_URL=https://api.deepseek.com`、`MODEL_NAME=deepseek-flash`、`MODEL_API_KEY` 已配置；诊断 `effective=openai`、`fallback=false`。
 > 口径：**无 key 时全链路走 mock / 确定性 planner；key 到位后只改 `.env`，不改代码。**
 > 本文件只写配置键与操作步骤，**不记录任何真实 key、账号或供应商凭据**。
 > 现场兜底、可复制的接 key 命令与不消耗额度的只读自检：见 [`docs/dev/model-provider-fallback.md`](../dev/model-provider-fallback.md)。

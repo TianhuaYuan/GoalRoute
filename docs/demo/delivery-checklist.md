@@ -91,14 +91,14 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | **A11–A13 视觉验收** | **通过（CDP 实测）** | 真实浏览器 Chrome + CDP、1440×900，逐页测九个页面并留九页截图与 `acceptance-measure.json`；A11/A12/A13 逐页通过，五项专项（正文字号、行宽、六档字号、表格与看板对齐、折叠区焦点）全部通过；同一目录含讲稿彩排 `rehearsal-steps.json`（任务 5→8、统计 20 与预期一致）；axe 扫描仍未做；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
 | 任务看板页 | 已实现 | `/goals/:goalId/board` 四列；改状态复用 `PATCH` + `sourceVersion`；PR #99 |
 | 仪表盘页 | 已实现 | `/dashboard` 接 stats 七字段，与目标详情同源；PR #112 / #116 |
-| 智能体会话接口（R12） | 接口已实现，**无前端页面** | `0006`/`0007` 建表；`POST/GET /api/v1/agent-sessions`、`POST /{id}/messages`；消息幂等 + 服务端序号 + 按用户隔离；`test_agent_sessions.py`、`test_requirement_gaps.py` |
+| 智能体会话接口（R12） | 接口与只读页均已实现 | `0006`/`0007` 建表；`POST/GET /api/v1/agent-sessions`、`POST /{id}/messages`；消息幂等 + 服务端序号 + 按用户隔离；前端 `/goals/:goalId/sessions`（#178） |
 | 规划轨迹接口（R5） | 接口已实现，**无前端页面** | `GET .../planning-attempts/{attemptId}/trace` 只读六步；生成阶段零写入 |
-| 方案/拒绝历史 | 接口已实现，**无独立历史页** | `GET /goals/{goalId}/proposals`；前端仅有审计时间线「变更历史」 |
+| 方案/拒绝历史 | 独立历史页已提供 | `GET /goals/{goalId}/proposals`；前端 `/goals/:goalId/proposals`（#178，只读）；目标详情仍有审计时间线「变更历史」 |
 | 前端改造（时间脊柱 / 去卡片 / Token） | 已实现 | 目标详情时间脊柱（PR #123）、目标/仪表盘/方案预览去卡片（#116/#117/#121）、Token 主题体系（PR #108） |
 | 方案差异左右对照 | 已实现 | PR #124（`dfa17a5`）左右对照、删除线与理由短句；jsdom 用例 + 九页截图中的方案预览/差异页；交互细节仍以用例为准 |
 | 三个安全缺陷修复 | 已验证 | CSRF 非 ASCII 500、登录时序枚举、`load_proposal` 越权纵深；`docs/security/security-report.md`、`backend/tests/security/` |
-| 真实模型 provider | 未验证质量 | 无 `MODEL_API_KEY`；走 mock/确定性回退 |
-| 规划器评测（可复跑） | 已完成（仅 mock） | `backend/scripts/evaluate_planner.py`；[评测报告](../testing/planner-eval-2026-11-04.md) |
+| 真实模型 provider | 已接入（质量未系统评测） | `MODEL_PROVIDER=openai`、`MODEL_BASE_URL=https://api.deepseek.com`、`MODEL_NAME=deepseek-flash`、`MODEL_API_KEY` 已配置；运行时诊断 `effective=openai`、`fallback=false`；无 key 时仍回退 mock/确定性 |
+| 规划器评测（可复跑） | 已完成（基线为 mock） | `backend/scripts/evaluate_planner.py`；[评测报告](../testing/planner-eval-2026-11-04.md)；真实端点采样见 `docs/testing/evidence/2026-11-13/real-provider/` |
 | **生产 / 共享环境** | **BLOCK** | 缺主机、域名/TLS、密钥管理方式与授权 |
 
 ## 4. 演示脚本（约 8 分钟）
@@ -135,7 +135,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 
 ## 6. 不承诺项
 
-1. 不承诺真实模型生成质量：无 key，provider 只是可插拔与回退已实现。
+1. 不承诺真实模型生成质量：已接入并在当前环境实际走真实端点，但未做系统化的质量/延迟评测；可复现的对比结论仍以确定性 mock 基线为准。
 2. 不承诺生产可用性：无部署目标、TLS、密钥托管与容量评估，生产/共享保持 BLOCK。
 3. 不把单机自建监控当生产级 SLO 体系：Prometheus / Grafana / Loki 与 4 条告警都在本机单实例，无长期存储、无值班、无异地与容量基线；进程内诊断端点只作趋势参考。
 4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。
