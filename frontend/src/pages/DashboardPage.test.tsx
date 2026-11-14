@@ -144,15 +144,15 @@ function renderPage(store: StoreApi) {
 }
 
 describe('DashboardPage 真实统计', () => {
-  it('主锚点优先展示逾期数，三事实留在页内', async () => {
+  it('当前推进卡按同一口径展示进度与四个数值', async () => {
     renderPage(makeStore(async (goalId) => (goalId === 'g1' ? statsA : statsB)));
 
     await screen.findByText('各目标完成率');
-    expect(screen.getByText('逾期任务')).toBeTruthy();
-    expect(screen.getByTestId('dash-anchor-value').textContent).toBe('1');
-    expect(screen.getByText('已完成 / 总任务')).toBeTruthy();
-    expect(screen.getByText('3 / 6')).toBeTruthy();
-    expect(screen.getByText(/个已确认任务中 3 个完成/)).toBeTruthy();
+    expect(screen.getByText('当前推进')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: '当前目标完成进度' })).toBeTruthy();
+    for (const label of ['逾期', '任务', '计划分钟', '实际分钟']) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
     expect(screen.queryByText('目标数')).toBeNull();
   });
 
@@ -165,8 +165,8 @@ describe('DashboardPage 真实统计', () => {
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('25%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
-    expect(screen.getByText('1 / 4')).toBeTruthy();
-    expect(screen.getByText('2 / 2')).toBeTruthy();
+    expect(screen.getAllByText('1 / 4').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2 / 2').length).toBeGreaterThan(0);
     expect(screen.getByText('-150')).toBeTruthy();
     expect(screen.getByRole('img', { name: /各目标完成率：八周 Python 基础 25%，算法复习 100%/ })).toBeTruthy();
   });

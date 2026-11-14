@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -127,11 +128,6 @@ export function DashboardPage() {
 
   const completion = totals.completionRate === null ? null : percentOf(totals.completionRate);
   const overdueFirst = totals.overdueTasks > 0;
-  const anchorValue = overdueFirst ? totals.overdueTasks : totals.totalTasks;
-  const anchorLabel = overdueFirst ? '逾期任务' : '已确认任务';
-  const conclusion = overdueFirst
-    ? `${totals.totalTasks} 个已确认任务中 ${totals.completedTasks} 个完成，${totals.overdueTasks} 个逾期，先处理逾期再推进其余任务。`
-    : `${totals.totalTasks} 个已确认任务中 ${totals.completedTasks} 个完成，无逾期。`;
 
   /** 当前推进：先看逾期，再看完成率最低，最后按目标顺序。 */
   const focus = useMemo(() => {
@@ -273,10 +269,24 @@ export function DashboardPage() {
                   className={
                     index === 0
                       ? 'gr-metric m-0 mt-1'
-                      : 'm-0 mt-1 text-xl leading-7 font-medium tabular-nums'
+                      : `m-0 mt-1 text-xl leading-7 font-medium tabular-nums ${
+                          item.label === '逾期' && (item.value ?? 0) > 0
+                            ? 'text-[var(--gr-danger-fg)]'
+                            : ''
+                        }`
                   }
                 >
-                  {item.text ?? <NumberTicker value={item.value ?? 0} />}
+                  {item.text ?? (
+                    <NumberTicker
+                      value={item.value ?? 0}
+                      /* NumberTicker 自带 text-foreground，逾期高亮要显式传进去 */
+                      className={
+                        item.label === '逾期' && (item.value ?? 0) > 0
+                          ? 'text-[var(--gr-danger-fg)]'
+                          : undefined
+                      }
+                    />
+                  )}
                 </p>
                 <p className="m-0 mt-1 text-xs text-[var(--gr-muted)] tabular-nums">{item.hint}</p>
               </div>
@@ -296,88 +306,100 @@ export function DashboardPage() {
                   className="motion-reduce:hidden"
                 />
               ) : null}
-              <div className="grid gap-6 p-5 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] sm:gap-8">
-                <div className="min-w-0">
+              <div className="grid gap-8 p-6 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                {/* 左：目标身份 + 进度叙事，一个纵向网格 */}
+                <div className="flex min-w-0 flex-col">
                   <p className="gr-label m-0">当前推进</p>
                   <Link
                     to={`/goals/${focus.goal.goalId}`}
-                    className="mt-1 inline-flex min-h-7 items-center text-xl leading-7 font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-150 hover:text-[var(--gr-accent)] hover:underline"
+                    className="mt-1.5 inline-flex min-h-7 items-center text-xl leading-7 font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-150 hover:text-[var(--gr-accent)] hover:underline"
                   >
                     {focus.goal.title}
                   </Link>
-                  <p className="m-0 mt-1 text-xs text-[var(--gr-muted)] tabular-nums">
+                  <p className="m-0 mt-1.5 text-xs leading-5 text-[var(--gr-muted)] tabular-nums">
                     {focus.goal.category} · 截止 {focus.goal.dueDate || '未设置'} · 每周{' '}
                     {focus.goal.weeklyAvailableMinutes} 分钟
                   </p>
-                  <p className="gr-measure m-0 mt-4 text-sm leading-[1.6] text-[var(--gr-slate)]">
-                    {conclusion}
-                  </p>
-                  <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-3">
-                    <div>
-                      <p className="gr-label m-0">{anchorLabel}</p>
-                      <p
-                        data-testid="dash-anchor-value"
-                        className={`m-0 mt-1 text-xl leading-7 font-medium tabular-nums ${
-                          overdueFirst ? 'text-[var(--gr-brick)]' : 'text-[var(--gr-ink)]'
-                        }`}
-                      >
-                        {anchorValue}
+
+                  <div className="mt-6">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="gr-label m-0">完成进度</p>
+                      <p className="m-0 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                        {percentOf(focus.stats.completionRate)}%
                       </p>
                     </div>
-                    <div>
-                      <p className="gr-label m-0">已完成 / 总任务</p>
-                      <p className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                        {`${totals.completedTasks} / ${totals.totalTasks}`}
-                      </p>
-                      <p className="m-0 mt-1 text-xs text-[var(--gr-muted)]">全部目标合计</p>
-                    </div>
-                    <div>
-                      <p className="gr-label m-0">当前第几站</p>
-                      <p className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                        {focusStage === null ? '—' : `第 ${focusStage} 站`}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="gr-label m-0">3 天内到期</p>
-                      <p className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                        {focusDueSoon} 项
-                      </p>
+                    <div
+                      className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--gr-neutral-bg)]"
+                      role="progressbar"
+                      aria-label="当前目标完成进度"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={percentOf(focus.stats.completionRate)}
+                    >
+                      <div
+                        className="h-full rounded-full bg-[var(--gr-accent)]"
+                        style={{ width: `${percentOf(focus.stats.completionRate)}%` }}
+                      />
                     </div>
                   </div>
+
+                  <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4">
+                    <div>
+                      <dt className="gr-label">当前阶段</dt>
+                      <dd className="m-0 mt-1.5 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                        {focusStage === null ? '—' : `第 ${focusStage} 站`}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="gr-label">3 天内到期</dt>
+                      <dd className="m-0 mt-1.5 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                        {focusDueSoon}
+                        <span className="ml-1 font-sans text-2xs text-[var(--gr-muted)]">项</span>
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
-                <div className="min-w-0 sm:pl-8">
-                  <p className="gr-label m-0">本目标完成率</p>
-                  <p className="m-0 mt-1 text-xl leading-7 font-medium tabular-nums">
-                    {percentOf(focus.stats.completionRate)}%
-                  </p>
-                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3">
+                {/* 右：与左栏同口径的四个数值，标签在上、数值在下 */}
+                <div className="flex min-w-0 flex-col justify-between gap-6 sm:pl-8">
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-5">
                     <div>
                       <dt className="gr-label">逾期</dt>
-                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
-                        {focus.stats.overdueTasks} 项
+                      <dd
+                        className={`m-0 mt-1.5 font-mono text-lg leading-6 font-medium tabular-nums ${
+                          focus.stats.overdueTasks > 0
+                            ? 'text-[var(--gr-danger-fg)]'
+                            : 'text-[var(--gr-ink)]'
+                        }`}
+                      >
+                        {focus.stats.overdueTasks}
+                        <span className="ml-1 font-sans text-2xs text-[var(--gr-muted)]">项</span>
                       </dd>
                     </div>
                     <div>
                       <dt className="gr-label">任务</dt>
-                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
-                        {`${focus.stats.completedTasks} / ${focus.stats.totalTasks} 项`}
+                      <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
+                        {focus.stats.completedTasks} / {focus.stats.totalTasks}
+                        <span className="ml-1 font-sans text-2xs text-[var(--gr-muted)]">项</span>
                       </dd>
                     </div>
                     <div>
                       <dt className="gr-label">计划分钟</dt>
-                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
+                      <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
                         {focus.stats.plannedMinutes}
                       </dd>
                     </div>
                     <div>
                       <dt className="gr-label">实际分钟</dt>
-                      <dd className="m-0 mt-1 font-mono text-sm font-medium tabular-nums">
+                      <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
                         {focus.stats.actualMinutes}
                       </dd>
                     </div>
                   </dl>
-                  <Button asChild size="sm" variant="link" className="mt-4 h-auto px-0 text-xs">
-                    <Link to={`/goals/${focus.goal.goalId}`}>打开目标详情</Link>
+                  <Button asChild size="sm" variant="outline" className="self-start">
+                    <Link to={`/goals/${focus.goal.goalId}`}>
+                      打开目标详情
+                      <ArrowRight className="size-3.5" aria-hidden />
+                    </Link>
                   </Button>
                 </div>
               </div>

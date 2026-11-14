@@ -335,7 +335,7 @@ export function DataTable<T extends object>({
                           key={id}
                           className={cn(
                             'px-3',
-                            size === 'small' ? 'py-1.5' : 'py-2',
+                            size === 'small' ? 'py-2' : 'py-2.5',
                             column.align === 'right' && 'text-right',
                             column.align === 'center' && 'text-center',
                             column.ellipsis && 'max-w-0 truncate',
