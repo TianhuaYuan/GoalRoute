@@ -184,6 +184,7 @@ export function PlanningPage() {
         <div className="flex min-h-[calc(100vh-180px)] items-center">
           <div className="w-full">
             <EmptyState
+              bordered={false}
               title="当前没有待审方案"
               description={
                 tasks.length === 0
