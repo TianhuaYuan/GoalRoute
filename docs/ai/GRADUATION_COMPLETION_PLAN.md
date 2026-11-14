@@ -14,7 +14,7 @@
 
 | 项 | 现状 | 缺什么 | 依赖 | 完成判据 |
 | --- | --- | --- | --- | --- |
-| 真实生成引擎 | **已落地（2026-11-03，PR #46）**：`app/services/providers.py` 提供 `mock` / 确定性 / OpenAI 兼容三态，结构化校验 + 失败回退 + prompt 与评测集已入库；无 key 时全链路走 mock（提案摘要可见 `provider=mock`）；接入说明见 [`MODEL_PROVIDER_SETUP.md`](MODEL_PROVIDER_SETUP.md)；真实模型质量未评测 | 用用户提供的 key 跑真实样本并产出评测报告 | 用户提供 provider/key（**必须用户配合**） | `MODEL_PROVIDER=mock` 与 `=openai` 均可跑通；坏输出被 schema 拒绝并回退；评测集断言全绿 |
+| 真实生成引擎 | **已落地（2026-11-03，PR #46）**：`app/services/providers.py` 提供 `mock` / 确定性 / OpenAI 兼容三态，结构化校验 + 失败回退 + prompt 与评测集已入库；无 key 时全链路走 mock（提案摘要可见 `provider=mock`）；接入说明见 [`MODEL_PROVIDER_SETUP.md`](MODEL_PROVIDER_SETUP.md)；真实 provider 已于 2026-11-13 接入并跑通真实端点（#178），当前环境 `.env` 已配置 DeepSeek `deepseek-flash`，运行时 `effective=openai`、`fallback=false`，并产出 10 轮 × 3 版提示词的分域质量分布 | 消融实验与跨模型/温度对比；人工语义评分 | 已完成（key 仅存本机 `.env`） | `MODEL_PROVIDER=mock` 与 `=openai` 均可跑通；坏输出被 schema 拒绝并回退；评测集断言全绿 |
 | Proposal 全生命周期 | **契约范围内已落地（2026-11-04）**：`INITIAL` / `ADJUSTMENT` 两种生成模式、`GET` 读取、`PUT` 编辑（`proposalRevision+1`）、`REJECT` 终态、confirm 应用、过期读取与确认冲突、幂等重放均有真实 HTTP 用例（PR #36 / #47）；终态守卫与 `isStale` 读取由 `test_terminal_proposal_guards` / stale 用例补证（`D-2026-11-04-04`）。口径澄清：契约只有两种 mode，**「UPDATE」对应 `PUT` 编辑、「REOPEN」属于任务状态重开（PR #42）**，不是第三种生成模式 | 过期提案的**物理清理**策略（U-09 保留期未定，且不删数据，当前不实现）；独立集成审查重跑 | 真实生成引擎（复用同一输出校验） | 读取/编辑/拒绝/确认/过期冲突各有真实 HTTP 用例；REJECT 后不可 confirm、APPLIED 后不可编辑/拒绝；过期读取 `isStale=true` 且差异可读、确认返回 `409 SOURCE_VERSION_CONFLICT` |
 | 任务 / 执行 / 进度 / 日历闭环 | **已落地（2026-11-04，PR #55）**：任务状态写入、执行记录追加与 24h 限窗更正（U-10）、审计同事务；`GET /goals/{goalId}/stats`（U-12）与 `GET /goals/{goalId}/calendar`（U-08 阈值 `DUE_SOON_DAYS` 默认 3，可配）均有真实库用例；前端 api 模式已接 stats/calendar/PATCH/执行记录/方案拒绝编辑，并完成一次自动化浏览器主链路走查 | 日历跨时区展示人工复核 | 无 | 记一条执行记录后进度在同一 `sv-*` 上变化；刷新后一致；契约测试覆盖 |
 | 权限与审计 | **已落地（2026-11-04，PR #60）**：会话 Cookie + CSRF 双提交、所有权校验、`goal_audits` 同事务写入；新增只读 `GET /goals/{goalId}/audits`（按目标/时间/实体类型，`D-2026-11-04-16`）；新增越权负向用例：他人 detail/stats/calendar/proposals/audits 读取与任务 `PATCH`、执行记录 `POST` 一律 `404` 且不推进版本。仍无角色/多租户（不在本轮范围） | 角色与多租户模型（需产品定义） | 无 | 他人资源一律 404/403；审计可按目标与时间范围查询；越权测试在容器内通过 |
@@ -23,7 +23,7 @@
 
 | 项 | 现状 | 缺什么 | 依赖 | 完成判据 |
 | --- | --- | --- | --- | --- |
-| 测试覆盖 | **已建基线（2026-11-04）**：容器内全量 `109 passed`，`--cov=app` → `2177 statements / 197 missed / 91%`（不设门槛，`D-2026-11-04-08`）；关键模块负向用例覆盖（越权、版本冲突、幂等、限窗更正、终态守卫）；前端 Vitest `9 files / 52 passed`（adapter/client/store/降级 + 6 个主要页面，已接入 CI，`D-2026-11-04-34`）；`ruff`/`mypy` 均 `0` 错误。**2026-11-08 现状**：后端 `165 passed`、前端 `20 files / 129 passed`（覆盖率未重测，仍以 2026-11-04 的 `2395 / 194 / 92%` 为最后实测） | 组件级读屏/axe 扫描、Playwright 端到端 | 无（读屏可本机补；E2E 需外网/隔离库授权） | `pytest --cov` 有基线数字并记入证据；关键模块有负向用例清单；主要页面有渲染/空态/错误态/回调用例 |
+| 测试覆盖 | **已建基线（2026-11-04）**：容器内全量 `109 passed`，`--cov=app` → `2177 statements / 197 missed / 91%`（不设门槛，`D-2026-11-04-08`）；关键模块负向用例覆盖（越权、版本冲突、幂等、限窗更正、终态守卫）；前端 Vitest `9 files / 52 passed`（adapter/client/store/降级 + 6 个主要页面，已接入 CI，`D-2026-11-04-34`）；`ruff`/`mypy` 均 `0` 错误。**2026-11-08 快照**：后端 `165 passed`、前端 `20 files / 129 passed`。**2026-11-14 现状**：后端 `201 passed`、前端 `24 files / 149 passed`、覆盖率 `2836 / 169 / 94%`（2026-11-13 深夜实测） | 组件级读屏/axe 扫描、Playwright 端到端 | 无（读屏可本机补；E2E 需外网/隔离库授权） | `pytest --cov` 有基线数字并记入证据；关键模块有负向用例清单；主要页面有渲染/空态/错误态/回调用例 |
 | 迁移可逆 | **已证据（2026-11-03，PR #47）**：scratch 库 `head → 0003 → 0002 → 0001 → head` 每步版本正确；`0001` 仅 `alembic_version`，回 `head` 后 11 表；开发库已 `pg_dump` 备份 | 生产库预演与回滚演练 | 用户给目标环境 | 空白库升降级全部成功，输出入库 |
 | 崩溃与并发 | **已证据（2026-11-03，PR #47）**：advisory lock + 60 s 租约 + 同键/异键并发 + 重放/回滚 + 终止数据库后端连接后锁释放与收敛；未做进程级 `kill -9` 原始记录 | 进程强杀与提交响应丢失的独立网络层记录 | 无（可本机补） | 三项实验有原始输出与数据库一致性检查，未通过项如实标注 |
 | CI | **已落地（2026-11-04，PR #53/#57/#59/#60）**：GitHub Actions 两条必需检查 `backend` / `frontend`，只用免费开源 runner，不部署、不接付费服务（`D-2026-11-04-07`）；最近一次 PR #60 全绿（backend 1m8s / frontend 51s） | 失败样例留档（可选） | 无 | PR 上出现必需状态检查；失败样例可见 |
@@ -44,7 +44,7 @@
 | 文档 | **半成品**：设计、契约、决策、台账、证据包齐全；论文素材已按通用工程结构起草（[`docs/thesis/`](../thesis/README.md)，2026-11-04），待校方模板校准 | 论文目录映射（章 → 现有文档）、系统说明书的"实现 vs 设计"对照 | 核心功能稳定 | 论文每章能指向仓库文档或实验输出，无空章节 |
 | 架构图 | **无**：仅有文字架构与模块划分 | 部署图、确认事务时序图、数据模型图（可渲染源文件） | 确认流程固化 | 三张图有源文件（Mermaid/PlantUML），与代码一致 |
 | 演示 | **半成品**：Mock 主路径可演示；api 浏览器写入未验证 | 演示手册、api 写入的人工点检路径、失败兜底讲法 | 前端 minor 清理 | 照手册可完成一次无卡顿演示；api 环节有人工点检清单 |
-| 评测报告 | **Mock 基线已产出（2026-11-04）**：`backend/scripts/evaluate_planner.py` 可复跑（结构合法率/回退率/最少新建任务/耗时），报告 [`docs/testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)；3/3 合法、0 回退、均值 `0.09 ms`（**仅 mock**） | 真实 provider 对比实验；更大评测集；人工语义评分 | 真实生成引擎 key（用户侧） | 评测脚本可复跑，产出固定格式报告；mock 与真实 provider 可对比 |
+| 评测报告 | **Mock 基线已产出（2026-11-04）**：`backend/scripts/evaluate_planner.py` 可复跑（结构合法率/回退率/最少新建任务/耗时），报告 [`docs/testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)；3/3 合法、0 回退、均值 `0.09 ms`（**仅 mock**）；真实 provider 端到端与 10 轮分布已于 2026-11-13 补齐 | 人工语义评分；更大评测集；消融与跨模型对比 | 已完成（DeepSeek key 本机配置） | 评测脚本可复跑，产出固定格式报告；mock 与真实 provider 可对比 |
 
 ## 5. 依赖顺序（只排先后，不排日期）
 

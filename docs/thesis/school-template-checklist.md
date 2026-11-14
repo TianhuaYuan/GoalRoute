@@ -36,7 +36,7 @@
 ## C. 内容口径（不随模板改变）
 
 - 数字只引用仓库内真实证据；**mock 结果必须保留 mock 标注**。
-- 真实模型评测因缺 API key 未做；浏览器端到端与业务链路人工可用性点检标注 **Not Verified**；A11–A13 视觉验收按 `docs/testing/evidence/2026-11-08/redesign/acceptance/` 记录（CDP 实测、1440 宽、九页截图），axe 与读屏仍未做。
+- 真实模型评测已接入并完成 10 轮分布（2026-11-13，#178/#180，本地 `.env` 配 DeepSeek key）；mock 结果必须保留 mock 标注；浏览器端到端与业务链路人工可用性点检标注 **Not Verified**；A11–A13 视觉验收按 `docs/testing/evidence/2026-11-08/redesign/acceptance/` 记录（CDP 实测、1440 宽、九页截图），axe 与读屏仍未做。
 - 生产与共享环境未部署，标注 **BLOCK**；论文与幻灯片均不写“已完成生产部署”。
 - 未验证项单列，不以截图、局部步骤或“没有 CI 失败”替代通过。
 

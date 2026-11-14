@@ -37,7 +37,7 @@ B 档不是高可用：它只把"单机内可自愈的故障"处理掉，整机�
 | 密钥与配置 | 仅 `.env` 注入（`docker-compose.yml:17,41`；`.env.example`）；日志脱敏（`observability.py:22-27`） | `.env` 权限过宽、误提交；密钥轮换无流程；多环境共用 | 生产 `.env` 权限 600、独立于开发；启动时校验必需变量；密钥轮换与吊销流程；不引入付费 KMS 时以主机文件 + 备份加密为底线 |
 | 备份与恢复 | 人工脚本，拒绝覆盖、恢复到临时库（`scripts/backup.ps1`、`restore.ps1`；`release-and-rollback.md:29-53`） | 无定时、无保留策略、无异地；RPO 不可控；恢复只在同机同版本验证过 | 每日定时 `pg_dump -Fc` + 保留 7 份；发布前强制备份；每月恢复演练；可选异地拷贝；明确 RPO/RTO 并实测 |
 | 发布与回滚 | 本机 runbook，`git checkout` + 重建容器（`release-and-rollback.md:55-101`） | 无镜像版本化、无健康门禁、回滚靠人工；停机时间未测 | 镜像打 git SHA 标签；发布 = 备份→迁移→启动→烟测；失败回滚上一镜像 + 迁移降级；记录停机时长 |
-| 测试与 CI | 有 `.github/workflows/ci.yml`；本机/CI 全量测试 165 passed（`release-and-rollback.md:24`） | CI 只验证，不产出可部署物；无镜像扫描/依赖审计门禁 | CI 增加镜像构建与 Trivy/pip-audit 门禁；产物带 SHA；部署脚本只拉取已通过 CI 的镜像 |
+| 测试与 CI | 有 `.github/workflows/ci.yml`；本机/CI 全量测试 201 passed（`release-and-rollback.md:24`） | CI 只验证，不产出可部署物；无镜像扫描/依赖审计门禁 | CI 增加镜像构建与 Trivy/pip-audit 门禁；产物带 SHA；部署脚本只拉取已通过 CI 的镜像 |
 | 单点 | 单机、单 PostgreSQL、单应用进程 | 整机/磁盘/数据库卷故障不可自愈 | B 档接受单点，但用备份 + 恢复演练兜底；C 档才解决 |
 
 ## 4. B 档组件清单与配置

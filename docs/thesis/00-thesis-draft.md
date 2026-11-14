@@ -73,7 +73,7 @@
 - `confirmation_executions`：确认执行记录，保存幂等键、内容摘要、结果与失败落态。
 - `execution_logs`：执行记录，支持 24 小时内本人纠错并写审计。
 - `goal_audits`：只读审计流水，记录确认、任务状态与执行记录变更。
-- `agent_sessions` / `agent_messages`：后端智能体会话与消息；消息序号由服务端在会话行锁内分配，同一会话内的幂等键由部分唯一索引兜底；前端无会话页面。
+- `agent_sessions` / `agent_messages`：后端智能体会话与消息；消息序号由服务端在会话行锁内分配，同一会话内的幂等键由部分唯一索引兜底；前端会话页 `/goals/:goalId/sessions` 已在 #178 提供。
 - `users` / `auth_sessions`：账号与会话。
 
 设计要点：**身份只来自服务端会话**，客户端传入的 `userId` 一律不采信；跨账号访问统一返回 `404`，避免泄露资源是否存在。详见 [`02-data-model.md`](02-data-model.md)。
@@ -113,7 +113,7 @@
 
 #### 4.5.1 智能体会话（R12）
 
-智能体会话是**后端**最小可用的会话资源，**前端会话页面未实现**。它只做四件事：建会话、列会话、读会话、追加消息；不提供流式输出，也不在服务端调用模型。
+智能体会话最初是**后端**最小可用的会话资源（#178 后已补前端只读会话页），**前端会话页面在 #178 前未实现**。它只做四件事：建会话、列会话、读会话、追加消息；不提供流式输出，也不在服务端调用模型。
 
 接口为 `POST /api/v1/agent-sessions`（201，返回 `sessionId`、可选 `goalId`、`title`、`status`、`startedAt`、`lastActivityAt`）、`GET /api/v1/agent-sessions`（分页 `limit` 1–50、默认 20，`offset` ≥ 0，按 `lastActivityAt` 倒序、同值再按 `id` 倒序，返回 `items/total/limit/offset`）、`GET /api/v1/agent-sessions/{sessionId}`（会话与完整消息，消息按 `sequenceNo` 升序）、`POST /api/v1/agent-sessions/{sessionId}/messages`（`role` 当前使用 `USER`/`ASSISTANT`，schema 允许 `USER/ASSISTANT/TOOL/SYSTEM`；`content` ≤ 8000 字符；必须携带 UUID 格式 `Idempotency-Key`）。创建时可绑定一个 `goalId`，该目标必须属于当前账号，否则与不存在一样返回 `404`。
 
@@ -121,7 +121,7 @@
 
 消息幂等由三样东西共同保证：`sessionId/role/content` 规范化 JSON 的 SHA-256 指纹；`agent_sessions` 行锁内取 `max(sequence_no)+1`；`(session_id, sequence_no)` 唯一与 `(session_id, idempotency_key)` 部分唯一索引。同键同体返回 `200` 且 `replayed=true`；同键异体 `409 IDEMPOTENCY_KEY_REUSED`；会话关闭 `409 SESSION_CLOSED`；序号冲突先回查再重放或 `409 SEQUENCE_CONFLICT`；非 UUID 键在进事务前返回 `400`。
 
-明确不做：流式、服务端模型调用、把历史记录当事实来源。`ASSISTANT` 消息由调用方以确定性 stub 通过同一端点写入；新会话读取正式数据而不是沿用旧对话。该取舍让 R12 先成为“可验证的后端会话底座”。
+会话链路明确不做：流式、服务端模型调用（规划链路的真实 provider 调用不在此列，见 §6.5）、把历史记录当事实来源。`ASSISTANT` 消息由调用方以确定性 stub 通过同一端点写入；新会话读取正式数据而不是沿用旧对话。该取舍让 R12 先成为“可验证的后端会话底座”。
 
 #### 4.5.2 工具轨迹（R5）
 
@@ -217,6 +217,8 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 | 平均耗时 | 0.09 ms | 单进程、本机容器 |
 | 最大耗时 | 0.18 ms | 同上 |
 
+> 口径说明：本表与后续可复现对比使用**确定性 mock provider**——它不访问外部服务、同一输入结果稳定，适合验证结构、契约与链路，不受额度、网络与模型采样波动影响。真实 provider（DeepSeek `deepseek-flash`，2026-11-13 接入）另用于可行性验证与分布采样；采样非确定性，不据此宣称质量或准确率。
+
 该组数字只证明「评测脚本可复跑、链路可测」，**不能**外推为真实模型的质量或延迟。详见 [`../testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)。
 
 ### 6.4a 真实模型评测（DeepSeek `deepseek-flash`，2026-11-13）
@@ -286,7 +288,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 **规模**（315 任务）：105 次「生成 + 确认」→ `315` 个任务；5 次采样 `stats 8.94/9.70/15.93ms`、`calendar 10.31/10.84/16.85ms`。`totalTasks=315`、`completionRate=0`、`plannedMinutes` 与任务合计一致、`overdueTasks=0`；日历 `315` 个事件、`0` 条未排期、周合计与统计一致。对照 3 任务 p95（`10.94` / `8.50ms`）与 63 任务（`11.57` / `16.91ms`），未出现数量级放大；本轮未加索引、未改代码。
 
-全量回归 `200 passed`（§6.1，2026-11-13 实测；该节演练时点为 165 条）。
+全量回归 `201 passed`（§6.1，2026-11-14 复测；该节演练时点为 165 条）。
 
 ### 6.8 并发写入
 

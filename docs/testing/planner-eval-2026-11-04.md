@@ -81,6 +81,6 @@ $ docker compose exec -T backend python scripts/evaluate_planner.py
 
 | 项 | 状态 | 原因 |
 | --- | --- | --- |
-| 真实模型 vs mock 对比 | 未做 | 无 `MODEL_API_KEY`（用户侧提供后才能跑） |
+| 真实模型 vs mock 对比 | 2026-11-04 未做；2026-11-13 已补真实端点采样（15/15、30/30、88/100） | 采样非确定性，仅作可行性/分布证据，见 `docs/testing/evidence/2026-11-13/real-provider/` |
 | 更大评测集与消融实验 | 未做 | 当前评测集仅 3 例，样本量不足以支撑统计结论 |
 | 语义质量人工评分 | 未做 | 需要人工评审量表，未定义评分规范 |
