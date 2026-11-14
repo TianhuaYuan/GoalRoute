@@ -11,11 +11,11 @@
 2. `docs/ai/PROJECT_STATUS.md`（闸门）
 3. `docs/ai/TASK_LEDGER.md`（任务台账）
 
-**基线：** `origin/main` = `2ed185d`（2026-11-14 收尾；其前 `09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题、`ef6ab88` 为 #188 深色主题写入文档、`fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照对齐；#194 模型配置页与运行期热更新、#178 真实 provider、#180 质量断言/提示词 v2.3、#175 A12/A13 均已合入）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
+**基线：** `origin/main` = `08b6479`（2026-11-14 视觉收尾；其前 `7d7b173` 为 #205 日历对比度、`8268167` 为 #204 状态胶囊、`0079502` 为 #203 列宽与执行记录首屏、`efc2b30` 为 #199 模型配置热更新真环境验证、`2ed185d` 为 #194 模型配置页与运行期热更新、`09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题、`ef6ab88` 为 #188 深色主题写入文档、`fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照对齐；#194 模型配置页与运行期热更新、#178 真实 provider、#180 质量断言/提示词 v2.3、#175 A12/A13 均已合入）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
 
 **第一件事：** 读 `docs/ai/HANDOVER.md` §9（实测快照）、§10（待办与遗留）和 §5（坑，含 2026-11-14 新增的三条：工具会话写不进 `D:\Project`、`GH_TOKEN` 挡 `gh`、`DEMO_DATA_ENABLED` 与 reset 语义）。`GR-T-095` 已由 #174 回填，A12/A13 已由 #175 合入，§10.1–10.3 的工作树/分支/容器/卷已复核收敛；当前没有必须立刻回填的台账项。若 §10.4 有用户批准的新任务，再从那里领。
 
-**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker exec goalroute-backend python -m pytest -q`（期望 214 passed）、`npm test`（期望 25 files / 158 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。（上述数字取数时间 2026-11-14，`main` = `2ed185d`。）
+**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker exec goalroute-backend python -m pytest -q`（期望 214 passed）、`npm test`（期望 25 files / 158 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。（上述数字取数时间 2026-11-14 复测，`main` = `08b6479`。）
 
 **不许碰：**
 - `docs/thesis/` 与 `docs/demo/` 的论文正文、docx、幻灯片、讲稿、FAQ；

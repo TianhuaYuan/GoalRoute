@@ -1,0 +1,3160 @@
+{
+  "capturedAt": "2026-11-14T11:02:18.576Z",
+  "theme": "light",
+  "base": "http://127.0.0.1:5173",
+  "loginStatus": 200,
+  "goals": [
+    {
+      "id": "01M7BX4PWXDBBBCB7B281Y2C66",
+      "title": "演示 · 每周三次跑步"
+    },
+    {
+      "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+      "title": "演示 · 八周 Python 基础"
+    },
+    {
+      "id": "01M6XABCYNPQDHB69D006Y0SYX",
+      "title": "演示：三个月掌握 Python 基础"
+    }
+  ],
+  "pages": {
+    "1280": {
+      "login": {
+        "path": "/login",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 800,
+        "docOverflowX": 0,
+        "lastBottom": 0,
+        "lastEl": "",
+        "bottomGap": 800,
+        "h1": null,
+        "h1Style": null,
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [],
+        "buttons": [
+          {
+            "text": "登录",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 378
+          },
+          {
+            "text": "注册并登录",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 378
+          }
+        ],
+        "bodyText": "G GoalRoute 把长期目标拆成每天能推进的一步 阶段、任务、执行记录和日历读同一份数据；调整计划先看差异，再决定是否应用。 登录 用邮箱和口令继续。 邮箱 口令 登录 注册并登录"
+      },
+      "dashboard": {
+        "path": "/dashboard",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1351,
+        "docOverflowX": 0,
+        "lastBottom": 1351,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "统计",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "10px"
+        },
+        "table": {
+          "width": 976,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "重新读取",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 80
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 统计 演 目标列表 统计 统计 重新读取 新建目标 总进度 24% 4 / 17 已完成 逾期 4 先处理 本周投入 230 分钟 3 条记录 已确认任务 16 3 个目标 当前推进 演示：三个月掌握 Python 基础 编程学习 · 截止 2027-02-06 · 每周 600 分钟 完成进度 20% 当前阶段 第 1 站 3 天内到期 1项 逾期 2项 任务 1 / 5项 计划分钟 375 实际分钟 0 打开目标详情 各目标完成率 整体 24% · 4 / 17 项 演示 · 每周三次跑步 25% 1/4 项逾期 1 演示 · 八周 Python 基础 25% 2/8 项逾期 1 演示：三个月掌握 Python 基础 20% 1/5 项逾期 2 "
+      },
+      "goals": {
+        "path": "/goals",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 806,
+        "docOverflowX": 0,
+        "lastBottom": 806,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "目标",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "新建目标",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "全部",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(245, 245, 245)",
+            "w": 52
+          },
+          {
+            "text": "进行中",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 66
+          },
+          {
+            "text": "已完成",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 66
+          },
+          {
+            "text": "重新拉取",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 80
+          },
+          {
+            "text": "填充演示数据",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 108
+          },
+          {
+            "text": "清空演示数据",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 108
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演 目标 新建目标 进行中目标 3 共 3 个目标 整体完成率 23% 4 / 17 项任务 逾期任务 4 4 项 3 天内到期 本周投入 221 分钟 计划 19 小时 全部 进行中 已完成 3 演示 · 每周三次跑步 逾期 1 临期 1 进行中 25% 下一里程碑 跑一次 5 公里 逾期 1 天 截止日 2026-12-14 投入 / 计划 85 / 300 演示 · 八周 Python 基础 逾期 1 临期 2 进行中 25% 下一里程碑 拆函数练习 逾期 2 天 截止日 2027-01-03 投入 / 计划 200 / 735 演示：三个月掌握 Python 基础 逾期 2 临期 1 进行中 20% 下一里程碑 完成变量与类型练习 "
+      },
+      "goal-detail": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1382,
+        "docOverflowX": 0,
+        "lastBottom": 1382,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "演示 · 八周 Python 基础",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "编辑目标",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 80
+          },
+          {
+            "text": "更多",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 52
+          },
+          {
+            "text": "记录执行",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 80
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 演 目标列表 演示 · 八周 Python 基础 演示 · 八周 Python 基础 编辑目标 更多 记录执行 路线脊柱 已铺 2 / 8 当前 第 1 站 逾期 1 临期 2 已完成 进行中 临期 逾期 待办 打基础 站点 01 · 3 项 · 已完成 2/3 · 4 小时 30 分 · 当前站 写第一个小脚本 2 小时 明天到期 装好环境并跑通 Hello World 1 小时 已完成 掌握变量与循环 1 小时 30 分 已完成 函数与模块 站点 02 · 2 项 · 已完成 "
+      },
+      "board": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 800,
+        "docOverflowX": 0,
+        "lastBottom": 780,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 20,
+        "h1": "任务看板",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 8,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "列表",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "看板",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "日历",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "记录执行",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "拆函数练习",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "读标准库文档",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "命令行记账工具",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "给项目加测试",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "写复盘笔记",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "写第一个小脚本",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "进行中",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "oklab(0.941201 -0.0026251 -0.0213359)",
+            "w": 68
+          },
+          {
+            "text": "装好环境并跑通 Hello World",
+            "height": "46px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "已完成",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "oklab(0.953898 -0.0144927 0.00661622)",
+            "w": 68
+          },
+          {
+            "text": "掌握变量与循环",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 112
+          },
+          {
+            "text": "已完成",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "oklab(0.953898 -0.0144927 0.00661622)",
+            "w": 68
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 任务看板 演 目标列表 演示 · 八周 Python 基础 任务看板 任务看板 列表 看板 日历 记录执行 待办 5 拆函数练习 逾期 2 天 · 函数与模块 · 1 小时 30 分 待办 读标准库文档 3 天后到期 · 函数与模块 · 1 小时 待办 命令行记账工具 8 天后到期 · 小项目 · 3 小时 待办 给项目加测试 12 天后到期 · 小项目 · 1 小时 30 分 待办 写复盘笔记 20 天后到期 · 复盘 · 45 分钟 待办 进行中 1 写第一个小脚本 明天到期 "
+      },
+      "tasks": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 896,
+        "docOverflowX": 0,
+        "lastBottom": 896,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "阶段任务",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": {
+          "width": 974,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "列表",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "看板",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "日历",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "记录执行",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "列",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 55
+          },
+          {
+            "text": "",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 16
+          },
+          {
+            "text": "阶段↕",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "12px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 35
+          },
+          {
+            "text": "任务↕",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "12px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 35
+          },
+          {
+            "text": "",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 16
+          },
+          {
+            "text": "装好环境并跑通 Hello World",
+            "height": "23px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 196
+          },
+          {
+            "text": "已完成",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 80
+          },
+          {
+            "text": "2026-11-07",
+            "height": "21px",
+            "borderRadius": "0px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 72
+          },
+          {
+            "text": "编辑",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 34
+          },
+          {
+            "text": "记一笔",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 47
+          },
+          {
+            "text": "",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 16
+          },
+          {
+            "text": "掌握变量与循环",
+            "height": "23px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 196
+          },
+          {
+            "text": "已完成",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 80
+          },
+          {
+            "text": "2026-11-10",
+            "height": "21px",
+            "borderRadius": "0px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 72
+          },
+          {
+            "text": "编辑",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 34
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 阶段任务 演 目标列表 演示 · 八周 Python 基础 阶段任务 阶段任务 列表 看板 日历 记录执行 提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。 先处理已逾期，再检查即将到期与受阻。 列 阶段 ↕ 任务 ↕ 状态 期限 优先级 预计分钟 完成条件 提醒 操作 打基础 装好环境并跑通 Hello World 已完成 2026-11-07 中 60 终端能打印 Hello World — 编辑 记一笔 打基础 掌握变量与循环 已完成 2026-11-10 中"
+      },
+      "execution": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1182,
+        "docOverflowX": 0,
+        "lastBottom": 1182,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "执行记录",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": {
+          "width": 974,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "更多",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 52
+          },
+          {
+            "text": "选择已确认的任务",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 640
+          },
+          {
+            "text": "保存执行记录",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 116
+          },
+          {
+            "text": "列",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 55
+          },
+          {
+            "text": "更正",
+            "height": "24px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 44
+          },
+          {
+            "text": "更正",
+            "height": "24px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 44
+          },
+          {
+            "text": "更正",
+            "height": "24px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 44
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 执行记录 演 目标列表 演示 · 八周 Python 基础 执行记录 执行记录 更多 任务 选择已确认的任务 装好环境并跑通 Hello World（已完成） 掌握变量与循环（已完成） 写第一个小脚本（进行中） 拆函数练习（待办） 读标准库文档（待办） 命令行记账工具（待办） 给项目加测试（待办） 写复盘笔记（待办） 这次记下的是 完成内容 受阻原因 内容 实际分钟 非负整数。0 表示这次明确没有投入，不是未知。 记录时间 可留空，留空时用当前时间。真实接口模式下本时间只作参考，服"
+      },
+      "planning": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 800,
+        "docOverflowX": 0,
+        "lastBottom": 800,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "方案预览",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "生成调整建议",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 116
+          },
+          {
+            "text": "说明",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 70
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 方案预览 演 目标列表 演示 · 八周 Python 基础 方案预览 方案预览 当前没有待审方案 按已确认任务生成一份调整建议，先看差异再决定是否应用。 生成调整建议 说明 搜索或跳转 跳转到目标、任务视图，或切换主题"
+      },
+      "calendar": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1320,
+        "docOverflowX": 0,
+        "lastBottom": 1320,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "日历",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": {
+          "width": 974,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "上月",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 54
+          },
+          {
+            "text": "下月",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 54
+          },
+          {
+            "text": "今天",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 52
+          },
+          {
+            "text": "列",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 55
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 日历 演 目标列表 演示 · 八周 Python 基础 日历 日历 按计划 已完成 即将到期 已逾期 2026年11月 上月 下月 今天 星期一 周一 星期二 周二 星期三 周三 星期四 周四 星期五 周五 星期六 周六 星期日 周日 2026年10月26日 26日 2026年10月27日 27日 2026年10月28日 28日 2026年10月29日 29日 2026年10月30日 30日 2026年10月31日 31日 2026年11月1日 1日 2026年11月2日 2日 2"
+      },
+      "proposals": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 800,
+        "docOverflowX": 0,
+        "lastBottom": 470,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 330,
+        "h1": "方案历史",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 方案历史 演 目标列表 演示 · 八周 Python 基础 方案历史 方案历史 去方案预览 这个目标还没有任何方案。 去方案预览页生成初始计划或调整建议。 生成后，每次成功的方案都会在这里留一条只读记录。 去生成方案 搜索或跳转 跳转到目标、任务视图，或切换主题"
+      },
+      "sessions": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 800,
+        "docOverflowX": 0,
+        "lastBottom": 470,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 330,
+        "h1": "会话记录",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "新建会话",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "新建会话",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 会话记录 演 目标列表 演示 · 八周 Python 基础 会话记录 会话记录 新建会话 还没有任何会话。 点页头「新建会话」，为当前目标开一条会话记录。 新建后，这页会列出会话正文，并允许追加消息。 新建会话 搜索或跳转 跳转到目标、任务视图，或切换主题"
+      },
+      "settings-model": {
+        "path": "/settings/model",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 800,
+        "docOverflowX": 0,
+        "lastBottom": 753,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 47,
+        "h1": "模型配置",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 40
+          },
+          {
+            "text": "",
+            "height": "14px",
+            "borderRadius": "0px",
+            "fontSize": "16px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 14
+          },
+          {
+            "text": "OpenAI 兼容接口",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 574
+          },
+          {
+            "text": "测试连接",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 106
+          },
+          {
+            "text": "重新读取",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "保存并生效",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 118
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 设置 模型配置 演 模型配置 选择规划器使用的模型服务，保存后立即生效。 Provider 与凭据 Provider OpenAI 兼容接口 本地确定性 planner（mock） OpenAI 兼容接口 Base URL 通常以 /v1 结尾，不要包含 /chat/completions。 模型名 API Key 已保存 ••••6658，留空表示保持不变 清除已保存的密钥 超时（秒） 测试连接 重新读取 保存并生效 当前生效 Provider OpenAI 兼容（数据库） 模型名 deepseek-flash 实际使用 openai 正常 网络出网 会调用外部接口 API Key ••••6658 超时 30 秒 最近保存 2026-11-14 "
+      }
+    },
+    "1440": {
+      "login": {
+        "path": "/login",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 0,
+        "lastEl": "",
+        "bottomGap": 900,
+        "h1": null,
+        "h1Style": null,
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [],
+        "buttons": [
+          {
+            "text": "登录",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 378
+          },
+          {
+            "text": "注册并登录",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 378
+          }
+        ],
+        "bodyText": "G GoalRoute 把长期目标拆成每天能推进的一步 阶段、任务、执行记录和日历读同一份数据；调整计划先看差异，再决定是否应用。 登录 用邮箱和口令继续。 邮箱 口令 登录 注册并登录"
+      },
+      "dashboard": {
+        "path": "/dashboard",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1351,
+        "docOverflowX": 0,
+        "lastBottom": 1351,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "统计",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "10px"
+        },
+        "table": {
+          "width": 1120,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "重新读取",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 80
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 统计 演 演示用户 目标列表 统计 统计 重新读取 新建目标 总进度 24% 4 / 17 已完成 逾期 4 先处理 本周投入 230 分钟 3 条记录 已确认任务 16 3 个目标 当前推进 演示：三个月掌握 Python 基础 编程学习 · 截止 2027-02-06 · 每周 600 分钟 完成进度 20% 当前阶段 第 1 站 3 天内到期 1项 逾期 2项 任务 1 / 5项 计划分钟 375 实际分钟 0 打开目标详情 各目标完成率 整体 24% · 4 / 17 项 演示 · 每周三次跑步 25% 1/4 项逾期 1 演示 · 八周 Python 基础 25% 2/8 项逾期 1 演示：三个月掌握 Python 基础 20% 1/5 项"
+      },
+      "goals": {
+        "path": "/goals",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 806,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 94,
+        "h1": "目标",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "新建目标",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "全部",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(245, 245, 245)",
+            "w": 52
+          },
+          {
+            "text": "进行中",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 66
+          },
+          {
+            "text": "已完成",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 66
+          },
+          {
+            "text": "重新拉取",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 80
+          },
+          {
+            "text": "填充演示数据",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 108
+          },
+          {
+            "text": "清空演示数据",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 108
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演 演示用户 目标 新建目标 进行中目标 3 共 3 个目标 整体完成率 23% 4 / 17 项任务 逾期任务 4 4 项 3 天内到期 本周投入 223 分钟 计划 19 小时 全部 进行中 已完成 3 演示 · 每周三次跑步 逾期 1 临期 1 进行中 25% 下一里程碑 跑一次 5 公里 逾期 1 天 截止日 2026-12-14 投入 / 计划 85 / 300 演示 · 八周 Python 基础 逾期 1 临期 2 进行中 25% 下一里程碑 拆函数练习 逾期 2 天 截止日 2027-01-03 投入 / 计划 200 / 735 演示：三个月掌握 Python 基础 逾期 2 临期 1 进行中 20% 下一里程碑 完成变量与"
+      },
+      "goal-detail": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1382,
+        "docOverflowX": 0,
+        "lastBottom": 1382,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "演示 · 八周 Python 基础",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "编辑目标",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 80
+          },
+          {
+            "text": "更多",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 52
+          },
+          {
+            "text": "记录执行",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 80
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 演 演示用户 目标列表 演示 · 八周 Python 基础 演示 · 八周 Python 基础 编辑目标 更多 记录执行 路线脊柱 已铺 2 / 8 当前 第 1 站 逾期 1 临期 2 已完成 进行中 临期 逾期 待办 打基础 站点 01 · 3 项 · 已完成 2/3 · 4 小时 30 分 · 当前站 写第一个小脚本 2 小时 明天到期 装好环境并跑通 Hello World 1 小时 已完成 掌握变量与循环 1 小时 30 分 已完成 函数与模块 站点 02 · 2 项 ·"
+      },
+      "board": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 880,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 20,
+        "h1": "任务看板",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 8,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "列表",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "看板",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "日历",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "记录执行",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "拆函数练习",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "读标准库文档",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "命令行记账工具",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "给项目加测试",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "写复盘笔记",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "待办",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(244, 244, 245)",
+            "w": 68
+          },
+          {
+            "text": "写第一个小脚本",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "进行中",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "oklab(0.941201 -0.0026251 -0.0213359)",
+            "w": 68
+          },
+          {
+            "text": "装好环境并跑通 Hello World",
+            "height": "46px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "已完成",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "oklab(0.953898 -0.0144927 0.00661622)",
+            "w": 68
+          },
+          {
+            "text": "掌握变量与循环",
+            "height": "24px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 140
+          },
+          {
+            "text": "已完成",
+            "height": "22px",
+            "borderRadius": "999px",
+            "fontSize": "12px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "oklab(0.953898 -0.0144927 0.00661622)",
+            "w": 68
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 任务看板 演 演示用户 目标列表 演示 · 八周 Python 基础 任务看板 任务看板 列表 看板 日历 记录执行 待办 5 尚未开始 拆函数练习 逾期 2 天 · 函数与模块 · 1 小时 30 分 待办 读标准库文档 3 天后到期 · 函数与模块 · 1 小时 待办 命令行记账工具 8 天后到期 · 小项目 · 3 小时 待办 给项目加测试 12 天后到期 · 小项目 · 1 小时 30 分 待办 写复盘笔记 20 天后到期 · 复盘 · 45 分钟 待办 进行中 1 正在推"
+      },
+      "tasks": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 784,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 116,
+        "h1": "阶段任务",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": {
+          "width": 1118,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "列表",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "看板",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "日历",
+            "height": "28px",
+            "borderRadius": "5px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 46
+          },
+          {
+            "text": "记录执行",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "列",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 55
+          },
+          {
+            "text": "",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 16
+          },
+          {
+            "text": "阶段↕",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "12px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 35
+          },
+          {
+            "text": "任务↕",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "12px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 35
+          },
+          {
+            "text": "",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 16
+          },
+          {
+            "text": "装好环境并跑通 Hello World",
+            "height": "23px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 196
+          },
+          {
+            "text": "已完成",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 80
+          },
+          {
+            "text": "2026-11-07",
+            "height": "21px",
+            "borderRadius": "0px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 72
+          },
+          {
+            "text": "编辑",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 34
+          },
+          {
+            "text": "记一笔",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 47
+          },
+          {
+            "text": "",
+            "height": "16px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 16
+          },
+          {
+            "text": "掌握变量与循环",
+            "height": "23px",
+            "borderRadius": "4px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 196
+          },
+          {
+            "text": "已完成",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 80
+          },
+          {
+            "text": "2026-11-10",
+            "height": "21px",
+            "borderRadius": "0px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 72
+          },
+          {
+            "text": "编辑",
+            "height": "28px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 34
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 阶段任务 演 演示用户 目标列表 演示 · 八周 Python 基础 阶段任务 阶段任务 列表 看板 日历 记录执行 提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。 先处理已逾期，再检查即将到期与受阻。 列 阶段 ↕ 任务 ↕ 状态 期限 优先级 预计分钟 完成条件 提醒 操作 打基础 装好环境并跑通 Hello World 已完成 2026-11-07 中 60 终端能打印 Hello World — 编辑 记一笔 打基础 掌握变量与循环 已完成 2026-11"
+      },
+      "execution": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1146,
+        "docOverflowX": 0,
+        "lastBottom": 1146,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "执行记录",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": {
+          "width": 1118,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "更多",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 52
+          },
+          {
+            "text": "选择已确认的任务",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 640
+          },
+          {
+            "text": "保存执行记录",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 116
+          },
+          {
+            "text": "列",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 55
+          },
+          {
+            "text": "更正",
+            "height": "24px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 44
+          },
+          {
+            "text": "更正",
+            "height": "24px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 44
+          },
+          {
+            "text": "更正",
+            "height": "24px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 44
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 执行记录 演 演示用户 目标列表 演示 · 八周 Python 基础 执行记录 执行记录 更多 任务 选择已确认的任务 装好环境并跑通 Hello World（已完成） 掌握变量与循环（已完成） 写第一个小脚本（进行中） 拆函数练习（待办） 读标准库文档（待办） 命令行记账工具（待办） 给项目加测试（待办） 写复盘笔记（待办） 这次记下的是 完成内容 受阻原因 内容 实际分钟 非负整数。0 表示这次明确没有投入，不是未知。 记录时间 可留空，留空时用当前时间。真实接口模式下本时间只"
+      },
+      "planning": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 900,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "方案预览",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "生成调整建议",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 116
+          },
+          {
+            "text": "说明",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 70
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 方案预览 演 演示用户 目标列表 演示 · 八周 Python 基础 方案预览 方案预览 当前没有待审方案 按已确认任务生成一份调整建议，先看差异再决定是否应用。 生成调整建议 说明 搜索或跳转 跳转到目标、任务视图，或切换主题"
+      },
+      "calendar": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1427,
+        "docOverflowX": 0,
+        "lastBottom": 1427,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 0,
+        "h1": "日历",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px"
+        },
+        "table": {
+          "width": 1118,
+          "fits": true
+        },
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "上月",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 54
+          },
+          {
+            "text": "下月",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 54
+          },
+          {
+            "text": "今天",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 52
+          },
+          {
+            "text": "列",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "13px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 55
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 日历 演 演示用户 目标列表 演示 · 八周 Python 基础 日历 日历 按计划 已完成 即将到期 已逾期 2026年11月 上月 下月 今天 星期一 周一 星期二 周二 星期三 周三 星期四 周四 星期五 周五 星期六 周六 星期日 周日 2026年10月26日 26日 2026年10月27日 27日 2026年10月28日 28日 2026年10月29日 29日 2026年10月30日 30日 2026年10月31日 31日 2026年11月1日 1日 2026年11月2日"
+      },
+      "proposals": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 470,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 430,
+        "h1": "方案历史",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 方案历史 演 演示用户 目标列表 演示 · 八周 Python 基础 方案历史 方案历史 去方案预览 这个目标还没有任何方案。 去方案预览页生成初始计划或调整建议。 生成后，每次成功的方案都会在这里留一条只读记录。 去生成方案 搜索或跳转 跳转到目标、任务视图，或切换主题"
+      },
+      "sessions": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 470,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 430,
+        "h1": "会话记录",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "新建会话",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          },
+          {
+            "text": "新建会话",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 88
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 会话记录 演 演示用户 目标列表 演示 · 八周 Python 基础 会话记录 会话记录 新建会话 还没有任何会话。 点页头「新建会话」，为当前目标开一条会话记录。 新建后，这页会列出会话正文，并允许追加消息。 新建会话 搜索或跳转 跳转到目标、任务视图，或切换主题"
+      },
+      "settings-model": {
+        "path": "/settings/model",
+        "theme": "light",
+        "darkClass": false,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "docOverflowX": 0,
+        "lastBottom": 753,
+        "lastEl": "div.w-full.px-6",
+        "bottomGap": 147,
+        "h1": "模型配置",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px",
+          "lineHeight": "28px",
+          "fontWeight": "600"
+        },
+        "cardStyle": null,
+        "table": null,
+        "boardRows": 0,
+        "clipped": [],
+        "spill": [
+          {
+            "el": "a.skip-link",
+            "x": -9999,
+            "y": 0,
+            "w": 104,
+            "h": 38,
+            "bottom": 38,
+            "text": "跳到主要内容"
+          }
+        ],
+        "buttons": [
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "搜索或跳转⌘K",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 239
+          },
+          {
+            "text": "",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 32
+          },
+          {
+            "text": "演演示用户",
+            "height": "32px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "",
+            "height": "14px",
+            "borderRadius": "0px",
+            "fontSize": "16px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 14
+          },
+          {
+            "text": "OpenAI 兼容接口",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 718
+          },
+          {
+            "text": "测试连接",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "1px",
+            "backgroundColor": "rgb(250, 250, 250)",
+            "w": 106
+          },
+          {
+            "text": "重新读取",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "w": 104
+          },
+          {
+            "text": "保存并生效",
+            "height": "36px",
+            "borderRadius": "6px",
+            "fontSize": "14px",
+            "borderTopWidth": "0px",
+            "backgroundColor": "rgb(23, 23, 23)",
+            "w": 118
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 设置 模型配置 本地 API v0.1.0 工作台 设置 模型配置 演 演示用户 模型配置 选择规划器使用的模型服务，保存后立即生效。 Provider 与凭据 Provider OpenAI 兼容接口 本地确定性 planner（mock） OpenAI 兼容接口 Base URL 通常以 /v1 结尾，不要包含 /chat/completions。 模型名 API Key 已保存 ••••6658，留空表示保持不变 清除已保存的密钥 超时（秒） 测试连接 重新读取 保存并生效 当前生效 Provider OpenAI 兼容（数据库） 模型名 deepseek-flash 实际使用 openai 正常 网络出网 会调用外部接口 API Key ••••6658 超时 30 秒 最近保存 2026-1"
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 # 交付清单与演示脚本
 
 > 用途：把「本机可复现的开发成果」按一份清单交付，评审方照着跑即可得到相同结果。
-> 日期：2026-11-04（Asia/Shanghai）；2026-11-14 按最新实测刷新（后端 `214 passed`、前端 `25 文件 / 158 用例`、OpenAPI 对外契约 `30 路径 / 36 操作`、`main` = `58040d3`）。口径：只列已经发生的事实；未做与 BLOCK 项单列，不充当完成项。
+> 日期：2026-11-04（Asia/Shanghai）；2026-11-14 按最新实测刷新（后端 `214 passed`、前端 `25 文件 / 158 用例`、OpenAPI 对外契约 `30 路径 / 36 操作`、`main` = `08b6479`）。口径：只列已经发生的事实；未做与 BLOCK 项单列，不充当完成项。
 > 相关：`docs/PROJECT_STATUS.md`、`docs/ai/TASK_LEDGER.md`、`docs/ai/DECISIONS.md`、`docs/demo/end-to-end-demo.md`。
 
 ## 1. 交付物
