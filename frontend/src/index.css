@@ -893,11 +893,10 @@ body {
 
 .execution-form {
   width: min(100%, 640px);
-  margin-bottom: var(--gr-space-5);
 }
 
 .execution-result {
-  margin: 0 0 var(--gr-space-4);
+  margin: var(--gr-space-3) 0 0;
   color: var(--gr-status-in-progress);
   font-size: 14px;
   line-height: 1.6;
@@ -905,7 +904,7 @@ body {
 }
 
 .execution-result-table {
-  margin-top: var(--gr-space-7);
+  margin-top: 0;
 }
 
 .execution-section__title {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
@@ -34,6 +34,12 @@ export function ExecutionPage() {
   const [result, setResult] = useState<string | null>(null);
   const goal = state.goals.find((item) => item.goalId === goalId);
   const taskId = searchParams.get('taskId') ?? undefined;
+
+  // 记录表移到首屏后，从任务表「记一笔」带 taskId 进来时把表单滚回视野。
+  useEffect(() => {
+    if (!taskId || loading) return;
+    document.getElementById('execution-form')?.scrollIntoView?.({ block: 'start' });
+  }, [taskId, loading]);
 
   if (loading) {
     return (
@@ -199,66 +205,36 @@ export function ExecutionPage() {
             <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>去方案预览</Button>
           }
         />
-      ) : (
-        <div className="execution-form">
-          <ExecutionLogForm
-            tasks={tasks}
-            initialTaskId={knownTask ? taskId : undefined}
-            onSubmit={(values) => {
-              void addLog({
-                logId: createId('log'),
-                goalId: goal.goalId,
-                taskId: values.taskId,
-                actualMinutes: values.actualMinutes,
-                outcome: values.outcome,
-                note: values.note,
-                recordedAt: values.recordedAt,
-              }).then((outcome) => {
-                if (outcome.ok) {
-                  toast.success(outcome.message);
-                  setResult(outcome.message);
-                } else {
-                  toast.error(outcome.message);
-                }
-              });
-            }}
-          />
-        </div>
-      )}
-      {result ? (
-        <p className="execution-result" role="status">
-          {result}
-        </p>
       ) : null}
-      <section className="execution-recent" aria-label="最近一次记录">
-        <p className="execution-recent__label">最近一次记录</p>
-        {latestLog ? (
-          <p className="execution-recent__body">
-            {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
-            {latestLog.actualMinutes} 分钟
-            {latestLog.recordedAt ? (
-              <span className="execution-recent__meta">
-                {' '}
-                · {latestLog.recordedAt.replace('T', ' ').slice(5, 16)}
-              </span>
-            ) : null}
-          </p>
-        ) : (
-          <div data-narrative="three-beat" role="status">
-            <p className="execution-recent__body" data-beat="situation">
-              还没有执行投入记录。
-            </p>
-            <p className="execution-recent__body" data-beat="action">
-              {tasks.length === 0 ? '先确认已确认任务，再回来记一笔。' : '在上方表单记下一次投入。'}
-            </p>
-            <p className="execution-recent__body" data-beat="result">
-              保存后，这里会换成任务名、结果和分钟数，下面的表也会多出一行。
-            </p>
-          </div>
-        )}
-      </section>
       <section className="execution-result-table" aria-label="本目标的执行记录">
         <h2 className="execution-section__title">本目标的执行记录</h2>
+        <section className="execution-recent" aria-label="最近一次记录">
+          <p className="execution-recent__label">最近一次记录</p>
+          {latestLog ? (
+            <p className="execution-recent__body">
+              {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
+              {latestLog.actualMinutes} 分钟
+              {latestLog.recordedAt ? (
+                <span className="execution-recent__meta">
+                  {' '}
+                  · {latestLog.recordedAt.replace('T', ' ').slice(5, 16)}
+                </span>
+              ) : null}
+            </p>
+          ) : (
+            <div data-narrative="three-beat" role="status">
+              <p className="execution-recent__body" data-beat="situation">
+                还没有执行投入记录。
+              </p>
+              <p className="execution-recent__body" data-beat="action">
+                {tasks.length === 0 ? '先确认已确认任务，再回来记一笔。' : '在下方表单记下一次投入。'}
+              </p>
+              <p className="execution-recent__body" data-beat="result">
+                保存后，这里会换成任务名、结果和分钟数，下面的表也会多出一行。
+              </p>
+            </div>
+          )}
+        </section>
         <DataTable<ExecutionLog>
           rowKey="logId"
           columns={columns}
@@ -272,7 +248,7 @@ export function ExecutionPage() {
                   还没有执行记录
                 </p>
                 <p data-beat="action" className="m-0 mt-1">
-                  {tasks.length === 0 ? '先到方案预览确认任务。' : '用上方表单记下一次投入。'}
+                  {tasks.length === 0 ? '先到方案预览确认任务。' : '用下方表单记下一次投入。'}
                 </p>
                 <p data-beat="result" className="m-0 mt-1">
                   保存成功后，这一行会出现在表里。
@@ -282,6 +258,40 @@ export function ExecutionPage() {
           }}
         />
       </section>
+      {tasks.length > 0 ? (
+        <section id="execution-form" className="gr-card mt-6 p-5" aria-label="记一笔">
+          <h2 className="execution-section__title">记一笔</h2>
+          <div className="execution-form">
+            <ExecutionLogForm
+              tasks={tasks}
+              initialTaskId={knownTask ? taskId : undefined}
+              onSubmit={(values) => {
+                void addLog({
+                  logId: createId('log'),
+                  goalId: goal.goalId,
+                  taskId: values.taskId,
+                  actualMinutes: values.actualMinutes,
+                  outcome: values.outcome,
+                  note: values.note,
+                  recordedAt: values.recordedAt,
+                }).then((outcome) => {
+                  if (outcome.ok) {
+                    toast.success(outcome.message);
+                    setResult(outcome.message);
+                  } else {
+                    toast.error(outcome.message);
+                  }
+                });
+              }}
+            />
+          </div>
+          {result ? (
+            <p className="execution-result" role="status">
+              {result}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <Dialog
         open={editing !== null}
