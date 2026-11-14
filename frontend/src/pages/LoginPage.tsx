@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Alert } from '../components/ui/alert';
@@ -16,13 +16,21 @@ export function LoginPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
   const real = session.mode === 'api';
 
   const run = async (kind: 'signIn' | 'signUp') => {
-    if (!email.trim()) return setFormError('填写邮箱');
-    if (!password) return setFormError('填写密码');
-    setFormError(null);
+    const next: { email?: string; password?: string } = {};
+    if (!email.trim()) next.email = '填写邮箱';
+    else if (!password) next.password = '填写密码';
+    if (next.email || next.password) {
+      setFieldErrors(next);
+      (next.email ? emailRef : passwordRef).current?.focus();
+      return;
+    }
+    setFieldErrors({});
     setBusy(true);
     setMessage(null);
     const result =
@@ -71,29 +79,46 @@ export function LoginPage() {
                   <div className="grid gap-1.5">
                     <Label htmlFor="login-email">邮箱</Label>
                     <Input
+                      ref={emailRef}
                       id="login-email"
                       type="email"
                       autoComplete="username"
                       placeholder="you@example.com"
                       value={email}
-                      onChange={(event) => setEmail(event.target.value)}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                      }}
+                      aria-invalid={fieldErrors.email ? true : undefined}
+                      aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
                     />
+                    {fieldErrors.email ? (
+                      <p id="login-email-error" role="alert" className="text-sm text-destructive">
+                        {fieldErrors.email}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor="login-password">密码</Label>
                     <Input
+                      ref={passwordRef}
                       id="login-password"
                       type="password"
                       autoComplete="current-password"
                       value={password}
-                      onChange={(event) => setPassword(event.target.value)}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                      }}
+                      aria-invalid={fieldErrors.password ? true : undefined}
+                      aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
                     />
+                    {fieldErrors.password ? (
+                      <p id="login-password-error" role="alert" className="text-sm text-destructive">
+                        {fieldErrors.password}
+                      </p>
+                    ) : null}
                   </div>
-                  {formError ? (
-                    <p className="text-sm text-destructive" role="alert">
-                      {formError}
-                    </p>
-                  ) : null}
                   <div className="grid gap-2">
                     <Button type="submit" className="w-full" disabled={busy}>
                       {busy ? '登录中…' : '登录'}
