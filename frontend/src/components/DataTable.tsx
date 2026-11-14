@@ -27,6 +27,8 @@ export interface DataTableColumn<T> {
   dataIndex?: keyof T & string;
   /** 列宽（像素）；不传时由表格自动分配。 */
   width?: number;
+  /** 自适应列的下限（像素）：只在计算表格最小宽时使用，配合不传 width 的列。 */
+  minWidth?: number;
   align?: 'left' | 'right' | 'center';
   ellipsis?: boolean;
   render?: (value: unknown, record: T, index: number) => ReactNode;
@@ -105,6 +107,12 @@ export function DataTable<T extends object>({
   );
 
   const activeColumns = columns.filter((column) => !hiddenColumns.includes(columnId(column)));
+
+  // 表格最小宽 = 勾选列 + 各显式列宽 + 自适应列下限：列显隐变化时自动重算，
+  // 低于它就在表格容器内横向滚动，自适应列不会被压成 0。
+  const minTableWidth =
+    (rowSelection ? 32 : 0) +
+    activeColumns.reduce((sum, column) => sum + (column.width ?? column.minWidth ?? 0), 0);
 
   const ordered = useMemo(() => {
     if (!sort) return dataSource;
@@ -232,7 +240,7 @@ export function DataTable<T extends object>({
             'w-full border-collapse text-left text-sm leading-[1.5]',
             tableLayout === 'fixed' && 'table-fixed',
           )}
-          style={scroll?.x ? { minWidth: scroll.x } : undefined}
+          style={{ minWidth: Math.max(scroll?.x ?? 0, minTableWidth) }}
         >
           <thead>
             <tr className="border-b border-[var(--gr-row-line)]">
