@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
-/* 主题靠根节点的 data-theme 切换，不走 class 约定 */
-@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* 主题靠根节点的 .dark 类切换；data-theme 同步写一份，供不认 class 的外部脚本读取 */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Tailwind 只放尺度，不放颜色值：颜色一律引用下方的语义变量，
    与 --gr-*（设计文档 05 T01–T98）保持单一来源。 */
@@ -85,34 +85,40 @@
   --overlay: rgb(0 0 0 / 0.5);
 }
 
-[data-theme='dark'] {
-  --background: #0a0a0a;
-  --foreground: #fafafa;
-  --card: #171717;
-  --card-foreground: #fafafa;
-  --popover: #262626;
-  --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #171717;
-  --secondary: #262626;
-  --secondary-foreground: #fafafa;
-  --muted: #262626;
-  --muted-foreground: #a3a3a3;
-  --accent: #262626;
-  --accent-foreground: #fafafa;
-  --accent-strong: #3b82f6;
-  --destructive: #ff6467;
-  --destructive-foreground: #0a0a0a;
-  --border: #2a2a2a;
-  --input: #3f3f3f;
-  --sidebar: #0a0a0a;
-  --sidebar-foreground: #fafafa;
-  --sidebar-accent: #262626;
-  --sidebar-accent-foreground: #fafafa;
-  --hover: #262626;
-  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.48);
-  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.56);
-  --overlay: rgb(0 0 0 / 0.6);
+/* 深色主题：四层明度（画布 0b0d10 < 看板列 12151a < 卡片 1c2029 < 浮层 262b35），
+   结构靠 3:1 描边而不是投影；实测对比度见
+   docs/testing/evidence/2026-11-14/round5-dark/README.md。 */
+.dark {
+  --background: #0b0d10;
+  --foreground: #f2f4f7; /* 对画布 17.66:1 */
+  --card: #1c2029; /* 比上一版提亮一档，卡片靠明度差浮起，描边继续守 3:1 */
+  --card-foreground: #f2f4f7;
+  --popover: #262b35;
+  --popover-foreground: #f2f4f7;
+  /* 主色：蓝 #5b9dff，对画布 7.15:1、对卡片 5.99:1；按钮文字用近黑 6.95:1 */
+  --primary: #5b9dff;
+  --primary-foreground: #08111f;
+  --secondary: #22272f;
+  --secondary-foreground: #e8ebf1;
+  --muted: #242a34;
+  --muted-foreground: #a4abba; /* 对卡片 7.04:1 */
+  /* 浮层上的高亮/选中：主色轻染，和 popover 本身拉开一档，避免"菜单点不到" */
+  --accent: color-mix(in oklab, #5b9dff 18%, var(--popover));
+  --accent-foreground: #f2f4f7;
+  --accent-strong: #5b9dff;
+  --destructive: #f04438;
+  --destructive-foreground: #1b0806;
+  --border: #666e7c; /* 对画布 3.79:1、对卡片 3.17:1 */
+  --input: #666e7c;
+  --ring: var(--accent-strong);
+  --sidebar: #0e1014;
+  --sidebar-foreground: #f2f4f7;
+  --sidebar-accent: #262b35;
+  --sidebar-accent-foreground: #f2f4f7;
+  --hover: #2a3040;
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px rgb(0 0 0 / 0.55);
+  --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 64px rgb(0 0 0 / 0.65);
+  --overlay: rgb(3 4 6 / 0.72);
 }
 
 @theme inline {
@@ -175,8 +181,14 @@
   --gr-ink: var(--foreground);
   --gr-slate: #525252;
   --gr-muted: var(--muted-foreground);
+  /* 日历跨月日期：比次要文字再退一档，只作上下文提示 */
+  --gr-cal-outside-fg: #a1a1a1;
   --gr-hairline: var(--border);
   --gr-rule: var(--input);
+  /* 表格行线：浅色沿用 --border；深色退到装饰档，避免 3:1 轮廓线在密集行间过重 */
+  --gr-row-line: var(--border);
+  /* 进度条轨道：浅色沿用分隔线；深色单独提亮，保证能看出总量 */
+  --gr-track: var(--gr-hairline);
   --gr-primary: var(--primary);
   --gr-accent: var(--accent-strong);
   --gr-amber: #b45309;
@@ -199,8 +211,6 @@
   --gr-status-in-progress: var(--accent-strong);
   --gr-status-blocked: #b45309;
   --gr-status-completed: #a3a3a3;
-  /* 日历事件文字：浅色事件底是强调色实底，用白字；暗色反转为深墨 */
-  --gr-cal-event-text: #ffffff;
 
   /* 语义底色由强调色/状态色与画布混出，不再写死米色 */
   --gr-primary-bg: color-mix(in oklab, var(--accent-strong) 10%, var(--background));
@@ -274,29 +284,61 @@
   --gr-font-metric: var(--gr-text-metric);
 }
 
-[data-theme='dark'] {
+/* 深色：只重定需要单独校准的档位；其余别名继续指回上面的 .dark shadcn token */
+.dark {
   color-scheme: dark;
-  /* 暗色只改需要单独校准的几档；其余别名跟着上面的 token 自动换值 */
-  --gr-slate: #d4d4d4;
-  --gr-amber: #fbbf24;
-  --gr-indigo: var(--accent-strong);
-  --gr-status-todo: #a3a3a3;
-  --gr-status-blocked: #fbbf24;
-  --gr-status-completed: #737373;
-  --gr-cal-event-text: #0a0a0a;
+  --gr-slate: #c9ced8; /* 12.33:1 */
+  --gr-muted: #a4abba;
+  /* 日历跨月日期：在深色画布上明显低于当月日期，避免与 11/2 混读 */
+  --gr-cal-outside-fg: #6b7280;
+  --gr-hairline: #2a2f39; /* 纯分隔线，不承担轮廓职责 */
+  --gr-rule: #3f4757;
+  --gr-row-line: #3a4150; /* 表格行线：装饰档，和卡片约 1.6:1 */
+  /* 进度条轨道：必须和卡片底色明确分开，否则只剩一截蓝线悬着 */
+  --gr-track: #454d5b; /* 对卡片 1.91:1、对主色 3.13:1，两条都守住 */
+  --gr-primary: #5b9dff;
+  --gr-accent: #5b9dff;
+  --gr-amber: #f5b544;
+  --gr-brick: #f04438;
 
-  --gr-danger-fg: #fda29b;
-  --gr-warning-fg: #fec84b;
-  --gr-caution-fg: #f38744;
-  --gr-success-fg: #75e0a7;
-  --gr-board-col: color-mix(in oklab, var(--foreground) 8%, var(--background));
-  --gr-card-border-hover: color-mix(in oklab, var(--foreground) 24%, var(--border));
-  --gr-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.32);
+  /* 四组语义色：文字均 ≥4.5:1（对卡片），底色是 15% 语义色 + 卡片的深色混合 */
+  --gr-danger-fg: #ff9a90; /* 8.86:1 */
+  --gr-danger-bg: color-mix(in oklab, #f04438 16%, var(--card));
+  --gr-danger-border: color-mix(in oklab, #f04438 46%, var(--card));
+  --gr-warning-fg: #ffc86b; /* 11.84:1 */
+  --gr-warning-bg: color-mix(in oklab, #f79009 16%, var(--card));
+  --gr-warning-border: color-mix(in oklab, #f79009 46%, var(--card));
+  --gr-caution-fg: #ff9f6b; /* 8.99:1 */
+  --gr-caution-bg: color-mix(in oklab, #ef6820 15%, var(--card));
+  --gr-caution-border: color-mix(in oklab, #ef6820 44%, var(--card));
+  --gr-success-fg: #63e6a4; /* 11.54:1 */
+  --gr-success-bg: color-mix(in oklab, #17b26a 15%, var(--card));
+  --gr-success-border: color-mix(in oklab, #17b26a 44%, var(--card));
+
+  --gr-indigo: #5b9dff;
+  --gr-status-todo: #a4abba;
+  --gr-status-in-progress: #5b9dff;
+  --gr-status-blocked: #f5b544;
+  --gr-status-completed: #7d8696;
+
+  --gr-primary-bg: color-mix(in oklab, #5b9dff 16%, var(--card));
+  --gr-amber-bg: color-mix(in oklab, #f5b544 14%, var(--card));
+  --gr-brick-bg: color-mix(in oklab, #f04438 14%, var(--card));
+  --gr-indigo-bg: var(--muted);
+  --gr-neutral-bg: #2a2f39;
+  /* 画布 0b0d10 < 列 12151a < 卡片 1c2029，三层各自可辨 */
+  --gr-board-col: #12151a;
+
+  /* 深色不靠投影做层级：描边 + 顶部 1px 提亮，投影只留极轻的环境暗角 */
+  --gr-card-border: #666e7c;
+  --gr-card-border-hover: #8b95a7;
+  --gr-shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.045), 0 1px 2px rgb(0 0 0 / 0.5);
   --gr-shadow-card-hover:
-    0 2px 4px -1px rgb(0 0 0 / 0.48), 0 8px 20px -4px rgb(0 0 0 / 0.56);
-
-  --gr-shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.48);
+    inset 0 1px 0 rgb(255 255 255 / 0.08), 0 6px 18px -6px rgb(0 0 0 / 0.7);
+  --gr-shadow-drag: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 12px 32px rgb(0 0 0 / 0.6);
+  --gr-focus-ring: 0 0 0 2px var(--gr-accent);
 }
+
 
 html,
 body,
@@ -546,15 +588,73 @@ body {
   line-height: 20px;
 }
 
-/* 日历事件片：FullCalendar 7 通过 color / contrastColor 注入这两个变量，
-   这里用品牌 token 上色；文字色跟随主题反转，保证 ≥4.5:1（2026-11-07 复测）。 */
-.gr-cal-event {
+/* 日历事件片：浅色底 + 左侧色条，四类颜色全部取自语义 token；
+   底色/文字组合与 StatusTag 的胶囊一致，深浅两套沿用已验证的 ≥4.5:1 搭配。
+   「按计划」走中性灰，绿色只留给「已完成」，图例和事件片远看也能分开。 */
+.gr-cal-event--normal,
+.gr-cal-legend__item--normal {
+  --gr-cal-bg: var(--gr-neutral-bg);
+  --gr-cal-fg: var(--gr-slate);
+  --gr-cal-border: var(--border);
+  --gr-cal-bar: var(--gr-muted);
+}
+
+.gr-cal-event--done,
+.gr-cal-legend__item--done {
+  --gr-cal-bg: var(--gr-success-bg);
+  --gr-cal-fg: var(--gr-success-fg);
+  --gr-cal-border: var(--gr-success-border);
+  --gr-cal-bar: var(--gr-success-fg);
+}
+
+.gr-cal-event--due-soon,
+.gr-cal-legend__item--due-soon {
+  --gr-cal-bg: var(--gr-warning-bg);
+  --gr-cal-fg: var(--gr-warning-fg);
+  --gr-cal-border: var(--gr-warning-border);
+  --gr-cal-bar: var(--gr-warning-fg);
+}
+
+.gr-cal-event--overdue,
+.gr-cal-legend__item--overdue {
+  --gr-cal-bg: var(--gr-danger-bg);
+  --gr-cal-fg: var(--gr-danger-fg);
+  --gr-cal-border: var(--gr-danger-border);
+  --gr-cal-bar: var(--gr-danger-fg);
+}
+
+/* 两个类名压过 FullCalendar 的默认单类规则，深浅主题共用一份 */
+.gr-calendar .gr-cal-event {
   min-height: 22px;
-  padding: 1px 6px;
+  padding: 1px 6px 1px 5px;
   overflow: hidden;
-  color: var(--fc-event-contrast-color);
-  background-color: var(--fc-event-color);
+  color: var(--gr-cal-fg);
+  background-color: var(--gr-cal-bg);
+  border: 1px solid var(--gr-cal-border);
+  border-left: 3px solid var(--gr-cal-bar);
   border-radius: var(--gr-radius-xs);
+  font-weight: 500;
+}
+
+/* 跨月单元格：日期数字退到专用弱化档，事件片同步压暗 */
+.gr-calendar .gr-cal-outside > div > div[aria-hidden='true'] {
+  color: var(--gr-cal-outside-fg);
+}
+
+.gr-calendar .gr-cal-outside .gr-cal-event {
+  opacity: 0.45;
+}
+
+/* 今天：日期数字本身变成强调色胶囊，比整格描边更干净，也不会和邻格日期挤在一起 */
+.gr-calendar [aria-current='date'] > div > div[aria-hidden='true'] {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gr-accent);
+  color: var(--primary-foreground);
+  font-weight: 600;
 }
 
 /* 目标详情：5/8 完成率锚点 + 3/8 三行事实，分区只用 1px hairline */
@@ -2204,8 +2304,28 @@ body {
 .gr-calendar-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--gr-space-2);
+  align-items: center;
+  gap: var(--gr-space-4);
   margin-bottom: var(--gr-space-3);
+}
+
+.gr-cal-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--gr-text-xs);
+  line-height: var(--gr-leading-xs);
+  color: var(--gr-muted);
+}
+
+/* 图例色块与事件片共用同一组 --gr-cal-* 变量，避免两处颜色漂移 */
+.gr-cal-legend__swatch {
+  width: 16px;
+  height: 12px;
+  border: 1px solid var(--gr-cal-border);
+  border-left: 3px solid var(--gr-cal-bar);
+  border-radius: var(--gr-radius-xs);
+  background: var(--gr-cal-bg);
 }
 
 .gr-meta-code {
@@ -2227,4 +2347,36 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ------------------------------------------------------------------ 深色细节层
+   阴影在深色下不承担层级（暗投影只会糊成一片），改用「描边 + 顶部 1px 提亮」；
+   这里只补组件级差异：表格行线退到装饰档、骨架提亮、Toast 与主色对齐。
+   浅色主题不进入本段，取值与上一轮完全一致。
+   ------------------------------------------------------------------------- */
+.dark [data-slot='skeleton'] {
+  background: #343b47;
+}
+
+.dark .detail-history-skeleton span {
+  border-bottom-color: var(--gr-row-line);
+}
+
+/* Toast：跟随三层明度与语义色，而不是 sonner 自带的深灰 */
+.dark [data-sonner-toaster] {
+  --normal-bg: var(--popover);
+  --normal-border: var(--gr-rule);
+  --normal-text: var(--popover-foreground);
+  --success-bg: var(--gr-success-bg);
+  --success-border: var(--gr-success-border);
+  --success-text: var(--gr-success-fg);
+  --error-bg: var(--gr-danger-bg);
+  --error-border: var(--gr-danger-border);
+  --error-text: var(--gr-danger-fg);
+  --warning-bg: var(--gr-warning-bg);
+  --warning-border: var(--gr-warning-border);
+  --warning-text: var(--gr-warning-fg);
+  --info-bg: var(--gr-primary-bg);
+  --info-border: var(--gr-primary);
+  --info-text: var(--gr-primary);
 }

@@ -223,7 +223,7 @@ export function DataTable<T extends object>({
           style={scroll?.x ? { minWidth: scroll.x } : undefined}
         >
           <thead>
-            <tr className="border-b border-border">
+            <tr className="border-b border-[var(--gr-row-line)]">
               {rowSelection ? (
                 <th scope="col" className="w-8 px-2 py-2">
                   <Checkbox
@@ -303,7 +303,7 @@ export function DataTable<T extends object>({
                     data-state={selected ? 'selected' : undefined}
                     onClick={() => onRowClick?.(record)}
                     className={cn(
-                      'group border-b border-border transition-colors duration-100 last:border-b-0',
+                      'group border-b border-[var(--gr-row-line)] transition-colors duration-100 last:border-b-0',
                       'hover:bg-hover',
                       selected && 'bg-muted',
                       onRowClick && 'cursor-pointer',
@@ -355,7 +355,7 @@ export function DataTable<T extends object>({
           </tbody>
         </table>
         {footer ? (
-          <div className="border-t border-border px-3 py-3 text-xs text-muted-foreground">
+          <div className="border-t border-[var(--gr-row-line)] px-3 py-3 text-xs text-muted-foreground">
             {footer}
           </div>
         ) : null}

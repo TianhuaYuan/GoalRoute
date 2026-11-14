@@ -239,7 +239,7 @@ export function TasksPage() {
     {
       title: '阶段',
       dataIndex: 'stageId',
-      width: 100,
+      width: 96,
       ellipsis: true,
       sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
       render: (stageId) => stageTitle.get(stageId as string) ?? (stageId as string),
@@ -247,6 +247,7 @@ export function TasksPage() {
     {
       title: '任务',
       dataIndex: 'title',
+      width: 220,
       ellipsis: true,
       sortValue: (task) => task.title,
       render: (_, task) => (
@@ -314,7 +315,7 @@ export function TasksPage() {
     {
       title: '完成条件',
       dataIndex: 'completionCriteria',
-      width: 152,
+      // 不设宽：1440 下吃掉剩余空间，20 字以内单行读完；1280 下自然收窄、两行折行
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
     {
@@ -393,7 +394,7 @@ export function TasksPage() {
           <Alert
             tone="warning"
             title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}
-            description="先处理已逾期，再检查即将到期与受阻；在行尾改状态后这里会重新计数。"
+            description="先处理已逾期，再检查即将到期与受阻。"
             action={
               <TooltipProvider>
                 <Tooltip>

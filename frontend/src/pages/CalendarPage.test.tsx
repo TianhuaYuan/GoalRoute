@@ -122,6 +122,15 @@ describe('CalendarPage', () => {
     expectThreeBeats(document.body);
   });
 
+  it('图例覆盖网格里出现的四种事件颜色', async () => {
+    renderPage(makeStore());
+
+    await screen.findByText('还没有带期限的已确认任务');
+    for (const label of ['按计划', '已完成', '即将到期', '已逾期']) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
+  });
+
   it('读取失败时给出重试，并且不补造事件', async () => {
     const getCalendar = vi.fn(async () => emptyCalendar);
     getCalendar.mockRejectedValueOnce(new Error('calendar unavailable'));

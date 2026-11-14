@@ -68,7 +68,7 @@ export function GoalProgressSummary({
             {completionRate === null ? '—' : `${percent}%`}
           </p>
           <div
-            className="mt-4 h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--gr-hairline)]"
+            className="mt-4 h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--gr-track)]"
             role="progressbar"
             aria-valuenow={percent}
             aria-valuemin={0}

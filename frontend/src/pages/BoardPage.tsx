@@ -245,16 +245,12 @@ export function BoardPage() {
                   <p className="board__col-hint">{COLUMN_HINT[status]}</p>
                 </header>
                 {columnTasks.length === 0 ? (
-                  <div className="board__col-empty" data-narrative="three-beat" role="status">
-                    <p data-beat="situation" className="m-0">
-                      这一列还没有任务。
-                    </p>
-                    <p data-beat="action" className="m-0 mt-1">
-                      {over ? '松手放到这里' : '把这一列的行拖过来，或改行尾状态。'}
-                    </p>
-                    <p data-beat="result" className="m-0 mt-1">
-                      放下或改状态后，这一行会出现在这一列。
-                    </p>
+                  <div
+                    className="board__col-empty"
+                    role="status"
+                    title="按住卡片拖到这一列，或在任务表行尾改状态"
+                  >
+                    {over ? '松手放到这里' : `暂无${TASK_STATUS_LABEL[status]}任务`}
                   </div>
                 ) : (
                   <ul className="board__rows">

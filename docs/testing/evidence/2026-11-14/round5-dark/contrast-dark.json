@@ -1,0 +1,330 @@
+{
+  "measuredAt": "2026-11-14T06:42:04.032Z",
+  "source": "C:\\Users\\Tianhua\\Documents\\Trae-CN\\temp_20261103_01\\gr-visual-r2\\docs\\testing\\evidence\\2026-11-14\\round5-dark\\measure-dark.json",
+  "theme": "dark",
+  "checks": [
+    {
+      "label": "正文 / 画布",
+      "fg": "--foreground",
+      "bg": "--background",
+      "fgColor": "rgb(242, 244, 247)",
+      "bgColor": "rgb(11, 13, 16)",
+      "ratio": 17.66,
+      "min": 7,
+      "pass": true
+    },
+    {
+      "label": "正文 / 卡片",
+      "fg": "--card-foreground",
+      "bg": "--card",
+      "fgColor": "rgb(242, 244, 247)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 14.8,
+      "min": 7,
+      "pass": true
+    },
+    {
+      "label": "次要文字 / 卡片",
+      "fg": "--muted-foreground",
+      "bg": "--card",
+      "fgColor": "rgb(164, 171, 186)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 7.08,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "次要文字 / 画布",
+      "fg": "--muted-foreground",
+      "bg": "--background",
+      "fgColor": "rgb(164, 171, 186)",
+      "bgColor": "rgb(11, 13, 16)",
+      "ratio": 8.44,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "次级正文 / 卡片",
+      "fg": "--gr-slate",
+      "bg": "--card",
+      "fgColor": "rgb(201, 206, 216)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 10.33,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "链接与主色 / 画布",
+      "fg": "--accent-strong",
+      "bg": "--background",
+      "fgColor": "rgb(91, 157, 255)",
+      "bgColor": "rgb(11, 13, 16)",
+      "ratio": 7.15,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "链接与主色 / 卡片",
+      "fg": "--accent-strong",
+      "bg": "--card",
+      "fgColor": "rgb(91, 157, 255)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 5.99,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "主按钮文字 / 主色",
+      "fg": "--primary-foreground",
+      "bg": "--primary",
+      "fgColor": "rgb(8, 17, 31)",
+      "bgColor": "rgb(91, 157, 255)",
+      "ratio": 6.95,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "逾期文字 / 逾期底",
+      "fg": "--gr-danger-fg",
+      "bg": "--gr-danger-bg",
+      "fgColor": "rgb(255, 154, 144)",
+      "bgColor": "oklab(0.306496 0.0285758 0.000808781)",
+      "ratio": 6.61,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "临期文字 / 临期底",
+      "fg": "--gr-warning-fg",
+      "bg": "--gr-warning-bg",
+      "fgColor": "rgb(255, 200, 107)",
+      "bgColor": "oklab(0.324067 0.0117363 0.0087762)",
+      "ratio": 8.21,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "受阻文字 / 受阻底",
+      "fg": "--gr-caution-fg",
+      "bg": "--gr-caution-bg",
+      "fgColor": "rgb(255, 159, 107)",
+      "bgColor": "oklab(0.308296 0.0188582 0.0036308)",
+      "ratio": 6.63,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "完成文字 / 完成底",
+      "fg": "--gr-success-fg",
+      "bg": "--gr-success-bg",
+      "fgColor": "rgb(99, 230, 164)",
+      "bgColor": "oklab(0.307965 -0.0228116 -0.00556252)",
+      "ratio": 8.36,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "逾期文字 / 卡片",
+      "fg": "--gr-danger-fg",
+      "bg": "--card",
+      "fgColor": "rgb(255, 154, 144)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 7.98,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "临期文字 / 卡片",
+      "fg": "--gr-warning-fg",
+      "bg": "--card",
+      "fgColor": "rgb(255, 200, 107)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 10.66,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "受阻文字 / 卡片",
+      "fg": "--gr-caution-fg",
+      "bg": "--card",
+      "fgColor": "rgb(255, 159, 107)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 8.09,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "完成文字 / 卡片",
+      "fg": "--gr-success-fg",
+      "bg": "--card",
+      "fgColor": "rgb(99, 230, 164)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 10.39,
+      "min": 4.5,
+      "pass": true
+    },
+    {
+      "label": "描边 / 画布",
+      "fg": "--border",
+      "bg": "--background",
+      "fgColor": "rgb(102, 110, 124)",
+      "bgColor": "rgb(11, 13, 16)",
+      "ratio": 3.79,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "描边 / 卡片",
+      "fg": "--border",
+      "bg": "--card",
+      "fgColor": "rgb(102, 110, 124)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 3.17,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "卡片描边 / 卡片",
+      "fg": "--gr-card-border",
+      "bg": "--card",
+      "fgColor": "rgb(102, 110, 124)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 3.17,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "输入描边 / 卡片",
+      "fg": "--input",
+      "bg": "--card",
+      "fgColor": "rgb(102, 110, 124)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 3.17,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "主色 / 进度轨道",
+      "fg": "--gr-accent",
+      "bg": "--gr-track",
+      "fgColor": "rgb(91, 157, 255)",
+      "bgColor": "rgb(69, 77, 91)",
+      "ratio": 3.13,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "进度轨道 / 卡片",
+      "fg": "--gr-track",
+      "bg": "--card",
+      "fgColor": "rgb(69, 77, 91)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 1.91,
+      "min": 1.5,
+      "pass": true
+    },
+    {
+      "label": "状态点-待办 / 卡片",
+      "fg": "--gr-status-todo",
+      "bg": "--card",
+      "fgColor": "rgb(164, 171, 186)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 7.08,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "状态点-进行中 / 卡片",
+      "fg": "--gr-status-in-progress",
+      "bg": "--card",
+      "fgColor": "rgb(91, 157, 255)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 5.99,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "状态点-受阻 / 卡片",
+      "fg": "--gr-status-blocked",
+      "bg": "--card",
+      "fgColor": "rgb(245, 181, 68)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 8.99,
+      "min": 3,
+      "pass": true
+    },
+    {
+      "label": "状态点-完成 / 卡片",
+      "fg": "--gr-status-completed",
+      "bg": "--card",
+      "fgColor": "rgb(125, 134, 150)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 4.44,
+      "min": 3,
+      "pass": true
+    }
+  ],
+  "info": [
+    {
+      "label": "表格行线 / 卡片（装饰）",
+      "fg": "--gr-row-line",
+      "bg": "--card",
+      "fgColor": "rgb(58, 65, 80)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 1.59
+    },
+    {
+      "label": "分隔线 / 画布（装饰）",
+      "fg": "--gr-hairline",
+      "bg": "--background",
+      "fgColor": "rgb(42, 47, 57)",
+      "bgColor": "rgb(11, 13, 16)",
+      "ratio": 1.45
+    },
+    {
+      "label": "看板列底 / 画布",
+      "fg": "--gr-board-col",
+      "bg": "--background",
+      "fgColor": "rgb(18, 21, 26)",
+      "bgColor": "rgb(11, 13, 16)",
+      "ratio": 1.06
+    },
+    {
+      "label": "卡片 / 画布（层级差）",
+      "fg": "--card",
+      "bg": "--background",
+      "fgColor": "rgb(28, 32, 41)",
+      "bgColor": "rgb(11, 13, 16)",
+      "ratio": 1.19
+    },
+    {
+      "label": "浮层 / 卡片（层级差）",
+      "fg": "--popover",
+      "bg": "--card",
+      "fgColor": "rgb(38, 43, 53)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 1.15
+    },
+    {
+      "label": "行 hover / 卡片",
+      "fg": "--hover",
+      "bg": "--card",
+      "fgColor": "rgb(42, 48, 64)",
+      "bgColor": "rgb(28, 32, 41)",
+      "ratio": 1.24
+    },
+    {
+      "label": "浮层高亮 / 浮层",
+      "fg": "--accent",
+      "bg": "--popover",
+      "fgColor": "oklab(0.36207 -0.00751154 -0.044187)",
+      "bgColor": "rgb(38, 43, 53)",
+      "ratio": 1.32
+    }
+  ],
+  "summary": {
+    "total": 26,
+    "passed": 26,
+    "failed": 0
+  }
+}
