@@ -126,6 +126,35 @@ describe('TodayPage', () => {
     expect(screen.getByText('今天没有要做的事')).toBeTruthy();
   });
 
+  it('展开行内表单后焦点落在实际分钟，Esc 关闭并把焦点还给「记一笔」', () => {
+    renderPage(makeStore());
+
+    const row = screen.getByText('逾期最久').closest('li') as HTMLElement;
+    const trigger = within(row).getByRole('button', { name: '记一笔' });
+    fireEvent.click(trigger);
+
+    const minutesInput = screen.getByLabelText('实际分钟');
+    expect(document.activeElement).toBe(minutesInput);
+
+    fireEvent.keyDown(minutesInput, { key: 'Escape' });
+    expect(screen.queryByLabelText('实际分钟')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('行内表单按 Enter 提交，与点保存同一路径', async () => {
+    const store = makeStore();
+    renderPage(store);
+
+    const row = screen.getByText('逾期最久').closest('li') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: '记一笔' }));
+
+    fireEvent.change(screen.getByLabelText('完成内容'), { target: { value: '跑通脚本' } });
+    fireEvent.submit(screen.getByLabelText('实际分钟').closest('form') as HTMLFormElement);
+
+    await waitFor(() => expect(store.addLog).toHaveBeenCalledTimes(1));
+    expect(store.addLog).toHaveBeenCalledWith(expect.objectContaining({ taskId: 't-old' }));
+  });
+
   it('行内记一笔：空内容报错，填好后调用 addLog', async () => {
     const store = makeStore();
     renderPage(store);
