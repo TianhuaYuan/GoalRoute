@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `7c8ea90`（#178 已合入真实 DeepSeek provider 接入、质量口径 v1、提示词 v2.1、R11 方案历史页与 R12 会话页）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `a5e2792`（#180 已合入评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步；其前 `3072bc8` 为 #179 对齐批、`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,8 +9,8 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `7c8ea90`（#178）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线。后端 201 passed / 前端 24 文件 149 用例 |
-| 能跑吗 | 能（后端侧）。2026-11-13 晚实测 `docker ps`：db / backend / redis / grafana 4 个容器 Up，`/api/v1/ready` 返回 `{"status":"ok"}`；**frontend 与两个 exporter 未起**，要演示先 `docker compose up -d frontend`（或加 `--profile observability`） |
+| 现在在哪 | `origin/main` = `a5e2792`（#180）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线。后端 201 passed / 前端 24 文件 149 用例 |
+| 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）在「截止日期 × 目标体量」冲突场景系统性失败（empty-goal 类用例三版提示词均 7–9/10 败，max 1.6 倍周负载），提示词层修不掉——升级为校验拒绝需用户批准；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检；④ 消融与其他模型/温度对比未做（分布仅单一配置） |
 | 下一步做什么 | 按 §10 领下一项仍开放的台账；新增页面类需求先问范围 |
@@ -167,26 +167,26 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 ## 9. 现在停在哪（实测快照）
 
-git / CI 于 2026-11-13 晚对照 `origin/main` = `7c8ea90`（#178）复核。容器与分支为本工作树当场实测；测试计数、覆盖率、OpenAPI 与论文数字沿用 2026-11-13 已归档实测（[coverage-baseline](../testing/coverage-baseline.md)、[PROJECT_STATUS](../PROJECT_STATUS.md) §1），本次未复跑。
+git / CI 于 2026-11-14 早对照 `origin/main` = `a5e2792`（#180）复核。容器、分支、CI 与工作树为当场实测；测试计数、覆盖率、OpenAPI 与论文数字沿用 2026-11-13 已归档实测（[coverage-baseline](../testing/coverage-baseline.md)、[PROJECT_STATUS](../PROJECT_STATUS.md) §1），本次未复跑。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `7c8ea90`（#178 真实 provider 接入、质量口径 v1、R11/R12 两页 squash；其前 `aa35836` 为 #177） | `git rev-parse --short origin/main` |
-| 最近提交 | `7c8ea90` #178 / `aa35836` #177 / `5e5a758` #176 / `8e711a6` #175 / `cdaf2bf` #174 / `801f40d` #173 | `git log --oneline -6` |
+| `origin/main` | `a5e2792`（#180 评测集 v3 断言全量、10 轮分布、提示词 v2.3 squash；其前 `3072bc8` 为 #179 对齐批、`7c8ea90` 为 #178） | `git rev-parse --short origin/main` |
+| 最近提交 | `a5e2792` #180 / `3072bc8` #179 / `7c8ea90` #178 / `aa35836` #177 / `5e5a758` #176 / `8e711a6` #175 | `git log --oneline -6` |
 | 开放 PR | 0（本对齐 PR 之外无其他开放 PR） | `gh pr list --state open` |
-| CI | #178 的 run `43431729885`：`backend` success（1m26s）、`frontend` success（51s） | `gh pr checks 178` |
-| 运行容器 | 4 个：backend(8000) / db(5432) / redis(6379) / grafana(3000)；frontend 与 postgres-exporter / redis-exporter 未起，`/api/v1/ready` 返回 `{"status":"ok"}` | `docker ps`；`curl localhost:8000/api/v1/ready` |
+| CI | #180 的 run `43445967610`：`backend` success（1m36s）、`frontend` success（1m10s）；#179 的 run `43434906581` 亦双绿 | `gh pr checks 180` / `gh pr checks 179` |
+| 运行容器 | 5 个 healthy：backend(8000) / db(5432) / redis(6379) / grafana(3000) / frontend-app(8080，容器名 `goalroute-frontend`)；postgres-exporter / redis-exporter / edge 未起。`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200 | `docker ps`；`curl localhost:8000/api/v1/ready`；`curl -o /dev/null -w %{http_code} localhost:8080/` |
 | 后端测试 | `201 passed`（2026-11-13 深夜容器实测，评测集 v3 + 提示词 v2.3 后；覆盖率 `2836 / 169 / 94%`） | `docker compose exec -T backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
 | 后端测试文件 | 25 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
 | 前端测试 | `24 文件 / 149 用例`（2026-11-13 本机实测；新页：方案历史 / 智能体会话） | `npm test`（本机）；`frontend/src/**/*.test.tsx` 计数 |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
 | 论文 docx | `39 页 / 19 表 / 5 图`（2026-11-13 第三批手术后 Word 实测、目录域刷新：新增十轮分布与提示词迭代两段、表6-3 重写为 v3 口径） | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
-| 本地分支 / 工作树 | 本工作树仅 `main` 一个本地分支；工作树 1 个（`GoalRoute`）；远端分支 86 个（`git branch -a` 计 87 行，`--delete-branch` 已清 `feat/frontend-r5-r12-pages`） | `git branch`、`git worktree list` |
+| 本地分支 / 工作树 | 本工作树仅 `main` 一个本地分支；工作树 1 个（`GoalRoute`，`a5e2792 [main]`）；远端分支 88 个（`git branch -r` 实测，`git branch -a` 计 89 行） | `git branch`、`git worktree list` |
 
 ## 10. 待办与遗留
 
-> 10.1–10.3 仍是 2026-11-08、`main` = `bce3121` 的工作树记录，本次未复测。10.4 于 2026-11-10 按 `origin/main` = `8e711a6` 对齐。每项都给复核命令；未决定的事不要自行处理。
+> 10.1–10.3 仍是 2026-11-08、`main` = `bce3121` 的工作树记录，本次未复测。10.4 于 2026-11-14 按 `origin/main` = `a5e2792` 对齐（#180 后）。每项都给复核命令；未决定的事不要自行处理。
 
 ### 10.1 需用户决策：两个工作树的未提交改动
 
@@ -261,7 +261,7 @@ docs/status-snapshot-20261107              # PR #129
 | 浏览器/UI 点检真实 provider 路径 | 未做（真实链路证据目前都是接口级） | 可选，演示前建议做一次 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 闸门 4 注记 |
 | 智能体会话 / 规划轨迹 / 方案历史 | **已补前端页**（#178：`/goals/:goalId/proposals`、`/goals/:goalId/sessions`），不再是开放缺口 | — | [delivery-checklist](../demo/delivery-checklist.md) §3 |
 | 覆盖率 | 94%（2836 / 169，2026-11-13 深夜实测） | 已复测，本项关闭 | [coverage-baseline](../testing/coverage-baseline.md) |
-| 质量口径 v1 扩展 | **已完成**（`GR-T-142`/`-143`）：断言全 10 例、10 轮分布（v2.1 88/100、v2.3 91/100）、确定性对照 10/10、提示词 v2.3 修复 tight 例。**新遗留**：empty-goal 类场景 Q1 系统性失败（9/10），升级为校验拒绝需用户批准 | 用户批准 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §9/§10 |
+| 质量口径 v1 扩展 | **已完成并合入 #180**（`GR-T-142`/`-143` 已回填台账）：断言全 10 例、10 轮分布（v2.1 88/100、v2.3 91/100）、确定性对照 10/10、提示词 v2.3 修复 tight 例。**新遗留**：empty-goal 类场景 Q1 系统性失败（9/10），升级为校验拒绝需用户批准 | 用户批准 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §9/§10 |
 | `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
 
 ## 11. 读什么、按什么顺序
