@@ -1,0 +1,35 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { Button } from './button';
+
+afterEach(cleanup);
+
+describe('Button 焦点与按下态', () => {
+  it('焦点环只用 focus-visible，2px 环 + 2px offset，鼠标点击不出环', () => {
+    render(<Button>保存</Button>);
+    const className = screen.getByRole('button', { name: '保存' }).className;
+    expect(className).toContain('focus-visible:outline-2!');
+    expect(className).toContain('focus-visible:outline-solid!');
+    expect(className).toContain('focus-visible:outline-offset-2!');
+    expect(className).toContain('focus-visible:outline-[var(--gr-focus-outline)]!');
+    expect(className).toContain('focus-visible:shadow-[0_0_0_2px_var(--gr-focus-gap)]!');
+    expect(className).not.toMatch(/(^|\s)focus:/);
+  });
+
+  it('五个变体都有 active 态，且基类带 1px 按下位移', () => {
+    const variants = ['default', 'destructive', 'outline', 'secondary', 'ghost'] as const;
+    for (const variant of variants) {
+      const { unmount } = render(<Button variant={variant}>{variant}</Button>);
+      const className = screen.getByRole('button', { name: variant }).className;
+      expect(className).toContain('active:translate-y-px');
+      expect(className).toMatch(/active:bg-/);
+      unmount();
+    }
+  });
+
+  it('destructive 深色底上改用前景色外环（蓝环对它不足 3:1）', () => {
+    render(<Button variant="destructive">清空</Button>);
+    const className = screen.getByRole('button', { name: '清空' }).className;
+    expect(className).toContain('dark:focus-visible:outline-[var(--gr-ink)]!');
+  });
+});

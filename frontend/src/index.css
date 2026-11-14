@@ -287,6 +287,10 @@
 
   /* 焦点环用不透明主色：浅色 6.41:1、暗色 8.45:1（对各自底色），不低于 3:1 */
   --gr-focus-ring: 0 0 0 2px var(--gr-primary);
+  /* 按钮专用：2px 外环 + 2px 分隔带（画布色），外环对页面 ≥5.4:1、
+     分隔带对实心按钮底色 ≥4.7:1，两层保证任何底色下都分得开 */
+  --gr-focus-outline: var(--accent-strong);
+  --gr-focus-gap: var(--background);
   --gr-font-metric: var(--gr-text-metric);
 }
 
@@ -1071,7 +1075,8 @@ body {
   top: var(--gr-space-2);
 }
 
-:focus-visible {
+/* 按钮（data-slot="button"）自带 2px 焦点环 + 分隔带，这里不再叠加全局环 */
+:focus-visible:not([data-slot="button"]) {
   outline: 1px solid var(--gr-primary);
   outline-offset: 0;
   box-shadow: var(--gr-focus-ring);

@@ -23,6 +23,9 @@ interface SelectProps {
   disabled?: boolean;
   className?: string;
   size?: 'sm' | 'md';
+  id?: string;
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 export function Select({
@@ -34,14 +37,21 @@ export function Select({
   disabled,
   className,
   size = 'md',
+  id,
+  invalid = false,
+  describedBy,
 }: SelectProps) {
   return (
     <SelectPrimitive.Root value={value} onValueChange={onChange} disabled={disabled}>
       <SelectPrimitive.Trigger
+        id={id}
         aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         className={cn(
           'flex w-full items-center justify-between gap-2 rounded-sm border border-input bg-background text-foreground',
           'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+          'aria-invalid:border-destructive',
           'disabled:cursor-not-allowed disabled:opacity-50',
           size === 'sm' ? 'h-7 px-2 text-xs' : 'h-9 px-3 text-sm',
           className,
