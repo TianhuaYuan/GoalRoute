@@ -41,7 +41,7 @@ docker inspect --format '{{.State.Health.Status}}' goalroute-db   # 期望 healt
 
 # 3. 迁移（新库首次）
 docker compose exec -T backend alembic upgrade head
-docker compose exec -T backend alembic current                    # 0007_agent_message_idempotency (head)
+docker compose exec -T backend alembic current                    # 0009_model_settings_audit (head)
 
 # 4. 健康检查（真实查库）
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready              # {"status":"ok"}
@@ -92,7 +92,7 @@ docker compose run --rm -v "${PWD}/scripts/seed:/seed" backend python /seed/seed
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：201 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模、8 条并发、目标/任务编辑、智能体会话、规划超时、provider 与质量断言用例）
+# 期望：214 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模、8 条并发、目标/任务编辑、智能体会话、规划超时、provider 与质量断言、模型配置用例）
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing
