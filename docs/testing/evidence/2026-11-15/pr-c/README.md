@@ -95,7 +95,32 @@ states=24 overflow=0 pageCrumbs>0=0
 
 ## 9. 本轮未做（需你点头再做）
 
+> 下列四项已在 §10 追补轮完成，本节原文保留，作为当时的口径记录。
+
 - 统计页「各目标完成率」「目标明细」板块标题仍 24/600 深色。按上一轮「PR-C 收敛组件时一起评估」的口径做了评估：同页 H1 是 24/500 muted，指标 28/600，两处 24/600 深色确实与主指标同级。建议降到 20/600，但这不在本轮四件事里，未改。
 - 清点文档 §2 空态迁移（`EmptyState` 加 icon + 180ms 入场）、§3 `STATUS_FILL` 去重（4 行）。前者是视觉变更，后者属纯去重；两者都未被列入本轮拍板范围，未动。
 - `MetricAnchor.tsx`（107 行）仍未被引用，删除需你确认。
 - 表格 `fontSize: 13`（清点 §2）未改，与 6 列宽度验收绑定，留到下一轮改宽度时一起看。
+
+## 10. 追补轮（2026-11-15）：余下五类
+
+| # | 项 | 改动 |
+|---|---|---|
+| 1 | 板块标题 24/600 → 20 | `DashboardPage.tsx` 三处 `text-h2` → `text-xl`：各目标完成率、目标明细，以及同级的「状态分布」。§9 只记了两处；实际同页第三个板块标题也是 24/600，只降两处会让「状态分布」比另两个板块更重，故三处一并降。 |
+| 2 | 空态迁移 `EmptyState` | 4 处手写空态换 `EmptyState`（`size="compact"`、`bordered={false}`）：`ExecutionPage` 最近一次记录、全部记录表空态，`TasksPage` 空结果（表格与移动卡片共用），`DetailSpine` 路线空态。角色统一为 `role="status"`，图标与 180ms 入场由组件提供。 |
+| 3 | `STATUS_FILL` 去重 | 映射表从 `GoalProgressSummary.tsx` 移到 `StatusTag.tsx`，导出 `statusFillClass(status)`；页面只留调用，`--gr-status-*` 的映射从两份变一份。 |
+| 4 | 删 `MetricAnchor` | 删除 `MetricAnchor.tsx`、`MetricAnchor.test.tsx`；同步删 `.dash-meter` / `.dash-meter__fill` 与已成死规则的 `.detail-summary__anchor` 覆盖块。全仓检索 `MetricAnchor|dash-meter` = 0。 |
+| 5 | 表格 13px 收 token | 核查结论：无需改动。`ui/table.tsx` 正文 `text-sm`、表头 `text-xs` 在 `@theme` 中都解析到 `--text-sm` / `--text-xs`（13px）；`frontend/src` 内 `fontSize` 字面量 0 处、`text-[13px]` 0 处。13px 已在 token 层，不存在裸值。 |
+
+### 验证
+
+- 测试：`npx vitest run --maxWorkers=1` → **28 files / 176 tests passed**（基线 29/177；删掉 `MetricAnchor.test.tsx` 的 1 文件 1 用例）。默认并行 `npm test` 在本机触发 worker OOM（每个 worker 的堆被环境压到 ~50MB，改动前同样存在），单 worker 全绿；CI 为 Node 22 正常内存，仍跑默认 `npm test`。
+- 构建：`$env:VITE_DATA_SOURCE="api"; npm run build` → **built in 13.30s**（含 tsc；命令整体 20.17s）。
+- 移动端断点、配色、`/settings/model` 未触碰；无新增组件。
+
+## 11. 待办（跨 PR，不在本轮）
+
+1. **hydrate 一次拉 17 次 `execution-logs`**：与 E2 的 `GET /execution-logs?from&to` 按日查询同一根因（当前按任务、无区间）。E2 落地后评估是否改为按需/按区间拉取。
+2. **E1 遗留交互**：`/today` 行内「⋯」延期/受阻菜单、跨天提示（次日回看时「昨天」与「今天」的口径提示）。E1 未实现，留待后续 PR。
+
+> 记录时间：2026-11-15；本轮改动接在 `205ec79` 之后。

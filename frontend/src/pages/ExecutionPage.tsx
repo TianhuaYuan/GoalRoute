@@ -218,8 +218,8 @@ export function ExecutionPage() {
               ) : null}
             </p>
           ) : (
-            <div role="status">
-              <p className="execution-recent__body">还没有执行记录</p>
+            <div className="w-full">
+              <EmptyState size="compact" bordered={false} title="还没有执行记录" />
             </div>
           )}
         </section>
@@ -231,8 +231,8 @@ export function ExecutionPage() {
           pagination={false}
           locale={{
             emptyText: (
-              <div role="status" className="mx-auto max-w-[40em] text-left">
-                <p className="m-0">还没有执行记录</p>
+              <div className="mx-auto max-w-[40em] text-left">
+                <EmptyState size="compact" bordered={false} title="还没有执行记录" />
               </div>
             ),
           }}

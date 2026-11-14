@@ -45,6 +45,21 @@ const TONE_DOT_CLASS: Record<StatusTone, string> = {
   'due-soon': 'bg-[var(--gr-warning-fg)]',
 };
 
+/**
+ * 进度摘要里的状态小方块：与圆点同属状态色族，但用 --gr-status-* 的饱和档，
+ * 保证 6px 方块在浅底上仍可辨。映射只留这一份，页面不再各抄一张表。
+ */
+const STATUS_FILL_CLASS: Record<TaskStatus, string> = {
+  TODO: 'bg-[var(--gr-status-todo)]',
+  IN_PROGRESS: 'bg-[var(--gr-status-in-progress)]',
+  BLOCKED: 'bg-[var(--gr-status-blocked)]',
+  COMPLETED: 'bg-[var(--gr-status-completed)]',
+};
+
+export function statusFillClass(status: TaskStatus): string {
+  return STATUS_FILL_CLASS[status];
+}
+
 /** 可编辑状态胶囊与只读徽章共用同一套语义色，避免看板/任务表出现两套配色。 */
 const TONE_SELECT_CLASS: Record<TaskStatus, string> = {
   TODO: 'border-transparent bg-muted text-muted-foreground',

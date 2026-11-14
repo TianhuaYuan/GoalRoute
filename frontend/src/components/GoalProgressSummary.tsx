@@ -1,6 +1,7 @@
 import type { ExecutionLog, Goal, GoalStats, Task, TaskStatus } from '../types';
 import { formatMinutes } from '../utils/format';
 import { ProgressBar } from './ProgressBar';
+import { statusFillClass } from './StatusTag';
 import { Alert } from './ui/alert';
 import { Button } from './ui/button';
 
@@ -20,12 +21,6 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   IN_PROGRESS: '进行中',
   BLOCKED: '受阻',
   COMPLETED: '已完成',
-};
-const STATUS_FILL: Record<TaskStatus, string> = {
-  TODO: 'bg-[var(--gr-status-todo)]',
-  IN_PROGRESS: 'bg-[var(--gr-status-in-progress)]',
-  BLOCKED: 'bg-[var(--gr-status-blocked)]',
-  COMPLETED: 'bg-[var(--gr-status-completed)]',
 };
 
 /**
@@ -86,7 +81,7 @@ export function GoalProgressSummary({
                   >
                     <span
                       aria-hidden="true"
-                      className={`inline-block size-1.5 translate-y-[-1px] ${STATUS_FILL[status]}`}
+                      className={`inline-block size-1.5 translate-y-[-1px] ${statusFillClass(status)}`}
                     />
                     {STATUS_LABEL[status]}
                     <span className="font-mono font-medium text-[var(--gr-ink)] tabular-nums">
