@@ -7,6 +7,8 @@
 - 测量方式：Chrome headless + CDP，1440×900，`getComputedStyle` 与 `getBoundingClientRect` 取真实值与计算样式；截图为本目录 PNG
 
 > 说明：`*-1440.png`、`acceptance-measure.json` 是修复前采集；本次只做了两处最小样式修复（见文末），修复后已用 `tasks-1440-after-fix.png`、`planning-empty-after-fix.png` 复测。A11 指标区改动后另采 `dashboard-1440-a11.png`、`goal-detail-1440-a11.png`。
+>
+> **2026-11-15 重拍（事后批注，原文保留）**：本目录的 PNG 已全部替换为按 `origin/main` = `27f1176` 重新构建的当前界面（旧图统一改名 `*-1108.png` 留档，未删除）。拍摄机位仍为 Chrome headless + CDP、1440×900、DPR 1；逐张文件名、实测像素、sha256(12) 与 `/today` 三档实测见 [`05-test-evidence-index.md`](../../../thesis/05-test-evidence-index.md) §3.1。与本文下方 11-08 记录的差异有两处：① 第 1 节/第 3 节的执行记录为 **3→4 行**（本文记 4→5 行，因当前种子目标的执行记录基线是 3 条，非回归）；② 确认成功的落地按钮现为「查看任务」（本文记「查看阶段任务」）。彩排按 `defense-8min-script.md` 分目标执行：看板/执行/日历用「演示 · 八周 Python 基础」，方案/任务用种子目标；同一目标先拖任务再确认会命中 `SOURCE_VERSION_CONFLICT`（2026-11-15 实测）。
 
 ## 1. A11–A13 逐页判定
 
