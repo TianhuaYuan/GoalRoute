@@ -112,7 +112,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 - 在**自己的终端**补齐对齐：`git fetch origin` → `git switch main` → `git reset --hard origin/main`，然后确认 `git rev-parse HEAD` 为 `17e07e5` 且 `git status` 为空。
 - **给接手人**：拉代码前先跑一次 `git status`；**不要拿半同步的树跑 `docker compose`**——容器名固定 `goalroute-*`，后起的实例会接管正在跑的那一套（§5 坑 4）。
 
-## 5. 最容易踩的坑（原五条 + 2026-11-14 新增三条 + 2026-11-15 新增两条）
+## 5. 最容易踩的坑（原五条 + 2026-11-14 新增三条 + 2026-11-15 新增四条）
 
 | # | 坑 | 症状 | 原因 | 正确做法 |
 | --- | --- | --- | --- | --- |
@@ -145,6 +145,13 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | --- | --- | --- | --- |
 | squash 完不等于合并完 | `gh pr merge --squash` 返回 0、PR 显示 Merged，但本地 `main` 仍停在旧提交，后续提交基于旧基线；本次 #224 就踩到过一次 | `--delete-branch` 会切回 `main` 并尝试快进，但远端已变、本地引用也可能滞后；退出码 0 只代表 API 调用成功，不代表本地工作区已更新 | 合并后**双证**：`git ls-remote origin main`（远端 SHA）与 `gh pr view <n> --json state,mergeCommit`（PR 状态 + squash 后 SHA）互相印证，再 `git pull --ff-only`，最后用 `git rev-parse --short HEAD` 确认本地 HEAD 等于远端；只看到「Merged」不算收尾 |
 | 表格最小宽写死会让减列白减 | PR-A 把默认列从 10 收到 6，但 1024 仍是表 976 / 容器 718（+258），减掉 4 列宽度几乎没变；用户看到「列少了反而更挤」 | 总宽被写死在调用侧（`scroll={{ x: 976 }}`），列显隐只影响渲染，不参与最小宽计算 | 总宽由**当前可见列**求和得出：`DataTable` 内部 `minTableWidth = 勾选列 + Σ(可见列 width ?? minWidth)`，自适应列只给 `minWidth: 172` 不写死宽（`DataTable.tsx:111-116`、`TasksPage.tsx:326-328`）。验收口径是 `containerScrollWidth === containerClientWidth`，不是「看起来还挤」 |
+
+2026-11-15 D1（焦点环）踩出的两个 Tailwind v4 坑，现象 / 根因 / 规避：
+
+| 坑 | 现象 | 根因 | 规避 |
+| --- | --- | --- | --- |
+| `outline-none` 配 `outline-2`：只写宽度不写 style | class 串里 `outline-2` 清清楚楚，DOM 上 `:focus-visible` 也命中了，但截图里没有环；computed 是 `outline-style: none`、`outline-width: 2px`，环等于不存在 | Tailwind v4 的 `outline-2` **只写 `outline-width`**，`outline-none` 又显式写 `outline-style: none`；宽度非 0 但样式为 none 时浏览器不渲染任何轮廓 | 宽度、样式、颜色三件套一起写（`outline-2 outline-solid outline-ring`）；验收只看 computed 的 `outline-style` 与 `outline-width` 两个值，别用「class 在不在」当证据 |
+| 全局 `:focus-visible` 是无 layer 规则，会盖过 utilities | 焦点工具类加上去了却不生效，devtools 里被划掉；改宽度/颜色怎么调都没反应 | `index.css` 里的全局 `:focus-visible` 未放进 `@layer`，层叠优先级高于 `@layer utilities` 里的工具类 | 焦点工具类必须带 `!`（`outline-2! outline-ring!`），或把全局规则移进 `@layer base`；改完同样用 computed style 复核 |
 
 
 ## 6. 不可回退的边界
@@ -343,6 +350,7 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | PR-C 实现（余下五类） | 部分已合：#225 已落地面包屑/圆角/按钮/进度条；仍在办：卡片、空态、状态、表格、页头五类 | [pr-c-plan.md](../testing/evidence/2026-11-15/pr-c/pr-c-plan.md) | 面包屑、圆角、按钮三处由用户拍板后已合；余下五类的范围以用户发话为准，本页不预判结果 |
 | PR-D 实现 | 未开始 | [pr-d-plan.md](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) | 文档给了「必修 4 / 可延后 5 / 不建议 3」；实现范围由用户定 |
 | PR-E | 未开始 | 无 | 尚无清点文档 |
+| 死代码清理：`MetricAnchor` + `.dash-meter` | 未做，**等 `/today` 合完再动** | 2026-11-15 独立复核：`MetricAnchor.tsx:99` 仍是手写进度条（`style={{ width: \`${meter.percent}%\` }}`），`index.css:567-580` 的 `.dash-meter` / `.dash-meter__fill` 与 `:755` 的覆盖规则仍在；页面上 `.dash-meter` 计数为 0（未挂载），只有它自己的测试引用 | 延后原因：`/today` 可能同改 `index.css`，同时改一个文件容易冲突。删除时**连它的测试一起删**——现在这份测试守的是一段没人用的代码，比没有测试更糟 |
 
 **仍未关闭的数字/口径遗留**
 
