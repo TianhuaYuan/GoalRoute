@@ -4,7 +4,7 @@
 >
 > 【历史快照 2026-11-03】**已执行的是工程健康检查**（后端 pytest 5 passed、前端 build 通过），不是业务用例。**没有任何 R/CA 用例 Pass。** Confirm Apply、正式 Alembic、Proposal 持久化仍为 BLOCK 时，确认相关项保持 Pending。
 >
-> 【最新状态 2026-11-14 校对】后端 `pytest -q` 实测 `214 passed`（真实 PostgreSQL 容器/CI，含契约、安全负向、边界、并发、目标/任务编辑、智能体会话、规划超时、provider 与质量断言、模型配置）；前端 `25 files / 158 passed`。本机开发环境的正式 Alembic（`0001`→`0009`，`head` 为 `0009_model_settings_audit`）、Proposal 持久化、Confirm Apply 已按 `D-2026-11-03-16` 签关闭；闸 4 为条件关闭、**未做人工 UI 点检**（`D-2026-11-04-01`）；生产/共享环境仍 **BLOCK**。测试策略与进度细节以 [`STRATEGY.md`](STRATEGY.md) 与 [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md) 为准。
+> 【最新状态 2026-11-15 校对】后端 `pytest -q` 实测 `214 passed`（真实 PostgreSQL 容器/CI，含契约、安全负向、边界、并发、目标/任务编辑、智能体会话、规划超时、provider 与质量断言、模型配置）；前端 `26 files / 163 passed`（CI run `43621982050` 实测；较 11-14 的 25/158 增 1 文件 5 用例）。本机开发环境的正式 Alembic（`0001`→`0009`，`head` 为 `0009_model_settings_audit`）、Proposal 持久化、Confirm Apply 已按 `D-2026-11-03-16` 签关闭；闸 4 为条件关闭、**未做人工 UI 点检**（`D-2026-11-04-01`）；生产/共享环境仍 **BLOCK**。测试策略与进度细节以 [`STRATEGY.md`](STRATEGY.md) 与 [`docs/PROJECT_STATUS.md`](../PROJECT_STATUS.md) 为准。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -12,6 +12,7 @@
 | [`ACCEPTANCE_CHECKLIST.md`](ACCEPTANCE_CHECKLIST.md) | 验收清单：未确认不改数、确认后多视图一致、归属隔离、写入与审计同事务，以及学校节点 2026-11-13 / 2026-12-18 / 2027-01-17。 |
 | [`cases/R-core.md`](cases/R-core.md) | 补充用例明细（R1–R12）。步骤以该文件为准；能否标 Pass 以验收清单和策略中的证据规则为准。 |
 | [`cases/prototype-11-13.md`](cases/prototype-11-13.md) | 11-13 原型走查脚本。只验页面可达、演示标识与「无正式写入」；Mock 证据标 Mock，事务类用例保持 Pending。 |
+| [`evidence/2026-11-15/`](evidence/2026-11-15/) | 2026-11-15 设计批（PR-A → PR-D）的证据：`mobile/` 为 PR-A 前平板基线、PR-A 后 6 列尺寸与深色回归；`hero/` 为 1440 首屏「一页一个主角」13 页核验；`pr-b/`、`pr-b1/` 分别为文案改写与任务表自适应的实测与复跑脚本；`pr-c/`、`pr-d/` 为只清点阶段的两份方案（九类重复实现、交互态/键盘/错误态）。各目录说明见其内 README 或 `*-plan.md`。 |
 | [`evidence/2026-11-14/`](evidence/2026-11-14/) | 2026-11-14 环境收尾复测证据：九页截图与量测、三页（统计／看板／日历）console 与失败请求检查，全程只读。另含第六轮全站巡检（改前基线）与第七轮改后复测，说明与复跑命令见 [`evidence/2026-11-14/round6-audit/README.md`](evidence/2026-11-14/round6-audit/README.md)。 |
 
 事实来源：`AGENTS.md`、`docs/00-project-brief.md`、`docs/requirements.md`、`docs/design/01-proposal-and-apply-contract.md`（Contract v0.1）、ADR-0004、ADR-0005、`docs/ai/WORKFLOW.md`。当前 BLOCK 见仓库 `README.md` 与 `docs/decisions/detailed-design-decision-log.md` §6。
