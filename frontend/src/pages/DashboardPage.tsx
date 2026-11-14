@@ -427,7 +427,7 @@ export function DashboardPage() {
                     className="grid grid-cols-[minmax(120px,220px)_minmax(0,1fr)_48px_128px] items-center gap-x-4"
                   >
                     <span className="truncate text-sm text-[var(--gr-ink)]">{band.goal.title}</span>
-                    <span className="h-2 overflow-hidden rounded-full bg-[var(--gr-hairline)]">
+                    <span className="h-2 overflow-hidden rounded-full bg-[var(--gr-track)]">
                       <span
                         className="block h-full rounded-full bg-[var(--gr-accent)] transition-[width] duration-200 ease-out"
                         style={{ width: `${band.percent}%` }}
@@ -516,7 +516,7 @@ export function DashboardPage() {
                     </TableCell>
                     <TableCell className="py-3">
                       <div className="flex items-center gap-2">
-                        <span className="h-1 w-20 overflow-hidden rounded-[2px] bg-[var(--gr-hairline)]">
+                        <span className="h-1 w-20 overflow-hidden rounded-[2px] bg-[var(--gr-track)]">
                           <span
                             className="block h-full bg-[var(--gr-accent)]"
                             style={{ width: `${percentOf(row.stats.completionRate)}%` }}

@@ -351,11 +351,11 @@ export function GoalsPage() {
                         </span>
                       </div>
 
-                      <span className="flex items-baseline gap-2">
-                        <span className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--gr-hairline)]">
+                      <span className="flex items-center gap-2">
+                        <span className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--gr-track)]">
                           <span className="block h-full bg-[var(--gr-accent)]" style={{ width: `${percent}%` }} />
                         </span>
-                        <span className="font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                        <span className="font-mono text-sm leading-none font-medium text-[var(--gr-ink)] tabular-nums">
                           {percent}%
                         </span>
                       </span>

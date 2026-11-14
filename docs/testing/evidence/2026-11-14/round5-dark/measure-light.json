@@ -1,0 +1,843 @@
+{
+  "capturedAt": "2026-11-14T06:42:10.146Z",
+  "theme": "light",
+  "base": "http://127.0.0.1:5173",
+  "loginStatus": 200,
+  "goals": [
+    {
+      "id": "01M7BX4PWXDBBBCB7B281Y2C66",
+      "title": "演示 · 每周三次跑步"
+    },
+    {
+      "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+      "title": "演示 · 八周 Python 基础"
+    },
+    {
+      "id": "01M6XABCYNPQDHB69D006Y0SYX",
+      "title": "演示：三个月掌握 Python 基础"
+    }
+  ],
+  "pages": {
+    "1280": {},
+    "1440": {
+      "login": {
+        "path": "/login",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "lastBottom": 0,
+        "bottomGap": 900,
+        "h1": null,
+        "h1Style": null,
+        "mutedStyle": null,
+        "headerStyle": null,
+        "sidebarStyle": null,
+        "cardStyle": null,
+        "tableRowStyle": null,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": null,
+        "tones": [],
+        "bodyText": "G GoalRoute 把长期目标拆成每天能推进的一步 阶段、任务、执行记录和日历读同一份数据；调整计划先看差异，再决定是否应用。 登录 用邮箱和口令继续。 邮箱 口令 登录 注册并登录"
+      },
+      "dashboard": {
+        "path": "/dashboard",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1351,
+        "lastBottom": 1350.5,
+        "bottomGap": 0,
+        "h1": "统计",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": {
+          "color": "rgb(115, 115, 115)",
+          "fontSize": "13px"
+        },
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "10px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "tableRowStyle": {
+          "borderBottomWidth": "1px",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "backgroundColor": "rgba(0, 0, 0, 0)"
+        },
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": {
+          "width": 1120,
+          "fits": true
+        },
+        "tones": [
+          {
+            "tone": "todo",
+            "backgroundColor": "rgb(115, 115, 115)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "rgb(37, 99, 235)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "blocked",
+            "backgroundColor": "rgb(185, 56, 21)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgb(6, 118, 71)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 本地 API v0.1.0 工作台 统计 演 演示用户 目标列表 统计 统计 重新读取 新建目标 总进度 24% 4 / 17 已完成 逾期 3 先处理 本周投入 230 分钟 3 条记录 已确认任务 14 3 个目标 当前推进 演示：三个月掌握 Python 基础 编程学习 · 截止 2027-02-06 · 每周 600 分钟 完成进度 20% 当前阶段 第 1 站 3 天内到期 1项 逾期 2项 任务 1 / 5项 计划分钟 375 实际分钟 0 打开目标详情 各目标完成率 整体 24% · 4 /"
+      },
+      "goals": {
+        "path": "/goals",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "lastBottom": 806,
+        "bottomGap": 94,
+        "h1": "目标",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": null,
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "tableRowStyle": null,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": null,
+        "tones": [
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.1)",
+            "color": "rgb(37, 99, 235)",
+            "borderTopColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.3)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.1)",
+            "color": "rgb(37, 99, 235)",
+            "borderTopColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.3)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.1)",
+            "color": "rgb(37, 99, 235)",
+            "borderTopColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.3)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 本地 API v0.1.0 工作台 目标列表 演 演示用户 目标 新建目标 进行中目标 3 共 3 个目标 整体完成率 22% 4 / 17 项任务 逾期任务 4 4 项 3 天内到期 本周投入 217 分钟 计划 19 小时 全部 进行中 已完成 3 演示 · 每周三次跑步 逾期 1 临期 1 进行中 25% 下一里程碑 跑一次 5 公里 逾期 1 天 截止日 2026-12-14 投入 / 计划 85 / 300 演示 · 八周 Python 基础 逾期 1 临期 2 进行中 25% 下一里程碑 拆函"
+      },
+      "goal-detail": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1382,
+        "lastBottom": 1382.390625,
+        "bottomGap": 0,
+        "h1": "演示 · 八周 Python 基础",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": {
+          "color": "rgb(115, 115, 115)",
+          "fontSize": "13px"
+        },
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": null,
+        "tableRowStyle": null,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": null,
+        "tones": [],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 演 演示用户 目标列表 演示 · 八周 Python 基础 演示 · 八周 Python 基础 编辑目标 更多 记录执行 路线脊柱 已铺 2 / 8 当前 第 1 站 逾期 1 临期 2 已完成 进行中 临期 逾期 待办 打基础 站点 01 · 3 项 · 已完成 2/3 · 4 小时 30 分 · "
+      },
+      "tasks": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "lastBottom": 784.390625,
+        "bottomGap": 115.609375,
+        "h1": "阶段任务",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": {
+          "color": "rgb(115, 115, 115)",
+          "fontSize": "13px"
+        },
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "tableRowStyle": {
+          "borderBottomWidth": "1px",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "backgroundColor": "rgba(0, 0, 0, 0)"
+        },
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": {
+          "width": 1118,
+          "fits": true
+        },
+        "tones": [
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 阶段任务 演 演示用户 目标列表 演示 · 八周 Python 基础 阶段任务 阶段任务 列表 看板 日历 记录执行 提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。 先处理已逾期，再检查即将到期与受阻。 列 阶段 ↕ 任务 ↕ 状态 期限 优先级 预计分钟 完成条件 提醒 操作 打基"
+      },
+      "board": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "lastBottom": 880,
+        "bottomGap": 20,
+        "h1": "任务看板",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": {
+          "color": "rgb(115, 115, 115)",
+          "fontSize": "13px"
+        },
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": null,
+        "tableRowStyle": null,
+        "board": {
+          "rows": 8,
+          "surfaceStyle": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopWidth": "1px",
+            "borderTopColor": "rgb(229, 229, 229)",
+            "borderRadius": "6px",
+            "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+          },
+          "colStyle": {
+            "backgroundColor": "oklab(0.951485 0.0000432372 0.0000190559)",
+            "borderTopWidth": "1px",
+            "borderRadius": "10px"
+          }
+        },
+        "table": null,
+        "tones": [
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 任务看板 演 演示用户 目标列表 演示 · 八周 Python 基础 任务看板 任务看板 列表 看板 日历 记录执行 待办 5 尚未开始 拆函数练习 逾期 2 天 · 函数与模块 · 1 小时 30 分 待办 读标准库文档 3 天后到期 · 函数与模块 · 1 小时 待办 命令行记账工具 8 天后到期"
+      },
+      "execution": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1146,
+        "lastBottom": 1146.28125,
+        "bottomGap": 0,
+        "h1": "执行记录",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": {
+          "color": "rgb(115, 115, 115)",
+          "fontSize": "13px"
+        },
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "tableRowStyle": {
+          "borderBottomWidth": "1px",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "backgroundColor": "rgba(0, 0, 0, 0)"
+        },
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": {
+          "width": 1118,
+          "fits": true
+        },
+        "tones": [],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 执行记录 演 演示用户 目标列表 演示 · 八周 Python 基础 执行记录 执行记录 更多 任务 选择已确认的任务 装好环境并跑通 Hello World（已完成） 掌握变量与循环（已完成） 写第一个小脚本（进行中） 拆函数练习（待办） 读标准库文档（待办） 命令行记账工具（待办） 给项目加测试（"
+      },
+      "planning": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 900,
+        "lastBottom": 900,
+        "bottomGap": 0,
+        "h1": "方案预览",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": {
+          "color": "rgb(115, 115, 115)",
+          "fontSize": "13px"
+        },
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": null,
+        "tableRowStyle": null,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": null,
+        "tones": [],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 方案预览 演 演示用户 目标列表 演示 · 八周 Python 基础 方案预览 方案预览 当前没有待审方案 按已确认任务生成一份调整建议，先看差异再决定是否应用。 生成调整建议 说明 搜索或跳转 跳转到目标、任务视图，或切换主题"
+      },
+      "calendar": {
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+        "theme": "light",
+        "darkClass": false,
+        "colorScheme": "light",
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "pageColor": "rgb(10, 10, 10)",
+        "scrollH": 1427,
+        "lastBottom": 1427.09375,
+        "bottomGap": 0,
+        "h1": "日历",
+        "h1Style": {
+          "color": "rgb(10, 10, 10)",
+          "fontSize": "20px"
+        },
+        "mutedStyle": {
+          "color": "rgb(115, 115, 115)",
+          "fontSize": "13px"
+        },
+        "headerStyle": {
+          "backgroundColor": "oklab(0.985098 0.0000447631 0.0000197291 / 0.75)",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "boxShadow": "none"
+        },
+        "sidebarStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderRightColor": "rgb(229, 229, 229)"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "tableRowStyle": {
+          "borderBottomWidth": "1px",
+          "borderBottomColor": "rgb(229, 229, 229)",
+          "backgroundColor": "rgba(0, 0, 0, 0)"
+        },
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null
+        },
+        "table": {
+          "width": 1118,
+          "fits": true
+        },
+        "tones": [],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 日历 演 演示用户 目标列表 演示 · 八周 Python 基础 日历 日历 按计划 已完成 即将到期 已逾期 2026年11月 上月 下月 今天 星期一 周一 星期二 周二 星期三 周三 星期四 周四 星期五 周五 星期六 周六 星期日 周日 2026年10月26日 26日 2026年10月27日 "
+      }
+    }
+  },
+  "tokens": {
+    "tokens": {
+      "--background": {
+        "resolved": "rgb(250, 250, 250)",
+        "asText": "rgb(250, 250, 250)",
+        "asFill": "rgb(250, 250, 250)"
+      },
+      "--foreground": {
+        "resolved": "rgb(10, 10, 10)",
+        "asText": "rgb(10, 10, 10)",
+        "asFill": "rgb(10, 10, 10)"
+      },
+      "--card": {
+        "resolved": "rgb(255, 255, 255)",
+        "asText": "rgb(255, 255, 255)",
+        "asFill": "rgb(255, 255, 255)"
+      },
+      "--card-foreground": {
+        "resolved": "rgb(10, 10, 10)",
+        "asText": "rgb(10, 10, 10)",
+        "asFill": "rgb(10, 10, 10)"
+      },
+      "--popover": {
+        "resolved": "rgb(255, 255, 255)",
+        "asText": "rgb(255, 255, 255)",
+        "asFill": "rgb(255, 255, 255)"
+      },
+      "--popover-foreground": {
+        "resolved": "rgb(10, 10, 10)",
+        "asText": "rgb(10, 10, 10)",
+        "asFill": "rgb(10, 10, 10)"
+      },
+      "--primary": {
+        "resolved": "rgb(23, 23, 23)",
+        "asText": "rgb(23, 23, 23)",
+        "asFill": "rgb(23, 23, 23)"
+      },
+      "--primary-foreground": {
+        "resolved": "rgb(250, 250, 250)",
+        "asText": "rgb(250, 250, 250)",
+        "asFill": "rgb(250, 250, 250)"
+      },
+      "--muted": {
+        "resolved": "rgb(244, 244, 245)",
+        "asText": "rgb(244, 244, 245)",
+        "asFill": "rgb(244, 244, 245)"
+      },
+      "--muted-foreground": {
+        "resolved": "rgb(115, 115, 115)",
+        "asText": "rgb(115, 115, 115)",
+        "asFill": "rgb(115, 115, 115)"
+      },
+      "--accent": {
+        "resolved": "rgb(245, 245, 245)",
+        "asText": "rgb(245, 245, 245)",
+        "asFill": "rgb(245, 245, 245)"
+      },
+      "--accent-foreground": {
+        "resolved": "rgb(23, 23, 23)",
+        "asText": "rgb(23, 23, 23)",
+        "asFill": "rgb(23, 23, 23)"
+      },
+      "--border": {
+        "resolved": "rgb(229, 229, 229)",
+        "asText": "rgb(229, 229, 229)",
+        "asFill": "rgb(229, 229, 229)"
+      },
+      "--input": {
+        "resolved": "rgb(229, 229, 229)",
+        "asText": "rgb(229, 229, 229)",
+        "asFill": "rgb(229, 229, 229)"
+      },
+      "--accent-strong": {
+        "resolved": "rgb(37, 99, 235)",
+        "asText": "rgb(37, 99, 235)",
+        "asFill": "rgb(37, 99, 235)"
+      },
+      "--hover": {
+        "resolved": "rgb(245, 245, 245)",
+        "asText": "rgb(245, 245, 245)",
+        "asFill": "rgb(245, 245, 245)"
+      },
+      "--sidebar": {
+        "resolved": "rgb(255, 255, 255)",
+        "asText": "rgb(255, 255, 255)",
+        "asFill": "rgb(255, 255, 255)"
+      },
+      "--sidebar-accent": {
+        "resolved": "rgb(245, 245, 245)",
+        "asText": "rgb(245, 245, 245)",
+        "asFill": "rgb(245, 245, 245)"
+      },
+      "--gr-ink": {
+        "resolved": "rgb(10, 10, 10)",
+        "asText": "rgb(10, 10, 10)",
+        "asFill": "rgb(10, 10, 10)"
+      },
+      "--gr-slate": {
+        "resolved": "rgb(82, 82, 82)",
+        "asText": "rgb(82, 82, 82)",
+        "asFill": "rgb(82, 82, 82)"
+      },
+      "--gr-muted": {
+        "resolved": "rgb(115, 115, 115)",
+        "asText": "rgb(115, 115, 115)",
+        "asFill": "rgb(115, 115, 115)"
+      },
+      "--gr-hairline": {
+        "resolved": "rgb(229, 229, 229)",
+        "asText": "rgb(229, 229, 229)",
+        "asFill": "rgb(229, 229, 229)"
+      },
+      "--gr-rule": {
+        "resolved": "rgb(229, 229, 229)",
+        "asText": "rgb(229, 229, 229)",
+        "asFill": "rgb(229, 229, 229)"
+      },
+      "--gr-row-line": {
+        "resolved": "rgb(229, 229, 229)",
+        "asText": "rgb(229, 229, 229)",
+        "asFill": "rgb(229, 229, 229)"
+      },
+      "--gr-track": {
+        "resolved": "rgb(229, 229, 229)",
+        "asText": "rgb(229, 229, 229)",
+        "asFill": "rgb(229, 229, 229)"
+      },
+      "--gr-accent": {
+        "resolved": "rgb(37, 99, 235)",
+        "asText": "rgb(37, 99, 235)",
+        "asFill": "rgb(37, 99, 235)"
+      },
+      "--gr-danger-fg": {
+        "resolved": "rgb(180, 35, 24)",
+        "asText": "rgb(180, 35, 24)",
+        "asFill": "rgb(180, 35, 24)"
+      },
+      "--gr-danger-bg": {
+        "resolved": "oklab(0.948264 0.0164033 0.00926885)",
+        "asText": "oklab(0.948264 0.0164033 0.00926885)",
+        "asFill": "oklab(0.948264 0.0164033 0.00926885)"
+      },
+      "--gr-danger-border": {
+        "resolved": "oklab(0.878691 0.0473028 0.0267394)",
+        "asText": "oklab(0.878691 0.0473028 0.0267394)",
+        "asFill": "oklab(0.878691 0.0473028 0.0267394)"
+      },
+      "--gr-warning-fg": {
+        "resolved": "rgb(147, 55, 13)",
+        "asText": "rgb(147, 55, 13)",
+        "asFill": "rgb(147, 55, 13)"
+      },
+      "--gr-warning-bg": {
+        "resolved": "oklab(0.956512 0.00959175 0.0180582)",
+        "asText": "oklab(0.956512 0.00959175 0.0180582)",
+        "asFill": "oklab(0.956512 0.00959175 0.0180582)"
+      },
+      "--gr-warning-border": {
+        "resolved": "oklab(0.908869 0.0255034 0.0481224)",
+        "asText": "oklab(0.908869 0.0255034 0.0481224)",
+        "asFill": "oklab(0.908869 0.0255034 0.0481224)"
+      },
+      "--gr-caution-fg": {
+        "resolved": "rgb(185, 56, 21)",
+        "asText": "rgb(185, 56, 21)",
+        "asFill": "rgb(185, 56, 21)"
+      },
+      "--gr-caution-bg": {
+        "resolved": "oklab(0.954118 0.0132871 0.0127451)",
+        "asText": "oklab(0.954118 0.0132871 0.0127451)",
+        "asFill": "oklab(0.954118 0.0132871 0.0127451)"
+      },
+      "--gr-caution-border": {
+        "resolved": "oklab(0.898355 0.0371234 0.0356508)",
+        "asText": "oklab(0.898355 0.0371234 0.0356508)",
+        "asFill": "oklab(0.898355 0.0371234 0.0356508)"
+      },
+      "--gr-success-fg": {
+        "resolved": "rgb(6, 118, 71)",
+        "asText": "rgb(6, 118, 71)",
+        "asFill": "rgb(6, 118, 71)"
+      },
+      "--gr-success-bg": {
+        "resolved": "oklab(0.953898 -0.0144927 0.00661622)",
+        "asText": "oklab(0.953898 -0.0144927 0.00661622)",
+        "asFill": "oklab(0.953898 -0.0144927 0.00661622)"
+      },
+      "--gr-success-border": {
+        "resolved": "oklab(0.903977 -0.0377527 0.0171706)",
+        "asText": "oklab(0.903977 -0.0377527 0.0171706)",
+        "asFill": "oklab(0.903977 -0.0377527 0.0171706)"
+      },
+      "--gr-status-todo": {
+        "resolved": "rgb(115, 115, 115)",
+        "asText": "rgb(115, 115, 115)",
+        "asFill": "rgb(115, 115, 115)"
+      },
+      "--gr-status-in-progress": {
+        "resolved": "rgb(37, 99, 235)",
+        "asText": "rgb(37, 99, 235)",
+        "asFill": "rgb(37, 99, 235)"
+      },
+      "--gr-status-blocked": {
+        "resolved": "rgb(180, 83, 9)",
+        "asText": "rgb(180, 83, 9)",
+        "asFill": "rgb(180, 83, 9)"
+      },
+      "--gr-status-completed": {
+        "resolved": "rgb(163, 163, 163)",
+        "asText": "rgb(163, 163, 163)",
+        "asFill": "rgb(163, 163, 163)"
+      },
+      "--gr-board-col": {
+        "resolved": "oklab(0.951485 0.0000432372 0.0000190559)",
+        "asText": "oklab(0.951485 0.0000432372 0.0000190559)",
+        "asFill": "oklab(0.951485 0.0000432372 0.0000190559)"
+      },
+      "--gr-card-border": {
+        "resolved": "rgb(229, 229, 229)",
+        "asText": "rgb(229, 229, 229)",
+        "asFill": "rgb(229, 229, 229)"
+      },
+      "--gr-card-border-hover": {
+        "resolved": "oklab(0.797562 0.0000362313 0.0000159848)",
+        "asText": "oklab(0.797562 0.0000362313 0.0000159848)",
+        "asFill": "oklab(0.797562 0.0000362313 0.0000159848)"
+      }
+    },
+    "theme": "light",
+    "darkClass": false
+  }
+}

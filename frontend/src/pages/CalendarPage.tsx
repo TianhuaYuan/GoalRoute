@@ -6,7 +6,6 @@ import { Button } from '../components/ui/button';
 import { DataTable } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
-import { StatusTag } from '../components/StatusTag';
 import { useDemoStore } from '../store';
 import type { GoalCalendar, GoalCalendarWeek } from '../types';
 import FullCalendar from '@fullcalendar/react';
@@ -15,6 +14,16 @@ import dayGridPlugin from '@fullcalendar/react/daygrid';
 import zhCnLocale from '@fullcalendar/react/locales/zh-cn';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
+
+/** 日历事件只有四类，颜色全部来自语义 token；图例与事件块共用同一组修饰类。 */
+type EventTone = 'normal' | 'done' | 'due-soon' | 'overdue';
+
+const LEGEND: { tone: EventTone; label: string }[] = [
+  { tone: 'normal', label: '按计划' },
+  { tone: 'done', label: '已完成' },
+  { tone: 'due-soon', label: '即将到期' },
+  { tone: 'overdue', label: '已逾期' },
+];
 
 export function CalendarPage() {
   const { goalId = '' } = useParams();
@@ -25,6 +34,18 @@ export function CalendarPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [monthTitle, setMonthTitle] = useState('');
   const calendarRef = useRef<CalendarRef>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  /** 跨月单元格没有稳定类名，用 data-date 与当前月比对后打标记，样式统一挂在 .gr-cal-outside 上。 */
+  const markOutsideDays = (viewStart: Date) => {
+    const root = wrapRef.current;
+    if (!root) return;
+    const monthKey = `${viewStart.getFullYear()}-${String(viewStart.getMonth() + 1).padStart(2, '0')}`;
+    root.querySelectorAll<HTMLElement>('[role="cell"][data-date]').forEach((cell) => {
+      const date = cell.dataset.date ?? '';
+      cell.classList.toggle('gr-cal-outside', date !== '' && date.slice(0, 7) !== monthKey);
+    });
+  };
 
   useEffect(() => {
     if (!goalId) return;
@@ -47,24 +68,23 @@ export function CalendarPage() {
 
   const events = useMemo(
     () =>
-      (calendar?.events ?? []).map((event) => ({
-        id: event.taskId,
-        title: event.title,
-        start: event.dueDate,
-        allDay: true,
-        // FullCalendar 7 已把 backgroundColor / textColor 合并成 color / contrastColor；
-        // 继续写旧字段会被忽略，事件会退回无色底（2026-11-07 实测）。
-        color: event.isCompleted
-          ? 'var(--gr-status-completed)'
+      (calendar?.events ?? []).map((event) => {
+        const tone: EventTone = event.isCompleted
+          ? 'done'
           : event.isOverdue
-            ? 'var(--gr-brick)'
+            ? 'overdue'
             : event.isDueSoon
-              ? 'var(--gr-amber)'
-              : 'var(--gr-indigo)',
-        // 事件实底在暗色主题会整体提亮，文字必须跟着主题反转；浅色白字 / 暗色深墨均 ≥4.5:1。
-        contrastColor: 'var(--gr-cal-event-text)',
-        className: 'gr-cal-event',
-      })),
+              ? 'due-soon'
+              : 'normal';
+        return {
+          id: event.taskId,
+          title: event.title,
+          start: event.dueDate,
+          allDay: true,
+          // 只给修饰类，底色/文字/左侧色条都在 CSS 里按语义 token 取，深浅主题同一套。
+          className: `gr-cal-event gr-cal-event--${tone}`,
+        };
+      }),
     [calendar],
   );
 
@@ -109,10 +129,13 @@ export function CalendarPage() {
           />
         </div>
       ) : null}
-      <div className="gr-calendar-legend">
-        <StatusTag tone="done" />
-        <StatusTag tone="overdue" />
-        <StatusTag tone="due-soon" />
+      <div className="gr-calendar-legend" aria-label="日历图例">
+        {LEGEND.map((item) => (
+          <span key={item.tone} className={`gr-cal-legend__item gr-cal-legend__item--${item.tone}`}>
+            <span className="gr-cal-legend__swatch" aria-hidden="true" />
+            {item.label}
+          </span>
+        ))}
       </div>
       {calendar && events.length === 0 ? (
         <EmptyState
@@ -140,20 +163,30 @@ export function CalendarPage() {
           </Button>
         </div>
       </div>
-      <FullCalendar
-        // 事件是异步载入的；用 key 在数据到达后重挂一次，initialDate 才会落到第一个事件所在的月份。
-        key={calendar ? 'loaded' : 'pending'}
-        ref={calendarRef}
-        plugins={[dayGridPlugin]}
-        initialView="dayGridMonth"
-        initialDate={events[0]?.start ?? (goal.dueDate || undefined)}
-        height="auto"
-        locales={[zhCnLocale]}
-        locale="zh-cn"
-        events={events}
-        datesSet={(arg) => setMonthTitle(arg.view.title)}
-        headerToolbar={false}
-      />
+      <div className="gr-calendar" ref={wrapRef}>
+        <FullCalendar
+          // 事件是异步载入的；用 key 在数据到达后重挂一次，initialDate 才会落到第一个事件所在的月份。
+          key={calendar ? 'loaded' : 'pending'}
+          ref={calendarRef}
+          plugins={[dayGridPlugin]}
+          initialView="dayGridMonth"
+          initialDate={events[0]?.start ?? (goal.dueDate || undefined)}
+          height="auto"
+          locales={[zhCnLocale]}
+          locale="zh-cn"
+          events={events}
+          datesSet={(arg) => {
+            setMonthTitle(arg.view.title);
+            // currentStart 是可见区间的起点（月视图会从上一月的周一开始），
+            // 主月份要用 getDate() 取到的锚点日期，否则跨月标记会整体错一个月。
+            const anchor = calendarRef.current?.getApi().getDate() ?? arg.view.currentStart;
+            markOutsideDays(anchor);
+            // datesSet 早于部分单元格布局完成，下一帧再补一次，避免跨月标记漏刷。
+            requestAnimationFrame(() => markOutsideDays(anchor));
+          }}
+          headerToolbar={false}
+        />
+      </div>
       {calendar && events.length > 0 ? (
         <>
           <h2 className="mt-12 mb-3 text-lg leading-6 font-semibold text-foreground">每周负载（U-12）</h2>

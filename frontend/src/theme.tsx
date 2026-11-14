@@ -18,38 +18,62 @@ type ThemeMode = 'light' | 'dark';
 interface ThemeModeApi {
   dark: boolean;
   mode: ThemeMode;
+  /** 是否已经手动选过主题；未选过时跟随系统 */
+  explicit: boolean;
   toggle: () => void;
 }
 
 const STORAGE_KEY = 'goalroute-theme';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-function initialMode(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
+function storedMode(): ThemeMode | null {
+  if (typeof window === 'undefined') return null;
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored === 'light' || stored === 'dark') return stored;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return stored === 'light' || stored === 'dark' ? stored : null;
 }
 
-const defaultApi: ThemeModeApi = { dark: false, mode: 'light', toggle: () => {} };
+function systemDark(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.(DARK_QUERY).matches);
+}
+
+const defaultApi: ThemeModeApi = { dark: false, mode: 'light', explicit: false, toggle: () => {} };
 
 const ThemeModeContext = createContext<ThemeModeApi>(defaultApi);
 
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<ThemeMode>(initialMode);
+  /* 只持久化「手动选择」；null 表示跟随系统，系统变化时实时跟随 */
+  const [choice, setChoice] = useState<ThemeMode | null>(storedMode);
+  const [system, setSystem] = useState(systemDark);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = mode;
-    document.documentElement.style.colorScheme = mode;
-    window.localStorage.setItem(STORAGE_KEY, mode);
+    const media = window.matchMedia?.(DARK_QUERY);
+    if (!media) return;
+    const onChange = (event: MediaQueryListEvent) => setSystem(event.matches);
+    media.addEventListener?.('change', onChange);
+    return () => media.removeEventListener?.('change', onChange);
+  }, []);
+
+  const mode: ThemeMode = choice ?? (system ? 'dark' : 'light');
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = mode;
+    root.classList.toggle('dark', mode === 'dark');
+    root.style.colorScheme = mode;
   }, [mode]);
 
   const api = useMemo<ThemeModeApi>(
     () => ({
       dark: mode === 'dark',
       mode,
-      toggle: () => setMode((current) => (current === 'dark' ? 'light' : 'dark')),
+      explicit: choice !== null,
+      toggle: () => {
+        const next: ThemeMode = mode === 'dark' ? 'light' : 'dark';
+        window.localStorage.setItem(STORAGE_KEY, next);
+        setChoice(next);
+      },
     }),
-    [mode],
+    [choice, mode],
   );
 
   return <ThemeModeContext.Provider value={api}>{children}</ThemeModeContext.Provider>;
