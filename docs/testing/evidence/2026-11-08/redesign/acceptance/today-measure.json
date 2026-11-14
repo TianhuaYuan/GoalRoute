@@ -1,0 +1,400 @@
+{
+  "capturedAt": "2026-11-14T20:04:20.598Z",
+  "base": "http://127.0.0.1:8090",
+  "commit": "27f1176",
+  "page": "/today",
+  "light": {
+    "768": {
+      "viewport": 768,
+      "themeClass": "",
+      "bodyBg": "rgb(250, 250, 250)",
+      "horizontalOverflowPx": 0,
+      "oobCount": 0,
+      "oobTop": [],
+      "rowsTotal": 2,
+      "rowsInView": 2,
+      "rowTops": [
+        218,
+        275
+      ],
+      "minContrast": {
+        "text": "逾期 2 天",
+        "ratio": 4.57,
+        "fontSize": 12,
+        "fontWeight": "400",
+        "color": "rgb(231, 0, 11)",
+        "bg": "rgb(250, 250, 250)"
+      },
+      "lowest5": [
+        {
+          "text": "逾期 2 天",
+          "ratio": 4.57,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(231, 0, 11)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "逾期 1 天",
+          "ratio": 4.57,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(231, 0, 11)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "今天 ·",
+          "ratio": 5.11,
+          "fontSize": 13,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "演示 · 八周 Python 基础",
+          "ratio": 5.11,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "90",
+          "ratio": 5.11,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        }
+      ],
+      "scrollHeight": 900
+    },
+    "1024": {
+      "viewport": 1024,
+      "themeClass": "",
+      "bodyBg": "rgb(250, 250, 250)",
+      "horizontalOverflowPx": 0,
+      "oobCount": 0,
+      "oobTop": [],
+      "rowsTotal": 2,
+      "rowsInView": 2,
+      "rowTops": [
+        218,
+        275
+      ],
+      "minContrast": {
+        "text": "逾期 2 天",
+        "ratio": 4.57,
+        "fontSize": 12,
+        "fontWeight": "400",
+        "color": "rgb(231, 0, 11)",
+        "bg": "rgb(250, 250, 250)"
+      },
+      "lowest5": [
+        {
+          "text": "逾期 2 天",
+          "ratio": 4.57,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(231, 0, 11)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "逾期 1 天",
+          "ratio": 4.57,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(231, 0, 11)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "今天 ·",
+          "ratio": 5.11,
+          "fontSize": 13,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "演示 · 八周 Python 基础",
+          "ratio": 5.11,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "90",
+          "ratio": 5.11,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        }
+      ],
+      "scrollHeight": 900
+    },
+    "1440": {
+      "viewport": 1440,
+      "themeClass": "",
+      "bodyBg": "rgb(250, 250, 250)",
+      "horizontalOverflowPx": 0,
+      "oobCount": 0,
+      "oobTop": [],
+      "rowsTotal": 2,
+      "rowsInView": 2,
+      "rowTops": [
+        218,
+        275
+      ],
+      "minContrast": {
+        "text": "逾期 2 天",
+        "ratio": 4.57,
+        "fontSize": 12,
+        "fontWeight": "400",
+        "color": "rgb(231, 0, 11)",
+        "bg": "rgb(250, 250, 250)"
+      },
+      "lowest5": [
+        {
+          "text": "逾期 2 天",
+          "ratio": 4.57,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(231, 0, 11)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "逾期 1 天",
+          "ratio": 4.57,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(231, 0, 11)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "今天 ·",
+          "ratio": 5.11,
+          "fontSize": 13,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "演示 · 八周 Python 基础",
+          "ratio": 5.11,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        },
+        {
+          "text": "90",
+          "ratio": 5.11,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(107, 107, 107)",
+          "bg": "rgb(250, 250, 250)"
+        }
+      ],
+      "scrollHeight": 900
+    }
+  },
+  "dark": {
+    "768": {
+      "viewport": 768,
+      "themeClass": "dark",
+      "bodyBg": "rgb(11, 13, 16)",
+      "horizontalOverflowPx": 0,
+      "oobCount": 0,
+      "oobTop": [],
+      "rowsTotal": 2,
+      "rowsInView": 2,
+      "rowTops": [
+        218,
+        275
+      ],
+      "minContrast": {
+        "text": "逾期 2 天",
+        "ratio": 5.18,
+        "fontSize": 12,
+        "fontWeight": "400",
+        "color": "rgb(240, 68, 56)",
+        "bg": "rgb(11, 13, 16)"
+      },
+      "lowest5": [
+        {
+          "text": "逾期 2 天",
+          "ratio": 5.18,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(240, 68, 56)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "逾期 1 天",
+          "ratio": 5.18,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(240, 68, 56)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "记一笔",
+          "ratio": 6.95,
+          "fontSize": 13,
+          "fontWeight": "500",
+          "color": "rgb(8, 17, 31)",
+          "bg": "rgb(91, 157, 255)"
+        },
+        {
+          "text": "今天 ·",
+          "ratio": 8.44,
+          "fontSize": 13,
+          "fontWeight": "400",
+          "color": "rgb(164, 171, 186)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "演示 · 八周 Python 基础",
+          "ratio": 8.44,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(164, 171, 186)",
+          "bg": "rgb(11, 13, 16)"
+        }
+      ],
+      "scrollHeight": 900
+    },
+    "1024": {
+      "viewport": 1024,
+      "themeClass": "dark",
+      "bodyBg": "rgb(11, 13, 16)",
+      "horizontalOverflowPx": 0,
+      "oobCount": 0,
+      "oobTop": [],
+      "rowsTotal": 2,
+      "rowsInView": 2,
+      "rowTops": [
+        218,
+        275
+      ],
+      "minContrast": {
+        "text": "逾期 2 天",
+        "ratio": 5.18,
+        "fontSize": 12,
+        "fontWeight": "400",
+        "color": "rgb(240, 68, 56)",
+        "bg": "rgb(11, 13, 16)"
+      },
+      "lowest5": [
+        {
+          "text": "逾期 2 天",
+          "ratio": 5.18,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(240, 68, 56)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "逾期 1 天",
+          "ratio": 5.18,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(240, 68, 56)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "记一笔",
+          "ratio": 6.95,
+          "fontSize": 13,
+          "fontWeight": "500",
+          "color": "rgb(8, 17, 31)",
+          "bg": "rgb(91, 157, 255)"
+        },
+        {
+          "text": "今天 ·",
+          "ratio": 8.44,
+          "fontSize": 13,
+          "fontWeight": "400",
+          "color": "rgb(164, 171, 186)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "演示 · 八周 Python 基础",
+          "ratio": 8.44,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(164, 171, 186)",
+          "bg": "rgb(11, 13, 16)"
+        }
+      ],
+      "scrollHeight": 900
+    },
+    "1440": {
+      "viewport": 1440,
+      "themeClass": "dark",
+      "bodyBg": "rgb(11, 13, 16)",
+      "horizontalOverflowPx": 0,
+      "oobCount": 0,
+      "oobTop": [],
+      "rowsTotal": 2,
+      "rowsInView": 2,
+      "rowTops": [
+        218,
+        275
+      ],
+      "minContrast": {
+        "text": "逾期 2 天",
+        "ratio": 5.18,
+        "fontSize": 12,
+        "fontWeight": "400",
+        "color": "rgb(240, 68, 56)",
+        "bg": "rgb(11, 13, 16)"
+      },
+      "lowest5": [
+        {
+          "text": "逾期 2 天",
+          "ratio": 5.18,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(240, 68, 56)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "逾期 1 天",
+          "ratio": 5.18,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(240, 68, 56)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "记一笔",
+          "ratio": 6.95,
+          "fontSize": 13,
+          "fontWeight": "500",
+          "color": "rgb(8, 17, 31)",
+          "bg": "rgb(91, 157, 255)"
+        },
+        {
+          "text": "今天 ·",
+          "ratio": 8.44,
+          "fontSize": 13,
+          "fontWeight": "400",
+          "color": "rgb(164, 171, 186)",
+          "bg": "rgb(11, 13, 16)"
+        },
+        {
+          "text": "演示 · 八周 Python 基础",
+          "ratio": 8.44,
+          "fontSize": 12,
+          "fontWeight": "400",
+          "color": "rgb(164, 171, 186)",
+          "bg": "rgb(11, 13, 16)"
+        }
+      ],
+      "scrollHeight": 900
+    }
+  }
+}
