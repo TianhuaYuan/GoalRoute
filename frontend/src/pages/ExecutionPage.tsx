@@ -44,7 +44,7 @@ export function ExecutionPage() {
 
   if (loading) {
     return (
-      <PageContainer title="正在读取目标" breadcrumb={[{ title: '目标列表' }]}>
+      <PageContainer title="正在读取目标">
         <DelayedSkeleton active label="正在读取目标" rows={5} variant="table" />
       </PageContainer>
     );
@@ -52,7 +52,7 @@ export function ExecutionPage() {
 
   if (error) {
     return (
-      <PageContainer title="读取失败" breadcrumb={[{ title: '目标列表' }]}>
+      <PageContainer title="读取失败">
         <Alert
           tone="error"
           title="读取失败"
@@ -68,7 +68,7 @@ export function ExecutionPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标">
         <EmptyState
           title="找不到这个目标"
           actions={
@@ -163,11 +163,6 @@ export function ExecutionPage() {
   return (
     <PageContainer
       title="执行记录"
-      breadcrumb={[
-        { title: <Link to="/goals">目标列表</Link> },
-        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '执行记录' },
-      ]}
       extra={
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

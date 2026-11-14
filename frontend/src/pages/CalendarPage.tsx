@@ -98,7 +98,7 @@ export function CalendarPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标">
         <EmptyState
           title="找不到这个目标"
           actions={
@@ -114,11 +114,6 @@ export function CalendarPage() {
   return (
     <PageContainer
       title="日历"
-      breadcrumb={[
-        { title: <Link to="/goals">目标列表</Link> },
-        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '日历' },
-      ]}
     >
       {loadError ? (
         <div className="mb-4">

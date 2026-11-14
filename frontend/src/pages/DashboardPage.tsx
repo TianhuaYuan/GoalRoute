@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
+import { ProgressBar } from '../components/ProgressBar';
 import { StatusDot, statusTone } from '../components/StatusTag';
 import { Alert } from '../components/ui/alert';
 import { BorderBeam } from '../components/ui/border-beam';
@@ -216,7 +217,6 @@ export function DashboardPage() {
     <PageContainer
       title="统计"
       headingSize="section"
-      breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '统计' }]}
       extra={headerActions}
     >
       {loading || statsLoading ? (
@@ -264,7 +264,7 @@ export function DashboardPage() {
                   className={
                     index === 0
                       ? 'gr-metric m-0 mt-1'
-                      : `m-0 mt-1 text-xl leading-7 font-medium tabular-nums ${
+                      : `m-0 mt-1 text-xl leading-7 font-medium whitespace-nowrap tabular-nums ${
                           item.label === '逾期' && (item.value ?? 0) > 0
                             ? 'text-[var(--gr-danger-fg)]'
                             : ''
@@ -290,7 +290,7 @@ export function DashboardPage() {
 
           {/* 当前推进：全站唯一一处 BorderBeam，只在有逾期或未完成时出现 */}
           {focus ? (
-            <Card className="gr-card relative gap-0 overflow-hidden rounded-xl py-0">
+            <Card className="gr-card relative gap-0 overflow-hidden rounded-lg py-0">
               {!reduce && totals.completedTasks < totals.totalTasks ? (
                 <BorderBeam
                   size={140}
@@ -323,19 +323,12 @@ export function DashboardPage() {
                         {percentOf(focus.stats.completionRate)}%
                       </p>
                     </div>
-                    <div
-                      className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--gr-neutral-bg)]"
-                      role="progressbar"
-                      aria-label="当前目标完成进度"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={percentOf(focus.stats.completionRate)}
-                    >
-                      <div
-                        className="h-full rounded-full bg-[var(--gr-accent)]"
-                        style={{ width: `${percentOf(focus.stats.completionRate)}%` }}
-                      />
-                    </div>
+                    <ProgressBar
+                      className="mt-2.5"
+                      track="neutral"
+                      value={percentOf(focus.stats.completionRate)}
+                      label="当前目标完成进度"
+                    />
                   </div>
 
                   <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4">
@@ -360,7 +353,7 @@ export function DashboardPage() {
                     <div>
                       <dt className="gr-label">逾期</dt>
                       <dd
-                        className={`m-0 mt-1.5 font-mono text-lg leading-6 font-medium tabular-nums ${
+                        className={`m-0 mt-1.5 font-mono text-base leading-6 font-medium tabular-nums ${
                           focus.stats.overdueTasks > 0
                             ? 'text-[var(--gr-danger-fg)]'
                             : 'text-[var(--gr-ink)]'
@@ -372,20 +365,20 @@ export function DashboardPage() {
                     </div>
                     <div>
                       <dt className="gr-label">任务</dt>
-                      <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
+                      <dd className="m-0 mt-1.5 font-mono text-base leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
                         {focus.stats.completedTasks} / {focus.stats.totalTasks}
                         <span className="ml-1 font-sans text-2xs text-[var(--gr-muted)]">项</span>
                       </dd>
                     </div>
                     <div>
                       <dt className="gr-label">计划</dt>
-                      <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
+                      <dd className="m-0 mt-1.5 font-mono text-base leading-6 font-medium whitespace-nowrap text-[var(--gr-ink)] tabular-nums">
                         {formatMinutes(focus.stats.plannedMinutes)}
                       </dd>
                     </div>
                     <div>
                       <dt className="gr-label">已投入</dt>
-                      <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
+                      <dd className="m-0 mt-1.5 font-mono text-base leading-6 font-medium whitespace-nowrap text-[var(--gr-ink)] tabular-nums">
                         {formatMinutes(focus.stats.actualMinutes)}
                       </dd>
                     </div>
@@ -414,20 +407,18 @@ export function DashboardPage() {
                 整体 {completion ?? 0}% · {totals.completedTasks} / {totals.totalTasks} 项
               </p>
             </div>
-            <div role="img" aria-label={chartLabel} className="select-none">
-              <ul className="m-0 grid list-none gap-3 p-0">
+            <div className="select-none">
+              <ul aria-label={chartLabel} className="m-0 grid list-none gap-3 p-0">
                 {bands.map((band) => (
                   <li
                     key={band.goal.goalId}
                     className="grid grid-cols-[minmax(120px,220px)_minmax(0,1fr)_48px_128px] items-center gap-x-4"
                   >
                     <span className="truncate text-sm text-[var(--gr-ink)]">{band.goal.title}</span>
-                    <span className="h-2 overflow-hidden rounded-full bg-[var(--gr-track)]">
-                      <span
-                        className="block h-full rounded-full bg-[var(--gr-accent)] transition-[width] duration-200 ease-out"
-                        style={{ width: `${band.percent}%` }}
-                      />
-                    </span>
+                    <ProgressBar
+                      value={band.percent}
+                      label={`${band.goal.title} 完成率 ${band.percent}%`}
+                    />
                     <span className="text-right font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
                       {band.percent}%
                     </span>
@@ -511,12 +502,12 @@ export function DashboardPage() {
                     </TableCell>
                     <TableCell className="py-3">
                       <div className="flex items-center gap-2">
-                        <span className="h-1 w-20 overflow-hidden rounded-[2px] bg-[var(--gr-track)]">
-                          <span
-                            className="block h-full bg-[var(--gr-accent)]"
-                            style={{ width: `${percentOf(row.stats.completionRate)}%` }}
-                          />
-                        </span>
+                        <ProgressBar
+                          className="w-20 shrink-0"
+                          size="sm"
+                          value={percentOf(row.stats.completionRate)}
+                          label={`${row.goal.title} 完成率 ${percentOf(row.stats.completionRate)}%`}
+                        />
                         <span className="font-mono text-xs text-[var(--gr-slate)] tabular-nums">
                           {percentOf(row.stats.completionRate)}%
                         </span>
@@ -587,7 +578,7 @@ export function DashboardPage() {
                   return (
                     <li
                       key={task.taskId}
-                      className="-mx-2 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-2.5 transition-colors hover:bg-[var(--hover)]"
+                      className="-mx-2 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-sm px-2 py-2.5 transition-colors hover:bg-[var(--hover)]"
                     >
                       <Link
                         to={`/goals/${task.goalId}/tasks`}

@@ -141,7 +141,7 @@ export function GoalDetailPage() {
 
   if (loading) {
     return (
-      <PageContainer title="正在读取目标" breadcrumb={[{ title: '目标列表' }]}>
+      <PageContainer title="正在读取目标">
         <DelayedSkeleton active label="正在读取目标详情" rows={5} />
       </PageContainer>
     );
@@ -149,7 +149,7 @@ export function GoalDetailPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="没有这个目标">
         <EmptyState
           title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
@@ -260,7 +260,6 @@ export function GoalDetailPage() {
   return (
     <PageContainer
       title={goal.title}
-      breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '目标详情' }]}
       extra={
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={openEdit}>
@@ -288,7 +287,7 @@ export function GoalDetailPage() {
     >
       {pending ? (
         <p className="m-0 mb-4 inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
-          <span aria-hidden="true" className="size-1.5 rounded-[1px] bg-[var(--gr-amber)]" />
+          <span aria-hidden="true" className="size-1.5 bg-[var(--gr-amber)]" />
           有待确认方案，尚未生效
         </p>
       ) : null}

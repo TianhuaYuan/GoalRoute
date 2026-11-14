@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -52,7 +52,6 @@ export function GoalNewPage() {
   return (
     <PageContainer
       title="新建目标"
-      breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '新建目标' }]}
     >
       <form className="grid max-w-[640px] gap-6" onSubmit={submit} noValidate>
         <div className="grid gap-2">

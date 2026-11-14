@@ -45,9 +45,9 @@ export function DelayedSkeleton({ active, label, rows = 3, variant = 'block' }: 
     <div role="status" aria-label={label} data-testid="delayed-skeleton" data-variant={variant}>
       {variant === 'table' ? (
         <div className="flex flex-col gap-3" aria-hidden="true">
-          <Skeleton className="h-9 w-full rounded-md" />
+          <Skeleton className="h-9 w-full rounded-sm" />
           {rowKeys.map((key) => (
-            <Skeleton key={key} className="h-12 w-full rounded-md" />
+            <Skeleton key={key} className="h-12 w-full rounded-sm" />
           ))}
         </div>
       ) : (
@@ -63,11 +63,11 @@ export function DelayedSkeleton({ active, label, rows = 3, variant = 'block' }: 
                 ))
               : null}
           </div>
-          <Skeleton className="h-44 w-full rounded-xl" />
+          <Skeleton className="h-44 w-full rounded-lg" />
           <div className="flex flex-col gap-3">
             <Skeleton className="h-5 w-32 rounded-sm" />
             {rowKeys.map((key) => (
-              <Skeleton key={key} className="h-10 w-full rounded-md" />
+              <Skeleton key={key} className="h-10 w-full rounded-sm" />
             ))}
           </div>
         </div>

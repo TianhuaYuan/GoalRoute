@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
+import { ProgressBar } from '../components/ProgressBar';
 import { StatusTag } from '../components/StatusTag';
 import { Button } from '../components/ui/button';
 import {
@@ -186,7 +187,8 @@ export function GoalsPage() {
     {
       label: '逾期',
       value: totals.overdueTasks,
-      hint: totals.dueSoonTasks > 0 ? `其中 ${totals.dueSoonTasks} 项 3 天内到期` : '暂无 3 天内到期',
+      hint:
+        totals.dueSoonTasks > 0 ? `另有 ${totals.dueSoonTasks} 项 3 天内到期` : '暂无 3 天内到期',
     },
     {
       label: '本周投入',
@@ -352,14 +354,17 @@ export function GoalsPage() {
                         </span>
                       </div>
 
-                      <span className="flex items-center gap-2">
-                        <span className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--gr-track)]">
-                          <span className="block h-full bg-[var(--gr-accent)]" style={{ width: `${percent}%` }} />
-                        </span>
+                      <div className="flex items-center gap-2">
+                        <ProgressBar
+                          className="flex-1"
+                          size="sm"
+                          value={percent}
+                          label={`${row.goal.title} 完成率 ${percent}%`}
+                        />
                         <span className="font-mono text-sm leading-none font-medium text-[var(--gr-ink)] tabular-nums">
                           {percent}%
                         </span>
-                      </span>
+                      </div>
 
                       <div className="flex flex-col gap-1">
                         <span className="gr-micro text-[var(--gr-muted)]">下一步</span>
@@ -386,11 +391,14 @@ export function GoalsPage() {
                         </div>
                         <div>
                           <dt className="gr-micro text-[var(--gr-muted)]">投入 / 计划</dt>
-                          <dd className="m-0 mt-1 text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                          {/* 窄卡里两行对齐：标签在左、数值右对齐，避免长数值折行后左右参差 */}
+                          <dd className="m-0 mt-1 grid grid-cols-[auto_1fr] items-baseline gap-x-2 text-sm font-medium text-[var(--gr-ink)] tabular-nums">
                             {row.stats ? (
                               <>
-                                <span className="block">已投入 {formatMinutes(row.stats.actualMinutes)}</span>
-                                <span className="block">计划 {formatMinutes(row.stats.plannedMinutes)}</span>
+                                <span className="text-xs font-normal text-[var(--gr-muted)]">已投入</span>
+                                <span className="text-right">{formatMinutes(row.stats.actualMinutes)}</span>
+                                <span className="text-xs font-normal text-[var(--gr-muted)]">计划</span>
+                                <span className="text-right">{formatMinutes(row.stats.plannedMinutes)}</span>
                               </>
                             ) : '—'}
                           </dd>
@@ -411,7 +419,7 @@ export function GoalsPage() {
                 {recentLogs.map((log) => (
                   <li
                     key={log.logId}
-                    className="-mx-2 flex h-10 items-center justify-between gap-4 rounded-md px-2 transition-colors hover:bg-[var(--hover)]"
+                    className="-mx-2 flex h-10 items-center justify-between gap-4 rounded-sm px-2 transition-colors hover:bg-[var(--hover)]"
                   >
                     <span className="truncate text-sm text-[var(--gr-ink)]">{taskTitleOf(log)}</span>
                     <span className="flex shrink-0 items-center gap-4 font-mono text-xs text-[var(--gr-muted)] tabular-nums">
@@ -427,7 +435,7 @@ export function GoalsPage() {
           {/* 低权重演示数据入口：默认收起，只留一行「维护」；收起时按钮不在 DOM 的 Tab 序列内 */}
           <footer className="mt-8">
             <details className="group">
-              <summary className="inline-flex list-none cursor-pointer select-none items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gr-accent)] [&::-webkit-details-marker]:hidden">
+              <summary className="inline-flex list-none cursor-pointer select-none items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gr-accent)] [&::-webkit-details-marker]:hidden">
                 <Settings2 className="size-3.5" aria-hidden="true" />
                 维护
               </summary>

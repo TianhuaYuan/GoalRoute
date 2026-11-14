@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
@@ -87,7 +87,7 @@ export function BoardPage() {
 
   if (loading) {
     return (
-      <PageContainer title="正在读取看板" breadcrumb={[{ title: '目标列表' }]}>
+      <PageContainer title="正在读取看板">
         <DelayedSkeleton active label="正在读取任务" rows={4} variant="table" />
       </PageContainer>
     );
@@ -95,7 +95,7 @@ export function BoardPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标">
         <EmptyState
           title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
@@ -153,11 +153,6 @@ export function BoardPage() {
   return (
     <PageContainer
       title="看板"
-      breadcrumb={[
-        { title: <Link to="/goals">目标列表</Link> },
-        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '看板' },
-      ]}
       extra={
         <div className="flex items-center gap-3">
           <TaskViewSwitch goalId={goal.goalId} current="board" />

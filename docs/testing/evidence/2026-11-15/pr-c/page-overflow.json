@@ -1,0 +1,276 @@
+{
+  "capturedAt": "2026-11-14T17:37:26.278Z",
+  "base": "http://127.0.0.1:8080",
+  "widths": [
+    768,
+    1024,
+    1180,
+    1440
+  ],
+  "states": [
+    {
+      "page": "目标列表",
+      "width": 768,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docClientWidth": 768,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表",
+      "h1": "目标"
+    },
+    {
+      "page": "目标列表",
+      "width": 1024,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表",
+      "h1": "目标"
+    },
+    {
+      "page": "目标列表",
+      "width": 1180,
+      "viewport": 1180,
+      "docScrollWidth": 1180,
+      "docClientWidth": 1180,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表",
+      "h1": "目标"
+    },
+    {
+      "page": "目标列表",
+      "width": 1440,
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表",
+      "h1": "目标"
+    },
+    {
+      "page": "目标详情",
+      "width": 768,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docClientWidth": 768,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础",
+      "h1": "演示 · 八周 Python 基础"
+    },
+    {
+      "page": "目标详情",
+      "width": 1024,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础",
+      "h1": "演示 · 八周 Python 基础"
+    },
+    {
+      "page": "目标详情",
+      "width": 1180,
+      "viewport": 1180,
+      "docScrollWidth": 1180,
+      "docClientWidth": 1180,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础",
+      "h1": "演示 · 八周 Python 基础"
+    },
+    {
+      "page": "目标详情",
+      "width": 1440,
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础",
+      "h1": "演示 · 八周 Python 基础"
+    },
+    {
+      "page": "任务",
+      "width": 768,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docClientWidth": 768,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 阶段任务",
+      "h1": "任务"
+    },
+    {
+      "page": "任务",
+      "width": 1024,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 阶段任务",
+      "h1": "任务"
+    },
+    {
+      "page": "任务",
+      "width": 1180,
+      "viewport": 1180,
+      "docScrollWidth": 1180,
+      "docClientWidth": 1180,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 阶段任务",
+      "h1": "任务"
+    },
+    {
+      "page": "任务",
+      "width": 1440,
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 阶段任务",
+      "h1": "任务"
+    },
+    {
+      "page": "看板",
+      "width": 768,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docClientWidth": 768,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 任务看板",
+      "h1": "看板"
+    },
+    {
+      "page": "看板",
+      "width": 1024,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 任务看板",
+      "h1": "看板"
+    },
+    {
+      "page": "看板",
+      "width": 1180,
+      "viewport": 1180,
+      "docScrollWidth": 1180,
+      "docClientWidth": 1180,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 任务看板",
+      "h1": "看板"
+    },
+    {
+      "page": "看板",
+      "width": 1440,
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 任务看板",
+      "h1": "看板"
+    },
+    {
+      "page": "方案预览",
+      "width": 768,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docClientWidth": 768,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 方案预览",
+      "h1": "方案预览"
+    },
+    {
+      "page": "方案预览",
+      "width": 1024,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 方案预览",
+      "h1": "方案预览"
+    },
+    {
+      "page": "方案预览",
+      "width": 1180,
+      "viewport": 1180,
+      "docScrollWidth": 1180,
+      "docClientWidth": 1180,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 方案预览",
+      "h1": "方案预览"
+    },
+    {
+      "page": "方案预览",
+      "width": 1440,
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 目标列表 演示 · 八周 Python 基础 方案预览",
+      "h1": "方案预览"
+    },
+    {
+      "page": "统计",
+      "width": 768,
+      "viewport": 768,
+      "docScrollWidth": 768,
+      "docClientWidth": 768,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 统计",
+      "h1": "统计"
+    },
+    {
+      "page": "统计",
+      "width": 1024,
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 统计",
+      "h1": "统计"
+    },
+    {
+      "page": "统计",
+      "width": 1180,
+      "viewport": 1180,
+      "docScrollWidth": 1180,
+      "docClientWidth": 1180,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 统计",
+      "h1": "统计"
+    },
+    {
+      "page": "统计",
+      "width": 1440,
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "pageCrumbs": 0,
+      "topBarCrumb": "工作台 统计",
+      "h1": "统计"
+    }
+  ]
+}
