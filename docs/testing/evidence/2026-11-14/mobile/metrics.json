@@ -1,0 +1,5906 @@
+{
+ "base": "http://127.0.0.1:8080",
+ "goal": "01M7BX4PWPGJWDGBBC1KW928XA",
+ "startedAt": "2026-11-14T14:25:51.708Z",
+ "runs": [
+  {
+   "page": "login",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/login",
+   "loginVariant": "real-form",
+   "shot": "login-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "input",
+      "label": "",
+      "w": 300,
+      "h": 36
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 300,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "登录",
+      "w": 300,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "注册并登录",
+      "w": 300,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 4,
+    "contentBottom": 708,
+    "bottomGap": 136,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "goals",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals",
+   "shot": "goals-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1464
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "新建目标",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "全部",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "进行中",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "已完成",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 240,
+      "h": 32
+     },
+     {
+      "tag": "summary",
+      "label": "维护",
+      "w": 58,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "重新拉取",
+      "w": 80,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "填充演示数据",
+      "w": 108,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "清空演示数据",
+      "w": 108,
+      "h": 28
+     }
+    ],
+    "smallTargetCount": 13,
+    "contentBottom": 1480,
+    "bottomGap": -16,
+    "shortPage": false
+   },
+   "sidebar": {
+    "opened": true,
+    "width": 280,
+    "height": 844,
+    "overlayPresent": true,
+    "bodyOverflow": "hidden",
+    "closeButton": {
+     "w": 16,
+     "h": 16
+    },
+    "closed": true,
+    "shot": "sidebar-sheet-390x844-light.png"
+   }
+  },
+  {
+   "page": "goal-detail",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+   "shot": "goal-detail-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1858
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "h1",
+      "text": "演示 · 八周 Python 基础",
+      "gap": 165,
+      "clientWidth": 1,
+      "scrollWidth": 166,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 1,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "编辑目标",
+      "w": 80,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "更多",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "记录执行",
+      "w": 80,
+      "h": 32
+     },
+     {
+      "tag": "summary",
+      "label": "变更历史",
+      "w": 56,
+      "h": 22
+     },
+     {
+      "tag": "a",
+      "label": "去方案预览",
+      "w": 104,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 10,
+    "contentBottom": 2163,
+    "bottomGap": -305,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "board",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+   "shot": "board-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "进行中1正在推进写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 520,
+      "width": 240
+     },
+     {
+      "tag": "header",
+      "cls": "board__col-head",
+      "text": "进行中1正在推进",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "ul",
+      "cls": "board__rows",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "li",
+      "cls": "board__row",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "div",
+      "cls": "group/spotlight.relative.board__spotlight",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "div",
+      "cls": "relative.board__surface",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 506,
+      "width": 212
+     },
+     {
+      "tag": "button",
+      "cls": "gr-inline-title.board__title",
+      "text": "写第一个小脚本",
+      "right": 418,
+      "width": 112
+     },
+     {
+      "tag": "p",
+      "cls": "board__meta",
+      "text": "明天到期 · 打基础 · 2 小时",
+      "right": 494,
+      "width": 188
+     },
+     {
+      "tag": "span",
+      "cls": "whitespace-nowrap",
+      "text": "2 小时",
+      "right": 453,
+      "width": 37
+     },
+     {
+      "tag": "span",
+      "cls": "board__status",
+      "text": "进行中",
+      "right": 494,
+      "width": 68
+     },
+     {
+      "tag": "button",
+      "cls": "flex.w-full.items-center",
+      "text": "进行中",
+      "right": 494,
+      "width": 68
+     },
+     {
+      "tag": "span",
+      "cls": "",
+      "text": "进行中",
+      "right": 471,
+      "width": 36
+     }
+    ],
+    "offenderCount": 50,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "board",
+      "scrollWidth": 1008,
+      "clientWidth": 342
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "列表",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "看板",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "日历",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "记录执行",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "修改「拆函数练习」的标题",
+      "w": 112,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "拆函数练习的状态",
+      "w": 68,
+      "h": 22
+     },
+     {
+      "tag": "button",
+      "label": "修改「读标准库文档」的标题",
+      "w": 112,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "读标准库文档的状态",
+      "w": 68,
+      "h": 22
+     },
+     {
+      "tag": "button",
+      "label": "修改「命令行记账工具」的标题",
+      "w": 112,
+      "h": 24
+     }
+    ],
+    "smallTargetCount": 25,
+    "board": {
+     "rows": 8
+    },
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "tasks",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+   "shot": "tasks-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 987
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作打基础装好环境并跑通 Hell",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "状态",
+      "right": 473,
+      "width": 100
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "期限",
+      "right": 569,
+      "width": 96
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "优先级",
+      "right": 629,
+      "width": 60
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "预计分钟",
+      "right": 705,
+      "width": 76
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "完成条件",
+      "right": 821,
+      "width": 116
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "提醒",
+      "right": 897,
+      "width": 76
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "已完成",
+      "right": 473,
+      "width": 100
+     }
+    ],
+    "offenderCount": 144,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 972,
+      "clientWidth": 340
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "列表",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "看板",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "日历",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "记录执行",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "提醒口径说明",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "input",
+      "label": "搜索任务标题或完成条件",
+      "w": 200,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "列",
+      "w": 55,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "选择本页全部行",
+      "w": 16,
+      "h": 16
+     },
+     {
+      "tag": "button",
+      "label": "阶段↕",
+      "w": 35,
+      "h": 16
+     }
+    ],
+    "smallTargetCount": 64,
+    "table": {
+     "scrollWidth": 972,
+     "parentClientWidth": 340,
+     "parentOverflowX": "auto",
+     "rows": 8,
+     "cols": 10
+    },
+    "contentBottom": 987,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "execution",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+   "shot": "execution-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1272
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "任务记下的是内容实际分钟记录时间操作装好环境并跑通 Hello World完成内",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "内容",
+      "right": 495,
+      "width": 211
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "实际分钟",
+      "right": 605,
+      "width": 110
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "记录时间",
+      "right": 785,
+      "width": 180
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "操作",
+      "right": 885,
+      "width": 100
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "装好 Python 与编辑器，跑通 Hello World。",
+      "right": 495,
+      "width": 211
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "55",
+      "right": 605,
+      "width": 110
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-08 02:10",
+      "right": 785,
+      "width": 180
+     }
+    ],
+    "offenderCount": 26,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 860,
+      "clientWidth": 340
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "更多",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "任务",
+      "w": 342,
+      "h": 36
+     },
+     {
+      "tag": "select",
+      "label": "装好环境并跑通 Hello World（已完成）掌握变量与循",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 14,
+      "h": 14
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 14,
+      "h": 14
+     },
+     {
+      "tag": "input",
+      "label": "实际分钟",
+      "w": 342,
+      "h": 36
+     },
+     {
+      "tag": "input",
+      "label": "记录时间",
+      "w": 342,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "保存执行记录",
+      "w": 116,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "列",
+      "w": 55,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 16,
+    "table": {
+     "scrollWidth": 860,
+     "parentClientWidth": 340,
+     "parentOverflowX": "auto",
+     "rows": 3,
+     "cols": 6
+    },
+    "contentBottom": 1272,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "planning",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+   "shot": "planning-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "生成调整建议",
+      "w": 116,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "生成说明",
+      "w": 70,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 8,
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "calendar",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+   "shot": "calendar-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1352
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "div",
+      "text": "星期一",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期二",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期三",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期四",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期五",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期六",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期日",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月26日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月27日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月28日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月29日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月30日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 49,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "上月",
+      "w": 54,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "下月",
+      "w": 54,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "今天",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "列",
+      "w": 55,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 10,
+    "table": {
+     "scrollWidth": 340,
+     "parentClientWidth": 340,
+     "parentOverflowX": "auto",
+     "rows": 4,
+     "cols": 5
+    },
+    "contentBottom": 1352,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "proposals",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+   "shot": "proposals-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "去方案预览",
+      "w": 104,
+      "h": 36
+     },
+     {
+      "tag": "a",
+      "label": "去生成方案",
+      "w": 102,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 8,
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "sessions",
+   "viewport": "390x844",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+   "shot": "sessions-390x844-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "新建会话",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "新建会话",
+      "w": 88,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 8,
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   },
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ]
+  },
+  {
+   "page": "login",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/login",
+   "loginVariant": "real-form",
+   "shot": "login-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "input",
+      "label": "",
+      "w": 300,
+      "h": 36
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 300,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "登录",
+      "w": 300,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "注册并登录",
+      "w": 300,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 4,
+    "contentBottom": 708,
+    "bottomGap": 136,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "goals",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals",
+   "shot": "goals-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1464
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "新建目标",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "全部",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "进行中",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "已完成",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 240,
+      "h": 32
+     },
+     {
+      "tag": "summary",
+      "label": "维护",
+      "w": 58,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "重新拉取",
+      "w": 80,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "填充演示数据",
+      "w": 108,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "清空演示数据",
+      "w": 108,
+      "h": 28
+     }
+    ],
+    "smallTargetCount": 13,
+    "contentBottom": 1480,
+    "bottomGap": -16,
+    "shortPage": false
+   },
+   "sidebar": {
+    "opened": true,
+    "width": 280,
+    "height": 844,
+    "overlayPresent": true,
+    "bodyOverflow": "hidden",
+    "closeButton": {
+     "w": 16,
+     "h": 16
+    },
+    "closed": true,
+    "shot": "sidebar-sheet-390x844-dark.png"
+   }
+  },
+  {
+   "page": "goal-detail",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+   "shot": "goal-detail-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1858
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "h1",
+      "text": "演示 · 八周 Python 基础",
+      "gap": 165,
+      "clientWidth": 1,
+      "scrollWidth": 166,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 1,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "编辑目标",
+      "w": 80,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "更多",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "记录执行",
+      "w": 80,
+      "h": 32
+     },
+     {
+      "tag": "summary",
+      "label": "变更历史",
+      "w": 56,
+      "h": 22
+     },
+     {
+      "tag": "a",
+      "label": "去方案预览",
+      "w": 104,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 10,
+    "contentBottom": 2163,
+    "bottomGap": -305,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "board",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+   "shot": "board-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "进行中1正在推进写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 520,
+      "width": 240
+     },
+     {
+      "tag": "header",
+      "cls": "board__col-head",
+      "text": "进行中1正在推进",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "ul",
+      "cls": "board__rows",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "li",
+      "cls": "board__row",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "div",
+      "cls": "group/spotlight.relative.board__spotlight",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 507,
+      "width": 214
+     },
+     {
+      "tag": "div",
+      "cls": "relative.board__surface",
+      "text": "写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 506,
+      "width": 212
+     },
+     {
+      "tag": "button",
+      "cls": "gr-inline-title.board__title",
+      "text": "写第一个小脚本",
+      "right": 418,
+      "width": 112
+     },
+     {
+      "tag": "p",
+      "cls": "board__meta",
+      "text": "明天到期 · 打基础 · 2 小时",
+      "right": 494,
+      "width": 188
+     },
+     {
+      "tag": "span",
+      "cls": "whitespace-nowrap",
+      "text": "2 小时",
+      "right": 453,
+      "width": 37
+     },
+     {
+      "tag": "span",
+      "cls": "board__status",
+      "text": "进行中",
+      "right": 494,
+      "width": 68
+     },
+     {
+      "tag": "button",
+      "cls": "flex.w-full.items-center",
+      "text": "进行中",
+      "right": 494,
+      "width": 68
+     },
+     {
+      "tag": "span",
+      "cls": "",
+      "text": "进行中",
+      "right": 471,
+      "width": 36
+     }
+    ],
+    "offenderCount": 50,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "board",
+      "scrollWidth": 1008,
+      "clientWidth": 342
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "列表",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "看板",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "日历",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "记录执行",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "修改「拆函数练习」的标题",
+      "w": 112,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "拆函数练习的状态",
+      "w": 68,
+      "h": 22
+     },
+     {
+      "tag": "button",
+      "label": "修改「读标准库文档」的标题",
+      "w": 112,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "读标准库文档的状态",
+      "w": 68,
+      "h": 22
+     },
+     {
+      "tag": "button",
+      "label": "修改「命令行记账工具」的标题",
+      "w": 112,
+      "h": 24
+     }
+    ],
+    "smallTargetCount": 25,
+    "board": {
+     "rows": 8
+    },
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "tasks",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+   "shot": "tasks-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 987
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作打基础装好环境并跑通 Hell",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "状态",
+      "right": 473,
+      "width": 100
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "期限",
+      "right": 569,
+      "width": 96
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "优先级",
+      "right": 629,
+      "width": 60
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "预计分钟",
+      "right": 705,
+      "width": 76
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "完成条件",
+      "right": 821,
+      "width": 116
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "提醒",
+      "right": 897,
+      "width": 76
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 997,
+      "width": 972
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "已完成",
+      "right": 473,
+      "width": 100
+     }
+    ],
+    "offenderCount": 144,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 972,
+      "clientWidth": 340
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "列表",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "看板",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "日历",
+      "w": 46,
+      "h": 28
+     },
+     {
+      "tag": "button",
+      "label": "记录执行",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "提醒口径说明",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "input",
+      "label": "搜索任务标题或完成条件",
+      "w": 200,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "列",
+      "w": 55,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "选择本页全部行",
+      "w": 16,
+      "h": 16
+     },
+     {
+      "tag": "button",
+      "label": "阶段↕",
+      "w": 35,
+      "h": 16
+     }
+    ],
+    "smallTargetCount": 64,
+    "table": {
+     "scrollWidth": 972,
+     "parentClientWidth": 340,
+     "parentOverflowX": "auto",
+     "rows": 8,
+     "cols": 10
+    },
+    "contentBottom": 987,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "execution",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+   "shot": "execution-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1272
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "任务记下的是内容实际分钟记录时间操作装好环境并跑通 Hello World完成内",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "内容",
+      "right": 495,
+      "width": 211
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "实际分钟",
+      "right": 605,
+      "width": 110
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "记录时间",
+      "right": 785,
+      "width": 180
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "操作",
+      "right": 885,
+      "width": 100
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 885,
+      "width": 860
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "装好 Python 与编辑器，跑通 Hello World。",
+      "right": 495,
+      "width": 211
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "55",
+      "right": 605,
+      "width": 110
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-08 02:10",
+      "right": 785,
+      "width": 180
+     }
+    ],
+    "offenderCount": 26,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 860,
+      "clientWidth": 340
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "更多",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "任务",
+      "w": 342,
+      "h": 36
+     },
+     {
+      "tag": "select",
+      "label": "装好环境并跑通 Hello World（已完成）掌握变量与循",
+      "w": 1,
+      "h": 1
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 14,
+      "h": 14
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 14,
+      "h": 14
+     },
+     {
+      "tag": "input",
+      "label": "实际分钟",
+      "w": 342,
+      "h": 36
+     },
+     {
+      "tag": "input",
+      "label": "记录时间",
+      "w": 342,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "保存执行记录",
+      "w": 116,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "列",
+      "w": 55,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 16,
+    "table": {
+     "scrollWidth": 860,
+     "parentClientWidth": 340,
+     "parentOverflowX": "auto",
+     "rows": 3,
+     "cols": 6
+    },
+    "contentBottom": 1272,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "planning",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+   "shot": "planning-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "生成调整建议",
+      "w": 116,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "生成说明",
+      "w": 70,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 8,
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   },
+   "finalUrl": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+   "rerun": true
+  },
+  {
+   "page": "calendar",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+   "shot": "calendar-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 1352
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "div",
+      "text": "星期一",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期二",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期三",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期四",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期五",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期六",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期日",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月26日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月27日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月28日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月29日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月30日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 49,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "上月",
+      "w": 54,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "下月",
+      "w": 54,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "今天",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "选择要显示的列",
+      "w": 81,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 10,
+    "table": {
+     "scrollWidth": 340,
+     "parentClientWidth": 340,
+     "parentOverflowX": "auto",
+     "rows": 4,
+     "cols": 5
+    },
+    "contentBottom": 1352,
+    "bottomGap": 0,
+    "shortPage": false
+   },
+   "finalUrl": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+   "rerun": true
+  },
+  {
+   "page": "proposals",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+   "shot": "proposals-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "去方案预览",
+      "w": 104,
+      "h": 36
+     },
+     {
+      "tag": "a",
+      "label": "去生成方案",
+      "w": 102,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 8,
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   },
+   "finalUrl": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+   "rerun": true
+  },
+  {
+   "page": "sessions",
+   "viewport": "390x844",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+   "shot": "sessions-390x844-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 390,
+     "h": 844
+    },
+    "doc": {
+     "clientWidth": 390,
+     "scrollWidth": 390,
+     "clientHeight": 844,
+     "scrollHeight": 844
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "打开导航",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 52,
+      "h": 24
+     },
+     {
+      "tag": "a",
+      "label": "演示 · 八周 Python 基础",
+      "w": 135,
+      "h": 24
+     },
+     {
+      "tag": "button",
+      "label": "新建会话",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "新建会话",
+      "w": 88,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 8,
+    "contentBottom": 844,
+    "bottomGap": 0,
+    "shortPage": true
+   },
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ],
+   "finalUrl": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+   "rerun": true
+  },
+  {
+   "page": "login",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/login",
+   "loginVariant": "real-form",
+   "shot": "login-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "登录",
+      "w": 378,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "注册并登录",
+      "w": 378,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 4,
+    "contentBottom": 780,
+    "bottomGap": 244,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "goals",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals",
+   "shot": "goals-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1154
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20
+     },
+     {
+      "tag": "button",
+      "label": "切换到深色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "新建目标",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "全部",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "进行中",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "已完成",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 240,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 19,
+    "contentBottom": 1170,
+    "bottomGap": -16,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "goal-detail",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+   "shot": "goal-detail-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1462
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "h1",
+      "text": "演示 · 八周 Python 基础",
+      "gap": 207,
+      "clientWidth": 1,
+      "scrollWidth": 208,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 1,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 25,
+    "contentBottom": 1744,
+    "bottomGap": -282,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "board",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+   "shot": "board-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "进行中1正在推进写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 776,
+      "width": 240
+     },
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "受阻0需要处理阻塞暂无受阻任务",
+      "right": 1032,
+      "width": 240
+     },
+     {
+      "tag": "header",
+      "cls": "board__col-head",
+      "text": "受阻0需要处理阻塞",
+      "right": 1019,
+      "width": 214
+     },
+     {
+      "tag": "span",
+      "cls": "flex.items-baseline.gap-2",
+      "text": "受阻0",
+      "right": 854,
+      "width": 47
+     },
+     {
+      "tag": "h2",
+      "cls": "board__col-title",
+      "text": "受阻",
+      "right": 840,
+      "width": 33
+     },
+     {
+      "tag": "span",
+      "cls": "board__count",
+      "text": "0",
+      "right": 854,
+      "width": 6
+     },
+     {
+      "tag": "div",
+      "cls": "board__col-empty",
+      "text": "暂无受阻任务",
+      "right": 1019,
+      "width": 214
+     },
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "已完成2已记录完成装好环境并跑通 Hello World已完成 · 打基础 · ",
+      "right": 1288,
+      "width": 240
+     },
+     {
+      "tag": "header",
+      "cls": "board__col-head",
+      "text": "已完成2已记录完成",
+      "right": 1275,
+      "width": 214
+     },
+     {
+      "tag": "span",
+      "cls": "flex.items-baseline.gap-2",
+      "text": "已完成2",
+      "right": 1126,
+      "width": 63
+     },
+     {
+      "tag": "h2",
+      "cls": "board__col-title",
+      "text": "已完成",
+      "right": 1112,
+      "width": 49
+     },
+     {
+      "tag": "span",
+      "cls": "board__count",
+      "text": "2",
+      "right": 1126,
+      "width": 6
+     }
+    ],
+    "offenderCount": 37,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "board",
+      "scrollWidth": 1008,
+      "clientWidth": 464
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 41,
+    "board": {
+     "rows": 8
+    },
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "tasks",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+   "shot": "tasks-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作打基础装好环境并跑通 Hell",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "期限",
+      "right": 825,
+      "width": 96
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "优先级",
+      "right": 885,
+      "width": 60
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "预计分钟",
+      "right": 961,
+      "width": 76
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "完成条件",
+      "right": 1077,
+      "width": 116
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "提醒",
+      "right": 1153,
+      "width": 76
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-07",
+      "right": 825,
+      "width": 96
+     },
+     {
+      "tag": "button",
+      "cls": "gr-link.tabular-nums",
+      "text": "2026-11-07",
+      "right": 813,
+      "width": 72
+     }
+    ],
+    "offenderCount": 103,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 972,
+      "clientWidth": 462
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 80,
+    "table": {
+     "scrollWidth": 972,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "rows": 8,
+     "cols": 10
+    },
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "execution",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+   "shot": "execution-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1200
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "任务记下的是内容实际分钟记录时间操作装好环境并跑通 Hello World完成内",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "实际分钟",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "记录时间",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "操作",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "55",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-08 02:10",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "更正",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "button",
+      "cls": "inline-flex.shrink-0.items-center",
+      "text": "更正",
+      "right": 1097,
+      "width": 44
+     }
+    ],
+    "offenderCount": 22,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 860,
+      "clientWidth": 462
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 32,
+    "table": {
+     "scrollWidth": 860,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "rows": 3,
+     "cols": 6
+    },
+    "contentBottom": 1200,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "planning",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+   "shot": "planning-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 24,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "calendar",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+   "shot": "calendar-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1155
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "div",
+      "text": "星期一",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期二",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期三",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期四",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期五",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期六",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期日",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月26日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月27日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月28日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月29日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月30日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 49,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 26,
+    "table": {
+     "scrollWidth": 462,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "rows": 4,
+     "cols": 5
+    },
+    "contentBottom": 1155,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "proposals",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+   "shot": "proposals-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 24,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "sessions",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+   "shot": "sessions-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 24,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   },
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ]
+  },
+  {
+   "page": "login",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/login",
+   "loginVariant": "real-form",
+   "shot": "login-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "登录",
+      "w": 378,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "注册并登录",
+      "w": 378,
+      "h": 36
+     }
+    ],
+    "smallTargetCount": 4,
+    "contentBottom": 780,
+    "bottomGap": 244,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "goals",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals",
+   "shot": "goals-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1154
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20
+     },
+     {
+      "tag": "button",
+      "label": "切换到浅色模式",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "演演示用户",
+      "w": 40,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "新建目标",
+      "w": 88,
+      "h": 36
+     },
+     {
+      "tag": "button",
+      "label": "全部",
+      "w": 52,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "进行中",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "已完成",
+      "w": 66,
+      "h": 32
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 240,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 19,
+    "contentBottom": 1170,
+    "bottomGap": -16,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "goal-detail",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+   "shot": "goal-detail-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1462
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "h1",
+      "text": "演示 · 八周 Python 基础",
+      "gap": 207,
+      "clientWidth": 1,
+      "scrollWidth": 208,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 1,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 25,
+    "contentBottom": 1744,
+    "bottomGap": -282,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "board",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+   "shot": "board-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "进行中1正在推进写第一个小脚本明天到期 · 打基础 · 2 小时进行中",
+      "right": 776,
+      "width": 240
+     },
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "受阻0需要处理阻塞暂无受阻任务",
+      "right": 1032,
+      "width": 240
+     },
+     {
+      "tag": "header",
+      "cls": "board__col-head",
+      "text": "受阻0需要处理阻塞",
+      "right": 1019,
+      "width": 214
+     },
+     {
+      "tag": "span",
+      "cls": "flex.items-baseline.gap-2",
+      "text": "受阻0",
+      "right": 854,
+      "width": 47
+     },
+     {
+      "tag": "h2",
+      "cls": "board__col-title",
+      "text": "受阻",
+      "right": 840,
+      "width": 33
+     },
+     {
+      "tag": "span",
+      "cls": "board__count",
+      "text": "0",
+      "right": 854,
+      "width": 6
+     },
+     {
+      "tag": "div",
+      "cls": "board__col-empty",
+      "text": "暂无受阻任务",
+      "right": 1019,
+      "width": 214
+     },
+     {
+      "tag": "section",
+      "cls": "board__col",
+      "text": "已完成2已记录完成装好环境并跑通 Hello World已完成 · 打基础 · ",
+      "right": 1288,
+      "width": 240
+     },
+     {
+      "tag": "header",
+      "cls": "board__col-head",
+      "text": "已完成2已记录完成",
+      "right": 1275,
+      "width": 214
+     },
+     {
+      "tag": "span",
+      "cls": "flex.items-baseline.gap-2",
+      "text": "已完成2",
+      "right": 1126,
+      "width": 63
+     },
+     {
+      "tag": "h2",
+      "cls": "board__col-title",
+      "text": "已完成",
+      "right": 1112,
+      "width": 49
+     },
+     {
+      "tag": "span",
+      "cls": "board__count",
+      "text": "2",
+      "right": 1126,
+      "width": 6
+     }
+    ],
+    "offenderCount": 37,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "board",
+      "scrollWidth": 1008,
+      "clientWidth": 464
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 41,
+    "board": {
+     "rows": 8
+    },
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "tasks",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+   "shot": "tasks-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作打基础装好环境并跑通 Hell",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "阶段↕任务↕状态期限优先级预计分钟完成条件提醒操作",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "期限",
+      "right": 825,
+      "width": 96
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "优先级",
+      "right": 885,
+      "width": 60
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "预计分钟",
+      "right": 961,
+      "width": 76
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "完成条件",
+      "right": 1077,
+      "width": 116
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "提醒",
+      "right": 1153,
+      "width": 76
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "打基础装好环境并跑通 Hello World已完成2026-11-07中60终端",
+      "right": 1253,
+      "width": 972
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-07",
+      "right": 825,
+      "width": 96
+     },
+     {
+      "tag": "button",
+      "cls": "gr-link.tabular-nums",
+      "text": "2026-11-07",
+      "right": 813,
+      "width": 72
+     }
+    ],
+    "offenderCount": 103,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 972,
+      "clientWidth": 462
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 80,
+    "table": {
+     "scrollWidth": 972,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "rows": 8,
+     "cols": 10
+    },
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "execution",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+   "shot": "execution-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1200
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "任务记下的是内容实际分钟记录时间操作装好环境并跑通 Hello World完成内",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "实际分钟",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "记录时间",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "操作",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "55",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-08 02:10",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "更正",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "button",
+      "cls": "inline-flex.shrink-0.items-center",
+      "text": "更正",
+      "right": 1097,
+      "width": 44
+     }
+    ],
+    "offenderCount": 22,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.overflow-x-auto.rounded-lg",
+      "scrollWidth": 860,
+      "clientWidth": 462
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 32,
+    "table": {
+     "scrollWidth": 860,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "rows": 3,
+     "cols": 6
+    },
+    "contentBottom": 1200,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "planning",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+   "shot": "planning-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 24,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "calendar",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+   "shot": "calendar-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1155
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "div",
+      "text": "星期一",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期二",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期三",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期四",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期五",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期六",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期日",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月26日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月27日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月28日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月29日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月30日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 49,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 26,
+    "table": {
+     "scrollWidth": 462,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "rows": 4,
+     "cols": 5
+    },
+    "contentBottom": 1155,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "proposals",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+   "shot": "proposals-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 24,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "sessions",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+   "shot": "sessions-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38
+     },
+     {
+      "tag": "button",
+      "label": "折叠侧栏",
+      "w": 32,
+      "h": 32
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32
+     }
+    ],
+    "smallTargetCount": 24,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   },
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+   ]
+  }
+ ],
+ "finishedAt": "2026-11-14T14:27:08.753Z"
+}
