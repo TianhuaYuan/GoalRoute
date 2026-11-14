@@ -181,8 +181,8 @@
   --gr-ink: var(--foreground);
   --gr-slate: #525252;
   --gr-muted: var(--muted-foreground);
-  /* 日历跨月日期：比次要文字再退一档，只作上下文提示 */
-  --gr-cal-outside-fg: #a1a1a1;
+  /* 日历跨月日期：压在 #fafafa 上约 3.3:1，既不抢当月日期，也满足可读下限 */
+  --gr-cal-outside-fg: #8b8b8b;
   --gr-hairline: var(--border);
   --gr-rule: var(--input);
   /* 表格行线：浅色沿用 --border；深色退到装饰档，避免 3:1 轮廓线在密集行间过重 */
