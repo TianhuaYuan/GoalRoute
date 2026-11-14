@@ -8,16 +8,18 @@
 
 ```mermaid
 flowchart LR
-    U[浏览器<br/>mock 或 api 模式] -->|HTTP :5173| F[frontend-dev<br/>Vite 7 + React 19]
-    U -->|HTTP :8000| B[backend<br/>FastAPI + Pydantic v2]
+    U[浏览器<br/>mock 或 api 模式] -->|HTTP :5173| F[frontend-dev<br/>Vite 7 + React 19<br/>Tailwind CSS 4 + Radix UI]
+    U -->|HTTP :8000| B[backend<br/>FastAPI + Pydantic v2 + SQLAlchemy 2]
     F -->|/api 代理 或 直连| B
     B -->|SQLAlchemy 2 同步会话| D[(PostgreSQL 16<br/>命名卷 postgres_data)]
+    D -->|Alembic 迁移 0001–0009| A[(schema head<br/>0009_model_settings_audit)]
     B -->|stdout 单行 JSON| L[[容器日志]]
     B -->|进程内缓冲, 仅 APP_ENV=local| M[[/api/v1/diagnostics/*]]
 ```
 
 - 密钥只经 `.env` 注入容器；Compose 文件本身不含口令。
 - 前端 mock 模式不触达后端；api 模式与 mock 共用同一套页面组件。
+- 前端栈为 Tailwind CSS 4 + Radix/shadcn，`antd` 已于重构中移除；迁移版本 `0001`–`0009`，`head` 为 `0009_model_settings_audit`。
 
 ## 2. 确认应用（Confirm Apply）时序
 
@@ -104,9 +106,11 @@ erDiagram
     agent_sessions ||--o{ agent_messages : "消息（session_id+sequence_no 唯一）"
     planning_attempts ||--o{ agent_messages : "可关联"
     proposals ||--o{ agent_messages : "可关联"
+    users ||--o| model_settings : "最后修改者（updated_by_user_id 可空）"
+    users ||--o{ model_settings_audits : "操作者（user_id 可空）"
 ```
 
-说明：head 迁移为 `0009_model_settings_audit`，共 15 张业务表（含 `alembic_version` 共 16 张，2026-11-14 取数）。`tasks` 用复合外键 `(goal_id, stage_id)` 保证阶段与目标一致，避免跨目标挂载；`execution_logs` 以追加为主，`0004` 迁移加入幂等键与请求指纹；`planning_traces` 以 `(attempt_id, sequence)` 唯一、状态限定 `OK/FALLBACK/FAILED`，只追加不覆盖；`agent_messages` 以 `(session_id, sequence_no)` 唯一，`idempotency_key` 由会话内的部分唯一索引兜底，`agent_sessions` 的 `goal_id` 可空。ER 图只画关系，不画字段清单；字段与约束以 `backend/app/models/entities.py` 为准。
+说明：head 迁移为 `0009_model_settings_audit`，共 15 张业务表（含 `alembic_version` 共 16 张；2026-11-15 CI run `43623828202` 复核不变）。`model_settings` 为全局单行配置（`id = 1` 由 `model_settings_single_row` 约束），API key 只存 Fernet 密文与末四位；`model_settings_audits` 只追加，记录操作者邮箱与变更字段。`tasks` 用复合外键 `(goal_id, stage_id)` 保证阶段与目标一致，避免跨目标挂载；`execution_logs` 以追加为主，`0004` 迁移加入幂等键与请求指纹；`planning_traces` 以 `(attempt_id, sequence)` 唯一、状态限定 `OK/FALLBACK/FAILED`，只追加不覆盖；`agent_messages` 以 `(session_id, sequence_no)` 唯一，`idempotency_key` 由会话内的部分唯一索引兜底，`agent_sessions` 的 `goal_id` 可空。ER 图只画关系，不画字段清单；字段与约束以 `backend/app/models/entities.py` 为准。
 
 ## 5. 请求可观测链路
 
