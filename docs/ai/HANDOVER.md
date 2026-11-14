@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `2ed185d`（#194 模型配置页与运行期热更新；其前 `09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题与证据入库、`ef6ab88` 为 #188 深色主题写入设计台账/论文/答辩材料、`fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照与台账对齐，`a5e2792` 为 #180 评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步，`3072bc8` 为 #179 对齐批，`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `efc2b30`（#199 模型配置热更新真环境验证；其前 `2ed185d` 为 #194 模型配置页与运行期热更新、`09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题与证据入库、`ef6ab88` 为 #188 深色主题写入设计台账/论文/答辩材料、`fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照与台账对齐，`a5e2792` 为 #180 评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步，`3072bc8` 为 #179 对齐批，`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,7 +9,7 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `2ed185d`（#194 模型配置页与运行期热更新）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）；模型配置页 `/settings/model` 已上线（数据库优先于 `.env`，密钥只写不读，解密失败显示 `apiKeyState=undecryptable`）。后端 214 passed（26 个测试文件）/ 前端 25 文件 158 用例 |
+| 现在在哪 | `origin/main` = `efc2b30`（#199 模型配置热更新真环境验证；运行源见 §4.1）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）；模型配置页 `/settings/model` 已上线（数据库优先于 `.env`，密钥只写不读，保存即时生效、不重启后端，解密失败显示 `apiKeyState=undecryptable`）。后端 214 passed（26 个测试文件）/ 前端 25 文件 158 用例 |
 | 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）在「截止日期 × 目标体量」冲突场景系统性失败（empty-goal 类用例三版提示词均 7–9/10 败，max 1.6 倍周负载），提示词层修不掉——升级为校验拒绝需用户批准；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检；④ 消融与其他模型/温度对比未做（分布仅单一配置） |
@@ -105,6 +105,13 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 **一台机器只保留一个活动工作树**：容器名固定 `goalroute-*`，多工作树会互相接管容器；切换前用 `docker compose config` 确认挂载路径。
 
+### 4.1 运行源是哪一棵树（2026-11-14 收尾实测）
+
+- **当前可用的运行源 = `C:\Users\Tianhua\Documents\Trae-CN\temp_20261114_05\GoalRoute-work`**（可写临时克隆）：本地 `main` 与 `origin/main` 同为 `efc2b30`（#199），`git status` 为空；8080 页面、后端容器与 `frontend/dist` 都由这棵树构建。
+- **`D:\Project\graduation project\GoalRoute` 曾长期半同步**：`HEAD` 停在 `c3668d0`（#181），本地 `origin/main` 引用停在 `d769e41`，40 余个文档/前端文件落后主干（例：论文 docx 与 `docs/testing/README.md` 停在 `400da1a` 时点）。2026-11-14 收尾已逐文件与 `origin/main` 比对，结论是**全部落后、没有主干缺失的新内容**，并已把补丁与未跟踪文件备份到工作区外；但受 §5「工具会话写不进 `D:\Project`」限制，这棵树**在本次收尾仍未完成对齐**。
+- 在**自己的终端**补齐对齐：`git fetch origin` → `git switch main` → `git reset --hard origin/main`，然后确认 `git rev-parse HEAD` 为 `efc2b30` 且 `git status` 为空。
+- **给接手人**：拉代码前先跑一次 `git status`；**不要拿半同步的树跑 `docker compose`**——容器名固定 `goalroute-*`，后起的实例会接管正在跑的那一套（§5 坑 4）。
+
 ## 5. 最容易踩的坑（原五条 + 2026-11-14 新增三条）
 
 | # | 坑 | 症状 | 原因 | 正确做法 |
@@ -193,15 +200,16 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 
 ## 9. 现在停在哪（实测快照）
 
-git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `2ed185d`（#194）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
+git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `efc2b30`（#199）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `2ed185d`（#194 模型配置页与运行期热更新；其前 `09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题、`ef6ab88` 为 #188 深色主题写入文档） | `git rev-parse --short origin/main` |
-| 最近提交 | `2ed185d` #194 / `09f12d4` #193 / `8099ecb` #190 / `b53e501` #189 / `ef6ab88` #188 / `fe54ce9` #182 | `git log --oneline -6` |
+| `origin/main` | `efc2b30`（#199 模型配置热更新真环境验证；其前 `2ed185d` 为 #194 模型配置页与运行期热更新、`09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题） | `git rev-parse --short origin/main` |
+| 最近提交 | `efc2b30` #199 / `2ed185d` #194 / `09f12d4` #193 / `8099ecb` #190 / `b53e501` #189 / `ef6ab88` #188 | `git log --oneline -6` |
 | 开放 PR | 0（本对齐 PR 之外无其他开放 PR） | `gh pr list --state open` |
 | CI | #194 的 run `43581439332`：`backend` success、`frontend` success；#190 的 run `43569497801` 亦双绿 | `gh run view 43581439332` |
 | 运行容器 | 9 个 Up：5 个 GoalRoute healthy（backend 8000 / db 5432 / redis 6379 / grafana 3000 / frontend 8080）+ 4 个 shiping-ragflow（es / mysql / redis / ragflow-cpu）；`docker ps -a` 中**已退出容器 0 个**（10 个已于当日清理，回收可写层约 65.5 MB）。`/api/v1/ready` 返回 `{"status":"ok"}`；`http://127.0.0.1:8080/` 返回 200，线上 `index-C0-kBLhq.js` 的 SHA256 与磁盘 `frontend/dist` 同名文件一致（`AAF513CF…B8B9EF`） | `docker ps -a`；`Invoke-WebRequest`；`Get-FileHash` |
+| 热更新实测 | 后端容器 `StartedAt` = `2026-11-14T10:02:32.053252296Z`；在 `/settings/model` 里把 provider 由 mock 切到 openai 并各生成一次调整建议后，`StartedAt` **未变**、`RestartCount=0`：配置改动从数据库即时读取生效，不重启后端容器 | `docker inspect goalroute-backend`；[e2e-result.json](../testing/evidence/2026-11-14/model-settings/e2e-result.json) |
 | 后端测试 | `214 passed`（2026-11-14 容器实测；26 个测试文件，`--collect-only` 合计 214；较上一版 +13，来自 `test_model_settings.py`）；覆盖率 `2836 / 169 / 94%` 沿用 2026-11-13 同批 | `docker exec goalroute-backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
 | 后端测试文件 | 26 个 `test_*.py` | `pytest --collect-only -q` 按文件聚合 |
 | 前端测试 | `25 文件 / 158 用例`（2026-11-14 实测；较上一版 +1 文件 / +7 用例，来自模型配置页） | `npm test`（本机） |
