@@ -47,12 +47,12 @@ token 改动：`--radius-xl` 10→12、`--radius-md` 6→8、`--radius-2xl` 10�
 
 按要求先搜 `variant={` / `size={` 与模板拼接，结论与清点文档不一致：
 
-- `secondary` **有引用**：`GoalsPage.tsx:262` `variant={segment === key ? 'secondary' : 'ghost'}`，是三元表达式，不能删。
+- `secondary` **有引用**：`GoalsPage.tsx:264` `variant={segment === key ? 'secondary' : 'ghost'}`，是三元表达式，不能删。
 - `icon-xs` **有引用**：`TasksPage.tsx:362,375`（行内改期限/删除的小按钮），不能删。
 - `link`：全站 0 处，删除。`index.css` 里描述它与 `:focus-visible` 的注释同步移除。
 - `lg` / `icon`：全站 0 处，删除；`icon-sm` / `icon-lg` 有引用，保留。
 
-结果：variant 5 → 4，size 6 → 5。没有 `variant={template}`、`size={template}` 的调用点。
+结果：按 `buttonVariants` 的定义数算，**variant 6 → 5、size 8 → 6**（改动前 6 个 variant 含 `link`，8 个 size 含 `lg` / `icon`）。若只数 `default` 之外的显式档位，则是 variant 5 → 4、size 7 → 5；这个基准与定义数差 1，引用时必须写明按哪种口径数，否则下一个人会以为库里只剩 4 个 variant / 5 个 size（2026-11-15 复核更正，原写「5 → 4 / 6 → 5」两种口径都对不上）。没有 `variant={template}`、`size={template}` 的调用点。
 
 ## 5. 进度条
 
