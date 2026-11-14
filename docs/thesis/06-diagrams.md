@@ -106,7 +106,7 @@ erDiagram
     proposals ||--o{ agent_messages : "可关联"
 ```
 
-说明：head 迁移为 `0007_agent_message_idempotency`，共 13 张业务表（含 `alembic_version` 共 14 张）。`tasks` 用复合外键 `(goal_id, stage_id)` 保证阶段与目标一致，避免跨目标挂载；`execution_logs` 以追加为主，`0004` 迁移加入幂等键与请求指纹；`planning_traces` 以 `(attempt_id, sequence)` 唯一、状态限定 `OK/FALLBACK/FAILED`，只追加不覆盖；`agent_messages` 以 `(session_id, sequence_no)` 唯一，`idempotency_key` 由会话内的部分唯一索引兜底，`agent_sessions` 的 `goal_id` 可空。ER 图只画关系，不画字段清单；字段与约束以 `backend/app/models/entities.py` 为准。
+说明：head 迁移为 `0009_model_settings_audit`，共 15 张业务表（含 `alembic_version` 共 16 张，2026-11-14 取数）。`tasks` 用复合外键 `(goal_id, stage_id)` 保证阶段与目标一致，避免跨目标挂载；`execution_logs` 以追加为主，`0004` 迁移加入幂等键与请求指纹；`planning_traces` 以 `(attempt_id, sequence)` 唯一、状态限定 `OK/FALLBACK/FAILED`，只追加不覆盖；`agent_messages` 以 `(session_id, sequence_no)` 唯一，`idempotency_key` 由会话内的部分唯一索引兜底，`agent_sessions` 的 `goal_id` 可空。ER 图只画关系，不画字段清单；字段与约束以 `backend/app/models/entities.py` 为准。
 
 ## 5. 请求可观测链路
 

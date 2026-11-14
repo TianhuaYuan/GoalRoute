@@ -29,9 +29,11 @@
 
 ## 3. 已获得的真实结果（工程验证）
 
+> 下表为 2026-11-14 取数；标注具体日期的行是当时基线，保留原值。
+
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `201 passed`（2026-11-13 容器全量，真实 PostgreSQL 16）；2026-11-08 冻结口径为 `165 passed`，11-13 接入真实 provider、评测集扩充、质量口径 v1 与断言全量后增至 201 | 容器内 `python -m pytest -q` |
+| 后端全量测试 | `214 passed`（2026-11-14 容器全量，真实 PostgreSQL 16）；2026-11-13 为 `201 passed`，2026-11-08 冻结口径为 `165 passed`，11-14 模型配置用例 +13 | 容器内 `python -m pytest -q` |
 | 覆盖率基线 | `2836 statements, 169 missed, 94%`（2026-11-13 实测，不设门槛） | `docs/testing/coverage-baseline.md` |
 | 可观测性 | `X-Request-ID` 与错误信封 `requestId` 同值；404/405/500 均为契约信封；本地诊断与指标接口仅 `APP_ENV=local` 可达 | `backend/tests/api/test_observability.py`；[证据 §7](../testing/evidence/2026-11-03-gates/README.md) |
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
@@ -50,8 +52,8 @@
 | 提案生命周期 | `15 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py` |
 | 确认与恢复 | `11 passed` | `backend/tests/api/test_confirm.py` |
 | 真实库约束负例 | `10 passed` | `backend/tests/db/test_schema_constraints.py` |
-| 迁移可逆 | 2026-11-04 在 scratch 库完成 `0004 → base → 0004`（当时 `head` 11 表）；当前 `head` 为 `0007`，14 张表（业务表 13），CI 每轮空库 `upgrade head` | [迁移可逆复查](../testing/migration-reversibility.md) |
-| 前端单元/页面测试 | 本机（2026-11-14）`24 files / 151 passed`；2026-11-08 冻结口径为 `20 files / 129 passed`，新增方案历史、智能体会话与深色主题/空态用例后增至 24/151 | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
+| 迁移可逆 | 2026-11-04 在 scratch 库完成 `0004 → base → 0004`（当时 `head` 11 表）；当前 `head` 为 `0009`，16 张表（业务表 15），CI 每轮空库 `upgrade head`（2026-11-14 取数） | [迁移可逆复查](../testing/migration-reversibility.md) |
+| 前端单元/页面测试 | 本机（2026-11-14）`25 files / 158 passed`；2026-11-08 冻结口径为 `20 files / 129 passed`，新增方案历史、智能体会话、深色主题/空态与模型配置用例后增至 25/158 | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
 | 前端构建 | 主包约 `800 kB`、样式包约 `102 kB`；日历页约 `250 kB`、统计页约 `18 kB` 按需加载；本机构建耗时约 `10 s` 量级；主包超 `500 kB` 有构建告警 | `npm run build`（`tsc -b && vite build`） |
 | 最小 CI | PR 与 main 两次运行均 `success`；工作流 `ci.yml` 含后端 `ruff` + `pytest`、前端 `npm test` + `npm run build` | Actions `41675690318` / `41675718580`；`.github/workflows/ci.yml` |
 | 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED currentVersion=sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41）/ 2026-11-04 复跑 |
