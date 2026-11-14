@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `ec246d2`（#234 论文焦点环口径刷新；其前 `e703d20` 为 #232 PR-C 口径更正与两条 Tailwind v4 坑、`8be7bff` 为 #231 按钮焦点环 / 按下态 / 表单 aria-invalid、`b49ccd6` 为 #230 论文测试与迁移数字刷新；再前 `c8e8b52` 为 #226 交接文档刷新、`3bf0209` 为 #225 PR-C 第一批落地、`17e07e5` 为 #224 PR-D 清点、`80e0110` 为 #223 PR-B 文案、`16e4dc0` 为 #222 PR-C 复核、`27b25cb` 为 #221 PR-C 清点、`2372bb1` 为 #220 PR-B1 表格自适应、`61d5298` 为 #219 主角核验、`cdba449` 为 #218 深色回归、`5e77dd6` 为 #217 PR-A 后 6 列复核、`783bcda` 为 #216 PR-A 字号阶梯与默认 6 列、`0845ffe` 为 #213 时区口径；再前 `08b6479` 为 #206 视觉收尾、`2ed185d` 为 #194 模型配置页与运行期热更新、`b53e501` 为 #189 第五轮深色主题与证据入库）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `205ec79`（#233 区分「找不到」与「读取失败」；其前 `17b3225` 为 #235 新增 `/today` 并作为默认落点、`8f76561` 为 #236 交接手册刷新、`ec246d2` 为 #234 论文焦点环口径刷新、`e703d20` 为 #232 PR-C 口径更正与两条 Tailwind v4 坑、`8be7bff` 为 #231 按钮焦点环 / 按下态 / 表单 aria-invalid、`b49ccd6` 为 #230 论文测试与迁移数字刷新；再前 `c8e8b52` 为 #226 交接文档刷新、`3bf0209` 为 #225 PR-C 第一批落地、`17e07e5` 为 #224 PR-D 清点、`80e0110` 为 #223 PR-B 文案、`16e4dc0` 为 #222 PR-C 复核、`27b25cb` 为 #221 PR-C 清点、`2372bb1` 为 #220 PR-B1 表格自适应、`61d5298` 为 #219 主角核验、`cdba449` 为 #218 深色回归、`5e77dd6` 为 #217 PR-A 后 6 列复核、`783bcda` 为 #216 PR-A 字号阶梯与默认 6 列、`0845ffe` 为 #213 时区口径；再前 `08b6479` 为 #206 视觉收尾、`2ed185d` 为 #194 模型配置页与运行期热更新、`b53e501` 为 #189 第五轮深色主题与证据入库）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,7 +9,7 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `ec246d2`（#234；运行源见 §4.1）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）；模型配置页 `/settings/model` 已上线（数据库优先于 `.env`，密钥只写不读，保存即时生效、不重启后端，解密失败显示 `apiKeyState=undecryptable`）。2026-11-15 设计主线：PR-A 字号阶梯（正文 13px / H1 28px，2.15 倍）与任务表默认 6 列已合入，PR-B1 自适应后 1024 零横滚（718/718）；PR-B 文案、PR-C 实现（#225 第一批落地、#232 口径更正）、PR-D1 焦点环 / 按下态 / 表单 aria-invalid（#231）已合；PR-D2 与 PR-E 未做（见 §10.6）。后端 214 passed（26 个测试文件）/ 前端 27 文件 167 用例（取自 `docs/testing/evidence/2026-11-15/pr-d1/README.md` §7，CI run 号待下一次 `main` 上的 run 补齐） |
+| 现在在哪 | `origin/main` = `205ec79`（#233；运行源见 §4.1）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）；模型配置页 `/settings/model` 已上线（数据库优先于 `.env`，密钥只写不读，保存即时生效、不重启后端，解密失败显示 `apiKeyState=undecryptable`）。2026-11-15 设计主线：PR-A 字号阶梯（正文 13px / H1 28px，2.15 倍）与任务表默认 6 列已合入，PR-B1 自适应后 1024 零横滚（718/718）；PR-B 文案、PR-C 实现（#225 第一批落地、#232 口径更正）、PR-D1 焦点环 / 按下态 / 表单 aria-invalid（#231）、PR-D2 区分「找不到」与「读取失败」（#233）、PR-E1 新增 `/today` 并作为默认落点（#235，`/` 现在跳 `/today`）均已合；截图统一重拍未做，清单见 [`05-test-evidence-index.md`](../thesis/05-test-evidence-index.md) §3.1 与 §10.6。后端 214 passed（26 个测试文件）/ 前端 29 文件 177 用例（取自 PR #235 CI，run `43626679226`） |
 | 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）在「截止日期 × 目标体量」冲突场景系统性失败（empty-goal 类用例三版提示词均 7–9/10 败，max 1.6 倍周负载），提示词层修不掉——升级为校验拒绝需用户批准；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检；④ 消融与其他模型/温度对比未做（分布仅单一配置） |
@@ -152,6 +152,12 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | --- | --- | --- | --- |
 | `outline-none` 配 `outline-2`：只写宽度不写 style | class 串里 `outline-2` 清清楚楚，DOM 上 `:focus-visible` 也命中了，但截图里没有环；computed 是 `outline-style: none`、`outline-width: 2px`，环等于不存在 | Tailwind v4 的 `outline-2` **只写 `outline-width`**，`outline-none` 又显式写 `outline-style: none`；宽度非 0 但样式为 none 时浏览器不渲染任何轮廓 | 宽度、样式、颜色三件套一起写（`outline-2 outline-solid outline-ring`）；验收只看 computed 的 `outline-style` 与 `outline-width` 两个值，别用「class 在不在」当证据 |
 | 全局 `:focus-visible` 是无 layer 规则，会盖过 utilities | 焦点工具类加上去了却不生效，devtools 里被划掉；改宽度/颜色怎么调都没反应 | `index.css` 里的全局 `:focus-visible` 未放进 `@layer`，层叠优先级高于 `@layer utilities` 里的工具类 | 焦点工具类必须带 `!`（`outline-2! outline-ring!`），或把全局规则移进 `@layer base`；改完同样用 computed style 复核 |
+
+2026-11-15 新增一条文档纪律（不是代码坑，但当晚踩了两次，代价是论文与交接手册同时写错状态）：
+
+| 问题 | 现象 | 根因 | 规避 |
+| --- | --- | --- | --- |
+| 状态类表述没有时间锚点 | 论文 5 处写「焦点环修复未合入」，而 #231 早已合入；交接手册刚写「PR-D2 / PR-E 未做」，几十分钟内 #233、#235 就合了。下一个 agent 无法判断这句话是否还有效 | 写的是「当前状态」却没写「截至哪天、依据哪个 PR」；状态变化后也没人回头改 | 凡是 `未做 / 待修复 / 未合入 / 未开始 / 待收口` 的段落，必须写成「截至 YYYY-MM-DD，…（依据 PR #nnn 或证据文件）」；状态变化时在**同段追加事后批注**、原文保留，不要只改数字或整段抹掉 |
 
 
 ## 6. 不可回退的边界
@@ -348,9 +354,9 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | 项 | 状态 | 输入 | 备注 |
 | --- | --- | --- | --- |
 | PR-C 实现（余下五类） | 部分已合：#225 已落地面包屑/圆角/按钮/进度条；仍在办：卡片、空态、状态、表格、页头五类 | [pr-c-plan.md](../testing/evidence/2026-11-15/pr-c/pr-c-plan.md) | 面包屑、圆角、按钮三处由用户拍板后已合；余下五类的范围以用户发话为准，本页不预判结果 |
-| PR-D 实现 | 未开始 | [pr-d-plan.md](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) | 文档给了「必修 4 / 可延后 5 / 不建议 3」；实现范围由用户定 |
-| PR-E | 未开始 | 无 | 尚无清点文档 |
-| 死代码清理：`MetricAnchor` + `.dash-meter` | 未做，**等 `/today` 合完再动** | 2026-11-15 独立复核：`MetricAnchor.tsx:99` 仍是手写进度条（`style={{ width: \`${meter.percent}%\` }}`），`index.css:567-580` 的 `.dash-meter` / `.dash-meter__fill` 与 `:755` 的覆盖规则仍在；页面上 `.dash-meter` 计数为 0（未挂载），只有它自己的测试引用 | 延后原因：`/today` 可能同改 `index.css`，同时改一个文件容易冲突。删除时**连它的测试一起删**——现在这份测试守的是一段没人用的代码，比没有测试更糟 |
+| PR-D 实现 | D1 已合（#231）、D2 已合（#233）；其余按 `pr-d-plan.md` 的事后批注判读 | [pr-d-plan.md](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) | 必修 1（焦点环）与「`active:` 缺失」已由 #231 实现，实现方案与计划建议不同，见原文批注；未做项以用户派单为准 |
+| PR-E | E1 已合（#235）：新增 `/today` 并作为默认落点，`/` 跳 `/today` | `frontend/src/pages/TodayPage.tsx` | 后续 E 项未开；论文截图重拍清单见 [`05-test-evidence-index.md`](../thesis/05-test-evidence-index.md) §3.1 |
+| 死代码清理：`MetricAnchor` + `.dash-meter` | 未做，**前置已解除**（`/today` 已由 #235 合入），等派单 | 2026-11-15 独立复核：`MetricAnchor.tsx:99` 仍是手写进度条（`style={{ width: \`${meter.percent}%\` }}`），`index.css:567-580` 的 `.dash-meter` / `.dash-meter__fill` 与 `:755` 的覆盖规则仍在；页面上 `.dash-meter` 计数为 0（未挂载），只有它自己的测试引用 | 原延后原因（`/today` 可能同改 `index.css`）已消失；删除时**连它的测试一起删**——现在这份测试守的是一段没人用的代码，比没有测试更糟 |
 
 **仍未关闭的数字/口径遗留**
 
