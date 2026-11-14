@@ -13,6 +13,8 @@ interface EmptyStateProps {
   /** 做完之后页面上会出现什么 */
   result?: ReactNode;
   actions?: ReactNode;
+  /** 顶部是否带分隔线；整页居中的空态不需要，避免横贯内容区的多余细线 */
+  bordered?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface EmptyStateProps {
  * - 入场交给 motion（180ms 位移 + 淡入），prefers-reduced-motion 下直接出现。
  * - 失败态不做入场（避免"错误在动"），只用砖红区分。
  */
-export function EmptyState({ variant = 'no-data', title, description, result, actions }: EmptyStateProps) {
+export function EmptyState({ variant = 'no-data', title, description, result, actions, bordered = true }: EmptyStateProps) {
   const isError = variant === 'error';
   const reduce = useReducedMotion();
   const narrative = Boolean(description) && result != null && result !== false;
@@ -33,7 +35,10 @@ export function EmptyState({ variant = 'no-data', title, description, result, ac
       transition={{ duration: reduce ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
       data-variant={variant}
       data-narrative={narrative ? 'three-beat' : undefined}
-      className="flex min-h-[240px] flex-col items-start gap-3 border-t border-border py-12"
+      className={cn(
+        'flex min-h-[240px] flex-col items-start gap-3 py-12',
+        bordered && 'border-t border-border',
+      )}
       role={isError ? 'alert' : 'status'}
     >
       <div
