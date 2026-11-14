@@ -230,7 +230,7 @@ export function TasksPage() {
     {
       title: '阶段',
       dataIndex: 'stageId',
-      width: 96,
+      width: 100,
       ellipsis: true,
       sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
       render: (stageId) => stageTitle.get(stageId as string) ?? (stageId as string),
@@ -255,11 +255,11 @@ export function TasksPage() {
     {
       title: '状态',
       dataIndex: 'status',
-      width: 108,
+      width: 100,
       render: (status, task) => (
         <Select
           value={status as TaskStatus}
-          className="w-[84px]"
+          className="w-[80px]"
           size="sm"
           ariaLabel={`${task.title}的状态`}
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
@@ -275,7 +275,7 @@ export function TasksPage() {
     {
       title: '期限',
       dataIndex: 'dueDate',
-      width: 104,
+      width: 96,
       render: (_, task) => (
         <InlineDueDate
           task={task}
@@ -290,23 +290,23 @@ export function TasksPage() {
     {
       title: '优先级',
       dataIndex: 'priority',
-      width: 68,
+      width: 60,
       render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
     {
       title: '预计分钟',
       dataIndex: 'plannedMinutes',
-      width: 80,
+      width: 76,
       align: 'right',
       render: (value) => (
         <span className="font-mono tabular-nums">{value as number}</span>
       ),
     },
-    { title: '完成条件', dataIndex: 'completionCriteria', width: 200 },
+    { title: '完成条件', dataIndex: 'completionCriteria', width: 172, ellipsis: true },
     {
       title: '提醒',
       key: 'reminder',
-      width: 92,
+      width: 76,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
         // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
@@ -325,7 +325,7 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 84,
+      width: 80,
       fixed: 'right',
       render: (_, task) => (
         // 悬停/聚焦时才显形，宽度预留由 fixed 列宽保证，不引起行高跳动
@@ -446,7 +446,7 @@ export function TasksPage() {
               </Button>
             ) : null
           }
-          scroll={{ x: 990 }}
+          scroll={{ x: 972 }}
           tableLayout="fixed"
           pagination={false}
           footer={
