@@ -59,7 +59,7 @@
 | --- | --- | --- |
 | api 模式浏览器内人工写入 | `Not Verified` | 会话/CSRF cookie 注入被租户策略拒绝 |
 | 人工 UI 点检（业务链路） | 未做 | 闸 4 按替代证据条件关闭（`D-2026-11-04-01`）；视觉验收另见下行 |
-| A11–A13 视觉验收 | 通过（CDP 实测） | 真实浏览器 1440 宽九页截图与 `acceptance-measure.json`；三项与五项专项全通过；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/`。**截图对应 11-08 版界面**：11-14～11-15 已改正文字号 13px / H1 28px、面包屑层级、表格 6 列与 1024 零横滚、按钮与圆角，以及 #231 的按钮焦点环、按下态与表单错误态，旧截图与当前界面对不上，待 PR-D2/PR-E 收口后统一重拍 |
+| A11–A13 视觉验收 | 通过（CDP 实测） | 真实浏览器 1440 宽九页截图与 `acceptance-measure.json`；三项与五项专项全通过；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/`。**截图对应 11-08 版界面**：11-14～11-15 已改正文字号 13px / H1 28px、面包屑层级、表格 6 列与 1024 零横滚、按钮与圆角，以及 #231 的按钮焦点环、按下态与表单错误态，旧截图与当前界面对不上；PR-D2（#233）与 PR-E1（#235，`/today` 已上线、`/` 默认落 `/today`）均已合入，**重拍条件已满足**，清单见 §3.1 |
 | axe 扫描与键盘遍历 | 通过（机器可判定子集） | axe-core 4.14.0 扫十页 × 浅/深：违例 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不外泄、焦点环未被裁切；2026-11-15 PR-D 复核发现主按钮焦点环对比度修复前深 1.03:1、浅 1.00:1（可见性问题），该问题已由 PR #231（`8be7bff`）修复——外环对页面浅色 5.46:1、深色 7.15:1，深色 `destructive` 原 2.88:1（外环）/ 2.48:1（分隔带）不达标、改用前景色外环后 7.11:1，双主题下鼠标点击不出现焦点环（`focus-visible` 生效）；数据来源 PR #231 与 [`focus-probe.json`](../testing/evidence/2026-11-15/pr-d1/focus-probe.json)；**读屏（NVDA/VoiceOver）未实测**，不等价于 WCAG AA 合规；证据 [`a11y/README.md`](../testing/evidence/2026-11-14/a11y/README.md) |
 | 进程级 `kill -9` 独立复现 | 未做 | 当前用终止数据库后端连接等效验证 |
 | 提交响应丢失的网络层记录 | 未做 | 缺网络故障注入环境 |
@@ -67,6 +67,49 @@
 | 真实模型主动违规触发护栏 | 未做 | 无法稳定构造模型坚持改写已完成任务的输入；护栏由接口用例锁定（`COMPLETED_TASK_MUST_KEEP`） |
 | 生产库迁移/备份演练 | 未做 | 缺目标环境 |
 | 覆盖率作为门槛 | 未启用 | 按用户要求只记录基线，不设虚高门槛（`D-2026-11-04-08`） |
+
+### 3.1 截图重拍清单（2026-11-15 起可重拍）
+
+前置条件已满足：PR-D2（#233）与 PR-E1（#235）均已合入。下表视口统一 **1440×900**（Chrome headless + CDP，`--force-device-scale-factor=1`）；1024 目前只有 DOM 实测、没有截图，需要时另加一轮。
+
+**A11–A13 视觉验收**（`docs/testing/evidence/2026-11-08/redesign/acceptance/`，9 个页面 / 12 个文件）
+
+| 页面 | 文件（重拍目标） | 视口 |
+| --- | --- | --- |
+| `/dashboard` 统计 | `dashboard-1440-a11.png`（旧版 `dashboard-1440.png` 保留对照） | 1440×900 |
+| `/goals` 目标列表 | `goals-1440.png` | 1440×900 |
+| `/goals/new` 新建目标 | `goal-new-1440.png` | 1440×900 |
+| `/goals/:id` 目标详情 | `goal-detail-1440-a11.png`（旧版 `goal-detail-1440.png` 保留对照） | 1440×900 |
+| `/goals/:id/tasks` 阶段任务 | `tasks-1440-after-fix.png`（旧版 `tasks-1440.png` 保留对照） | 1440×900 |
+| `/goals/:id/board` 看板 | `board-1440.png` | 1440×900 |
+| `/goals/:id/planning` 方案预览 | `planning-1440.png`、`planning-empty-after-fix.png`（空态） | 1440×900 |
+| `/goals/:id/execution` 执行记录 | `execution-1440.png` | 1440×900 |
+| `/goals/:id/calendar` 日历 | `calendar-1440.png` | 1440×900 |
+
+**8 分钟彩排**（同一目录，12 个文件 / 验收 README §3 的 14 个检查点）
+
+| 检查点 | 文件 | 页面 | 视口 |
+| --- | --- | --- | --- |
+| §0.5 登录页 | `rehearsal-00-login.png` | `/login`（未登录态） | 1440×900 |
+| §0.6 / §1 目标列表 | `rehearsal-01-goals.png` | `/goals`（3 个演示目标，兼作概览首屏） | 1440×900 |
+| §1 看板四列 | `rehearsal-02-board.png` | `/goals/:id/board` | 1440×900 |
+| §1 拖拽一张待办到进行中 | `rehearsal-03-board-moved.png` | `/goals/:id/board`（拖拽后） | 1440×900 |
+| §1 执行记录表单 | `rehearsal-04-execution-form.png` | `/goals/:id/execution` | 1440×900 |
+| §1 保存后 4→5 行 | `rehearsal-05-execution-saved.png` | `/goals/:id/execution` | 1440×900 |
+| §0.7 / §1 日历 | `rehearsal-06-calendar.png` | `/goals/:id/calendar` | 1440×900 |
+| §1 方案预览待审 | `rehearsal-07-planning-pending.png` | `/goals/:id/planning` | 1440×900 |
+| §1 方案预览（另一态） | `rehearsal-07-planning.png` | `/goals/:id/planning` | 1440×900 |
+| §1 确认并应用成功 | `rehearsal-08-planning-confirmed.png` | `/goals/:id/planning`（确认后） | 1440×900 |
+| §1 查看阶段任务 8 行 | `rehearsal-08b-tasks-after-confirm.png` | `/goals/:id/tasks` | 1440×900 |
+| §1 统计 17→20 / 4:20 / 5:40 收尾 | `rehearsal-09-dashboard.png` | `/dashboard` | 1440×900 |
+
+**E1 新增页面**（尚无截图）
+
+| 页面 | 文件（待产） | 视口 |
+| --- | --- | --- |
+| `/today` 今天页（`/` 现在跳这里） | `today-1440.png`、`today-1440-dark.png` | 1440×900 |
+
+> 计数口径：验收 README §3 的彩排表是 **14 个检查点**（§0.5–§0.7 + §1 的 11 步），对应 **12 个文件**——`rehearsal-01`、`rehearsal-06`、`rehearsal-09` 被多行复用，不是 14 个独立文件。
 
 ## 4. 复跑命令
 
