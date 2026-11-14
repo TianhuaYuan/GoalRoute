@@ -146,6 +146,23 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | **模型不得直接改库；未确认/校验失败数据不变** | 核心流程就是“待审方案 + 用户确认” | 确认链路补了幂等、锁、崩溃恢复测试（`test_confirm.py`） | 涉及写入的 PR 必须覆盖失败路径用例 |
 | **生产/共享环境保持 BLOCK** | 缺主机、TLS、密钥托管、容量评估 | 本机能跑 ≠ 可上线；越权宣布会造成交付事故 | 文档里出现“已上线/生产可用”即为错误 |
 
+### 6.1 主题与语义色 token（2026-11-14 深色主题起）
+
+| 问题 | 答案 |
+| --- | --- |
+| 在哪 | `frontend/src/index.css`：`:root` 是浅色，两段 `.dark` 分别是第一层 shadcn 语义变量与第二层 `--gr-*` 覆盖；切换逻辑 `frontend/src/theme.tsx`（`localStorage['goalroute-theme']`，首次访问读 `prefers-color-scheme`，写 `<html data-theme>` 与 `.dark`）；入口在 `AppShell.tsx` 顶栏图标与用户菜单 |
+| 怎么改 | 先定职责（正文 / 次要 / 语义 / 轮廓 / 装饰）→ 套档位（7:1 / 4.5:1 / 4.5:1 / 3:1 / 1.5:1）→ 改 token。页面只用 `var(--gr-*)` 或语义类，不写 `bg-white`、`#fff`；语义色必须同时给文字、底色、边框三件套；底色用 `color-mix` 混卡片色，不写死十六进制 |
+| 改完查什么 | ① `npm test`：`theme.test.tsx` 覆盖切换、持久化与首次跟随系统；② 硬编码扫描为 0；③ 在 `docs/testing/evidence/2026-11-14/round5-dark/` 跑 `node contrast.mjs`（应 26/26）与 `node capture.mjs` 出图；④ `git diff` 确认 `:root` 既有取值未改（只新增 token 定义），浅色仍对照 2026-11-08 acceptance 九页 |
+| 不要做 | 不引主题库、不加第三主题、不在业务页散落开关、不用 `filter: invert` 自动反色、不为深色改布局 |
+
+```powershell
+Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
+  Select-String -Pattern "bg-white|text-black|bg-gray-|bg-neutral-|bg-slate-|#fff" |
+  Where-Object { $_.Path -notmatch 'index\.css' }
+```
+
+设计依据与档位表见 [12-visual-and-motion-references](../design/12-visual-and-motion-references.md) §10。注意：`index.css` 顶部三层明度的注释还是旧值（`16191f` / `1f232b`），以 `.dark` 实际值 `1c2029` / `262b35` 为准。
+
 ## 7. 一次改动的完整生命周期
 
 | 阶段 | 动作 | 命令 / 判据 |
