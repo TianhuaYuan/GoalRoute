@@ -99,7 +99,8 @@ function InlineDueDate({
 /** 完成条件最多两行，超出部分由原生 title 兜底显示全文；不靠运行时测宽，行高稳定。 */
 function CriteriaCell({ text }: { text: string }) {
   return (
-    <span className="line-clamp-2" title={text}>
+    // overflow-wrap:anywhere 兜住无空格长串（token / 哈希）：不加时它会被 line-clamp 横向裁掉，只露一行。
+    <span className="line-clamp-2 [overflow-wrap:anywhere]" title={text}>
       {text}
     </span>
   );
@@ -323,9 +324,9 @@ export function TasksPage() {
     {
       title: '完成条件',
       dataIndex: 'completionCriteria',
-      // 勾选 32 + 180 + 96 + 96 + 60 + 436 + 76 = 976，正好是 1280 的内容宽。
-      // 完成条件最长的字段：收任务列后把余量集中到这里，尽量两行读完。
-      width: 436,
+      // 唯一自适应列：不写死宽，吃掉其余列的剩量；minWidth 是它自己的下限。
+      // 硬下限：勾选 32 + 任务 180 + 状态 96 + 期限 96 + 优先级 60 + 操作 76 = 540。
+      minWidth: 172,
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
     {
@@ -573,7 +574,6 @@ export function TasksPage() {
               </Button>
             ) : null
           }
-          scroll={{ x: 976 }}
           tableLayout="fixed"
           pagination={false}
           footer={

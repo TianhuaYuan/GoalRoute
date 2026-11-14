@@ -1,0 +1,413 @@
+{
+  "capturedAt": "2026-11-14T17:06:06.266Z",
+  "base": "http://127.0.0.1:8080",
+  "states": [
+    {
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "containerWidth": 720,
+      "containerClientWidth": 718,
+      "containerScrollWidth": 718,
+      "containerOverflow": 0,
+      "containerHasHScroll": false,
+      "tableWidth": 718,
+      "tableOverflowInContainer": 0,
+      "columns": [
+        {
+          "text": "",
+          "w": 32
+        },
+        {
+          "text": "任务\n↕",
+          "w": 180
+        },
+        {
+          "text": "状态",
+          "w": 96
+        },
+        {
+          "text": "期限",
+          "w": 96
+        },
+        {
+          "text": "优先级",
+          "w": 60
+        },
+        {
+          "text": "完成条件",
+          "w": 178
+        },
+        {
+          "text": "操作",
+          "w": 76
+        }
+      ],
+      "columnCount": 7,
+      "criteriaColumnWidth": 178,
+      "criteriaCellHeight": 45,
+      "criteriaLines": "2",
+      "criteriaClamped": false,
+      "criteriaClampedCount": 0,
+      "criteriaRows": 8,
+      "rowHeight": 45,
+      "width": 1024,
+      "state": "6 列（默认收起阶段/预计/提醒）"
+    },
+    {
+      "viewport": 1180,
+      "docScrollWidth": 1180,
+      "docClientWidth": 1180,
+      "pageOverflow": 0,
+      "containerWidth": 876,
+      "containerClientWidth": 874,
+      "containerScrollWidth": 874,
+      "containerOverflow": 0,
+      "containerHasHScroll": false,
+      "tableWidth": 874,
+      "tableOverflowInContainer": 0,
+      "columns": [
+        {
+          "text": "",
+          "w": 32
+        },
+        {
+          "text": "任务\n↕",
+          "w": 180
+        },
+        {
+          "text": "状态",
+          "w": 96
+        },
+        {
+          "text": "期限",
+          "w": 96
+        },
+        {
+          "text": "优先级",
+          "w": 60
+        },
+        {
+          "text": "完成条件",
+          "w": 334
+        },
+        {
+          "text": "操作",
+          "w": 76
+        }
+      ],
+      "columnCount": 7,
+      "criteriaColumnWidth": 334,
+      "criteriaCellHeight": 45,
+      "criteriaLines": "2",
+      "criteriaClamped": false,
+      "criteriaClampedCount": 0,
+      "criteriaRows": 8,
+      "rowHeight": 45,
+      "width": 1180,
+      "state": "6 列（默认收起阶段/预计/提醒）"
+    },
+    {
+      "viewport": 1279,
+      "docScrollWidth": 1279,
+      "docClientWidth": 1279,
+      "pageOverflow": 0,
+      "containerWidth": 975,
+      "containerClientWidth": 973,
+      "containerScrollWidth": 973,
+      "containerOverflow": 0,
+      "containerHasHScroll": false,
+      "tableWidth": 973,
+      "tableOverflowInContainer": 0,
+      "columns": [
+        {
+          "text": "",
+          "w": 32
+        },
+        {
+          "text": "任务\n↕",
+          "w": 180
+        },
+        {
+          "text": "状态",
+          "w": 96
+        },
+        {
+          "text": "期限",
+          "w": 96
+        },
+        {
+          "text": "优先级",
+          "w": 60
+        },
+        {
+          "text": "完成条件",
+          "w": 433
+        },
+        {
+          "text": "操作",
+          "w": 76
+        }
+      ],
+      "columnCount": 7,
+      "criteriaColumnWidth": 433,
+      "criteriaCellHeight": 45,
+      "criteriaLines": "2",
+      "criteriaClamped": false,
+      "criteriaClampedCount": 0,
+      "criteriaRows": 8,
+      "rowHeight": 45,
+      "width": 1279,
+      "state": "6 列（默认收起阶段/预计/提醒）"
+    },
+    {
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "containerWidth": 1120,
+      "containerClientWidth": 1118,
+      "containerScrollWidth": 1118,
+      "containerOverflow": 0,
+      "containerHasHScroll": false,
+      "tableWidth": 1118,
+      "tableOverflowInContainer": 0,
+      "columns": [
+        {
+          "text": "",
+          "w": 32
+        },
+        {
+          "text": "任务\n↕",
+          "w": 180
+        },
+        {
+          "text": "状态",
+          "w": 96
+        },
+        {
+          "text": "期限",
+          "w": 96
+        },
+        {
+          "text": "优先级",
+          "w": 60
+        },
+        {
+          "text": "完成条件",
+          "w": 578
+        },
+        {
+          "text": "操作",
+          "w": 76
+        }
+      ],
+      "columnCount": 7,
+      "criteriaColumnWidth": 578,
+      "criteriaCellHeight": 45,
+      "criteriaLines": "2",
+      "criteriaClamped": false,
+      "criteriaClampedCount": 0,
+      "criteriaRows": 8,
+      "rowHeight": 45,
+      "width": 1440,
+      "state": "6 列（默认收起阶段/预计/提醒）"
+    },
+    {
+      "viewport": 1024,
+      "docScrollWidth": 1024,
+      "docClientWidth": 1024,
+      "pageOverflow": 0,
+      "containerWidth": 720,
+      "containerClientWidth": 718,
+      "containerScrollWidth": 954,
+      "containerOverflow": 236,
+      "containerHasHScroll": true,
+      "tableWidth": 954,
+      "tableOverflowInContainer": 236,
+      "columns": [
+        {
+          "text": "",
+          "w": 32
+        },
+        {
+          "text": "阶段\n↕",
+          "w": 76
+        },
+        {
+          "text": "任务\n↕",
+          "w": 180
+        },
+        {
+          "text": "状态",
+          "w": 96
+        },
+        {
+          "text": "期限",
+          "w": 96
+        },
+        {
+          "text": "优先级",
+          "w": 60
+        },
+        {
+          "text": "预计分钟",
+          "w": 72
+        },
+        {
+          "text": "完成条件",
+          "w": 172
+        },
+        {
+          "text": "提醒",
+          "w": 94
+        },
+        {
+          "text": "操作",
+          "w": 76
+        }
+      ],
+      "columnCount": 10,
+      "criteriaColumnWidth": 172,
+      "criteriaCellHeight": 45,
+      "criteriaLines": "2",
+      "criteriaClamped": false,
+      "criteriaClampedCount": 0,
+      "criteriaRows": 8,
+      "rowHeight": 45,
+      "width": 1024,
+      "state": "9 列（全开）"
+    },
+    {
+      "viewport": 1279,
+      "docScrollWidth": 1279,
+      "docClientWidth": 1279,
+      "pageOverflow": 0,
+      "containerWidth": 975,
+      "containerClientWidth": 973,
+      "containerScrollWidth": 973,
+      "containerOverflow": 0,
+      "containerHasHScroll": false,
+      "tableWidth": 973,
+      "tableOverflowInContainer": 0,
+      "columns": [
+        {
+          "text": "",
+          "w": 32
+        },
+        {
+          "text": "阶段\n↕",
+          "w": 76
+        },
+        {
+          "text": "任务\n↕",
+          "w": 180
+        },
+        {
+          "text": "状态",
+          "w": 96
+        },
+        {
+          "text": "期限",
+          "w": 96
+        },
+        {
+          "text": "优先级",
+          "w": 60
+        },
+        {
+          "text": "预计分钟",
+          "w": 72
+        },
+        {
+          "text": "完成条件",
+          "w": 191
+        },
+        {
+          "text": "提醒",
+          "w": 94
+        },
+        {
+          "text": "操作",
+          "w": 76
+        }
+      ],
+      "columnCount": 10,
+      "criteriaColumnWidth": 191,
+      "criteriaCellHeight": 45,
+      "criteriaLines": "2",
+      "criteriaClamped": false,
+      "criteriaClampedCount": 0,
+      "criteriaRows": 8,
+      "rowHeight": 45,
+      "width": 1279,
+      "state": "9 列（全开）"
+    },
+    {
+      "viewport": 1440,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "pageOverflow": 0,
+      "containerWidth": 1120,
+      "containerClientWidth": 1118,
+      "containerScrollWidth": 1118,
+      "containerOverflow": 0,
+      "containerHasHScroll": false,
+      "tableWidth": 1118,
+      "tableOverflowInContainer": 0,
+      "columns": [
+        {
+          "text": "",
+          "w": 32
+        },
+        {
+          "text": "阶段\n↕",
+          "w": 76
+        },
+        {
+          "text": "任务\n↕",
+          "w": 180
+        },
+        {
+          "text": "状态",
+          "w": 96
+        },
+        {
+          "text": "期限",
+          "w": 96
+        },
+        {
+          "text": "优先级",
+          "w": 60
+        },
+        {
+          "text": "预计分钟",
+          "w": 72
+        },
+        {
+          "text": "完成条件",
+          "w": 336
+        },
+        {
+          "text": "提醒",
+          "w": 94
+        },
+        {
+          "text": "操作",
+          "w": 76
+        }
+      ],
+      "columnCount": 10,
+      "criteriaColumnWidth": 336,
+      "criteriaCellHeight": 45,
+      "criteriaLines": "2",
+      "criteriaClamped": false,
+      "criteriaClampedCount": 0,
+      "criteriaRows": 8,
+      "rowHeight": 45,
+      "width": 1440,
+      "state": "9 列（全开）"
+    }
+  ]
+}
