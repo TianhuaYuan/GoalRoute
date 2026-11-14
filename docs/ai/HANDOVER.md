@@ -211,7 +211,7 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 
 git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `08b6479`（#206）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
 
-**2026-11-15 更新**：`origin/main` 已前进到 `c8e8b52`（#226）。下表标「11-15」的行是本轮实测；其余行仍是 2026-11-14 读数（容器、卷、磁盘、论文 docx 未重测），不要当成今天的状态引用。
+**2026-11-15 更新**：`origin/main` 已前进到 `c8e8b52`（#226）。下表标「11-15」的行是本轮实测；其余行仍是 2026-11-14 读数（容器、卷、磁盘、论文 docx 未重测），不要当成今天的状态引用。本页补记（#227）合并后，`main` 只会比 `c8e8b52` 多一个纯文档提交，代码状态与下表一致；接手时以 `git ls-remote origin main` 为准，若多出的提交标题含 `docs(handover)` 即属本页自身。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
@@ -333,7 +333,8 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | #223 | `80e0110` | PR-B：全站文案改写（空态 / 术语 / 删除机制说明） | [`pr-b/README.md`](../testing/evidence/2026-11-15/pr-b/README.md) |
 | #224 | `17e07e5` | PR-D 清点：18 类控件 × 7 态矩阵、每页 Tab 次数、逐页错误态、三档结论 | [`pr-d-plan.md`](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) |
 | #225 | `3bf0209` | PR-C 第一批落地：面包屑只留顶栏（删 `PageContainer` 的 breadcrumb 属性与 10 页 27 处传参）、圆角收敛四档 4/8/12/999、按钮删零引用 `link`/`lg`/`icon`、新增 `ProgressBar` 统一 5 处、PR-B 两处文案补漏。`npm test` 26/163 全绿，768–1440 × 6 页 24 状态零溢出 | [`pr-c/`](../testing/evidence/2026-11-15/pr-c/) |
-| #226 | `c8e8b52` | 本页刷新（交接文档） | — |
+| #226 | `c8e8b52` | 交接文档刷新（本页主体） | — |
+| #227 | `9fcebad` | 交接文档补记：更正「PR-C 实现未开始」为「部分已合（#225）」，同步 main 口径 | — |
 
 **在办 / 未开始（不要替它们写结论）**
 
