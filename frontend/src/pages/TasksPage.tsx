@@ -123,8 +123,9 @@ export function TasksPage() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
-  /** <768 换成卡片列表（任务名 + 状态/期限徽标 + 编辑/记一笔），不再十列横滚。 */
-  const compact = useMediaQuery('(max-width: 767px)');
+  /** <1024 换成卡片列表（任务名 + 状态/期限徽标 + 编辑/记一笔）。
+      768–1023 的内容区只有 464–720px，十列 972px 在这里仍需盲横滚，卡片比「藏列 + 横滚」更可读。 */
+  const compact = useMediaQuery('(max-width: 1023px)');
   /** 关闭编辑浮层后把焦点还给触发按钮（Radix 在程序化打开时默认落到 body）。 */
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
 

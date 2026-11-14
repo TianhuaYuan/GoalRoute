@@ -1,0 +1,3534 @@
+{
+ "base": "http://127.0.0.1:8082",
+ "goal": "01M7BX4PWPGJWDGBBC1KW928XA",
+ "startedAt": "2026-11-14T15:51:06.489Z",
+ "runs": [
+  {
+   "page": "login",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/login",
+   "consoleErrors": [],
+   "loginVariant": "real-form",
+   "shot": "login-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     },
+     {
+      "tag": "button",
+      "label": "登录",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     },
+     {
+      "tag": "button",
+      "label": "注册并登录",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     }
+    ],
+    "smallTargetCount": 4,
+    "contentBottom": 780,
+    "bottomGap": 244,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "goals",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals",
+   "consoleErrors": [],
+   "shot": "goals-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1154
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     },
+     {
+      "tag": "button",
+      "label": "新建目标",
+      "w": 88,
+      "h": 36,
+      "hitW": 88,
+      "hitH": 36
+     },
+     {
+      "tag": "button",
+      "label": "全部",
+      "w": 52,
+      "h": 32,
+      "hitW": 52,
+      "hitH": 32
+     },
+     {
+      "tag": "button",
+      "label": "进行中",
+      "w": 66,
+      "h": 32,
+      "hitW": 66,
+      "hitH": 32
+     },
+     {
+      "tag": "button",
+      "label": "已完成",
+      "w": 66,
+      "h": 32,
+      "hitW": 66,
+      "hitH": 32
+     },
+     {
+      "tag": "input",
+      "label": "按标题筛选目标",
+      "w": 240,
+      "h": 32,
+      "hitW": 240,
+      "hitH": 32
+     },
+     {
+      "tag": "summary",
+      "label": "维护",
+      "w": 58,
+      "h": 28,
+      "hitW": 58,
+      "hitH": 28
+     },
+     {
+      "tag": "button",
+      "label": "重新拉取",
+      "w": 80,
+      "h": 28,
+      "hitW": 80,
+      "hitH": 28
+     },
+     {
+      "tag": "button",
+      "label": "填充演示数据",
+      "w": 108,
+      "h": 28,
+      "hitW": 108,
+      "hitH": 28
+     }
+    ],
+    "smallTargetCount": 16,
+    "contentBottom": 1170,
+    "bottomGap": -16,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "goal-detail",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+   "consoleErrors": [],
+   "shot": "goal-detail-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1462
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "h1",
+      "text": "演示 · 八周 Python 基础",
+      "gap": 207,
+      "clientWidth": 1,
+      "scrollWidth": 208,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "进行中，",
+      "gap": 55,
+      "clientWidth": 1,
+      "scrollWidth": 56,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "已完成，",
+      "gap": 55,
+      "clientWidth": 1,
+      "scrollWidth": 56,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "已完成，",
+      "gap": 55,
+      "clientWidth": 1,
+      "scrollWidth": 56,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 9,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 22,
+    "contentBottom": 1744,
+    "bottomGap": -282,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "board",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+   "consoleErrors": [],
+   "shot": "board-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1146
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 30,
+    "boardScroll": {
+     "clientWidth": 464,
+     "scrollWidth": 464,
+     "snap": "none",
+     "gridTemplateColumns": "224px 224px",
+     "overflowX": "visible",
+     "scrollbarH": 0,
+     "cols": 4,
+     "visibleCols": 2.1,
+     "groupsInView": 4,
+     "colWidth": 224
+    },
+    "board": {
+     "rows": 8,
+     "draggable": "true"
+    },
+    "contentBottom": 1146,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "tasks",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+   "consoleErrors": [],
+   "shot": "tasks-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1404
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 21,
+    "taskCards": {
+     "count": 8
+    },
+    "contentBottom": 1404,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "execution",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+   "consoleErrors": [],
+   "shot": "execution-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1258
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "任务记下的是内容实际分钟记录时间操作装好环境并跑通 Hello World完成内",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "实际分钟",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "记录时间",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "操作",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "55",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-08 02:10",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "更正",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "button",
+      "cls": "inline-flex.shrink-0.items-center",
+      "text": "更正",
+      "right": 1097,
+      "width": 44
+     }
+    ],
+    "offenderCount": 22,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.gr-hscroll.overflow-x-auto",
+      "scrollWidth": 860,
+      "clientWidth": 462,
+      "scrollbarH": 2,
+      "snap": "none",
+      "mask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 12px), rgba(0, 0, 0, 0))"
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 28,
+    "table": {
+     "scrollWidth": 860,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "scrollbarH": 2,
+     "mask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 12px), rgba(0, 0, 0, 0))",
+     "rows": 3,
+     "cols": 6,
+     "stickyOverlapsTask": null,
+     "stickyWidth": null,
+     "taskWidth": 139
+    },
+    "contentBottom": 1258,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "planning",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+   "consoleErrors": [],
+   "shot": "planning-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 21,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "calendar",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+   "consoleErrors": [],
+   "shot": "calendar-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1171
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "div",
+      "text": "星期一",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期二",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期三",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期四",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期五",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期六",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期日",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月26日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月27日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月28日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月29日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月30日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 49,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 19,
+    "table": {
+     "scrollWidth": 462,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "scrollbarH": 2,
+     "mask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 12px), rgba(0, 0, 0, 0))",
+     "rows": 4,
+     "cols": 5,
+     "stickyOverlapsTask": null,
+     "stickyWidth": null,
+     "taskWidth": null
+    },
+    "calendarEvents": {
+     "count": 8,
+     "minWidth": 66,
+     "maxLines": 5
+    },
+    "calendarTitle": {
+     "count": 8,
+     "maxLines": 5,
+     "avgLines": 2.8,
+     "width": 66,
+     "first": "装好环境并跑通 Hello World"
+    },
+    "contentBottom": 1171,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "proposals",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+   "consoleErrors": [],
+   "shot": "proposals-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 21,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "sessions",
+   "viewport": "768x1024",
+   "theme": "light",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+   "consoleErrors": [],
+   "shot": "sessions-768x1024-light.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 20,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "login",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/login",
+   "consoleErrors": [],
+   "loginVariant": "real-form",
+   "shot": "login-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     },
+     {
+      "tag": "input",
+      "label": "",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     },
+     {
+      "tag": "button",
+      "label": "登录",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     },
+     {
+      "tag": "button",
+      "label": "注册并登录",
+      "w": 378,
+      "h": 36,
+      "hitW": 378,
+      "hitH": 36
+     }
+    ],
+    "smallTargetCount": 4,
+    "contentBottom": 780,
+    "bottomGap": 244,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "goals",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals",
+   "consoleErrors": [],
+   "shot": "goals-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1154
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     },
+     {
+      "tag": "button",
+      "label": "新建目标",
+      "w": 88,
+      "h": 36,
+      "hitW": 88,
+      "hitH": 36
+     },
+     {
+      "tag": "button",
+      "label": "全部",
+      "w": 52,
+      "h": 32,
+      "hitW": 52,
+      "hitH": 32
+     },
+     {
+      "tag": "button",
+      "label": "进行中",
+      "w": 66,
+      "h": 32,
+      "hitW": 66,
+      "hitH": 32
+     },
+     {
+      "tag": "button",
+      "label": "已完成",
+      "w": 66,
+      "h": 32,
+      "hitW": 66,
+      "hitH": 32
+     },
+     {
+      "tag": "input",
+      "label": "按标题筛选目标",
+      "w": 240,
+      "h": 32,
+      "hitW": 240,
+      "hitH": 32
+     },
+     {
+      "tag": "summary",
+      "label": "维护",
+      "w": 58,
+      "h": 28,
+      "hitW": 58,
+      "hitH": 28
+     },
+     {
+      "tag": "button",
+      "label": "重新拉取",
+      "w": 80,
+      "h": 28,
+      "hitW": 80,
+      "hitH": 28
+     },
+     {
+      "tag": "button",
+      "label": "填充演示数据",
+      "w": 108,
+      "h": 28,
+      "hitW": 108,
+      "hitH": 28
+     }
+    ],
+    "smallTargetCount": 16,
+    "contentBottom": 1170,
+    "bottomGap": -16,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "goal-detail",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+   "consoleErrors": [],
+   "shot": "goal-detail-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1462
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "h1",
+      "text": "演示 · 八周 Python 基础",
+      "gap": 207,
+      "clientWidth": 1,
+      "scrollWidth": 208,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "进行中，",
+      "gap": 55,
+      "clientWidth": 1,
+      "scrollWidth": 56,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "已完成，",
+      "gap": 55,
+      "clientWidth": 1,
+      "scrollWidth": 56,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "已完成，",
+      "gap": 55,
+      "clientWidth": 1,
+      "scrollWidth": 56,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     },
+     {
+      "tag": "span",
+      "text": "待办，",
+      "gap": 41,
+      "clientWidth": 1,
+      "scrollWidth": 42,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 9,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 22,
+    "contentBottom": 1744,
+    "bottomGap": -282,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "board",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+   "consoleErrors": [],
+   "shot": "board-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1146
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 30,
+    "boardScroll": {
+     "clientWidth": 464,
+     "scrollWidth": 464,
+     "snap": "none",
+     "gridTemplateColumns": "224px 224px",
+     "overflowX": "visible",
+     "scrollbarH": 0,
+     "cols": 4,
+     "visibleCols": 2.1,
+     "groupsInView": 4,
+     "colWidth": 224
+    },
+    "board": {
+     "rows": 8,
+     "draggable": "true"
+    },
+    "contentBottom": 1146,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "tasks",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+   "consoleErrors": [],
+   "shot": "tasks-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1404
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 21,
+    "taskCards": {
+     "count": 8
+    },
+    "contentBottom": 1404,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "execution",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+   "consoleErrors": [],
+   "shot": "execution-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1258
+    },
+    "hOverflow": false,
+    "offenders": [
+     {
+      "tag": "table",
+      "cls": "w-full.border-collapse.text-left",
+      "text": "任务记下的是内容实际分钟记录时间操作装好环境并跑通 Hello World完成内",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "thead",
+      "cls": "",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "border-b.border-[var(--gr-row-line)]",
+      "text": "任务记下的是内容实际分钟记录时间操作",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "实际分钟",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "记录时间",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "th",
+      "cls": "h-9.px-3.text-2xs",
+      "text": "操作",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "tbody",
+      "cls": "",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "tr",
+      "cls": "group.border-b.border-[var(--gr-row-line)]",
+      "text": "装好环境并跑通 Hello World完成内容装好 Python 与编辑器，跑通",
+      "right": 1141,
+      "width": 860
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "55",
+      "right": 861,
+      "width": 110
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "2026-11-08 02:10",
+      "right": 1041,
+      "width": 180
+     },
+     {
+      "tag": "td",
+      "cls": "px-3.py-2.5",
+      "text": "更正",
+      "right": 1141,
+      "width": 100
+     },
+     {
+      "tag": "button",
+      "cls": "inline-flex.shrink-0.items-center",
+      "text": "更正",
+      "right": 1097,
+      "width": 44
+     }
+    ],
+    "offenderCount": 22,
+    "hScrollContainers": [
+     {
+      "tag": "div",
+      "cls": "gr-card.gr-hscroll.overflow-x-auto",
+      "scrollWidth": 860,
+      "clientWidth": 462,
+      "scrollbarH": 2,
+      "snap": "none",
+      "mask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 12px), rgba(0, 0, 0, 0))"
+     }
+    ],
+    "hScrollCount": 1,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 28,
+    "table": {
+     "scrollWidth": 860,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "scrollbarH": 2,
+     "mask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 12px), rgba(0, 0, 0, 0))",
+     "rows": 3,
+     "cols": 6,
+     "stickyOverlapsTask": null,
+     "stickyWidth": null,
+     "taskWidth": 139
+    },
+    "contentBottom": 1258,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "planning",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+   "consoleErrors": [],
+   "shot": "planning-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 21,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "calendar",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+   "consoleErrors": [],
+   "shot": "calendar-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1171
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [
+     {
+      "tag": "div",
+      "text": "星期一",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期二",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期三",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期四",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期五",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期六",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "星期日",
+      "gap": 47,
+      "clientWidth": 1,
+      "scrollWidth": 48,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月26日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月27日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月28日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月29日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     },
+     {
+      "tag": "div",
+      "text": "2026年10月30日",
+      "gap": 126,
+      "clientWidth": 1,
+      "scrollWidth": 127,
+      "ellipsis": false
+     }
+    ],
+    "truncatedCount": 49,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 19,
+    "table": {
+     "scrollWidth": 462,
+     "parentClientWidth": 462,
+     "parentOverflowX": "auto",
+     "scrollbarH": 2,
+     "mask": "linear-gradient(90deg, rgb(0, 0, 0) calc(100% - 12px), rgba(0, 0, 0, 0))",
+     "rows": 4,
+     "cols": 5,
+     "stickyOverlapsTask": null,
+     "stickyWidth": null,
+     "taskWidth": null
+    },
+    "calendarEvents": {
+     "count": 8,
+     "minWidth": 66,
+     "maxLines": 5
+    },
+    "calendarTitle": {
+     "count": 8,
+     "maxLines": 5,
+     "avgLines": 2.8,
+     "width": 66,
+     "first": "装好环境并跑通 Hello World"
+    },
+    "contentBottom": 1171,
+    "bottomGap": 0,
+    "shortPage": false
+   }
+  },
+  {
+   "page": "proposals",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+   "consoleErrors": [],
+   "shot": "proposals-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 21,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  },
+  {
+   "page": "sessions",
+   "viewport": "768x1024",
+   "theme": "dark",
+   "url": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+   "consoleErrors": [],
+   "shot": "sessions-768x1024-dark.png",
+   "metrics": {
+    "viewport": {
+     "w": 768,
+     "h": 1024
+    },
+    "doc": {
+     "clientWidth": 768,
+     "scrollWidth": 768,
+     "clientHeight": 1024,
+     "scrollHeight": 1024
+    },
+    "hOverflow": false,
+    "offenders": [],
+    "offenderCount": 0,
+    "hScrollContainers": [],
+    "hScrollCount": 0,
+    "truncated": [],
+    "truncatedCount": 0,
+    "smallTargets": [
+     {
+      "tag": "a",
+      "label": "跳到主要内容",
+      "w": 104,
+      "h": 38,
+      "hitW": 104,
+      "hitH": 38
+     },
+     {
+      "tag": "button",
+      "label": "搜索或跳转⌘K",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "目标列表",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "新建目标",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "概览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "阶段任务",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "任务看板",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "执行记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案预览",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "方案历史",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "会话记录",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "日历",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "统计",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "模型配置",
+      "w": 239,
+      "h": 32,
+      "hitW": 239,
+      "hitH": 32
+     },
+     {
+      "tag": "a",
+      "label": "工作台",
+      "w": 39,
+      "h": 20,
+      "hitW": 39,
+      "hitH": 20
+     }
+    ],
+    "smallTargetCount": 20,
+    "contentBottom": 1024,
+    "bottomGap": 0,
+    "shortPage": true
+   }
+  }
+ ],
+ "finishedAt": "2026-11-14T15:52:04.536Z"
+}
