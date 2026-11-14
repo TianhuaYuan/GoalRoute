@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
-import { Badge } from '../components/ui/badge';
+import { StatusTag } from '../components/StatusTag';
 import { Button } from '../components/ui/button';
 import {
   Dialog,
@@ -234,7 +234,7 @@ export function GoalsPage() {
       ) : (
         <>
           {/* 摘要带：统计降为一行事实，权重低于下方目标卡 */}
-          <dl className="mb-6 flex flex-wrap items-baseline gap-x-8 gap-y-2 border-y border-[var(--gr-hairline)] py-3">
+          <dl className="mb-8 flex flex-wrap items-baseline gap-x-10 gap-y-3">
             {kpis.map((item) => (
               <div key={item.label} className="flex items-baseline gap-2">
                 <dt className="gr-micro text-[var(--gr-muted)]">{item.label}</dt>
@@ -330,7 +330,7 @@ export function GoalsPage() {
                   >
                     <Link
                       to={`/goals/${row.goal.goalId}`}
-                      className="group flex h-full flex-col gap-4 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-5 transition-colors hover:bg-[var(--hover)]"
+                      className="gr-card gr-card--interactive group flex h-full flex-col gap-4 rounded-lg p-5"
                     >
                       <div className="flex flex-col gap-2">
                         <h2 className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)] group-hover:underline group-hover:decoration-[var(--gr-accent)] group-hover:underline-offset-4">
@@ -338,18 +338,16 @@ export function GoalsPage() {
                         </h2>
                         <span className="flex flex-wrap items-center gap-1.5">
                           {row.overdue > 0 ? (
-                            <Badge variant="outline" className="border-[var(--gr-brick)]/40 text-[var(--gr-brick)]">
-                              逾期 {row.overdue}
-                            </Badge>
+                            <StatusTag tone="overdue">逾期 {row.overdue}</StatusTag>
                           ) : null}
                           {row.dueSoon > 0 ? (
-                            <Badge variant="outline" className="border-[var(--gr-amber)]/40 text-[var(--gr-amber)]">
-                              临期 {row.dueSoon}
-                            </Badge>
+                            <StatusTag tone="due-soon">临期 {row.dueSoon}</StatusTag>
                           ) : null}
-                          <Badge variant="secondary" className="text-[var(--gr-slate)]">
+                          <StatusTag
+                            tone={completed ? 'done' : row.stats?.totalTasks === 0 ? 'todo' : 'progress'}
+                          >
                             {completed ? '已完成' : row.stats?.totalTasks === 0 ? '未开始' : '进行中'}
-                          </Badge>
+                          </StatusTag>
                         </span>
                       </div>
 
@@ -378,17 +376,11 @@ export function GoalsPage() {
                         )}
                       </div>
 
-                      <dl className="m-0 mt-auto grid grid-cols-3 gap-4 border-t border-[var(--gr-hairline)] pt-3">
+                      <dl className="m-0 mt-auto grid grid-cols-2 gap-6 pt-1">
                         <div>
                           <dt className="gr-micro text-[var(--gr-muted)]">截止日</dt>
-                          <dd className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                          <dd className="m-0 mt-1 whitespace-nowrap font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
                             {row.goal.dueDate || '—'}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="gr-micro text-[var(--gr-muted)]">逾期任务</dt>
-                          <dd className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                            {row.overdue}
                           </dd>
                         </div>
                         <div>
@@ -405,15 +397,18 @@ export function GoalsPage() {
             </motion.ul>
           )}
 
-          {/* 最近执行：只读流水，压在一行里，不与目标卡抢注意力 */}
+          {/* 最近执行：只读流水，用留白与上方目标卡分组，不再用横线切分 */}
           {recentLogs.length > 0 ? (
-            <section className="mt-12 border-t border-[var(--gr-hairline)] pt-4">
+            <section className="mt-14">
               <h2 className="m-0 text-sm font-medium text-[var(--gr-muted)]">
                 最近执行 · {recentLogs.length} 条
               </h2>
-              <ul className="m-0 mt-2 list-none divide-y divide-[var(--gr-hairline)] border-t border-[var(--gr-hairline)] p-0">
+              <ul className="m-0 mt-3 list-none p-0">
                 {recentLogs.map((log) => (
-                  <li key={log.logId} className="flex h-10 items-center justify-between gap-4">
+                  <li
+                    key={log.logId}
+                    className="-mx-2 flex h-10 items-center justify-between gap-4 rounded-md px-2 transition-colors hover:bg-[var(--hover)]"
+                  >
                     <span className="truncate text-sm text-[var(--gr-ink)]">{taskTitleOf(log)}</span>
                     <span className="flex shrink-0 items-center gap-4 font-mono text-xs text-[var(--gr-muted)] tabular-nums">
                       <span>{formatMinutes(log.actualMinutes)}</span>
@@ -426,7 +421,7 @@ export function GoalsPage() {
           ) : null}
 
           {/* 低权重演示数据入口：默认收起，只留一行「维护」；收起时按钮不在 DOM 的 Tab 序列内 */}
-          <footer className="mt-10 border-t border-[var(--gr-hairline)] pt-4">
+          <footer className="mt-8">
             <details className="group">
               <summary className="inline-flex list-none cursor-pointer select-none items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gr-accent)] [&::-webkit-details-marker]:hidden">
                 <Settings2 className="size-3.5" aria-hidden="true" />

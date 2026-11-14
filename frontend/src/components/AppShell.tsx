@@ -152,10 +152,15 @@ function NavLink({
         'group relative flex h-8 items-center gap-2 rounded-md text-sm transition-colors duration-150',
         collapsed ? 'justify-center px-0' : 'px-2',
         'hover:bg-hover hover:text-foreground',
-        active ? 'bg-secondary font-medium text-foreground' : 'text-muted-foreground',
+        active ? 'bg-secondary font-medium text-foreground' : 'text-[var(--gr-slate)]',
       )}
     >
-      <item.icon className={cn('size-4 shrink-0', active ? 'opacity-90' : 'opacity-60')} />
+      <item.icon
+        className={cn(
+          'size-4 shrink-0 transition-colors',
+          active ? 'text-[var(--gr-accent)]' : 'opacity-65',
+        )}
+      />
       {collapsed ? null : <span className="truncate">{item.label}</span>}
     </Link>
   );
@@ -176,16 +181,20 @@ function SideNav({
   pathname,
   collapsed,
   onNavigate,
+  goalTitle,
+  goalPercent,
 }: {
   groups: NavGroup[];
   pathname: string;
   collapsed: boolean;
   onNavigate: () => void;
+  goalTitle?: string;
+  goalPercent?: number | null;
 }) {
   return (
     <nav
       aria-label="主导航"
-      className={cn('flex flex-1 flex-col gap-4 overflow-y-auto py-2', collapsed ? 'px-1.5' : 'px-2')}
+      className={cn('flex flex-1 flex-col gap-5 overflow-y-auto py-2', collapsed ? 'px-1.5' : 'px-2')}
     >
       {groups.map((group) => (
         <div key={group.label} className="flex flex-col gap-0.5">
@@ -196,6 +205,17 @@ function SideNav({
               {group.label}
             </div>
           )}
+          {group.label === '当前目标' && goalTitle && !collapsed ? (
+            <div className="mb-1.5 flex items-center gap-2 rounded-md bg-[var(--gr-board-col)] px-2 py-1.5">
+              <Target className="size-3.5 shrink-0 text-[var(--gr-accent)]" aria-hidden="true" />
+              <span className="truncate text-xs font-medium text-[var(--gr-ink)]">{goalTitle}</span>
+              {goalPercent != null ? (
+                <span className="ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums">
+                  {goalPercent}%
+                </span>
+              ) : null}
+            </div>
+          ) : null}
           {group.items.map((item) => (
             <NavLink
               key={item.to}
@@ -208,6 +228,41 @@ function SideNav({
         </div>
       ))}
     </nav>
+  );
+}
+
+function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean }) {
+  const environment = api ? '本地 API' : '本地演示';
+  const version = 'v0.1.0';
+  if (collapsed) {
+    return (
+      <div className="mt-auto border-t border-[var(--gr-hairline)] px-1.5 py-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              role="status"
+              tabIndex={0}
+              aria-label={`${environment} · ${version}`}
+              className="flex h-8 items-center justify-center rounded-md"
+            >
+              <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="right" sideOffset={8}>
+            {environment} · {version}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-auto border-t border-[var(--gr-hairline)] px-2 py-2.5">
+      <div className="flex items-center gap-2 rounded-md px-2 py-1 text-2xs text-muted-foreground">
+        <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" aria-hidden="true" />
+        <span>{environment}</span>
+        <span className="ml-auto font-mono tabular-nums">{version}</span>
+      </div>
+    </div>
   );
 }
 
@@ -261,7 +316,7 @@ export function AppShell() {
   const location = useLocation();
   const params = useParams();
   const { leave, userLabel } = useDemoSession();
-  const { loading, state } = useDemoStore();
+  const { loading, state, mode } = useDemoStore();
   const { dark, toggle } = useThemeMode();
   const reduce = useReducedMotion();
   const [commandOpen, setCommandOpen] = useState(false);
@@ -278,6 +333,12 @@ export function AppShell() {
   const groups = useMemo(() => navGroups(goalId), [goalId]);
   const displayName = userLabel.split(' <')[0];
   const goalTitle = goalId ? state.goals.find((goal) => goal.goalId === goalId)?.title : undefined;
+  const goalPercent = useMemo(() => {
+    if (!goalId) return null;
+    const tasks = state.tasks.filter((task) => task.goalId === goalId);
+    if (tasks.length === 0) return null;
+    return Math.round((tasks.filter((task) => task.status === 'COMPLETED').length / tasks.length) * 100);
+  }, [goalId, state.tasks]);
 
   useEffect(() => {
     try {
@@ -415,7 +476,10 @@ export function AppShell() {
               pathname={location.pathname}
               collapsed={collapsed}
               onNavigate={() => setMobileOpen(false)}
+              goalTitle={goalTitle}
+              goalPercent={goalPercent}
             />
+            <SidebarFooter collapsed={collapsed} api={mode === 'api'} />
           </aside>
 
           <div className="flex min-w-0 flex-1 flex-col">
@@ -434,7 +498,10 @@ export function AppShell() {
                     pathname={location.pathname}
                     collapsed={false}
                     onNavigate={() => setMobileOpen(false)}
+                    goalTitle={goalTitle}
+                    goalPercent={goalPercent}
                   />
+                  <SidebarFooter collapsed={false} api={mode === 'api'} />
                 </SheetContent>
               </Sheet>
 

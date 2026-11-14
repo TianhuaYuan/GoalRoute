@@ -262,15 +262,11 @@ export function DashboardPage() {
         <div className="flex flex-col gap-12">
           {/* 主视觉：总进度占两列、独占 28/36 + 600，是全页唯一锚点；
               其余三项一列、20/28 + 500。层级靠位置与留白，不靠继续放大。 */}
-          <div className="grid grid-cols-1 border-y border-[var(--gr-hairline)] py-6 sm:grid-cols-5">
+          <div className="grid grid-cols-1 gap-y-6 sm:grid-cols-5 sm:gap-y-0">
             {kpis.map((item, index) => (
               <div
                 key={item.label}
-                className={
-                  index === 0
-                    ? 'pb-5 sm:col-span-2 sm:pb-0 sm:pr-6'
-                    : 'border-t border-[var(--gr-hairline)] pt-4 sm:border-t-0 sm:border-l sm:px-6 sm:pt-0'
-                }
+                className={index === 0 ? 'pb-1 sm:col-span-2 sm:pr-8' : 'sm:px-8'}
               >
                 <p className="gr-label m-0">{item.label}</p>
                 <p
@@ -289,7 +285,7 @@ export function DashboardPage() {
 
           {/* 当前推进：全站唯一一处 BorderBeam，只在有逾期或未完成时出现 */}
           {focus ? (
-            <Card className="relative gap-0 overflow-hidden rounded-xl border-[var(--gr-hairline)] bg-[var(--gr-surface)] py-0 shadow-none">
+            <Card className="gr-card relative gap-0 overflow-hidden rounded-xl py-0">
               {!reduce && totals.completedTasks < totals.totalTasks ? (
                 <BorderBeam
                   size={140}
@@ -349,7 +345,7 @@ export function DashboardPage() {
                     </div>
                   </div>
                 </div>
-                <div className="min-w-0 border-t border-[var(--gr-hairline)] pt-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
+                <div className="min-w-0 sm:pl-8">
                   <p className="gr-label m-0">本目标完成率</p>
                   <p className="m-0 mt-1 text-xl leading-7 font-medium tabular-nums">
                     {percentOf(focus.stats.completionRate)}%
@@ -511,8 +507,7 @@ export function DashboardPage() {
                     </TableCell>
                     <TableCell className="py-3 text-right">
                       {row.stats.overdueTasks > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--gr-brick)] tabular-nums">
-                          <StatusDot tone="overdue" />
+                        <span className="font-mono text-xs font-medium text-[var(--gr-danger-fg)] tabular-nums">
                           {row.stats.overdueTasks} 项
                         </span>
                       ) : (
@@ -555,7 +550,7 @@ export function DashboardPage() {
           </section>
 
           {/* 辅：最近 3 条任务，放在明细表之后，不与四个关键数值抢注意力 */}
-          <section aria-label="最近 3 条任务" className="border-t border-[var(--gr-hairline)] pt-6">
+          <section aria-label="最近 3 条任务">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="m-0 text-sm font-semibold text-[var(--gr-ink)]">最近 3 条任务</h2>
               <Link
@@ -568,14 +563,14 @@ export function DashboardPage() {
             {recentTasks.length === 0 ? (
               <p className="mt-2 mb-0 text-sm text-[var(--gr-muted)]">还没有已确认任务。</p>
             ) : (
-              <ul className="m-0 mt-1 list-none divide-y divide-[var(--gr-hairline)] border-b border-[var(--gr-hairline)] p-0">
+              <ul className="m-0 mt-2 list-none p-0">
                 {recentTasks.map((task) => {
                   const due = relativeDueLabel(task.dueDate, dayjs());
                   const overdue = due.startsWith('逾期');
                   return (
                     <li
                       key={task.taskId}
-                      className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2.5"
+                      className="-mx-2 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-2.5 transition-colors hover:bg-[var(--hover)]"
                     >
                       <Link
                         to={`/goals/${task.goalId}/tasks`}

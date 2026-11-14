@@ -214,7 +214,7 @@ export function DataTable<T extends object>({
           </div>
         </div>
       ) : null}
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="gr-card overflow-x-auto rounded-lg">
         <table
           className={cn(
             'w-full border-collapse text-left text-sm leading-[1.5]',
