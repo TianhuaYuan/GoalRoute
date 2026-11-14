@@ -109,8 +109,7 @@ function CriteriaCell({ text }: { text: string }) {
 export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, setTaskStatus, updateTask, mode, loading, getCalendar } = useDemoStore();
-  const real = mode === 'api';
+  const { state, setTaskStatus, updateTask, loading, getCalendar } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);

@@ -149,7 +149,7 @@ describe('DashboardPage 真实统计', () => {
     await screen.findByText('各目标完成率');
     expect(screen.getByText('当前推进')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: '当前目标完成进度' })).toBeTruthy();
-    for (const label of ['逾期', '任务', '计划分钟', '实际分钟']) {
+    for (const label of ['逾期', '任务', '计划', '已投入']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
     expect(screen.queryByText('目标数')).toBeNull();
@@ -166,7 +166,7 @@ describe('DashboardPage 真实统计', () => {
     expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1 / 4').length).toBeGreaterThan(0);
     expect(screen.getAllByText('2 / 2').length).toBeGreaterThan(0);
-    expect(screen.getByText('-150')).toBeTruthy();
+    expect(screen.getByText('-150 分')).toBeTruthy();
     expect(screen.getByRole('img', { name: /各目标完成率：八周 Python 基础 25%，算法复习 100%/ })).toBeTruthy();
   });
 

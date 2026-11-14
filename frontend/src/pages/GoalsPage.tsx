@@ -386,10 +386,13 @@ export function GoalsPage() {
                         </div>
                         <div>
                           <dt className="gr-micro text-[var(--gr-muted)]">投入 / 计划</dt>
-                          <dd className="m-0 mt-1 whitespace-nowrap font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                            {row.stats
-                              ? `已投入 ${formatMinutes(row.stats.actualMinutes)} · 计划 ${formatMinutes(row.stats.plannedMinutes)}`
-                              : '—'}
+                          <dd className="m-0 mt-1 text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                            {row.stats ? (
+                              <>
+                                <span className="block">已投入 {formatMinutes(row.stats.actualMinutes)}</span>
+                                <span className="block">计划 {formatMinutes(row.stats.plannedMinutes)}</span>
+                              </>
+                            ) : '—'}
                           </dd>
                         </div>
                       </dl>

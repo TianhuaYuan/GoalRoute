@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '../components/ui/table';
 import { useDemoStore } from '../store';
-import { formatMinutes, relativeDueLabel } from '../utils/format';
+import { formatDateCN, formatMinutes, relativeDueLabel } from '../utils/format';
 import type { Goal, GoalStats, TaskStatus } from '../types';
 
 const STATUS_ORDER: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
@@ -42,7 +42,7 @@ function percentOf(rate: number | null): number {
 }
 
 function minutes(value: number | null): string {
-  return value === null ? '—' : `${value}`;
+  return value === null ? '—' : `${value > 0 ? '+' : ''}${value} 分`;
 }
 
 /** 当前站：第一个还有未完成任务的阶段序号；全部完成返回 null。 */
@@ -312,8 +312,8 @@ export function DashboardPage() {
                     {focus.goal.title}
                   </Link>
                   <p className="m-0 mt-1.5 text-xs leading-5 text-[var(--gr-muted)] tabular-nums">
-                    {focus.goal.category} · 截止 {focus.goal.dueDate || '未设置'} · 每周{' '}
-                    {focus.goal.weeklyAvailableMinutes} 分钟
+                    {focus.goal.category} · 截止 {focus.goal.dueDate ? formatDateCN(focus.goal.dueDate) : '未设置'} · 每周{' '}
+                    {formatMinutes(focus.goal.weeklyAvailableMinutes)}
                   </p>
 
                   <div className="mt-6">
@@ -342,7 +342,7 @@ export function DashboardPage() {
                     <div>
                       <dt className="gr-label">当前阶段</dt>
                       <dd className="m-0 mt-1.5 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                        {focusStage === null ? '—' : `第 ${focusStage} 站`}
+                        {focusStage === null ? '—' : `第 ${focusStage} 阶段`}
                       </dd>
                     </div>
                     <div>
@@ -378,15 +378,15 @@ export function DashboardPage() {
                       </dd>
                     </div>
                     <div>
-                      <dt className="gr-label">计划分钟</dt>
+                      <dt className="gr-label">计划</dt>
                       <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
-                        {focus.stats.plannedMinutes}
+                        {formatMinutes(focus.stats.plannedMinutes)}
                       </dd>
                     </div>
                     <div>
-                      <dt className="gr-label">实际分钟</dt>
+                      <dt className="gr-label">已投入</dt>
                       <dd className="m-0 mt-1.5 font-mono text-lg leading-6 font-medium text-[var(--gr-ink)] tabular-nums">
-                        {focus.stats.actualMinutes}
+                        {formatMinutes(focus.stats.actualMinutes)}
                       </dd>
                     </div>
                   </dl>
@@ -474,10 +474,10 @@ export function DashboardPage() {
                     逾期
                   </TableHead>
                   <TableHead className="h-9 text-right text-xs font-medium text-[var(--gr-muted)]">
-                    预计
+                    预计时长
                   </TableHead>
                   <TableHead className="h-9 text-right text-xs font-medium text-[var(--gr-muted)]">
-                    实际
+                    已投入
                   </TableHead>
                   <TableHead className="h-9 pr-0 text-right text-xs font-medium text-[var(--gr-muted)]">
                     差
@@ -532,10 +532,10 @@ export function DashboardPage() {
                       )}
                     </TableCell>
                     <TableCell className="py-3 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
-                      {row.stats.plannedMinutes}
+                      {formatMinutes(row.stats.plannedMinutes)}
                     </TableCell>
                     <TableCell className="py-3 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
-                      {row.stats.actualMinutes}
+                      {formatMinutes(row.stats.actualMinutes)}
                     </TableCell>
                     <TableCell className="py-3 pr-2 text-right font-mono text-sm text-[var(--gr-ink)] tabular-nums">
                       {minutes(row.stats.plannedActualDifference)}
