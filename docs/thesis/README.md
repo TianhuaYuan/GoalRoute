@@ -29,8 +29,8 @@
 | 后端 | FastAPI + SQLAlchemy + Alembic，Python 3.12 容器 |
 | 数据库 | PostgreSQL 16（本机开发基线，`D-2026-11-03-10`） |
 | 前端 | React + TypeScript + Vite + Tailwind CSS 4 / Radix UI（shadcn 组件层）+ `motion`（动效）+ Magic UI（组件源码复用）；已移除 antd，`VITE_DATA_SOURCE` 双数据源 |
-| 迁移 | `0001`～`0007` 七级；`head` 14 张表（含 `alembic_version`，业务表 13 张） |
-| 全量测试 | 容器实测 `201 passed`（2026-11-13；2026-11-08 冻结口径为 `165 passed`）；前端 `npm test` → `24 files / 151 passed`（2026-11-14；原 `20 / 129`）；`ruff`/`mypy` 均 `0` 错误 |
+| 迁移 | `0001`～`0009` 九级；`head` 16 张表（含 `alembic_version`，业务表 15 张；2026-11-14 取数） |
+| 全量测试 | 容器实测 `214 passed` / 26 个测试文件（2026-11-14；2026-11-13 为 `201`，11-08 冻结口径为 `165`）；前端 `npm test` → `25 files / 158 passed`（2026-11-14；原 `24 / 151`、`20 / 129`）；`ruff`/`mypy` 均 `0` 错误 |
 | 覆盖率基线 | `2836 statements / 169 missed / 94%`（2026-11-13 实测），不设门槛（`D-2026-11-04-08`） |
 | 真实模型 | DeepSeek `deepseek-flash`（OpenAI 兼容端点，`D-2026-11-13-01`）；评测集 v3 六断言全量：十轮分布 9/10 用例全过、Q2/Q3 三版 300 次零违规、回退 ≤1%；提示词现行 v2.3（`D-2026-11-13-08`/`-09`）；空目标类用例容量超载为已量化局限；证据 [`testing/evidence/2026-11-13/real-provider/`](../testing/evidence/2026-11-13/real-provider/README.md) |
 | 接口契约 | OpenAPI 实测 30 路径 / 36 操作，`test_openapi_contract.py` 等值断言（`D-2026-11-04-17`） |

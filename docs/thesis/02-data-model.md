@@ -4,7 +4,7 @@
 
 ## 1. 实体总览
 
-`head` 迁移后共 **14 张表**（含 `alembic_version`），业务表 13 张：
+`head` 迁移后共 **16 张表**（含 `alembic_version`），业务表 15 张（2026-11-14 取数）：
 
 | 表 | 作用 | 关键约束 |
 | --- | --- | --- |
@@ -21,6 +21,8 @@
 | `planning_traces` | 生成轨迹 | 迁移 `0005`；按 `attempt_id` + `sequence` 记录步骤，状态 `OK`/`FALLBACK`/`FAILED` |
 | `agent_sessions` | 智能体会话 | 迁移 `0006`；本人归属，状态 `ACTIVE`/`CLOSED` |
 | `agent_messages` | 会话消息 | 迁移 `0006`；`(session_id, sequence)` 唯一，角色受 CHECK 约束，`0007` 增加消息幂等列 |
+| `model_settings` | 模型配置（单行） | 迁移 `0008`；provider / Base URL / 模型名 / 超时 + `api_key_ciphertext` / `api_key_last4`，密钥只写不读 |
+| `model_settings_audits` | 配置变更审计 | 迁移 `0009`；append-only，只记动作（`set` / `cleared`）与字段，不含密钥明文 |
 
 ## 2. 关键不变量
 
@@ -42,8 +44,10 @@
 | `0005_planning_trace` | 新增 `planning_traces`，记录生成步骤与耗时 | 空库 `upgrade head` 通过 |
 | `0006_agent_sessions` | 新增 `agent_sessions` / `agent_messages` | 会话与消息的归属、序号唯一与状态 CHECK |
 | `0007_agent_message_idempotency` | 消息幂等列 | CI 在空库 `upgrade head` 后 `alembic current` 为 `0007` |
+| `0008_model_settings` | 新增 `model_settings` 单行表（provider、Base URL、模型名、密钥密文与末四位、超时） | 空库 `upgrade head` 通过；页面保存后下一次生成读到新值 |
+| `0009_model_settings_audit` | 新增 `model_settings_audits`（append-only 变更审计） | CI 空库 `upgrade head` 后 `alembic current` 为 `0009_model_settings_audit` |
 
-真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；当前 `head` 为 `0007`，共 14 张表（业务表 13 张，CI 日志 `0007_agent_message_idempotency (head)`）；开发库 `pg_dump -Fc` 2026-11-04 校对时（当时 `head` 为 `0004`、业务表 11 张）实测 `52974` bytes（归档体积随数据量变化，早期演练记录为 `115112` / `67691` bytes；备份在工作区外，不删卷）。
+真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；当前 `head` 为 `0009`，共 16 张表（业务表 15 张，CI 日志 `0009_model_settings_audit (head)`，2026-11-14 取数）；开发库 `pg_dump -Fc` 2026-11-04 校对时（当时 `head` 为 `0004`、业务表 11 张）实测 `52974` bytes（归档体积随数据量变化，早期演练记录为 `115112` / `67691` bytes；备份在工作区外，不删卷）。
 
 ## 4. 幂等与恢复的数据设计
 
