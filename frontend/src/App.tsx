@@ -9,6 +9,7 @@ import { GoalsPage } from './pages/GoalsPage';
 import { LoginPage } from './pages/LoginPage';
 import { PlanningPage } from './pages/PlanningPage';
 import { TasksPage } from './pages/TasksPage';
+import { TodayPage } from './pages/TodayPage';
 import { useDemoSession } from './session';
 
 const CalendarPage = lazy(() => import('./pages/CalendarPage').then((module) => ({ default: module.CalendarPage })));
@@ -43,7 +44,7 @@ function LoadingBlock({ label }: { label: string }) {
 function HomeGate() {
   const { entered, checking } = useDemoSession();
   if (checking) return <LoadingBlock label="正在检查会话" />;
-  return <Navigate to={entered ? '/goals' : '/login'} replace />;
+  return <Navigate to={entered ? '/today' : '/login'} replace />;
 }
 
 function RequireSession() {
@@ -62,6 +63,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireSession />}>
+        <Route path="/today" element={<TodayPage />} />
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/goals/new" element={<GoalNewPage />} />
         <Route path="/goals/:goalId" element={<GoalDetailPage />} />

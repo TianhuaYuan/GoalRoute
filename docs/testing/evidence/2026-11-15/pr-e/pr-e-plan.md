@@ -294,3 +294,114 @@
 - 未实测：`/today` 尚不存在，第 8 节的 Tab 次数、首屏可见件数、请求数均为**设计目标**，需 PR-E1 用现有 `prd-probe` 同类脚本实测后回填。
 - 未定：行内面板 vs 弹层。本提案选行内（少一次点击、不丢上下文），若实现时发现行高抖动明显，可退化为弹层，点击序列 +1。
 - 未定：目标数 > 8 时的截断策略。提案只写「最多 8 行 + 还有 N 件」，超过 10 个目标是否需要改成「按最近活跃取前 N 个目标」需用户拍板。
+
+---
+
+## 11. 开工前补充①：口径同源
+
+### 11.1 统计页的逾期到底怎么算
+
+统计页（`/dashboard`）的「逾期」不是前端算的，是逐目标调 `GET /goals/{id}/stats` 拿 `overdueTasks` 累加。后端定义（[goals.py:320-324](file:///C:/Users/Tianhua/Documents/Trae-CN/temp_20261103_01/gr-visual-r2/backend/app/api/routes/goals.py#L320-L324)）：
+
+```sql
+due_date IS NOT NULL AND due_date < today AND status != 'COMPLETED'
+```
+
+`today` 取 `datetime.now(ZoneInfo(USER_TIMEZONE)).date()`，`USER_TIMEZONE` 默认 `Asia/Shanghai`。
+
+### 11.2 `/today` 必须复用同一判定，不能各算各的
+
+`/today` 不调 `/stats`（会把请求数从 N 翻到 2N，且拿不到「逾期几天」），所以**共用的不是响应，是判定与日期基准**。为此新增唯一口径文件 `frontend/src/utils/due.ts`：
+
+| 导出 | 定义 | 对应后端 |
+| --- | --- | --- |
+| `DUE_TIMEZONE` | `'Asia/Shanghai'` | `USER_TIMEZONE` 默认值 |
+| `todayISO(now?)` | `Intl.DateTimeFormat('en-CA', { timeZone: DUE_TIMEZONE })` → `YYYY-MM-DD` | `datetime.now(ZoneInfo(...)).date()` |
+| `isOverdueTask(task, today)` | `status !== 'COMPLETED' && dueDate != null && dueDate < today` | `overdueTasks` 的 WHERE |
+| `isDueTodayTask(task, today)` | `status !== 'COMPLETED' && dueDate === today` | 本页新增语义，日期基准同上 |
+| `overdueDays(task, today)` | 两个 `YYYY-MM-DD` 字符串的日历日差 | 仅展示用 |
+
+**写死的共用点**：`/today` 只允许通过这三个函数判定，不允许在页面里直接写 `dayjs(task.dueDate).diff(...)`。日期字符串比较而非 `dayjs` 时刻比较，避免「今天 23:59 算不算逾期」的分歧。
+
+### 11.3 防漂移
+
+- `utils/due.test.ts` 覆盖后端 WHERE 的四个分支：`dueDate=null`（不算）、`today-1`（算）、`today`（不算）、`COMPLETED`（不算）。
+- 跨 UTC 日界：固定时刻 `2026-11-14T15:59:00Z`（上海 23:59 → 11-14）与 `16:00:00Z`（上海 00:00 → 11-15），断言 `todayISO` 的结果，证明不跟浏览器本地时区漂。
+- 与统计页的一致性不靠肉眼：同一份 fixture 分别用 `isOverdueTask` 计数和 `stats.overdueTasks` 的构造值比对，两者必须相等（页面测试里断言顶部「N 项已逾期」等于 fixture 的统计值）。
+
+### 11.4 已知未统一处
+
+`GoalsPage` 的「3 天内到期」用本地 `dayjs()` 算，`relativeDueLabel` 也用浏览器本地日界；它们不是逾期口径，本次不动。若浏览器时区不是 `Asia/Shanghai`，这些辅助标签可能与逾期的判定差一天——记录在案，D2 统一时一起处理。
+
+## 12. 开工前补充②：四种降级形态
+
+渲染优先级写死为 **`error` → `loading` → `empty` → 正常**。接口失败**不得**落到空态：空态文案「今天没有安排」会把「读取失败」误报成「没有任务」，这是本 PR 的红线。
+
+| 情况 | 判据 | 首屏长什么样 | 复用组件 |
+| --- | --- | --- | --- |
+| 零目标 | `!error && !loading && goals.length === 0` | 日期头保留；`EmptyState`：「还没有目标，先建一个」+ 说明「建好后，逾期和今天到期的任务会自动出现在这里」+ 主按钮「新建目标」+ 次按钮「填充演示数据」（demo 模式才显示） | `EmptyState`（默认 info 变体） |
+| 零任务（有目标，没有今天/逾期/进行中） | `tasks.filter(未完成).length === 0`，或今天清单为空 | 日期头 + 一句话「今天没有到期任务」；`EmptyState` 文案「今天没有要做的事」+ 说明「可以去目标里给阶段加任务」+ 「查看全部目标」；下方「接下来三天」若也为空，显示「未来三天也没有排期」 | `EmptyState` |
+| 接口 500 / 网络失败 | `error !== null && !loading` | `EmptyState variant="error"`：标题「今天读取失败」，描述「任务没有读出来，这不代表今天没有安排。」+ 原样展示 `error` 一行（小字）+ 主按钮「重试」（调 `store.refresh`）；**不渲染任何 0 件 / 空列表文案** | `EmptyState variant="error"`（与 `GoalsPage` 失败态同一组件同一写法） |
+| 登录过期 | API 返回 401，会话层判定失效 | 由 `RequireSession` 重定向到 `/login?next=/today`（既有行为，不改）；若在页面内刷新时遇到 401，`store.error` 有值即走上面的错误态，不白屏 | `RequireSession` + `EmptyState variant="error"` |
+
+`/` 默认落到 `/today` 之后的首屏：
+
+- `HomeGate`：会话检查中 → 既有的 `LoadingBlock`（不是空白）；已进入 → `/today`；未进入 → `/login`。
+- `/today` 本身用 `DelayedSkeleton`（`active={loading}`，`variant="table"`）兜住 200ms 内的骨架，**不会出现白屏或空壳**。
+- 首屏内容高度由「日期头 + 今日清单」承担，不依赖「接下来三天」；后者为空时只留一行提示，不塌成空白。
+
+## 13. 开工前补充③：请求数与耗时
+
+### 13.1 先纠正一个前提
+
+提案第 3 条写「`GET /goals` + 每个目标 `GET /goals/{id}`」，实测发现**这件事外壳已经做了**：api 模式的 store 在应用启动时 `refresh()` 一次拉全量（[api/store.tsx:61-88](file:///C:/Users/Tianhua/Documents/Trae-CN/temp_20261103_01/gr-visual-r2/frontend/src/api/store.tsx#L61-L88)）：
+
+```
+1  GET /goals
+N  GET /goals/{id}                （Promise.all，并行）
+N  GET /goals/{id}/proposals      （Promise.all，并行）
+M  GET /goals/{id}/tasks/{tid}/logs（按任务，Promise.all，单个失败不整页失败）
+```
+
+所以 **`/today` 页面自身新增请求数 = 0**：它只读 `state.goals / state.tasks / state.logs`，切到该路由不会额外发请求，也不会重复 `refresh`。真正要估的是「首次进入应用（现在默认落到 `/today`）」这一次 hydrate 的代价。
+
+### 13.2 单请求实测（本机 nginx→uvicorn 回环，10 次取样）
+
+| 接口 | p50 | max |
+| --- | --- | --- |
+| `GET /goals` | 14ms | 32ms |
+| `GET /goals/{id}` | 11ms | 35ms |
+| `GET /goals/{id}/proposals` | 10ms | 29ms |
+| `GET /goals/{id}/tasks/{tid}/logs` | 6ms | 8ms |
+
+demo 数据实测：3 个目标、17 个任务，即 `M ≈ 5.7N`。下表按 `M = 6N` 估（比 4N 更接近实测，不美化）。
+
+### 13.3 1 / 3 / 10 个目标
+
+| 目标数 | 请求数 `1+2N+6N` | 串行累加（完全不并行） | 分层并行（浏览器 6 连接/域） |
+| --- | --- | --- | --- |
+| 1 | 9 | 14 + 11 + 10 + 6×6 = **71ms** | 14 + 11 + 10 + 6 ≈ **41ms** |
+| 3 | 25 | 14 + 33 + 30 + 18×6 = **185ms** | 实测 **284ms**（含 `/auth/me`，见 13.4） |
+| 10 | 81 | 14 + 110 + 100 + 60×6 = **584ms** | 14 + 2波×11 + 2波×10 + 10波×9 ≈ **135ms** |
+
+结论：
+
+- 现有实现是**分层并行**（每层 `Promise.all`）：10 个目标仍是 4 层，百毫秒级；同样 81 个请求若串行发，p50 584ms，抖动下可到秒级，所以「保持并行、不引入串行」是硬约束。
+- 代价不在 `/today`，而在应用启动 hydrate；这与现在进入 `/dashboard` 完全一样，没有新增负担。
+- 真正的优化点（把 N+M 个请求合并成一个 `/today` 聚合接口）留到 PR-E2 之后，本 PR 不做。
+
+### 13.4 实测回填（CDP，`measure-requests.mjs`）
+
+`node docs/testing/evidence/2026-11-15/pr-e/measure-requests.mjs`（headless Chrome，1440×900，本机 nginx→uvicorn），原始数据 `requests.json`：
+
+| 观察点 | 实测 |
+| --- | --- |
+| 地址栏打开 `/` 的最终落点 | `/today`（`landingPath`） |
+| hydrate 期间 `/api/v1` 请求总数 | **25**：`/auth/me` 1 + `/goals` 1 + `/goals/{id}` 3 + `/goals/{id}/proposals` 3 + `/tasks/{id}/execution-logs` 17 |
+| `/api/v1/goals` 出现次数 | **1**（没有重复 refresh） |
+| 最后一个 API 条目结束时刻 | **284.1ms**（相对 navigationStart，含登录态检查与 17 条日志并行） |
+| 单条最慢 | `execution-logs` 129.5ms（并行尾部，不是串行累加） |
+| `/goals` → `/today` 站内切换 | **0 个 `/api/v1` 请求**，切换后 5 行任务仍在（读 store） |
+| 首屏任务行数 | 5（`rowsAfterSwitch` 与 `taskRows` 一致） |
+
+即：`/today` 自身新增请求 0，默认落点的开销 = 原本进入任何页面都要付的 hydrate；实测 25 个请求在 284ms 内跑完，没有串行。截图 `today-landing.png`。

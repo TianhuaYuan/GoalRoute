@@ -1,0 +1,154 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StoreContext, type StoreApi } from '../store';
+import type { DemoState, Goal, Task } from '../types';
+import { addDays, todayISO } from '../utils/due';
+import { TodayPage } from './TodayPage';
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+const goal: Goal = {
+  goalId: 'g1',
+  ownerLabel: '演示用户',
+  title: '八周 Python 基础',
+  category: '学习',
+  priority: '中',
+  dueDate: '2026-12-31',
+  weeklyAvailableMinutes: 240,
+  completionCriteria: '能独立写脚本',
+  sourceVersion: 'sv-1',
+  createdAt: '2026-11-01T00:00:00Z',
+};
+
+function task(overrides: Partial<Task> & Pick<Task, 'taskId' | 'title'>): Task {
+  return {
+    goalId: 'g1',
+    stageId: 's1',
+    parentTaskId: null,
+    status: 'TODO',
+    dueDate: null,
+    priority: '中',
+    plannedMinutes: 30,
+    completionCriteria: '产出可运行脚本',
+    ...overrides,
+  };
+}
+
+const today = todayISO();
+
+const state: DemoState = {
+  goals: [goal],
+  stages: [{ stageId: 's1', goalId: 'g1', title: '阶段一', order: 1 }],
+  tasks: [
+    task({ taskId: 't-old', title: '逾期最久', dueDate: addDays(today, -5) }),
+    task({ taskId: 't-new', title: '逾期一天', dueDate: addDays(today, -1) }),
+    task({ taskId: 't-today', title: '今天到期', dueDate: today }),
+    task({ taskId: 't-done', title: '已完成不该出现', dueDate: addDays(today, -2), status: 'COMPLETED' }),
+    task({ taskId: 't-doing', title: '手上在做', status: 'IN_PROGRESS' }),
+  ],
+  logs: [],
+  proposals: [],
+};
+
+function makeStore(overrides: Partial<StoreApi> = {}): StoreApi {
+  const base = {
+    mode: 'demo',
+    loading: false,
+    error: null,
+    state,
+    refresh: vi.fn(async () => {}),
+    addLog: vi.fn(async () => ({ ok: true, message: '已记 30 分钟' })),
+    setTaskStatus: vi.fn(async () => ({ ok: true, message: '已标记完成' })),
+    seedDemoData: vi.fn(async () => ({ ok: true, message: '已填充' })),
+  } as unknown as StoreApi;
+  return { ...base, ...overrides };
+}
+
+function renderPage(store: StoreApi) {
+  return render(
+    <StoreContext.Provider value={store}>
+      <MemoryRouter initialEntries={['/today']}>
+        <Routes>
+          <Route path="/today" element={<TodayPage />} />
+        </Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>,
+  );
+}
+
+function listedTitles() {
+  return screen
+    .getAllByRole('link')
+    .filter((link) => link.getAttribute('href')?.includes('/execution?taskId='))
+    .map((link) => link.textContent);
+}
+
+describe('TodayPage', () => {
+  it('逾期按天数倒序、今天到期随后、进行中无期限最后，且已完成的被排除', () => {
+    renderPage(makeStore());
+
+    expect(listedTitles()).toEqual(['逾期最久', '逾期一天', '今天到期', '手上在做']);
+    expect(screen.getByText('今天 · 2 项已逾期 · 1 项今天到期')).toBeTruthy();
+  });
+
+  it('接口失败渲染错误态而不是空态', () => {
+    renderPage(makeStore({ error: '读取目标失败（500）' }));
+
+    expect(screen.getByText('今天读取失败')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '重试' })).toBeTruthy();
+    expect(screen.queryByText('今天没有要做的事')).toBeNull();
+    expect(screen.queryByText('还没有目标')).toBeNull();
+  });
+
+  it('零目标是空态但不是错误态', () => {
+    renderPage(
+      makeStore({
+        state: { goals: [], stages: [], tasks: [], logs: [], proposals: [] },
+      }),
+    );
+
+    expect(screen.getByText('还没有目标')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '新建目标' })).toBeTruthy();
+    expect(screen.queryByText('今天读取失败')).toBeNull();
+  });
+
+  it('有目标但没有排期时给出空态文案', () => {
+    renderPage(
+      makeStore({
+        state: { ...state, tasks: [task({ taskId: 't-1', title: '未来任务', dueDate: addDays(today, 9) })] },
+      }),
+    );
+
+    expect(screen.getByText('今天没有要做的事')).toBeTruthy();
+  });
+
+  it('行内记一笔：空内容报错，填好后调用 addLog', async () => {
+    const store = makeStore();
+    renderPage(store);
+
+    const row = screen.getByText('逾期最久').closest('li');
+    expect(row).not.toBeNull();
+    fireEvent.click(within(row as HTMLElement).getByRole('button', { name: '记一笔' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    expect(await screen.findByText('请写下完成内容')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('完成内容'), { target: { value: '跑通了第一个脚本' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => expect(store.addLog).toHaveBeenCalledTimes(1));
+    expect(store.addLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskId: 't-old',
+        goalId: 'g1',
+        actualMinutes: 30,
+        note: '跑通了第一个脚本',
+        outcome: '完成内容',
+      }),
+    );
+  });
+});

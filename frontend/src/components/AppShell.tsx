@@ -3,10 +3,11 @@
  * 来源：satnaing/shadcn-admin（MIT，Copyright Sat Naing 2024），
  * 原路径 src/components/layout/app-sidebar.tsx / header.tsx / command-menu.tsx；
  * 改动：合并为单文件，侧栏暗色与画布同色（1px 描边分隔），路由/目标/主题项按 GoalRoute
- * 重写，新增 G→B/D/T/P 连按跳转；未逐行复制。
+ * 重写，新增 G→H/B/D/T/P 连按跳转；未逐行复制。
  */
 import {
   ArrowUpRight,
+  CalendarCheck,
   Calendar as CalendarIcon,
   ChevronsLeft,
   ChevronsRight,
@@ -87,6 +88,11 @@ const COLLAPSE_KEY = 'goalroute-sidebar-collapsed';
 function navGroups(goalId: string | undefined): NavGroup[] {
   const groups: NavGroup[] = [
     {
+      // 今天是默认落点，置顶且独立成组，不与目标列表混在一起
+      label: '工作台',
+      items: [{ label: '今天', to: '/today', icon: CalendarCheck }],
+    },
+    {
       label: '目标',
       items: [
         { label: '目标列表', to: '/goals', icon: Target },
@@ -123,7 +129,7 @@ function navGroups(goalId: string | undefined): NavGroup[] {
 function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <Link
-      to="/goals"
+      to="/today"
       aria-label="GoalRoute 首页"
       className={cn(
         'flex h-11 shrink-0 items-center gap-2.5 px-2.5 text-foreground',
@@ -272,8 +278,9 @@ function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean })
 }
 
 function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle: string | undefined }) {
-  const parts: { label: string; to?: string }[] = [{ label: '工作台', to: '/dashboard' }];
-  if (pathname === '/goals') parts.push({ label: '目标列表' });
+  const parts: { label: string; to?: string }[] = [{ label: '工作台', to: '/today' }];
+  if (pathname === '/today') parts.push({ label: '今天' });
+  else if (pathname === '/goals') parts.push({ label: '目标列表' });
   else if (pathname === '/goals/new') parts.push({ label: '新建目标' });
   else if (pathname === '/dashboard') parts.push({ label: '统计' });
   else if (pathname === '/settings/model') {
@@ -384,7 +391,9 @@ export function AppShell() {
       window.clearTimeout(gTimer);
       const goalId = params.goalId;
       const destination =
-        key === 'd'
+        key === 'h'
+          ? '/today'
+          : key === 'd'
           ? '/dashboard'
           : key === 'b'
             ? goalId
@@ -646,7 +655,7 @@ export function AppShell() {
             </CommandGroup>
           </CommandList>
           <div className="flex items-center justify-between border-t border-[var(--gr-hairline)] px-3 py-1.5 text-2xs text-muted-foreground">
-            <span>回车跳转 · G 后接 B/D/T/P</span>
+            <span>回车跳转 · G 后接 H/B/D/T/P</span>
             <CommandShortcut>⌘K 关闭</CommandShortcut>
           </div>
         </CommandDialog>
