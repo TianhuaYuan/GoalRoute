@@ -22,7 +22,10 @@ def create_engine_from_settings(settings: Settings) -> Engine:
         settings.database_url,
         pool_pre_ping=True,
         pool_size=2,
-        max_overflow=0,
+        # Burst headroom for concurrent sync requests in the FastAPI thread
+        # pool: each request checks out one connection per short session, and
+        # a 2-connection ceiling made them queue past the pool timeout.
+        max_overflow=8,
         pool_timeout=settings.db_connect_timeout_seconds,
         connect_args={"connect_timeout": settings.db_connect_timeout_seconds},
     )
