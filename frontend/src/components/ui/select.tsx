@@ -40,7 +40,7 @@ export function Select({
       <SelectPrimitive.Trigger
         aria-label={ariaLabel}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-md border border-input bg-background text-foreground',
+          'flex w-full items-center justify-between gap-2 rounded-sm border border-input bg-background text-foreground',
           'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
           'disabled:cursor-not-allowed disabled:opacity-50',
           size === 'sm' ? 'h-7 px-2 text-xs' : 'h-9 px-3 text-sm',
@@ -57,7 +57,7 @@ export function Select({
           position="popper"
           sideOffset={4}
           className={cn(
-            'z-50 max-h-[280px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border',
+            'z-50 max-h-[280px] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border',
             'bg-popover text-popover-foreground shadow-[var(--shadow-popover)]',
           )}
         >
@@ -68,7 +68,7 @@ export function Select({
                 value={option.value}
                 disabled={option.disabled}
                 className={cn(
-                  'relative flex cursor-pointer select-none items-center rounded-md py-1.5 pr-8 pl-2 text-sm outline-none',
+                  'relative flex cursor-pointer select-none items-center rounded-sm py-1.5 pr-8 pl-2 text-sm outline-none',
                   'data-[highlighted]:bg-accent data-[highlighted]:text-foreground',
                   'data-[state=checked]:font-medium',
                 )}

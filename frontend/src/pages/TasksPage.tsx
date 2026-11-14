@@ -1,6 +1,6 @@
 import { Info, Pencil, PenLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { InlineTitleEditor } from '../components/InlineTitleEditor';
@@ -194,7 +194,7 @@ export function TasksPage() {
 
   if (loading) {
     return (
-      <PageContainer title="正在读取任务" breadcrumb={[{ title: '目标列表' }]}>
+      <PageContainer title="正在读取任务">
         <DelayedSkeleton active label="正在读取任务" rows={6} variant="table" />
       </PageContainer>
     );
@@ -202,7 +202,7 @@ export function TasksPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标">
         <EmptyState
           title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
@@ -411,11 +411,6 @@ export function TasksPage() {
   return (
     <PageContainer
       title="任务"
-      breadcrumb={[
-        { title: <Link to="/goals">目标列表</Link> },
-        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '任务' },
-      ]}
       extra={
         <div className="flex items-center gap-3">
           <TaskViewSwitch goalId={goal.goalId} current="list" />

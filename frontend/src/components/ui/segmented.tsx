@@ -33,7 +33,7 @@ export function Segmented<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-0.5',
+        'inline-flex items-center gap-0.5 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-0.5',
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'gr-hit relative rounded-[5px] font-medium transition-colors duration-150',
+              'gr-hit relative rounded-sm font-medium transition-colors duration-150',
               size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm',
               active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
@@ -55,7 +55,7 @@ export function Segmented<T extends string>({
             {active ? (
               <motion.span
                 layoutId={`segment-${ariaLabel ?? 'default'}`}
-                className="absolute inset-0 rounded-[5px] bg-[var(--gr-neutral-bg)]"
+                className="absolute inset-0 rounded-sm bg-[var(--gr-neutral-bg)]"
                 transition={reduce ? { duration: 0 } : { duration: 0.2, ease: [0.2, 0, 0, 1] }}
               />
             ) : null}

@@ -76,7 +76,6 @@ export function AgentSessionsPage() {
     return (
       <PageContainer
         title="会话记录"
-        breadcrumb={[{ title: '目标列表' }]}
       >
         <Alert
           tone="info"
@@ -89,7 +88,7 @@ export function AgentSessionsPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="没有这个目标">
         <EmptyState
           bordered={false}
           title="找不到这个目标"
@@ -152,11 +151,6 @@ export function AgentSessionsPage() {
   return (
     <PageContainer
       title="会话记录"
-      breadcrumb={[
-        { title: <Link to="/goals">目标列表</Link> },
-        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '会话记录' },
-      ]}
       extra={
         <Button disabled={busy} onClick={() => void createSession()}>
           新建会话
@@ -203,7 +197,7 @@ export function AgentSessionsPage() {
                       type="button"
                       aria-current={active ? 'true' : undefined}
                       onClick={() => setActiveId(session.sessionId)}
-                      className={`w-full rounded-md border px-3 py-2 text-left text-sm transition-colors ${
+                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                         active ? 'border-accent-strong/50 bg-muted text-foreground' : 'border-border text-foreground hover:bg-muted/60'
                       }`}
                     >
@@ -281,7 +275,7 @@ function MessageRow({ message }: { message: AgentMessageDto }) {
   const mine = message.role === 'USER';
   return (
     <li
-      className={`rounded-md border px-3 py-2 ${mine ? 'border-accent-strong/30 bg-muted/50' : 'border-border'}`}
+      className={`rounded-lg border px-3 py-2 ${mine ? 'border-accent-strong/30 bg-muted/50' : 'border-border'}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline" className="text-muted-foreground">

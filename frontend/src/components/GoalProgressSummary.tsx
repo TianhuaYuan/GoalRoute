@@ -1,5 +1,6 @@
 import type { ExecutionLog, Goal, GoalStats, Task, TaskStatus } from '../types';
 import { formatMinutes } from '../utils/format';
+import { ProgressBar } from './ProgressBar';
 import { Alert } from './ui/alert';
 import { Button } from './ui/button';
 
@@ -67,19 +68,7 @@ export function GoalProgressSummary({
           <p className="m-0 mt-1 text-xl leading-7 font-semibold tabular-nums text-[var(--gr-ink)]">
             {completionRate === null ? '—' : `${percent}%`}
           </p>
-          <div
-            className="mt-4 h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--gr-track)]"
-            role="progressbar"
-            aria-valuenow={percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`完成率 ${percent}%`}
-          >
-            <div
-              className="h-full bg-[var(--gr-accent)] transition-[width] duration-200 ease-out"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+          <ProgressBar className="mt-4" value={percent} label={`完成率 ${percent}%`} />
           {total === 0 ? (
             <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)]">还没有任务</p>
           ) : (
@@ -97,7 +86,7 @@ export function GoalProgressSummary({
                   >
                     <span
                       aria-hidden="true"
-                      className={`inline-block size-1.5 translate-y-[-1px] rounded-[1px] ${STATUS_FILL[status]}`}
+                      className={`inline-block size-1.5 translate-y-[-1px] ${STATUS_FILL[status]}`}
                     />
                     {STATUS_LABEL[status]}
                     <span className="font-mono font-medium text-[var(--gr-ink)] tabular-nums">

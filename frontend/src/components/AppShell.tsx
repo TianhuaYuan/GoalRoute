@@ -130,7 +130,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
         collapsed && 'justify-center px-0',
       )}
     >
-      <span aria-hidden className="size-2.5 rotate-45 rounded-[3px] bg-primary" />
+      <span aria-hidden className="size-2.5 rotate-45 rounded-sm bg-primary" />
       {collapsed ? null : <span className="text-lg leading-6 font-semibold tracking-tight">GoalRoute</span>}
     </Link>
   );
@@ -154,7 +154,7 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       aria-label={collapsed ? item.label : undefined}
       className={cn(
-        'group relative flex h-8 items-center gap-2 rounded-md text-sm transition-colors duration-150',
+        'group relative flex h-8 items-center gap-2 rounded-sm text-sm transition-colors duration-150',
         collapsed ? 'justify-center px-0' : 'px-2',
         'hover:bg-hover hover:text-foreground',
         active ? 'bg-secondary font-medium text-foreground' : 'text-[var(--gr-slate)]',
@@ -211,7 +211,7 @@ function SideNav({
             </div>
           )}
           {group.label === '当前目标' && goalTitle && !collapsed ? (
-            <div className="mb-1.5 flex items-center gap-2 rounded-md bg-[var(--gr-board-col)] px-2 py-1.5">
+            <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-[var(--gr-board-col)] px-2 py-1.5">
               <Target className="size-3.5 shrink-0 text-[var(--gr-accent)]" aria-hidden="true" />
               <span className="truncate text-xs font-medium text-[var(--gr-ink)]">{goalTitle}</span>
               {goalPercent != null ? (
@@ -248,7 +248,7 @@ function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean })
               role="status"
               tabIndex={0}
               aria-label={`${environment} · ${version}`}
-              className="flex h-8 items-center justify-center rounded-md"
+              className="flex h-8 items-center justify-center rounded-sm"
             >
               <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" />
             </div>
@@ -262,7 +262,7 @@ function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean })
   }
   return (
     <div className="mt-auto border-t border-[var(--gr-hairline)] px-2 py-2.5">
-      <div className="flex items-center gap-2 rounded-md px-2 py-1 text-2xs text-muted-foreground">
+      <div className="flex items-center gap-2 rounded-sm px-2 py-1 text-2xs text-muted-foreground">
         <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" aria-hidden="true" />
         <span>{environment}</span>
         <span className="ml-auto font-mono tabular-nums">{version}</span>
@@ -456,7 +456,7 @@ export function AppShell() {
                       type="button"
                       onClick={() => setCommandOpen(true)}
                       aria-label="搜索或跳转"
-                      className="flex h-8 w-full items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
+                      className="flex h-8 w-full items-center justify-center rounded-sm border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
                     >
                       <Search className="size-3.5" />
                     </button>
@@ -469,7 +469,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
-                  className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:border-input hover:text-foreground"
+                  className="flex h-8 w-full items-center gap-2 rounded-sm border border-border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:border-input hover:text-foreground"
                 >
                   <Search className="size-3.5 shrink-0 opacity-70" />
                   <span className="flex-1 text-left">搜索或跳转</span>

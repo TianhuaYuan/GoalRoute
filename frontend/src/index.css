@@ -36,12 +36,12 @@
   --text-3xl: 28px;
   --text-3xl--line-height: 36px;
 
-  /* 圆角：输入/按钮 6、卡片与浮层 10、其余 8；不出现 2 与 16 */
+  /* 圆角四档：4 小控件 / 8 卡片与按钮 / 12 浮层与大容器 / full 胶囊 */
   --radius-sm: 4px;
-  --radius-md: 6px;
+  --radius-md: 8px;
   --radius-lg: 8px;
-  --radius-xl: 10px;
-  --radius-2xl: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
   --radius-3xl: 12px;
 
   /* 动效只表达因果，120–200ms */
@@ -249,11 +249,11 @@
   /* 正文与摘要的阅读宽度：40 个汉字（13px × 40 = 520px） */
   --gr-measure: 40em;
 
-  /* 圆角：2 / 4 / 6 / 10，8、12、16 一律映射到 10（05 T55–T58；12 §3） */
-  --gr-radius-xs: 2px;
+  /* 圆角四档（与 --radius-* 同值）：装饰件另有 0（方块）与 50%（圆点） */
+  --gr-radius-xs: 4px;
   --gr-radius-sm: 4px;
-  --gr-radius-md: 6px;
-  --gr-radius-lg: 10px;
+  --gr-radius-md: 8px;
+  --gr-radius-lg: 8px;
 
   /* 动效：fast 120 / mid 180 / slow 240 / emphasis 320，两条曲线（05 T67–T71；08 §1） */
   --gr-dur-fast: 120ms;
@@ -569,13 +569,13 @@ body {
   margin-top: var(--gr-space-4);
   overflow: hidden;
   background: var(--gr-hairline);
-  border-radius: 2px;
+  border-radius: 999px;
 }
 
 .dash-meter__fill {
   height: 100%;
   background: var(--gr-accent);
-  border-radius: 2px;
+  border-radius: 999px;
   transition: width var(--gr-dur-mid) var(--gr-ease-out);
 }
 
@@ -618,7 +618,7 @@ body {
 .dash-status__dot {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: 999px;
 }
 
 .dash-note {
@@ -762,7 +762,7 @@ body {
   height: 34px;
   margin: var(--gr-space-2) 0 0;
   background: var(--gr-hairline);
-  border-radius: 2px;
+  border-radius: 999px;
   animation: gr-pulse 1.4s ease-in-out infinite;
 }
 
@@ -1062,7 +1062,7 @@ body {
   background: var(--gr-surface);
   color: var(--gr-ink);
   border: 1px solid var(--gr-primary);
-  border-radius: 6px;
+  border-radius: var(--gr-radius-sm);
   font-size: 13px;
 }
 
@@ -1203,7 +1203,7 @@ body {
 .diff-op {
   padding: 1px 6px;
   border: 1px solid var(--gr-rule);
-  border-radius: 2px;
+  border-radius: 999px;
   color: var(--gr-slate);
   font-size: 12px;
   font-weight: 600;
@@ -1404,7 +1404,7 @@ body {
 
 .planning-commands__toggle:focus-visible {
   outline: none;
-  border-radius: 2px;
+  border-radius: var(--gr-radius-sm);
   box-shadow: var(--gr-focus-ring);
 }
 
@@ -1761,7 +1761,7 @@ body {
 
 .spine__task:focus-visible {
   outline: none;
-  border-radius: 2px;
+  border-radius: var(--gr-radius-sm);
   box-shadow: var(--gr-focus-ring);
 }
 
@@ -1857,7 +1857,7 @@ body {
 }
 
 .spine__milestone--blocked {
-  border-radius: 2px;
+  border-radius: 0;
   background: var(--gr-status-blocked);
 }
 
@@ -1869,7 +1869,7 @@ body {
 .spine__milestone--over {
   width: 10px;
   height: 10px;
-  border-radius: 1px;
+  border-radius: 0;
   background: var(--gr-brick);
   transform: rotate(45deg);
 }
@@ -1955,7 +1955,7 @@ body {
 .route-legend__mark--over {
   width: 7px;
   height: 7px;
-  border-radius: 1px;
+  border-radius: 0;
   background: var(--gr-brick);
   transform: rotate(45deg);
 }
@@ -2162,7 +2162,7 @@ body {
 .board__dot {
   width: 7px;
   height: 7px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--gr-status-todo);
 }
 
@@ -2356,7 +2356,7 @@ body {
 
 /* 徽标统一用 shadcn Badge，本文件不再定义尺寸与配色 */
 
-/* 链接按钮用 shadcn Button variant="link"；微光用 ui/shimmer-button；骨架用 ui/skeleton */
+/* 链接样式用 .gr-link（Button 不设 link 变体）；微光用 ui/shimmer-button；骨架用 ui/skeleton */
 
 /* 统计锚点：危险档用左侧 2px 色条 + 砖红数字，仍然不加阴影 */
 .dash-anchor.gr-anchor--danger {

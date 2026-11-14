@@ -167,7 +167,9 @@ describe('DashboardPage 真实统计', () => {
     expect(screen.getAllByText('1 / 4').length).toBeGreaterThan(0);
     expect(screen.getAllByText('2 / 2').length).toBeGreaterThan(0);
     expect(screen.getByText('-150 分')).toBeTruthy();
-    expect(screen.getByRole('img', { name: /各目标完成率：八周 Python 基础 25%，算法复习 100%/ })).toBeTruthy();
+    // 完成率列表不再整体包成一张 img：每条进度条各自带名称与数值，列表名承担汇总。
+    expect(screen.getByRole('list', { name: /各目标完成率：八周 Python 基础 25%，算法复习 100%/ })).toBeTruthy();
+    expect(screen.getAllByRole('progressbar').length).toBeGreaterThanOrEqual(2);
   });
 
   it('统计失败时显示错误并给出重试，不用本地数字替代', async () => {

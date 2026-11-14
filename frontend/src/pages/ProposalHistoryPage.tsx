@@ -38,7 +38,7 @@ export function ProposalHistoryPage() {
 
   if (store.loading) {
     return (
-      <PageContainer title="正在读取方案历史" breadcrumb={[{ title: '目标列表' }]}>
+      <PageContainer title="正在读取方案历史">
         <DelayedSkeleton active label="正在读取目标与方案" rows={5} />
       </PageContainer>
     );
@@ -46,7 +46,7 @@ export function ProposalHistoryPage() {
 
   if (store.error) {
     return (
-      <PageContainer title="读取失败" breadcrumb={[{ title: '目标列表' }]}>
+      <PageContainer title="读取失败">
         <Alert
           tone="error"
           title="读取失败"
@@ -62,7 +62,7 @@ export function ProposalHistoryPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标">
         <EmptyState
           bordered={false}
           title="找不到这个目标"
@@ -106,11 +106,6 @@ export function ProposalHistoryPage() {
   return (
     <PageContainer
       title="方案历史"
-      breadcrumb={[
-        { title: <Link to="/goals">目标列表</Link> },
-        { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '方案历史' },
-      ]}
       extra={
         <Button variant="outline" asChild>
           <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
@@ -139,7 +134,7 @@ export function ProposalHistoryPage() {
                 return acc;
               }, {});
               return (
-                <div role="listitem" key={proposal.proposalId} className="rounded-md border border-border">
+                <div role="listitem" key={proposal.proposalId} className="rounded-lg border border-border">
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <Badge variant="outline" className={statusTone(proposal.status)}>

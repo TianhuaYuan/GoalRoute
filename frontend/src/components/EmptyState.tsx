@@ -56,7 +56,7 @@ export function EmptyState({
     >
       <div
         className={cn(
-          'flex items-center justify-center rounded-md border',
+          'flex items-center justify-center rounded-lg border',
           compact ? 'size-7' : 'size-9',
           isError
             ? 'border-destructive/30 bg-destructive/10 text-destructive'
