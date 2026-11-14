@@ -1,7 +1,7 @@
 # 交付清单与演示脚本
 
 > 用途：把「本机可复现的开发成果」按一份清单交付，评审方照着跑即可得到相同结果。
-> 日期：2026-11-04（Asia/Shanghai）；2026-11-08 按数字冻结口径刷新（后端 `165 passed`、前端 `20 文件 / 129 用例`、OpenAPI 对外契约 `30 路径 / 36 操作`、`main` = `28f9f13`）。口径：只列已经发生的事实；未做与 BLOCK 项单列，不充当完成项。
+> 日期：2026-11-04（Asia/Shanghai）；2026-11-14 按最新实测刷新（后端 `201 passed`、前端 `24 文件 / 149 用例`、OpenAPI 对外契约 `30 路径 / 36 操作`、`main` = `c3668d0`）。口径：只列已经发生的事实；未做与 BLOCK 项单列，不充当完成项。
 > 相关：`docs/PROJECT_STATUS.md`、`docs/ai/TASK_LEDGER.md`、`docs/ai/DECISIONS.md`、`docs/demo/end-to-end-demo.md`。
 
 ## 1. 交付物
@@ -13,7 +13,7 @@
 | 迁移 | Alembic `0001`～`0007`，`head` 14 张表（含 `alembic_version`，业务表 13 张） | `backend/alembic/versions/` |
 | 编排 | Docker Compose：`db` / `backend` / `frontend`(profile) / `frontend-dev`(profile) | `docker-compose.yml` |
 | 配置 | 环境变量样例；密钥只在 `.env`（已 gitignore） | `.env.example`、`docs/dev/docker.md` |
-| 测试 | 后端 165 条（容器内/CI，真实 PostgreSQL，含契约、安全负向、常规边界、硬日历边界、315 任务规模、并发、目标/任务编辑、智能体会话与规划超时用例）；前端 Vitest 129 条（20 文件，含页面级用例） + `tsc -b && vite build` | `backend/tests/`、`frontend/` |
+| 测试 | 后端 201 条（容器内/CI，真实 PostgreSQL，含契约、安全负向、常规边界、硬日历边界、315 任务规模、并发、目标/任务编辑、智能体会话、规划超时、provider 与质量断言）；前端 Vitest 149 条（24 文件，含页面级用例） + `tsc -b && vite build` | `backend/tests/`、`frontend/` |
 | 质量门槛 | `ruff check app tests` 与 `mypy`（`app`，46 文件）均 `0` 错误 | `backend/pyproject.toml`、证据包 §23 |
 | 契约 | OpenAPI 路由集合等值断言（对外契约 30 路径 / 36 操作，本机 `demo` 另 2 条为 32/38）+ 错误码总表 | `backend/tests/api/test_openapi_contract.py`、`docs/design/api-skeleton.md` §14 |
 | 安全证据 | CSRF/会话/跨账号隔离用例；`pip-audit`、`npm audit` 输出 | `backend/tests/api/test_security_negative.py`、证据包 §12 |
@@ -35,14 +35,14 @@ Copy-Item .env.example .env            # 把 POSTGRES_PASSWORD 改成自己的�
 docker compose up -d db backend
 docker compose exec -T backend alembic upgrade head
 docker compose exec -T backend alembic current          # 0007_agent_message_idempotency (head)
-docker compose exec -T backend python -m pytest -q      # 165 passed
+docker compose exec -T backend python -m pytest -q      # 201 passed
 # 静态检查（CI 在 pip install -e ".[dev]" 后执行；本地镜像未内置这两个工具）
 ruff check backend/app backend/tests                    # All checks passed!
 mypy --config-file backend/pyproject.toml               # Success: no issues found
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready    # {"status":"ok"}
 
 docker compose --profile frontend run --rm frontend npm ci
-docker compose --profile frontend run --rm frontend npm test   # 20 files / 129 passed
+docker compose --profile frontend run --rm frontend npm test   # 24 files / 149 passed
 docker compose --profile frontend run --rm frontend npm run build
 ```
 
@@ -69,7 +69,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 统计（U-12）与日历投影（U-08 阈值 3 天，可配） | 已实现 | 同上；日历 `dueSoonDays`/`isDueSoon` |
 | 前端 api 模式写入闭环 | 已实现 | PR #55；自动化 UI 走查 PASS（`D-2026-11-04-12`） |
 | 前端单元测试（adapter / client / store / 降级） | 已实现 | `frontend/src/api/*.test.*`：3 文件 / 33 条，含 DTO 映射、错误信封、CSRF 与幂等键 |
-| 前端页面级测试（渲染 / 空态 / 错误态 / 回调） | 已实现 | `frontend/src/pages/*.test.tsx`：PR #84 时为 6 个页面 / 19 条、合计 9 文件 / 52 条；现为 20 文件 / 129 条（`D-2026-11-04-34`） |
+| 前端页面级测试（渲染 / 空态 / 错误态 / 回调） | 已实现 | `frontend/src/pages/*.test.tsx`：PR #84 时为 6 个页面 / 19 条、合计 9 文件 / 52 条；现为 24 文件 / 149 条（`D-2026-11-04-34`） |
 | 可观测性（JSON 日志 / `X-Request-ID` / 本地错误收件箱 / 安全头） | 已实现 | `test_observability.py`（10）；PR #57 |
 | 最小指标端点（进程内计数，仅本地） | 已实现 | `test_observability.py`；`GET /api/v1/diagnostics/metrics`（`D-2026-11-04-15`） |
 | 监控栈（Prometheus / Grafana / Loki + 4 条告警规则） | 已实现（单机自建） | `docker-compose.yml` 的 `observability` profile、`infra/prometheus/alerts.yml`；非生产级 SLO 体系，无长期存储与值班 |
@@ -85,8 +85,8 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 并发写入（单进程 ≤10 并发） | 已验证并修复 | `test_concurrency.py` 8 条；修复 `tasks.py::_lock_goal` 的 stale revision；含跨目标、过期租约接管、连续失败回滚；3 轮均 `8 passed`（`2.90/2.83/2.68s`）；证据 §21、§24；无 5xx / 死锁 / 重复应用 |
 | 后端静态质量门槛 | 已验证 | `ruff` 2→0、`mypy` 36→0；修复仅类型收窄；CI backend job 已接入；证据 §23 |
 | 浏览器端到端（登录 + 主链路） | **Not Verified** | 容器无外网无法装 Playwright；宿主 Chrome 可启动但完整链路未跑通，共享库写入被策略拒绝；解除需外网/预装浏览器 + 隔离测试库写入授权；证据 §22；不记通过 |
-| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2395 stmts / 194 miss / 92%，2026-11-04 最后实测）；2026-11-08 复测 `165 passed`，未重测覆盖率 |
-| CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s）；PR #84（backend pass / frontend pass）；PR #159（backend pass 1m51s / frontend pass 52s） |
+| 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2836 stmts / 169 miss / 94%，2026-11-13 深夜实测，201 条用例同批） |
+| CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s）；PR #84（backend pass / frontend pass）；PR #159（backend pass 1m51s / frontend pass 52s）；#181 `43540852136`（backend 1m52s / frontend 1m7s） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
 | **A11–A13 视觉验收** | **通过（CDP 实测）** | 真实浏览器 Chrome + CDP、1440×900，逐页测九个页面并留九页截图与 `acceptance-measure.json`；A11/A12/A13 逐页通过，五项专项（正文字号、行宽、六档字号、表格与看板对齐、折叠区焦点）全部通过；同一目录含讲稿彩排 `rehearsal-steps.json`（任务 5→8、统计 20 与预期一致）；axe 扫描仍未做；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
 | 任务看板页 | 已实现 | `/goals/:goalId/board` 四列；改状态复用 `PATCH` + `sourceVersion`；PR #99 |
@@ -121,11 +121,11 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 
 ## 5. 交付前检查清单
 
-- [x] 容器内 `pytest -q` 全绿（165 passed）
+- [x] 容器内 `pytest -q` 全绿（201 passed）
 - [x] `alembic current` = `0007_agent_message_idempotency (head)`
 - [x] `ruff check app tests` 与 `mypy` 均 `0` 错误
-- [x] 前端 `npm ci` + `npm test`（20 files / 129 passed）+ `npm run build` 通过（CI job `frontend` pass）
-- [x] CI 最近一次 PR #159 运行 `backend` / `frontend` 均为 `success`
+- [x] 前端 `npm ci` + `npm test`（24 files / 149 passed）+ `npm run build` 通过（CI job `frontend` pass）
+- [x] CI 最近一次 `main` 运行 `43540852136`（#181）的 `backend` / `frontend` 均为 `success`
 - [x] 证据包含命令与真实输出，失败/未做项单独标注
 - [x] 密钥只在 `.env`，仓库未含明文口令
 - [x] 未强推、未改写历史、未删除数据
@@ -153,14 +153,14 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 0–5 | 依次读 `AGENTS.md`、`docs/PROJECT_STATUS.md` §7 最近 5 条、`docs/ai/DECISIONS.md` 最近 5 条、本清单 | 能说出「已实现 / BLOCK / 未验证」各一项 |
 | 5–10 | `git log --oneline -3`、`git rev-parse HEAD`、`git rev-parse origin/main` | 三者与 GitHub `main` 一致；工作区干净 |
 | 10–15 | `Copy-Item .env.example .env`（若无 `.env`）；`docker compose up -d db backend`；等 `docker inspect --format '{{.State.Health.Status}}' goalroute-db` 为 `healthy`；`alembic current` | 输出 `0007_agent_message_idempotency (head)`；`Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready` 返回 `{"status":"ok"}` |
-| 15–20 | `docker compose exec -T backend python -m pytest -q`；`docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py tests/api/test_security_negative.py` | 全量 `165 passed`；契约 `2 passed` + 安全 `3 passed` |
+| 15–20 | `docker compose exec -T backend python -m pytest -q`；`docker compose exec -T backend python -m pytest -q tests/api/test_openapi_contract.py tests/api/test_security_negative.py` | 全量 `201 passed`；契约 `2 passed` + 安全 `3 passed` |
 | 20–25 | 对照 `docs/design/api-skeleton.md` §14 数路径：`(Invoke-RestMethod http://localhost:8000/openapi.json).paths.PSObject.Properties.Count` | 对外契约 `30`（排除 `demo` 2 条；直接数为 `32`）；新增/删除路由必须同步 §14 与契约测试 |
-| 25–30 | 按 `docs/demo/end-to-end-demo.md` 跑到「生成方案 → 确认」段；前端 `docker compose --profile frontend run --rm frontend npm ci` + `npm test` + `npm run build` | 方案确认返回 `APPLIED`；单测 `20 files / 129 passed`；构建退出码 `0` |
+| 25–30 | 按 `docs/demo/end-to-end-demo.md` 跑到「生成方案 → 确认」段；前端 `docker compose --profile frontend run --rm frontend npm ci` + `npm test` + `npm run build` | 方案确认返回 `APPLIED`；单测 `24 files / 149 passed`；构建退出码 `0` |
 
 接手后必须知道的边界：
 
 - **BLOCK**：生产/共享环境（缺主机、域名、TLS、密钥管理），不得声称可部署。
-- **待 key**：真实模型评测未做；`planner-eval` 的数字是 mock，只证明链路可复跑。
+- **真实 provider**：已接入 DeepSeek（#178，key 仅本机 `.env`）；运行时 `effective=openai` / `fallback=false`；mock 兜底仍有测试覆盖，`planner-eval` 的 mock 数字只证明链路可复跑。
 - **Not Verified**：人工 UI 点检、读屏/Tab 顺序/axe 扫描；浏览器端到端（解除前置条件见 §6 第 6 条）。
 - 后端改代码后必须 `docker compose restart backend`（容器内 uvicorn 不热重载）。
 - 备份/恢复只走 `scripts/backup.ps1` / `scripts/restore.ps1`（只写新建临时库，拒绝覆盖开发库）；发布回滚口径见 `docs/dev/release-and-rollback.md`，不适用于生产。

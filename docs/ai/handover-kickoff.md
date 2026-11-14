@@ -4,18 +4,18 @@
 
 ---
 
-你是 GoalRoute 仓库的接手开发 agent。仓库：`TianhuaYuan/GoalRoute`，本地在 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01\GoalRoute`。
+你是 GoalRoute 仓库的接手开发 agent。仓库：`TianhuaYuan/GoalRoute`，本地在 `D:\Project\graduation project\GoalRoute`（`C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01` 下的旧副本已是 0 文件空壳，不要再用）。
 
 **先读这三个文件，按顺序：**
 1. `docs/ai/HANDOVER.md`（全貌、边界、流程、当前状态）
 2. `docs/ai/PROJECT_STATUS.md`（闸门）
 3. `docs/ai/TASK_LEDGER.md`（任务台账）
 
-**基线：** `origin/main` = `bce3121`（2026-11-08，含 #170 的 A11 修复，A11–A13 九页全通过）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
+**基线：** `origin/main` = `c3668d0`（2026-11-14，含 #178 真实 provider、#180 质量断言/提示词 v2.3、#181 快照对齐；#175 已合入 A12/A13）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
 
-**第一件事：** 回填台账——`docs/ai/TASK_LEDGER.md` 第 117 行 `GR-T-095`（A11 视觉锚点闸）还写 `待办`，但 #170 已修复、证据在 `docs/testing/evidence/2026-11-08/redesign/acceptance/`。改成 `已合入` 并补 PR #170 与证据路径，开一个纯文档 PR 走完流程。之后再从 `HANDOVER.md` §10 领任务。
+**第一件事：** 读 `docs/ai/HANDOVER.md` §9（实测快照）与 §10（待办与遗留）。`GR-T-095` 已由 #174 回填，A12/A13 已由 #175 合入，§10.1–10.3 的工作树/分支/未提交改动已复核收敛；当前没有必须立刻回填的台账项。若 §10.4 有用户批准的新任务，再从那里领。
 
-**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker compose exec -T backend python -m pytest -q`（期望 165 passed）、`docker compose --profile frontend run --rm frontend npm test`（期望 20 files / 129 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。（上述数字取数时间 2026-11-08，`main` = `bce3121`，以当时实测为准。）
+**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker exec goalroute-backend python -m pytest -q`（期望 201 passed）、`npm test`（期望 24 files / 149 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。（上述数字取数时间 2026-11-14，`main` = `c3668d0`。）
 
 **不许碰：**
 - `docs/thesis/` 与 `docs/demo/` 的论文正文、docx、幻灯片、讲稿、FAQ；

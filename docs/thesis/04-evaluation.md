@@ -35,7 +35,7 @@
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |
 | 审计与账号隔离 | 审计只读接口按目标/时间/实体类型可查；他人 detail/stats/calendar/proposals/audits 与任务写入一律 `404` | 同上；[证据 §8](../testing/evidence/2026-11-03-gates/README.md) |
 | 日历投影 | 周一周边界、周负载排除已完成、容量 0 时 `loadRate=null`、非法时区 422 | 同上 |
-| provider 专项 | `48 passed`（prompt v2 契约、JSON Output 请求约束、容错解析、重试语义、回退标签） | `backend/tests/test_planning_provider.py` |
+| provider 专项 | `50 passed`（prompt v2/v2.1/v2.3 契约、JSON Output 请求约束、容错解析、重试语义、回退标签、兜底容量感知放置） | `backend/tests/test_planning_provider.py` |
 | 规划器 Mock 基线 | 3/3 用例结构合法、3/3 达最少新建任务、回退 0、均值 `0.09 ms` / 最大 `0.18 ms`（**仅 mock**） | [评测报告](../testing/planner-eval-2026-11-04.md) |
 | 真实 provider 评测 v1 | 3 例 × 5 轮 = 15 次调用：15/15 结构合法、0 回退、平均 `2.77 s`（可行性证据） | [real-provider/README.md](../testing/evidence/2026-11-13/real-provider/README.md) |
 | 真实 provider 评测 v2 | 10 例 × 3 轮 = 30 次调用：30/30 结构合法、30/30 过全部断言（含覆盖性与已完成任务 KEEP）、0 回退、平均 `2.80 s`；同 prompt 计划规模在 6–13 任务间波动（采样非确定性，引用写「一次实测为 N」） | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) |

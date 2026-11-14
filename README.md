@@ -92,7 +92,7 @@ docker compose run --rm -v "${PWD}/scripts/seed:/seed" backend python /seed/seed
 ```powershell
 # 后端全量测试（真实 PostgreSQL）
 docker compose exec -T backend python -m pytest -q
-# 期望：165 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模、8 条并发、目标/任务编辑、智能体会话与规划超时用例）
+# 期望：201 passed（含契约、安全负向、常规边界、硬日历边界、315 任务规模、8 条并发、目标/任务编辑、智能体会话、规划超时、provider 与质量断言用例）
 
 # 覆盖率基线（只记录，不设门槛）
 docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-missing

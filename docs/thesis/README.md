@@ -12,7 +12,7 @@
 | [`01-architecture.md`](01-architecture.md) | 第 3 章 系统设计 | 总体架构、技术选型、模块边界、部署形态 | 事实已核对 |
 | [`02-data-model.md`](02-data-model.md) | 第 3/4 章 数据设计 | 实体、约束、迁移、幂等与审计 | 事实已核对 |
 | [`03-generation-engine.md`](03-generation-engine.md) | 第 5 章 关键设计 | 生成引擎、provider 抽象、结构化校验、回退 | 事实已核对 |
-| [`04-evaluation.md`](04-evaluation.md) | 第 6 章 实验与评测 | 指标口径、现有结果、待补实验 | 部分结果待 key |
+| [`04-evaluation.md`](04-evaluation.md) | 第 6 章 实验与评测 | 指标口径、现有结果、待补实验 | 真实 provider 已接入（2026-11-13） |
 | [`05-test-evidence-index.md`](05-test-evidence-index.md) | 第 7 章 测试与验证 | 测试清单、命令、真实输出、证据位置 | 事实已核对 |
 | [`06-diagrams.md`](06-diagrams.md) | 第 3/5 章 图 | 部署拓扑、确认时序、数据模型、可观测链路（Mermaid 源码） | 待校方模板校准 |
 | [`GoalRoute-毕业设计论文.docx`](GoalRoute-毕业设计论文.docx) | 全文 | **正式 Word 稿**：封面占位、中英文摘要、目录域、第 1–7 章、图表编号、参考文献、附录 A/B | 可用初稿（2026-11-04），数字待 md 定稿后统一在 docx 刷新 |
@@ -38,9 +38,9 @@
 | 依赖扫描 | `npm audit` 全量 337 依赖（prod 136 / dev 119 / optional 83）；开发依赖与生产依赖均为 0 告警（`vitest` 升至 `4.1.12`）；`pip-audit` 运行时依赖 0，仅基础镜像 `pip 25.0.1` 有告警 |
 | 可观测性 | 单行 JSON 日志、`X-Request-ID` 追踪、进程内错误收件箱与最小指标端点（`D-2026-11-04-13`/`-15`） |
 | 审计查询 | 只读 `GET /goals/{goalId}/audits?since=&until=&entityType=&limit=`（本人、新→旧、时间含边界，`D-2026-11-04-16`） |
-| CI | GitHub Actions 仅测试与构建；最近一次 PR #65 运行 `41699668741` 为 `success`（backend 1m2s / frontend 45s） |
+| CI | GitHub Actions 仅测试与构建；最近一次 `main` 运行 `43540852136`（#181）为 `success`（backend 1m52s / frontend 1m7s） |
 | 闸门 | 闸 1～3 已签关闭（本机开发）；闸 4 条件关闭（替代证据） |
-| 真实模型 | 未接 key；provider 可插拔 + 确定性回退已实现 |
+| 真实模型 | 已接入 DeepSeek `deepseek-flash`（#178，key 仅本机 `.env`）；运行时 `effective=openai`、`fallback=false`；确定性 mock 回退路径保留并有测试覆盖 |
 
 ## 3. 写作约束
 
@@ -52,7 +52,7 @@
 
 ## 4. 明确缺口
 
-- 真实模型 provider 的质量评测、对比与消融实验（缺 key）。
+- 真实模型已产出 10 轮分布（v2.1 88/100、v2.3 91/100，2026-11-13）；消融、其他模型/温度对比未做；浏览器/UI 下真实 provider 路径未点检。
 - 生产/共享环境部署与性能数据（缺目标环境）。
 - 业务链路的人工 UI 可用性点检、读屏与 axe 扫描、用户研究数据（A11–A13 视觉三轴已按 CDP 实测通过，不等于无障碍全量验收）。
 - 参考文献与学术引用格式（待学校规范）。

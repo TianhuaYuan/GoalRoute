@@ -4,7 +4,7 @@
 >
 > 本清单提交时**没有一项 Pass**。勾选框保持空白。确认（Confirm Apply）相关项一律 **Pending**：正式 Alembic、Proposal 持久化、Confirm Apply 在 `README.md` 与 `docs/decisions/detailed-design-decision-log.md` §6 仍为 BLOCK，解除前不得标 Pass。**以上为时间点历史快照，保留不改写。**
 >
-> 【最新状态 2026-11-08 校对】本机开发环境的正式 Alembic（`0001`→`0007`，`alembic current` = `0007_agent_message_idempotency (head)`）、Proposal 持久化、Confirm Apply 已按 `D-2026-11-03-16` 签关闭；闸 4「完整业务联调」按 `D-2026-11-04-01` **条件关闭**（接受接口级证据替代 UI 走查，**未做人工 UI 点检**）。后端 `pytest -q` 实测 `165 passed`，OpenAPI 对外契约实测 `30 路径 / 36 操作`（本机 `demo` 2 条另计为 32/38）。生产/共享环境仍 **BLOCK**。
+> 【最新状态 2026-11-14 校对】本机开发环境的正式 Alembic（`0001`→`0007`，`alembic current` = `0007_agent_message_idempotency (head)`）、Proposal 持久化、Confirm Apply 已按 `D-2026-11-03-16` 签关闭；闸 4「完整业务联调」按 `D-2026-11-04-01` **条件关闭**（接受接口级证据替代 UI 走查，**未做人工 UI 点检**）。后端 `pytest -q` 实测 `201 passed`，前端 `24 files / 149 passed`，OpenAPI 对外契约实测 `30 路径 / 36 操作`（本机 `demo` 2 条另计为 32/38）。生产/共享环境仍 **BLOCK**。
 >
 > 本文件可以单独审阅。分层、环境、回归行和回报格式见 [`STRATEGY.md`](STRATEGY.md)。逐步用例见 [`cases/R-core.md`](cases/R-core.md)。没有命令、日志摘要和前后快照时，不得把某一行改成 Pass。
 
