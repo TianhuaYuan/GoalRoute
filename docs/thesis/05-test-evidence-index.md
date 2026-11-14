@@ -49,6 +49,7 @@
 | 提示词 v2.2/v2.3 迭代 | 各 100 次复测：v2.2 修复小容量用例但回退 6 次；v2.3（现行）回退压回 1 次、9/10 用例十轮全过；空目标类三版均 7–9 败（已知局限）；证据 `eval-set-v2.md` §10、`eval-v2.2/v2.3-run1..10.json` |
 | 真实方案确认应用链 | INITIAL 13 条命令与 ADJUSTMENT 22 条命令均 `APPLIED`，幂等重放与终态守卫成立；证据 [`real-provider/confirm-chain.md`](../testing/evidence/2026-11-13/real-provider/confirm-chain.md) |
 | 已完成任务护栏（真实模型） | 唯一 `COMPLETED` 任务被 `KEEP`、违规 0、写入后 `status`/`title` 不变；证据 [`real-provider/completed-task-guard.md`](../testing/evidence/2026-11-13/real-provider/completed-task-guard.md) |
+| 可访问性（axe + 键盘遍历） | axe-core 4.14.0 + headless Chrome 在 8080 真实数据扫十页 × 浅/深：违例合计 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不逃逸、焦点环未被裁切；证据 [`a11y/README.md`](../testing/evidence/2026-11-14/a11y/README.md) |
 
 证据目录：[`docs/testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md)、[`docs/testing/evidence/2026-11-13/real-provider/README.md`](../testing/evidence/2026-11-13/real-provider/README.md)。
 
@@ -58,7 +59,8 @@
 | --- | --- | --- |
 | api 模式浏览器内人工写入 | `Not Verified` | 会话/CSRF cookie 注入被租户策略拒绝 |
 | 人工 UI 点检（业务链路） | 未做 | 闸 4 按替代证据条件关闭（`D-2026-11-04-01`）；视觉验收另见下行 |
-| A11–A13 视觉验收 | 通过（CDP 实测） | 真实浏览器 1440 宽九页截图与 `acceptance-measure.json`；三项与五项专项全通过；axe/读屏未做；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
+| A11–A13 视觉验收 | 通过（CDP 实测） | 真实浏览器 1440 宽九页截图与 `acceptance-measure.json`；三项与五项专项全通过；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
+| axe 扫描与键盘遍历 | 通过（机器可判定子集） | axe-core 4.14.0 扫十页 × 浅/深：违例 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不外泄、焦点环未被裁切；**读屏（NVDA/VoiceOver）未实测**，不等价于 WCAG AA 合规；证据 [`a11y/README.md`](../testing/evidence/2026-11-14/a11y/README.md) |
 | 进程级 `kill -9` 独立复现 | 未做 | 当前用终止数据库后端连接等效验证 |
 | 提交响应丢失的网络层记录 | 未做 | 缺网络故障注入环境 |
 | 真实模型**质量**评测 | 部分 | 质量口径 v1 已定义（容量/粒度/依赖顺序）并实测：设计用例 30/30 全过、非设计用例偶发 1.5 倍周负载；≥10 轮分布、消融与质量对比未做 |

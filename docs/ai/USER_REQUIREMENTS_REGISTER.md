@@ -66,7 +66,7 @@
 | B-02 | 先定信息架构、路由、Mock 与正式数据分界，再搭页面 | `frontend-ia.md`：对象/导航/八步走查/七条必做路由/Mock 约定 | [frontend-ia.md](../design/frontend-ia.md) §1–§5 | **满足（文档）**；实现与文档分叉风险见 B-07 |
 | B-03 | 页面套件：应用壳、页容器、表格、表单、日期、反馈统一用 antd；只允许五个薄业务组件 | `frontend-ui-kit.md` §2–§3；`PageContainer` 等实现 | [frontend-ui-kit.md](../design/frontend-ui-kit.md) §2–§3；`frontend/src/components/PageContainer.tsx` | **满足** |
 | B-04 | 五条界面验收门：意图与令牌、焦点层级、对比度/状态、24px 与键盘、待审/正式可分且窄屏可用 | 人工走查条款 | `frontend-ui-kit.md` §4 门 1–5 | **部分/【未验证】**：条款存在，未形成可复核的走查记录 |
-| B-05 | 无障碍与键盘可用性、错误态/空态文案、加载失败重试；不引入 axe 等新依赖 | 页面 Alert/空态/重试 + 决策记录 | `DECISIONS.md` `D-2026-11-04-19`；`GoalsPage`/`DashboardPage` 等页面 | **部分**：页面有错误/空态与重试；无自动无障碍检查，人工走查 `Not Verified` |
+| B-05 | 无障碍与键盘可用性、错误态/空态文案、加载失败重试；不引入 axe 等新依赖 | 页面 Alert/空态/重试 + 决策记录 | `DECISIONS.md` `D-2026-11-04-19`；`GoalsPage`/`DashboardPage` 等页面 | **部分**：页面有错误/空态与重试；axe-core 4.14.0 已扫十页双主题（违例 268 → 0，仅机器可判定子集）；读屏与业务链路人工走查 `Not Verified` |
 | B-06 | 用可自动化方式跑主链路 UI（接口证据之外） | 浏览器自动化走查记录 | `DECISIONS.md` `D-2026-11-04-12`；`docs/testing/evidence/2026-11-03-gates/README.md` §6.1 | **满足（自动化）**；明确不是人工点检 |
 | B-07 | Mock 不得伪装成正式数据；待审不入正式区；占位数字标演示 | Mock store/文案与空态 | `frontend-ia.md` §5 第 1–11 条；`frontend/src/mock/store.tsx`；各页面「演示」标注 | **部分**：总体遵守；但 `docs/research/reference-projects-2026-11.md` 仍把 `@ant-design/pro-components`/`pro-chat` 列为借鉴候选，与 `frontend-ui-kit.md` §1 的禁用口径存在**文档漂移** |
 | B-08 | 页面级测试（渲染、空态、错误态、交互回调） | Vitest + Testing Library 页面用例 | `frontend/src/pages/*.test.tsx`；CI 实测 25 文件 / 158 条（2026-11-14；2026-11-08 为 20/129） | **满足**（测试在，CI 跑 build；页面用例本地全绿） |
