@@ -5,12 +5,31 @@ import { DEMO_USER_LABEL } from './labels';
 import type { DataSource, OperationResult } from './store';
 
 const STORAGE_KEY = 'goalroute.demo.entered';
+/** API 模式下的「可能已登录」标记：登录成功才写。没有它就不发 /auth/me，避免首屏 401。 */
+const API_FLAG_KEY = 'goalroute.api.entered';
 
 function readEntered(): boolean {
   try {
     return sessionStorage.getItem(STORAGE_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+function readApiFlag(): boolean {
+  try {
+    return localStorage.getItem(API_FLAG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeApiFlag(entered: boolean) {
+  try {
+    if (entered) localStorage.setItem(API_FLAG_KEY, '1');
+    else localStorage.removeItem(API_FLAG_KEY);
+  } catch {
+    // 存储不可用时保守地当作未登录：宁可多一次手动登录，也不在控制台刷 401。
   }
 }
 
@@ -39,11 +58,15 @@ const SessionContext = createContext<SessionApi | null>(null);
 export function DemoSessionProvider({ children }: { children: ReactNode }) {
   const isApi = DATA_SOURCE === 'api';
   const [entered, setEntered] = useState(() => (isApi ? false : readEntered()));
-  const [checking, setChecking] = useState(isApi);
+  const [checking, setChecking] = useState(() => isApi && readApiFlag());
   const [userLabel, setUserLabel] = useState(isApi ? '当前账号' : DEMO_USER_LABEL);
 
   useEffect(() => {
-    if (!isApi) return;
+    // 没有登录标记时直接判定未登录：首屏不请求 /auth/me，控制台不会出现预期内的 401。
+    if (!isApi || !readApiFlag()) {
+      setChecking(false);
+      return;
+    }
     let cancelled = false;
     api
       .me()
@@ -51,9 +74,12 @@ export function DemoSessionProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setUserLabel(`${user.displayName} <${user.email}>`);
         setEntered(true);
+        writeApiFlag(true);
       })
       .catch(() => {
-        if (!cancelled) setEntered(false);
+        if (cancelled) return;
+        writeApiFlag(false);
+        setEntered(false);
       })
       .finally(() => {
         if (!cancelled) setChecking(false);
@@ -67,6 +93,7 @@ export function DemoSessionProvider({ children }: { children: ReactNode }) {
     const adopt = (user: api.AuthUserDto) => {
       setUserLabel(`${user.displayName} <${user.email}>`);
       setEntered(true);
+      writeApiFlag(true);
     };
     return {
       mode: DATA_SOURCE,
@@ -102,6 +129,7 @@ export function DemoSessionProvider({ children }: { children: ReactNode }) {
           }
         }
         writeEntered(false);
+        writeApiFlag(false);
         setEntered(false);
         setUserLabel(isApi ? '当前账号' : DEMO_USER_LABEL);
       },

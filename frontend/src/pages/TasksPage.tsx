@@ -352,7 +352,7 @@ export function TasksPage() {
           <Button
             variant="ghost"
             size="icon-xs"
-            className="text-muted-foreground hover:text-foreground"
+            className="gr-hit text-muted-foreground hover:text-foreground"
             aria-label={`编辑${task.title}`}
             title="编辑"
             onClick={(event) => {
@@ -365,7 +365,7 @@ export function TasksPage() {
           <Button
             variant="ghost"
             size="icon-xs"
-            className="text-muted-foreground hover:text-foreground"
+            className="gr-hit text-muted-foreground hover:text-foreground"
             aria-label={`给${task.title}记一笔`}
             title="记一笔"
             onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}

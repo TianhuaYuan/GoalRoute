@@ -438,7 +438,7 @@ export function AppShell() {
               <Brand collapsed={collapsed} />
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="icon-lg"
                 onClick={() => setCollapsed((value) => !value)}
                 aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
                 aria-expanded={!collapsed}
@@ -495,7 +495,7 @@ export function AppShell() {
             <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-[var(--gr-hairline)] bg-[var(--gr-canvas)]/92 px-3 backdrop-blur supports-[backdrop-filter]:bg-[var(--gr-canvas)]/75 md:px-5">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" className="md:hidden" aria-label="打开导航">
+                  <Button variant="ghost" size="icon-lg" className="md:hidden" aria-label="打开导航">
                     <PanelLeft className="size-4" />
                   </Button>
                 </SheetTrigger>
@@ -519,7 +519,7 @@ export function AppShell() {
               <div className="ml-auto flex items-center gap-1">
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-lg"
                   onClick={toggle}
                   aria-label={dark ? '切换到浅色模式' : '切换到深色模式'}
                 >
@@ -527,7 +527,7 @@ export function AppShell() {
                 </Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="gap-2 px-2 font-normal">
+                    <Button variant="ghost" size="sm" className="h-10 gap-2 px-2 font-normal">
                       <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-2xs font-medium text-foreground">
                         {displayName.slice(0, 1)}
                       </span>
