@@ -199,7 +199,6 @@ export function GoalsPage() {
   return (
     <PageContainer
       title="目标"
-      summary="挑一个目标，看它的进度、逾期与本周投入；新建目标放在右上角，是这页唯一的主动作。"
       extra={
         <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
       }
@@ -311,7 +310,7 @@ export function GoalsPage() {
               }
             />
           ) : (
-            <motion.ul className="m-0 grid list-none gap-6 p-0 md:grid-cols-2">
+            <motion.ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 xl:grid-cols-3">
               {data.map((row, index) => {
                 const percent = percentOf(row.stats?.completionRate ?? null);
                 const completed =
@@ -331,13 +330,13 @@ export function GoalsPage() {
                   >
                     <Link
                       to={`/goals/${row.goal.goalId}`}
-                      className="group flex h-full flex-col gap-3 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-5 transition-colors hover:bg-[var(--hover)]"
+                      className="group flex h-full flex-col gap-4 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-5 transition-colors hover:bg-[var(--hover)]"
                     >
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-col gap-2">
                         <h2 className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)] group-hover:underline group-hover:decoration-[var(--gr-accent)] group-hover:underline-offset-4">
                           {row.goal.title}
                         </h2>
-                        <span className="flex shrink-0 items-center gap-1.5">
+                        <span className="flex flex-wrap items-center gap-1.5">
                           {row.overdue > 0 ? (
                             <Badge variant="outline" className="border-[var(--gr-brick)]/40 text-[var(--gr-brick)]">
                               逾期 {row.overdue}
@@ -406,13 +405,13 @@ export function GoalsPage() {
             </motion.ul>
           )}
 
-          {/* 最近执行降为折叠区：需要时展开，不与目标卡抢注意力 */}
+          {/* 最近执行：只读流水，压在一行里，不与目标卡抢注意力 */}
           {recentLogs.length > 0 ? (
-            <details className="mt-12 border-t border-[var(--gr-hairline)] pt-4">
-              <summary className="inline-flex cursor-pointer list-none select-none items-center gap-1.5 text-sm text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+            <section className="mt-12 border-t border-[var(--gr-hairline)] pt-4">
+              <h2 className="m-0 text-sm font-medium text-[var(--gr-muted)]">
                 最近执行 · {recentLogs.length} 条
-              </summary>
-              <ul className="m-0 mt-3 list-none divide-y divide-[var(--gr-hairline)] border-t border-[var(--gr-hairline)] p-0">
+              </h2>
+              <ul className="m-0 mt-2 list-none divide-y divide-[var(--gr-hairline)] border-t border-[var(--gr-hairline)] p-0">
                 {recentLogs.map((log) => (
                   <li key={log.logId} className="flex h-10 items-center justify-between gap-4">
                     <span className="truncate text-sm text-[var(--gr-ink)]">{taskTitleOf(log)}</span>
@@ -423,7 +422,7 @@ export function GoalsPage() {
                   </li>
                 ))}
               </ul>
-            </details>
+            </section>
           ) : null}
 
           {/* 低权重演示数据入口：默认收起，只留一行「维护」；收起时按钮不在 DOM 的 Tab 序列内 */}

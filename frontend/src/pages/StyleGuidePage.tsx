@@ -28,7 +28,6 @@ export function StyleGuidePage() {
   return (
     <PageContainer
       title="文字样张"
-      summary="每一档都按实际字号、行高、字重、字间距与颜色渲染；中文、英文、数字各一行，用来量取混排间隙与基线。"
     >
       <div className="flex flex-col gap-12">
         <section className="flex flex-col gap-6">

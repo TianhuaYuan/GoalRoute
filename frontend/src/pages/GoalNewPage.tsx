@@ -52,7 +52,6 @@ export function GoalNewPage() {
   return (
     <PageContainer
       title="新建目标"
-      summary="这页只完成一件事：把目标描述清楚，创建后再去生成初始计划。"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '新建目标' }]}
     >
       <form className="grid max-w-[640px] gap-6" onSubmit={submit} noValidate>

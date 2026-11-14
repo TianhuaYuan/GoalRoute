@@ -1770,11 +1770,7 @@ body {
 }
 
 
-/* 任务看板：列内 56px 无边框行；拖拽整行浮起，落点用描边高亮 */
-.board-note {
-  margin-bottom: var(--gr-space-5);
-}
-
+/* 任务看板：列是容器，卡片有底色与描边；拖拽整行浮起，落点用描边高亮 */
 .board-failure {
   margin-bottom: var(--gr-space-4);
 }
@@ -1783,24 +1779,39 @@ body {
   display: grid;
   grid-template-columns: repeat(4, minmax(240px, 1fr));
   gap: var(--gr-space-4);
-  align-items: start;
+  align-items: stretch;
   overflow-x: auto;
   padding-bottom: var(--gr-space-2);
 }
 
+/* 列本身是有边界的容器：底色 + 描边 + 圆角，与卡片形成两级层次 */
 .board__col {
+  display: flex;
+  flex-direction: column;
   min-width: 240px;
-  padding-bottom: var(--gr-space-3);
-  border-top: 2px solid var(--gr-rule);
+  padding: var(--gr-space-3);
+  border: 1px solid var(--gr-hairline);
+  border-radius: var(--gr-radius-lg);
+  background: var(--gr-neutral-bg);
   transition:
     border-color var(--gr-dur-fast) var(--gr-ease-out),
     background-color var(--gr-dur-fast) var(--gr-ease-out),
     outline-color var(--gr-dur-fast) var(--gr-ease-out);
 }
 
+@media (min-width: 1024px) {
+  .board {
+    min-height: calc(100vh - 200px);
+  }
+
+  .board__rows {
+    flex: 1 1 auto;
+  }
+}
+
 .board__col--over {
-  border-top-color: var(--gr-primary);
-  background: var(--gr-surface);
+  border-color: var(--gr-primary);
+  background: var(--gr-primary-bg);
   outline: 1px solid var(--gr-primary);
   outline-offset: -1px;
 }
@@ -1810,7 +1821,7 @@ body {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--gr-space-2);
-  padding: var(--gr-space-3) var(--gr-space-2) 0;
+  padding: 0 2px var(--gr-space-2);
 }
 
 .board__col-title {
@@ -1840,15 +1851,19 @@ body {
 }
 
 .board__col-empty {
-  margin: var(--gr-space-3) 0 0;
-  padding: var(--gr-space-4) var(--gr-space-2);
-  border-top: 1px solid var(--gr-hairline);
+  margin: 0;
+  padding: var(--gr-space-5) var(--gr-space-3);
+  border: 1px dashed var(--gr-rule);
+  border-radius: var(--gr-radius-md);
   color: var(--gr-muted);
   font-size: 13px;
   line-height: 20px;
 }
 
 .board__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gr-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1857,7 +1872,6 @@ body {
 .board__row {
   display: block;
   min-height: 56px;
-  background: transparent;
   cursor: grab;
   transition:
     background-color var(--gr-dur-fast) var(--gr-ease-out),
@@ -1865,26 +1879,39 @@ body {
     transform var(--gr-dur-fast) var(--gr-ease-out);
 }
 
-/* 行内容单独成网格：逾期行外面多套一层鼠标跟随光斑容器 */
+/* 卡片本体：白底、1px 描边、圆角；悬停时描边提亮并配合 motion 上移 1px */
 .board__spotlight {
-  border-radius: var(--gr-radius-sm);
+  border: 1px solid var(--gr-hairline);
+  border-radius: var(--gr-radius-md);
+  background: var(--gr-surface);
+  transition:
+    border-color var(--gr-dur-fast) var(--gr-ease-out),
+    background-color var(--gr-dur-fast) var(--gr-ease-out);
+}
+
+.board__row:hover .board__spotlight {
+  border-color: var(--gr-rule);
+}
+
+.board__row:focus-within .board__spotlight {
+  border-color: var(--gr-primary);
 }
 
 .board__surface {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 8px minmax(0, 1fr);
   align-items: start;
-  gap: var(--gr-space-3);
-  padding: var(--gr-space-2);
+  gap: var(--gr-space-2) var(--gr-space-3);
+  padding: var(--gr-space-3);
 }
 
-.board__row:hover,
-.board__row:focus-within {
-  background: var(--gr-surface);
+.board__dot {
+  margin-top: 6px;
 }
 
-.board__row:focus-within {
-  box-shadow: inset 2px 0 0 var(--gr-primary);
+.board__status {
+  grid-column: 2;
+  justify-self: end;
 }
 
 .board__row:active {
@@ -1892,11 +1919,12 @@ body {
 }
 
 .board__row--dragging {
-  border-radius: var(--gr-radius-xs);
-  background: var(--gr-surface);
-  box-shadow: var(--gr-shadow-drag);
   opacity: 0.92;
   transform: translateY(-2px);
+}
+
+.board__row--dragging .board__spotlight {
+  box-shadow: var(--gr-shadow-drag);
 }
 
 .board__row[aria-busy="true"] {
@@ -1966,15 +1994,16 @@ body {
   min-width: 0;
 }
 
+/* 卡片标题允许折行完整显示，不在卡片里出现省略号 */
 .board__title {
   margin: 0;
-  overflow: hidden;
   color: var(--gr-ink);
   font-size: 14px;
   font-weight: 500;
   line-height: 21px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .board__meta {
@@ -1989,12 +2018,6 @@ body {
 
 .board__status {
   width: 88px;
-}
-
-.board-footnote {
-  margin-top: var(--gr-space-5);
-  font-size: 13px;
-  line-height: 20px;
 }
 
 .board-empty {

@@ -263,7 +263,6 @@ export function GoalDetailPage() {
     <PageContainer
       title={goal.title}
       srOnlyTitle
-      summary="这页只需要看清路线脊柱：确认或调整方案在右上方，审计记录收在页面底部。"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: goal.title }]}
       extra={
         <div className="flex items-center gap-2">

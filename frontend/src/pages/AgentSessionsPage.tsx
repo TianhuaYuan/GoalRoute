@@ -76,7 +76,6 @@ export function AgentSessionsPage() {
     return (
       <PageContainer
         title="会话记录"
-        summary="R12 会话与消息只存在于真实后端；Mock 数据源没有会话，这里不编造记录。"
         breadcrumb={[{ title: '目标列表' }]}
       >
         <Alert
@@ -155,7 +154,6 @@ export function AgentSessionsPage() {
   return (
     <PageContainer
       title="会话记录"
-      summary="这页只做三件事：看会话、读正文、追加一条消息。助手消息不会自动生成，也不会写业务任务。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
@@ -167,17 +165,6 @@ export function AgentSessionsPage() {
         </Button>
       }
     >
-      <details className="mb-4">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
-          接口与边界说明
-        </summary>
-        <p className="gr-measure mt-2 mb-0 text-xs leading-[1.6] text-muted-foreground">
-          读取 GET /api/v1/agent-sessions 与 /agent-sessions/&#123;id&#125;；追加走 POST
-          /agent-sessions/&#123;id&#125;/messages，必须带 UUID 形式的 Idempotency-Key，序号由服务端分配。
-          这里不调用模型、不流式输出，也不会改变任何正式任务。
-        </p>
-      </details>
-
       {error ? (
         <Alert
           tone="error"
