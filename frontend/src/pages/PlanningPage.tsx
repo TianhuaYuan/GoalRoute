@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -13,6 +14,7 @@ import {
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -117,6 +119,11 @@ export function PlanningPage() {
     </p>
   ) : null;
   const commandsExpanded = commandsOpen || Boolean(pending?.draftDirty);
+  const generateLabel = tasks.length === 0 ? '生成初始计划' : '生成调整建议';
+  const generateHelp =
+    tasks.length === 0
+      ? '生成只会创建一份待审方案；确认前不会写入任何任务。'
+      : '调整会保留已完成任务与原有执行记录；新增、保留和修改的任务都会列在差异里，确认后才写入。';
 
   return (
     <PageContainer
@@ -126,16 +133,6 @@ export function PlanningPage() {
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
         { title: '方案预览' },
       ]}
-      extra={
-        pending ? null : (
-          <Button
-            disabled={generating}
-            onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
-          >
-            {tasks.length === 0 ? '生成初始计划' : '生成调整建议'}
-          </Button>
-        )
-      }
     >
       {generating ? (
         <p className="planning-generating" role="status">
@@ -183,22 +180,39 @@ export function PlanningPage() {
         </div>
       ) : null}
       {!pending && !generating ? (
-        <div data-narrative="three-beat" role="status" className="mt-4">
-          <p data-beat="situation" className="gr-measure m-0 text-sm leading-6 text-muted-foreground">
-            {tasks.length === 0 ? '当前没有待审方案，也没有已确认任务。' : '当前没有待审方案。'}
-          </p>
-          <p data-beat="action" className="gr-measure m-0 mt-1 text-sm leading-6 text-muted-foreground">
-            {tasks.length === 0
-              ? '点页头「生成初始计划」。'
-              : '点页头「生成调整建议」，按已确认任务生成一份建议。'}
-          </p>
-          <p data-beat="result" className="gr-measure m-0 mt-1 text-sm leading-6 text-muted-foreground">
-            {tasks.length === 0
-              ? real
-                ? '生成后会出现待审方案；任务列表在确认应用前仍应为空。'
-                : '生成后会出现待审方案；任务列表在模拟确认前仍应为空。'
-              : '已完成任务会保留，并可以新增复习任务。原执行记录不会被清掉。'}
-          </p>
+        /* 空态在内容区垂直居中：100vh 减去顶栏 48、上下留白 24×2 与页头 84，得到可用的 720 */
+        <div className="flex min-h-[calc(100vh-180px)] items-center">
+          <div className="w-full">
+            <EmptyState
+              title="当前没有待审方案"
+              description={
+                tasks.length === 0
+                  ? '还没有已确认任务。先看一份初始计划，确认差异后才生效。'
+                  : '按已确认任务生成一份调整建议，先看差异再决定是否应用。'
+              }
+              actions={
+                <>
+                  <Button
+                    disabled={generating}
+                    onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
+                  >
+                    {generateLabel}
+                  </Button>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button variant="ghost" size="sm" aria-label="生成说明">
+                          <Info className="size-4" aria-hidden="true" />
+                          说明
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-[280px] leading-5">{generateHelp}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </>
+              }
+            />
+          </div>
         </div>
       ) : null}
 

@@ -234,10 +234,12 @@ describe('BoardPage', () => {
     expectThreeBeats(document.body);
   });
 
-  it('空列给出可执行的引导，而不是只写暂无数据', async () => {
+  it('空列只说一句暂无任务，拖拽说明收进 title', async () => {
     renderPage(makeStore(state));
 
-    expect((await screen.findAllByText('把这一列的行拖过来，或改行尾状态。')).length).toBe(2);
+    const empties = await screen.findAllByText(/^暂无.+任务$/);
+    expect(empties.length).toBe(2);
+    expect(empties[0].getAttribute('title')).toContain('拖到这一列');
   });
 
   it('点卡片标题进入编辑，失焦保存走同一个字段更新', async () => {

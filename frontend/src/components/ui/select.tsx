@@ -69,7 +69,7 @@ export function Select({
                 disabled={option.disabled}
                 className={cn(
                   'relative flex cursor-pointer select-none items-center rounded-md py-1.5 pr-8 pl-2 text-sm outline-none',
-                  'data-[highlighted]:bg-hover data-[highlighted]:text-foreground',
+                  'data-[highlighted]:bg-accent data-[highlighted]:text-foreground',
                   'data-[state=checked]:font-medium',
                 )}
               >

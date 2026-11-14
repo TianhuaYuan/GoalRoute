@@ -176,10 +176,9 @@ describe('PlanningPage', () => {
       makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [] }, { generateInitial }),
     );
 
-    expect(
-      (await screen.findAllByText(/当前没有待审方案，也没有已确认任务/)).length,
-    ).toBeGreaterThan(0);
-    expectThreeBeats(document.body);
+    expect((await screen.findAllByText('当前没有待审方案')).length).toBeGreaterThan(0);
+    // 保证性说明收进帮助，不再占正文
+    expect(screen.queryByText(/原执行记录不会被清掉/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '生成初始计划' }));
 
     await waitFor(() => expect(generateInitial).toHaveBeenCalledWith('g1'));
@@ -344,9 +343,7 @@ describe('PlanningPage', () => {
     expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
 
     rerender(pageElement(makeStore(state)));
-    expect(
-      (await screen.findAllByText(/当前没有待审方案，也没有已确认任务/)).length,
-    ).toBeGreaterThan(0);
+    expect((await screen.findAllByText('当前没有待审方案')).length).toBeGreaterThan(0);
 
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 360));

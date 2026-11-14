@@ -67,4 +67,30 @@ describe('ThemeModeProvider', () => {
     );
     expect(screen.getByLabelText('theme-probe').textContent).toContain('dark');
   });
+
+  it('未手动选择时跟随系统深色，且不写 localStorage', () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(
+        <ThemeModeProvider>
+          <Probe />
+        </ThemeModeProvider>,
+      );
+      expect(screen.getByLabelText('theme-probe').textContent).toContain('dark');
+      expect(window.localStorage.getItem('goalroute-theme')).toBeNull();
+      expect(document.documentElement.classList.contains('dark')).toBe(true);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });
