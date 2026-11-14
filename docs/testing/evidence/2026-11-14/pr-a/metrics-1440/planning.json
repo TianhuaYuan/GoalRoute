@@ -4,7 +4,7 @@
       "x": 256,
       "y": 48,
       "w": 1184,
-      "h": 860
+      "h": 852
     },
     "mainPadding": "0px 0px 0px 0px",
     "contentLeftInset": 0,
@@ -26,7 +26,7 @@
       "x": 288,
       "y": 72,
       "w": 1120,
-      "h": 812
+      "h": 345
     },
     "pad": "0px 0px 0px 0px"
   },
@@ -39,7 +39,7 @@
   "blockCount": 2,
   "blockHeights": [
     68,
-    720
+    253
   ],
   "rows": [
     {
@@ -184,7 +184,7 @@
       "size": 16,
       "weight": "600",
       "text": "当前没有待审方案",
-      "y": 494
+      "y": 260
     }
   ],
   "landmarks": [

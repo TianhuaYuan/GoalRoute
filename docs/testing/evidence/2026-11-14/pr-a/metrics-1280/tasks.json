@@ -278,9 +278,9 @@
     {
       "cls": "h-9 px-3 text-2xs font-medium text-muted-foreground tabular-",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 292,
-        "w": 86,
+        "w": 76,
         "h": 36
       },
       "radius": "0px",
@@ -293,9 +293,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 328,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -308,9 +308,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 373,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -323,9 +323,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 418,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -338,9 +338,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 463,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -353,9 +353,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 508,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -368,9 +368,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 553,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -383,9 +383,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 598,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -398,9 +398,9 @@
     {
       "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
       "box": {
-        "x": 1169,
+        "x": 1179,
         "y": 643,
-        "w": 86,
+        "w": 76,
         "h": 45
       },
       "radius": "0px",
@@ -459,7 +459,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 340,
         "w": 26,
         "h": 20
@@ -469,7 +469,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 385,
         "w": 26,
         "h": 20
@@ -479,7 +479,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 430,
         "w": 26,
         "h": 20
@@ -489,7 +489,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 475,
         "w": 26,
         "h": 20
@@ -499,7 +499,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 520,
         "w": 26,
         "h": 20
@@ -509,7 +509,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 565,
         "w": 26,
         "h": 20
@@ -519,7 +519,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 610,
         "w": 26,
         "h": 20
@@ -529,7 +529,7 @@
     {
       "text": "中",
       "box": {
-        "x": 841,
+        "x": 697,
         "y": 655,
         "w": 26,
         "h": 20
@@ -546,43 +546,50 @@
       {
         "align": "left",
         "text": "",
-        "h": 36
+        "h": 36,
+        "w": 32
       },
       {
         "align": "left",
         "text": "任务\n↕",
-        "h": 36
+        "h": 36,
+        "w": 180
       },
       {
         "align": "left",
         "text": "状态",
-        "h": 36
+        "h": 36,
+        "w": 96
       },
       {
         "align": "left",
         "text": "期限",
-        "h": 36
+        "h": 36,
+        "w": 96
       },
       {
         "align": "left",
         "text": "优先级",
-        "h": 36
+        "h": 36,
+        "w": 60
       },
       {
         "align": "left",
         "text": "完成条件",
-        "h": 36
+        "h": 36,
+        "w": 436
       },
       {
         "align": "right",
         "text": "操作",
-        "h": 36
+        "h": 36,
+        "w": 76
       }
     ],
     "cols": 7,
-    "width": 974,
+    "width": 976,
     "wrapperWidth": 976,
-    "wrapperScrollWidth": 974,
+    "wrapperScrollWidth": 976,
     "pageScrollWidth": 1280,
     "pageClientWidth": 1280
   },

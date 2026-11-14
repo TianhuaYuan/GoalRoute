@@ -180,8 +180,8 @@ export function PlanningPage() {
         </div>
       ) : null}
       {!pending && !generating ? (
-        /* 空态在内容区垂直居中：100vh 减去顶栏 48、上下留白 24×2 与页头 84，得到可用的 720 */
-        <div className="flex min-h-[calc(100vh-180px)] items-center">
+        /* 空态紧跟页头（24px），不靠垂直居中把内容推到屏幕中部留出空带 */
+        <div className="mt-6">
           <div className="w-full">
             <EmptyState
               bordered={false}

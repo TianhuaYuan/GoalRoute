@@ -253,8 +253,8 @@ export function TasksPage() {
     {
       title: '任务',
       dataIndex: 'title',
-      // 主列：列数收敛到 6 后把腾出的宽度给任务名，长标题尽量一行读完。
-      width: 260,
+      // 主列：任务名普遍在 12–16 字，按内容收紧到 180，余量留给完成条件。
+      width: 180,
       ellipsis: true,
       sortValue: (task) => task.title,
       render: (_, task) => (
@@ -323,8 +323,9 @@ export function TasksPage() {
     {
       title: '完成条件',
       dataIndex: 'completionCriteria',
-      // 保底列：1280 下也至少留 240px，保证多数条件一行、最长两行。
-      width: 240,
+      // 勾选 32 + 180 + 96 + 96 + 60 + 436 + 76 = 976，正好是 1280 的内容宽。
+      // 完成条件最长的字段：收任务列后把余量集中到这里，尽量两行读完。
+      width: 436,
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
     {
@@ -572,7 +573,7 @@ export function TasksPage() {
               </Button>
             ) : null
           }
-          scroll={{ x: 860 }}
+          scroll={{ x: 976 }}
           tableLayout="fixed"
           pagination={false}
           footer={

@@ -236,6 +236,7 @@ const MEASURE = `(() => {
       align: getComputedStyle(el).textAlign,
       text: el.innerText.trim().slice(0, 20),
       h: Math.round(el.getBoundingClientRect().height),
+      w: Math.round(el.getBoundingClientRect().width),
     }));
     return {
       rows: rows.length,
@@ -372,7 +373,8 @@ async function run() {
     index.goal = goal;
     console.log('goal', goal && goal.title);
     // 主题在应用启动时从 localStorage 读取：先写再整页加载一次，避免沿用上一次会话的深色。
-    await ev(c, `localStorage.setItem('goalroute-theme','${THEME}')`);
+    // API 模式下 entered 初始为 false，只有 localStorage 的 api.entered 标记存在才会发 /auth/me。
+    await ev(c, `localStorage.setItem('goalroute-theme','${THEME}'); localStorage.setItem('goalroute.api.entered','1')`);
     await c.send('Page.navigate', { url: `${BASE}/goals` });
     await delay(1300);
 
