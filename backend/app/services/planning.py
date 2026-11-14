@@ -12,8 +12,9 @@ violation code instead of inventing new public codes (see api-skeleton §12).
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -24,6 +25,7 @@ from app.models.entities import Goal, Stage, Task
 from app.schemas.proposals import StageDraft, TaskDraft
 
 STAGE_FIELDS = ("title", "order")
+USER_TIMEZONE = ZoneInfo("Asia/Shanghai")
 TASK_FIELDS = (
     "title",
     "stageRef",
@@ -484,7 +486,9 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     set asserts for every case since version 3.
     """
 
-    today = date.today()
+    # 「今天」必须与 stats/calendar 用同一口径（用户时区），否则服务器 UTC 已跨天、
+    # 上海还在前一天时，刚排出来的当天任务会被判成逾期。
+    today = datetime.now(USER_TIMEZONE).date()
     commands: list[dict[str, Any]] = []
     stages = sorted(snapshot["stages"], key=lambda item: item["order"])
     for stage in stages:
