@@ -50,6 +50,8 @@
 | F-07 | E2E / 视觉回归 | 浏览器自动化走查脚本 | [`playwright`](https://github.com/microsoft/playwright) 99,210 / Apache-2.0 / 2026-11-03 | **建议评估（受 E2E BLOCK 限制）** | 若 E2E 仍无法在本环境跑，保持 `Not Verified`；不因引入工具而虚报通过 |
 | F-08 | 组件与页面测试 | Vitest + Testing Library（已用） | [`testing-library/react`](https://github.com/testing-library/react-testing-library) | **已在用** | 保持现有页面级用例 |
 
+> **补注（2026-11-15）**：F-06 里「`D-2026-11-04-19` 曾明确不引入 axe，需新决策覆盖」的前置已由 [`D-2026-11-14-02`](DECISIONS.md) 覆盖——axe-core 仅作测试期 `devDependencies`（`axe-core@4.14.0`），生产运行时依赖为 0。这是把「不引入 axe 等新依赖」**收窄**为「不引入生产运行时依赖」，不是推翻原结论；上表原文与 `D-2026-11-04-19` 均未改动。
+
 ## 4. 采纳记录
 
 | 日期 | 条目 | 改动 | 验证 | PR |

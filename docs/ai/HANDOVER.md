@@ -129,6 +129,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | 前端曾用 antd，后整套换掉 | 现在 `package.json` 无 `antd`、无 `@ant-design/*`，`from 'antd'` 引用为 0（本次实测）；`AGENTS.md` 当前技术基线已写成 Tailwind CSS 4 + Radix，与 `package.json` 一致。历史 ADR、台账和证据里的 antd 描述仍是当时记录 |
 | `demo@goalroute.local` 被拒 | 保留域名过不了请求校验，统一用 `demo@goalroute.dev`（`scripts/seed/seed_demo.py`） |
 | 超时判定用墙钟 | 系统时钟回退会击穿超时；#159 改为进程内单调护栏并记录墙钟回退（`28f9f13`） |
+| 「今天」有两种口径 | 同一提交本机全绿、CI 在 UTC 16:00 之后必红（`overdueTasks=3`）：stats/calendar 按 `Asia/Shanghai` 取当天，dev planner 用的却是容器 `date.today()`（UTC）。已统一为 `datetime.now(ZoneInfo("Asia/Shanghai")).date()`（`D-2026-11-15-01`，PR #213 `0845ffe`）；该时段（上海 00:00–08:00）任何 PR 都可能被这条打红，先核对口径再怀疑业务逻辑 |
 
 本轮（2026-11-14 收尾）实测新增的三条，现象 / 根因 / 规避：
 
@@ -223,6 +224,7 @@ git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `
 | 磁盘 | C 约 30 GB / D 约 35 GB 可用（实测 29.8 / 35.4，不写死小数） | `Get-PSDrive C,D` |
 | 悬空卷 | 保留 5 个 goalroute 前缀卷未删：`goalroute_frontend_node_modules`、`goalroute_frontend_node_modules_wt`、`goalroute_garage_data`、`goalroute_loki_data`、`goalroute_prometheus_data` | `docker volume ls -f dangling=true` |
 | 本地分支 / 工作树 | 本地分支 1 个（`main`），工作树 1 个（`D:/Project/graduation project/GoalRoute`，本地 `HEAD` 仍为 `c3668d0 [main]`——受 §5「工具会话写不进 `D:\Project`」限制未同步，工作区 28 个文档文件停在 `400da1a` 时点，尚未包含 #188/#189/#190 的文档与 `round5-dark/` 证据），远端分支 84 个 | `git branch -vv`、`git worktree list`、`git for-each-ref refs/remotes/origin` |
+| 时区口径（2026-11-15 修） | 「今天」统一为 `Asia/Shanghai`：`backend/app/services/planning.py` 改 `datetime.now(USER_TIMEZONE).date()`，与 stats/calendar 同源；PR [#213](https://github.com/TianhuaYuan/GoalRoute/pull/213) `0845ffe`。**上表其余数字仍是 2026-11-14 收尾读数**；此后 `main` 已前进到 `0845ffe`（#212 `321f78d`、#213），移动端 PR1–PR3 已合入 | [D-2026-11-15-01](DECISIONS.md)；`git log --oneline -3` |
 
 ## 10. 待办与遗留
 
