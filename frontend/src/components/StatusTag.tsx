@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 import { Badge } from './ui/badge';
+import { Select, type SelectOption } from './ui/select';
 import type { PriorityLabel, TaskStatus } from '../types';
 
 /**
@@ -43,6 +45,14 @@ const TONE_DOT_CLASS: Record<StatusTone, string> = {
   'due-soon': 'bg-[var(--gr-warning-fg)]',
 };
 
+/** 可编辑状态胶囊与只读徽章共用同一套语义色，避免看板/任务表出现两套配色。 */
+const TONE_SELECT_CLASS: Record<TaskStatus, string> = {
+  TODO: 'border-transparent bg-muted text-muted-foreground',
+  IN_PROGRESS: 'border-transparent bg-[var(--gr-primary-bg)] text-[var(--gr-accent)]',
+  BLOCKED: 'border-transparent bg-[var(--gr-caution-bg)] text-[var(--gr-caution-fg)]',
+  COMPLETED: 'border-transparent bg-[var(--gr-success-bg)] text-[var(--gr-success-fg)]',
+};
+
 export function statusTone(status: TaskStatus): StatusTone {
   return STATUS_TONE[status];
 }
@@ -69,6 +79,44 @@ interface TaskStatusTagProps {
 /** 任务四态的只读标签；行内可编辑时仍用 Select，本组件用于提醒与汇总。 */
 export function TaskStatusTag({ status }: TaskStatusTagProps) {
   return <StatusTag tone={statusTone(status)} />;
+}
+
+interface TaskStatusSelectProps {
+  status: TaskStatus;
+  options: SelectOption[];
+  onChange: (next: TaskStatus) => void;
+  ariaLabel: string;
+  disabled?: boolean;
+  className?: string;
+}
+
+/**
+ * 任务状态的可编辑胶囊：看板卡片与任务表共用，配色由 TONE_SELECT_CLASS 统一提供。
+ * 高度 24px、最小宽 72px 且不换行，刚好放进任务表 96px 状态列（左右各 12px 内边距）。
+ */
+export function TaskStatusSelect({
+  status,
+  options,
+  onChange,
+  ariaLabel,
+  disabled,
+  className,
+}: TaskStatusSelectProps) {
+  return (
+    <Select
+      value={status}
+      options={options}
+      onChange={(next) => onChange(next as TaskStatus)}
+      ariaLabel={ariaLabel}
+      disabled={disabled}
+      size="sm"
+      className={cn(
+        'h-6 w-auto min-w-[72px] gap-1 whitespace-nowrap rounded-full px-2 text-2xs',
+        TONE_SELECT_CLASS[status],
+        className,
+      )}
+    />
+  );
 }
 
 interface StatusDotProps {

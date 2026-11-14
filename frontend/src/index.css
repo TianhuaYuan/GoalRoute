@@ -1995,7 +1995,7 @@ body {
   line-height: 16px;
 }
 
-/* 列头压成一行：状态 + 计数 + 一句提示 */
+/* 列头压成一行：状态 + 计数 + 一句提示；1280 下仍需保留，列头总宽约 128px 有余量 */
 .board__col-hint {
   margin: 0;
   color: var(--gr-muted);
@@ -2003,23 +2003,6 @@ body {
   line-height: 16px;
   text-align: right;
   white-space: nowrap;
-}
-
-/* 窄屏四列贴到 240px 下限时，辅助说明让位给列名与计数，避免贴边截断 */
-@media (max-width: 1439px) {
-  .board__col-hint {
-    display: none;
-  }
-}
-
-.board__col-empty {
-  margin: 0;
-  padding: var(--gr-space-5) var(--gr-space-3);
-  border: 1px dashed var(--gr-rule);
-  border-radius: var(--gr-radius-md);
-  color: var(--gr-muted);
-  font-size: 13px;
-  line-height: 20px;
 }
 
 .board__rows {
@@ -2110,40 +2093,11 @@ body {
   background: var(--gr-status-completed);
 }
 
-/* 状态胶囊：22px 高、按状态着色，点击展开原生选择面板 */
+/* 状态胶囊：语义色由 TaskStatusSelect 组件统一提供，这里只负责卡片网格定位 */
 .board__status {
   grid-area: status;
   align-self: start;
   margin-top: 1px;
-}
-
-.board__status-select {
-  width: auto;
-  min-width: 68px;
-  height: 22px;
-  padding: 0 4px 0 8px;
-  gap: 2px;
-  border-color: transparent;
-  border-radius: 999px;
-  background: var(--gr-neutral-bg);
-  color: var(--gr-muted);
-  font-size: 12px;
-  line-height: 20px;
-}
-
-.board__status[data-tone='progress'] .board__status-select {
-  background: var(--gr-primary-bg);
-  color: var(--gr-accent);
-}
-
-.board__status[data-tone='blocked'] .board__status-select {
-  background: var(--gr-caution-bg);
-  color: var(--gr-caution-fg);
-}
-
-.board__status[data-tone='done'] .board__status-select {
-  background: var(--gr-success-bg);
-  color: var(--gr-success-fg);
 }
 
 /* 行内改标题：普通态与编辑态是同一个盒子（同宽、同内边距、同 1px 边框），

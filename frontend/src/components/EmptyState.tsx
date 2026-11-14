@@ -15,6 +15,8 @@ interface EmptyStateProps {
   actions?: ReactNode;
   /** 顶部是否带分隔线；整页居中的空态不需要，避免横贯内容区的多余细线 */
   bordered?: boolean;
+  /** 列内/卡片内的紧凑尺寸；整页空态用默认尺寸 */
+  size?: 'default' | 'compact';
 }
 
 /**
@@ -23,10 +25,19 @@ interface EmptyStateProps {
  * - 入场交给 motion（180ms 位移 + 淡入），prefers-reduced-motion 下直接出现。
  * - 失败态不做入场（避免"错误在动"），只用砖红区分。
  */
-export function EmptyState({ variant = 'no-data', title, description, result, actions, bordered = true }: EmptyStateProps) {
+export function EmptyState({
+  variant = 'no-data',
+  title,
+  description,
+  result,
+  actions,
+  bordered = true,
+  size = 'default',
+}: EmptyStateProps) {
   const isError = variant === 'error';
   const reduce = useReducedMotion();
   const narrative = Boolean(description) && result != null && result !== false;
+  const compact = size === 'compact';
 
   return (
     <motion.div
@@ -36,14 +47,16 @@ export function EmptyState({ variant = 'no-data', title, description, result, ac
       data-variant={variant}
       data-narrative={narrative ? 'three-beat' : undefined}
       className={cn(
-        'flex min-h-[240px] flex-col items-start gap-3 py-12',
+        'flex flex-col items-start',
+        compact ? 'min-h-[96px] gap-1.5 py-3' : 'min-h-[240px] gap-3 py-12',
         bordered && 'border-t border-border',
       )}
       role={isError ? 'alert' : 'status'}
     >
       <div
         className={cn(
-          'flex size-9 items-center justify-center rounded-md border',
+          'flex items-center justify-center rounded-md border',
+          compact ? 'size-7' : 'size-9',
           isError
             ? 'border-destructive/30 bg-destructive/10 text-destructive'
             : 'border-border bg-muted text-muted-foreground',
@@ -74,7 +87,11 @@ export function EmptyState({ variant = 'no-data', title, description, result, ac
       </div>
       <p
         data-beat={narrative ? 'situation' : undefined}
-        className={cn('m-0 text-lg leading-6 font-semibold', isError ? 'text-destructive' : 'text-foreground')}
+        className={cn(
+          'm-0 font-semibold',
+          compact ? 'text-sm leading-5' : 'text-lg leading-6',
+          isError ? 'text-destructive' : 'text-foreground',
+        )}
         role="heading"
         aria-level={2}
       >

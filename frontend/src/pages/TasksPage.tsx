@@ -22,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../com
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
-import { PriorityTag, StatusTag } from '../components/StatusTag';
+import { PriorityTag, StatusTag, TaskStatusSelect } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
@@ -249,7 +249,7 @@ export function TasksPage() {
       title: '任务',
       dataIndex: 'title',
       // 可压列：标题单行截断，完整标题点开行内编辑即可见。
-      width: 168,
+      width: 172,
       ellipsis: true,
       sortValue: (task) => task.title,
       render: (_, task) => (
@@ -267,16 +267,15 @@ export function TasksPage() {
     {
       title: '状态',
       dataIndex: 'status',
-      width: 100,
+      // 保底列：TaskStatusSelect 最小宽 72px + 左右各 12px 内边距。
+      width: 96,
       render: (status, task) => (
-        <Select
-          value={status as TaskStatus}
-          className="w-[80px]"
-          size="sm"
+        <TaskStatusSelect
+          status={status as TaskStatus}
           ariaLabel={`${task.title}的状态`}
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
           onChange={(next) => {
-            void setTaskStatus(task.taskId, next as TaskStatus).then((result) => {
+            void setTaskStatus(task.taskId, next).then((result) => {
               if (result.ok) toast.success(result.message);
               else toast.error(result.message);
             });
