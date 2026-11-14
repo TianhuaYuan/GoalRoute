@@ -188,7 +188,6 @@ export function AgentSessionsPage() {
           title="还没有任何会话。"
           description="点页头「新建会话」，为当前目标开一条会话记录。"
           result="新建后，这页会列出会话正文，并允许追加消息。"
-          actions={<Button onClick={() => void createSession()}>新建会话</Button>}
         />
       ) : null}
 

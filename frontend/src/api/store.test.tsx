@@ -297,11 +297,14 @@ async function boot(routes: { method: string; pattern: RegExp; handler: Handler 
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=csrf-token; path=/';
+  // 这些用例都在模拟「已登录过的浏览器」：会话 provider 只有看到这个标记才会发 /auth/me。
+  window.localStorage.setItem('goalroute.api.entered', '1');
 });
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.localStorage.removeItem('goalroute.api.entered');
 });
 
 describe('store 首次加载与降级', () => {

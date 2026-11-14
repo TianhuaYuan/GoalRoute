@@ -152,13 +152,13 @@ export function CalendarPage() {
       <div className="mb-4 flex items-center justify-between gap-4">
         <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">{monthTitle}</h2>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => calendarRef.current?.getApi().prev()}>
+          <Button variant="outline" size="sm" className="h-10" onClick={() => calendarRef.current?.getApi().prev()}>
             上月
           </Button>
-          <Button variant="outline" size="sm" onClick={() => calendarRef.current?.getApi().next()}>
+          <Button variant="outline" size="sm" className="h-10" onClick={() => calendarRef.current?.getApi().next()}>
             下月
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => calendarRef.current?.getApi().today()}>
+          <Button variant="ghost" size="sm" className="h-10" onClick={() => calendarRef.current?.getApi().today()}>
             今天
           </Button>
         </div>

@@ -166,7 +166,7 @@ export function DataTable<T extends object>({
                   }}
                   placeholder={search.placeholder ?? '搜索…'}
                   aria-label={search.placeholder ?? '搜索'}
-                  className="h-8 w-[200px] pr-7 pl-8 text-xs"
+                  className="h-8 max-lg:h-10 w-[200px] pr-7 pl-8 text-xs"
                 />
                 {search.value ? (
                   <Button
@@ -187,7 +187,7 @@ export function DataTable<T extends object>({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 gap-1.5 text-xs"
+                    className="h-8 max-lg:h-10 gap-1.5 text-xs"
                     aria-label="选择显示列"
                     title="显示列"
                   >
@@ -222,7 +222,7 @@ export function DataTable<T extends object>({
           </div>
         </div>
       ) : null}
-      <div className="gr-card overflow-x-auto rounded-lg">
+      <div className="gr-card gr-hscroll overflow-x-auto rounded-lg">
         <table
           className={cn(
             'w-full border-collapse text-left text-sm leading-[1.5]',
@@ -233,12 +233,19 @@ export function DataTable<T extends object>({
           <thead>
             <tr className="border-b border-[var(--gr-row-line)]">
               {rowSelection ? (
-                <th scope="col" className="w-8 px-2 py-2">
-                  <Checkbox
-                    aria-label="选择本页全部行"
-                    checked={Boolean(allSelected)}
-                    onCheckedChange={toggleAll}
-                  />
+                <th scope="col" className="w-8 p-0">
+                  <span
+                    data-hit="40"
+                    className="-mx-1 flex h-10 w-10 cursor-pointer items-center justify-center"
+                    onClick={toggleAll}
+                  >
+                    <Checkbox
+                      className="pointer-events-none"
+                      aria-label="选择本页全部行"
+                      checked={Boolean(allSelected)}
+                      onCheckedChange={toggleAll}
+                    />
+                  </span>
                 </th>
               ) : null}
               {activeColumns.map((column) => {
@@ -254,7 +261,7 @@ export function DataTable<T extends object>({
                       'h-9 px-3 text-2xs font-medium text-muted-foreground tabular-nums',
                       column.align === 'right' && 'text-right',
                       column.align === 'center' && 'text-center',
-                      column.fixed === 'right' && 'sticky right-0 z-10 bg-card text-right',
+                      column.fixed === 'right' && 'gr-sticky-right sticky right-0 z-10 bg-card text-right',
                     )}
                   >
                     {column.sortValue ? (
@@ -269,7 +276,7 @@ export function DataTable<T extends object>({
                                 : null,
                           )
                         }
-                        className="-mx-1.5 -my-2 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5 py-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        className="gr-hit -mx-1.5 -my-2 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5 py-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {column.title}
                         <span aria-hidden="true" className="font-mono text-2xs">
@@ -318,18 +325,31 @@ export function DataTable<T extends object>({
                     )}
                   >
                     {rowSelection ? (
-                      <td className="px-2 py-2" onClick={(event) => event.stopPropagation()}>
-                        <Checkbox
-                          aria-label={`选择${rowSelection.rowLabel?.(record, index) ?? `第 ${index + 1} 行`}`}
-                          checked={selected}
-                          onCheckedChange={() =>
+                      <td className="w-8 p-0" onClick={(event) => event.stopPropagation()}>
+                        <span
+                          data-hit="40"
+                          className="-mx-1 flex h-10 w-10 cursor-pointer items-center justify-center"
+                          onClick={() =>
                             rowSelection.onChange(
                               selected
                                 ? rowSelection.selectedRowKeys.filter((item) => item !== key)
                                 : [...rowSelection.selectedRowKeys, key],
                             )
                           }
-                        />
+                        >
+                          <Checkbox
+                            className="pointer-events-none"
+                            aria-label={`选择${rowSelection.rowLabel?.(record, index) ?? `第 ${index + 1} 行`}`}
+                            checked={selected}
+                            onCheckedChange={() =>
+                              rowSelection.onChange(
+                                selected
+                                  ? rowSelection.selectedRowKeys.filter((item) => item !== key)
+                                  : [...rowSelection.selectedRowKeys, key],
+                              )
+                            }
+                          />
+                        </span>
                       </td>
                     ) : null}
                     {activeColumns.map((column) => {
@@ -348,7 +368,7 @@ export function DataTable<T extends object>({
                             column.align === 'center' && 'text-center',
                             column.ellipsis && 'max-w-0 truncate',
                             column.fixed === 'right' &&
-                              'sticky right-0 z-10 bg-card text-right group-hover:bg-hover',
+                              'gr-sticky-right sticky right-0 z-10 bg-card text-right group-hover:bg-hover',
                           )}
                           title={column.ellipsis ? String(raw ?? '') : undefined}
                         >

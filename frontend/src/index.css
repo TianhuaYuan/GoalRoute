@@ -455,6 +455,41 @@ body {
   outline: none;
 }
 
+/* 触摸命中区：视觉尺寸不变，把可点区域补到至少 40×40。
+   只用于布局不能被撑开的控件（行内链接、分段切换、日历翻月）；
+   能直接放大的按钮直接改尺寸，不再走这里。 */
+.gr-hit {
+  position: relative;
+}
+
+.gr-hit::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 40px);
+  height: max(100%, 40px);
+  transform: translate(-50%, -50%);
+}
+
+/* 横向滚动的可发现性：
+   表格用右缘 12px 渐隐（Windows Chrome 的覆盖式滚动条静止时不画，截图也拍不到，所以不用滚动条）；
+   只作用于 <1024，桌面版式不动。12px 正好落在粘性列右内边距里，不糊图标。 */
+@media (max-width: 1023px) {
+  .gr-table .gr-hscroll {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
+  }
+}
+
+/* 粘性「操作」列：左缘 1px 分隔线 + 16px 内边距。
+   横滚时右缘列盖住的内容与自身有明确边界，行内链接也不会贴着分隔线。 */
+.gr-table .gr-sticky-right {
+  padding-left: 12px;
+  padding-right: 12px;
+  box-shadow: -1px 0 0 var(--border);
+}
+
 /* 仪表盘：单锚点分区，分区之间只用 1px 分隔线 */
 .dash-anchor {
   padding: var(--gr-space-6) 0;
@@ -1938,6 +1973,9 @@ body {
   align-items: stretch;
   overflow-x: auto;
   padding-bottom: var(--gr-space-2);
+  /* 窄屏横滚时按列吸附，滚一格是一列，不会停在半张卡片上 */
+  scroll-snap-type: x proximity;
+  scroll-padding-left: 2px;
 }
 
 /* 列本身是有边界的容器：底色 + 描边 + 圆角，与卡片形成两级层次 */
@@ -1949,6 +1987,7 @@ body {
   border: 1px solid var(--gr-hairline);
   border-radius: var(--gr-radius-lg);
   background: var(--gr-board-col);
+  scroll-snap-align: start;
   transition:
     border-color var(--gr-dur-fast) var(--gr-ease-out),
     background-color var(--gr-dur-fast) var(--gr-ease-out),
