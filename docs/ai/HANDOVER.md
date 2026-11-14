@@ -112,7 +112,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 - 在**自己的终端**补齐对齐：`git fetch origin` → `git switch main` → `git reset --hard origin/main`，然后确认 `git rev-parse HEAD` 为 `17e07e5` 且 `git status` 为空。
 - **给接手人**：拉代码前先跑一次 `git status`；**不要拿半同步的树跑 `docker compose`**——容器名固定 `goalroute-*`，后起的实例会接管正在跑的那一套（§5 坑 4）。
 
-## 5. 最容易踩的坑（原五条 + 2026-11-14 新增三条 + 2026-11-15 新增四条）
+## 5. 最容易踩的坑（原五条 + 2026-11-14 新增三条 + 2026-11-15 新增五条）
 
 | # | 坑 | 症状 | 原因 | 正确做法 |
 | --- | --- | --- | --- | --- |
@@ -152,6 +152,12 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | --- | --- | --- | --- |
 | `outline-none` 配 `outline-2`：只写宽度不写 style | class 串里 `outline-2` 清清楚楚，DOM 上 `:focus-visible` 也命中了，但截图里没有环；computed 是 `outline-style: none`、`outline-width: 2px`，环等于不存在 | Tailwind v4 的 `outline-2` **只写 `outline-width`**，`outline-none` 又显式写 `outline-style: none`；宽度非 0 但样式为 none 时浏览器不渲染任何轮廓 | 宽度、样式、颜色三件套一起写（`outline-2 outline-solid outline-ring`）；验收只看 computed 的 `outline-style` 与 `outline-width` 两个值，别用「class 在不在」当证据 |
 | 全局 `:focus-visible` 是无 layer 规则，会盖过 utilities | 焦点工具类加上去了却不生效，devtools 里被划掉；改宽度/颜色怎么调都没反应 | `index.css` 里的全局 `:focus-visible` 未放进 `@layer`，层叠优先级高于 `@layer utilities` 里的工具类 | 焦点工具类必须带 `!`（`outline-2! outline-ring!`），或把全局规则移进 `@layer base`；改完同样用 computed style 复核 |
+
+2026-11-15 环境实测新增一条（下一个 agent 会踩）：
+
+| 坑 | 现象 | 根因 | 规避 |
+| --- | --- | --- | --- |
+| git 全局代理 `127.0.0.1:7890` 不可用 | `git push` / `git fetch` 报 `Failed to connect to github.com port 443 via 127.0.0.1`（或 `Could not resolve proxy`），但同一台机器 `gh` 直连正常 | `git config --global http.proxy` 指向本机代理端口，代理进程当晚没起；git 只走配置的代理，失败就终止，不会自动回落直连（实测 7890 / 10809 均无监听，443 直连可达） | 单次绕过：`git -c http.proxy= -c https.proxy= push`（fetch 同理），或改走 SSH remote。**不要**为此改掉全局代理配置（代理恢复后还要用），也不要把 `-c` 写死进脚本 |
 
 2026-11-15 新增一条文档纪律（不是代码坑，但当晚踩了两次，代价是论文与交接手册同时写错状态）：
 
