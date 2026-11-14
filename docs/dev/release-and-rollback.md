@@ -20,8 +20,8 @@
 | --- | --- | --- |
 | 工作区干净 | `git status --short` | 无输出（或只有明确知道来源的临时文件） |
 | 当前提交 | `git log --oneline -1` | 与要发布的提交一致 |
-| 迁移状态 | `docker compose exec -T backend alembic current` | `0007_agent_message_idempotency (head)` |
-| 后端测试 | `docker compose exec -T backend python -m pytest -q` | `201 passed`（以本轮实际输出为准） |
+| 迁移状态 | `docker compose exec -T backend alembic current` | `0009_model_settings_audit (head)` |
+| 后端测试 | `docker compose exec -T backend python -m pytest -q` | `214 passed`（2026-11-14 实测，26 个测试文件；以本轮实际输出为准） |
 | 前端构建 | `docker compose --profile frontend run --rm frontend npm run build` | 构建成功（退出码 0） |
 | 数据库健康 | `docker inspect --format '{{.State.Health.Status}}' goalroute-db` | `healthy` |
 | 发布前备份 | `scripts/backup.ps1` | 退出码 0，打印 `file=` / `bytes=` / `sha256=` |
@@ -98,6 +98,8 @@ docker compose exec -T backend alembic current
 
 - `downgrade` 只在本机开发库执行；生产/共享不允许。
 - 降级会丢列/丢表数据，所以必须先有 §3 的备份。
+- `0008_model_settings` / `0009_model_settings_audit` 是增量表，`downgrade` 会直接删掉 `model_settings`（含 Fernet 加密的模型密钥密文）与审计表；再次 `upgrade` 后该行是空的，需要在 `/settings/model` 重新填一次密钥，`.env` 中的 `MODEL_SETTINGS_ENCRYPTION_KEY` 与 `DATABASE_URL` 不受影响。
+- 恢复库同理：密文用 `MODEL_SETTINGS_ENCRYPTION_KEY` 解密，未设置时由 `DATABASE_URL + APP_ENV` 派生；因此把 dump 恢复到另一个库，或换了密钥之后，已有密文解不开——状态页会标 `undecryptable` 并回落确定性 planner，重新填一次密钥即可，不必改表结构。
 - 不做 `downgrade base`，除非明确要清空本机库并且已确认备份可恢复。
 
 ### 5.3 数据恢复到临时库核对
