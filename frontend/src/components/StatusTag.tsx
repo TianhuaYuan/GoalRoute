@@ -28,19 +28,19 @@ const TONE_LABEL: Record<StatusTone, string> = {
 const TONE_CLASS: Record<StatusTone, string> = {
   todo: 'border-border bg-muted text-muted-foreground',
   progress: 'border-accent-strong/30 bg-accent-strong/10 text-accent-strong',
-  blocked: 'border-amber-600/30 bg-amber-600/10 text-amber-700 dark:text-amber-400',
-  done: 'border-transparent bg-muted font-normal text-muted-foreground',
-  overdue: 'border-destructive/30 bg-destructive/10 font-semibold text-destructive',
-  'due-soon': 'border-dashed border-amber-600/50 bg-transparent text-amber-700 dark:text-amber-400',
+  blocked: 'border-[var(--gr-caution-border)] bg-[var(--gr-caution-bg)] text-[var(--gr-caution-fg)]',
+  done: 'border-[var(--gr-success-border)] bg-[var(--gr-success-bg)] text-[var(--gr-success-fg)]',
+  overdue: 'border-[var(--gr-danger-border)] bg-[var(--gr-danger-bg)] font-semibold text-[var(--gr-danger-fg)]',
+  'due-soon': 'border-[var(--gr-warning-border)] bg-[var(--gr-warning-bg)] text-[var(--gr-warning-fg)]',
 };
 
 const TONE_DOT_CLASS: Record<StatusTone, string> = {
   todo: 'bg-muted-foreground',
-  progress: 'bg-accent-strong',
-  blocked: 'bg-amber-600 dark:bg-amber-400',
-  done: 'border border-muted-foreground/70 bg-transparent',
-  overdue: 'bg-destructive',
-  'due-soon': 'bg-amber-600 dark:bg-amber-400',
+  progress: 'bg-[var(--gr-accent)]',
+  blocked: 'bg-[var(--gr-caution-fg)]',
+  done: 'bg-[var(--gr-success-fg)]',
+  overdue: 'bg-[var(--gr-danger-fg)]',
+  'due-soon': 'bg-[var(--gr-warning-fg)]',
 };
 
 export function statusTone(status: TaskStatus): StatusTone {
@@ -57,7 +57,6 @@ export function StatusTag({ tone, children }: StatusTagProps) {
   const text = children ?? TONE_LABEL[tone];
   return (
     <Badge variant="outline" className={TONE_CLASS[tone]} data-tone={tone}>
-      <span className={`size-1.5 shrink-0 rounded-sm ${TONE_DOT_CLASS[tone]}`} aria-hidden="true" />
       <span>{text}</span>
     </Badge>
   );
@@ -81,7 +80,7 @@ interface StatusDotProps {
 export function StatusDot({ tone, label }: StatusDotProps) {
   return (
     <span
-      className={`inline-block size-2 shrink-0 rounded-sm ${TONE_DOT_CLASS[tone]}`}
+      className={`inline-block size-1.5 shrink-0 rounded-full ${TONE_DOT_CLASS[tone]}`}
       data-tone={tone}
       aria-hidden={label ? undefined : true}
       role={label ? 'img' : undefined}

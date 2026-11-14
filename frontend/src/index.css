@@ -54,7 +54,8 @@
    色值只在这里出现一次；深浅两套同名 token 换值即可，页面代码不再写颜色。
    ------------------------------------------------------------------------- */
 :root {
-  --background: #ffffff;
+  /* 画布比卡片深一档：卡片靠明度差浮起来，不再白压白 */
+  --background: #fafafa;
   --foreground: #0a0a0a;
   --card: #ffffff;
   --card-foreground: #0a0a0a;
@@ -64,7 +65,7 @@
   --primary-foreground: #fafafa;
   --secondary: #f5f5f5;
   --secondary-foreground: #171717;
-  --muted: #f5f5f5;
+  --muted: #f4f4f5;
   --muted-foreground: #737373;
   --accent: #f5f5f5;
   --accent-foreground: #171717;
@@ -75,7 +76,8 @@
   --border: #e5e5e5;
   --input: #e5e5e5;
   --ring: var(--accent-strong);
-  --sidebar: #fafafa;
+  /* 侧栏保持纯白，与灰色画布形成边界 */
+  --sidebar: #ffffff;
   --sidebar-foreground: #0a0a0a;
   --sidebar-accent: #f5f5f5;
   --sidebar-accent-foreground: #171717;
@@ -179,6 +181,19 @@
   --gr-accent: var(--accent-strong);
   --gr-amber: #b45309;
   --gr-brick: var(--destructive);
+  /* 语义三族：底色 + 文字 + 边框成对出现，胶囊远看也能区分 */
+  --gr-danger-fg: #b42318;
+  --gr-danger-bg: color-mix(in oklab, #d92d20 9%, var(--background));
+  --gr-danger-border: color-mix(in oklab, #d92d20 26%, var(--background));
+  --gr-warning-fg: #93370d;
+  --gr-warning-bg: color-mix(in oklab, #f79009 12%, var(--background));
+  --gr-warning-border: color-mix(in oklab, #f79009 32%, var(--background));
+  --gr-caution-fg: #b93815;
+  --gr-caution-bg: color-mix(in oklab, #ef6820 10%, var(--background));
+  --gr-caution-border: color-mix(in oklab, #ef6820 28%, var(--background));
+  --gr-success-fg: #067647;
+  --gr-success-bg: color-mix(in oklab, #17b26a 10%, var(--background));
+  --gr-success-border: color-mix(in oklab, #17b26a 26%, var(--background));
   --gr-indigo: var(--accent-strong);
   --gr-status-todo: #737373;
   --gr-status-in-progress: var(--accent-strong);
@@ -193,6 +208,8 @@
   --gr-brick-bg: color-mix(in oklab, var(--destructive) 8%, var(--background));
   --gr-indigo-bg: var(--muted);
   --gr-neutral-bg: var(--muted);
+  /* 看板列底色：比画布深一档，卡片再回到纯白，形成 画布 < 列 < 卡片 的三层 */
+  --gr-board-col: color-mix(in oklab, var(--foreground) 4%, var(--background));
 
   /* 与 @theme 同一套字号：12 / 13 / 14 / 16 / 20 / 28，不再维护第二组值 */
   --gr-text-xs: 12px;
@@ -230,8 +247,13 @@
   --gr-ease-out: cubic-bezier(0.2, 0, 0, 1);
   --gr-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* 拖拽浮起是唯一允许的卡片阴影（12 M5） */
+  /* 统一卡片 elevation：1px 描边 + 极轻阴影；悬停把描边与阴影各提一档（12 M5 修订） */
   --gr-shadow-drag: 0 8px 24px rgba(28, 31, 36, 0.14);
+  --gr-card-border: var(--border);
+  --gr-card-border-hover: color-mix(in oklab, var(--foreground) 16%, var(--border));
+  --gr-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  --gr-shadow-card-hover:
+    0 2px 4px -1px rgb(16 24 40 / 0.06), 0 8px 20px -4px rgb(16 24 40 / 0.1);
 
   --gr-space-1: 4px;
   --gr-space-2: 8px;
@@ -262,6 +284,16 @@
   --gr-status-blocked: #fbbf24;
   --gr-status-completed: #737373;
   --gr-cal-event-text: #0a0a0a;
+
+  --gr-danger-fg: #fda29b;
+  --gr-warning-fg: #fec84b;
+  --gr-caution-fg: #f38744;
+  --gr-success-fg: #75e0a7;
+  --gr-board-col: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --gr-card-border-hover: color-mix(in oklab, var(--foreground) 24%, var(--border));
+  --gr-shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 1px 3px rgb(0 0 0 / 0.32);
+  --gr-shadow-card-hover:
+    0 2px 4px -1px rgb(0 0 0 / 0.48), 0 8px 20px -4px rgb(0 0 0 / 0.56);
 
   --gr-shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.48);
 }
@@ -356,6 +388,29 @@ body {
   overflow-wrap: break-word;
   text-autospace: normal;
   text-spacing-trim: trim-start;
+}
+
+/* 统一卡片表面：所有列表卡、看板卡、表格容器共用一层 elevation */
+.gr-card {
+  border: 1px solid var(--gr-card-border);
+  background: var(--gr-surface);
+  box-shadow: var(--gr-shadow-card);
+  transition:
+    border-color var(--gr-dur-fast) var(--gr-ease-out),
+    box-shadow var(--gr-dur-fast) var(--gr-ease-out),
+    transform var(--gr-dur-fast) var(--gr-ease-out);
+}
+
+.gr-card--interactive:hover {
+  border-color: var(--gr-card-border-hover);
+  box-shadow: var(--gr-shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.gr-card--interactive:focus-visible {
+  border-color: var(--gr-primary);
+  box-shadow: var(--gr-shadow-card-hover);
+  outline: none;
 }
 
 /* 仪表盘：单锚点分区，分区之间只用 1px 分隔线 */
@@ -1792,7 +1847,7 @@ body {
   padding: var(--gr-space-3);
   border: 1px solid var(--gr-hairline);
   border-radius: var(--gr-radius-lg);
-  background: var(--gr-neutral-bg);
+  background: var(--gr-board-col);
   transition:
     border-color var(--gr-dur-fast) var(--gr-ease-out),
     background-color var(--gr-dur-fast) var(--gr-ease-out),
@@ -1850,6 +1905,13 @@ body {
   white-space: nowrap;
 }
 
+/* 窄屏四列贴到 240px 下限时，辅助说明让位给列名与计数，避免贴边截断 */
+@media (max-width: 1439px) {
+  .board__col-hint {
+    display: none;
+  }
+}
+
 .board__col-empty {
   margin: 0;
   padding: var(--gr-space-5) var(--gr-space-3);
@@ -1879,39 +1941,36 @@ body {
     transform var(--gr-dur-fast) var(--gr-ease-out);
 }
 
-/* 卡片本体：白底、1px 描边、圆角；悬停时描边提亮并配合 motion 上移 1px */
+/* 卡片本体：白底、1px 描边、圆角与极轻阴影；悬停描边提亮、阴影加深（motion 同时上移 1px） */
 .board__spotlight {
-  border: 1px solid var(--gr-hairline);
+  border: 1px solid var(--gr-card-border);
   border-radius: var(--gr-radius-md);
   background: var(--gr-surface);
+  box-shadow: var(--gr-shadow-card);
   transition:
     border-color var(--gr-dur-fast) var(--gr-ease-out),
-    background-color var(--gr-dur-fast) var(--gr-ease-out);
+    box-shadow var(--gr-dur-fast) var(--gr-ease-out);
 }
 
 .board__row:hover .board__spotlight {
-  border-color: var(--gr-rule);
+  border-color: var(--gr-card-border-hover);
+  box-shadow: var(--gr-shadow-card-hover);
 }
 
 .board__row:focus-within .board__spotlight {
   border-color: var(--gr-primary);
 }
 
+/* 卡片三段：标题（左上）、元信息（第二行）、状态胶囊（右上角），不再让下拉独占一行 */
 .board__surface {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr);
+  grid-template-areas:
+    'title status'
+    'meta meta';
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: var(--gr-space-2) var(--gr-space-3);
-  padding: var(--gr-space-3);
-}
-
-.board__dot {
-  margin-top: 6px;
-}
-
-.board__status {
-  grid-column: 2;
-  justify-self: end;
+  gap: 2px var(--gr-space-2);
+  padding: var(--gr-space-2) var(--gr-space-3) var(--gr-space-3);
 }
 
 .board__row:active {
@@ -1948,6 +2007,42 @@ body {
 
 .board__dot--done {
   background: var(--gr-status-completed);
+}
+
+/* 状态胶囊：22px 高、按状态着色，点击展开原生选择面板 */
+.board__status {
+  grid-area: status;
+  align-self: start;
+  margin-top: 1px;
+}
+
+.board__status-select {
+  width: auto;
+  min-width: 68px;
+  height: 22px;
+  padding: 0 4px 0 8px;
+  gap: 2px;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--gr-neutral-bg);
+  color: var(--gr-muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.board__status[data-tone='progress'] .board__status-select {
+  background: var(--gr-primary-bg);
+  color: var(--gr-accent);
+}
+
+.board__status[data-tone='blocked'] .board__status-select {
+  background: var(--gr-caution-bg);
+  color: var(--gr-caution-fg);
+}
+
+.board__status[data-tone='done'] .board__status-select {
+  background: var(--gr-success-bg);
+  color: var(--gr-success-fg);
 }
 
 /* 行内改标题：普通态与编辑态是同一个盒子（同宽、同内边距、同 1px 边框），
@@ -1996,6 +2091,8 @@ body {
 
 /* 卡片标题允许折行完整显示，不在卡片里出现省略号 */
 .board__title {
+  grid-area: title;
+  min-width: 0;
   margin: 0;
   color: var(--gr-ink);
   font-size: 14px;
@@ -2007,7 +2104,8 @@ body {
 }
 
 .board__meta {
-  margin: 2px 0 0;
+  grid-area: meta;
+  margin: 0;
   color: var(--gr-muted);
   font-size: 13px;
   line-height: 20px;
@@ -2016,8 +2114,14 @@ body {
   white-space: normal;
 }
 
-.board__status {
-  width: 88px;
+/* 期限用语义色，卡片不靠红点提示 */
+.board__meta-overdue {
+  color: var(--gr-danger-fg);
+  font-weight: 500;
+}
+
+.board__meta-soon {
+  color: var(--gr-warning-fg);
 }
 
 .board-empty {

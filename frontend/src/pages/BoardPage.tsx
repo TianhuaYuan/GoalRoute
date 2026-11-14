@@ -10,7 +10,7 @@ import { Select } from '../components/ui/select';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
-import { StatusDot, statusTone } from '../components/StatusTag';
+import { statusTone } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
@@ -263,6 +263,13 @@ export function BoardPage() {
                       const stage = stageTitle.get(task.stageId) ?? task.stageId;
                       const duration = formatMinutes(task.plannedMinutes);
                       const meta = `${relative} · ${stage} · ${duration}`;
+                      const dueTone = relative.startsWith('逾期')
+                        ? 'board__meta-overdue'
+                        : relative === '今天到期' ||
+                            relative === '明天到期' ||
+                            /^[1-3] 天后到期$/.test(relative)
+                          ? 'board__meta-soon'
+                          : '';
                       const saving = savingTaskId === task.taskId;
                       return (
                         <motion.li
@@ -304,34 +311,34 @@ export function BoardPage() {
                             contentClassName="board__surface"
                             disabled={!relative.startsWith('逾期')}
                           >
-                            <StatusDot tone={statusTone(statusOf(task))} />
-                            <div className="board__main">
-                              <InlineTitleEditor
-                                className="board__title"
-                                title={task.title}
-                                onSave={async (title) => {
-                                  const result = await updateTask(task.taskId, { title });
-                                  if (result.ok) toast.success(result.message);
-                                  else toast.error(result.message);
-                                  return result;
-                                }}
-                              />
-                              <p className="board__meta" title={meta}>
-                                {relative} · {stage} · <span className="whitespace-nowrap">{duration}</span>
-                              </p>
-                            </div>
-                            <Select
-                              className="board__status"
-                              size="sm"
-                              ariaLabel={`${task.title}的状态`}
-                              value={statusOf(task)}
-                              disabled={saving}
-                              options={COLUMNS.map((item) => ({
-                                value: item,
-                                label: TASK_STATUS_LABEL[item],
-                              }))}
-                              onChange={(next) => void move(task, next as TaskStatus)}
+                            <InlineTitleEditor
+                              className="board__title"
+                              title={task.title}
+                              onSave={async (title) => {
+                                const result = await updateTask(task.taskId, { title });
+                                if (result.ok) toast.success(result.message);
+                                else toast.error(result.message);
+                                return result;
+                              }}
                             />
+                            <p className="board__meta" title={meta}>
+                              <span className={dueTone || undefined}>{relative}</span> · {stage} ·{' '}
+                              <span className="whitespace-nowrap">{duration}</span>
+                            </p>
+                            <span className="board__status" data-tone={statusTone(statusOf(task))}>
+                              <Select
+                                className="board__status-select"
+                                size="sm"
+                                ariaLabel={`${task.title}的状态`}
+                                value={statusOf(task)}
+                                disabled={saving}
+                                options={COLUMNS.map((item) => ({
+                                  value: item,
+                                  label: TASK_STATUS_LABEL[item],
+                                }))}
+                                onChange={(next) => void move(task, next as TaskStatus)}
+                              />
+                            </span>
                           </CardSpotlight>
                         </motion.li>
                       );

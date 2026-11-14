@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -17,6 +18,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
@@ -228,7 +230,7 @@ export function TasksPage() {
     {
       title: '阶段',
       dataIndex: 'stageId',
-      width: 100,
+      width: 96,
       ellipsis: true,
       sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
       render: (stageId) => stageTitle.get(stageId as string) ?? (stageId as string),
@@ -253,11 +255,11 @@ export function TasksPage() {
     {
       title: '状态',
       dataIndex: 'status',
-      width: 120,
+      width: 108,
       render: (status, task) => (
         <Select
           value={status as TaskStatus}
-          className="w-[96px]"
+          className="w-[84px]"
           size="sm"
           ariaLabel={`${task.title}的状态`}
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
@@ -273,7 +275,7 @@ export function TasksPage() {
     {
       title: '期限',
       dataIndex: 'dueDate',
-      width: 112,
+      width: 104,
       render: (_, task) => (
         <InlineDueDate
           task={task}
@@ -288,23 +290,23 @@ export function TasksPage() {
     {
       title: '优先级',
       dataIndex: 'priority',
-      width: 64,
+      width: 68,
       render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
     {
       title: '预计分钟',
       dataIndex: 'plannedMinutes',
-      width: 76,
+      width: 80,
       align: 'right',
       render: (value) => (
         <span className="font-mono tabular-nums">{value as number}</span>
       ),
     },
-    { title: '完成条件', dataIndex: 'completionCriteria', width: 232 },
+    { title: '完成条件', dataIndex: 'completionCriteria', width: 200 },
     {
       title: '提醒',
       key: 'reminder',
-      width: 96,
+      width: 92,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
         // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
@@ -323,7 +325,7 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 96,
+      width: 84,
       fixed: 'right',
       render: (_, task) => (
         // 悬停/聚焦时才显形，宽度预留由 fixed 列宽保证，不引起行高跳动
@@ -377,7 +379,26 @@ export function TasksPage() {
           <Alert
             tone="warning"
             title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}
-            description="提醒只来自本目标的已确认任务与期限，不做后台主动推送；同一任务同时逾期和受阻时会在两处分别计入。"
+            description="先处理已逾期，再检查即将到期与受阻；在行尾改状态后这里会重新计数。"
+            action={
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground"
+                      aria-label="提醒口径说明"
+                    >
+                      <Info className="size-4" aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="left" className="max-w-[300px]">
+                    提醒只来自本目标的已确认任务与期限，不做后台主动推送；同一任务同时逾期和受阻时会在两处分别计入。
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            }
           />
         </div>
       ) : null}
@@ -425,7 +446,7 @@ export function TasksPage() {
               </Button>
             ) : null
           }
-          scroll={{ x: 1100 }}
+          scroll={{ x: 990 }}
           tableLayout="fixed"
           pagination={false}
           footer={
