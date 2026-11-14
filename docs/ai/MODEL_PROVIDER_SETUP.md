@@ -1,8 +1,8 @@
 # 真实模型 provider 接入说明
 
-> 状态：操作说明（2026-11-04，2026-11-14 复核）。依据 `D-2026-11-04-02`、`D-2026-11-13-01`、PR #46 / #178。
+> 状态：操作说明（2026-11-04，2026-11-14 复核）。依据 `D-2026-11-04-02`、`D-2026-11-13-01`、`D-2026-11-14-01`、PR #46 / #178 / #194。
 > 当前环境实测：`MODEL_PROVIDER=openai`、`MODEL_BASE_URL=https://api.deepseek.com`、`MODEL_NAME=deepseek-flash`、`MODEL_API_KEY` 已配置；诊断 `effective=openai`、`fallback=false`。
-> 口径：**无 key 时全链路走 mock / 确定性 planner；key 到位后只改 `.env`，不改代码。**
+> 口径：**无 key 时全链路走 mock / 确定性 planner；key 到位后只改配置，不改代码。优先在「设置 → 模型配置」（`/settings/model`）保存并即时生效，`.env` 作为部署默认值仍然可用。**
 > 本文件只写配置键与操作步骤，**不记录任何真实 key、账号或供应商凭据**。
 > 现场兜底、可复制的接 key 命令与不消耗额度的只读自检：见 [`docs/dev/model-provider-fallback.md`](../dev/model-provider-fallback.md)。
 
@@ -14,7 +14,7 @@
 | 支持形态 | `mock`（默认）、`deterministic`（确定性 planner）、`openai`（任意 OpenAI 兼容 `/chat/completions` 端点） |
 | 已实现 | 结构化输出校验（命令形状 + 语义校验）、失败回退确定性 planner、提案摘要记录 `provider=<name>` 或 `deterministic(fallback=<原因>)`；2026-11-13 起真实 provider 端到端可用（生成、trace 六步、评测脚本） |
 | 未实现 | 多轮工具调用；流式输出；规模足够支撑质量结论的评测集（当前仅 3 例） |
-| 安全边界 | key 只从 `.env` 注入；不写数据库、不写日志、不进提案摘要；`Authorization` 头只在进程内构造 |
+| 安全边界 | key 可由 `.env` 注入，也可在 `/settings/model` 写入（Fernet 加密存库、只回显末四位）；不写日志、不进提案摘要；`Authorization` 头只在进程内构造 |
 
 ## 2. 配置键
 
@@ -25,7 +25,7 @@
 | `MODEL_PROVIDER` | 否 | `openai` | 空 / `mock` = 确定性 planner；`openai` = OpenAI 兼容端点 |
 | `MODEL_BASE_URL` | `openai` 必填 | `https://api.example.com/v1` | 不含 `/chat/completions`；代码会追加该路径 |
 | `MODEL_NAME` | `openai` 必填 | `your-model-name` | 供应商文档中的模型标识 |
-| `MODEL_API_KEY` | `openai` 必填 | `sk-...`（仅本机 `.env`） | 缺失时直接回退，不发外部请求 |
+| `MODEL_API_KEY` | `openai` 必填 | `sk-...`（优先页面填写；也可本机 `.env`） | 缺失时直接回退，不发外部请求 |
 | `MODEL_TIMEOUT_SECONDS` | 否 | `30` | 1–120；默认 30 |
 | `PLANNING_DEADLINE_SECONDS` | 否 | `120` | 单次生成请求上限；超过即 `504 GENERATION_TIMED_OUT` |
 
@@ -43,7 +43,9 @@ MODEL_TIMEOUT_SECONDS=30
 
 ## 3. 开关与验证步骤（容器内）
 
-> 注入路径（2026-11-13 核对）：`docker-compose.yml` 的 `backend.environment` 显式映射 `MODEL_PROVIDER`、`MODEL_BASE_URL`、`MODEL_NAME`、`MODEL_API_KEY`、`MODEL_TIMEOUT_SECONDS`、`PLANNING_DEADLINE_SECONDS`。这些值由 Compose 在 `up` 时从宿主 `.env` 读取，因此「改 `.env` → `docker compose up -d --force-recreate backend`」即可生效；`restart` 不会重读。此前 compose 未映射这组键，导致 `.env` 里写了也不进容器，已在本轮修正。
+> 注入路径（2026-11-13 核对）：`docker-compose.yml` 的 `backend.environment` 显式映射 `MODEL_PROVIDER`、`MODEL_BASE_URL`、`MODEL_NAME`、`MODEL_API_KEY`、`MODEL_TIMEOUT_SECONDS`、`PLANNING_DEADLINE_SECONDS`。这些值由 Compose 在 `up` 时从宿主 `.env` 读取，因此「改 `.env` → `docker compose up -d --force-recreate backend`」才会生效；`restart` 不会重读。此前 compose 未映射这组键，导致 `.env` 里写了也不进容器，已在本轮修正。
+>
+> **模型配置优先用页面**（#194）：`/settings/model` 保存后下一次生成即生效，无进程缓存，不用重启或重建容器；逐字段按「数据库非空值 > `.env` > 默认」解析，显式选 `mock` 可覆盖 `.env` 里的 `openai`。只有改 `PLANNING_DEADLINE_SECONDS` 这类页面没有的键，或要改部署默认值时，才走下面的 `.env` 路径。
 
 ```bash
 # 1) 无 key 基线：确认全链路可用
@@ -52,8 +54,10 @@ docker compose exec -T -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY='*' backend py
 # 2) 生成一个提案，摘要应显示 provider=mock
 #    通过 API 或前端 api 模式发起 planning-attempt，然后 GET /api/v1/proposals/{proposalId}
 
-# 3) key 到位后：只改 .env，重启 backend
-docker compose up -d backend
+# 3) key 到位后（推荐）：登录后在「设置 → 模型配置」（/settings/model）填写并保存
+#    保存后下一次生成即生效，无需重启或重建容器
+#    仍走 .env 的路径：改 .env 后必须重建，restart 不重读
+docker compose up -d --force-recreate backend
 
 # 4) 再跑一次生成，摘要应显示 provider=openai
 #    若显示 deterministic(fallback=...)，表示配置缺失、网络失败或输出未通过校验；
@@ -84,7 +88,7 @@ docker compose up -d backend
 
 ## 6. 安全与合规
 
-1. key 只在 `.env`；`.gitignore` 覆盖 `.env`，不得写入代码、文档、PR、日志、提交信息或截图。
+1. key 只在 `.env` 或页面写入的加密列（`model_settings.api_key_ciphertext`，接口只回显末四位）；`.gitignore` 覆盖 `.env`，不得写入代码、文档、PR、日志、提交信息或截图。
 2. 不在提案摘要、审计、失败详情中保存模型原始上下文或凭据。
 3. 外部端点须符合供应商合规与数据出境要求；具体供应商由用户指定。
 4. 若发现明文 key 进入仓库，立即报告并建议轮换，不改写历史。

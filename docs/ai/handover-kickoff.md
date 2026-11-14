@@ -25,7 +25,7 @@
 - `main` 历史（不强推、不 rebase、不删提交）；
 - 生产/共享环境仍为 BLOCK，不要写成可上线。
 
-**环境：** 一台机器只保留一个活动工作树；容器名固定 `goalroute-*`，跨工作树会互相接管。改了 `.env` 必须 `docker compose up -d --force-recreate <service>`，`restart` 不重读。演示账号 `demo@goalroute.dev / DemoPass123!`，页面地址 `http://127.0.0.1:8080`。
+**环境：** 一台机器只保留一个活动工作树；容器名固定 `goalroute-*`，跨工作树会互相接管。改了 `.env` 必须 `docker compose up -d --force-recreate <service>`，`restart` 不重读；模型配置优先在 `/settings/model` 页面改，保存后下一次生成即生效，不用重建。演示账号 `demo@goalroute.dev / DemoPass123!`，页面地址 `http://127.0.0.1:8080`。
 
 **遇到要决策的事：** 不要自己拍。按 `docs/ai/DECISIONS.md` §1 的记录规则追加一条候选决策（写清选项、各自代价、你的建议），然后只向用户问一个问题等确认；确认后再实现。涉及范围变化（新增页面、改需求）必须先问。
 

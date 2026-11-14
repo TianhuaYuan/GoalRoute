@@ -97,7 +97,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | `POSTGRES_PASSWORD` | **必改** | 数据卷已存在时必须与建卷时一致；换口令只能 `down -v`（会清库） |
 | `POSTGRES_HOST_PORT` | `5432` 被占用改 `5433` | 容器内仍是 5432，`DATABASE_URL` 不用动 |
 | `DEMO_DATA_ENABLED` | 需要演示数据时改 `true` | 打开后暴露两个**写**接口；公开环境必须 `false` |
-| `MODEL_PROVIDER` / `MODEL_API_KEY` 等 | 接真实模型时 | 留空 = 确定性 provider，无 key 也能跑通；当前本机已配 DeepSeek key，诊断 `effective=openai`、`fallback=false` |
+| `MODEL_PROVIDER` / `MODEL_API_KEY` 等 | 接真实模型时 | 留空 = 确定性 provider，无 key 也能跑通；**优先在 `/settings/model` 页面配，保存即生效**，改 `.env` 才需要 `--force-recreate`；当前本机已配 DeepSeek key，诊断 `effective=openai`、`fallback=false` |
 | `GRAFANA_ADMIN_PASSWORD` | 仅 `--profile observability` | 其余场景留占位值 |
 | `SESSION_COOKIE_SECURE` | 一般不动 | 默认 `true`；`localhost` 属安全上下文，不受影响 |
 
@@ -109,7 +109,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 | # | 坑 | 症状 | 原因 | 正确做法 |
 | --- | --- | --- | --- | --- |
-| 1 | 改 `.env` 后 `restart` | 变量改了但行为不变（演示接口仍 404、模型仍走 mock） | `restart` 复用原容器环境，不重读 `.env` | `docker compose up -d --force-recreate <service>`；改代码才用 `restart backend`（uvicorn 无热重载） |
+| 1 | 改 `.env` 后 `restart` | 变量改了但行为不变（演示接口仍 404、模型仍走 mock） | `restart` 复用原容器环境，不重读 `.env` | `docker compose up -d --force-recreate <service>`；改代码才用 `restart backend`（uvicorn 无热重载）。模型配置优先用页面 `/settings/model`（保存即生效），不必改 `.env` |
 | 2 | 把 `VITE_DATA_SOURCE` 当运行期开关 | 只重启容器，页面仍连旧数据源 | 它是 **构建期**常量，已烘进 `dist` | 改完必须 `npm run build` 再重建 `frontend-app`；验证看登录页「数据源：真实 API」 |
 | 3 | 测出认证用例大面积红就关安全开关 | 一堆 401/403，`SESSION_COOKIE_SECURE=false` 后“修好” | 测试客户端不是 HTTPS 上下文；不变量应在测试侧固定 | 在 `backend/tests/conftest.py` 固定策略，**不改**默认值；`localhost` 本来就不受影响 |
 | 4 | 在多个工作树里起容器 | 改 A 工作树的代码，B 工作树的页面变了；或挂载路径指向别处 | compose 项目名与容器名固定，后起的覆盖先起的 | 一台机器只留一个活动工作树；切换前 `docker compose config` 核对挂载路径 |

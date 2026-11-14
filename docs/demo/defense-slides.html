@@ -160,7 +160,7 @@
       <h3>3. 执行闭环</h3>
       <p>受控任务状态机、执行记录与 24 小时限时更正；统计与日历只读投影，不建第二份任务副本。</p>
       <h3 style="margin-top:1.4vh">4. 可验证交付</h3>
-      <p>201 条后端测试、151 条前端用例、契约等值断言、并发与边界用例、备份恢复演练；未验证项显式单列。</p>
+      <p>214 条后端测试、158 条前端用例、契约等值断言、并发与边界用例、备份恢复演练；未验证项显式单列。</p>
     </div>
   </div>
   <div class="foot"><span>所有数字均可在仓库证据包中复跑</span><span class="page"></span></div>
@@ -177,7 +177,7 @@
     </div>
     <div class="vline"></div>
     <div class="tier">
-      <div class="box store" style="min-width:30vw"><b>PostgreSQL 16</b><span>单一业务库 · Alembic 0001–0007 · 14 张表（含版本表）</span></div>
+      <div class="box store" style="min-width:30vw"><b>PostgreSQL 16</b><span>单一业务库 · Alembic 0001–0009 · 16 张表（含版本表）</span></div>
       <div class="box side"><b>可观测</b><span>Prometheus · Grafana · Loki<br>4 条告警规则 · 单机自建（非生产 SLO）</span></div>
     </div>
   </div>
@@ -208,7 +208,7 @@
       <p>⑤ 每次正式变更在同一事务内推进版本并写审计</p>
     </div>
   </div>
-  <div class="foot"><span>迁移 head：0007 · 业务表 13 张</span><span class="page"></span></div>
+  <div class="foot"><span>迁移 head：0009 · 业务表 15 张</span><span class="page"></span></div>
 </section>
 
 <!-- 6 确认事务 -->
@@ -312,10 +312,10 @@
   <div class="kicker">10 · 实测数据</div>
   <h2>本机 Docker + 真实 PostgreSQL 16</h2>
   <div class="kpis" style="margin-bottom:2vh">
-    <div class="kpi"><div class="big">201<small>passed</small></div><p>后端测试 · CI 全量回归</p></div>
+    <div class="kpi"><div class="big">214<small>passed</small></div><p>后端测试 · CI 全量回归</p></div>
     <div class="kpi"><div class="big">94<small>%</small></div><p>语句覆盖率 · 2836 条语句</p></div>
     <div class="kpi"><div class="big">30<small>/36</small></div><p>OpenAPI 路径 / 操作</p></div>
-    <div class="kpi"><div class="big">151<small>条</small></div><p>前端用例 · 24 个文件</p></div>
+    <div class="kpi"><div class="big">158<small>条</small></div><p>前端用例 · 25 个文件</p></div>
   </div>
   <div class="two-col">
     <div class="card">
@@ -450,13 +450,14 @@
       <h3>已落地：有页面可点</h3>
       <p><b>任务看板：</b><span class="mono">/goals/:id/board</span> 四列；改状态复用 PATCH + sourceVersion，不存第二份任务。</p>
       <p><b>仪表盘：</b><span class="mono">/dashboard</span> 接 stats 七字段：完成率、状态分布、逾期、计划/实际分钟差。</p>
+      <p><b>模型配置：</b><span class="mono">/settings/model</span> 改 provider / 地址 / 模型名 / 密钥 / 超时；保存后下一次生成立即生效，密钥只写不读。</p>
       <p><b>前端改造：</b>目标详情时间脊柱、方案差异左右对照（#124）、目标/仪表盘/方案预览去卡片外壳、Token 主题体系（含暗色）。</p>
+      <p><b>R12 会话：</b><span class="mono">/goals/:goalId/sessions</span>（#178）读正文 + 追加消息，跨账号 404。</p>
+      <p><b>方案列表：</b><span class="mono">/goals/:goalId/proposals</span>（#178，只读）可查版本与拒绝记录。</p>
     </div>
     <div class="card">
-      <h3>已落地：只有接口与测试</h3>
-      <p><b>R12 会话：</b><span class="mono">POST/GET /agent-sessions</span>、<span class="mono">POST /{id}/messages</span>；消息需 Idempotency-Key，序号服务端自增，同键异体 409；按用户隔离，跨账号 404。<b>前端无会话页，现场只讲接口与用例。</b></p>
-      <p><b>R5 轨迹：</b><span class="mono">GET .../planning-attempts/{id}/trace</span> 只读六步流水线；生成仍零写入。</p>
-      <p><b>方案列表：</b><span class="mono">GET /goals/{id}/proposals</span> 可查版本与拒绝记录；暂无独立历史页。</p>
+      <h3>仍只有接口与测试</h3>
+      <p><b>R5 轨迹：</b><span class="mono">GET .../planning-attempts/{id}/trace</span> 只读六步流水线；生成仍零写入，前端不做页面。</p>
     </div>
   </div>
   <div class="note" style="margin-top:1.4vh"><b>边界：</b>#124 只有 jsdom 用例；A11–A13 已用真实浏览器 CDP 在 1440 宽实测九页并截图，三项与五项专项通过，证据见 <span class="mono">docs/testing/evidence/2026-11-08/redesign/acceptance/</span>；axe 扫描仍未做。</div>
