@@ -63,6 +63,8 @@ interface DataTableProps<T> {
   rowSelection?: {
     selectedRowKeys: string[];
     onChange: (keys: string[]) => void;
+    /** 行复选框的可访问名，传任务标题这类人类可读字段；缺省退化为行号。 */
+    rowLabel?: (record: T, index: number) => string;
   };
   onRowClick?: (record: T) => void;
 }
@@ -186,7 +188,7 @@ export function DataTable<T extends object>({
                     variant="outline"
                     size="sm"
                     className="h-8 gap-1.5 text-xs"
-                    aria-label="选择要显示的列"
+                    aria-label="选择显示列"
                     title="显示列"
                   >
                     <Columns3 className="size-3.5" aria-hidden="true" />
@@ -318,7 +320,7 @@ export function DataTable<T extends object>({
                     {rowSelection ? (
                       <td className="px-2 py-2" onClick={(event) => event.stopPropagation()}>
                         <Checkbox
-                          aria-label={`选择 ${key}`}
+                          aria-label={`选择${rowSelection.rowLabel?.(record, index) ?? `第 ${index + 1} 行`}`}
                           checked={selected}
                           onCheckedChange={() =>
                             rowSelection.onChange(

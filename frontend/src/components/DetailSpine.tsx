@@ -229,9 +229,9 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                               <Link
                                 className={`spine__task spine__task--${DUE_CLASS[due]} gr-interactive`}
                                 to={`/goals/${goalId}/tasks`}
-                                aria-label={`任务：${task.title}，${TASK_STATUS_LABEL[task.status]}，${dueText}`}
                                 title={task.dueDate ? `期限 ${task.dueDate}，${dueText}` : '未排期'}
                               >
+                                <span className="sr-only">{TASK_STATUS_LABEL[task.status]}，</span>
                                 <span
                                   className={`spine__status spine__status--${STATUS_CLASS[task.status]} spine__milestone spine__milestone--${milestone}`}
                                   aria-hidden="true"

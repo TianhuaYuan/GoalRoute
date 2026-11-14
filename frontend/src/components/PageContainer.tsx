@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import {
   Breadcrumb,
@@ -36,25 +36,27 @@ export function PageContainer({
       <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           {trail.length > 0 ? (
-            <Breadcrumb className="mb-2">
+            <Breadcrumb className="mb-2" aria-label="页面路径">
               <BreadcrumbList className="gap-1 text-xs text-muted-foreground">
                 {trail.map((item, index) => {
                   const isLast = index === trail.length - 1;
                   return (
-                    <BreadcrumbItem key={index} className="gap-1">
-                      {isLast ? (
-                        <BreadcrumbPage className="text-xs text-foreground">{item.title}</BreadcrumbPage>
-                      ) : (
-                        <>
+                    <Fragment key={index}>
+                      <BreadcrumbItem className="gap-1">
+                        {isLast ? (
+                          <BreadcrumbPage className="text-xs text-foreground">{item.title}</BreadcrumbPage>
+                        ) : (
                           <span className="inline-flex min-h-6 items-center [&_a]:inline-flex [&_a]:min-h-6 [&_a]:items-center [&_a]:transition-colors [&_a:hover]:text-foreground">
                             {item.title}
                           </span>
-                          <BreadcrumbSeparator className="text-muted-foreground/50">
-                            <ChevronRight className="size-3" />
-                          </BreadcrumbSeparator>
-                        </>
+                        )}
+                      </BreadcrumbItem>
+                      {isLast ? null : (
+                        <BreadcrumbSeparator className="text-muted-foreground/50">
+                          <ChevronRight className="size-3" />
+                        </BreadcrumbSeparator>
                       )}
-                    </BreadcrumbItem>
+                    </Fragment>
                   );
                 })}
               </BreadcrumbList>

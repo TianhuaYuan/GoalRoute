@@ -380,7 +380,7 @@ export function ModelSettingsPage() {
               </Card>
             </div>
 
-            <aside className="min-w-0 space-y-3">
+            <aside aria-label="模型配置说明" className="min-w-0 space-y-3">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">当前生效</CardTitle>

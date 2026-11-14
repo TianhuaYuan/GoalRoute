@@ -1,0 +1,147 @@
+{
+  "capturedAt": "2026-11-14T14:43:24.897Z",
+  "base": "http://127.0.0.1:8080",
+  "theme": "light",
+  "axeVersion": "axe-core@4.14.0",
+  "pages": {
+    "login": {
+      "url": "http://127.0.0.1:8080/login",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    },
+    "goals": {
+      "url": "http://127.0.0.1:8080/goals",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    },
+    "goal-detail": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodeCount": 1,
+          "targets": [
+            [
+              ".mx-2"
+            ]
+          ]
+        }
+      ]
+    },
+    "board": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    },
+    "tasks": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-prohibited-attr",
+          "impact": "serious",
+          "nodeCount": 8,
+          "targets": [
+            [
+              ".duration-100.last\\:border-b-0:nth-child(1) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(2) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(3) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(4) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(5) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(6) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(7) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ],
+            [
+              ".duration-100.last\\:border-b-0:nth-child(8) > .py-2\\.5:nth-child(6) > .h-5[data-rank=\"mid\"][aria-label=\"优先级 中\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    "execution": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    },
+    "planning": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    },
+    "calendar": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": [
+        {
+          "id": "aria-prohibited-attr",
+          "impact": "serious",
+          "nodeCount": 1,
+          "targets": [
+            [
+              ".gr-calendar-legend"
+            ]
+          ]
+        },
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodeCount": 1,
+          "targets": [
+            [
+              "div[aria-current=\"date\"] > .fc-Se.fc-Ru[role=\"presentation\"]:nth-child(1) > div[aria-hidden=\"true\"]"
+            ]
+          ]
+        }
+      ]
+    },
+    "proposals": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    },
+    "sessions": {
+      "url": "http://127.0.0.1:8080/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+      "themeOnPage": "light",
+      "violationTotal": 0,
+      "violations": [],
+      "incomplete": []
+    }
+  },
+  "loginStatus": 200,
+  "goal": {
+    "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+    "title": "演示 · 八周 Python 基础"
+  }
+}

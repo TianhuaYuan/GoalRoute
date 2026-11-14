@@ -272,6 +272,7 @@ export function GoalsPage() {
               <Input
                 value={keyword}
                 placeholder="按标题筛选"
+                aria-label="按标题筛选目标"
                 onChange={(event) => setKeyword(event.target.value)}
                 className="h-8 w-[240px]"
               />

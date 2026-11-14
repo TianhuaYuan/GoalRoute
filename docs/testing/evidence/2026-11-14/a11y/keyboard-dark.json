@@ -1,0 +1,5963 @@
+{
+  "capturedAt": "2026-11-14T14:47:39.187Z",
+  "base": "http://127.0.0.1:8080",
+  "theme": "dark",
+  "viewport": "1440x900",
+  "pages": {
+    "login": {
+      "focusableCount": 4,
+      "tabStops": 4,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": false,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "you@example.com",
+          "type": "email",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 801,
+            "y": 391,
+            "w": 378,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "",
+          "type": "password",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 801,
+            "y": 469,
+            "w": 378,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "登录",
+          "type": "submit",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 801,
+            "y": 521,
+            "w": 378,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "注册并登录",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 801,
+            "y": 565,
+            "w": 378,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ]
+    },
+    "goals": {
+      "focusableCount": 23,
+      "tabStops": 20,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": false,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 222,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1320,
+            "y": 72,
+            "w": 88,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "全部",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 186,
+            "w": 52,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "进行中",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 344,
+            "y": 186,
+            "w": 66,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "已完成",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 414,
+            "y": 186,
+            "w": 66,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "按标题筛选目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1168,
+            "y": 186,
+            "w": 240,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 每周三次跑步 逾期 1 临期 1 进行中 25% 下一里程碑 跑一次 5 公里 逾期 1 天 截止日 2026-12-14 投入 / 计划 85 / ",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgba(255, 255, 255, 0.08) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.7) 0px 6px 18px -6px",
+          "rect": {
+            "x": 288,
+            "y": 242,
+            "w": 360,
+            "h": 270
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础 逾期 1 临期 2 进行中 25% 下一里程碑 拆函数练习 逾期 2 天 截止日 2027-01-03 投入 / 计划 20",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgba(255, 255, 255, 0.08) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.7) 0px 6px 18px -6px",
+          "rect": {
+            "x": 668,
+            "y": 242,
+            "w": 360,
+            "h": 270
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示：三个月掌握 Python 基础 逾期 2 临期 1 进行中 20% 下一里程碑 完成变量与类型练习 逾期 4 天 截止日 2027-02-06 投入 / ",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgba(255, 255, 255, 0.08) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.7) 0px 6px 18px -6px",
+          "rect": {
+            "x": 1048,
+            "y": 242,
+            "w": 360,
+            "h": 270
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "SUMMARY",
+          "role": null,
+          "name": "维护",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 754,
+            "w": 58,
+            "h": 28
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      }
+    },
+    "goal-detail": {
+      "focusableCount": 34,
+      "tabStops": 33,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1180,
+            "y": 72,
+            "w": 80,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "更多",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1268,
+            "y": 72,
+            "w": 52,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "记录执行",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1328,
+            "y": 72,
+            "w": 80,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "进行中， 写第一个小脚本 2 小时 明天到期",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 291,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "已完成， 装好环境并跑通 Hello World 1 小时 已完成",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 331,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "已完成， 掌握变量与循环 1 小时 30 分 已完成",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 371,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "待办， 拆函数练习 1 小时 30 分 逾期 2 天",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 497,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "待办， 读标准库文档 1 小时 3 天后到期",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 537,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "待办， 命令行记账工具 3 小时 8 天后到期",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 663,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "待办， 给项目加测试 1 小时 30 分 12 天后到期",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 703,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "待办， 写复盘笔记 45 分钟 20 天后到期",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "none",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 829,
+            "w": 1076,
+            "h": 40
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "SUMMARY",
+          "role": null,
+          "name": "变更历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 854,
+            "w": 56,
+            "h": 22
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      }
+    },
+    "board": {
+      "focusableCount": 43,
+      "tabStops": 43,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 435,
+            "y": 14,
+            "w": 135,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 374,
+            "y": 72,
+            "w": 135,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "tab",
+          "name": "列表",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1163,
+            "y": 76,
+            "w": 46,
+            "h": 28
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "tab",
+          "name": "看板",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1211,
+            "y": 76,
+            "w": 46,
+            "h": 28
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "tab",
+          "name": "日历",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1259,
+            "y": 76,
+            "w": 46,
+            "h": 28
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "记录执行",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1320,
+            "y": 72,
+            "w": 88,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「拆函数练习」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 314,
+            "y": 212,
+            "w": 136,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "拆函数练习的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 458,
+            "y": 213,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「读标准库文档」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 314,
+            "y": 300,
+            "w": 136,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "读标准库文档的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 458,
+            "y": 301,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「命令行记账工具」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 314,
+            "y": 388,
+            "w": 136,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "命令行记账工具的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 458,
+            "y": 389,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「给项目加测试」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 314,
+            "y": 476,
+            "w": 136,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "给项目加测试的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 458,
+            "y": 477,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「写复盘笔记」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 314,
+            "y": 564,
+            "w": 136,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "写复盘笔记的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 458,
+            "y": 565,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「写第一个小脚本」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 598,
+            "y": 212,
+            "w": 136,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "写第一个小脚本的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 742,
+            "y": 213,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「装好环境并跑通 Hello World」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1166,
+            "y": 212,
+            "w": 136,
+            "h": 46
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "装好环境并跑通 Hello World的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1310,
+            "y": 213,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「掌握变量与循环」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1166,
+            "y": 321,
+            "w": 136,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "掌握变量与循环的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1310,
+            "y": 322,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      },
+      "screenshot": {
+        "file": "C:\\Users\\Tianhua\\Documents\\Trae-CN\\temp_20261103_01\\gr-visual-r2\\docs\\testing\\evidence\\2026-11-14\\a11y\\focus-board-dark.png",
+        "focused": "修改「给项目加测试」的标题",
+        "focusVisible": true,
+        "outline": "solid 2px rgb(91, 157, 255)",
+        "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px"
+      }
+    },
+    "tasks": {
+      "focusableCount": 81,
+      "tabStops": 81,
+      "reachedEndOfDocument": false,
+      "trapped": false,
+      "repeatsFirst": true,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 435,
+            "y": 14,
+            "w": 135,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 374,
+            "y": 72,
+            "w": 135,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "tab",
+          "name": "列表",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1163,
+            "y": 76,
+            "w": 46,
+            "h": 28
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "tab",
+          "name": "看板",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1211,
+            "y": 76,
+            "w": 46,
+            "h": 28
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "tab",
+          "name": "日历",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1259,
+            "y": 76,
+            "w": 46,
+            "h": 28
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "记录执行",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1320,
+            "y": 72,
+            "w": 88,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "提醒口径说明",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1361,
+            "y": 169,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "搜索标题或完成条件",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1119,
+            "y": 244,
+            "w": 200,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "选择显示列",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1327,
+            "y": 244,
+            "w": 81,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择本页全部行",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 294,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "阶段 ↕",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 332,
+            "y": 288,
+            "w": 47,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "任务 ↕",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 419,
+            "y": 288,
+            "w": 47,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择装好环境并跑通 Hello World",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 336,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「装好环境并跑通 Hello World」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 334,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "装好环境并跑通 Hello World的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 333,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改装好环境并跑通 Hello World的期限： 2026-11-07",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 335,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑装好环境并跑通 Hello World",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 333,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给装好环境并跑通 Hello World记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 333,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择掌握变量与循环",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 381,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「掌握变量与循环」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 379,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "掌握变量与循环的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 378,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改掌握变量与循环的期限： 2026-11-10",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 380,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑掌握变量与循环",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 378,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给掌握变量与循环记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 378,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择写第一个小脚本",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 427,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「写第一个小脚本」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 425,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "写第一个小脚本的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 424,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改写第一个小脚本的期限： 2026-11-15",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 426,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑写第一个小脚本",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 424,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给写第一个小脚本记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 424,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择拆函数练习",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 474,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「拆函数练习」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 472,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "拆函数练习的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 471,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改拆函数练习的期限： 2026-11-12",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 473,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑拆函数练习",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 471,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给拆函数练习记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 471,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择读标准库文档",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 521,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「读标准库文档」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 519,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "读标准库文档的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 518,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改读标准库文档的期限： 2026-11-17",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 520,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑读标准库文档",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 518,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给读标准库文档记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 518,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择命令行记账工具",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 567,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「命令行记账工具」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 565,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "命令行记账工具的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 564,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改命令行记账工具的期限： 2026-11-22",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 566,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑命令行记账工具",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 564,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给命令行记账工具记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 564,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择给项目加测试",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 612,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「给项目加测试」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 610,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "给项目加测试的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 609,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改给项目加测试的期限： 2026-11-26",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 611,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑给项目加测试",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 609,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给给项目加测试记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 609,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "checkbox",
+          "name": "选择写复盘笔记",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 297,
+            "y": 657,
+            "w": 16,
+            "h": 16
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改「写复盘笔记」的标题",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 2px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 425,
+            "y": 655,
+            "w": 173,
+            "h": 23
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "写复盘笔记的状态",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 622,
+            "y": 654,
+            "w": 72,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "修改写复盘笔记的期限： 2026-12-04",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 733,
+            "y": 656,
+            "w": 72,
+            "h": 21
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "编辑写复盘笔记",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1332,
+            "y": 654,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "给写复盘笔记记一笔",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1358,
+            "y": 654,
+            "w": 24,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      },
+      "editDialog": {
+        "opened": true,
+        "trigger": "编辑装好环境并跑通 Hello World",
+        "focusStayedInDialog": true,
+        "closed": true,
+        "focusReturnedToTrigger": true
+      },
+      "screenshot": {
+        "file": "C:\\Users\\Tianhua\\Documents\\Trae-CN\\temp_20261103_01\\gr-visual-r2\\docs\\testing\\evidence\\2026-11-14\\a11y\\focus-tasks-dark.png",
+        "focused": "装好环境并跑通 Hello World的状态",
+        "focusVisible": true,
+        "outline": "solid 1px rgb(91, 157, 255)",
+        "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px"
+      }
+    },
+    "execution": {
+      "focusableCount": 33,
+      "tabStops": 37,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 435,
+            "y": 14,
+            "w": 135,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 374,
+            "y": 72,
+            "w": 135,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "更多",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1356,
+            "y": 72,
+            "w": 52,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "选择显示列",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1327,
+            "y": 247,
+            "w": 81,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "更正",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1319,
+            "y": 380,
+            "w": 44,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": "combobox",
+          "name": "任务",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 573,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "",
+          "type": "radio",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 661,
+            "w": 14,
+            "h": 14
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "TEXTAREA",
+          "role": null,
+          "name": "写下你实际做了什么，或卡在哪里",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 731,
+            "w": 640,
+            "h": 106
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "实际分钟",
+          "type": "number",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 864,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "记录时间",
+          "type": "datetime-local",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 710,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "记录时间",
+          "type": "datetime-local",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 710,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "记录时间",
+          "type": "datetime-local",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 710,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "记录时间",
+          "type": "datetime-local",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 710,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "记录时间",
+          "type": "datetime-local",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 710,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "INPUT",
+          "role": null,
+          "name": "记录时间",
+          "type": "datetime-local",
+          "tabindex": 0,
+          "focusVisible": false,
+          "outline": "none",
+          "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0",
+          "rect": {
+            "x": 309,
+            "y": 710,
+            "w": 640,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "保存执行记录",
+          "type": "submit",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 309,
+            "y": 819,
+            "w": 116,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      }
+    },
+    "planning": {
+      "focusableCount": 25,
+      "tabStops": 25,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 435,
+            "y": 14,
+            "w": 135,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 374,
+            "y": 72,
+            "w": 135,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "生成调整建议",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 559,
+            "w": 116,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "生成说明",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 412,
+            "y": 559,
+            "w": 70,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      }
+    },
+    "calendar": {
+      "focusableCount": 27,
+      "tabStops": 27,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 435,
+            "y": 14,
+            "w": 135,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 374,
+            "y": 72,
+            "w": 135,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "上月",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1232,
+            "y": 184,
+            "w": 54,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "下月",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1294,
+            "y": 184,
+            "w": 54,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "今天",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1356,
+            "y": 184,
+            "w": 52,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "选择显示列",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1327,
+            "y": 643,
+            "w": 81,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      },
+      "screenshot": {
+        "file": "C:\\Users\\Tianhua\\Documents\\Trae-CN\\temp_20261103_01\\gr-visual-r2\\docs\\testing\\evidence\\2026-11-14\\a11y\\focus-calendar-dark.png",
+        "focused": "上月",
+        "focusVisible": true,
+        "outline": "solid 1px rgb(91, 157, 255)",
+        "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px"
+      }
+    },
+    "proposals": {
+      "focusableCount": 25,
+      "tabStops": 25,
+      "reachedEndOfDocument": true,
+      "trapped": false,
+      "repeatsFirst": false,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 435,
+            "y": 14,
+            "w": 135,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 374,
+            "y": 72,
+            "w": 135,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "去方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1304,
+            "y": 72,
+            "w": 104,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "去生成方案",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 361,
+            "w": 102,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      }
+    },
+    "sessions": {
+      "focusableCount": 25,
+      "tabStops": 25,
+      "reachedEndOfDocument": false,
+      "trapped": false,
+      "repeatsFirst": true,
+      "duplicateNames": true,
+      "invisibleFocus": [],
+      "clipped": [],
+      "offscreenStops": 0,
+      "sequence": [
+        {
+          "tag": "A",
+          "role": null,
+          "name": "跳到主要内容",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 24,
+            "y": 8,
+            "w": 104,
+            "h": 38
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "GoalRoute 首页",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 112,
+            "h": 44
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "折叠侧栏",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 215,
+            "y": 6,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "搜索或跳转 ⌘K",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 44,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 114,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "新建目标",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 148,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "概览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 262,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "阶段任务",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 296,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "任务看板",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 330,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "执行记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 364,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案预览",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 398,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "方案历史",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 432,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "会话记录",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 466,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "日历",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 500,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "统计",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 574,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "模型配置",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 8,
+            "y": 648,
+            "w": 239,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "工作台",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 276,
+            "y": 14,
+            "w": 39,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 349,
+            "y": 14,
+            "w": 52,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 435,
+            "y": 14,
+            "w": 135,
+            "h": 20
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "切换到浅色模式",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1280,
+            "y": 8,
+            "w": 32,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "演 演示用户",
+          "type": "button",
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1316,
+            "y": 8,
+            "w": 104,
+            "h": 32
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "目标列表",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 72,
+            "w": 52,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "A",
+          "role": null,
+          "name": "演示 · 八周 Python 基础",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 374,
+            "y": 72,
+            "w": 135,
+            "h": 24
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "新建会话",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 1320,
+            "y": 72,
+            "w": 88,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        },
+        {
+          "tag": "BUTTON",
+          "role": null,
+          "name": "新建会话",
+          "type": null,
+          "tabindex": 0,
+          "focusVisible": true,
+          "outline": "solid 1px rgb(91, 157, 255)",
+          "boxShadow": "rgb(91, 157, 255) 0px 0px 0px 2px",
+          "rect": {
+            "x": 288,
+            "y": 361,
+            "w": 88,
+            "h": 36
+          },
+          "offscreen": false,
+          "clippedBy": null
+        }
+      ],
+      "esc": {
+        "opened": true,
+        "closed": true
+      }
+    }
+  },
+  "loginStatus": 200
+}

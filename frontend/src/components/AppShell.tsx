@@ -26,7 +26,7 @@ import {
   Sun,
   Target,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useDemoSession } from '@/session';
@@ -206,7 +206,7 @@ function SideNav({
           {collapsed ? (
             <span aria-hidden className="mx-2 mb-1 h-px bg-[var(--gr-hairline)]" />
           ) : (
-            <div className="px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground/80">
+            <div className="px-2 pb-1 text-2xs font-medium tracking-[0.08em] text-muted-foreground">
               {group.label}
             </div>
           )}
@@ -299,7 +299,7 @@ function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle:
     <Breadcrumb className="hidden min-w-0 md:block">
       <BreadcrumbList className="flex-nowrap gap-1.5 text-xs">
         {parts.map((part, index) => (
-          <span key={`${part.label}-${index}`} className="inline-flex items-center gap-1.5">
+          <Fragment key={`${part.label}-${index}`}>
             {index > 0 ? <BreadcrumbSeparator /> : null}
             <BreadcrumbItem>
               {part.to && index < parts.length - 1 ? (
@@ -312,7 +312,7 @@ function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle:
                 <BreadcrumbPage className="max-w-[280px] truncate">{part.label}</BreadcrumbPage>
               )}
             </BreadcrumbItem>
-          </span>
+          </Fragment>
         ))}
       </BreadcrumbList>
     </Breadcrumb>
@@ -427,6 +427,7 @@ export function AppShell() {
         <div className="flex min-h-0 flex-1">
           {/* 侧栏：与画布同色，仅靠 1px 描边 + 内容区留白分隔（Linear 做法）。 */}
           <aside
+            aria-label="主导航"
             className={cn(
               'hidden shrink-0 flex-col border-r border-[var(--gr-sidebar-border)] bg-[var(--gr-sidebar)] transition-[width] duration-200 md:flex',
               collapsed ? 'w-[64px]' : 'w-[256px]',
