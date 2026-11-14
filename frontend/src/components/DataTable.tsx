@@ -182,9 +182,15 @@ export function DataTable<T extends object>({
             {columns.length > 2 ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
-                    <Columns3 className="size-3.5" />
-                    列
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 text-xs"
+                    aria-label="选择要显示的列"
+                    title="显示列"
+                  >
+                    <Columns3 className="size-3.5" aria-hidden="true" />
+                    显示列
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-44">
@@ -261,7 +267,7 @@ export function DataTable<T extends object>({
                                 : null,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded-sm text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        className="-mx-1.5 -my-2 inline-flex min-h-8 items-center gap-1 rounded-sm px-1.5 py-2 text-2xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                       >
                         {column.title}
                         <span aria-hidden="true" className="font-mono text-2xs">
