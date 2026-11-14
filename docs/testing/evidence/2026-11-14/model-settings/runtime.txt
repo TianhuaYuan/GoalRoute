@@ -1,0 +1,23 @@
+运行环境快照（2026-11-14，Asia/Shanghai）
+
+源码
+- 运行源：临时克隆 C:\Users\Tianhua\Documents\Trae-CN\temp_20261114_05\GoalRoute-work
+- HEAD：13315ad491a4b54821ff45d8b8c1c02b1198af65
+  docs(demo): 答辩材料补齐模型配置能力，并修正 .env 过时口径 (#196)
+- 说明：D:\Project\graduation project\GoalRoute 的 shell 写入被拒绝且存在其他会话未提交文档，未使用该工作区运行，也未覆盖其改动。
+
+前端产物（nginx :8080）
+- index.html 引用：/assets/index-D7uzZCf1.js
+- GET /                -> 200
+- GET /settings/model   -> 200
+
+容器（docker ps）
+goalroute-backend       Up 6 minutes (healthy)
+goalroute-frontend      Up 6 minutes (healthy)
+goalroute-frontend-dev-1 Up 54 minutes
+goalroute-db            Up 9 hours (healthy)
+
+后端启动状态（两次生成前后一致）
+- docker inspect goalroute-backend --format '{{.State.StartedAt}} {{.State.RestartCount}}'
+  2026-11-14T10:02:32.053252296Z 0
+- Image: sha256:a968da50d6cb42a14479701e3410dbb0da050b928b9cbe3cc640a549ef905817
