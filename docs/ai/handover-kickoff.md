@@ -11,11 +11,11 @@
 2. `docs/ai/PROJECT_STATUS.md`（闸门）
 3. `docs/ai/TASK_LEDGER.md`（任务台账）
 
-**基线：** `origin/main` = `c3668d0`（2026-11-14，含 #178 真实 provider、#180 质量断言/提示词 v2.3、#181 快照对齐；#175 已合入 A12/A13）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
+**基线：** `origin/main` = `400da1a`（2026-11-14 收尾；其前 `fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照对齐；#178 真实 provider、#180 质量断言/提示词 v2.3、#175 A12/A13 均已合入）。开工前先 `git fetch origin`，用 `git rev-parse --short origin/main` 对齐；如果不一致，以远端为准并读 `git log --oneline -10`。
 
-**第一件事：** 读 `docs/ai/HANDOVER.md` §9（实测快照）与 §10（待办与遗留）。`GR-T-095` 已由 #174 回填，A12/A13 已由 #175 合入，§10.1–10.3 的工作树/分支/未提交改动已复核收敛；当前没有必须立刻回填的台账项。若 §10.4 有用户批准的新任务，再从那里领。
+**第一件事：** 读 `docs/ai/HANDOVER.md` §9（实测快照）、§10（待办与遗留）和 §5（坑，含 2026-11-14 新增的三条：工具会话写不进 `D:\Project`、`GH_TOKEN` 挡 `gh`、`DEMO_DATA_ENABLED` 与 reset 语义）。`GR-T-095` 已由 #174 回填，A12/A13 已由 #175 合入，§10.1–10.3 的工作树/分支/容器/卷已复核收敛；当前没有必须立刻回填的台账项。若 §10.4 有用户批准的新任务，再从那里领。
 
-**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker exec goalroute-backend python -m pytest -q`（期望 201 passed）、`npm test`（期望 24 files / 149 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。（上述数字取数时间 2026-11-14，`main` = `c3668d0`。）
+**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑 `docker exec goalroute-backend python -m pytest -q`（期望 201 passed）、`npm test`（期望 24 files / 149 passed）、`npm run build` → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。（上述数字取数时间 2026-11-14，`main` = `400da1a`。）
 
 **不许碰：**
 - `docs/thesis/` 与 `docs/demo/` 的论文正文、docx、幻灯片、讲稿、FAQ；

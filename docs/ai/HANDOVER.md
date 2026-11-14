@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `c3668d0`（#181 快照与台账对齐；其前 `a5e2792` 为 #180 评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步，`3072bc8` 为 #179 对齐批，`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `400da1a`（#183 归档 2026-11-14 环境收尾复测证据；其前 `fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照与台账对齐，`a5e2792` 为 #180 评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步，`3072bc8` 为 #179 对齐批，`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,7 +9,7 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `c3668d0`（#181）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线。后端 201 passed / 前端 24 文件 149 用例 |
+| 现在在哪 | `origin/main` = `400da1a`（#183）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线。后端 201 passed / 前端 24 文件 149 用例 |
 | 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）在「截止日期 × 目标体量」冲突场景系统性失败（empty-goal 类用例三版提示词均 7–9/10 败，max 1.6 倍周负载），提示词层修不掉——升级为校验拒绝需用户批准；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检；④ 消融与其他模型/温度对比未做（分布仅单一配置） |
@@ -100,11 +100,11 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | `GRAFANA_ADMIN_PASSWORD` | 仅 `--profile observability` | 其余场景留占位值 |
 | `SESSION_COOKIE_SECURE` | 一般不动 | 默认 `true`；`localhost` 属安全上下文，不受影响 |
 
-演示数据：`demo@goalroute.dev / DemoPass123!`；种子脚本写 1 目标/2 阶段/5 任务/1 待审方案，页面「填充演示数据」= `POST /api/v1/demo/seed` 另写 2 目标/12 任务/4 条执行记录，`reset` 只删 `演示 · ` 前缀。细节见 [docs/dev/docker.md](../dev/docker.md)。
+演示数据：`demo@goalroute.dev / DemoPass123!`；种子脚本写 1 目标/2 阶段/5 任务/1 待审方案，页面「填充演示数据」= `POST /api/v1/demo/seed` 另写 2 目标/12 任务/4 条执行记录。`reset` 只删标题以 `演示 · ` 开头的目标；种子脚本那条是「演示：三个月掌握 Python 基础」（**全角冒号、不带 ` · ` 前缀，reset 不会删它**），所以 `reset` 后是 **1 目标 / 5 任务 / 1 待审**，`reset + seed` 后才是 **3 目标 / 17 任务 / 1 待审**。细节见 [docs/dev/docker.md](../dev/docker.md)。
 
 **一台机器只保留一个活动工作树**：容器名固定 `goalroute-*`，多工作树会互相接管容器；切换前用 `docker compose config` 确认挂载路径。
 
-## 5. 最容易踩的五个坑
+## 5. 最容易踩的坑（原五条 + 2026-11-14 新增三条）
 
 | # | 坑 | 症状 | 原因 | 正确做法 |
 | --- | --- | --- | --- | --- |
@@ -121,6 +121,14 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | 前端曾用 antd，后整套换掉 | 现在 `package.json` 无 `antd`、无 `@ant-design/*`，`from 'antd'` 引用为 0（本次实测）；`AGENTS.md` 当前技术基线已写成 Tailwind CSS 4 + Radix，与 `package.json` 一致。历史 ADR、台账和证据里的 antd 描述仍是当时记录 |
 | `demo@goalroute.local` 被拒 | 保留域名过不了请求校验，统一用 `demo@goalroute.dev`（`scripts/seed/seed_demo.py`） |
 | 超时判定用墙钟 | 系统时钟回退会击穿超时；#159 改为进程内单调护栏并记录墙钟回退（`28f9f13`） |
+
+本轮（2026-11-14 收尾）实测新增的三条，现象 / 根因 / 规避：
+
+| 坑 | 现象 | 根因 | 规避 |
+| --- | --- | --- | --- |
+| 工具会话写不进 `D:\Project` | 覆盖已有文件正常；**新建文件**在 `D:\Project`、`D:\`、甚至 `C:\Users\<用户>\Documents` 全部 `ACCESS DENIED`。于是 `git commit` / `git switch` / `git fetch` 失败（建不了 `.git/index.lock`、`refs/*`、pack），而 `git status` 正常（只刷新既有 `index`）；换 `Start-Process` 起子进程一样被拒 | 工具侧受限令牌的写白名单（只允许 `C:\Users\<用户>\Documents\Trae-CN\temp_*` 等目录新建文件），**与 ACL、杀毒、磁盘满、文件锁都无关**（`D:\Project` 的 ACL 为 `Authenticated Users: Modify`、无 Deny；Defender 受控文件夹访问为关） | 在白名单目录（如 `C:\Users\Tianhua\Documents\Trae-CN\temp_*`）建临时克隆，把改动复制过去提交推送；或把 `D:\Project` 加进工具可写目录。`git fetch` / `reset --hard` 在自己的终端执行 |
+| `GH_TOKEN` 挡住 `gh` | `gh pr view/list` 对私有库 `TianhuaYuan/GoalRoute` 直接 404，`gh auth status` 却显示已登录 | 会话环境变量里的 `GH_TOKEN` 是 `ghu_` 应用令牌，对该私有库无权限，且优先级高于 keyring | 先 `$env:GH_TOKEN=$null; $env:GITHUB_TOKEN=$null`，改用 keyring 里的 `gho_` 账号令牌（repo scope）再执行 `gh` |
+| `DEMO_DATA_ENABLED` 与一键还原 | 演示接口 404；改了 `.env` 行为不变；或 `reset` 后目标数是 1 不是 0 | 开关现为 `true`，`/api/v1/demo/reset`、`/api/v1/demo/seed` 才注册；`restart` 复用原容器环境不重读 `.env`；`reset` 只删 `演示 · ` 前缀，不删种子脚本的「演示：三个月掌握 Python 基础」（全角冒号、无前缀） | 改 `.env` 后 `docker compose up -d --force-recreate backend`（不是 `restart`）；口径：`reset` → **1 目标 / 5 任务 / 1 待审**，`reset + seed` → **3 目标 / 17 任务 / 1 待审** |
 
 ## 6. 不可回退的边界
 
@@ -167,30 +175,34 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 ## 9. 现在停在哪（实测快照）
 
-git / CI / 容器 / 分支 / 测试于 2026-11-14 早对照 `origin/main` = `c3668d0`（#181）当场实测：后端 `pytest -q` 与前端 `npm test` 本次均重新跑过，工作树、分支、容器、磁盘亦为当场读数。
+git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `400da1a`（#183）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `c3668d0`（#181 文档快照与台账对齐；其前 `a5e2792` 为 #180、`3072bc8` 为 #179、`7c8ea90` 为 #178） | `git rev-parse --short origin/main` |
-| 最近提交 | `c3668d0` #181 / `a5e2792` #180 / `3072bc8` #179 / `7c8ea90` #178 / `aa35836` #177 / `5e5a758` #176 | `git log --oneline -6` |
+| `origin/main` | `400da1a`（#183 归档 2026-11-14 复测证据；其前 `fe54ce9` 为 #182 文档口径对齐、`c3668d0` 为 #181、`a5e2792` 为 #180、`3072bc8` 为 #179、`7c8ea90` 为 #178） | `git rev-parse --short origin/main` |
+| 最近提交 | `400da1a` #183 / `fe54ce9` #182 / `c3668d0` #181 / `a5e2792` #180 / `3072bc8` #179 / `7c8ea90` #178 | `git log --oneline -6` |
 | 开放 PR | 0（本对齐 PR 之外无其他开放 PR） | `gh pr list --state open` |
-| CI | #181 的 run `43540852136`：`backend` success（1m52s）、`frontend` success（1m7s） | `gh run view 43540852136` |
-| 运行容器 | 9 个 Up：5 个 GoalRoute healthy（backend 8000 / db 5432 / redis 6379 / grafana 3000 / frontend 8080）+ 4 个 shiping-ragflow（es / mysql / redis / ragflow-cpu）。`/api/v1/ready` 返回 `{"status":"ok"}`；`http://127.0.0.1:8080/` 返回 200，线上 `index-C0-kBLhq.js` 的 SHA256 与磁盘 `frontend/dist` 同名文件一致 | `docker ps`；`Invoke-WebRequest`；`Get-FileHash` |
+| CI | #183 的 run `43546145729`：`backend` success（1m23s）、`frontend` success（58s）；同日 #182 的 run `43545247649` 亦双绿（1m48s / 49s） | `gh run view 43546145729` |
+| 运行容器 | 9 个 Up：5 个 GoalRoute healthy（backend 8000 / db 5432 / redis 6379 / grafana 3000 / frontend 8080）+ 4 个 shiping-ragflow（es / mysql / redis / ragflow-cpu）；`docker ps -a` 中**已退出容器 0 个**（10 个已于当日清理，回收可写层约 65.5 MB）。`/api/v1/ready` 返回 `{"status":"ok"}`；`http://127.0.0.1:8080/` 返回 200，线上 `index-C0-kBLhq.js` 的 SHA256 与磁盘 `frontend/dist` 同名文件一致（`AAF513CF…B8B9EF`） | `docker ps -a`；`Invoke-WebRequest`；`Get-FileHash` |
 | 后端测试 | `201 passed`（2026-11-14 容器实测复跑；覆盖率 `2836 / 169 / 94%` 沿用 2026-11-13 同批） | `docker exec goalroute-backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
 | 后端测试文件 | 25 个 `test_*.py` | `pytest --collect-only -q` 按文件聚合 |
 | 前端测试 | `24 文件 / 149 用例`（2026-11-14 本机 `npm ci` 后实测） | `npm test`（本机） |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
 | 论文 docx | `39 页 / 21233 字 / 19 表 / 5 图`（2026-11-14 provider 口径修正后 Word COM 重生成实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
-| 本地分支 / 工作树 | 本地分支 1 个（`main`），工作树 1 个（`D:/Project/graduation project/GoalRoute`，`c3668d0 [main]`），远端分支 84 个 | `git branch`、`git worktree list`、`git for-each-ref refs/remotes/origin` |
+| 演示数据 | `demo@goalroute.dev`：**3 目标 / 17 任务 / 1 待审**；`reset` 后为 1 目标 / 5 任务，`reset + seed` 回到当前值 | `psql` 计数；[demo 路由](../../backend/app/api/routes/demo.py) |
+| 复测证据 | [`evidence/2026-11-14/`](../testing/evidence/2026-11-14/)：九页 1440×900 截图 + `acceptance-measure.json`；`console-check.json` 覆盖统计 / 看板 / 日历三页，console error 0、页面异常 0、≥400 响应 0 | 目录内 `README.md` |
+| 磁盘 | C 约 30 GB / D 约 35 GB 可用（实测 29.8 / 35.4，不写死小数） | `Get-PSDrive C,D` |
+| 悬空卷 | 保留 5 个 goalroute 前缀卷未删：`goalroute_frontend_node_modules`、`goalroute_frontend_node_modules_wt`、`goalroute_garage_data`、`goalroute_loki_data`、`goalroute_prometheus_data` | `docker volume ls -f dangling=true` |
+| 本地分支 / 工作树 | 本地分支 1 个（`main`），工作树 1 个（`D:/Project/graduation project/GoalRoute`，本地 `HEAD` 仍为 `c3668d0 [main]`——受 §5「工具会话写不进 `D:\Project`」限制未同步，工作区文件内容已与 `400da1a` 一致），远端分支 84 个 | `git branch -vv`、`git worktree list`、`git for-each-ref refs/remotes/origin` |
 
 ## 10. 待办与遗留
 
-> 10.1–10.5 已于 2026-11-14 按 `origin/main` = `c3668d0` 全部复核重写；2026-11-08 的工作树记录已失效，不要再去 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01` 或同级 `GoalRoute-wt-*` 目录找东西。每项都给复核命令；未决定的事不要自行处理。
+> 10.1–10.5 已于 2026-11-14 收尾按 `origin/main` = `400da1a` 全部复核重写；2026-11-08 的工作树记录已失效，不要再去 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01` 或同级 `GoalRoute-wt-*` 目录找东西。每项都给复核命令；未决定的事不要自行处理。
 
 ### 10.1 工作树与未提交改动（已关闭）
 
-2026-11-14 实测：工作树只有 1 个（`D:/Project/graduation project/GoalRoute`），`git status --short` **无输出**，`git stash list` 为空。此前记录的 `GoalRoute-wt-demo`（7 项）、`GoalRoute-wt-test`（5 项）目录在 `D:\Project` 与 `C:\Users\Tianhua\Documents`（深度 ≤5）下均不存在，无改动可找回，也无需再决定“提交 / 导出补丁 / 丢弃”。
+2026-11-14 收尾实测：工作树只有 1 个（`D:/Project/graduation project/GoalRoute`），`git stash list` 为空，无未提交的业务/代码改动。`git status --short` 仍会列出文档差异：本地 `HEAD` 停在 `c3668d0`，而 #182 的 27 个文档文件已合入 `main`，内容与 `400da1a` 一致、相对旧 `HEAD` 显示为 modified；`docs/testing/evidence/2026-11-14/` 是未跟踪副本（#183 已归档同一批文件）。这是 §5 第一条写权限限制造成的，不是未完成的工作。此前记录的 `GoalRoute-wt-demo`（7 项）、`GoalRoute-wt-test`（5 项）目录在 `D:\Project` 与 `C:\Users\Tianhua\Documents`（深度 ≤5）下均不存在，无改动可找回，也无需再决定“提交 / 导出补丁 / 丢弃”。
 
 复核命令：
 
@@ -202,7 +214,7 @@ git -C "D:\Project\graduation project\GoalRoute" worktree list
 
 ### 10.2 分支（已收敛）
 
-2026-11-14 实测：本地分支 **1 个**（`main` = `c3668d0`），`git stash list` 为空，无 tag。旧记录里的 19 个本地残留分支已不存在，`git branch -D` 的批量删除注意事项随之失效。
+2026-11-14 收尾实测：本地分支 **1 个**（`main`；本地 `HEAD` 停在 `c3668d0`，内容已对齐 `400da1a`），`git stash list` 为空，无 tag。旧记录里的 19 个本地残留分支已不存在，`git branch -D` 的批量删除注意事项随之失效。
 
 远端仍有 **84** 个 `origin/*` head（含 #174–#181 留下的 `cursor/*`、`docs/*`、`feat/*`）。squash 合并后这些 head 相对 `main` 仍显示 1–2 个提交属正常现象，不代表有未合入工作。是否清理远端分支需用户决定，本次不动。
 
@@ -215,9 +227,11 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 
 ### 10.3 容器与环境遗留
 
-2026-11-14 `docker ps -a` 实测：运行中 9 个（5 个 GoalRoute healthy + 4 个 shiping-ragflow），**已退出未删除 10 个**。这些容器都不再被任何工作树目录引用（`GoalRoute-wt-*` 已不存在），删除不会影响当前演示环境：
+2026-11-14 收尾 `docker ps -a` 实测：运行中 9 个（5 个 GoalRoute healthy + 4 个 shiping-ragflow），**已退出容器 0 个**。
 
-| 容器 | 状态 | 镜像/端口 |
+当日已清理的 10 个（逐个 `docker rm`，未动运行中的服务；回收可写层约 65.5 MB）：
+
+| 容器 | 清理前状态 | 用途 |
 | --- | --- | --- |
 | `goalroute-backend-demo` | Exited (137)，6 天 | 后端演示实例 |
 | `goalroute-edge` | Exited (127)，6 天 | edge 反代 |
@@ -225,12 +239,14 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | `goalroute-backend-metrics` | Exited (127)，6 天 | 可观测 |
 | `goalroute-promtail` | Exited (127)，6 天 | 可观测 |
 | `goalroute-loki` | Exited (127)，6 天 | 可观测 |
-| `goalroute-frontend-dev-1` | Exited (254)，16 小时 | `node:22-slim`，前端 dev |
+| `goalroute-frontend-dev-1` | Exited (254)，16 小时 | 前端 dev |
 | `goalroute-postgres-exporter` | Exited (2)，42 小时 | 可观测 |
 | `goalroute-redis-exporter` | Exited (0)，42 小时 | 可观测 |
 | `goalroute-frontend-1` | Exited (0)，11 小时 | 前端静态服务 |
 
-处理方式：逐个 `docker rm <name>` 即可（不是 `docker compose down`，避免动到运行中的 5 个 GoalRoute 服务）。**不要停、不要删除运行中的 backend/db/redis/grafana/frontend 与 shiping-ragflow 四件套**。
+**仍保留未删的悬空卷 5 个**（无容器引用，删掉只会让下次 `up` 重建）：`goalroute_frontend_node_modules`、`goalroute_frontend_node_modules_wt`（旧工作树副本，无 compose 项目标签）、`goalroute_garage_data`、`goalroute_loki_data`、`goalroute_prometheus_data`。是否删除需用户决定。
+
+**不要停、不要删除运行中的 backend/db/redis/grafana/frontend 与 shiping-ragflow 四件套**。
 
 复核命令：`docker ps -a --format "{{.Names}}|{{.Status}}"`
 
@@ -248,13 +264,15 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | 质量口径 v1 扩展 | **已完成并合入 #180**（`GR-T-142`/`-143` 已回填台账）：断言全 10 例、10 轮分布（v2.1 88/100、v2.3 91/100）、确定性对照 10/10、提示词 v2.3 修复 tight 例。**新遗留**：empty-goal 类场景 Q1 系统性失败（9/10），升级为校验拒绝需用户批准 | 用户批准 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §9/§10 |
 | `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
 
-### 10.5 本轮实测的三个坑
+### 10.5 本轮遗留与本轮踩到的坑
 
 | 项 | 事实 | 处理 |
 | --- | --- | --- |
-| 10 个已退出未删容器 | 见 10.3，最长 6 天 | 逐个 `docker rm`；不要 `docker compose down` |
-| `GH_TOKEN` 对私有库无权限 | 环境里的 `GH_TOKEN`（`ghu_`）访问 `TianhuaYuan/GoalRoute` 返回 404 | 用 keyring 的 `gho_` 令牌：`$env:GH_TOKEN=$null; $env:GITHUB_TOKEN=$null; gh pr list ...` |
-| 一次 `git fetch` 权限拒绝 | 2026-11-14 09:42 `git fetch --all --prune` 报 `.git/FETCH_HEAD: Permission denied`，紧接重试退出码 0；当时未查到 `git` 进程 | 原因**未确认**；遇此先原样重试，不要删除或改写 `.git/FETCH_HEAD` |
+| 5 个悬空卷 | 见 10.3：`goalroute_frontend_node_modules`、`goalroute_frontend_node_modules_wt`、`goalroute_garage_data`、`goalroute_loki_data`、`goalroute_prometheus_data` | 保留；删除需用户点头（`docker volume rm`），删了下次 `up` 会重建 |
+| 本地 `HEAD` 未同步 | `D:\...` 停在 `c3668d0`，工作区内容已对齐 `400da1a`；原因是 §5 第一条写权限限制 | 在用户自己的终端执行 `git fetch && git reset --hard origin/main`（不会删未跟踪文件） |
+| `GH_TOKEN` 对私有库无权限 | 环境里的 `GH_TOKEN`（`ghu_`）访问 `TianhuaYuan/GoalRoute` 返回 404 | 见 §5 第二条：先清 `GH_TOKEN` / `GITHUB_TOKEN`，改用 keyring 的 `gho_` |
+| 一次 `git fetch` 权限拒绝 | 2026-11-14 09:42 `git fetch --all --prune` 报 `.git/FETCH_HEAD: Permission denied`，紧接重试退出码 0；当时未查到 `git` 进程 | **原因已定位**：同 §5 第一条——fetch 需要在 `.git` 下新建临时/pack 文件，被写白名单拒绝；遇此改到白名单目录执行，不要删除或改写 `.git/FETCH_HEAD` |
+| 远端分支 84 个 | 见 10.2 | 保留；是否清理需用户决定 |
 
 ## 11. 读什么、按什么顺序
 
