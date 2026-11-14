@@ -1,0 +1,1936 @@
+﻿{
+ "mode": "api",
+ "goalHref": "/goals/01M7BX4PWXDBBBCB7B281Y2C66",
+ "theme": {
+  "htmlClass": "",
+  "bodyBg": "rgb(250, 250, 250)"
+ },
+ "pages": {
+  "登录": {
+   "path": "/login",
+   "tabsToMain": 1,
+   "first": {
+    "tag": "input",
+    "inMain": true,
+    "role": "",
+    "label": "",
+    "testid": "",
+    "href": ""
+   },
+   "before": []
+  },
+  "目标列表": {
+   "path": "/goals",
+   "tabsToMain": 12,
+   "first": {
+    "tag": "button",
+    "inMain": true,
+    "role": "",
+    "label": "新建目标",
+    "testid": "",
+    "href": ""
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "新建目标": {
+   "path": "/goals/new",
+   "tabsToMain": 12,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "目标概览": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66",
+   "tabsToMain": 21,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "阶段任务": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks",
+   "tabsToMain": 22,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "演示 · 每周三次跑步",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "任务看板": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board",
+   "tabsToMain": 22,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "演示 · 每周三次跑步",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "执行记录": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution",
+   "tabsToMain": 22,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "演示 · 每周三次跑步",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "方案预览": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning",
+   "tabsToMain": 22,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "演示 · 每周三次跑步",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "方案历史": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals",
+   "tabsToMain": 22,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "演示 · 每周三次跑步",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "会话记录": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions",
+   "tabsToMain": 22,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "演示 · 每周三次跑步",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "日历": {
+   "path": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar",
+   "tabsToMain": 22,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "概览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "阶段任务",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/tasks"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "任务看板",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/board"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "执行记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/execution"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案预览",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/planning"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "方案历史",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/proposals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "会话记录",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/sessions"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "日历",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66/calendar"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "演示 · 每周三次跑步",
+     "testid": "",
+     "href": "/goals/01M7BX4PWXDBBBCB7B281Y2C66"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "统计": {
+   "path": "/dashboard",
+   "tabsToMain": 12,
+   "first": {
+    "tag": "a",
+    "inMain": true,
+    "role": "",
+    "label": "目标列表",
+    "testid": "",
+    "href": "/goals"
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  },
+  "模型配置": {
+   "path": "/settings/model",
+   "tabsToMain": 12,
+   "first": {
+    "tag": "button",
+    "inMain": true,
+    "role": "",
+    "label": "配置优先级说明",
+    "testid": "",
+    "href": ""
+   },
+   "before": [
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "跳到主要内容",
+     "testid": "",
+     "href": "#main-content"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "GoalRoute 首页",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "折叠侧栏",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "搜索或跳转⌘K",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "目标列表",
+     "testid": "",
+     "href": "/goals"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "新建目标",
+     "testid": "",
+     "href": "/goals/new"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "统计",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "模型配置",
+     "testid": "",
+     "href": "/settings/model"
+    },
+    {
+     "tag": "a",
+     "inMain": false,
+     "role": "",
+     "label": "工作台",
+     "testid": "",
+     "href": "/dashboard"
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "切换到深色模式",
+     "testid": "",
+     "href": ""
+    },
+    {
+     "tag": "button",
+     "inMain": false,
+     "role": "",
+     "label": "演演示用户",
+     "testid": "",
+     "href": ""
+    }
+   ]
+  }
+ },
+ "special": {
+  "任务看板": {
+   "tabsToTarget": 6,
+   "target": {
+    "isRow": true,
+    "isEvent": false,
+    "label": "修改「跑一次 5 公里」的标题",
+    "tag": "button"
+   },
+   "domTabIndex": {
+    "found": "board-row",
+    "tabindex": null,
+    "tag": "li"
+   },
+   "rows": {
+    "boardRows": 4,
+    "boardRowsFocusable": 0,
+    "events": 0,
+    "eventsFocusable": 0,
+    "eventA11y": []
+   }
+  },
+  "日历": {
+   "tabsToTarget": null,
+   "target": null,
+   "domTabIndex": null,
+   "rows": {
+    "boardRows": 0,
+    "boardRowsFocusable": 0,
+    "events": 0,
+    "eventsFocusable": 0,
+    "eventA11y": []
+   }
+  }
+ },
+ "errors": [],
+ "afterLoginUrl": "http://localhost:5173/goals",
+ "focusRing": {
+  "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+  "outline": "solid 3px rgb(250, 250, 250)",
+  "parentBg": "rgba(0, 0, 0, 0)",
+  "bodyBg": "rgb(250, 250, 250)",
+  "tag": "button",
+  "ringColor": {
+   "r": 0,
+   "g": 0,
+   "b": 0,
+   "a": 0
+  },
+  "bg": {
+   "r": 250,
+   "g": 250,
+   "b": 250,
+   "a": 1
+  },
+  "contrast": 20.12
+ }
+}
