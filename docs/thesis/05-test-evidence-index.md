@@ -19,7 +19,7 @@
 | 评测 harness 契约 | `backend/tests/test_evaluate_planner.py` | mock 基线可复现（六断言全量）、逐例计数与质量指标、`_quality_metrics` 单元 | `4 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例 10 例（空目标×3、既有计划、已完成任务、受阻任务、小容量、模糊目标、长周期、大快照、父子链） | 已入库，可复跑 |
 
-全量：`214 passed`（2026-11-14 容器实测，真实 PostgreSQL 16；2026-11-13 为 `201 passed`）。覆盖率基线 `2836 statements / 169 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，2026-11-13 口径，不设门槛）。前端：本机 `25 files / 158 passed`（2026-11-14）。
+全量：`214 passed`（2026-11-14 容器实测，真实 PostgreSQL 16；2026-11-13 为 `201 passed`；2026-11-15 `main` = `d8ecb4e` 的 CI run `43623828202` 复核仍为 `214 passed`，`alembic current` = `0009_model_settings_audit`）。覆盖率基线 `2836 statements / 169 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，2026-11-13 口径，不设门槛）。前端：CI `26 files / 163 passed`（2026-11-15 凌晨，run `43623828202`；2026-11-14 本机为 `25 files / 158 passed`）。
 
 ## 2. 关键验证点与证据位置
 
@@ -40,7 +40,7 @@
 | 跨目标/跨阶段父任务被真实库拒绝 | `test_schema_constraints.py` |
 | 迁移升降级可逆 | scratch 库 `0004 → base → 0004`（`base` 仅 `alembic_version`，`head` 11 表） |
 | 前端构建 | 	sc -b && vite build 通过（2026-11-14 复跑）：主包约 800 kB、样式包约 102 kB；日历页约 250 kB、统计页约 18 kB 按需加载；本机构建耗时约 10 s 量级；主包超 500 kB 有告警（2026-11-08 复跑为 777 / 94 kB、20 s 量级，属历史时点） |
-| 最小 CI | Actions `41675690318`（PR）与 `41675718580`（main）均 `success` |
+| 最小 CI | 2026-11-15：Actions `43623828202`（main `d8ecb4e`）与 `43623612377`（PR #229）均 `success`；早期基线 `41675690318`（PR）与 `41675718580`（main） |
 | api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42）；2026-11-04 演示复跑见[端到端演示](../demo/end-to-end-demo.md) |
 | 真实模型评测（v2） | 10 例 × 3 轮 = 30 次调用：30/30 结构合法、30/30 过全部断言、0 回退、平均 2.80 s；证据 [`real-provider/eval-set-v2.md`](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) |
 | 真实模型评测（v2.1，质量口径 v1） | 30/30 过全部断言（含容量/粒度/依赖顺序质量断言）；1 次真实回退（no-op UPDATE）由确定性 planner 兜底后仍通过；证据 `eval-set-v2.md` §8 |
@@ -49,7 +49,7 @@
 | 提示词 v2.2/v2.3 迭代 | 各 100 次复测：v2.2 修复小容量用例但回退 6 次；v2.3（现行）回退压回 1 次、9/10 用例十轮全过；空目标类三版均 7–9 败（已知局限）；证据 `eval-set-v2.md` §10、`eval-v2.2/v2.3-run1..10.json` |
 | 真实方案确认应用链 | INITIAL 13 条命令与 ADJUSTMENT 22 条命令均 `APPLIED`，幂等重放与终态守卫成立；证据 [`real-provider/confirm-chain.md`](../testing/evidence/2026-11-13/real-provider/confirm-chain.md) |
 | 已完成任务护栏（真实模型） | 唯一 `COMPLETED` 任务被 `KEEP`、违规 0、写入后 `status`/`title` 不变；证据 [`real-provider/completed-task-guard.md`](../testing/evidence/2026-11-13/real-provider/completed-task-guard.md) |
-| 可访问性（axe + 键盘遍历） | axe-core 4.14.0 + headless Chrome 在 8080 真实数据扫十页 × 浅/深：违例合计 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不逃逸、焦点环未被裁切；证据 [`a11y/README.md`](../testing/evidence/2026-11-14/a11y/README.md) |
+| 可访问性（axe + 键盘遍历） | axe-core 4.14.0 + headless Chrome 在 8080 真实数据扫十页 × 浅/深：违例合计 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不逃逸、焦点环未被裁切。2026-11-15 PR-D 复核补记：主按钮焦点环与底色对比深 1.03:1、浅 1.00:1（等于不可见），修复未合入（[`pr-d-plan.md`](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) §1.3），故不写「焦点环可见」；证据 [`a11y/README.md`](../testing/evidence/2026-11-14/a11y/README.md) |
 
 证据目录：[`docs/testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md)、[`docs/testing/evidence/2026-11-13/real-provider/README.md`](../testing/evidence/2026-11-13/real-provider/README.md)。
 
@@ -59,8 +59,8 @@
 | --- | --- | --- |
 | api 模式浏览器内人工写入 | `Not Verified` | 会话/CSRF cookie 注入被租户策略拒绝 |
 | 人工 UI 点检（业务链路） | 未做 | 闸 4 按替代证据条件关闭（`D-2026-11-04-01`）；视觉验收另见下行 |
-| A11–A13 视觉验收 | 通过（CDP 实测） | 真实浏览器 1440 宽九页截图与 `acceptance-measure.json`；三项与五项专项全通过；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
-| axe 扫描与键盘遍历 | 通过（机器可判定子集） | axe-core 4.14.0 扫十页 × 浅/深：违例 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不外泄、焦点环未被裁切；**读屏（NVDA/VoiceOver）未实测**，不等价于 WCAG AA 合规；证据 [`a11y/README.md`](../testing/evidence/2026-11-14/a11y/README.md) |
+| A11–A13 视觉验收 | 通过（CDP 实测） | 真实浏览器 1440 宽九页截图与 `acceptance-measure.json`；三项与五项专项全通过；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/`。**截图对应 11-08 版界面**：11-14～11-15 已改正文字号 13px / H1 28px、面包屑层级、表格 6 列与 1024 零横滚、按钮与圆角，旧截图与当前界面对不上，待 PR-C/PR-D 收口后统一重拍 |
+| axe 扫描与键盘遍历 | 通过（机器可判定子集） | axe-core 4.14.0 扫十页 × 浅/深：违例 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不外泄、焦点环未被裁切；2026-11-15 PR-D 复核发现主按钮焦点环对比度深 1.03:1、浅 1.00:1（可见性问题，修复未合入，[`pr-d-plan.md`](../testing/evidence/2026-11-15/pr-d/pr-d-plan.md) §1.3）；**读屏（NVDA/VoiceOver）未实测**，不等价于 WCAG AA 合规；证据 [`a11y/README.md`](../testing/evidence/2026-11-14/a11y/README.md) |
 | 进程级 `kill -9` 独立复现 | 未做 | 当前用终止数据库后端连接等效验证 |
 | 提交响应丢失的网络层记录 | 未做 | 缺网络故障注入环境 |
 | 真实模型**质量**评测 | 部分 | 质量口径 v1 已定义（容量/粒度/依赖顺序）并实测：设计用例 30/30 全过、非设计用例偶发 1.5 倍周负载；≥10 轮分布、消融与质量对比未做 |

@@ -47,7 +47,7 @@
 | `0008_model_settings` | 新增 `model_settings` 单行表（provider、Base URL、模型名、密钥密文与末四位、超时） | 空库 `upgrade head` 通过；页面保存后下一次生成读到新值 |
 | `0009_model_settings_audit` | 新增 `model_settings_audits`（append-only 变更审计） | CI 空库 `upgrade head` 后 `alembic current` 为 `0009_model_settings_audit` |
 
-真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；当前 `head` 为 `0009`，共 16 张表（业务表 15 张，CI 日志 `0009_model_settings_audit (head)`，2026-11-14 取数）；开发库 `pg_dump -Fc` 2026-11-04 校对时（当时 `head` 为 `0004`、业务表 11 张）实测 `52974` bytes（归档体积随数据量变化，早期演练记录为 `115112` / `67691` bytes；备份在工作区外，不删卷）。
+真实输出：scratch 空库 `upgrade head` 成功；逐级降级/升级后版本正确；当前 `head` 为 `0009`，共 16 张表（业务表 15 张；2026-11-15 CI run `43623828202` 的 `alembic current` 仍为 `0009_model_settings_audit (head)`，表数不变）；开发库 `pg_dump -Fc` 2026-11-04 校对时（当时 `head` 为 `0004`、业务表 11 张）实测 `52974` bytes（归档体积随数据量变化，早期演练记录为 `115112` / `67691` bytes；备份在工作区外，不删卷）。
 
 ## 4. 幂等与恢复的数据设计
 

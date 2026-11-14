@@ -52,10 +52,10 @@
 | 提案生命周期 | `15 passed`（含终态守卫） | `backend/tests/api/test_planning_proposals.py` |
 | 确认与恢复 | `11 passed` | `backend/tests/api/test_confirm.py` |
 | 真实库约束负例 | `10 passed` | `backend/tests/db/test_schema_constraints.py` |
-| 迁移可逆 | 2026-11-04 在 scratch 库完成 `0004 → base → 0004`（当时 `head` 11 表）；当前 `head` 为 `0009`，16 张表（业务表 15），CI 每轮空库 `upgrade head`（2026-11-14 取数） | [迁移可逆复查](../testing/migration-reversibility.md) |
-| 前端单元/页面测试 | 本机（2026-11-14）`25 files / 158 passed`；2026-11-08 冻结口径为 `20 files / 129 passed`，新增方案历史、智能体会话、深色主题/空态与模型配置用例后增至 25/158 | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
+| 迁移可逆 | 2026-11-04 在 scratch 库完成 `0004 → base → 0004`（当时 `head` 11 表）；当前 `head` 为 `0009`，16 张表（业务表 15），CI 每轮空库 `upgrade head`；2026-11-15 CI run `43623828202` 复核 `alembic current` 仍为 `0009_model_settings_audit`，表数不变 | [迁移可逆复查](../testing/migration-reversibility.md) |
+| 前端单元/页面测试 | CI（2026-11-15 凌晨，`main` = `d8ecb4e`，run `43623828202`）`26 files / 163 passed`；2026-11-14 本机为 `25 files / 158 passed`，2026-11-08 冻结口径为 `20 files / 129 passed` | `frontend/src/**/*.test.ts*`；[测试索引](../testing/README.md) |
 | 前端构建 | 主包约 `800 kB`、样式包约 `102 kB`；日历页约 `250 kB`、统计页约 `18 kB` 按需加载；本机构建耗时约 `10 s` 量级；主包超 `500 kB` 有构建告警 | `npm run build`（`tsc -b && vite build`） |
-| 最小 CI | PR 与 main 两次运行均 `success`；工作流 `ci.yml` 含后端 `ruff` + `pytest`、前端 `npm test` + `npm run build` | Actions `41675690318` / `41675718580`；`.github/workflows/ci.yml` |
+| 最小 CI | PR 与 main 两次运行均 `success`；工作流 `ci.yml` 含后端 `ruff` + `pytest`、前端 `npm test` + `npm run build` | 2026-11-15：main `d8ecb4e` run `43623828202`、PR #229 run `43623612377`；早期基线 `41675690318` / `41675718580`；`.github/workflows/ci.yml` |
 | 端到端 API 链路 | `201 → 200 → 409 → 200`；`APPLIED currentVersion=sv-2`；读回 1 阶段/3 任务 | 11-13 集成预演（PR #41）/ 2026-11-04 复跑 |
 | 任务/执行写入 | `200/201/200/409/400/422` 真实响应；统计 `rate=0.3333/planned=600/actual=90/diff=-110` | PR #42；[端到端演示](../demo/end-to-end-demo.md) |
 
