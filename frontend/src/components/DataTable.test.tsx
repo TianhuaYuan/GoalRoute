@@ -50,4 +50,21 @@ describe('DataTable', () => {
     expect(screen.getByRole('table').querySelector('tbody[data-stagger="true"]')).toBeNull();
     expect(screen.getByText('目标 B')).toBeTruthy();
   });
+
+  it('defaultHidden 的列默认不出现在表头，入口留在「显示列」', () => {
+    render(
+      <DataTable<Row>
+        rowKey="id"
+        columns={[
+          ...columns,
+          { title: '备注', dataIndex: 'note', defaultHidden: true },
+        ]}
+        dataSource={[{ id: 'C', name: '目标 C', note: '备注 C' } as Row & { note: string }]}
+        pagination={false}
+      />,
+    );
+
+    expect(screen.queryByRole('columnheader', { name: '备注' })).toBeNull();
+    expect(screen.getByRole('button', { name: '选择显示列' })).toBeTruthy();
+  });
 });

@@ -262,8 +262,7 @@ export function GoalDetailPage() {
   return (
     <PageContainer
       title={goal.title}
-      srOnlyTitle
-      breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: goal.title }]}
+      breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '目标详情' }]}
       extra={
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" onClick={openEdit}>

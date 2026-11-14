@@ -1,0 +1,238 @@
+{
+  "capturedAt": "2026-11-14T15:39:09.527Z",
+  "base": "http://localhost:8080",
+  "hover": {
+    "primaryButton": {
+      "before": {
+        "text": "记录执行",
+        "bg": "rgb(23, 23, 23)",
+        "color": "rgb(250, 250, 250)",
+        "border": "0px rgb(250, 250, 250)",
+        "shadow": "none",
+        "outline": "none 3px rgb(250, 250, 250)",
+        "transition": "all 0.15s"
+      },
+      "after": {
+        "bg": "oklab(0.204625 0.00000931323 0.00000409782 / 0.9)",
+        "color": "rgb(250, 250, 250)",
+        "border": "0px rgb(250, 250, 250)",
+        "shadow": "none"
+      }
+    },
+    "outlineButton": {
+      "before": {
+        "text": "显示列",
+        "bg": "rgb(250, 250, 250)",
+        "color": "rgb(10, 10, 10)",
+        "border": "1px rgb(10, 10, 10)",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0",
+        "outline": "none 3px rgb(10, 10, 10)",
+        "transition": "all 0.15s"
+      },
+      "after": {
+        "bg": "rgb(245, 245, 245)",
+        "color": "rgb(23, 23, 23)",
+        "border": "1px rgb(23, 23, 23)",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0"
+      }
+    },
+    "ghostIconButton": {
+      "before": {
+        "text": "",
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(107, 107, 107)",
+        "border": "0px rgb(107, 107, 107)",
+        "shadow": "none",
+        "outline": "none 3px rgb(107, 107, 107)",
+        "transition": "all 0.15s"
+      },
+      "after": {
+        "bg": "rgb(245, 245, 245)",
+        "color": "rgb(23, 23, 23)",
+        "border": "0px rgb(23, 23, 23)",
+        "shadow": "none"
+      }
+    },
+    "tableRow": {
+      "before": {
+        "text": "打基础\t\n装好环境并跑通 Hello W",
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(10, 10, 10)",
+        "border": "0px rgb(229, 229, 229)",
+        "shadow": "none",
+        "outline": "none 3px rgb(10, 10, 10)",
+        "transition": "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to 0.1s"
+      },
+      "after": {
+        "bg": "rgb(245, 245, 245)",
+        "color": "rgb(10, 10, 10)",
+        "border": "0px rgb(229, 229, 229)",
+        "shadow": "none"
+      }
+    },
+    "sortHeader": {
+      "before": {
+        "text": "",
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(10, 10, 10)",
+        "border": "1px rgb(229, 229, 229)",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0",
+        "outline": "none 3px rgb(10, 10, 10)",
+        "transition": "color, box-shadow 0.15s"
+      },
+      "after": {
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(10, 10, 10)",
+        "border": "1px rgb(229, 229, 229)",
+        "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0"
+      }
+    },
+    "sidebarLink": {
+      "before": {
+        "text": "GoalRoute",
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(10, 10, 10)",
+        "border": "0px rgb(10, 10, 10)",
+        "shadow": "none",
+        "outline": "none 3px rgb(10, 10, 10)",
+        "transition": "all 0s"
+      },
+      "after": {
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(10, 10, 10)",
+        "border": "0px rgb(10, 10, 10)",
+        "shadow": "none"
+      }
+    }
+  },
+  "motion": {
+    "durations": [
+      [
+        100,
+        8
+      ],
+      [
+        120,
+        3
+      ],
+      [
+        150,
+        87
+      ],
+      [
+        200,
+        1
+      ]
+    ],
+    "max": 200,
+    "over300": [],
+    "reducedMotionRule": true
+  },
+  "tabSequence": [
+    {
+      "tag": "A",
+      "name": "跳到主要内容",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "GoalRoute 首页",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "BUTTON",
+      "name": "折叠侧栏",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgba(23, 23, 23, 0.733) 0px 0px 0px 1.46441px"
+    },
+    {
+      "tag": "BUTTON",
+      "name": "搜索或跳转 ⌘K",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "目标列表",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "新建目标",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "概览",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "阶段任务",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "任务看板",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "执行记录",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "方案预览",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    },
+    {
+      "tag": "A",
+      "name": "方案历史",
+      "focusVisible": true,
+      "outline": "solid 1px",
+      "ring": "rgb(23, 23, 23) 0px 0px 0px 2px"
+    }
+  ],
+  "latency": {
+    "sidebarNav": 38,
+    "openColumns": null
+  },
+  "routeAfterLatency": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+  "board": {
+    "draggableCards": 8,
+    "cardTabIndex": -1,
+    "cardRole": null,
+    "hasKeyboardHandlerHint": false,
+    "columns": []
+  },
+  "calendar": {
+    "events": 13,
+    "focusable": 5,
+    "sample": [
+      "演\n演示用户",
+      "上月",
+      "下月"
+    ]
+  }
+}

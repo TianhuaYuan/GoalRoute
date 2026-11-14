@@ -1,0 +1,18 @@
+{
+  "capturedAt": "2026-11-14T16:11:37.268Z",
+  "base": "http://127.0.0.1:8080",
+  "theme": "light",
+  "width": 1280,
+  "pages": {
+    "dashboard": {
+      "path": "/dashboard",
+      "shot": "shots/dashboard.png",
+      "metricsFile": "metrics/dashboard.json",
+      "textNodes": 103
+    }
+  },
+  "goal": {
+    "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+    "title": "演示 · 八周 Python 基础"
+  }
+}

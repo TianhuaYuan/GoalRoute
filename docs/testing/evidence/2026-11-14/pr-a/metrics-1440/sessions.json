@@ -1,0 +1,204 @@
+{
+  "scallop": {
+    "main": {
+      "x": 256,
+      "y": 48,
+      "w": 1184,
+      "h": 852
+    },
+    "mainPadding": "0px 0px 0px 0px",
+    "contentLeftInset": 0,
+    "contentRightInset": 0,
+    "contentWidth": 1184,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "textLeft": 288,
+    "textRight": 1408,
+    "textWidth": 1120,
+    "gutterLeft": 32,
+    "gutterRight": 32
+  },
+  "contentRoot": {
+    "cls": "w-full",
+    "box": {
+      "x": 288,
+      "y": 72,
+      "w": 1120,
+      "h": 378
+    },
+    "pad": "0px 0px 0px 0px"
+  },
+  "gaps": [
+    24
+  ],
+  "gapHist": {
+    "24": 1
+  },
+  "blockCount": 2,
+  "blockHeights": [
+    68,
+    286
+  ],
+  "rows": [
+    {
+      "k": 24,
+      "v": 2
+    },
+    {
+      "k": 14,
+      "v": 2
+    },
+    {
+      "k": 21,
+      "v": 1
+    }
+  ],
+  "fonts": [
+    {
+      "k": "13/21/400",
+      "v": 3
+    },
+    {
+      "k": "13/21/500",
+      "v": 2
+    },
+    {
+      "k": "13/20.8/400",
+      "v": 2
+    },
+    {
+      "k": "28/36/600",
+      "v": 1
+    },
+    {
+      "k": "16/24/600",
+      "v": 1
+    }
+  ],
+  "distinctFontSizes": [
+    13,
+    16,
+    28
+  ],
+  "textColors": [
+    {
+      "k": "rgb(10, 10, 10)",
+      "v": 13
+    },
+    {
+      "k": "rgb(107, 107, 107)",
+      "v": 13
+    },
+    {
+      "k": "oklab(0.527793 0.0000238419 0.0000105798 / 0.5)",
+      "v": 6
+    },
+    {
+      "k": "rgb(250, 250, 250)",
+      "v": 2
+    }
+  ],
+  "bgColors": [
+    {
+      "k": "rgb(23, 23, 23)",
+      "v": 2
+    },
+    {
+      "k": "rgb(244, 244, 245)",
+      "v": 1
+    }
+  ],
+  "borderColors": [
+    {
+      "k": "rgb(229, 229, 229)",
+      "v": 1
+    }
+  ],
+  "radiusCombos": [
+    {
+      "k": "6px | border 0px rgb(250, 250, 250) | shadow none",
+      "v": 2
+    },
+    {
+      "k": "6px | border 1px rgb(229, 229, 229) | shadow none",
+      "v": 1
+    }
+  ],
+  "icons": {
+    "widths": [
+      {
+        "k": 24,
+        "v": 2
+      },
+      {
+        "k": 16,
+        "v": 1
+      }
+    ],
+    "strokes": [
+      {
+        "k": "2",
+        "v": 2
+      },
+      {
+        "k": "1px",
+        "v": 1
+      }
+    ]
+  },
+  "lineLengths": [],
+  "brandNodes": [],
+  "cards": [],
+  "buttons": [
+    {
+      "k": "36px / r6 / pad 16px 16px / 13px 500",
+      "v": 2
+    }
+  ],
+  "buttonCount": 2,
+  "badgeCount": 0,
+  "badgeSample": [],
+  "table": null,
+  "headings": [
+    {
+      "tag": "H1",
+      "level": null,
+      "size": 28,
+      "weight": "600",
+      "text": "会话记录",
+      "y": 104
+    },
+    {
+      "tag": "P",
+      "level": "2",
+      "size": 16,
+      "weight": "600",
+      "text": "还没有任何会话。",
+      "y": 260
+    }
+  ],
+  "landmarks": [
+    {
+      "tag": "h1",
+      "y": 104,
+      "h": 36,
+      "text": "会话记录"
+    }
+  ],
+  "textNodeCount": 9,
+  "textAll": [
+    "目标列表",
+    "演示 · 八周 Python 基础",
+    "会话记录",
+    "会话记录",
+    "新建会话",
+    "还没有任何会话。",
+    "点页头「新建会话」，为当前目标开一条会话记录。",
+    "新建后，这页会列出会话正文，并允许追加消息。",
+    "新建会话"
+  ],
+  "route": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+  "theme": "light"
+}

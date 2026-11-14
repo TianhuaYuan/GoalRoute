@@ -368,7 +368,7 @@ export function GoalsPage() {
                             <span className="truncate text-sm font-medium text-[var(--gr-ink)]">
                               {row.nextTask.title}
                             </span>
-                            <span className="text-2xs text-[var(--gr-muted)]">
+                            <span className="text-xs text-[var(--gr-muted)]">
                               {relativeDueLabel(row.nextTask.dueDate)}
                             </span>
                           </>

@@ -64,7 +64,7 @@ export function PageContainer({
           ) : null}
           <h1
             className={cn(
-              'm-0 text-xl leading-7 font-semibold tracking-[-0.01em] text-foreground',
+              'm-0 text-2xl font-semibold tracking-[-0.02em] text-foreground',
               'max-md:text-lg',
               srOnlyTitle && 'sr-only'
             )}

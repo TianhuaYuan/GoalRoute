@@ -200,18 +200,18 @@ function renderPage(store: StoreApi) {
 }
 
 describe('TasksPage 到期提醒', () => {
-  it('按日历投影标注已逾期、即将到期与受阻，并给出页面内汇总', async () => {
+  it('按日历投影在提醒条给出汇总，明细列默认收在「显示列」', async () => {
     renderPage(
       makeStore(async () => fullCalendar, { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] }),
     );
 
     expect((await screen.findAllByText('逾期任务')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('已逾期')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('即将到期')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText('受阻')).length).toBeGreaterThan(0);
     expect(
       await screen.findByText('提醒：1 项已逾期，1 项即将到期（阈值 3 天），1 项受阻。'),
     ).toBeTruthy();
+    // 提醒列默认收起：首屏只留任务、状态、期限、优先级、完成条件、操作 6 列。
+    expect(screen.queryByText('已逾期')).toBeNull();
+    expect(screen.queryByText('即将到期')).toBeNull();
   });
 
   it('日历失败时只提示提醒读取失败，不用本地猜测补标记', async () => {

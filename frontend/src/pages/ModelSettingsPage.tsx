@@ -226,7 +226,7 @@ export function ModelSettingsPage() {
       ) : (
         <>
           <p className="mb-5 text-sm text-muted-foreground">选择规划器使用的模型服务，保存后立即生效。</p>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-4">
               {undecryptable ? (
                 <Alert
@@ -383,7 +383,7 @@ export function ModelSettingsPage() {
             <aside aria-label="模型配置说明" className="min-w-0 space-y-3">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">当前生效</CardTitle>
+                  <CardTitle className="text-xs font-medium text-muted-foreground">当前生效</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
                   {loading ? (

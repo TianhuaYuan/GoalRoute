@@ -1,0 +1,25 @@
+{
+  "capturedAt": "2026-11-14T15:40:09.441Z",
+  "pages": {
+    "github-repo": {
+      "url": "https://github.com/facebook/react",
+      "shot": "github-repo-1440.png",
+      "metrics": "github-repo.json"
+    },
+    "stripe-docs": {
+      "url": "https://stripe.com/docs/payments/accept-a-payment",
+      "shot": "stripe-docs-1440.png",
+      "metrics": "stripe-docs.json"
+    },
+    "vercel-geist": {
+      "url": "https://vercel.com/geist/introduction",
+      "shot": "vercel-geist-1440.png",
+      "metrics": "vercel-geist.json"
+    },
+    "linear-home": {
+      "url": "https://linear.app",
+      "shot": "linear-home-1440.png",
+      "metrics": "linear-home.json"
+    }
+  }
+}
