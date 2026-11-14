@@ -1,5 +1,5 @@
 import { CalendarDays, Check, PencilLine } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -31,6 +31,13 @@ export function TodayPage() {
   const [panelError, setPanelError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const totalMinutesRef = useRef<HTMLInputElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  // 展开行内表单后把焦点送进第一个输入框，键盘用户不用再 Tab 找一遍
+  useEffect(() => {
+    if (panelTaskId) totalMinutesRef.current?.focus();
+  }, [panelTaskId]);
 
   const goalTitle = useMemo(() => {
     const map = new Map<string, string>();
@@ -87,16 +94,20 @@ export function TodayPage() {
       ? '今天没有到期的事'
       : `${overdue.length} 项已逾期 · ${dueToday.length} 项今天到期`;
 
-  function openPanel(task: Task) {
+  function openPanel(task: Task, trigger: HTMLButtonElement | null = null) {
+    triggerRef.current = trigger;
     setPanelTaskId(task.taskId);
     setMinutes(String(task.plannedMinutes > 0 ? task.plannedMinutes : 30));
     setNote('');
     setPanelError(null);
   }
 
+  /** 关闭后把焦点还给打开表单的那个按钮，避免焦点掉回 body。 */
   function closePanel() {
     setPanelTaskId(null);
     setPanelError(null);
+    triggerRef.current?.focus();
+    triggerRef.current = null;
   }
 
   async function saveLog(task: Task) {
@@ -196,9 +207,9 @@ export function TodayPage() {
           <Button
             size="sm"
             disabled={open.length === 0}
-            onClick={() => {
+            onClick={(event) => {
               const first = shown[0] ?? open[0];
-              if (first) openPanel(first);
+              if (first) openPanel(first, event.currentTarget);
             }}
           >
             <PencilLine aria-hidden="true" />
@@ -264,7 +275,11 @@ export function TodayPage() {
                         {task.plannedMinutes} 分
                       </span>
                       <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => openPanel(task)}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(event) => openPanel(task, event.currentTarget)}
+                        >
                           记一笔
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => void complete(task)}>
@@ -274,12 +289,25 @@ export function TodayPage() {
                       </div>
                       {panelTaskId === task.taskId ? (
                         <div className="w-full border-l-2 border-[var(--gr-accent)] pl-3">
-                          <div className="flex flex-col gap-2 py-2">
+                          <form
+                            className="flex flex-col gap-2 py-2"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void saveLog(task);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Escape') {
+                                event.preventDefault();
+                                closePanel();
+                              }
+                            }}
+                          >
                             <div className="flex items-center gap-2">
                               <label htmlFor={`today-minutes-${task.taskId}`} className="text-2xs text-[var(--gr-muted)]">
                                 实际分钟
                               </label>
                               <Input
+                                ref={totalMinutesRef}
                                 id={`today-minutes-${task.taskId}`}
                                 type="number"
                                 min={1}
@@ -301,10 +329,10 @@ export function TodayPage() {
                                 aria-invalid={panelError ? true : undefined}
                                 aria-describedby={panelError ? `today-panel-error` : undefined}
                               />
-                              <Button size="sm" disabled={saving} onClick={() => void saveLog(task)}>
+                              <Button type="submit" size="sm" disabled={saving}>
                                 保存
                               </Button>
-                              <Button variant="ghost" size="sm" onClick={closePanel}>
+                              <Button type="button" variant="ghost" size="sm" onClick={closePanel}>
                                 取消
                               </Button>
                             </div>
@@ -313,7 +341,7 @@ export function TodayPage() {
                                 {panelError}
                               </p>
                             ) : null}
-                          </div>
+                          </form>
                         </div>
                       ) : null}
                     </li>
