@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `8099ecb`（#190 空态分隔线清理；其前 `b53e501` 为 #189 第五轮深色主题与证据入库、`ef6ab88` 为 #188 深色主题写入设计台账/论文/答辩材料、`fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照与台账对齐，`a5e2792` 为 #180 评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步，`3072bc8` 为 #179 对齐批，`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `2ed185d`（#194 模型配置页与运行期热更新；其前 `09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题与证据入库、`ef6ab88` 为 #188 深色主题写入设计台账/论文/答辩材料、`fe54ce9` 为 #182 文档口径全量对齐与 provider 口径修正、`c3668d0` 为 #181 快照与台账对齐，`a5e2792` 为 #180 评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步，`3072bc8` 为 #179 对齐批，`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,7 +9,7 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `8099ecb`（#190）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）。后端 201 passed（25 个测试文件）/ 前端 24 文件 151 用例 |
+| 现在在哪 | `origin/main` = `2ed185d`（#194 模型配置页与运行期热更新）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）；模型配置页 `/settings/model` 已上线（数据库优先于 `.env`，密钥只写不读，解密失败显示 `apiKeyState=undecryptable`）。后端 214 passed（26 个测试文件）/ 前端 25 文件 158 用例 |
 | 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）在「截止日期 × 目标体量」冲突场景系统性失败（empty-goal 类用例三版提示词均 7–9/10 败，max 1.6 倍周负载），提示词层修不掉——升级为校验拒绝需用户批准；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检；④ 消融与其他模型/温度对比未做（分布仅单一配置） |
@@ -39,7 +39,7 @@
 | 类别 | 内容 | 判定标准 | 证据 |
 | --- | --- | --- | --- |
 | **必须能演示** | 8 分钟主链路：登录 → 三个演示目标 → 看板拖拽 → 执行记录保存 → 方案预览/确认 → 统计/日历 | 在 8080 上按 [defense-8min-script.md](../demo/defense-8min-script.md) 一次跑完，每步有截图或终端输出 | [evidence/2026-11-08/redesign/acceptance](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §3 全通过 |
-| **必须能复现** | 后端 `201 passed`、前端 `24 文件 / 151 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0007` | 命令跑出上述数字；不一致即失败 | CI run `43569497801`（#190）；[coverage-baseline](../testing/coverage-baseline.md) |
+| **必须能复现** | 后端 `214 passed`、前端 `25 文件 / 158 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0009` | 命令跑出上述数字；不一致即失败 | CI run `43581439332`（#194）；[coverage-baseline](../testing/coverage-baseline.md) |
 | **论文口径** | docx `40 页 / 21629 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段后 Word COM 重生成实测）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | **加分项（不作为验收门槛）** | 单机监控栈（Prometheus/Grafana/Loki + 4 条告警）、备份恢复演练（RTO 3.79 s）、边缘限流/安全头、性能基线、315 任务规模、8 条并发用例 | 有命令与真实输出即可，不承诺生产级 | [delivery-checklist](../demo/delivery-checklist.md) §3；[evidence 目录](../testing/evidence/) |
 | **明确不承诺** | 生产可用性、真实模型生成质量、浏览器 E2E 自动化入 CI、A11 人工视觉复核（除已留证据页） | 一律按 `Not Verified` / `BLOCK` 写 | [delivery-checklist](../demo/delivery-checklist.md) §6 |
@@ -62,6 +62,7 @@
 | 规划轨迹 API（R5） | **A** | 只读六步轨迹，生成阶段零写入；#178 已在方案历史页按需读取 | `routes/planning.py`；`test_requirement_gaps.py` |
 | 方案/拒绝历史 | **A** | #178 已补独立历史页 `/goals/:goalId/proposals`（只读回看） | [delivery-checklist](../demo/delivery-checklist.md) §3 |
 | 真实模型 provider | **A**（结构）/ **B**（质量分域） | **已接入**（DeepSeek `deepseek-flash`）：评测集 v3 全断言下三版提示词各 10 轮，结构合法 300/300、Q2/Q3 零违规、回退 ≤1%；确定性对照 10/10（结构上限/内容下限分工）。分域局限：empty-goal 类 Q1 系统性失败（9/10，提示词层修不掉）；消融与跨模型对比未做 | `backend/app/services/providers.py`；[real-provider 证据](../testing/evidence/2026-11-13/real-provider/README.md) §7 |
+| 模型配置（页面 `/settings/model`，运行期热更新） | **A** | #194 上线：`GET/PUT /api/v1/model-settings`、`POST /api/v1/model-settings/test-connection`；逐字段「数据库非空值 > `.env` > 默认」，显式 `mock` 覆盖 `.env=openai`；密钥 Fernet 加密、只返回掩码与 `apiKeyState`，解不开时 `apiKeyState=undecryptable` 且生成回落确定性 planner；变更写 `model_settings_audits`；保存后下一次生成即生效，无进程缓存、在途请求用快照 | `test_model_settings.py`；[设计说明](../design/model-settings.md)；`ModelSettingsPage.tsx` + `ModelSettingsPage.test.tsx` |
 | 监控栈（Prometheus/Grafana/Loki + 4 告警） | **B** | 本机单实例跑通，无长期存储与值班 | `docker-compose.yml` `observability` profile；`infra/prometheus/alerts.yml` |
 | 边缘安全（限流、体积、安全头） | **B** | profile 可用，未压测、无容量基线 | `infra/nginx/`；[operations](../dev/operations.md) |
 | 备份与恢复 | **A**（脚本级） | 每日 02:30 计划任务、保留 7 份、演练 RTO 3.79 s | `scripts/backup.ps1`、`restore.ps1`；[delivery-checklist](../demo/delivery-checklist.md) §3 |
@@ -83,7 +84,7 @@ Copy-Item .env.example .env
 docker compose up -d db backend
 docker inspect --format '{{.State.Health.Status}}' goalroute-db   # healthy
 docker compose exec -T backend alembic upgrade head
-docker compose exec -T backend alembic current                    # 0007_agent_message_idempotency (head)
+docker compose exec -T backend alembic current                    # 0009_model_settings_audit (head)
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/ready              # {"status":"ok"}
 
 docker compose --profile frontend run --rm frontend npm ci
@@ -141,7 +142,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | **字号只用 token 阶梯**：12 / 13 / 14 / 16 / 20 / 28，禁止 15 / 17 / 18 / 26 等中间值，也不再补 34px 档 | #175 把 `--text-*` / `--gr-text-*` 定在这六档（`--text-3xl` 与 `.gr-metric` 都是 28px）。没有 antd，也没有 `ConfigProvider`。未加第七档 | tasks 页曾出现 2 个 10px 排序箭头，改 12px 后才通过；看板列头由 13px/600 改为 16px/600，与 12px hint 拉开 | `frontend/src/index.css`；`frontend/src/theme.hierarchy.test.ts` 锁定阶梯，并断言不含 `ConfigProvider` / antd；[05-visual-direction](../design/05-visual-direction-and-tokens.md) |
 | **不引入新的动画库、不引入网络字体** | `motion` + `tw-animate-css` 已够用；网络字体在离线答辩环境不可用，且有隐私与首屏成本 | 字体走系统栈（`theme.tsx` 的 `fontFamily` / `fontFamilyCode`）；换字体会让全部截图证据失真 | 新增依赖必须能对应明确需求；`index.css` 不应出现 `@import url(...)` |
 | **安全默认不许为测试降级**：`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false` | 这些是产品红线，不是环境变量便利项 | ① 测试曾被 Secure cookie 打红，正确修法是 conftest 固定策略；② CSRF 非 ASCII 曾 500，是真实漏洞修复 | `backend/tests/conftest.py`、`test_security_negative.py` |
-| **已冻结数字不许随手改**：`201 passed`（2026-11-13 起；此前 165→197→200→201 同日三批移动）、`2836 语句 / 169 missed / 94%`（此前 2806/168）、`24 文件 / 151 用例`（此前 20/129）、`30 路径 / 36 操作`、docx `40 页 / 19 表 / 5 图`（2026-11-14 深色主题段增补后复测） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动（论文 md 线同批），2026-11-14 因深色主题与空态用例把前端 149→151、docx 39→40 页；之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二、三次整体移动（接入真实 provider + 评测集 v2 + 质量口径 10 轮分布）；2026-11-14 收尾对齐 | `grep -r "200 passed\|149\|30 路径"` 应一致；历史时点记录保留原数字 |
+| **已冻结数字不许随手改**：`214 passed`（2026-11-14 因模型配置新增 13 条；此前 165→197→200→201）、`2836 语句 / 169 missed / 94%`（此前 2806/168）、`25 文件 / 158 用例`（此前 20/129→24/151）、`30 路径 / 36 操作`、docx `40 页 / 19 表 / 5 图`（2026-11-14 深色主题段增补后复测） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动（论文 md 线同批），2026-11-14 因深色主题与空态用例把前端 149→151、模型配置 +7 到 158、docx 39→40 页；之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二、三次整体移动（接入真实 provider + 评测集 v2 + 质量口径 10 轮分布）；2026-11-14 收尾对齐与模型配置（#194） | `grep -r "201 passed\|151\|30 路径"` 应一致；历史时点记录保留原数字 |
 | **单一任务数据源**：看板/日历/统计都从同一份任务表派生 | 需求 §4.1 明确“不得为不同视图维护互相矛盾的任务副本” | 看板改状态复用 `PATCH` + `sourceVersion`（#99），没有另存副本 | 新增视图时先问：数据从哪来，写回走哪个接口 |
 | **模型不得直接改库；未确认/校验失败数据不变** | 核心流程就是“待审方案 + 用户确认” | 确认链路补了幂等、锁、崩溃恢复测试（`test_confirm.py`） | 涉及写入的 PR 必须覆盖失败路径用例 |
 | **生产/共享环境保持 BLOCK** | 缺主机、TLS、密钥托管、容量评估 | 本机能跑 ≠ 可上线；越权宣布会造成交付事故 | 文档里出现“已上线/生产可用”即为错误 |
@@ -170,7 +171,7 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 | 0 对齐 | 拉最新、确认工作区干净、确认基线 | `git fetch origin`；`git rev-parse --short origin/main`；`git status --short` |
 | 1 开分支 | 从最新 `origin/main` 开短分支 | `git switch -c fix/<scope>-<short> origin/main` |
 | 2 改 | 只改本任务相关文件；补成功与失败路径测试；同步受影响文档 | 不并行编辑同一文件；不动 `docs/thesis/`、`docs/demo/` 正文 |
-| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | `pytest -q` → `201 passed`；`ruff`/`mypy` 0 错；`npm test` → `24/151`；`npm run build` 通过 |
+| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | `pytest -q` → `214 passed`；`ruff`/`mypy` 0 错；`npm test` → `25/158`；`npm run build` 通过 |
 | 4 提 PR | 说明“做了什么 / 怎么验证 / 未做什么 / 影响数字吗” | `gh pr create`；未跑的验证必须写出来 |
 | 5 等 CI | `backend` 与 `frontend` 两个 job 都绿 | `gh pr checks --watch`；红了一律不合 |
 | 6 合并 | squash 合并、删远端分支 | `gh pr merge --squash --delete-branch` |
@@ -192,20 +193,20 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 
 ## 9. 现在停在哪（实测快照）
 
-git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `8099ecb`（#190）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
+git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `2ed185d`（#194）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `8099ecb`（#190 空态分隔线清理；其前 `b53e501` 为 #189 第五轮深色主题、`ef6ab88` 为 #188 深色主题写入文档、`fe54ce9` 为 #182 文档口径对齐、`c3668d0` 为 #181、`a5e2792` 为 #180、`3072bc8` 为 #179、`7c8ea90` 为 #178） | `git rev-parse --short origin/main` |
-| 最近提交 | `8099ecb` #190 / `b53e501` #189 / `ef6ab88` #188 / `fe54ce9` #182 / `c3668d0` #181 / `a5e2792` #180 | `git log --oneline -6` |
+| `origin/main` | `2ed185d`（#194 模型配置页与运行期热更新；其前 `09f12d4` 为 #193 决策登记、`8099ecb` 为 #190 空态分隔线清理、`b53e501` 为 #189 第五轮深色主题、`ef6ab88` 为 #188 深色主题写入文档） | `git rev-parse --short origin/main` |
+| 最近提交 | `2ed185d` #194 / `09f12d4` #193 / `8099ecb` #190 / `b53e501` #189 / `ef6ab88` #188 / `fe54ce9` #182 | `git log --oneline -6` |
 | 开放 PR | 0（本对齐 PR 之外无其他开放 PR） | `gh pr list --state open` |
-| CI | #190 的 run `43569497801`：`backend` success、`frontend` success；同日 #189 的 run 亦双绿 | `gh run view 43569497801` |
+| CI | #194 的 run `43581439332`：`backend` success、`frontend` success；#190 的 run `43569497801` 亦双绿 | `gh run view 43581439332` |
 | 运行容器 | 9 个 Up：5 个 GoalRoute healthy（backend 8000 / db 5432 / redis 6379 / grafana 3000 / frontend 8080）+ 4 个 shiping-ragflow（es / mysql / redis / ragflow-cpu）；`docker ps -a` 中**已退出容器 0 个**（10 个已于当日清理，回收可写层约 65.5 MB）。`/api/v1/ready` 返回 `{"status":"ok"}`；`http://127.0.0.1:8080/` 返回 200，线上 `index-C0-kBLhq.js` 的 SHA256 与磁盘 `frontend/dist` 同名文件一致（`AAF513CF…B8B9EF`） | `docker ps -a`；`Invoke-WebRequest`；`Get-FileHash` |
-| 后端测试 | `201 passed`（2026-11-14 容器实测，43.71s；25 个测试文件，`--collect-only` 合计 201）；覆盖率 `2836 / 169 / 94%` 沿用 2026-11-13 同批 | `docker exec goalroute-backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
-| 后端测试文件 | 25 个 `test_*.py` | `pytest --collect-only -q` 按文件聚合 |
-| 前端测试 | `24 文件 / 151 用例`（2026-11-14 本机 `npm ci` 后实测；较上一版 +2，来自深色主题与空态开关） | `npm test`（本机） |
+| 后端测试 | `214 passed`（2026-11-14 容器实测；26 个测试文件，`--collect-only` 合计 214；较上一版 +13，来自 `test_model_settings.py`）；覆盖率 `2836 / 169 / 94%` 沿用 2026-11-13 同批 | `docker exec goalroute-backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
+| 后端测试文件 | 26 个 `test_*.py` | `pytest --collect-only -q` 按文件聚合 |
+| 前端测试 | `25 文件 / 158 用例`（2026-11-14 实测；较上一版 +1 文件 / +7 用例，来自模型配置页） | `npm test`（本机） |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
-| 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
+| 迁移 | 单 head `0009_model_settings_audit` | `alembic current`（文档/CI 记录） |
 | 论文 docx | `40 页 / 21629 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段后 Word COM 重生成实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
 | 演示数据 | `demo@goalroute.dev`：**3 目标 / 17 任务 / 1 待审**；`reset` 后为 1 目标 / 5 任务，`reset + seed` 回到当前值 | `psql` 计数；[demo 路由](../../backend/app/api/routes/demo.py) |
 | 深色主题 | 第五轮深色主题已合入（#189 实现与证据、#188 设计决定/论文/答辩材料）：双层 token、四组语义色三元组、26/26 对比度实测通过；浅色未重做。见 [doc 12](../design/12-visual-and-motion-references.md) §10 与 [`evidence/2026-11-14/round5-dark/`](../testing/evidence/2026-11-14/round5-dark/README.md)（23 张 PNG + 量测 JSON） | 目录内 `README.md`、`contrast-dark.json` |
@@ -216,7 +217,7 @@ git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `
 
 ## 10. 待办与遗留
 
-> 10.1–10.5 已于 2026-11-14 收尾按 `origin/main` = `8099ecb` 全部复核重写；2026-11-08 的工作树记录已失效，不要再去 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01` 或同级 `GoalRoute-wt-*` 目录找东西。每项都给复核命令；未决定的事不要自行处理。
+> 10.1–10.5 已于 2026-11-14 收尾按 `origin/main` = `8099ecb` 全部复核重写；#194 合并后再按 `2ed185d` 复测 §9（后端 214 passed / 前端 25 文件 158 用例 / 迁移 head 0009）。2026-11-08 的工作树记录已失效，不要再去 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01` 或同级 `GoalRoute-wt-*` 目录找东西。每项都给复核命令；未决定的事不要自行处理。
 
 ### 10.1 工作树与未提交改动（已关闭）
 
@@ -307,5 +308,6 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | 8 | [09-frontend-acceptance-checklist.md](../design/09-frontend-acceptance-checklist.md) | A11–A13 验收口径 |
 | 9 | [testing/README.md](../testing/README.md) | 测试策略与证据索引 |
 | 10 | [thesis/README.md](../thesis/README.md) / [demo/](../demo/) | 论文与答辩材料 |
+| 11 | [model-settings.md](../design/model-settings.md) | 模型配置：持久化与优先级、热更新、密钥只写不读、连接测试与审计 |
 
 `MAIN_AGENT_HANDBOOK.md` 是旧的“主 agent”角色手册，部分内容已与当前状态不符；以本页和 `PROJECT_STATUS` 为准。
