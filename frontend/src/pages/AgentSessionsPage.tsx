@@ -92,6 +92,7 @@ export function AgentSessionsPage() {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
+          bordered={false}
           title="当前账号下没有这个目标。"
           description="返回目标列表，改选一个仍在的目标。"
           result="打开之后，可以为这个目标新建会话并追加消息。"
@@ -183,6 +184,7 @@ export function AgentSessionsPage() {
 
       {!error && sessions !== null && sessions.length === 0 ? (
         <EmptyState
+          bordered={false}
           title="还没有任何会话。"
           description="点页头「新建会话」，为当前目标开一条会话记录。"
           result="新建后，这页会列出会话正文，并允许追加消息。"

@@ -66,6 +66,7 @@ export function ProposalHistoryPage() {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
+          bordered={false}
           title="当前账号下没有这个目标。"
           description="返回目标列表，改选一个仍在的目标。"
           result="打开之后，可以读这个目标的全部历史方案与规划轨迹。"
@@ -122,6 +123,7 @@ export function ProposalHistoryPage() {
     >
       {proposals.length === 0 ? (
         <EmptyState
+          bordered={false}
           title="这个目标还没有任何方案。"
           description="去方案预览页生成初始计划或调整建议。"
           result="生成后，每次成功的方案都会在这里留一条只读记录。"
