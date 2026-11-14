@@ -16,6 +16,7 @@ from sqlalchemy import exists, func, select
 from app.api.deps import require_user_with_csrf
 from app.core.db import session_scope
 from app.core.errors import ApiError
+from app.core.timezone import USER_TIMEZONE
 from app.models.entities import (
     TASK_STATUSES,
     ConfirmationExecution,
@@ -44,7 +45,6 @@ from app.schemas.goals import (
 )
 from app.schemas.proposals import ProposalOut
 
-USER_TIMEZONE = ZoneInfo("Asia/Shanghai")
 AUDIT_ENTITY_TYPES = ("GOAL", "STAGE", "TASK", "EXECUTION_LOG")
 
 router = APIRouter(prefix="/goals", tags=["goals"])

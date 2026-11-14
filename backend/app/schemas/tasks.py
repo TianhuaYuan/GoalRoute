@@ -71,6 +71,14 @@ class ExecutionLogListResponse(BaseModel):
     items: list[ExecutionLogOut]
 
 
+class ExecutionLogRangeResponse(BaseModel):
+    """有界日期区间的跨任务执行记录；`items` 与单任务列表同形。"""
+
+    items: list[ExecutionLogOut]
+    totalMinutes: int
+    count: int
+
+
 class ExecutionLogCorrectRequest(BaseModel):
     """U-10: only `actualMinutes` and the note (`content`) are editable."""
 
