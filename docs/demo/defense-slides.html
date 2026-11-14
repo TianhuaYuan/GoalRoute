@@ -381,7 +381,7 @@
       <h3>未验证</h3>
       <p><b>真实模型：</b>已接入 DeepSeek 并实际走真实端点（本机已配 key）；<b>质量/延迟未做系统评测</b>，可复现结论仍基于确定性 mock。</p>
       <p><b>浏览器端到端主链路：</b>容器无外网、共享库写入被策略拒绝；完整链路未跑通。</p>
-      <p><b>人工可用性：</b>读屏、逐控件 Tab、axe 扫描未做。</p>
+      <p><b>可访问性：</b>axe-core 4.14.0 扫十页双主题，违例合计 268 → 0（深 98、浅 170）；十页 Tab 无焦点陷阱、弹窗焦点不逃逸。<b>读屏（NVDA/VoiceOver）未实测</b>，axe 只覆盖机器可判定子集。</p>
       <p><b>多实例与高并发：</b>仅单进程、10 并发以内；无 P99、无长稳。</p>
     </div>
     <div class="card">
@@ -460,7 +460,7 @@
       <p><b>R5 轨迹：</b><span class="mono">GET .../planning-attempts/{id}/trace</span> 只读六步流水线；生成仍零写入，前端不做页面。</p>
     </div>
   </div>
-  <div class="note" style="margin-top:1.4vh"><b>边界：</b>#124 只有 jsdom 用例；A11–A13 已用真实浏览器 CDP 在 1440 宽实测九页并截图，三项与五项专项通过，证据见 <span class="mono">docs/testing/evidence/2026-11-08/redesign/acceptance/</span>；axe 扫描仍未做。</div>
+  <div class="note" style="margin-top:1.4vh"><b>边界：</b>#124 只有 jsdom 用例；A11–A13 已用真实浏览器 CDP 在 1440 宽实测九页并截图，三项与五项专项通过，证据见 <span class="mono">docs/testing/evidence/2026-11-08/redesign/acceptance/</span>；axe-core 4.14.0 已扫十页双主题、违例 268 → 0（深 98 → 0、浅 170 → 0），读屏仍未实测。</div>
   <div class="foot"><span>原则：接口已落地 ≠ 页面已上线；结论按证据范围写</span><span class="page"></span></div>
 </section>
 

@@ -88,7 +88,8 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 覆盖率基线（不设门槛） | 已记录 | `docs/testing/coverage-baseline.md`（2836 stmts / 169 miss / 94%，2026-11-13 深夜实测，201 条用例同批） |
 | CI 绿 | 已验证 | PR #55 `41684823088`；PR #57 `41688478657`（backend 57s / frontend 36s）；PR #59 `41691008030`（backend 49s / frontend 44s）；PR #84（backend pass / frontend pass）；PR #159（backend pass 1m51s / frontend pass 52s）；#181 `43540852136`（backend 1m52s / frontend 1m7s） |
 | **人工浏览器 UI 点检** | **未做** | 闸 4 以接口级证据条件关闭（`D-2026-11-04-01`）；自动化走查不等同人工确认 |
-| **A11–A13 视觉验收** | **通过（CDP 实测）** | 真实浏览器 Chrome + CDP、1440×900，逐页测九个页面并留九页截图与 `acceptance-measure.json`；A11/A12/A13 逐页通过，五项专项（正文字号、行宽、六档字号、表格与看板对齐、折叠区焦点）全部通过；同一目录含讲稿彩排 `rehearsal-steps.json`（任务 5→8、统计 20 与预期一致）；axe 扫描仍未做；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
+| **A11–A13 视觉验收** | **通过（CDP 实测）** | 真实浏览器 Chrome + CDP、1440×900，逐页测九个页面并留九页截图与 `acceptance-measure.json`；A11/A12/A13 逐页通过，五项专项（正文字号、行宽、六档字号、表格与看板对齐、折叠区焦点）全部通过；同一目录含讲稿彩排 `rehearsal-steps.json`（任务 5→8、统计 20 与预期一致）；证据 `docs/testing/evidence/2026-11-08/redesign/acceptance/` |
+| **axe 扫描与键盘遍历** | **通过（机器可判定子集）** | axe-core 4.14.0 + headless Chrome 在 8080 真实数据扫十页 × 浅/深：违例合计 268 → 0（深 98 → 0、浅 170 → 0），`/goals/new`、`/settings/model` 补扫均 0；十页 Tab 无焦点陷阱、弹窗焦点不外泄、焦点环未被裁切；**读屏（NVDA/VoiceOver）未实测**，不等价于 WCAG AA 合规；证据 `docs/testing/evidence/2026-11-14/a11y/` |
 | 任务看板页 | 已实现 | `/goals/:goalId/board` 四列；改状态复用 `PATCH` + `sourceVersion`；PR #99 |
 | 仪表盘页 | 已实现 | `/dashboard` 接 stats 七字段，与目标详情同源；PR #112 / #116 |
 | 智能体会话接口（R12） | 接口与只读页均已实现 | `0006`/`0007` 建表；`POST/GET /api/v1/agent-sessions`、`POST /{id}/messages`；消息幂等 + 服务端序号 + 按用户隔离；前端 `/goals/:goalId/sessions`（#178） |
@@ -142,7 +143,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 4. 不把自动化 UI 走查当人工验收：闸 4 仍为条件关闭。
 5. 不把本机单用户性能数字当生产容量：样本 8–20、串行请求、数据量为默认种子方案；并发仅覆盖单进程 ≤10 线程，无 P99、无多实例、无长稳。
 6. 不把浏览器端到端当已通过：本轮 `Not Verified`（容器无外网、宿主完整链路未跑通），不以截图或局部步骤替代；解除需同时满足：可访问外网或预装 Playwright、获准写入隔离测试库、完整链路跑通并留日志。
-7. 不把 A11–A13 说成「全部验收通过」：本轮验的是视觉三轴与五项专项，方式是真实浏览器 CDP、1440 宽、九页截图（`docs/testing/evidence/2026-11-08/redesign/acceptance/`）；axe 扫描与读屏走查仍未做。
+7. 不把 A11–A13 说成「全部验收通过」：本轮验的是视觉三轴与五项专项，方式是真实浏览器 CDP、1440 宽、九页截图（`docs/testing/evidence/2026-11-08/redesign/acceptance/`）；axe 扫描已另行完成（axe-core 4.14.0 十页双主题违例 268 → 0），读屏（NVDA/VoiceOver）走查仍未做。
 
 ## 7. 新主 Agent 30 分钟接手验证
 
@@ -162,7 +163,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 
 - **BLOCK**：生产/共享环境（缺主机、域名、TLS、密钥管理），不得声称可部署。
 - **真实 provider**：已接入 DeepSeek（#178，key 在本机 `.env` 或 `/settings/model` 的加密列，只回显末四位）；运行时 `effective=openai` / `fallback=false`；mock 兜底仍有测试覆盖，`planner-eval` 的 mock 数字只证明链路可复跑。
-- **Not Verified**：人工 UI 点检、读屏/Tab 顺序/axe 扫描；浏览器端到端（解除前置条件见 §6 第 6 条）。
+- **Not Verified**：人工 UI 点检、读屏（NVDA/VoiceOver）；浏览器端到端（解除前置条件见 §6 第 6 条）。
 - 后端改代码后必须 `docker compose restart backend`（容器内 uvicorn 不热重载）。
 - 备份/恢复只走 `scripts/backup.ps1` / `scripts/restore.ps1`（只写新建临时库，拒绝覆盖开发库）；发布回滚口径见 `docs/dev/release-and-rollback.md`，不适用于生产。
 - 密钥只在本机 `.env` 或页面写入的加密列；提交前确认 `git status` 不含 `.env`。

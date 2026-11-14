@@ -40,7 +40,7 @@
 | --- | --- | --- | --- |
 | **必须能演示** | 8 分钟主链路：登录 → 三个演示目标 → 看板拖拽 → 执行记录保存 → 方案预览/确认 → 统计/日历 | 在 8080 上按 [defense-8min-script.md](../demo/defense-8min-script.md) 一次跑完，每步有截图或终端输出 | [evidence/2026-11-08/redesign/acceptance](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §3 全通过 |
 | **必须能复现** | 后端 `214 passed`、前端 `25 文件 / 158 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0009` | 命令跑出上述数字；不一致即失败 | CI run `43581439332`（#194）；[coverage-baseline](../testing/coverage-baseline.md) |
-| **论文口径** | docx `40 页 / 21629 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段后 Word COM 重生成实测）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
+| **论文口径** | docx `40 页 / 22073 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段与可访问性段后 Word COM 重生成实测）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | **加分项（不作为验收门槛）** | 单机监控栈（Prometheus/Grafana/Loki + 4 条告警）、备份恢复演练（RTO 3.79 s）、边缘限流/安全头、性能基线、315 任务规模、8 条并发用例 | 有命令与真实输出即可，不承诺生产级 | [delivery-checklist](../demo/delivery-checklist.md) §3；[evidence 目录](../testing/evidence/) |
 | **明确不承诺** | 生产可用性、真实模型生成质量、浏览器 E2E 自动化入 CI、A11 人工视觉复核（除已留证据页） | 一律按 `Not Verified` / `BLOCK` 写 | [delivery-checklist](../demo/delivery-checklist.md) §6 |
 
@@ -215,7 +215,7 @@ git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `
 | 前端测试 | `25 文件 / 158 用例`（2026-11-14 实测；较上一版 +1 文件 / +7 用例，来自模型配置页） | `npm test`（本机） |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0009_model_settings_audit` | `alembic current`（文档/CI 记录） |
-| 论文 docx | `40 页 / 21629 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段后 Word COM 重生成实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
+| 论文 docx | `40 页 / 22073 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段与可访问性段后 Word COM 重生成实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
 | 演示数据 | `demo@goalroute.dev`：**3 目标 / 17 任务 / 1 待审**；`reset` 后为 1 目标 / 5 任务，`reset + seed` 回到当前值 | `psql` 计数；[demo 路由](../../backend/app/api/routes/demo.py) |
 | 深色主题 | 第五轮深色主题已合入（#189 实现与证据、#188 设计决定/论文/答辩材料）：双层 token、四组语义色三元组、26/26 对比度实测通过；浅色未重做。见 [doc 12](../design/12-visual-and-motion-references.md) §10 与 [`evidence/2026-11-14/round5-dark/`](../testing/evidence/2026-11-14/round5-dark/README.md)（23 张 PNG + 量测 JSON） | 目录内 `README.md`、`contrast-dark.json` |
 | 本轮视觉收尾 | #203–#206（`08b6479`）：1280 列宽下任务表列宽策略与操作列常显；执行记录首屏容器化；看板与任务表共用状态胶囊、列内空态与列头副标题统一；日历跨月日期对比度、排序提示与列按钮可用性；方案历史/会话记录空态不再横贯分隔线。改前基线 `round6-audit/`、改后复测 `round7-audit/`，逐项对应见 [`evidence/2026-11-14/round6-audit/README.md`](../testing/evidence/2026-11-14/round6-audit/README.md) | 目录内 `README.md`、`measure-*.json` |
