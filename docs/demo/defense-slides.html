@@ -463,6 +463,28 @@
   <div class="foot"><span>原则：接口已落地 ≠ 页面已上线；结论按证据范围写</span><span class="page"></span></div>
 </section>
 
+<!-- 附 3 深色主题与语义色 -->
+<section class="slide">
+  <div class="kicker">附 · 主题与语义色</div>
+  <h2>深色不是反色：先定对比度档位，再反推取值</h2>
+  <div class="grid2">
+    <div class="card" style="padding:1.2vh 1vw;justify-content:center">
+      <img src="../testing/evidence/2026-11-14/round5-dark/dashboard-1440-dark.png" alt="深色主题下的统计页（1440×900）" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px">
+      <p style="font-size:1.35vh">深色 1440：统计页（同一组件结构，只换 token 取值）</p>
+    </div>
+    <div class="card">
+      <h3>双层 token，页面不写裸色值</h3>
+      <p><b>第一层：</b>shadcn 语义变量（背景/前景/卡片/浮层/边框/主色）；<b>第二层：</b><span class="mono">--gr-*</span> 业务别名。深色只在 <span class="mono">.dark</span> 覆盖需单独校准的档位，浅色取值本轮未改。</p>
+      <h3>先定档位，再选颜色</h3>
+      <p>正文 ≥7:1（实测 17.66/14.80）；次要与主色 ≥4.5:1（7.08/5.99）；四组语义文字对语义底 ≥4.5:1（6.61–8.36）；轮廓描边 ≥3:1（3.17–3.79）；纯装饰行线 ≥1.5:1。</p>
+      <h3>语义色成对，层级靠明度</h3>
+      <p>逾期/临期/受阻/完成均为「文字 + 15–16% 底色 + 边框」；画布 <span class="mono">#0b0d10</span> &lt; 列 <span class="mono">#12151a</span> &lt; 卡片 <span class="mono">#1c2029</span> &lt; 浮层 <span class="mono">#262b35</span>，阴影不背层级。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.4vh"><b>证据：</b>26 组对比度组合实测全部通过（<span class="mono">contrast.mjs</span>），23 张深/浅截图与量测见 <span class="mono">docs/testing/evidence/2026-11-14/round5-dark/</span>；浅色以 2026-11-08 九页为回归基线。</div>
+  <div class="foot"><span>原则：颜色按职责定档位，不按观感调</span><span class="page"></span></div>
+</section>
+
 </div>
 <div class="hint">← → 翻页 · F 全屏 · P 打印/导出 PDF</div>
 <script>

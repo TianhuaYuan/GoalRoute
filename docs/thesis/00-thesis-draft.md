@@ -161,6 +161,8 @@
 
 前端在 api 模式接通真实接口（目标、方案、任务状态、执行记录、统计、日历与审计）；审计为后端只读接口，前端在目标详情提供变更历史视图，无独立审计页。本轮补充：skip link 与 `nav`/`main` 地标、`aria-busy`、图表 `role="img"` 与汇总 `aria-label`、全局错误 `Alert` + 「重试」、日历失败重试与空态文案。新增 Vitest/jsdom/Testing Library 仅作 `devDependencies`，运行时不新增依赖。**读屏与 axe 扫描仍未验证**；A11–A13 视觉验收已用真实浏览器 CDP 在 1440 宽实测九页并通过（证据见 [`../testing/evidence/2026-11-08/redesign/acceptance/README.md`](../testing/evidence/2026-11-08/redesign/acceptance/README.md)）。
 
+视觉层在第五轮迭代增补深色主题，作为浅色的等价第二主题：不改布局与组件结构，只替换 token 取值。实现为双层 token——第一层是 shadcn 语义变量（`--background`、`--foreground`、`--card`、`--popover`、`--border`、`--accent-strong` 等），第二层是业务别名 `--gr-*`（`--gr-canvas`、`--gr-surface`、`--gr-track`、`--gr-row-line` 与四组语义色），深色只在 `.dark` 下重定需要单独校准的档位，浅色原有取值不动。配色不是凭感觉挑颜色：先按职责确定对比度档位——正文对画布与卡片 ≥7:1、次要文字与主色 ≥4.5:1、语义色的文字对语义底 ≥4.5:1、承担轮廓的描边 ≥3:1、纯装饰的表格行线 ≥1.5:1——再反推取值；深色下 26 组组合浏览器实测全部达标（正文 17.66、次要文字 7.08、四组语义文字 6.61–8.36、描边 3.17–3.79）。语义色以「文字 + 底色 + 边框」三元组成对使用，底色由语义色按 15%–16% 混入卡片色，卡片明度变化时底色自动跟随。层级由「画布 < 看板列 < 卡片 < 浮层」的明度差（`#0b0d10`、`#12151a`、`#1c2029`、`#262b35`）和 1px 描边表达，阴影只补极轻的纸面感，不承担层级。主题选择写入 `localStorage`，首次访问跟随系统 `prefers-color-scheme`；量测与截图见 [`../testing/evidence/2026-11-14/round5-dark/README.md`](../testing/evidence/2026-11-14/round5-dark/README.md)。
+
 ### 5.3 交付与运维
 
 提供 `docker compose` 一键启动、演示脚本与交付清单；备份与恢复脚本化为 `scripts/backup.ps1` / `scripts/restore.ps1`，发布与回滚流程见 [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)（仅本机 Docker 口径）。CI 运行后端测试与 `ruff`/`mypy`、前端单测与构建，不部署。

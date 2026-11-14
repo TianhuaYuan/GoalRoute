@@ -24,8 +24,8 @@
 | 论文正式稿 | Word `.docx`（封面占位、中英文摘要、目录域、第 1–7 章、图表编号、参考文献、附录 A/B） | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | 论文图表 | 图 4-1～4-4、图 6-1（PNG，已嵌入 Word） | `docs/thesis/figures/` |
 | 学校模板清单 | 24 项待按学校模板调整事项 | `docs/thesis/school-template-checklist.md` |
-| 答辩幻灯片 | 15 页自包含 HTML（P1–P13 正文 + P14–P15 补充页；16:9、键盘翻页、可打印 PDF） | `docs/demo/defense-slides.html` |
-| 答辩讲稿 | 8 分钟要点（P1–P13 分段）+ 问答准备；P14–P15 为补充页；现场可照念照点版见 `defense-8min-script.md` | `docs/demo/defense-script-8min.md` |
+| 答辩幻灯片 | 16 页自包含 HTML（P1–P13 正文 + P14–P16 补充页；16:9、键盘翻页、可打印 PDF） | `docs/demo/defense-slides.html` |
+| 答辩讲稿 | 8 分钟要点（P1–P13 分段）+ 问答准备；P14–P16 为补充页；现场可照念照点版见 `defense-8min-script.md` | `docs/demo/defense-script-8min.md` |
 | 决策 | 代决记录（含 U-08 阈值、U-10 纠错、可观测性、CI） | `docs/ai/DECISIONS.md` |
 
 ## 2. 一键复现（评审方按顺序执行）
