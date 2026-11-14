@@ -61,7 +61,7 @@
 | 编号 | 检查项 | 结果 |
 | --- | --- | --- |
 | C1 | Mock 结果是否标 Mock | `docs/thesis/04`、`planner-eval` 均显式「仅 mock」 |
-| C2 | 真实 provider 缺 key | 文档一致写明未产出模型质量数字 |
+| C2 | 真实 provider 状态 | 2026-11-13 #178 已接入 DeepSeek（本机 `.env`）；文档保留「mock 结果标 mock」口径，真实评测数字另见证据目录 |
 | C3 | Mock 能否充当 Confirm Pass | 所有可编辑文档一致禁止 |
 | C4 | API 模式写入走查 | 保持 `Not Verified`，无截图冒充 |
 

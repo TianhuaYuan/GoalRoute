@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `a5e2792`（#180 已合入评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步；其前 `3072bc8` 为 #179 对齐批、`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `c3668d0`（#181 快照与台账对齐；其前 `a5e2792` 为 #180 评测集 v3 断言全量、10 轮分布、确定性对照、提示词 v2.3 与论文/治理同步，`3072bc8` 为 #179 对齐批，`7c8ea90` 为 #178 真实 provider 批）。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,7 +9,7 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `a5e2792`（#180）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线。后端 201 passed / 前端 24 文件 149 用例 |
+| 现在在哪 | `origin/main` = `c3668d0`（#181）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）已上线。后端 201 passed / 前端 24 文件 149 用例 |
 | 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-08 实机彩排留了截图；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）在「截止日期 × 目标体量」冲突场景系统性失败（empty-goal 类用例三版提示词均 7–9/10 败，max 1.6 倍周负载），提示词层修不掉——升级为校验拒绝需用户批准；② 完整业务联调仍是接口级证据，**人工 UI 点检未做**；③ 浏览器/UI 下真实 provider 路径未点检；④ 消融与其他模型/温度对比未做（分布仅单一配置） |
@@ -39,7 +39,7 @@
 | 类别 | 内容 | 判定标准 | 证据 |
 | --- | --- | --- | --- |
 | **必须能演示** | 8 分钟主链路：登录 → 三个演示目标 → 看板拖拽 → 执行记录保存 → 方案预览/确认 → 统计/日历 | 在 8080 上按 [defense-8min-script.md](../demo/defense-8min-script.md) 一次跑完，每步有截图或终端输出 | [evidence/2026-11-08/redesign/acceptance](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §3 全通过 |
-| **必须能复现** | 后端 `165 passed`、前端 `20 文件 / 129 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0007` | 命令跑出上述数字；不一致即失败 | CI run `42471440108`；[coverage-baseline](../testing/coverage-baseline.md) |
+| **必须能复现** | 后端 `201 passed`、前端 `24 文件 / 149 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0007` | 命令跑出上述数字；不一致即失败 | CI run `43540852136`；[coverage-baseline](../testing/coverage-baseline.md) |
 | **论文口径** | docx `39 页 / 19 表 / 5 图`（2026-11-13 第三批手术后 Word 实测）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | **加分项（不作为验收门槛）** | 单机监控栈（Prometheus/Grafana/Loki + 4 条告警）、备份恢复演练（RTO 3.79 s）、边缘限流/安全头、性能基线、315 任务规模、8 条并发用例 | 有命令与真实输出即可，不承诺生产级 | [delivery-checklist](../demo/delivery-checklist.md) §3；[evidence 目录](../testing/evidence/) |
 | **明确不承诺** | 生产可用性、真实模型生成质量、浏览器 E2E 自动化入 CI、A11 人工视觉复核（除已留证据页） | 一律按 `Not Verified` / `BLOCK` 写 | [delivery-checklist](../demo/delivery-checklist.md) §6 |
@@ -96,7 +96,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | `POSTGRES_PASSWORD` | **必改** | 数据卷已存在时必须与建卷时一致；换口令只能 `down -v`（会清库） |
 | `POSTGRES_HOST_PORT` | `5432` 被占用改 `5433` | 容器内仍是 5432，`DATABASE_URL` 不用动 |
 | `DEMO_DATA_ENABLED` | 需要演示数据时改 `true` | 打开后暴露两个**写**接口；公开环境必须 `false` |
-| `MODEL_PROVIDER` / `MODEL_API_KEY` 等 | 接真实模型时 | 留空 = 确定性 provider，无 key 也能跑通 |
+| `MODEL_PROVIDER` / `MODEL_API_KEY` 等 | 接真实模型时 | 留空 = 确定性 provider，无 key 也能跑通；当前本机已配 DeepSeek key，诊断 `effective=openai`、`fallback=false` |
 | `GRAFANA_ADMIN_PASSWORD` | 仅 `--profile observability` | 其余场景留占位值 |
 | `SESSION_COOKIE_SECURE` | 一般不动 | 默认 `true`；`localhost` 属安全上下文，不受影响 |
 
@@ -145,7 +145,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | 0 对齐 | 拉最新、确认工作区干净、确认基线 | `git fetch origin`；`git rev-parse --short origin/main`；`git status --short` |
 | 1 开分支 | 从最新 `origin/main` 开短分支 | `git switch -c fix/<scope>-<short> origin/main` |
 | 2 改 | 只改本任务相关文件；补成功与失败路径测试；同步受影响文档 | 不并行编辑同一文件；不动 `docs/thesis/`、`docs/demo/` 正文 |
-| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | `pytest -q` → `165 passed`；`ruff`/`mypy` 0 错；`npm test` → `20/129`；`npm run build` 通过 |
+| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | `pytest -q` → `201 passed`；`ruff`/`mypy` 0 错；`npm test` → `24/149`；`npm run build` 通过 |
 | 4 提 PR | 说明“做了什么 / 怎么验证 / 未做什么 / 影响数字吗” | `gh pr create`；未跑的验证必须写出来 |
 | 5 等 CI | `backend` 与 `frontend` 两个 job 都绿 | `gh pr checks --watch`；红了一律不合 |
 | 6 合并 | squash 合并、删远端分支 | `gh pr merge --squash --delete-branch` |
@@ -167,88 +167,72 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 
 ## 9. 现在停在哪（实测快照）
 
-git / CI 于 2026-11-14 早对照 `origin/main` = `a5e2792`（#180）复核。容器、分支、CI 与工作树为当场实测；测试计数、覆盖率、OpenAPI 与论文数字沿用 2026-11-13 已归档实测（[coverage-baseline](../testing/coverage-baseline.md)、[PROJECT_STATUS](../PROJECT_STATUS.md) §1），本次未复跑。
+git / CI / 容器 / 分支 / 测试于 2026-11-14 早对照 `origin/main` = `c3668d0`（#181）当场实测：后端 `pytest -q` 与前端 `npm test` 本次均重新跑过，工作树、分支、容器、磁盘亦为当场读数。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
-| `origin/main` | `a5e2792`（#180 评测集 v3 断言全量、10 轮分布、提示词 v2.3 squash；其前 `3072bc8` 为 #179 对齐批、`7c8ea90` 为 #178） | `git rev-parse --short origin/main` |
-| 最近提交 | `a5e2792` #180 / `3072bc8` #179 / `7c8ea90` #178 / `aa35836` #177 / `5e5a758` #176 / `8e711a6` #175 | `git log --oneline -6` |
+| `origin/main` | `c3668d0`（#181 文档快照与台账对齐；其前 `a5e2792` 为 #180、`3072bc8` 为 #179、`7c8ea90` 为 #178） | `git rev-parse --short origin/main` |
+| 最近提交 | `c3668d0` #181 / `a5e2792` #180 / `3072bc8` #179 / `7c8ea90` #178 / `aa35836` #177 / `5e5a758` #176 | `git log --oneline -6` |
 | 开放 PR | 0（本对齐 PR 之外无其他开放 PR） | `gh pr list --state open` |
-| CI | #180 的 run `43445967610`：`backend` success（1m36s）、`frontend` success（1m10s）；#179 的 run `43434906581` 亦双绿 | `gh pr checks 180` / `gh pr checks 179` |
-| 运行容器 | 5 个 healthy：backend(8000) / db(5432) / redis(6379) / grafana(3000) / frontend-app(8080，容器名 `goalroute-frontend`)；postgres-exporter / redis-exporter / edge 未起。`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200 | `docker ps`；`curl localhost:8000/api/v1/ready`；`curl -o /dev/null -w %{http_code} localhost:8080/` |
-| 后端测试 | `201 passed`（2026-11-13 深夜容器实测，评测集 v3 + 提示词 v2.3 后；覆盖率 `2836 / 169 / 94%`） | `docker compose exec -T backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
-| 后端测试文件 | 25 个 `test_*.py` | `Get-ChildItem backend/tests -Recurse -Filter test_*.py` |
-| 前端测试 | `24 文件 / 149 用例`（2026-11-13 本机实测；新页：方案历史 / 智能体会话） | `npm test`（本机）；`frontend/src/**/*.test.tsx` 计数 |
+| CI | #181 的 run `43540852136`：`backend` success（1m52s）、`frontend` success（1m7s） | `gh run view 43540852136` |
+| 运行容器 | 9 个 Up：5 个 GoalRoute healthy（backend 8000 / db 5432 / redis 6379 / grafana 3000 / frontend 8080）+ 4 个 shiping-ragflow（es / mysql / redis / ragflow-cpu）。`/api/v1/ready` 返回 `{"status":"ok"}`；`http://127.0.0.1:8080/` 返回 200，线上 `index-C0-kBLhq.js` 的 SHA256 与磁盘 `frontend/dist` 同名文件一致 | `docker ps`；`Invoke-WebRequest`；`Get-FileHash` |
+| 后端测试 | `201 passed`（2026-11-14 容器实测复跑；覆盖率 `2836 / 169 / 94%` 沿用 2026-11-13 同批） | `docker exec goalroute-backend python -m pytest -q`；[coverage-baseline](../testing/coverage-baseline.md) |
+| 后端测试文件 | 25 个 `test_*.py` | `pytest --collect-only -q` 按文件聚合 |
+| 前端测试 | `24 文件 / 149 用例`（2026-11-14 本机 `npm ci` 后实测） | `npm test`（本机） |
 | OpenAPI | 对外 `30 路径 / 36 操作`（本机含 demo 两条为 `32/38`） | [api-skeleton](../design/api-skeleton.md) §14 |
 | 迁移 | 单 head `0007_agent_message_idempotency` | `alembic current`（文档/CI 记录） |
-| 论文 docx | `39 页 / 19 表 / 5 图`（2026-11-13 第三批手术后 Word 实测、目录域刷新：新增十轮分布与提示词迭代两段、表6-3 重写为 v3 口径） | [PROJECT_STATUS](../PROJECT_STATUS.md) §1 |
-| 本地分支 / 工作树 | 本工作树仅 `main` 一个本地分支；工作树 1 个（`GoalRoute`，`a5e2792 [main]`）；远端分支 88 个（`git branch -r` 实测，`git branch -a` 计 89 行） | `git branch`、`git worktree list` |
+| 论文 docx | `39 页 / 21233 字 / 19 表 / 5 图`（2026-11-14 provider 口径修正后 Word COM 重生成实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
+| 本地分支 / 工作树 | 本地分支 1 个（`main`），工作树 1 个（`D:/Project/graduation project/GoalRoute`，`c3668d0 [main]`），远端分支 84 个 | `git branch`、`git worktree list`、`git for-each-ref refs/remotes/origin` |
 
 ## 10. 待办与遗留
 
-> 10.1–10.3 仍是 2026-11-08、`main` = `bce3121` 的工作树记录，本次未复测。10.4 于 2026-11-14 按 `origin/main` = `a5e2792` 对齐（#180 后）。每项都给复核命令；未决定的事不要自行处理。
+> 10.1–10.5 已于 2026-11-14 按 `origin/main` = `c3668d0` 全部复核重写；2026-11-08 的工作树记录已失效，不要再去 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01` 或同级 `GoalRoute-wt-*` 目录找东西。每项都给复核命令；未决定的事不要自行处理。
 
-### 10.1 需用户决策：两个工作树的未提交改动
+### 10.1 工作树与未提交改动（已关闭）
 
-`GoalRoute-wt-demo`：**7 项**（`git -C ../GoalRoute-wt-demo status --porcelain`）
+2026-11-14 实测：工作树只有 1 个（`D:/Project/graduation project/GoalRoute`），`git status --short` **无输出**，`git stash list` 为空。此前记录的 `GoalRoute-wt-demo`（7 项）、`GoalRoute-wt-test`（5 项）目录在 `D:\Project` 与 `C:\Users\Tianhua\Documents`（深度 ≤5）下均不存在，无改动可找回，也无需再决定“提交 / 导出补丁 / 丢弃”。
 
-| 文件 | 类型 | 内容 |
-| --- | --- | --- |
-| `frontend/src/pages/TasksPage.tsx` | 已修改 | `+12 / −11`，任务页行内调整 |
-| `docs/demo/fault-fallback.md` | 新增 | 演示故障兜底说明 |
-| `docs/testing/evidence/2026-11-defense/` | 新增目录 | 答辩彩排证据 |
-| `scripts/demo-seed.ps1` | 新增 | 写入演示种子数据 |
-| `scripts/demo-seed-data.json` | 新增 | 种子数据文件 |
-| `scripts/demo-reset.ps1` | 新增 | 重置 `演示 · ` 前缀数据 |
-| `scripts/demo-up.ps1` | 新增 | 一键起演示环境 |
-
-`GoalRoute-wt-test`：**5 项**（`git -C ../GoalRoute-wt-test status --porcelain`），合计 4 个已修改文件 `+31 / −18`，另 1 个未跟踪目录
-
-| 文件 | 类型 | 内容 |
-| --- | --- | --- |
-| `backend/tests/api/test_concurrency_rounds.py` | 已修改 | 并发轮次用例调整 |
-| `backend/tests/api/test_requirement_gaps.py` | 已修改 | 需求缺口用例调整 |
-| `docs/testing/coverage-baseline.md` | 已修改 | 覆盖率基线数字更新 |
-| `docs/testing/evidence/2026-11-defense/pytest-full.txt` | 已修改 | 全量 pytest 输出 |
-| `.wheels/` | 新增目录 | 离线 wheel 缓存 |
-
-三个选项：**提交成新 PR** / **`git diff` 导出补丁后丢弃** / **直接丢弃**。未决定前不要 `worktree remove`（git 会以 dirty 拒绝，且改动会丢）。
-
-### 10.2 已 squash 合并、分支仍存在的 19 个
-
-清理工作树时只删了目录，分支一个没删。对应关系如下（`git -C ../GoalRoute branch` 可逐个核对）：
+复核命令：
 
 ```
-docs/architecture-defense                  # PR #98
-feat/backend-agent-sessions                # PR #127
-data/model-docs-and-missing-entities       # PR #110
-docs/ui-visual-system-r1                   # PR #106
-docs/frontend-visual-motion-refs           # PR #143
-docs/editorial-consistency                 # PR #104
-fix/frontend-execution-time                # PR #128
-feat/frontend-audit-fixes                  # PR #150
-docs/org-multi-agent-governance            # PR #108
-infra/stack-edge-security                  # PR #111
-infra/stack-backup                         # PR #113
-feat/frontend-ui-decard                    # PR #114
-infra/stack-ops                            # PR #115
-cursor-hard-boundaries                     # PR #126（内容零变化）
-docs/oss-research-2026-11                  # PR #100
-perf/baseline-scale-and-capacity           # PR #112
-docs/product-faq                           # PR #97
-security/hardening-audit                   # PR #102
-docs/status-snapshot-20261107              # PR #129
+git -C "D:\Project\graduation project\GoalRoute" status --short
+git -C "D:\Project\graduation project\GoalRoute" stash list
+git -C "D:\Project\graduation project\GoalRoute" worktree list
 ```
 
-**必须用 `git branch -D` 而不是 `-d`**：squash 合并把整条分支压成 `main` 的一个新提交，原分支提交不在 `main` 的祖先链上，`-d` 的 ancestry 检查会判“未合并”并拒绝。删前逐个确认对应 PR 已合并，不要批量无差别 `-D`。
+### 10.2 分支（已收敛）
+
+2026-11-14 实测：本地分支 **1 个**（`main` = `c3668d0`），`git stash list` 为空，无 tag。旧记录里的 19 个本地残留分支已不存在，`git branch -D` 的批量删除注意事项随之失效。
+
+远端仍有 **84** 个 `origin/*` head（含 #174–#181 留下的 `cursor/*`、`docs/*`、`feat/*`）。squash 合并后这些 head 相对 `main` 仍显示 1–2 个提交属正常现象，不代表有未合入工作。是否清理远端分支需用户决定，本次不动。
+
+复核命令：
+
+```
+git branch -vv
+git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes/origin | Sort-Object
+```
 
 ### 10.3 容器与环境遗留
 
-| 项 | 事实 | 处理方式 |
+2026-11-14 `docker ps -a` 实测：运行中 9 个（5 个 GoalRoute healthy + 4 个 shiping-ragflow），**已退出未删除 10 个**。这些容器都不再被任何工作树目录引用（`GoalRoute-wt-*` 已不存在），删除不会影响当前演示环境：
+
+| 容器 | 状态 | 镜像/端口 |
 | --- | --- | --- |
-| `GoalRoute-wt-demo2` 上的容器 | `goalroute-frontend-dev-1`，`Exited (1) 29 小时前`，镜像 `node:22-slim`，挂载 `GoalRoute-wt-demo2/frontend` 与卷 `goalroute_frontend_node_modules` | 删该工作树**之前**先 `docker rm goalroute-frontend-dev-1`，否则目录仍被引用 |
-| 已删除的 19 个工作树 | 文件被系统移入**回收站**，磁盘未立即释放（删除前后 `Get-PSDrive C` 差值 `0.00 GB`） | 清空回收站后才真正回收；不要用脚本/工具去清，需用户手动操作 |
-| 运行中容器 | 7 个仍指向 `GoalRoute` 与 `GoalRoute-wt-infra` | 不要停、不要 `docker rm`，它们服务于当前演示环境 |
+| `goalroute-backend-demo` | Exited (137)，6 天 | 后端演示实例 |
+| `goalroute-edge` | Exited (127)，6 天 | edge 反代 |
+| `goalroute-prometheus` | Exited (127)，6 天 | 可观测 |
+| `goalroute-backend-metrics` | Exited (127)，6 天 | 可观测 |
+| `goalroute-promtail` | Exited (127)，6 天 | 可观测 |
+| `goalroute-loki` | Exited (127)，6 天 | 可观测 |
+| `goalroute-frontend-dev-1` | Exited (254)，16 小时 | `node:22-slim`，前端 dev |
+| `goalroute-postgres-exporter` | Exited (2)，42 小时 | 可观测 |
+| `goalroute-redis-exporter` | Exited (0)，42 小时 | 可观测 |
+| `goalroute-frontend-1` | Exited (0)，11 小时 | 前端静态服务 |
+
+处理方式：逐个 `docker rm <name>` 即可（不是 `docker compose down`，避免动到运行中的 5 个 GoalRoute 服务）。**不要停、不要删除运行中的 backend/db/redis/grafana/frontend 与 shiping-ragflow 四件套**。
+
+复核命令：`docker ps -a --format "{{.Names}}|{{.Status}}"`
 
 ### 10.4 其他待办
 
@@ -263,6 +247,14 @@ docs/status-snapshot-20261107              # PR #129
 | 覆盖率 | 94%（2836 / 169，2026-11-13 深夜实测） | 已复测，本项关闭 | [coverage-baseline](../testing/coverage-baseline.md) |
 | 质量口径 v1 扩展 | **已完成并合入 #180**（`GR-T-142`/`-143` 已回填台账）：断言全 10 例、10 轮分布（v2.1 88/100、v2.3 91/100）、确定性对照 10/10、提示词 v2.3 修复 tight 例。**新遗留**：empty-goal 类场景 Q1 系统性失败（9/10），升级为校验拒绝需用户批准 | 用户批准 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §9/§10 |
 | `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
+
+### 10.5 本轮实测的三个坑
+
+| 项 | 事实 | 处理 |
+| --- | --- | --- |
+| 10 个已退出未删容器 | 见 10.3，最长 6 天 | 逐个 `docker rm`；不要 `docker compose down` |
+| `GH_TOKEN` 对私有库无权限 | 环境里的 `GH_TOKEN`（`ghu_`）访问 `TianhuaYuan/GoalRoute` 返回 404 | 用 keyring 的 `gho_` 令牌：`$env:GH_TOKEN=$null; $env:GITHUB_TOKEN=$null; gh pr list ...` |
+| 一次 `git fetch` 权限拒绝 | 2026-11-14 09:42 `git fetch --all --prune` 报 `.git/FETCH_HEAD: Permission denied`，紧接重试退出码 0；当时未查到 `git` 进程 | 原因**未确认**；遇此先原样重试，不要删除或改写 `.git/FETCH_HEAD` |
 
 ## 11. 读什么、按什么顺序
 
