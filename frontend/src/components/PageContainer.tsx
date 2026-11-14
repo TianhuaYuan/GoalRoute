@@ -17,6 +17,11 @@ interface PageContainerProps {
   title: string;
   /** 标题只给读屏和 SEO，不占视觉首屏（详情页用面包屑承担视觉标题） */
   srOnlyTitle?: boolean;
+  /**
+   * 页头标题档位。默认 page（28/36）承担视觉主角；
+   * 以数值为主角的页面（统计）用 section（24/32）让位，避免首屏出现两个 28。
+   */
+  headingSize?: 'page' | 'section';
   breadcrumb?: PageBreadcrumbItem[];
   extra?: ReactNode;
   children: ReactNode;
@@ -25,6 +30,7 @@ interface PageContainerProps {
 export function PageContainer({
   title,
   srOnlyTitle,
+  headingSize = 'page',
   breadcrumb,
   extra,
   children,
@@ -64,7 +70,10 @@ export function PageContainer({
           ) : null}
           <h1
             className={cn(
-              'm-0 text-xl leading-7 font-semibold tracking-[-0.01em] text-foreground',
+              'm-0 font-semibold',
+              headingSize === 'section'
+                ? 'text-[length:var(--gr-text-h2)] leading-[var(--gr-leading-h2)] tracking-[-0.01em] text-[var(--gr-muted)]'
+                : 'text-2xl tracking-[-0.02em] text-foreground',
               'max-md:text-lg',
               srOnlyTitle && 'sr-only'
             )}

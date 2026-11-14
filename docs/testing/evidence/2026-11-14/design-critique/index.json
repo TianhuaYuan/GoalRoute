@@ -1,0 +1,82 @@
+{
+  "capturedAt": "2026-11-14T15:35:17.016Z",
+  "base": "http://127.0.0.1:8080",
+  "theme": "light",
+  "pages": {
+    "login": {
+      "path": "/login",
+      "shot": "shots/login.png",
+      "metricsFile": "metrics/login.json"
+    },
+    "goals": {
+      "path": "/goals",
+      "shot": "shots/goals.png",
+      "metricsFile": "metrics/goals.json",
+      "textNodes": 67
+    },
+    "goal-detail": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+      "shot": "shots/goal-detail.png",
+      "metricsFile": "metrics/goal-detail.json",
+      "textNodes": 76
+    },
+    "board": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+      "shot": "shots/board.png",
+      "metricsFile": "metrics/board.json",
+      "textNodes": 61
+    },
+    "tasks": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+      "shot": "shots/tasks.png",
+      "metricsFile": "metrics/tasks.json",
+      "textNodes": 87
+    },
+    "execution": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/execution",
+      "shot": "shots/execution.png",
+      "metricsFile": "metrics/execution.json",
+      "textNodes": 46
+    },
+    "planning": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+      "shot": "shots/planning.png",
+      "metricsFile": "metrics/planning.json",
+      "textNodes": 8
+    },
+    "calendar": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/calendar",
+      "shot": "shots/calendar.png",
+      "metricsFile": "metrics/calendar.json",
+      "textNodes": 96
+    },
+    "proposals": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/proposals",
+      "shot": "shots/proposals.png",
+      "metricsFile": "metrics/proposals.json",
+      "textNodes": 9
+    },
+    "sessions": {
+      "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/sessions",
+      "shot": "shots/sessions.png",
+      "metricsFile": "metrics/sessions.json",
+      "textNodes": 9
+    },
+    "settings-model": {
+      "path": "/settings/model",
+      "shot": "shots/settings-model.png",
+      "metricsFile": "metrics/settings-model.json",
+      "textNodes": 33
+    },
+    "goal-new": {
+      "path": "/goals/new",
+      "shot": "shots/goal-new.png",
+      "metricsFile": "metrics/goal-new.json",
+      "textNodes": 12
+    }
+  },
+  "goal": {
+    "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+    "title": "演示 · 八周 Python 基础"
+  }
+}

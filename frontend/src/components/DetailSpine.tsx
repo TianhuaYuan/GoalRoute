@@ -133,7 +133,7 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
             去方案预览生成初始计划。
           </p>
           <Button onClick={onOpenPlanning}>去生成方案</Button>
-          <p className="m-0 mt-3 max-w-[40em] text-2xs leading-4 text-[var(--gr-muted)]" data-beat="result">
+          <p className="m-0 mt-3 max-w-[40em] text-xs leading-[1.6] text-[var(--gr-muted)]" data-beat="result">
             方案确认后，阶段会作为站点按顺序出现在这条路线上。
           </p>
         </div>

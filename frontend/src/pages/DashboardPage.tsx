@@ -215,6 +215,7 @@ export function DashboardPage() {
   return (
     <PageContainer
       title="统计"
+      headingSize="section"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '统计' }]}
       extra={headerActions}
     >
@@ -306,13 +307,13 @@ export function DashboardPage() {
                   className="motion-reduce:hidden"
                 />
               ) : null}
-              <div className="grid gap-8 p-6 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <div className="grid gap-6 p-5 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                 {/* 左：目标身份 + 进度叙事，一个纵向网格 */}
                 <div className="flex min-w-0 flex-col">
                   <p className="gr-label m-0">当前推进</p>
                   <Link
                     to={`/goals/${focus.goal.goalId}`}
-                    className="mt-1.5 inline-flex min-h-7 items-center text-xl leading-7 font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-150 hover:text-[var(--gr-accent)] hover:underline"
+                    className="mt-1.5 inline-flex min-h-6 items-center text-lg leading-6 font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-150 hover:text-[var(--gr-accent)] hover:underline"
                   >
                     {focus.goal.title}
                   </Link>
@@ -411,7 +412,7 @@ export function DashboardPage() {
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2
                 id="dash-band-title"
-                className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)]"
+                className="m-0 text-h2 font-semibold text-[var(--gr-ink)]"
               >
                 各目标完成率
               </h2>
@@ -452,7 +453,7 @@ export function DashboardPage() {
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <h2
                 id="dash-detail-title"
-                className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)]"
+                className="m-0 text-h2 font-semibold text-[var(--gr-ink)]"
               >
                 目标明细
               </h2>
@@ -554,7 +555,7 @@ export function DashboardPage() {
           <section aria-labelledby="dash-status-title">
             <h2
               id="dash-status-title"
-              className="m-0 mb-4 text-lg leading-6 font-semibold text-[var(--gr-ink)]"
+              className="m-0 mb-4 text-h2 font-semibold text-[var(--gr-ink)]"
             >
               状态分布
             </h2>

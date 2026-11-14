@@ -243,7 +243,8 @@ export function TasksPage() {
     {
       title: '阶段',
       dataIndex: 'stageId',
-      // 可压列：阶段名最长 5 字，76px 下靠省略号收口，完整值走 title。
+      // 默认收起：阶段名可从「显示列」打开；首屏先给任务、状态、期限、优先级、完成条件、操作。
+      defaultHidden: true,
       width: 76,
       ellipsis: true,
       sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
@@ -252,8 +253,8 @@ export function TasksPage() {
     {
       title: '任务',
       dataIndex: 'title',
-      // 可压列：标题单行截断，完整标题点开行内编辑即可见。
-      width: 172,
+      // 主列：任务名普遍在 12–16 字，按内容收紧到 180，余量留给完成条件。
+      width: 180,
       ellipsis: true,
       sortValue: (task) => task.title,
       render: (_, task) => (
@@ -312,6 +313,7 @@ export function TasksPage() {
     {
       title: '预计分钟',
       dataIndex: 'plannedMinutes',
+      defaultHidden: true,
       width: 72,
       align: 'right',
       render: (value) => (
@@ -321,14 +323,16 @@ export function TasksPage() {
     {
       title: '完成条件',
       dataIndex: 'completionCriteria',
-      // 保底列：1280 下也至少留 200px（内容宽约 176px），保证多数条件一行、最长两行。
-      width: 200,
+      // 勾选 32 + 180 + 96 + 96 + 60 + 436 + 76 = 976，正好是 1280 的内容宽。
+      // 完成条件最长的字段：收任务列后把余量集中到这里，尽量两行读完。
+      width: 436,
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
     {
       title: '提醒',
       key: 'reminder',
-      // 保底列：最宽的「即将到期」徽章约 70px，窄于 94px 会溢到操作列。
+      // 默认收起：逾期/临期仍由表头上方的提醒条承担，低频查看走「显示列」。
+      defaultHidden: true,
       width: 94,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
@@ -569,7 +573,7 @@ export function TasksPage() {
               </Button>
             ) : null
           }
-          scroll={{ x: 972 }}
+          scroll={{ x: 976 }}
           tableLayout="fixed"
           pagination={false}
           footer={

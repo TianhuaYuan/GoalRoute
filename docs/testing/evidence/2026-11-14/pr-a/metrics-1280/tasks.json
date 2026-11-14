@@ -1,0 +1,684 @@
+{
+  "scallop": {
+    "main": {
+      "x": 256,
+      "y": 48,
+      "w": 1024,
+      "h": 852
+    },
+    "mainPadding": "0px 0px 0px 0px",
+    "contentLeftInset": 0,
+    "contentRightInset": 0,
+    "contentWidth": 1024,
+    "viewport": {
+      "w": 1280,
+      "h": 900
+    },
+    "textLeft": 280,
+    "textRight": 1256,
+    "textWidth": 976,
+    "gutterLeft": 24,
+    "gutterRight": 24
+  },
+  "contentRoot": {
+    "cls": "w-full",
+    "box": {
+      "x": 280,
+      "y": 72,
+      "w": 976,
+      "h": 662
+    },
+    "pad": "0px 0px 0px 0px"
+  },
+  "gaps": [
+    24,
+    16
+  ],
+  "gapHist": {
+    "16": 1,
+    "24": 1
+  },
+  "blockCount": 3,
+  "blockHeights": [
+    68,
+    71,
+    484
+  ],
+  "rows": [
+    {
+      "k": 24,
+      "v": 2
+    },
+    {
+      "k": 14,
+      "v": 2
+    },
+    {
+      "k": 21,
+      "v": 1
+    }
+  ],
+  "fonts": [
+    {
+      "k": "13/19.5/400",
+      "v": 24
+    },
+    {
+      "k": "12/16/500",
+      "v": 15
+    },
+    {
+      "k": "12/16/400",
+      "v": 8
+    },
+    {
+      "k": "13/21/500",
+      "v": 5
+    },
+    {
+      "k": "13/21/400",
+      "v": 4
+    },
+    {
+      "k": "28/36/600",
+      "v": 1
+    },
+    {
+      "k": "13/20/500",
+      "v": 1
+    },
+    {
+      "k": "13/20.8/400",
+      "v": 1
+    }
+  ],
+  "distinctFontSizes": [
+    12,
+    13,
+    28
+  ],
+  "textColors": [
+    {
+      "k": "rgb(10, 10, 10)",
+      "v": 139
+    },
+    {
+      "k": "rgb(107, 107, 107)",
+      "v": 113
+    },
+    {
+      "k": "rgb(6, 118, 71)",
+      "v": 8
+    },
+    {
+      "k": "oklab(0.527793 0.0000238419 0.0000105798 / 0.5)",
+      "v": 6
+    },
+    {
+      "k": "rgb(31, 95, 216)",
+      "v": 4
+    },
+    {
+      "k": "oklch(0.666 0.179 58.318)",
+      "v": 2
+    },
+    {
+      "k": "rgb(250, 250, 250)",
+      "v": 1
+    }
+  ],
+  "bgColors": [
+    {
+      "k": "rgb(255, 255, 255)",
+      "v": 12
+    },
+    {
+      "k": "rgb(244, 244, 245)",
+      "v": 6
+    },
+    {
+      "k": "oklab(0.953898 -0.0144927 0.00661622)",
+      "v": 2
+    },
+    {
+      "k": "rgb(23, 23, 23)",
+      "v": 1
+    },
+    {
+      "k": "rgb(250, 250, 250)",
+      "v": 1
+    },
+    {
+      "k": "oklab(0.938704 -0.0028278 -0.0194599)",
+      "v": 1
+    }
+  ],
+  "borderColors": [
+    {
+      "k": "rgb(229, 229, 229)",
+      "v": 22
+    },
+    {
+      "k": "rgba(0, 0, 0, 0)",
+      "v": 16
+    },
+    {
+      "k": "rgb(10, 10, 10)",
+      "v": 1
+    }
+  ],
+  "radiusCombos": [
+    {
+      "k": "6px | border 0px rgb(107, 107, 107) | shadow none",
+      "v": 17
+    },
+    {
+      "k": "4px | border 1px rgb(229, 229, 229) | shadow yes",
+      "v": 9
+    },
+    {
+      "k": "4px | border 1px rgba(0, 0, 0, 0) | shadow none",
+      "v": 8
+    },
+    {
+      "k": "3.35544e+07px | border 1px rgba(0, 0, 0, 0) | shadow none",
+      "v": 8
+    },
+    {
+      "k": "3.35544e+07px | border 1px rgb(229, 229, 229) | shadow none",
+      "v": 8
+    },
+    {
+      "k": "0px | border 0px rgb(10, 10, 10) | shadow none",
+      "v": 8
+    },
+    {
+      "k": "5px | border 0px rgb(10, 10, 10) | shadow none",
+      "v": 2
+    },
+    {
+      "k": "5px | border 0px rgb(107, 107, 107) | shadow none",
+      "v": 2
+    },
+    {
+      "k": "6px | border 1px rgb(229, 229, 229) | shadow none",
+      "v": 1
+    },
+    {
+      "k": "6px | border 0px rgb(250, 250, 250) | shadow none",
+      "v": 1
+    }
+  ],
+  "icons": {
+    "widths": [
+      {
+        "k": 24,
+        "v": 30
+      }
+    ],
+    "strokes": [
+      {
+        "k": "2",
+        "v": 30
+      }
+    ]
+  },
+  "lineLengths": [
+    {
+      "chars": 32,
+      "lines": 1,
+      "charsPerLine": 32,
+      "sample": "提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。"
+    },
+    {
+      "chars": 36,
+      "lines": 1,
+      "charsPerLine": 36,
+      "sample": "修改装好环境并跑通 Hello World的期限：\n2026-11-07"
+    }
+  ],
+  "brandNodes": [
+    {
+      "color": "rgb(31, 95, 216)",
+      "size": 12,
+      "text": "进行中"
+    }
+  ],
+  "cards": [
+    {
+      "cls": "flex items-start gap-3 rounded-lg border px-3.5 py-3 border-",
+      "box": {
+        "x": 280,
+        "y": 164,
+        "w": 976,
+        "h": 71
+      },
+      "radius": "8px",
+      "border": "1px rgb(229, 229, 229)",
+      "shadow": "none",
+      "padding": "12px 14px 12px 14px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 71
+    },
+    {
+      "cls": "gr-card overflow-x-auto rounded-lg",
+      "box": {
+        "x": 280,
+        "y": 291,
+        "w": 976,
+        "h": 444
+      },
+      "radius": "8px",
+      "border": "1px rgb(229, 229, 229)",
+      "shadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px",
+      "padding": "0px 0px 0px 0px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 444
+    },
+    {
+      "cls": "h-9 px-3 text-2xs font-medium text-muted-foreground tabular-",
+      "box": {
+        "x": 1179,
+        "y": 292,
+        "w": 76,
+        "h": 36
+      },
+      "radius": "0px",
+      "border": "0px rgb(107, 107, 107)",
+      "shadow": "none",
+      "padding": "0px 12px 0px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 36
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 328,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 373,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 418,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 463,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 508,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 553,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 598,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    },
+    {
+      "cls": "px-3 py-2.5 sticky right-0 z-10 bg-card text-right group-hov",
+      "box": {
+        "x": 1179,
+        "y": 643,
+        "w": 76,
+        "h": 45
+      },
+      "radius": "0px",
+      "border": "0px rgb(10, 10, 10)",
+      "shadow": "none",
+      "padding": "10px 12px 10px 12px",
+      "bg": "rgb(255, 255, 255)",
+      "h": 45
+    }
+  ],
+  "buttons": [
+    {
+      "k": "24px / r6 / pad 0px 0px / 13px 500",
+      "v": 16
+    },
+    {
+      "k": "16px / r4 / pad 0px 0px / 13px 400",
+      "v": 8
+    },
+    {
+      "k": "22px / r4 / pad 4px 4px / 13px 400",
+      "v": 8
+    },
+    {
+      "k": "24px / r33554400 / pad 8px 8px / 12px 400",
+      "v": 8
+    },
+    {
+      "k": "20px / r0 / pad 0px 0px / 13px 400",
+      "v": 8
+    },
+    {
+      "k": "28px / r5 / pad 10px 10px / 13px 500",
+      "v": 3
+    },
+    {
+      "k": "36px / r6 / pad 16px 16px / 13px 500",
+      "v": 1
+    },
+    {
+      "k": "32px / r6 / pad 0px 0px / 13px 500",
+      "v": 1
+    },
+    {
+      "k": "32px / r6 / pad 10px 10px / 13px 500",
+      "v": 1
+    },
+    {
+      "k": "16px / r4 / pad 0px 0px / 13px 700",
+      "v": 1
+    }
+  ],
+  "buttonCount": 56,
+  "badgeCount": 8,
+  "badgeSample": [
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 340,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    },
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 385,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    },
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 430,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    },
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 475,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    },
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 520,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    },
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 565,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    },
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 610,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    },
+    {
+      "text": "中",
+      "box": {
+        "x": 697,
+        "y": 655,
+        "w": 26,
+        "h": 20
+      },
+      "radius": "3.35544e+07px"
+    }
+  ],
+  "table": {
+    "rows": 8,
+    "rowHeights": [
+      45
+    ],
+    "header": [
+      {
+        "align": "left",
+        "text": "",
+        "h": 36,
+        "w": 32
+      },
+      {
+        "align": "left",
+        "text": "任务\n↕",
+        "h": 36,
+        "w": 180
+      },
+      {
+        "align": "left",
+        "text": "状态",
+        "h": 36,
+        "w": 96
+      },
+      {
+        "align": "left",
+        "text": "期限",
+        "h": 36,
+        "w": 96
+      },
+      {
+        "align": "left",
+        "text": "优先级",
+        "h": 36,
+        "w": 60
+      },
+      {
+        "align": "left",
+        "text": "完成条件",
+        "h": 36,
+        "w": 436
+      },
+      {
+        "align": "right",
+        "text": "操作",
+        "h": 36,
+        "w": 76
+      }
+    ],
+    "cols": 7,
+    "width": 976,
+    "wrapperWidth": 976,
+    "wrapperScrollWidth": 976,
+    "pageScrollWidth": 1280,
+    "pageClientWidth": 1280
+  },
+  "headings": [
+    {
+      "tag": "H1",
+      "level": null,
+      "size": 28,
+      "weight": "600",
+      "text": "阶段任务",
+      "y": 104
+    }
+  ],
+  "landmarks": [
+    {
+      "tag": "h1",
+      "y": 104,
+      "h": 36,
+      "text": "阶段任务"
+    },
+    {
+      "tag": "table",
+      "y": 292,
+      "h": 396,
+      "text": "任务 ↕ 状态 期限 优先级 完成条件 操作 装好环境并跑通 Hello World 已完成 修改装"
+    }
+  ],
+  "textNodeCount": 59,
+  "textAll": [
+    "目标列表",
+    "演示 · 八周 Python 基础",
+    "阶段任务",
+    "阶段任务",
+    "列表",
+    "看板",
+    "日历",
+    "记录执行",
+    "提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。",
+    "先处理已逾期，再检查即将到期与受阻。",
+    "显示列",
+    "任务\n↕",
+    "↕",
+    "状态",
+    "期限",
+    "优先级",
+    "完成条件",
+    "操作",
+    "装好环境并跑通 Hello World",
+    "已完成",
+    "修改装好环境并跑通 Hello World的期限：\n2026-11-07",
+    "中",
+    "终端能打印 Hello World",
+    "掌握变量与循环",
+    "已完成",
+    "修改掌握变量与循环的期限：\n2026-11-10",
+    "中",
+    "能写出 3 个循环小练习",
+    "写第一个小脚本",
+    "进行中",
+    "修改写第一个小脚本的期限：\n2026-11-15",
+    "中",
+    "脚本能读取文件并输出结果",
+    "拆函数练习",
+    "待办",
+    "修改拆函数练习的期限：\n2026-11-12",
+    "中",
+    "把脚本拆成 4 个函数",
+    "读标准库文档",
+    "待办",
+    "修改读标准库文档的期限：\n2026-11-17",
+    "中",
+    "列出 5 个常用模块",
+    "命令行记账工具",
+    "待办",
+    "修改命令行记账工具的期限：\n2026-11-22",
+    "中",
+    "能记录并汇总一周开销",
+    "给项目加测试",
+    "待办",
+    "修改给项目加测试的期限：\n2026-11-26",
+    "中",
+    "至少 6 条测试通过",
+    "写复盘笔记",
+    "待办",
+    "修改写复盘笔记的期限：\n2026-12-04",
+    "中",
+    "写清三个卡点与下一步",
+    "共 8 条 · 计划 735 分钟"
+  ],
+  "route": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+  "theme": "light"
+}

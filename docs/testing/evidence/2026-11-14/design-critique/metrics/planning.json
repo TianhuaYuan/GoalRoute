@@ -1,0 +1,212 @@
+{
+  "scallop": {
+    "main": {
+      "x": 256,
+      "y": 48,
+      "w": 1184,
+      "h": 852
+    },
+    "mainPadding": "0px 0px 0px 0px",
+    "contentLeftInset": 0,
+    "contentRightInset": 0,
+    "contentWidth": 1184,
+    "viewport": {
+      "w": 1440,
+      "h": 900
+    },
+    "textLeft": 288,
+    "textRight": 666,
+    "textWidth": 378,
+    "gutterLeft": 32,
+    "gutterRight": 774
+  },
+  "contentRoot": {
+    "cls": "w-full",
+    "box": {
+      "x": 288,
+      "y": 72,
+      "w": 1120,
+      "h": 804
+    },
+    "pad": "0px 0px 0px 0px"
+  },
+  "gaps": [
+    24
+  ],
+  "gapHist": {
+    "24": 1
+  },
+  "blockCount": 2,
+  "blockHeights": [
+    60,
+    720
+  ],
+  "rows": [
+    {
+      "k": 24,
+      "v": 2
+    },
+    {
+      "k": 14,
+      "v": 2
+    },
+    {
+      "k": 20,
+      "v": 1
+    }
+  ],
+  "fonts": [
+    {
+      "k": "13/20/400",
+      "v": 3
+    },
+    {
+      "k": "14/22/500",
+      "v": 2
+    },
+    {
+      "k": "20/28/600",
+      "v": 1
+    },
+    {
+      "k": "16/24/600",
+      "v": 1
+    },
+    {
+      "k": "14/22.4/400",
+      "v": 1
+    }
+  ],
+  "distinctFontSizes": [
+    13,
+    14,
+    16,
+    20
+  ],
+  "textColors": [
+    {
+      "k": "rgb(10, 10, 10)",
+      "v": 17
+    },
+    {
+      "k": "rgb(107, 107, 107)",
+      "v": 12
+    },
+    {
+      "k": "oklab(0.527793 0.0000238419 0.0000105798 / 0.5)",
+      "v": 6
+    },
+    {
+      "k": "rgb(250, 250, 250)",
+      "v": 1
+    }
+  ],
+  "bgColors": [
+    {
+      "k": "rgb(244, 244, 245)",
+      "v": 1
+    },
+    {
+      "k": "rgb(23, 23, 23)",
+      "v": 1
+    }
+  ],
+  "borderColors": [
+    {
+      "k": "rgb(229, 229, 229)",
+      "v": 1
+    }
+  ],
+  "radiusCombos": [
+    {
+      "k": "6px | border 1px rgb(229, 229, 229) | shadow none",
+      "v": 1
+    },
+    {
+      "k": "6px | border 0px rgb(250, 250, 250) | shadow none",
+      "v": 1
+    },
+    {
+      "k": "6px | border 0px rgb(10, 10, 10) | shadow none",
+      "v": 1
+    }
+  ],
+  "icons": {
+    "widths": [
+      {
+        "k": 24,
+        "v": 3
+      },
+      {
+        "k": 16,
+        "v": 1
+      }
+    ],
+    "strokes": [
+      {
+        "k": "2",
+        "v": 3
+      },
+      {
+        "k": "1px",
+        "v": 1
+      }
+    ]
+  },
+  "lineLengths": [],
+  "brandNodes": [],
+  "cards": [],
+  "buttons": [
+    {
+      "k": "36px / r6 / pad 16px 16px / 14px 500",
+      "v": 1
+    },
+    {
+      "k": "32px / r6 / pad 10px 10px / 14px 500",
+      "v": 1
+    }
+  ],
+  "buttonCount": 2,
+  "badgeCount": 0,
+  "badgeSample": [],
+  "table": null,
+  "headings": [
+    {
+      "tag": "H1",
+      "level": null,
+      "size": 20,
+      "weight": "600",
+      "text": "方案预览",
+      "y": 104
+    },
+    {
+      "tag": "P",
+      "level": "2",
+      "size": 16,
+      "weight": "600",
+      "text": "当前没有待审方案",
+      "y": 485
+    }
+  ],
+  "landmarks": [
+    {
+      "tag": "h1",
+      "y": 104,
+      "h": 28,
+      "text": "方案预览"
+    }
+  ],
+  "textNodeCount": 8,
+  "textAll": [
+    "目标列表",
+    "演示 · 八周 Python 基础",
+    "方案预览",
+    "方案预览",
+    "当前没有待审方案",
+    "按已确认任务生成一份调整建议，先看差异再决定是否应用。",
+    "生成调整建议",
+    "说明"
+  ],
+  "route": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/planning",
+  "theme": "light"
+}

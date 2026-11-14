@@ -33,6 +33,8 @@ export interface DataTableColumn<T> {
   /** 返回用于排序的值；不传则该列不可排序。 */
   sortValue?: (record: T) => string | number;
   fixed?: 'right';
+  /** 默认收起，可从「显示列」打开；用于把低频列移出首屏。 */
+  defaultHidden?: boolean;
 }
 
 export interface DataTablePagination {
@@ -98,7 +100,9 @@ export function DataTable<T extends object>({
   const reduce = useReducedMotion();
   const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
   const [page, setPage] = useState(1);
-  const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
+  const [hiddenColumns, setHiddenColumns] = useState<string[]>(() =>
+    columns.filter((column) => column.defaultHidden).map(columnId),
+  );
 
   const activeColumns = columns.filter((column) => !hiddenColumns.includes(columnId(column)));
 

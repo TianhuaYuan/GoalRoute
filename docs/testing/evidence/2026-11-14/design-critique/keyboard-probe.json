@@ -1,0 +1,78 @@
+{
+  "tasks": {
+    "statusControls": [
+      {
+        "tag": "BUTTON",
+        "role": "combobox",
+        "tabIndex": 0,
+        "text": "已完成"
+      },
+      {
+        "tag": "BUTTON",
+        "role": "combobox",
+        "tabIndex": 0,
+        "text": "已完成"
+      },
+      {
+        "tag": "BUTTON",
+        "role": "combobox",
+        "tabIndex": 0,
+        "text": "进行中"
+      },
+      {
+        "tag": "BUTTON",
+        "role": "combobox",
+        "tabIndex": 0,
+        "text": "待办"
+      }
+    ],
+    "columnButton": {
+      "tag": "BUTTON",
+      "tabIndex": 0
+    },
+    "editButtons": 8
+  },
+  "latencyColumns": "no-menu",
+  "calendar": {
+    "candidates": 11,
+    "focusable": 4,
+    "sample": [
+      {
+        "tag": "BUTTON",
+        "tab": 0,
+        "text": "上月"
+      },
+      {
+        "tag": "BUTTON",
+        "tab": 0,
+        "text": "下月"
+      },
+      {
+        "tag": "BUTTON",
+        "tab": 0,
+        "text": "今天"
+      },
+      {
+        "tag": "DIV",
+        "tab": -1,
+        "text": "掌握变量与循环"
+      },
+      {
+        "tag": "DIV",
+        "tab": -1,
+        "text": "拆函数练习"
+      },
+      {
+        "tag": "DIV",
+        "tab": -1,
+        "text": "写第一个小脚本"
+      }
+    ],
+    "cells": 20,
+    "clickableCells": 0
+  },
+  "board": {
+    "hasMenu": 2,
+    "cardHtmlBits": "<li class=\"board__row\" data-testid=\"board-row\" data-task-id=\"01M7BX4PWT924JTGZYJHG2VBZM\" data-status=\"TODO\" aria-busy=\"false\" draggable=\"true\" style=\"opacity: 1; transform: none;\"><div class=\"group/spotlight relative board__spotlight\"><div class=\"relative boar"
+  }
+}

@@ -1,0 +1,377 @@
+{
+  "generatedAt": "2026-11-14T16:12:09.672Z",
+  "rows": [
+    {
+      "page": "login",
+      "width": 1440,
+      "big": 2,
+      "sizes": "13:7 16:1 20:1 28:1",
+      "headings": [
+        "H1@28/600 把长期目标拆成每天能推进的一步"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "login",
+      "width": 1280,
+      "big": 2,
+      "sizes": "13:7 16:1 20:1 28:1",
+      "headings": [
+        "H1@28/600 把长期目标拆成每天能推进的一步"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "goals",
+      "width": 1440,
+      "big": 1,
+      "sizes": "12:17 13:46 16:3 28:1",
+      "headings": [
+        "H1@28/600 目标",
+        "H2@16/600 演示 · 每周三次跑步",
+        "H2@16/600 演示 · 八周 Python 基础",
+        "H2@16/600 演示：三个月掌握 Python 基础",
+        "H2@13/500 最近执行 · 3 条"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "goals",
+      "width": 1280,
+      "big": 1,
+      "sizes": "12:17 13:46 16:3 28:1",
+      "headings": [
+        "H1@28/600 目标",
+        "H2@16/600 演示 · 每周三次跑步",
+        "H2@16/600 演示 · 八周 Python 基础",
+        "H2@16/600 演示：三个月掌握 Python 基础",
+        "H2@13/500 最近执行 · 3 条"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "goal-detail",
+      "width": 1440,
+      "big": 3,
+      "sizes": "12:13 13:57 16:4 20:1 24:1 28:1",
+      "headings": [
+        "H1@28/600 演示 · 八周 Python 基础",
+        "H2@24/600 路线脊柱",
+        "H3@16/600 打基础",
+        "H3@16/600 函数与模块",
+        "H3@16/600 小项目",
+        "H3@16/600 复盘",
+        "P@16/600 "
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "goal-detail",
+      "width": 1280,
+      "big": 3,
+      "sizes": "12:13 13:57 16:4 20:1 24:1 28:1",
+      "headings": [
+        "H1@28/600 演示 · 八周 Python 基础",
+        "H2@24/600 路线脊柱",
+        "H3@16/600 打基础",
+        "H3@16/600 函数与模块",
+        "H3@16/600 小项目",
+        "H3@16/600 复盘",
+        "P@16/600 "
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "board",
+      "width": 1440,
+      "big": 1,
+      "sizes": "12:16 13:40 16:4 28:1",
+      "headings": [
+        "H1@28/600 任务看板",
+        "H2@16/600 待办",
+        "H2@16/600 进行中",
+        "H2@16/600 受阻",
+        "P@13/600 暂无受阻任务",
+        "H2@16/600 已完成"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "board",
+      "width": 1280,
+      "big": 1,
+      "sizes": "12:16 13:40 16:4 28:1",
+      "headings": [
+        "H1@28/600 任务看板",
+        "H2@16/600 待办",
+        "H2@16/600 进行中",
+        "H2@16/600 受阻",
+        "P@13/600 暂无受阻任务",
+        "H2@16/600 已完成"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "tasks",
+      "width": 1440,
+      "big": 1,
+      "sizes": "12:23 13:35 28:1",
+      "headings": [
+        "H1@28/600 阶段任务"
+      ],
+      "tableCols": 7,
+      "tableWidth": 1118,
+      "tableWrapper": 1120,
+      "overflow": false
+    },
+    {
+      "page": "tasks",
+      "width": 1280,
+      "big": 1,
+      "sizes": "12:23 13:35 28:1",
+      "headings": [
+        "H1@28/600 阶段任务"
+      ],
+      "tableCols": 7,
+      "tableWidth": 974,
+      "tableWrapper": 976,
+      "overflow": false
+    },
+    {
+      "page": "execution",
+      "width": 1440,
+      "big": 1,
+      "sizes": "12:6 13:37 16:2 28:1",
+      "headings": [
+        "H1@28/600 执行记录",
+        "H2@16/600 本目标的执行记录",
+        "H2@16/600 记一笔"
+      ],
+      "tableCols": 6,
+      "tableWidth": 1118,
+      "tableWrapper": 1120,
+      "overflow": false
+    },
+    {
+      "page": "execution",
+      "width": 1280,
+      "big": 1,
+      "sizes": "12:6 13:37 16:2 28:1",
+      "headings": [
+        "H1@28/600 执行记录",
+        "H2@16/600 本目标的执行记录",
+        "H2@16/600 记一笔"
+      ],
+      "tableCols": 6,
+      "tableWidth": 974,
+      "tableWrapper": 976,
+      "overflow": false
+    },
+    {
+      "page": "planning",
+      "width": 1440,
+      "big": 1,
+      "sizes": "13:6 16:1 28:1",
+      "headings": [
+        "H1@28/600 方案预览",
+        "P@16/600 当前没有待审方案"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "planning",
+      "width": 1280,
+      "big": 1,
+      "sizes": "13:6 16:1 28:1",
+      "headings": [
+        "H1@28/600 方案预览",
+        "P@16/600 当前没有待审方案"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "calendar",
+      "width": 1440,
+      "big": 1,
+      "sizes": "12:9 13:84 16:2 28:1",
+      "headings": [
+        "H1@28/600 日历",
+        "H2@16/600 2026年11月",
+        "H2@16/600 每周负载（U-12）"
+      ],
+      "tableCols": 5,
+      "tableWidth": 1118,
+      "tableWrapper": 1120,
+      "overflow": false
+    },
+    {
+      "page": "calendar",
+      "width": 1280,
+      "big": 1,
+      "sizes": "12:9 13:84 16:2 28:1",
+      "headings": [
+        "H1@28/600 日历",
+        "H2@16/600 2026年11月",
+        "H2@16/600 每周负载（U-12）"
+      ],
+      "tableCols": 5,
+      "tableWidth": 974,
+      "tableWrapper": 976,
+      "overflow": false
+    },
+    {
+      "page": "proposals",
+      "width": 1440,
+      "big": 1,
+      "sizes": "13:7 16:1 28:1",
+      "headings": [
+        "H1@28/600 方案历史",
+        "P@16/600 这个目标还没有任何方案。"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "proposals",
+      "width": 1280,
+      "big": 1,
+      "sizes": "13:7 16:1 28:1",
+      "headings": [
+        "H1@28/600 方案历史",
+        "P@16/600 这个目标还没有任何方案。"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "sessions",
+      "width": 1440,
+      "big": 1,
+      "sizes": "13:7 16:1 28:1",
+      "headings": [
+        "H1@28/600 会话记录",
+        "P@16/600 还没有任何会话。"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "sessions",
+      "width": 1280,
+      "big": 1,
+      "sizes": "13:7 16:1 28:1",
+      "headings": [
+        "H1@28/600 会话记录",
+        "P@16/600 还没有任何会话。"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "settings-model",
+      "width": 1440,
+      "big": 1,
+      "sizes": "13:32 28:1",
+      "headings": [
+        "H1@28/600 模型配置"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "settings-model",
+      "width": 1280,
+      "big": 1,
+      "sizes": "13:32 28:1",
+      "headings": [
+        "H1@28/600 模型配置"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "goal-new",
+      "width": 1440,
+      "big": 1,
+      "sizes": "13:11 28:1",
+      "headings": [
+        "H1@28/600 新建目标"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "goal-new",
+      "width": 1280,
+      "big": 1,
+      "sizes": "13:11 28:1",
+      "headings": [
+        "H1@28/600 新建目标"
+      ],
+      "tableCols": null,
+      "tableWidth": null,
+      "overflow": false
+    },
+    {
+      "page": "dashboard",
+      "width": 1440,
+      "big": 9,
+      "sizes": "12:3 13:87 16:4 20:4 24:3 28:2",
+      "headings": [
+        "H1@28/600 统计",
+        "H2@24/600 各目标完成率",
+        "H2@24/600 目标明细",
+        "H2@24/600 状态分布",
+        "H2@13/600 最近 3 条任务"
+      ],
+      "tableCols": 7,
+      "tableWidth": 1120,
+      "tableWrapper": 1120,
+      "overflow": false
+    },
+    {
+      "page": "dashboard",
+      "width": 1280,
+      "big": 9,
+      "sizes": "12:3 13:87 16:4 20:4 24:3 28:2",
+      "headings": [
+        "H1@28/600 统计",
+        "H2@24/600 各目标完成率",
+        "H2@24/600 目标明细",
+        "H2@24/600 状态分布",
+        "H2@13/600 最近 3 条任务"
+      ],
+      "tableCols": 7,
+      "tableWidth": 976,
+      "tableWrapper": 976,
+      "overflow": false
+    }
+  ]
+}
