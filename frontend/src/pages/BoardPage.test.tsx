@@ -239,7 +239,7 @@ describe('BoardPage', () => {
 
     const empties = await screen.findAllByText(/^暂无.+任务$/);
     expect(empties.length).toBe(2);
-    expect(empties[0].getAttribute('title')).toContain('拖到这一列');
+    expect(empties[0].closest('[title]')?.getAttribute('title')).toContain('拖到这一列');
   });
 
   it('点卡片标题进入编辑，失焦保存走同一个字段更新', async () => {

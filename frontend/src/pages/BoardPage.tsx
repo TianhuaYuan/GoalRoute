@@ -6,11 +6,10 @@ import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { CardSpotlight } from '../components/ui/card-spotlight';
 import { InlineTitleEditor } from '../components/InlineTitleEditor';
-import { Select } from '../components/ui/select';
+import { TaskStatusSelect } from '../components/StatusTag';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
-import { statusTone } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
@@ -245,12 +244,12 @@ export function BoardPage() {
                   <p className="board__col-hint">{COLUMN_HINT[status]}</p>
                 </header>
                 {columnTasks.length === 0 ? (
-                  <div
-                    className="board__col-empty"
-                    role="status"
-                    title="按住卡片拖到这一列，或在任务表行尾改状态"
-                  >
-                    {over ? '松手放到这里' : `暂无${TASK_STATUS_LABEL[status]}任务`}
+                  <div title="按住卡片拖到这一列，或在任务表行尾改状态">
+                    <EmptyState
+                      size="compact"
+                      bordered={false}
+                      title={over ? '松手放到这里' : `暂无${TASK_STATUS_LABEL[status]}任务`}
+                    />
                   </div>
                 ) : (
                   <ul className="board__rows">
@@ -324,18 +323,16 @@ export function BoardPage() {
                               <span className={dueTone || undefined}>{relative}</span> · {stage} ·{' '}
                               <span className="whitespace-nowrap">{duration}</span>
                             </p>
-                            <span className="board__status" data-tone={statusTone(statusOf(task))}>
-                              <Select
-                                className="board__status-select"
-                                size="sm"
+                            <span className="board__status">
+                              <TaskStatusSelect
+                                status={statusOf(task)}
                                 ariaLabel={`${task.title}的状态`}
-                                value={statusOf(task)}
                                 disabled={saving}
                                 options={COLUMNS.map((item) => ({
                                   value: item,
                                   label: TASK_STATUS_LABEL[item],
                                 }))}
-                                onChange={(next) => void move(task, next as TaskStatus)}
+                                onChange={(next) => void move(task, next)}
                               />
                             </span>
                           </CardSpotlight>
