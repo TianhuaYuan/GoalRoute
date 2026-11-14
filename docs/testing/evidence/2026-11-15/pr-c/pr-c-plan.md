@@ -1,7 +1,8 @@
 # PR-C 收口清单：重复实现清点与收敛方案
 
 - 日期：2026-11-15
-- 代码树：`main` = `61d5298`（前端代码与 PR-A `783bcda` 相同，之后仅有 docs 提交）
+- 代码树：清点时 `main` = `61d5298`；PR-B1（`2372bb1`）先合入后，本文按 `main` = `27b25cb` 复核行号
+- 行号漂移：PR-B1 只改了 `DataTable.tsx`（+8 行）与 `TasksPage.tsx`（+1 行），其余文件行号不变；下文已换成当前 main 的行号
 - 范围：`frontend/src`（React 19 + Tailwind 4 + shadcn），只清点与给方案，**未改任何代码**
 - 方法：`Grep` 全量匹配 + 逐文件核对；行号以当前工作区为准
 - 旧数字来源：批评稿（基于更早的树）。本文件第 0 节先对账，不迁就旧值
@@ -24,7 +25,7 @@
 
 | 实现 | 位置 | 使用者 | 关键差异 |
 | --- | --- | --- | --- |
-| `.gr-card` | `index.css:442-450`；交互态 `452-461` | 5 处：DataTable(`DataTable.tsx:229`)、Dashboard(`DashboardPage.tsx:299`)、Execution(`ExecutionPage.tsx:262`)、Goals(`GoalsPage.tsx:334`)、Tasks(`TasksPage.tsx:507`) | 1px `--gr-card-border` + `--gr-shadow-card` + 150ms 过渡；**不含圆角与内边距**，由调用方各自补 |
+| `.gr-card` | `index.css:442-450`；交互态 `452-461` | 5 处：DataTable(`DataTable.tsx:237`)、Dashboard(`DashboardPage.tsx:299`)、Execution(`ExecutionPage.tsx:262`)、Goals(`GoalsPage.tsx:334`)、Tasks(`TasksPage.tsx:508`) | 1px `--gr-card-border` + `--gr-shadow-card` + 150ms 过渡；**不含圆角与内边距**，由调用方各自补 |
 | shadcn `Card` | `components/ui/card.tsx:4-15` | Login(`LoginPage.tsx:63`)、ModelSettings(`ModelSettingsPage.tsx:247,384`)、Dashboard(`DashboardPage.tsx:299`，与 `.gr-card` 叠加) | `rounded-xl` + `py-5` + `shadow-sm` + `gap-3`，带 Header/Content/Footer 语义槽 |
 | 手写 surface | `components/GoalProgressSummary.tsx:64` | 目标详情、任务页共用进度摘要 | `rounded-lg border-[--gr-hairline] bg-[--gr-surface] p-5`，**无阴影**，与 `.gr-card` 视觉差一档 |
 
@@ -39,7 +40,7 @@
 | 实现 | 位置 | 规模 |
 | --- | --- | --- |
 | `EmptyState` | `components/EmptyState.tsx:28` 起（variant `no-data` / `no-result` / `error`，`size` `default` / `compact`，motion 180ms，`prefers-reduced-motion` 直出） | 生产调用 **24 处 / 10 页**：Goals 3、Board 3、Calendar 3、AgentSessions 3、Dashboard 2、Execution 2、GoalDetail 2、Planning 2、ProposalHistory 2、Tasks 2（另有 4 处测试） |
-| 手写三段式 | `ExecutionPage.tsx:225`（最近一次投入）、`ExecutionPage.tsx:246`（表格 `locale.emptyText`）、`TasksPage.tsx:390`（空任务卡片）、`DetailSpine.tsx:128`（路线脊柱空态） | 4 处 / 3 文件，均带 `data-narrative="three-beat"` + `role="status"` |
+| 手写三段式 | `ExecutionPage.tsx:225`（最近一次投入）、`ExecutionPage.tsx:246`（表格 `locale.emptyText`）、`TasksPage.tsx:391`（空任务卡片）、`DetailSpine.tsx:128`（路线脊柱空态） | 4 处 / 3 文件，均带 `data-narrative="three-beat"` + `role="status"` |
 
 手写处的文案结构与 `EmptyState` 的 `title/description/result` 完全同构，属于漏迁移而非新设计。
 
@@ -51,7 +52,7 @@
 
 | 实现 | 位置 | 使用者 |
 | --- | --- | --- |
-| `StatusTag` / `TaskStatusTag` / `TaskStatusSelect` / `StatusDot` / `PriorityTag` | `StatusTag.tsx:12,56`（tone 类型与映射）、`66`、`80`、`97`、`128`、`160` | Goals(`GoalsPage.tsx:342,345,347`)、Tasks(`TasksPage.tsx:278,311,343-345,541,545-548`)、Board(`BoardPage.tsx:354`)、Dashboard(`DashboardPage.tsx:565` `StatusDot`) |
+| `StatusTag` / `TaskStatusTag` / `TaskStatusSelect` / `StatusDot` / `PriorityTag` | `StatusTag.tsx:12,56`（tone 类型与映射）、`66`、`80`、`97`、`128`、`160` | Goals(`GoalsPage.tsx:342,345,347`)、Tasks(`TasksPage.tsx:279,312,344-346,542,546-549`)、Board(`BoardPage.tsx:354`)、Dashboard(`DashboardPage.tsx:565` `StatusDot`) |
 | 第二份状态颜色表 | `GoalProgressSummary.tsx:22-27` `STATUS_FILL` | 目标详情/任务页的进度摘要小方块（`102` 行） |
 
 页面里已无手写状态胶囊（`rounded-full` + 状态文字）；真正的重复是**同一组 `--gr-status-*` 变量在两个文件里各映射一次**。
@@ -81,7 +82,7 @@
 
 | 实现 | 位置 | 用途 | 是否可合并 |
 | --- | --- | --- | --- |
-| `DataTable` | `components/DataTable.tsx:18-45`（契约）、`229`（表体） | Tasks(`TasksPage.tsx:563`)、Execution(`ExecutionPage.tsx:238`)、Calendar(`CalendarPage.tsx:215`)、GoalDetail(`GoalDetailPage.tsx:368`) | 标准件：列定义 + 排序 + 行选择 + 空态 + 工具栏 + `gr-hscroll` 粘性列 |
+| `DataTable` | `components/DataTable.tsx:24-45`（契约）、`237-238`（卡壳 + 表体） | Tasks(`TasksPage.tsx:564`)、Execution(`ExecutionPage.tsx:238`)、Calendar(`CalendarPage.tsx:215`)、GoalDetail(`GoalDetailPage.tsx:368`) | 标准件：列定义 + 排序 + 行选择 + 空态 + 工具栏 + `gr-hscroll` 粘性列 |
 | shadcn `Table` | `DashboardPage.tsx:467`（`ui/table.tsx`） | 统计页「状态分布」小表 | 保留：无排序/无选择，套 DataTable 会引入工具栏与分页噪音 |
 | 原生 `<table>` | `ProposalHistoryPage.tsx:219` | 方案 diff 前后对照 | **不合并**：是差异展示，不是数据表 |
 | 原生 `<table>` | `StyleGuidePage.tsx:54` | 字号/圆角规范示例 | **不合并**：文档示例，需要原始标签展示 |
