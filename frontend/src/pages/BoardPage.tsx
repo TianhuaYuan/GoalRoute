@@ -259,17 +259,20 @@ export function BoardPage() {
                 ) : (
                   <ul className="board__rows">
                     {columnTasks.map((task) => {
-                      const relative = relativeDueLabel(task.dueDate);
+                      /* 已完成的任务不再用逾期/临期色提醒，也不显示「逾期」字样 */
+                      const relative =
+                        task.status === 'COMPLETED' ? '已完成' : relativeDueLabel(task.dueDate);
                       const stage = stageTitle.get(task.stageId) ?? task.stageId;
                       const duration = formatMinutes(task.plannedMinutes);
                       const meta = `${relative} · ${stage} · ${duration}`;
-                      const dueTone = relative.startsWith('逾期')
-                        ? 'board__meta-overdue'
-                        : relative === '今天到期' ||
-                            relative === '明天到期' ||
-                            /^[1-3] 天后到期$/.test(relative)
-                          ? 'board__meta-soon'
-                          : '';
+                      const dueTone =
+                        relative.startsWith('逾期')
+                          ? 'board__meta-overdue'
+                          : relative === '今天到期' ||
+                              relative === '明天到期' ||
+                              /^[1-3] 天后到期$/.test(relative)
+                            ? 'board__meta-soon'
+                            : '';
                       const saving = savingTaskId === task.taskId;
                       return (
                         <motion.li

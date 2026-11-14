@@ -1,0 +1,1498 @@
+{
+  "capturedAt": "2026-11-14T03:23:55.046Z",
+  "tag": "before",
+  "base": "http://127.0.0.1:5173",
+  "loginStatus": 200,
+  "goals": [
+    {
+      "id": "01M7BX4PWXDBBBCB7B281Y2C66",
+      "title": "演示 · 每周三次跑步"
+    },
+    {
+      "id": "01M7BX4PWPGJWDGBBC1KW928XA",
+      "title": "演示 · 八周 Python 基础"
+    },
+    {
+      "id": "01M6XABCYNPQDHB69D006Y0SYX",
+      "title": "演示：三个月掌握 Python 基础"
+    }
+  ],
+  "pages": {
+    "1280": {
+      "dashboard": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "main .gr-label",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": "table th",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": "table td",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [
+          {
+            "tag": "P",
+            "text": "当前推进",
+            "size": "13px",
+            "x": 301,
+            "y": 313
+          },
+          {
+            "tag": "P",
+            "text": "编程学习 · 截止 2027-0",
+            "size": "13px",
+            "x": 301,
+            "y": 369
+          },
+          {
+            "tag": "P",
+            "text": "17 个已确认任务中 4 个完成",
+            "size": "14px",
+            "x": 301,
+            "y": 405
+          },
+          {
+            "tag": "P",
+            "text": "逾期任务",
+            "size": "13px",
+            "x": 301,
+            "y": 465
+          },
+          {
+            "tag": "P",
+            "text": "4",
+            "size": "20px",
+            "x": 301,
+            "y": 489
+          },
+          {
+            "tag": "P",
+            "text": "已完成 / 总任务",
+            "size": "13px",
+            "x": 386,
+            "y": 447
+          },
+          {
+            "tag": "P",
+            "text": "4 / 17",
+            "size": "14px",
+            "x": 386,
+            "y": 471
+          },
+          {
+            "tag": "P",
+            "text": "全部目标合计",
+            "size": "13px",
+            "x": 386,
+            "y": 497
+          },
+          {
+            "tag": "P",
+            "text": "当前第几站",
+            "size": "13px",
+            "x": 509,
+            "y": 471
+          },
+          {
+            "tag": "P",
+            "text": "第 1 站",
+            "size": "14px",
+            "x": 509,
+            "y": 495
+          },
+          {
+            "tag": "P",
+            "text": "3 天内到期",
+            "size": "13px",
+            "x": 607,
+            "y": 471
+          },
+          {
+            "tag": "P",
+            "text": "1 项",
+            "size": "14px",
+            "x": 607,
+            "y": 495
+          },
+          {
+            "tag": "P",
+            "text": "本目标完成率",
+            "size": "13px",
+            "x": 906,
+            "y": 313
+          },
+          {
+            "tag": "P",
+            "text": "20%",
+            "size": "20px",
+            "x": 906,
+            "y": 337
+          },
+          {
+            "tag": "DT",
+            "text": "逾期",
+            "size": "13px",
+            "x": 906,
+            "y": 385
+          },
+          {
+            "tag": "DD",
+            "text": "2 项",
+            "size": "14px",
+            "x": 906,
+            "y": 409
+          },
+          {
+            "tag": "DT",
+            "text": "任务",
+            "size": "13px",
+            "x": 1079,
+            "y": 385
+          },
+          {
+            "tag": "DD",
+            "text": "1 / 5 项",
+            "size": "14px",
+            "x": 1079,
+            "y": 409
+          },
+          {
+            "tag": "DT",
+            "text": "计划分钟",
+            "size": "13px",
+            "x": 906,
+            "y": 443
+          },
+          {
+            "tag": "DD",
+            "text": "375",
+            "size": "14px",
+            "x": 906,
+            "y": 467
+          },
+          {
+            "tag": "DT",
+            "text": "实际分钟",
+            "size": "13px",
+            "x": 1079,
+            "y": 443
+          },
+          {
+            "tag": "DD",
+            "text": "0",
+            "size": "14px",
+            "x": 1079,
+            "y": 467
+          }
+        ],
+        "path": "/dashboard",
+        "h1": "统计",
+        "summary": null,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 1342,
+        "lastBottom": 1341.5,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 0,
+        "containerWidth": 976,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": {
+          "width": 976,
+          "left": 280,
+          "fits": true,
+          "criteriaCells": []
+        },
+        "tableCardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "10px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "band": {
+          "box": {
+            "x": 280,
+            "y": 635,
+            "w": 976,
+            "h": 90,
+            "bottom": 725
+          },
+          "text": "演示 · 每周三次跑步 25% 1/4 项逾期 1 演示 · 八周 Python 基础 25% 2/8 项逾期 1 演示：三个月掌握 Python 基础 20% 1/5 项逾期 2"
+        },
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": null,
+        "tones": [
+          {
+            "tone": "todo",
+            "backgroundColor": "rgb(115, 115, 115)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "rgb(37, 99, 235)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "blocked",
+            "backgroundColor": "rgb(185, 56, 21)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgb(6, 118, 71)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 本地 API v0.1.0 工作台 统计 演 目标列表 统计 统计 重新读取 新建目标 总进度 24% 4 / 17 已完成 逾期 4 先处理 本周投入 230 分钟 3 条记录 已确认任务 17 3 个目标 当前推进 演示：三个月掌握 Python 基础 编程学习 · 截止 2027-02-06 · 每周 600 分钟 17 个已确认任务中 4 个完成，4 个逾期，先处理逾期再推进其余任务。 逾期任务 4 已完成 / 总任务 4 / 17 全部目标合计 当前第几站 第 1 站 3 天内到期 1 项 本目标完成率 20% 逾期 2 项 任务 1 / 5 项 计划分钟 375 实际分钟 0 打开目标详情 各目标完成率 整体 24% · 4 / 17 项 演示 · 每周三次跑步 25% 1/4 项逾期 1"
+      },
+      "goals": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          },
+          {
+            "sel": "main .gr-micro",
+            "size": "12px",
+            "lh": "16px"
+          }
+        ],
+        "focusBoxes": [
+          {
+            "tag": "DT",
+            "text": "截止日",
+            "size": "12px",
+            "x": 301,
+            "y": 457
+          },
+          {
+            "tag": "DD",
+            "text": "2026-12-14",
+            "size": "14px",
+            "x": 301,
+            "y": 477
+          },
+          {
+            "tag": "DT",
+            "text": "投入 / 计划",
+            "size": "12px",
+            "x": 448,
+            "y": 457
+          },
+          {
+            "tag": "DD",
+            "text": "85 / 300",
+            "size": "14px",
+            "x": 448,
+            "y": 477
+          }
+        ],
+        "path": "/goals",
+        "h1": "目标",
+        "summary": null,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 814,
+        "lastBottom": 814,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 0,
+        "containerWidth": 976,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": null,
+        "tableCardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "",
+        "tones": [
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.1)",
+            "color": "rgb(37, 99, 235)",
+            "borderTopColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.3)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.1)",
+            "color": "rgb(37, 99, 235)",
+            "borderTopColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.3)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 本地 API v0.1.0 工作台 目标列表 演 目标 新建目标 进行中目标 3 共 3 个目标 整体完成率 24% 4 / 17 项任务 逾期任务 4 4 项 3 天内到期 本周投入 226 分钟 计划 19 小时 全部 进行中 已完成 3 演示 · 每周三次跑步 逾期 1 临期 1 进行中 25% 下一里程碑 跑一次 5 公里 逾期 1 天 截止日 2026-12-14 投入 / 计划 85 / 300 演示 · 八周 Python 基础 逾期 1 临期 2 进行中 25% 下一里程碑 拆函数练习 逾期 2 天 截止日 2027-01-03 投入 / 计划 200 / 735 演示：三个月掌握 Python 基础 逾期 2 临期 1 进行中 20% 下一里程碑 完成变量与类型练习 逾期 4 天 截"
+      },
+      "board": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "[data-testid=\"board-row\"] .gr-inline-title",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "[data-testid=\"board-row\"] .board__meta",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": ".board__status-select",
+            "size": "12px",
+            "lh": "20px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [],
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+        "h1": "任务看板",
+        "summary": null,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 800,
+        "lastBottom": 780,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 20,
+        "containerWidth": 976,
+        "board": {
+          "rows": 8,
+          "surfaceStyle": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopWidth": "1px",
+            "borderTopColor": "rgb(229, 229, 229)",
+            "borderRadius": "6px",
+            "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+          },
+          "colStyle": {
+            "backgroundColor": "oklab(0.951485 0.0000432372 0.0000190559)",
+            "borderTopWidth": "1px",
+            "borderRadius": "10px",
+            "paddingLeft": "12px"
+          },
+          "titles": [
+            {
+              "text": "拆函数练习",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            },
+            {
+              "text": "读标准库文档",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            },
+            {
+              "text": "命令行记账工具",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            },
+            {
+              "text": "给项目加测试",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            },
+            {
+              "text": "写复盘笔记",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            },
+            {
+              "text": "写第一个小脚本",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            },
+            {
+              "text": "装好环境并跑通 Hello World",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            },
+            {
+              "text": "掌握变量与循环",
+              "scrollW": 110,
+              "clientW": 110,
+              "truncated": false
+            }
+          ],
+          "statusPillBox": {
+            "x": 426,
+            "y": 211,
+            "w": 68,
+            "h": 22,
+            "bottom": 233
+          }
+        },
+        "table": null,
+        "tableCardStyle": null,
+        "cardStyle": null,
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "这一列还没有任务。 把这一列的行拖过来，或改行尾状态。 放下或改状态后，这一行会出现在这一列。",
+        "tones": [
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 任务看板 演 目标列表 演示 · 八周 Python 基础 任务看板 任务看板 列表 看板 日历 记录执行 待办 5 拆函数练习 逾期 2 天 · 函数与模块 · 1 小时 30 分 待办 读标准库文档 3 天后到期 · 函数与模块 · 1 小时 待办 命令行记账工具 8 天后到期 · 小项目 · 3 小时 待办 给项目加测试 12 天后到期 · 小项目 · 1 小时 30 分 待办 写复盘笔记 20 天后到期 · 复盘 · 45 分钟 待办 进行中 1 写第一个小脚本 明天到期 · 打基础 · "
+      },
+      "tasks": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "table th",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "table td",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [
+          {
+            "tag": "P",
+            "text": "共 8 条 · 计划 735 分",
+            "size": "13px",
+            "x": 293,
+            "y": 695
+          }
+        ],
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+        "h1": "阶段任务",
+        "summary": null,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 800,
+        "lastBottom": 752.390625,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 47.609375,
+        "containerWidth": 976,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": {
+          "width": 974,
+          "left": 281,
+          "fits": true,
+          "criteriaCells": [
+            {
+              "w": 172,
+              "scrollW": 172,
+              "clientW": 172,
+              "truncated": false,
+              "text": "终端能打印 Hello World"
+            },
+            {
+              "w": 172,
+              "scrollW": 172,
+              "clientW": 172,
+              "truncated": false,
+              "text": "能写出 3 个循环小练习"
+            },
+            {
+              "w": 172,
+              "scrollW": 192,
+              "clientW": 172,
+              "truncated": true,
+              "text": "脚本能读取文件并输出结果"
+            }
+          ]
+        },
+        "tableCardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。 先处理已逾期，再检查即将到期与受阻；在行尾改状态后这里会重新计数。",
+        "tones": [
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 阶段任务 演 目标列表 演示 · 八周 Python 基础 阶段任务 阶段任务 列表 看板 日历 记录执行 提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。 先处理已逾期，再检查即将到期与受阻；在行尾改状态后这里会重新计数。 列 阶段 ↕ 任务 ↕ 状态 期限 优先级 预计分钟 完成条件 提醒 操作 打基础 装好环境并跑通 Hello World 已完成 2026-11-07 中 60 终端能打印 Hello World — 编辑 记一笔 打基础 掌握变量与循环 已完成 2026-"
+      },
+      "goal-detail": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "main .gr-label",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [],
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+        "h1": "演示 · 八周 Python 基础",
+        "summary": null,
+        "viewport": {
+          "w": 1280,
+          "h": 800
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 1382,
+        "lastBottom": 1382.390625,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 0,
+        "containerWidth": 976,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": null,
+        "tableCardStyle": null,
+        "cardStyle": null,
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "",
+        "tones": [],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 演 目标列表 演示 · 八周 Python 基础 演示 · 八周 Python 基础 编辑目标 更多 记录执行 路线脊柱 已铺 2 / 8 当前 第 1 站 逾期 1 临期 2 已完成 进行中 临期 逾期 待办 打基础 站点 01 · 3 项 · 已完成 2/3 · 4 小时 30 分 · 当前站 写第一个小脚本 2 小时 明天到期 装好环境并跑通 Hello World 1 小时 已完成 掌握变量与循环 1 小时 30 分 已完成 函数与模块 站点 02 · 2 项 · 已完成 0/2 · 2 "
+      }
+    },
+    "1440": {
+      "dashboard": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "main .gr-label",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": "table th",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": "table td",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [
+          {
+            "tag": "P",
+            "text": "当前推进",
+            "size": "13px",
+            "x": 309,
+            "y": 313
+          },
+          {
+            "tag": "P",
+            "text": "编程学习 · 截止 2027-0",
+            "size": "13px",
+            "x": 309,
+            "y": 369
+          },
+          {
+            "tag": "P",
+            "text": "17 个已确认任务中 4 个完成",
+            "size": "14px",
+            "x": 309,
+            "y": 405
+          },
+          {
+            "tag": "P",
+            "text": "逾期任务",
+            "size": "13px",
+            "x": 309,
+            "y": 465
+          },
+          {
+            "tag": "P",
+            "text": "4",
+            "size": "20px",
+            "x": 309,
+            "y": 489
+          },
+          {
+            "tag": "P",
+            "text": "已完成 / 总任务",
+            "size": "13px",
+            "x": 394,
+            "y": 447
+          },
+          {
+            "tag": "P",
+            "text": "4 / 17",
+            "size": "14px",
+            "x": 394,
+            "y": 471
+          },
+          {
+            "tag": "P",
+            "text": "全部目标合计",
+            "size": "13px",
+            "x": 394,
+            "y": 497
+          },
+          {
+            "tag": "P",
+            "text": "当前第几站",
+            "size": "13px",
+            "x": 517,
+            "y": 471
+          },
+          {
+            "tag": "P",
+            "text": "第 1 站",
+            "size": "14px",
+            "x": 517,
+            "y": 495
+          },
+          {
+            "tag": "P",
+            "text": "3 天内到期",
+            "size": "13px",
+            "x": 615,
+            "y": 471
+          },
+          {
+            "tag": "P",
+            "text": "1 项",
+            "size": "14px",
+            "x": 615,
+            "y": 495
+          },
+          {
+            "tag": "P",
+            "text": "本目标完成率",
+            "size": "13px",
+            "x": 1001,
+            "y": 313
+          },
+          {
+            "tag": "P",
+            "text": "20%",
+            "size": "20px",
+            "x": 1001,
+            "y": 337
+          },
+          {
+            "tag": "DT",
+            "text": "逾期",
+            "size": "13px",
+            "x": 1001,
+            "y": 385
+          },
+          {
+            "tag": "DD",
+            "text": "2 项",
+            "size": "14px",
+            "x": 1001,
+            "y": 409
+          },
+          {
+            "tag": "DT",
+            "text": "任务",
+            "size": "13px",
+            "x": 1202,
+            "y": 385
+          },
+          {
+            "tag": "DD",
+            "text": "1 / 5 项",
+            "size": "14px",
+            "x": 1202,
+            "y": 409
+          },
+          {
+            "tag": "DT",
+            "text": "计划分钟",
+            "size": "13px",
+            "x": 1001,
+            "y": 443
+          },
+          {
+            "tag": "DD",
+            "text": "375",
+            "size": "14px",
+            "x": 1001,
+            "y": 467
+          },
+          {
+            "tag": "DT",
+            "text": "实际分钟",
+            "size": "13px",
+            "x": 1202,
+            "y": 443
+          },
+          {
+            "tag": "DD",
+            "text": "0",
+            "size": "14px",
+            "x": 1202,
+            "y": 467
+          }
+        ],
+        "path": "/dashboard",
+        "h1": "统计",
+        "summary": null,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 1342,
+        "lastBottom": 1341.5,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 0,
+        "containerWidth": 1120,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": {
+          "width": 1120,
+          "left": 288,
+          "fits": true,
+          "criteriaCells": []
+        },
+        "tableCardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "10px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "band": {
+          "box": {
+            "x": 288,
+            "y": 635,
+            "w": 1120,
+            "h": 90,
+            "bottom": 725
+          },
+          "text": "演示 · 每周三次跑步 25% 1/4 项逾期 1 演示 · 八周 Python 基础 25% 2/8 项逾期 1 演示：三个月掌握 Python 基础 20% 1/5 项逾期 2"
+        },
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": null,
+        "tones": [
+          {
+            "tone": "todo",
+            "backgroundColor": "rgb(115, 115, 115)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "rgb(37, 99, 235)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "blocked",
+            "backgroundColor": "rgb(185, 56, 21)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgb(6, 118, 71)",
+            "color": "rgb(82, 82, 82)",
+            "borderTopColor": "rgb(82, 82, 82)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 本地 API v0.1.0 工作台 统计 演 演示用户 目标列表 统计 统计 重新读取 新建目标 总进度 24% 4 / 17 已完成 逾期 4 先处理 本周投入 230 分钟 3 条记录 已确认任务 16 3 个目标 当前推进 演示：三个月掌握 Python 基础 编程学习 · 截止 2027-02-06 · 每周 600 分钟 17 个已确认任务中 4 个完成，4 个逾期，先处理逾期再推进其余任务。 逾期任务 4 已完成 / 总任务 4 / 17 全部目标合计 当前第几站 第 1 站 3 天内到期 1 项 本目标完成率 20% 逾期 2 项 任务 1 / 5 项 计划分钟 375 实际分钟 0 打开目标详情 各目标完成率 整体 24% · 4 / 17 项 演示 · 每周三次跑步 25% 1/4 "
+      },
+      "goals": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          },
+          {
+            "sel": "main .gr-micro",
+            "size": "12px",
+            "lh": "16px"
+          }
+        ],
+        "focusBoxes": [
+          {
+            "tag": "DT",
+            "text": "截止日",
+            "size": "12px",
+            "x": 309,
+            "y": 457
+          },
+          {
+            "tag": "DD",
+            "text": "2026-12-14",
+            "size": "14px",
+            "x": 309,
+            "y": 477
+          },
+          {
+            "tag": "DT",
+            "text": "投入 / 计划",
+            "size": "12px",
+            "x": 480,
+            "y": 457
+          },
+          {
+            "tag": "DD",
+            "text": "85 / 300",
+            "size": "14px",
+            "x": 480,
+            "y": 477
+          }
+        ],
+        "path": "/goals",
+        "h1": "目标",
+        "summary": null,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 900,
+        "lastBottom": 814,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 86,
+        "containerWidth": 1120,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": null,
+        "tableCardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "",
+        "tones": [
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.1)",
+            "color": "rgb(37, 99, 235)",
+            "borderTopColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.3)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.1)",
+            "color": "rgb(37, 99, 235)",
+            "borderTopColor": "oklab(0.54613 -0.0266538 -0.213537 / 0.3)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 视图 统计 本地 API v0.1.0 工作台 目标列表 演 演示用户 目标 新建目标 进行中目标 3 共 3 个目标 整体完成率 23% 4 / 17 项任务 逾期任务 4 4 项 3 天内到期 本周投入 224 分钟 计划 19 小时 全部 进行中 已完成 3 演示 · 每周三次跑步 逾期 1 临期 1 进行中 25% 下一里程碑 跑一次 5 公里 逾期 1 天 截止日 2026-12-14 投入 / 计划 85 / 300 演示 · 八周 Python 基础 逾期 1 临期 2 进行中 25% 下一里程碑 拆函数练习 逾期 2 天 截止日 2027-01-03 投入 / 计划 200 / 735 演示：三个月掌握 Python 基础 逾期 2 临期 1 进行中 20% 下一里程碑 完成变量与类型练习 逾期 "
+      },
+      "board": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "[data-testid=\"board-row\"] .gr-inline-title",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "[data-testid=\"board-row\"] .board__meta",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": ".board__status-select",
+            "size": "12px",
+            "lh": "20px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [],
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/board",
+        "h1": "任务看板",
+        "summary": null,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 900,
+        "lastBottom": 880,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 20,
+        "containerWidth": 1120,
+        "board": {
+          "rows": 8,
+          "surfaceStyle": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopWidth": "1px",
+            "borderTopColor": "rgb(229, 229, 229)",
+            "borderRadius": "6px",
+            "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+          },
+          "colStyle": {
+            "backgroundColor": "oklab(0.951485 0.0000432372 0.0000190559)",
+            "borderTopWidth": "1px",
+            "borderRadius": "10px",
+            "paddingLeft": "12px"
+          },
+          "titles": [
+            {
+              "text": "拆函数练习",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            },
+            {
+              "text": "读标准库文档",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            },
+            {
+              "text": "命令行记账工具",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            },
+            {
+              "text": "给项目加测试",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            },
+            {
+              "text": "写复盘笔记",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            },
+            {
+              "text": "写第一个小脚本",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            },
+            {
+              "text": "装好环境并跑通 Hello World",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            },
+            {
+              "text": "掌握变量与循环",
+              "scrollW": 138,
+              "clientW": 138,
+              "truncated": false
+            }
+          ],
+          "statusPillBox": {
+            "x": 462,
+            "y": 211,
+            "w": 68,
+            "h": 22,
+            "bottom": 233
+          }
+        },
+        "table": null,
+        "tableCardStyle": null,
+        "cardStyle": null,
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "这一列还没有任务。 把这一列的行拖过来，或改行尾状态。 放下或改状态后，这一行会出现在这一列。",
+        "tones": [
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "todo",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "progress",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          },
+          {
+            "tone": "done",
+            "backgroundColor": "rgba(0, 0, 0, 0)",
+            "color": "rgb(10, 10, 10)",
+            "borderTopColor": "rgb(10, 10, 10)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 任务看板 演 演示用户 目标列表 演示 · 八周 Python 基础 任务看板 任务看板 列表 看板 日历 记录执行 待办 5 尚未开始 拆函数练习 逾期 2 天 · 函数与模块 · 1 小时 30 分 待办 读标准库文档 3 天后到期 · 函数与模块 · 1 小时 待办 命令行记账工具 8 天后到期 · 小项目 · 3 小时 待办 给项目加测试 12 天后到期 · 小项目 · 1 小时 30 分 待办 写复盘笔记 20 天后到期 · 复盘 · 45 分钟 待办 进行中 1 正在推进 写第一个小脚"
+      },
+      "tasks": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "table th",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "table td",
+            "size": "14px",
+            "lh": "21px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [
+          {
+            "tag": "P",
+            "text": "共 8 条 · 计划 735 分",
+            "size": "13px",
+            "x": 301,
+            "y": 695
+          }
+        ],
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA/tasks",
+        "h1": "阶段任务",
+        "summary": null,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 900,
+        "lastBottom": 752.390625,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 147.609375,
+        "containerWidth": 1120,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": {
+          "width": 1118,
+          "left": 289,
+          "fits": true,
+          "criteriaCells": [
+            {
+              "w": 172,
+              "scrollW": 172,
+              "clientW": 172,
+              "truncated": false,
+              "text": "终端能打印 Hello World"
+            },
+            {
+              "w": 172,
+              "scrollW": 172,
+              "clientW": 172,
+              "truncated": false,
+              "text": "能写出 3 个循环小练习"
+            },
+            {
+              "w": 172,
+              "scrollW": 192,
+              "clientW": 172,
+              "truncated": true,
+              "text": "脚本能读取文件并输出结果"
+            }
+          ]
+        },
+        "tableCardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "cardStyle": {
+          "backgroundColor": "rgb(255, 255, 255)",
+          "borderTopWidth": "1px",
+          "borderTopColor": "rgb(229, 229, 229)",
+          "borderRadius": "8px",
+          "boxShadow": "rgba(16, 24, 40, 0.04) 0px 1px 2px 0px, rgba(16, 24, 40, 0.06) 0px 1px 3px 0px"
+        },
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。 先处理已逾期，再检查即将到期与受阻；在行尾改状态后这里会重新计数。",
+        "tones": [
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          },
+          {
+            "tone": "overdue",
+            "backgroundColor": "oklab(0.948264 0.0164033 0.00926885)",
+            "color": "rgb(180, 35, 24)",
+            "borderTopColor": "oklab(0.878691 0.0473028 0.0267394)"
+          },
+          {
+            "tone": "due-soon",
+            "backgroundColor": "oklab(0.956512 0.00959175 0.0180582)",
+            "color": "rgb(147, 55, 13)",
+            "borderTopColor": "oklab(0.908869 0.0255034 0.0481224)"
+          }
+        ],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 阶段任务 演 演示用户 目标列表 演示 · 八周 Python 基础 阶段任务 阶段任务 列表 看板 日历 记录执行 提醒：1 项已逾期，2 项即将到期（阈值 3 天），0 项受阻。 先处理已逾期，再检查即将到期与受阻；在行尾改状态后这里会重新计数。 列 阶段 ↕ 任务 ↕ 状态 期限 优先级 预计分钟 完成条件 提醒 操作 打基础 装好环境并跑通 Hello World 已完成 2026-11-07 中 60 终端能打印 Hello World — 编辑 记一笔 打基础 掌握变量与循环 已完成 "
+      },
+      "goal-detail": {
+        "fonts": [
+          {
+            "sel": "h1",
+            "size": "20px",
+            "lh": "28px"
+          },
+          {
+            "sel": "main .gr-label",
+            "size": "13px",
+            "lh": "20px"
+          },
+          {
+            "sel": "aside nav a",
+            "size": "14px",
+            "lh": "22px"
+          }
+        ],
+        "focusBoxes": [],
+        "path": "/goals/01M7BX4PWPGJWDGBBC1KW928XA",
+        "h1": "演示 · 八周 Python 基础",
+        "summary": null,
+        "viewport": {
+          "w": 1440,
+          "h": 900
+        },
+        "pageBg": "rgb(250, 250, 250)",
+        "scrollH": 1382,
+        "lastBottom": 1382.390625,
+        "lastEl": "DIV.w-full px-6 py-6 min-[1440px]:px-8",
+        "bottomGap": 0,
+        "containerWidth": 1120,
+        "board": {
+          "rows": 0,
+          "surfaceStyle": null,
+          "colStyle": null,
+          "titles": [],
+          "statusPillBox": null
+        },
+        "table": null,
+        "tableCardStyle": null,
+        "cardStyle": null,
+        "band": null,
+        "sidebarFooter": "本地 API / v0.1.0",
+        "alertText": "",
+        "tones": [],
+        "bodyText": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 目标 目标列表 新建目标 当前目标 演示 · 八周 Python 基础 25% 概览 阶段任务 任务看板 执行记录 方案预览 方案历史 会话记录 日历 视图 统计 本地 API v0.1.0 工作台 目标列表 演示 · 八周 Python 基础 演 演示用户 目标列表 演示 · 八周 Python 基础 演示 · 八周 Python 基础 编辑目标 更多 记录执行 路线脊柱 已铺 2 / 8 当前 第 1 站 逾期 1 临期 2 已完成 进行中 临期 逾期 待办 打基础 站点 01 · 3 项 · 已完成 2/3 · 4 小时 30 分 · 当前站 写第一个小脚本 2 小时 明天到期 装好环境并跑通 Hello World 1 小时 已完成 掌握变量与循环 1 小时 30 分 已完成 函数与模块 站点 02 · 2 项 · 已完成 0/2"
+      }
+    }
+  }
+}

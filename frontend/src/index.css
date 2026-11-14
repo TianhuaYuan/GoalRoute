@@ -1832,7 +1832,8 @@ body {
 
 .board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(240px, 1fr));
+  /* 1280 下内容区约 1000px：四列下限 220 才能整列放下，不再横向溢出 */
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
   gap: var(--gr-space-4);
   align-items: stretch;
   overflow-x: auto;
@@ -1925,7 +1926,7 @@ body {
 .board__rows {
   display: flex;
   flex-direction: column;
-  gap: var(--gr-space-2);
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1969,8 +1970,9 @@ body {
     'meta meta';
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 2px var(--gr-space-2);
-  padding: var(--gr-space-2) var(--gr-space-3) var(--gr-space-3);
+  /* 标题 / 元信息 / 状态三段各自留出明确间距，红色日期行不贴标题 */
+  gap: 8px var(--gr-space-2);
+  padding: 10px 12px 12px;
 }
 
 .board__row:active {
@@ -2097,7 +2099,7 @@ body {
   color: var(--gr-ink);
   font-size: 14px;
   font-weight: 500;
-  line-height: 21px;
+  line-height: 22px;
   overflow-wrap: anywhere;
   text-overflow: clip;
   white-space: normal;
@@ -2108,7 +2110,7 @@ body {
   margin: 0;
   color: var(--gr-muted);
   font-size: 13px;
-  line-height: 20px;
+  line-height: 21px;
   /* 1280 下卡片内宽只有 ~124px：允许换行，不裁掉「逾期 N 天 / 阶段 / 时长」 */
   overflow-wrap: anywhere;
   white-space: normal;

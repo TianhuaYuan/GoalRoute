@@ -95,6 +95,15 @@ function InlineDueDate({
   );
 }
 
+/** 完成条件最多两行，超出部分由原生 title 兜底显示全文；不靠运行时测宽，行高稳定。 */
+function CriteriaCell({ text }: { text: string }) {
+  return (
+    <span className="line-clamp-2" title={text}>
+      {text}
+    </span>
+  );
+}
+
 export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
@@ -302,7 +311,12 @@ export function TasksPage() {
         <span className="font-mono tabular-nums">{value as number}</span>
       ),
     },
-    { title: '完成条件', dataIndex: 'completionCriteria', width: 172, ellipsis: true },
+    {
+      title: '完成条件',
+      dataIndex: 'completionCriteria',
+      width: 152,
+      render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
+    },
     {
       title: '提醒',
       key: 'reminder',
@@ -325,7 +339,7 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 80,
+      width: 100,
       fixed: 'right',
       render: (_, task) => (
         // 悬停/聚焦时才显形，宽度预留由 fixed 列宽保证，不引起行高跳动
