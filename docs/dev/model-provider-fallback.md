@@ -1,6 +1,6 @@
 # 模型接入：默认兜底与接 key 开关
 
-> 面向答辩现场与本地复现：默认全流程不依赖外网；接真实 key 是一组环境变量 + 一次重建；随时可用只读端点确认"当前到底是哪个 provider"。
+> 面向答辩现场与本地复现：默认全流程不依赖外网；接真实 key 优先在 `/settings/model` 页面保存（即时生效），也可以走一组环境变量 + 一次重建；随时可用只读端点确认"当前到底是哪个 provider"。
 > 代码位置：`backend/app/core/config.py`（配置项）、`backend/app/services/providers.py`（provider 解析与回退）、`backend/app/api/routes/diagnostics.py`（只读状态）。
 > 本文件只讲怎么跑、怎么确认，不重复 `docs/ai/MODEL_PROVIDER_SETUP.md` 的选型说明。
 
@@ -24,7 +24,9 @@ docker compose exec -T backend python -c "import pathlib,re;[print(p) for p in p
 
 ## 2. 接真实 key 的确切步骤
 
-密钥只写本机 `.env`（已被 `.gitignore` 忽略），永不入库、不写日志、不出现在任何响应里（状态端点只返回"是否已配置"的布尔值）。
+密钥可以只写本机 `.env`（已被 `.gitignore` 忽略），也可以写进 `/settings/model`（Fernet 加密存库、接口只回显末四位）；两种情况都不写日志、不出现在任何响应里（状态端点只返回是否已配置与 `apiKeyState`，不含明文）。
+
+**优先用页面**：登录后打开 `/settings/model`，填 provider / Base URL / 模型名 / API key / 超时并保存，下一次生成即生效，不需要下面的第 2 步。以下步骤保留给改部署默认值或批量环境的场景。
 
 1) 编辑 `.env`，补齐四个键（示例为 OpenAI 兼容端点，本地 vLLM/Ollama 同理）：
 
@@ -58,7 +60,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/diagnostics/metrics |
 # 期望：provider=openai、mock=false、steps 里 PROVIDER_PLAN 的 status=OK
 ```
 
-5) 现场接不上时怎么回退：把 `.env` 改回
+5) 现场接不上时怎么回退：页面路径在 `/settings/model` 选 `mock` 保存（显式 `mock` 会覆盖 `.env` 里的 `openai`），或清除密钥；`.env` 路径把值改回
 
 ```dotenv
 MODEL_PROVIDER=
@@ -85,9 +87,9 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/diagnostics/metrics |
 | `effective=deterministic`、`fallback=false` | 显式指定了 `deterministic`，同样不出网 |
 | `effective=openai`、`networkEgress=true`、`fallback=false` | 已接真实端点，生成计划时会外连 |
 | `fallback=true` | 配置不完整或名称不认识，实际用的是确定性规划；`fallbackReason` 指出缺哪一项 |
-| `apiKeyConfigured=false` 但 `effective=openai` | 不应出现；若出现说明进程内的 key 与预期不一致，重建容器再查 |
+| `apiKeyConfigured=false` 但 `effective=openai` | 不应出现；若出现说明进程内解析到的 key 与预期不一致：页面路径检查是否刚保存，`.env` 路径重建容器再查 |
 
-答辩口径：**默认 `effective=mock`，这不是"接了真模型"，是确定性规划**；要讲真实模型，先按 §2 切到 `openai` 并让这张表显示 `effective=openai`，否则一律按 mock 讲。
+答辩口径：**默认 `effective=mock`，这不是"接了真模型"，是确定性规划**；要讲真实模型，先按 §2（优先页面）切到 `openai` 并让这张表显示 `effective=openai`，否则一律按 mock 讲。
 
 另有一条按次证据：`GET /api/v1/goals/{goalId}/planning-attempts/{attemptId}` 返回生成尝试的状态（`status`、`failure`），`.../trace` 返回该次实际使用的 `provider` 与 `mock` 标记。它需要一次真实生成，mock 模式下不花钱，接 key 后会计费。
 
