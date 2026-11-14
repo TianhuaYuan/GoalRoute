@@ -228,7 +228,7 @@ export function TasksPage() {
     {
       title: '阶段',
       dataIndex: 'stageId',
-      width: 140,
+      width: 100,
       ellipsis: true,
       sortValue: (task) => stageTitle.get(task.stageId) ?? task.stageId,
       render: (stageId) => stageTitle.get(stageId as string) ?? (stageId as string),
@@ -253,11 +253,11 @@ export function TasksPage() {
     {
       title: '状态',
       dataIndex: 'status',
-      width: 130,
+      width: 120,
       render: (status, task) => (
         <Select
           value={status as TaskStatus}
-          className="w-[108px]"
+          className="w-[96px]"
           size="sm"
           ariaLabel={`${task.title}的状态`}
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
@@ -273,7 +273,7 @@ export function TasksPage() {
     {
       title: '期限',
       dataIndex: 'dueDate',
-      width: 132,
+      width: 112,
       render: (_, task) => (
         <InlineDueDate
           task={task}
@@ -288,7 +288,7 @@ export function TasksPage() {
     {
       title: '优先级',
       dataIndex: 'priority',
-      width: 72,
+      width: 64,
       render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
     {
@@ -300,11 +300,11 @@ export function TasksPage() {
         <span className="font-mono tabular-nums">{value as number}</span>
       ),
     },
-    { title: '完成条件', dataIndex: 'completionCriteria', width: 140, ellipsis: true },
+    { title: '完成条件', dataIndex: 'completionCriteria', width: 232 },
     {
       title: '提醒',
       key: 'reminder',
-      width: 100,
+      width: 96,
       render: (_, task) => {
         const event = calendarEvent.get(task.taskId);
         // 逾期、临期、受阻可以同时成立：三个信号分别展示，不互相覆盖。
@@ -323,7 +323,7 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      width: 104,
+      width: 96,
       fixed: 'right',
       render: (_, task) => (
         // 悬停/聚焦时才显形，宽度预留由 fixed 列宽保证，不引起行高跳动
@@ -355,7 +355,6 @@ export function TasksPage() {
   return (
     <PageContainer
       title="阶段任务"
-      summary="筛选后的任务是这页的主角：状态与期限可原地修改，只保留「记录执行」一个主操作。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
@@ -373,26 +372,8 @@ export function TasksPage() {
         </div>
       }
     >
-      {/* 开发信息收进折叠区：不与任务表同权 */}
-      <details className="mb-3 group">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
-          说明与接口约定
-        </summary>
-        <div className="mt-2 max-w-[40em] rounded-md border border-[var(--gr-hairline)] bg-[var(--gr-muted)]/40 px-3 py-2 text-xs leading-[1.6] text-[var(--gr-slate)]">
-          <p className="m-0 font-medium text-[var(--gr-ink)]">
-            {real
-              ? '任务来自正式接口；状态修改会写入本地开发库并推进目标来源版本。'
-              : '任务列表、看板与日历共用同一份已确认任务；看板按状态分列，可直接拖拽或点行尾状态流转。'}
-          </p>
-          <p className="m-0 mt-1">
-            {real
-              ? '本页只显示已确认的阶段和任务。状态变更与字段编辑都按同一来源版本校验；版本过期返回 409 SOURCE_VERSION_CONFLICT，非法值返回 422 INVALID_REQUEST，每次变更都会写入审计。'
-              : '本页只显示已确认的阶段和任务，待审方案里的新增或修改不会出现在表中。演示模式下字段编辑同样只改这一份已确认任务。'}
-          </p>
-        </div>
-      </details>
       {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
-        <div className="mb-3">
+        <div className="mb-4">
           <Alert
             tone="warning"
             title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}
@@ -447,6 +428,11 @@ export function TasksPage() {
           scroll={{ x: 1100 }}
           tableLayout="fixed"
           pagination={false}
+          footer={
+            <p className="m-0 text-xs text-[var(--gr-muted)] tabular-nums">
+              {`共 ${searchedTasks.length} 条 · 计划 ${searchedTasks.reduce((sum, task) => sum + task.plannedMinutes, 0)} 分钟`}
+            </p>
+          }
           locale={{
             emptyText: (
               <div data-narrative="three-beat" role="status" className="mx-auto max-w-[40em] text-left">

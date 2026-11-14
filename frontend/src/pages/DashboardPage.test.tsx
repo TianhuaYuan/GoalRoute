@@ -144,7 +144,7 @@ function renderPage(store: StoreApi) {
 }
 
 describe('DashboardPage 真实统计', () => {
-  it('主锚点优先展示逾期数，三事实与口径说明留在页内', async () => {
+  it('主锚点优先展示逾期数，三事实留在页内', async () => {
     renderPage(makeStore(async (goalId) => (goalId === 'g1' ? statsA : statsB)));
 
     await screen.findByText('各目标完成率');
@@ -153,7 +153,6 @@ describe('DashboardPage 真实统计', () => {
     expect(screen.getByText('已完成 / 总任务')).toBeTruthy();
     expect(screen.getByText('3 / 6')).toBeTruthy();
     expect(screen.getByText(/个已确认任务中 3 个完成/)).toBeTruthy();
-    expect(screen.getByText(/演示模式/)).toBeTruthy();
     expect(screen.queryByText('目标数')).toBeNull();
   });
 

@@ -54,8 +54,7 @@ function currentStageNo(goalId: string, stages: { stageId: string; goalId: strin
 }
 
 export function DashboardPage() {
-  const { state, loading, mode, getStats } = useDemoStore();
-  const real = mode === 'api';
+  const { state, loading, getStats } = useDemoStore();
   const reduce = useReducedMotion();
   const [byGoal, setByGoal] = useState<Record<string, GoalStats>>({});
   const [statsLoading, setStatsLoading] = useState(false);
@@ -220,7 +219,6 @@ export function DashboardPage() {
   return (
     <PageContainer
       title="统计"
-      summary="先看四个关键数值判断全局，再看各目标完成率；目标明细表放在最后，供核对。"
       breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }, { title: '统计' }]}
       extra={headerActions}
     >
@@ -404,45 +402,31 @@ export function DashboardPage() {
               </p>
             </div>
             <div role="img" aria-label={chartLabel} className="select-none">
-              <div className="flex h-11 w-full overflow-hidden rounded-[3px] border border-[var(--gr-hairline)] bg-[var(--gr-canvas)]">
+              <ul className="m-0 grid list-none gap-3 p-0">
                 {bands.map((band) => (
-                  <div
+                  <li
                     key={band.goal.goalId}
-                    className="relative h-full border-r border-[var(--gr-hairline)] last:border-r-0"
-                    style={{ width: `${band.share * 100}%` }}
+                    className="grid grid-cols-[minmax(120px,220px)_minmax(0,1fr)_48px_128px] items-center gap-x-4"
                   >
-                    <div
-                      className={`h-full transition-[width] duration-200 ease-out ${
-                        band.stats.overdueTasks > 0
-                          ? 'bg-[var(--gr-accent)]'
-                          : 'bg-[var(--gr-accent)]/80'
-                      }`}
-                      style={{ width: `${band.percent}%` }}
-                    />
-                    {band.stats.overdueTasks > 0 ? (
+                    <span className="truncate text-sm text-[var(--gr-ink)]">{band.goal.title}</span>
+                    <span className="h-2 overflow-hidden rounded-full bg-[var(--gr-hairline)]">
                       <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[3px] bg-[var(--gr-brick)]"
+                        className="block h-full rounded-full bg-[var(--gr-accent)] transition-[width] duration-200 ease-out"
+                        style={{ width: `${band.percent}%` }}
                       />
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-              <div className="mt-2 flex w-full">
-                {bands.map((band) => (
-                  <div
-                    key={band.goal.goalId}
-                    className="flex min-w-0 flex-col gap-0.5 pr-3 last:pr-0"
-                    style={{ width: `${band.share * 100}%` }}
-                  >
-                    <span className="truncate text-xs text-[var(--gr-ink)]">{band.goal.title}</span>
-                    <span className="font-mono text-xs text-[var(--gr-muted)] tabular-nums">
-                      {band.percent}%
-                      {band.stats.overdueTasks > 0 ? ` · 逾期 ${band.stats.overdueTasks}` : ''}
                     </span>
-                  </div>
+                    <span className="text-right font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                      {band.percent}%
+                    </span>
+                    <span className="text-right font-mono text-xs text-[var(--gr-muted)] tabular-nums">
+                      {`${band.stats.completedTasks}/${band.stats.totalTasks} 项`}
+                      {band.stats.overdueTasks > 0 ? (
+                        <span className="ml-1.5 text-[var(--gr-brick)]">{`逾期 ${band.stats.overdueTasks}`}</span>
+                      ) : null}
+                    </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           </section>
 
@@ -615,12 +599,6 @@ export function DashboardPage() {
               </ul>
             )}
           </section>
-
-          <p className="gr-measure m-0 border-t border-[var(--gr-hairline)] pt-4 text-xs leading-[1.6] text-[var(--gr-muted)]">
-            任务与投入来自同一份已确认数据，统计口径与后端一致；读取失败不会用本地数字补造。
-            计划与实际差只统计有执行记录的目标。
-            {!real ? <span className="sr-only">演示模式</span> : null}
-          </p>
         </div>
       )}
     </PageContainer>

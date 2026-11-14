@@ -109,7 +109,6 @@ export function ProposalHistoryPage() {
   return (
     <PageContainer
       title="方案历史"
-      summary="这页只读：历史方案、当时展示的差异、以及生成阶段的只读轨迹。看中的方案要改，去方案预览。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },

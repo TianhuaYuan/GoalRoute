@@ -16,12 +16,6 @@ import zhCnLocale from '@fullcalendar/react/locales/zh-cn';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
 
-const TIMEZONE_SOURCE_LABELS: Record<GoalCalendar['timezoneSource'], string> = {
-  query: '查询参数',
-  user: '用户设置',
-  default: '默认值',
-};
-
 export function CalendarPage() {
   const { goalId = '' } = useParams();
   const { state, getCalendar } = useDemoStore();
@@ -94,30 +88,12 @@ export function CalendarPage() {
   return (
     <PageContainer
       title="日历"
-      summary="这页只看一件事：本目标的期限如何落到日历。日历是只读投影，改期限回任务列表。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
         { title: '日历' },
       ]}
     >
-      <details className="mb-4">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
-          只读投影说明
-        </summary>
-        <div className="mt-2 max-w-[40em] rounded-md border border-[var(--gr-hairline)] bg-[var(--gr-muted)]/40 px-3 py-2 text-xs leading-[1.6] text-[var(--gr-slate)]">
-          <p className="m-0 font-medium text-[var(--gr-ink)]">
-            事件来自本目标已确认任务的期限，没有单独的日历副本；待审方案的期限不会出现。
-          </p>
-          <p className="m-0 mt-1 tabular-nums">
-            {calendar
-              ? `时区：${calendar.timezone}（来源：${TIMEZONE_SOURCE_LABELS[calendar.timezoneSource]}）；今天 ${calendar.today}；即将到期阈值 ${calendar.dueSoonDays} 天；无期限任务 ${calendar.unscheduledTaskCount} 条。`
-              : loadError
-                ? '读取失败，可点下方「重试」。'
-                : '正在读取日历投影…'}
-          </p>
-        </div>
-      </details>
       {loadError ? (
         <div className="mb-4">
           <Alert

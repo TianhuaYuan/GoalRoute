@@ -53,6 +53,7 @@ interface DataTableProps<T> {
   tableLayout?: 'fixed' | 'auto';
   locale?: { emptyText?: ReactNode };
   toolbar?: ReactNode;
+  footer?: ReactNode;
   /** 工具条搜索框；不传则不显示。 */
   search?: {
     placeholder?: string;
@@ -87,6 +88,7 @@ export function DataTable<T extends object>({
   tableLayout = 'auto',
   locale,
   toolbar,
+  footer,
   search,
   rowSelection,
   onRowClick,
@@ -352,6 +354,11 @@ export function DataTable<T extends object>({
             )}
           </tbody>
         </table>
+        {footer ? (
+          <div className="border-t border-border px-3 py-3 text-xs text-muted-foreground">
+            {footer}
+          </div>
+        ) : null}
       </div>
       {pagination ? (
         <div className="flex items-center justify-between gap-3 px-0.5 text-xs text-muted-foreground">

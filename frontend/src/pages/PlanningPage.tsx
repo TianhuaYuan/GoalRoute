@@ -121,7 +121,6 @@ export function PlanningPage() {
   return (
     <PageContainer
       title="方案预览"
-      summary="这页只完成一件事：先读差异，再决定确认或退回；编辑命令默认收起。"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
@@ -138,17 +137,6 @@ export function PlanningPage() {
         )
       }
     >
-      <details className="planning-contract mb-4">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
-          接口与契约说明
-        </summary>
-        <p className="gr-measure mt-2 mb-0 text-xs leading-[1.6] text-[var(--gr-muted)]">
-          {real
-            ? '本页调用本机后端：生成尝试 → 服务端持久化的待审方案 → 重算 → 确认。幂等键、来源版本冲突与 202 回读的状态见冻结契约第 7 节。'
-            : '正式系统还会核对幂等键、来源版本冲突，并可能返回 202 回读。那些状态见冻结契约第 7 节。本页不做会改写演示事实的假接口。'}
-        </p>
-      </details>
-
       {generating ? (
         <p className="planning-generating" role="status">
           {real

@@ -18,7 +18,6 @@ interface PageContainerProps {
   /** 标题只给读屏和 SEO，不占视觉首屏（详情页用面包屑承担视觉标题） */
   srOnlyTitle?: boolean;
   breadcrumb?: PageBreadcrumbItem[];
-  summary?: ReactNode;
   extra?: ReactNode;
   children: ReactNode;
 }
@@ -27,7 +26,6 @@ export function PageContainer({
   title,
   srOnlyTitle,
   breadcrumb,
-  summary,
   extra,
   children,
 }: PageContainerProps) {
@@ -71,9 +69,6 @@ export function PageContainer({
           >
             {title}
           </h1>
-          {summary ? (
-            <p className="gr-measure mt-2 text-sm leading-[1.6] text-muted-foreground">{summary}</p>
-          ) : null}
         </div>
         {extra ? <div className="flex shrink-0 items-center gap-2">{extra}</div> : null}
       </header>
