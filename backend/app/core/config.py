@@ -21,6 +21,8 @@ _ENV_FIELDS = {
     "MODEL_NAME": "model_name",
     "MODEL_API_KEY": "model_api_key",
     "MODEL_TIMEOUT_SECONDS": "model_timeout_seconds",
+    "MODEL_SETTINGS_ENCRYPTION_KEY": "model_settings_encryption_key",
+    "MODEL_SETTINGS_ADMIN_EMAILS": "model_settings_admin_emails",
     "SESSION_COOKIE_SECURE": "session_cookie_secure",
     "PLANNING_DEADLINE_SECONDS": "planning_deadline_seconds",
     "ATTEMPT_LEASE_SECONDS": "attempt_lease_seconds",
@@ -45,6 +47,13 @@ class Settings(BaseModel):
     # Secrets come from .env only; never persisted or logged.
     model_api_key: str = ""
     model_timeout_seconds: int = Field(default=30, ge=1, le=120)
+    # Passphrase for the API key stored by the runtime model-settings page.
+    # Empty means a key derived from DATABASE_URL (keeps plaintext out of a DB
+    # dump; set this to keep the ciphertext useless on its own).
+    model_settings_encryption_key: str = ""
+    # Comma-separated emails allowed to change the global model settings.
+    # Empty keeps the single-tenant default: any authenticated user may write.
+    model_settings_admin_emails: str = ""
     # U-13: 12-hour absolute session expiry; plain HTTP locally means no Secure.
     session_ttl_hours: int = Field(default=12, ge=1)
     session_cookie_secure: bool = False

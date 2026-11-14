@@ -484,6 +484,74 @@ class GoalAudit(IdMixin, Base):
     )
 
 
+class ModelSetting(Base):
+    """Single-row runtime model provider configuration (2026-11-14).
+
+    The row only carries overrides: an empty text column means "inherit the
+    `.env` value", so clearing a field restores deployment defaults. The API
+    key is stored as Fernet ciphertext plus its last four characters for the
+    write-only echo; plaintext never reaches this table or the logs.
+    """
+
+    __tablename__ = "model_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    base_url: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    model_name: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    api_key_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_key_last4: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    timeout_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    updated_by_user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    __table_args__ = (
+        CheckConstraint("id = 1", name="model_settings_single_row"),
+        CheckConstraint(
+            "provider IN ('', 'mock', 'deterministic', 'openai')",
+            name="model_settings_provider_allowed",
+        ),
+        CheckConstraint(
+            "char_length(base_url) <= 500", name="model_settings_base_url_length"
+        ),
+        CheckConstraint(
+            "char_length(model_name) <= 200", name="model_settings_model_name_length"
+        ),
+        CheckConstraint(
+            "timeout_seconds IS NULL OR (timeout_seconds >= 1 AND timeout_seconds <= 120)",
+            name="model_settings_timeout_range",
+        ),
+    )
+
+
+class ModelSettingsAudit(Base):
+    """Append-only trail for the global model configuration.
+
+    Reuses the `goal_audits` JSONB idea without its goal/source-version
+    requirements, which do not exist for a process-wide setting. Each row keeps
+    the actor (email survives a deleted account), the fields that actually
+    changed, and the request id for cross-referencing logs. The API key is
+    recorded as `set` / `cleared` only, never as a value.
+    """
+
+    __tablename__ = "model_settings_audits"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    actor_email: Mapped[str] = mapped_column(Text, nullable=False)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    request_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
 class AgentSession(IdMixin, TimestampMixin, Base):
     """Product-level conversation session (R12), separate from auth_sessions.
 

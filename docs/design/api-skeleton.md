@@ -393,9 +393,9 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 > 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
 
-### 14.1 实测路由表（对外契约 30 条路径 / 36 个操作；本机 `demo` 2 条另计，完整表为 32/38）
+### 14.1 实测路由表（对外契约 32 条路径 / 39 个操作；本机 `demo` 2 条另计，完整表为 34/41）
 
-> **口径以本行为准（2026-11-08 实测，唯一真值）：30 条路径 / 36 个操作**（GET 21、POST 11、PATCH 3、PUT 1；**不含** `POST /api/v1/demo/seed`、`POST /api/v1/demo/reset` 两条本机演示入口。本机 `/openapi.json` 会注册这两条（默认关闭，调用返回 `404`），计数为 `32/38`；下方表格是完整 32/38 列表）。
+> **口径以本行为准（2026-11-14 实测，唯一真值）：32 条路径 / 39 个操作**（GET 22、POST 12、PATCH 3、PUT 2；**不含** `POST /api/v1/demo/seed`、`POST /api/v1/demo/reset` 两条本机演示入口。本机 `/openapi.json` 会注册这两条（默认关闭，调用返回 `404`），计数为 `34/41`；下方表格是完整 34/41 列表）。
 > 复现命令（后端起来后执行）：
 >
 > ```powershell
@@ -447,6 +447,9 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | GET | `/api/v1/agent-sessions?limit=&offset=` | 是 | — | 按用户隔离；`last_activity_at DESC` |
 | GET | `/api/v1/agent-sessions/{sessionId}` | 是 | — | 会话 + `messages`（按 `sequenceNo`）；跨账号 `404` |
 | POST | `/api/v1/agent-sessions/{sessionId}/messages` | 是 | 是 | 需 `Idempotency-Key`；序号服务端自增；重放 `200`、同键异体 `409` |
+| GET | `/api/v1/model-settings` | 是 | — | 当前生效配置；密钥只回显 `apiKeyConfigured` + 末四位，绝不返回明文（`D-2026-11-14-01`） |
+| PUT | `/api/v1/model-settings` | 是 | 是 | 写库后下一次生成立即生效（免重启）；数据库非空字段优先，空字段回落 `.env` |
+| POST | `/api/v1/model-settings/test-connection` | 是 | 是 | 最小 `chat/completions` 探活，返回 `reasonCode`（`TIMEOUT`/`AUTH_FAILED`/`MODEL_NOT_FOUND`…），不落密钥 |
 
 ### 14.2 错误码总表
 
