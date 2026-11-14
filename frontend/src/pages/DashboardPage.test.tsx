@@ -191,6 +191,21 @@ describe('DashboardPage 真实统计', () => {
     expect(getStats).toHaveBeenCalledTimes(4);
   });
 
+  it('目标整体读取失败时显示错误，不伪装成「还没有目标」', async () => {
+    const reset = vi.fn(async () => {});
+    renderPage({
+      ...makeStore(async () => statsA),
+      state: { goals: [], stages: [], tasks: [], logs: [], proposals: [] },
+      error: '服务返回异常（HTTP 500），请重试；若持续失败请联系管理员',
+      reset,
+    });
+
+    expect((await screen.findAllByText('统计读取失败')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('还没有目标')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
+  });
+
   it('没有目标时显示空态，不请求统计', async () => {
     const getStats = vi.fn(async () => statsA);
     renderPage(

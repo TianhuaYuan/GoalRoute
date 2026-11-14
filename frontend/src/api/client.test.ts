@@ -162,6 +162,13 @@ describe('错误文案与幂等键', () => {
     expect(messageOf(new Error('NetworkError when attempting to fetch resource'))).toContain('无法连接后端');
   });
 
+  it('没有错误信封时不把原始响应体上屏', () => {
+    const raw = new HttpError(500, 'HTTP_500', '{"detail":"服务器内部错误"}');
+    expect(messageOf(raw)).toContain('服务返回异常（HTTP 500）');
+    expect(messageOf(raw)).not.toContain('detail');
+    expect(messageOf(new HttpError(502, 'HTTP_502', '<html>bad gateway</html>'))).not.toContain('<html>');
+  });
+
   it('isAuthError 只认 401', () => {
     expect(isAuthError(new HttpError(401, 'UNAUTHENTICATED', '未登录'))).toBe(true);
     expect(isAuthError(new HttpError(403, 'FORBIDDEN', '无权'))).toBe(false);

@@ -35,7 +35,7 @@ function formatWeekRange(start: string, end: string): string {
 
 export function CalendarPage() {
   const { goalId = '' } = useParams();
-  const { state, getCalendar } = useDemoStore();
+  const { state, error, reset, getCalendar } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -95,6 +95,23 @@ export function CalendarPage() {
       }),
     [calendar],
   );
+
+  if (error) {
+    return (
+      <PageContainer title="读取失败">
+        <EmptyState
+          variant="error"
+          title="目标读取失败"
+          description="点「重试」再读一次。"
+          actions={
+            <Button variant="outline" onClick={() => void reset()}>
+              重试
+            </Button>
+          }
+        />
+      </PageContainer>
+    );
+  }
 
   if (!goal) {
     return (

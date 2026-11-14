@@ -56,7 +56,7 @@ function currentStageNo(goalId: string, stages: { stageId: string; goalId: strin
 }
 
 export function DashboardPage() {
-  const { state, loading, getStats } = useDemoStore();
+  const { state, loading, error, reset, getStats } = useDemoStore();
   const reduce = useReducedMotion();
   const [byGoal, setByGoal] = useState<Record<string, GoalStats>>({});
   const [statsLoading, setStatsLoading] = useState(false);
@@ -219,7 +219,18 @@ export function DashboardPage() {
       headingSize="section"
       extra={headerActions}
     >
-      {loading || statsLoading ? (
+      {error ? (
+        <EmptyState
+          variant="error"
+          title="统计读取失败"
+          description="点「重试」再读一次。"
+          actions={
+            <Button variant="outline" onClick={() => void reset()}>
+              重试
+            </Button>
+          }
+        />
+      ) : loading || statsLoading ? (
         <DelayedSkeleton active label="正在读取各目标统计" rows={4} />
       ) : statsError ? (
         <Alert

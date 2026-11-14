@@ -72,7 +72,7 @@ interface EditFormShape {
 export function GoalDetailPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, loading, getStats, getAudits, updateGoal } = useDemoStore();
+  const { state, loading, error, reset, getStats, getAudits, updateGoal } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
   const goalVersion = goal?.sourceVersion;
   const [stats, setStats] = useState<GoalStats | null>(null);
@@ -143,6 +143,23 @@ export function GoalDetailPage() {
     return (
       <PageContainer title="正在读取目标">
         <DelayedSkeleton active label="正在读取目标详情" rows={5} />
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer title="读取失败">
+        <EmptyState
+          variant="error"
+          title="目标读取失败"
+          description="点「重试」再读一次。"
+          actions={
+            <Button variant="outline" onClick={() => void reset()}>
+              重试
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }

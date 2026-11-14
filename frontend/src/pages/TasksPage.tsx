@@ -109,7 +109,7 @@ function CriteriaCell({ text }: { text: string }) {
 export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, setTaskStatus, updateTask, loading, getCalendar } = useDemoStore();
+  const { state, setTaskStatus, updateTask, loading, error, reset, getCalendar } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);
@@ -200,6 +200,23 @@ export function TasksPage() {
     return (
       <PageContainer title="正在读取任务">
         <DelayedSkeleton active label="正在读取任务" rows={6} variant="table" />
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer title="读取失败">
+        <EmptyState
+          variant="error"
+          title="任务读取失败"
+          description="点「重试」再读一次。"
+          actions={
+            <Button variant="outline" onClick={() => void reset()}>
+              重试
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }
