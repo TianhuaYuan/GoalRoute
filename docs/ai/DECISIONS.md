@@ -36,6 +36,24 @@
 
 ---
 
+### D-2026-11-14-02 axe-core 作为测试期 devDependency 引入（不进入生产构建）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-14：「补那条决策，把口径对齐」） |
+| 执行签人 | 程序总负责人（合并入口） |
+| 范围 | `frontend/package.json` 的 `devDependencies` 新增 `axe-core@4.14.0`；扫描脚本 `docs/testing/evidence/2026-11-14/a11y/axe-scan.mjs`、`keyboard-scan.mjs` 随证据目录入库。`dependencies` 不变，生产构建配置与产物不含 axe。 |
+| 现象 | 可访问性缺陷无法靠人工逐页判断：本轮十页 × 浅/深双主题实测扫出 268 条违例（深色 98、浅色 170），其中 `list/listitem` 嵌套、`label-content-name-mismatch`（`aria-label` 与可见文字不一致）、重复 landmark 等，此前 A11–A13 人工视觉验收未逐条识别。 |
+| 决定 | 允许 `axe-core` 作为**测试期 devDependency** 引入，用于自动化可访问性扫描；不进入应用运行时依赖，不改变生产构建产物。 |
+| 与旧决策的关系 | `D-2026-11-04-19`「不引入 axe 等新依赖」的适用边界收窄为「生产运行时依赖」，测试依赖不受该条约束；旧条目原文不改写。该条「可撤销条件：用户要求接入 axe-core」已由本条触发。 |
+| 依据 | 扫出 268 条并清零（深色 98 → 0、浅色 170 → 0），`/goals/new`、`/settings/model` 补扫亦为 0；人工逐页判断无法覆盖该数量级的规则检查，工具不可替代。 |
+| 证据 | `frontend/package.json` 的 `devDependencies` 含 `"axe-core": "4.14.0"`（`dependencies` 无该项）；`npm run build`（`tsc -b && vite build`）通过、`built in 15.99s`，产物 `dist/assets/*` 中 `axe-core` / `axecore` / `AxeBuilder` / `axe.min` 特征串 0 命中（仅 FullCalendar 的 `a11yText` 与 react-router 文案含 `a11y` 字样）；扫描结果见 `docs/testing/evidence/2026-11-14/a11y/README.md`。 |
+| 边界 | axe 只覆盖机器可判定子集，不构成 WCAG AA 认证；读屏（NVDA/VoiceOver）仍未实测；扫描未接入 CI 门禁，按需手动复跑；不新增 `dependencies`、不改构建配置与产物体积基线。 |
+| 可撤销条件 | 若引入 axe 导致 CI 时长或依赖体积不可接受，可降级为手动本地运行（`node axe-scan.mjs` 可复跑）并从 `devDependencies` 移除；撤销另立记录。 |
+| 生效日期 | 2026-11-14 |
+
+---
+
 ## 3. 2026-11-13
 
 ### D-2026-11-13-01 模型供应商定版：DeepSeek `deepseek-flash`（用户授权）
