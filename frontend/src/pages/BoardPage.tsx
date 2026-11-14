@@ -39,7 +39,7 @@ interface MoveFailure {
 export function BoardPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, loading, setTaskStatus, updateTask } = useDemoStore();
+  const { state, loading, error, reset, setTaskStatus, updateTask } = useDemoStore();
   const reduce = useReducedMotion();
   /** <768 四列纵向堆叠（CSS 负责布局），跨列拖拽在触屏上不可用，这里直接关掉。 */
   const stacked = useMediaQuery('(max-width: 767px)');
@@ -89,6 +89,23 @@ export function BoardPage() {
     return (
       <PageContainer title="正在读取看板">
         <DelayedSkeleton active label="正在读取任务" rows={4} variant="table" />
+      </PageContainer>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageContainer title="读取失败">
+        <EmptyState
+          variant="error"
+          title="看板读取失败"
+          description="点「重试」再读一次。"
+          actions={
+            <Button variant="outline" onClick={() => void reset()}>
+              重试
+            </Button>
+          }
+        />
       </PageContainer>
     );
   }

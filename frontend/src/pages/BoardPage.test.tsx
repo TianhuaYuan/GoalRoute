@@ -233,6 +233,21 @@ describe('BoardPage', () => {
     expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
+  it('读取失败时给出重试，不与「找不到目标」混为一谈', async () => {
+    const reset = vi.fn(async () => {});
+    renderPage(
+      makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }, {
+        error: '服务返回异常（HTTP 500），请重试；若持续失败请联系管理员',
+        reset,
+      }),
+    );
+
+    expect(await screen.findByText('看板读取失败')).toBeTruthy();
+    expect(screen.queryByText('找不到这个目标')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
+  });
+
   it('空列只说一句没有任务，拖拽说明收进 title', async () => {
     renderPage(makeStore(state));
 

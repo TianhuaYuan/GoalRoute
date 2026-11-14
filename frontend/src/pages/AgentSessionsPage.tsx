@@ -86,6 +86,23 @@ export function AgentSessionsPage() {
     );
   }
 
+  if (store.error) {
+    return (
+      <PageContainer title="读取失败">
+        <EmptyState
+          variant="error"
+          title="目标读取失败"
+          description="点「重试」再读一次。"
+          actions={
+            <Button variant="outline" onClick={() => void store.reset()}>
+              重试
+            </Button>
+          }
+        />
+      </PageContainer>
+    );
+  }
+
   if (!goal) {
     return (
       <PageContainer title="没有这个目标">

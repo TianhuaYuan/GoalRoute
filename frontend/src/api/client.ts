@@ -115,6 +115,11 @@ export function isAuthError(error: unknown): boolean {
 
 export function messageOf(error: unknown): string {
   if (error instanceof HttpError) {
+    // 没有后端错误信封时（例如网关或框架直接返回 5xx），message 可能是原始响应体
+    // （JSON / HTML）。这类内容不该上屏：只给状态码与一句中文，避免信息泄漏和中英混排。
+    if (/^HTTP_\d+$/.test(error.code)) {
+      return `服务返回异常（HTTP ${error.status}），请重试；若持续失败请联系管理员`;
+    }
     return `${error.code}：${error.message}`;
   }
   if (error instanceof Error) {
