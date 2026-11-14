@@ -38,6 +38,7 @@ from app.schemas.proposals import (
     PlanningTraceOut,
     PlanningTraceStepOut,
 )
+from app.services.model_settings import runtime_settings
 from app.services.planning import capture_source
 from app.services.providers import generate_plan
 
@@ -320,8 +321,16 @@ def create_attempt(
             )
         )
         try:
+            # Hot reload: resolve the database overrides now, so a save applies
+            # to this request and every later one without a process restart.
+            # This request keeps its resolved copy even if the row changes
+            # while the provider call is in flight.
             commands, diffs, provider_name = generate_plan(
-                settings, goal, snapshot, trace=trace, intent=payload.intent
+                runtime_settings(settings, session),
+                goal,
+                snapshot,
+                trace=trace,
+                intent=payload.intent,
             )
         except ApiError:
             session.execute(

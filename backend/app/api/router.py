@@ -13,6 +13,7 @@ from app.api.routes.demo import router as demo_router
 from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
+from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.proposals import router as proposals_router
 from app.api.routes.tasks import router as tasks_router
@@ -29,4 +30,5 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(confirm_router, prefix="/api/v1")
     app.include_router(tasks_router, prefix="/api/v1")
     app.include_router(diagnostics_router, prefix="/api/v1")
+    app.include_router(model_settings_router, prefix="/api/v1")
     app.include_router(demo_router, prefix="/api/v1")

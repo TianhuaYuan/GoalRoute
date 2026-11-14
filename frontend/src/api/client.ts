@@ -381,3 +381,89 @@ export function appendAgentMessage(
     headers: { 'Idempotency-Key': idempotencyKey },
   });
 }
+
+/** 密钥状态：database/environment 表示可用；undecryptable 需重新填写。 */
+export type ModelApiKeyState = 'database' | 'environment' | 'missing' | 'undecryptable';
+
+export interface ModelSettingsSourcesDto {
+  provider: string;
+  baseUrl: string;
+  modelName: string;
+  apiKey: string;
+  timeoutSeconds: string;
+}
+
+export interface ModelSettingsEnvDto {
+  provider: string;
+  baseUrl: string;
+  modelName: string;
+  timeoutSeconds: number;
+  apiKeyConfigured: boolean;
+}
+
+export interface ModelSettingsDto {
+  provider: string;
+  baseUrl: string;
+  modelName: string;
+  timeoutSeconds: number;
+  apiKeyConfigured: boolean;
+  apiKeyState: ModelApiKeyState;
+  apiKeyLast4: string | null;
+  apiKeySource: string;
+  sources: ModelSettingsSourcesDto;
+  effective: string;
+  fallback: boolean;
+  fallbackReason: string | null;
+  networkEgress: boolean;
+  envDefaults: ModelSettingsEnvDto;
+  updatedAt: string | null;
+  updatedByUserId: number | null;
+}
+
+export interface ModelSettingsUpdatePayload {
+  provider: string;
+  baseUrl: string;
+  modelName: string;
+  timeoutSeconds: number;
+  /** null = 保持已保存的密钥；空串 = 清除。 */
+  apiKey: string | null;
+  clearApiKey?: boolean;
+}
+
+export interface ConnectionTestPayload {
+  provider?: string;
+  baseUrl?: string;
+  modelName?: string;
+  timeoutSeconds?: number;
+  /** 留空时复用已保存的密钥。 */
+  apiKey?: string | null;
+}
+
+export interface ConnectionTestDto {
+  ok: boolean;
+  reasonCode: string;
+  message: string;
+  httpStatus: number | null;
+  latencyMs: number;
+  missingFields: string[] | null;
+}
+
+/** 当前生效的模型配置（密钥只回显存在性与末四位）。 */
+export function getModelSettings(): Promise<ModelSettingsDto> {
+  return request<ModelSettingsDto>('/model-settings');
+}
+
+/** 保存后下一次生成立即生效，无需重启后端容器。 */
+export function saveModelSettings(
+  payload: ModelSettingsUpdatePayload,
+): Promise<ModelSettingsDto> {
+  return request<ModelSettingsDto>('/model-settings', { method: 'PUT', body: payload });
+}
+
+/** 用最小请求验证 Base URL + 密钥 + 模型名可用。 */
+export function testModelConnection(payload: ConnectionTestPayload): Promise<ConnectionTestDto> {
+  return request<ConnectionTestDto>('/model-settings/test-connection', {
+    method: 'POST',
+    body: payload,
+  });
+}

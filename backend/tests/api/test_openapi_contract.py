@@ -57,6 +57,10 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("GET", "/api/v1/agent-sessions"),
     ("GET", "/api/v1/agent-sessions/{sessionId}"),
     ("POST", "/api/v1/agent-sessions/{sessionId}/messages"),
+    # Runtime model settings (hot-reloadable provider configuration)
+    ("GET", "/api/v1/model-settings"),
+    ("PUT", "/api/v1/model-settings"),
+    ("POST", "/api/v1/model-settings/test-connection"),
 }
 
 

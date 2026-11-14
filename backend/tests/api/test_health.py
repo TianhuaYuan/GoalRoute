@@ -43,6 +43,8 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/agent-sessions",
     "/api/v1/agent-sessions/{sessionId}",
     "/api/v1/agent-sessions/{sessionId}/messages",
+    "/api/v1/model-settings",
+    "/api/v1/model-settings/test-connection",
 }
 
 EXPECTED_METHODS = {
@@ -78,6 +80,8 @@ EXPECTED_METHODS = {
     "/api/v1/agent-sessions": {"get", "post"},
     "/api/v1/agent-sessions/{sessionId}": {"get"},
     "/api/v1/agent-sessions/{sessionId}/messages": {"post"},
+    "/api/v1/model-settings": {"get", "put"},
+    "/api/v1/model-settings/test-connection": {"post"},
 }
 
 # These business areas are not registered in this revision (no 501 stubs).
@@ -153,6 +157,7 @@ def test_route_modules_follow_the_allow_list() -> None:
         "diagnostics.py",
         "goals.py",
         "health.py",
+        "model_settings.py",
         "planning.py",
         "proposals.py",
         "tasks.py",
@@ -177,6 +182,8 @@ def test_business_schema_is_mapped_with_all_revisions() -> None:
         "planning_traces",
         "agent_sessions",
         "agent_messages",
+        "model_settings",
+        "model_settings_audits",
     }
     mapped = set(Base.metadata.tables)
     assert base_tables == mapped
@@ -192,4 +199,6 @@ def test_business_schema_is_mapped_with_all_revisions() -> None:
         "0005_planning_trace.py",
         "0006_agent_sessions.py",
         "0007_agent_message_idempotency.py",
+        "0008_model_settings.py",
+        "0009_model_settings_audit.py",
     ]

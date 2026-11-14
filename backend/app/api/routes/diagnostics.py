@@ -7,13 +7,19 @@ every other environment gets the ordinary `404 RESOURCE_NOT_FOUND`.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Query, Request
+import logging
 
+from fastapi import APIRouter, Query, Request
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.core.db import session_scope
 from app.core.errors import ApiError
 from app.schemas.diagnostics import MetricsOut, PlanProviderOut, RecentErrorsOut
+from app.services.model_settings import runtime_settings
 from app.services.providers import describe_provider
 
 router = APIRouter(tags=["diagnostics"])
+logger = logging.getLogger(__name__)
 
 
 def _ensure_local(request: Request) -> None:
@@ -46,9 +52,15 @@ def list_recent_errors(
 def get_runtime_metrics(request: Request) -> MetricsOut:
     _ensure_local(request)
     # Provider status is resolved locally; this endpoint never calls out.
+    # The database row is merged when reachable so the same view reflects a
+    # hot-saved configuration; a closed database keeps the endpoint total.
+    settings = request.app.state.settings
+    try:
+        with session_scope(request.app.state.session_factory) as session:
+            settings = runtime_settings(settings, session)
+    except SQLAlchemyError:
+        logger.warning("model settings unavailable for metrics; using environment values")
     return MetricsOut(
         **request.app.state.metrics.snapshot(),
-        planProvider=PlanProviderOut(
-            **describe_provider(request.app.state.settings)
-        ),
+        planProvider=PlanProviderOut(**describe_provider(settings)),
     )

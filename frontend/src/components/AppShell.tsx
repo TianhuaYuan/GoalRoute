@@ -21,6 +21,7 @@ import {
   PanelLeft,
   Plus,
   Search,
+  Settings2,
   Sparkles,
   Sun,
   Target,
@@ -111,6 +112,10 @@ function navGroups(goalId: string | undefined): NavGroup[] {
   groups.push({
     label: '视图',
     items: [{ label: '统计', to: '/dashboard', icon: LayoutDashboard }],
+  });
+  groups.push({
+    label: '设置',
+    items: [{ label: '模型配置', to: '/settings/model', icon: Settings2 }],
   });
   return groups;
 }
@@ -271,7 +276,10 @@ function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle:
   if (pathname === '/goals') parts.push({ label: '目标列表' });
   else if (pathname === '/goals/new') parts.push({ label: '新建目标' });
   else if (pathname === '/dashboard') parts.push({ label: '统计' });
-  else if (pathname.startsWith('/goals/')) {
+  else if (pathname === '/settings/model') {
+    parts.push({ label: '设置' });
+    parts.push({ label: '模型配置' });
+  } else if (pathname.startsWith('/goals/')) {
     parts.push({ label: '目标列表', to: '/goals' });
     parts.push({ label: goalTitle ?? '目标', to: pathname.split('/').slice(0, 3).join('/') });
     const leaf = pathname.split('/')[3];

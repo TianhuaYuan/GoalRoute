@@ -22,6 +22,9 @@ const AgentSessionsPage = lazy(() =>
 const StyleGuidePage = lazy(() =>
   import('./pages/StyleGuidePage').then((module) => ({ default: module.StyleGuidePage })),
 );
+const ModelSettingsPage = lazy(() =>
+  import('./pages/ModelSettingsPage').then((module) => ({ default: module.ModelSettingsPage })),
+);
 
 /** 样张页只在开发构建或显式 ?dev=1 时挂载，生产默认不可见 */
 const showStyleGuide = import.meta.env.DEV || new URLSearchParams(window.location.search).get('dev') === '1';
@@ -95,6 +98,14 @@ export function AppRoutes() {
           element={
             <LaterPage>
               <DashboardPage />
+            </LaterPage>
+          }
+        />
+        <Route
+          path="/settings/model"
+          element={
+            <LaterPage>
+              <ModelSettingsPage />
             </LaterPage>
           }
         />
