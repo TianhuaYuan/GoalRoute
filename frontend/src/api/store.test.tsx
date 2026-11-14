@@ -339,7 +339,7 @@ describe('生成与重算', () => {
     const api = await boot(standardRoutes({}).routes);
     const result = await api().generateInitial('g1');
     expect(result.ok).toBe(true);
-    expect(result.message).toContain('已生成待审方案 p1（修订 1）');
+    expect(result.message).toContain('已生成待确认方案 p1（修订 1）');
     expect(result.message).toContain('正式任务未改变');
     await waitFor(() => expect(api().state.proposals).toHaveLength(1));
     expect(api().state.proposals[0].status).toBe('PENDING_REVIEW');
@@ -461,7 +461,7 @@ describe('确认与拒绝', () => {
     await waitFor(() => expect(api().state.proposals).toHaveLength(1));
     const result = await api().rejectPending('p1');
     expect(result.ok).toBe(true);
-    expect(result.message).toBe('已拒绝，尚未生效。正式任务保持原样。');
+    expect(result.message).toBe('已放弃，尚未生效。正式任务保持原样。');
     await waitFor(() => expect(api().state.proposals[0].status).toBe('REJECTED'));
     expect(api().state.tasks).toHaveLength(1);
   });

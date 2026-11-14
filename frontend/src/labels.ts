@@ -28,9 +28,9 @@ export const MODE_LABEL: Record<ProposalMode, string> = {
 
 /** 方案在历史列表中的状态文案（契约 §4：只有这三种公共状态）。 */
 export const PROPOSAL_STATUS_LABEL: Record<ProposalStatus, string> = {
-  PENDING_REVIEW: '待审',
+  PENDING_REVIEW: '待确认',
   APPLIED: '已应用',
-  REJECTED: '已拒绝',
+  REJECTED: '已放弃',
 };
 
 /** R12 会话状态。 */
@@ -61,17 +61,17 @@ export const FIELD_LABEL: Record<string, string> = {
   parentTaskRef: '父任务',
   status: '状态',
   dueDate: '期限',
-  priority: '优先级（演示）',
-  plannedMinutes: '预计分钟',
-  completionCriteria: '完成条件',
+  priority: '优先级',
+  plannedMinutes: '预计时长',
+  completionCriteria: '完成标准',
 };
 
 /** 模拟确认成功时必须同时说清的四件事。 */
 export const MOCK_CONFIRM_SUCCESS =
   '原型模拟成功。真实确认应用仍为 BLOCK。没有请求后端。这不是 FormalReadback。';
 
-export const PENDING_BANNER_TEXT = '待审建议，尚未生效';
-export const REJECTED_BANNER_TEXT = '已拒绝，尚未生效';
+export const PENDING_BANNER_TEXT = '待确认方案，尚未生效';
+export const REJECTED_BANNER_TEXT = '已放弃，尚未生效';
 
 /** 确认条上的 Mock 标识与边界文案。只用于演示，不暗示已接通后端。 */
 export const MOCK_TAG_TEXT = 'Mock 演示';

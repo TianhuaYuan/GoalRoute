@@ -80,9 +80,8 @@ export function AgentSessionsPage() {
       >
         <Alert
           tone="info"
-          title="当前是 Mock 数据源，会话页不可用。"
-          description="会话与消息由后端 /api/v1/agent-sessions 持久化，Mock 模式不会请求后端。"
-          result="切到真实接口数据源（VITE_DATA_SOURCE=api 并重新构建前端）后，这页会列出本人会话与正文。"
+          title="演示模式看不了会话"
+          description="切到真实接口后可用。"
         />
       </PageContainer>
     );
@@ -93,9 +92,7 @@ export function AgentSessionsPage() {
       <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
           bordered={false}
-          title="当前账号下没有这个目标。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，可以为这个目标新建会话并追加消息。"
+          title="找不到这个目标"
           actions={
             <Button asChild>
               <Link to="/goals">返回目标列表</Link>
@@ -114,7 +111,7 @@ export function AgentSessionsPage() {
       setSessions((current) => [created, ...(current ?? [])]);
       setTotal((current) => current + 1);
       setActiveId(created.sessionId);
-      setOutcome(`已新建会话 ${created.sessionId}。`);
+      setOutcome('已新建会话。');
     } catch (createError) {
       setOutcome(`新建会话失败：${messageOf(createError)}`);
     } finally {
@@ -140,8 +137,8 @@ export function AgentSessionsPage() {
       setDraft('');
       setOutcome(
         result.replayed
-          ? `同键重放：服务端返回既有消息 #${result.message.sequenceNo}，没有新增一行。`
-          : `已追加第 ${result.message.sequenceNo} 条消息。`,
+          ? '这条已经提交过，没有新增'
+          : `已发送第 ${result.message.sequenceNo} 条`,
       );
     } catch (appendError) {
       setOutcome(`追加失败：${messageOf(appendError)}`);
@@ -170,8 +167,7 @@ export function AgentSessionsPage() {
         <Alert
           tone="error"
           title="读取会话失败"
-          description={`${error}。检查服务后点「重试」。`}
-          result="重试成功后，这页会回到会话列表；已保存的消息不受影响。"
+          description={`${error}。点「重试」再读一次。`}
           action={
             <Button size="sm" variant="outline" onClick={() => void loadSessions()}>
               重试
@@ -185,18 +181,19 @@ export function AgentSessionsPage() {
       {!error && sessions !== null && sessions.length === 0 ? (
         <EmptyState
           bordered={false}
-          title="还没有任何会话。"
-          description="点页头「新建会话」，为当前目标开一条会话记录。"
-          result="新建后，这页会列出会话正文，并允许追加消息。"
+          title="还没有会话"
+          actions={
+            <Button disabled={busy} onClick={() => void createSession()}>
+              新建会话
+            </Button>
+          }
         />
       ) : null}
 
       {!error && sessions !== null && sessions.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-[260px_1fr]">
           <section aria-label="会话列表" className="flex flex-col gap-2">
-            <p className="m-0 text-xs text-muted-foreground">
-              共 {total} 条 · 按最近活动倒序
-            </p>
+            <p className="m-0 text-xs text-muted-foreground">共 {total} 条</p>
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {sessions.map((session) => {
                 const active = session.sessionId === activeId;
@@ -234,11 +231,7 @@ export function AgentSessionsPage() {
                   </span>
                 </div>
                 {detail.messages.length === 0 ? (
-                  <EmptyState
-                    title="这条会话还没有消息。"
-                    description="在下方写一条消息并提交，服务端会分配序号。"
-                    result="提交后，消息会出现在这里，并带上序号与记录时间。"
-                  />
+                  <EmptyState title="还没有消息" />
                 ) : (
                   <ol className="m-0 flex list-none flex-col gap-2 p-0">
                     {detail.messages.map((message) => (
@@ -249,13 +242,13 @@ export function AgentSessionsPage() {
                 <div className="flex flex-col gap-2 border-t border-border pt-3">
                   <label className="flex flex-col gap-1">
                     <span className="text-xs text-muted-foreground">
-                      以「用户」身份追加一条消息（{draft.length}/{CONTENT_MAX}）
+                      追加消息（{draft.length}/{CONTENT_MAX}）
                     </span>
                     <Textarea
                       value={draft}
                       maxLength={CONTENT_MAX}
                       disabled={closed || busy}
-                      placeholder={closed ? '会话已关闭，不能再追加消息。' : '写下这次要跟进的内容'}
+                      placeholder={closed ? '会话已关闭' : '写下这次要跟进的内容'}
                       onChange={(event) => setDraft(event.target.value)}
                     />
                   </label>
@@ -264,10 +257,8 @@ export function AgentSessionsPage() {
                       追加消息
                     </Button>
                     {closed ? (
-                      <span className="text-xs text-muted-foreground">会话已关闭：追加会被服务端拒绝（409 SESSION_CLOSED）。</span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">提交不会改变任务状态，也不会调用模型。</span>
-                    )}
+                      <span className="text-xs text-muted-foreground">会话已关闭，不能再追加</span>
+                    ) : null}
                   </div>
                   {outcome ? (
                     <p className="m-0 text-xs leading-5 text-foreground" role="status">

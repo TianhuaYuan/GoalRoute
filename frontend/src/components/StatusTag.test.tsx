@@ -16,7 +16,7 @@ describe('StatusTag', () => {
         <StatusTag tone="due-soon" />
       </div>,
     );
-    for (const label of ['待办', '进行中', '受阻', '已完成', '已逾期', '即将到期']) {
+    for (const label of ['待办', '进行中', '受阻', '已完成', '逾期', '3 天内到期']) {
       expect(screen.getByText(label)).toBeTruthy();
     }
   });
@@ -28,8 +28,8 @@ describe('StatusTag', () => {
         <StatusTag tone="due-soon" />
       </div>,
     );
-    expect(screen.getByText('已逾期').closest('[data-tone="overdue"]')).toBeTruthy();
-    expect(screen.getByText('即将到期').closest('[data-tone="due-soon"]')).toBeTruthy();
+    expect(screen.getByText('逾期').closest('[data-tone="overdue"]')).toBeTruthy();
+    expect(screen.getByText('3 天内到期').closest('[data-tone="due-soon"]')).toBeTruthy();
   });
 
   it('任务状态映射为四态标签', () => {

@@ -120,43 +120,35 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
   };
 
   return (
-    <section className="detail-spine" aria-label="路线脊柱">
+    <section className="detail-spine" aria-label="路线">
       <div className="detail-spine__head">
-        <h2 className="detail-section__title">路线脊柱</h2>
+        <h2 className="detail-section__title">路线</h2>
       </div>
       {nodes.length === 0 ? (
-        <div className="detail-spine__empty gr-rise-in" data-narrative="three-beat" role="status">
-          <p className="detail-spine__empty-title" data-beat="situation">
-            还没有已确认的阶段和任务。
-          </p>
-          <p className="m-0 mb-3 max-w-[40em] text-sm leading-[1.6] text-[var(--gr-slate)]" data-beat="action">
-            去方案预览生成初始计划。
-          </p>
-          <Button onClick={onOpenPlanning}>去生成方案</Button>
-          <p className="m-0 mt-3 max-w-[40em] text-xs leading-[1.6] text-[var(--gr-muted)]" data-beat="result">
-            方案确认后，阶段会作为站点按顺序出现在这条路线上。
-          </p>
+        <div className="detail-spine__empty gr-rise-in" role="status">
+          <p className="detail-spine__empty-title">还没有阶段和任务</p>
+          <Button onClick={onOpenPlanning}>生成初始计划</Button>
         </div>
       ) : (
         <>
           <div className="route-head">
             <p className="route-head__line">
               <span className="route-head__progress">
-                已铺 {completedCount} / {totalTasks}
+                {totalTasks} 项中完成 {completedCount} 项
               </span>
               {currentIndex >= 0 ? (
-                <span className="route-head__current">当前 第 {currentIndex + 1} 站</span>
+                <span className="route-head__current">当前：第 {currentIndex + 1} 阶段</span>
               ) : (
                 <span className="route-head__current">路线已走完</span>
               )}
               {overdueCount > 0 ? (
-                <span className="route-head__flag route-head__flag--over">逾期 {overdueCount}</span>
+                <span className="route-head__flag route-head__flag--over">逾期 {overdueCount} 项</span>
               ) : null}
               {dueSoonCount > 0 ? (
-                <span className="route-head__flag route-head__flag--due">临期 {dueSoonCount}</span>
+                <span className="route-head__flag route-head__flag--due">3 天内 {dueSoonCount} 项</span>
               ) : null}
             </p>
-            <ul className="route-legend" aria-label="里程碑标记含义">
+            <ul className="route-legend" aria-label="标记含义">
               <li>
                 <span className="route-legend__mark route-legend__mark--done" aria-hidden="true" />
                 已完成
@@ -167,7 +159,7 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
               </li>
               <li>
                 <span className="route-legend__mark route-legend__mark--due" aria-hidden="true" />
-                临期
+                3 天内
               </li>
               <li>
                 <span className="route-legend__mark route-legend__mark--over" aria-hidden="true" />
@@ -211,13 +203,13 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                   <div className="spine__body">
                     <h3 className="spine__stage">{node.stage.title}</h3>
                     <p className="spine__meta">
-                      站点 {String(index + 1).padStart(2, '0')} · {node.rows.length} 项 · 已完成{' '}
-                      {node.doneCount}/{node.rows.length} · {formatMinutes(node.plannedMinutes)}
-                      {node.overdueCount > 0 ? ` · 逾期 ${node.overdueCount}` : ''}
-                      {current ? ' · 当前站' : ''}
+                      第 {index + 1} 阶段 · {node.rows.length} 项 · 已完成 {node.doneCount}/{node.rows.length} ·{' '}
+                      {formatMinutes(node.plannedMinutes)}
+                      {node.overdueCount > 0 ? ` · 逾期 ${node.overdueCount} 项` : ''}
+                      {current ? ' · 当前' : ''}
                     </p>
                     {node.rows.length === 0 ? (
-                      <p className="spine__task-empty">这个站点还没有任务。</p>
+                      <p className="spine__task-empty">这个阶段还没有任务</p>
                     ) : (
                       <ul className="spine__tasks gr-stagger">
                         {node.rows.map(({ task, due }) => {

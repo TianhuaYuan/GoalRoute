@@ -12,7 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
-import { stagesForGoal, tasksForGoal } from '../mock/engine';
+import { tasksForGoal } from '../mock/engine';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useDemoStore } from '../store';
 import type { Task, TaskStatus } from '../types';
@@ -20,12 +20,14 @@ import { formatMinutes, relativeDueLabel } from '../utils/format';
 
 const COLUMNS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
 
-const COLUMN_HINT: Record<TaskStatus, string> = {
-  TODO: '尚未开始',
-  IN_PROGRESS: '正在推进',
-  BLOCKED: '需要处理阻塞',
-  COMPLETED: '已记录完成',
-};
+/** 看板卡副行只要「还剩多久」，把「到期」交给颜色表达。 */
+function boardRelative(dueDate: string | null, completed: boolean): string {
+  if (completed) return '已完成';
+  const raw = relativeDueLabel(dueDate);
+  if (raw === '今天到期') return '今天';
+  if (raw === '明天到期') return '明天';
+  return raw.replace(/ 天后到期$/, ' 天后');
+}
 
 interface MoveFailure {
   taskId: string;
@@ -93,20 +95,16 @@ export function BoardPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
-          title="当前账号下没有这个目标。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，看板会按待办、进行中、受阻、已完成四列显示同一份已确认任务。"
+          title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
       </PageContainer>
     );
   }
 
-  const stages = stagesForGoal(state.stages, goal.goalId);
   const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
-  const stageTitle = new Map(stages.map((stage) => [stage.stageId, stage.title]));
 
   const statusOf = (task: Task): TaskStatus => overrides[task.taskId] ?? task.status;
 
@@ -154,11 +152,11 @@ export function BoardPage() {
 
   return (
     <PageContainer
-      title="任务看板"
+      title="看板"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '任务看板' },
+        { title: '看板' },
       ]}
       extra={
         <div className="flex items-center gap-3">
@@ -177,8 +175,6 @@ export function BoardPage() {
           <Alert
             tone="error"
             title={`「${failure.title}」没能改成「${TASK_STATUS_LABEL[failure.to]}」：${failure.message}`}
-            description="可以重试，或切到任务列表刷新后再改。"
-            result="这一行已回到原来的列，状态没有被改掉。"
             action={
               <div className="flex items-center gap-2">
                 <Button
@@ -203,12 +199,10 @@ export function BoardPage() {
 
       {tasks.length === 0 ? (
         <EmptyState
-          title="看板上还没有任务。"
-          description="去方案预览，确认一版初始方案。"
-          result="确认后，阶段和任务会出现在这四列；任务列表和日历读的是同一份数据。"
+          title="还没有任务"
           actions={
             <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
-              去方案预览
+              打开方案预览
             </Button>
           }
         />
@@ -256,35 +250,32 @@ export function BoardPage() {
                     <h2 className="board__col-title">{TASK_STATUS_LABEL[status]}</h2>
                     <span className="board__count">{columnTasks.length}</span>
                   </span>
-                  <p className="board__col-hint">{COLUMN_HINT[status]}</p>
                 </header>
                 {columnTasks.length === 0 ? (
                   <div
                     className="board__empty"
                     style={stacked ? { display: 'none' } : undefined}
-                    title="按住卡片拖到这一列，或在任务表行尾改状态"
+                    title="拖到这一列"
                   >
                     <EmptyState
                       size="compact"
                       bordered={false}
-                      title={over ? '松手放到这里' : `暂无${TASK_STATUS_LABEL[status]}任务`}
+                      title={over ? '松手放到这里' : `没有${TASK_STATUS_LABEL[status]}任务`}
                     />
                   </div>
                 ) : (
                   <ul className="board__rows">
                     {columnTasks.map((task) => {
                       /* 已完成的任务不再用逾期/临期色提醒，也不显示「逾期」字样 */
-                      const relative =
-                        task.status === 'COMPLETED' ? '已完成' : relativeDueLabel(task.dueDate);
-                      const stage = stageTitle.get(task.stageId) ?? task.stageId;
+                      const relative = boardRelative(task.dueDate, statusOf(task) === 'COMPLETED');
                       const duration = formatMinutes(task.plannedMinutes);
-                      const meta = `${relative} · ${stage} · ${duration}`;
+                      const meta = `${relative} · ${duration}`;
                       const dueTone =
                         relative.startsWith('逾期')
                           ? 'board__meta-overdue'
-                          : relative === '今天到期' ||
-                              relative === '明天到期' ||
-                              /^[1-3] 天后到期$/.test(relative)
+                          : relative === '今天' ||
+                              relative === '明天' ||
+                              /^[1-3] 天后$/.test(relative)
                             ? 'board__meta-soon'
                             : '';
                       const saving = savingTaskId === task.taskId;
@@ -347,7 +338,7 @@ export function BoardPage() {
                               }}
                             />
                             <p className="board__meta" title={meta}>
-                              <span className={dueTone || undefined}>{relative}</span> · {stage} ·{' '}
+                              <span className={dueTone || undefined}>{relative}</span> ·{' '}
                               <span className="whitespace-nowrap">{duration}</span>
                             </p>
                             <span className="board__status">

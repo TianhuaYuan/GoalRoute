@@ -9,7 +9,6 @@ import { Button } from '../components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -25,6 +24,7 @@ import { PageContainer } from '../components/PageContainer';
 import { PriorityTag, StatusTag, TaskStatusSelect, TaskStatusTag } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
+import { formatMinutes } from '../utils/format';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useDemoStore } from '../store';
@@ -60,12 +60,12 @@ function InlineDueDate({
       <button
         type="button"
         className="gr-link whitespace-nowrap tabular-nums"
+        aria-label={`修改期限：${task.title}`}
         onClick={() => {
           setValue(task.dueDate ?? '');
           setEditing(true);
         }}
       >
-        <span className="sr-only">{`修改${task.title}的期限：`}</span>
         {task.dueDate ?? '无'}
       </button>
     );
@@ -109,8 +109,7 @@ function CriteriaCell({ text }: { text: string }) {
 export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, setTaskStatus, updateTask, mode, loading, getCalendar } = useDemoStore();
-  const real = mode === 'api';
+  const { state, setTaskStatus, updateTask, loading, getCalendar } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);
@@ -149,7 +148,7 @@ export function TasksPage() {
     if (!editing) return;
     const criteria = editCompletionCriteria.trim();
     if (criteria === '') {
-      toast.error('完成条件不能为空。');
+      toast.error('完成标准不能为空');
       return;
     }
     const input: TaskEditInput = {};
@@ -203,11 +202,9 @@ export function TasksPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
-          title="当前账号下没有这个目标。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，这张表只列出该目标已确认的阶段和任务。"
+          title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
       </PageContainer>
@@ -312,17 +309,19 @@ export function TasksPage() {
       render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
     {
-      title: '预计分钟',
+      title: '预计时长',
       dataIndex: 'plannedMinutes',
       defaultHidden: true,
       width: 72,
       align: 'right',
       render: (value) => (
-        <span className="font-mono tabular-nums">{value as number}</span>
+        <span className="whitespace-nowrap font-mono tabular-nums">
+          {formatMinutes(value as number)}
+        </span>
       ),
     },
     {
-      title: '完成条件',
+      title: '完成标准',
       dataIndex: 'completionCriteria',
       // 唯一自适应列：不写死宽，吃掉其余列的剩量；minWidth 是它自己的下限。
       // 硬下限：勾选 32 + 任务 180 + 状态 96 + 期限 96 + 优先级 60 + 操作 76 = 540。
@@ -330,7 +329,7 @@ export function TasksPage() {
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
     {
-      title: '提醒',
+      title: '状态提示',
       key: 'reminder',
       // 默认收起：逾期/临期仍由表头上方的提醒条承担，低频查看走「显示列」。
       defaultHidden: true,
@@ -375,8 +374,8 @@ export function TasksPage() {
             variant="ghost"
             size="icon-xs"
             className="gr-hit text-muted-foreground hover:text-foreground"
-            aria-label={`给${task.title}记一笔`}
-            title="记一笔"
+            aria-label={`给${task.title}记录一次`}
+            title="记录一次"
             onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
           >
             <PenLine className="size-3.5" aria-hidden="true" />
@@ -388,31 +387,34 @@ export function TasksPage() {
 
   /** 桌面表格与移动卡片共用同一段空态文案，避免两处口径漂移。 */
   const emptyResult = (
-    <div data-narrative="three-beat" role="status" className="mx-auto max-w-[40em] text-left">
-      <p data-beat="situation" className="m-0 text-sm font-medium text-foreground">
-        {keyword ? '没有匹配的任务' : '还没有可列出的任务'}
-      </p>
-      <p data-beat="action" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
-        {keyword ? '点「清空搜索」，或换一个标题、完成条件里的词。' : '回到方案预览确认初始计划。'}
-      </p>
-      <p data-beat="result" className="m-0 mt-1 text-sm leading-[1.6] text-muted-foreground">
-        {keyword ? '清空后，这张表会重新列出全部已确认任务。' : '确认后，已确认任务会回到这张表。'}
+    <div role="status" className="mx-auto max-w-[40em] text-left">
+      <p className="m-0 text-sm font-medium text-foreground">
+        {keyword ? '没有符合条件的任务' : '还没有任务'}
       </p>
       {keyword ? (
         <Button className="mt-3" size="sm" variant="outline" onClick={() => setQuery('')}>
-          清空搜索
+          清除筛选
         </Button>
-      ) : null}
+      ) : (
+        <Button
+          className="mt-3"
+          size="sm"
+          variant="outline"
+          onClick={() => navigate(`/goals/${goal.goalId}/planning`)}
+        >
+          打开方案预览
+        </Button>
+      )}
     </div>
   );
 
   return (
     <PageContainer
-      title="阶段任务"
+      title="任务"
       breadcrumb={[
         { title: <Link to="/goals">目标列表</Link> },
         { title: <Link to={`/goals/${goal.goalId}`}>{goal.title}</Link> },
-        { title: '阶段任务' },
+        { title: '任务' },
       ]}
       extra={
         <div className="flex items-center gap-3">
@@ -430,8 +432,9 @@ export function TasksPage() {
         <div className="mb-4">
           <Alert
             tone="warning"
-            title={`提醒：${overdueCount} 项已逾期，${dueSoonCount} 项即将到期（阈值 ${calendar.dueSoonDays} 天），${blockedCount} 项受阻。`}
-            description="先处理已逾期，再检查即将到期与受阻。"
+            title={[`${overdueCount} 项逾期`, dueSoonCount > 0 ? `${dueSoonCount} 项 3 天内到期` : null, blockedCount > 0 ? `${blockedCount} 项受阻` : null]
+              .filter(Boolean)
+              .join(' · ')}
             action={
               <TooltipProvider>
                 <Tooltip>
@@ -446,7 +449,7 @@ export function TasksPage() {
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent side="left" className="max-w-[300px]">
-                    提醒只来自本目标的已确认任务与期限，不做后台主动推送；同一任务同时逾期和受阻时会在两处分别计入。
+                    只统计本目标已确认的任务与期限；同一任务逾期且受阻时分别计数。
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -458,9 +461,7 @@ export function TasksPage() {
         <div className="mb-4">
           <Alert
             tone="warning"
-            title={`提醒读取失败：${calendarError}`}
-            description="点「重试」再读日历投影。"
-            result="读成功后，逾期、临期和受阻会重新标出；在此之前任务表仍按已确认任务显示，不补造提醒标记。"
+            title="状态提示读取失败"
             action={
               <Button variant="outline" size="sm" onClick={() => setCalendarAttempt((attempt) => attempt + 1)}>
                 重试
@@ -471,16 +472,10 @@ export function TasksPage() {
       ) : null}
       {tasks.length === 0 ? (
         <EmptyState
-          title="还没有已确认的任务"
-          description={
-            real
-              ? '若方案预览中有待审建议，先确认应用。'
-              : '若方案预览中有待审建议，先做原型模拟确认。'
-          }
-          result="确认之后，已确认任务会出现在这张表里；待审方案里的任务在确认前不会出现。"
+          title="还没有任务"
           actions={
             <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>
-              去方案预览
+              打开方案预览
             </Button>
           }
         />
@@ -490,7 +485,7 @@ export function TasksPage() {
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索标题或完成条件"
+              placeholder="搜索标题或完成标准"
               aria-label="搜索任务"
               className="h-10 flex-1 text-xs"
             />
@@ -528,8 +523,8 @@ export function TasksPage() {
                           variant="ghost"
                           size="icon-sm"
                           className="gr-hit text-muted-foreground hover:text-foreground"
-                          aria-label={`给${task.title}记一笔`}
-                          title="记一笔"
+                          aria-label={`给${task.title}记录一次`}
+                          title="记录一次"
                           onClick={() =>
                             navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)
                           }
@@ -549,7 +544,7 @@ export function TasksPage() {
                       {task.status === 'BLOCKED' ? <StatusTag tone="blocked" /> : null}
                     </div>
                     <p className="m-0 mt-1 text-xs text-muted-foreground">
-                      {`${stageTitle.get(task.stageId) ?? task.stageId} · 计划 ${task.plannedMinutes} 分钟`}
+                      {`${stageTitle.get(task.stageId) ?? task.stageId} · 计划 ${formatMinutes(task.plannedMinutes)}`}
                     </p>
                   </li>
                 );
@@ -557,7 +552,7 @@ export function TasksPage() {
             </ul>
           )}
           <p className="m-0 text-xs text-[var(--gr-muted)] tabular-nums">
-            {`共 ${searchedTasks.length} 条 · 计划 ${searchedTasks.reduce((sum, task) => sum + task.plannedMinutes, 0)} 分钟`}
+            {`${searchedTasks.length} 项 · 计划 ${formatMinutes(searchedTasks.reduce((sum, task) => sum + task.plannedMinutes, 0))}`}
           </p>
         </div>
       ) : (
@@ -565,7 +560,7 @@ export function TasksPage() {
           rowKey="taskId"
           columns={columns}
           dataSource={searchedTasks}
-          search={{ value: query, onChange: setQuery, placeholder: '搜索标题或完成条件' }}
+          search={{ value: query, onChange: setQuery, placeholder: '搜索标题或完成标准' }}
           rowSelection={{ selectedRowKeys: selected, onChange: setSelected, rowLabel: (task) => task.title }}
           toolbar={
             selected.length > 0 ? (
@@ -578,7 +573,7 @@ export function TasksPage() {
           pagination={false}
           footer={
             <p className="m-0 text-xs text-[var(--gr-muted)] tabular-nums">
-              {`共 ${searchedTasks.length} 条 · 计划 ${searchedTasks.reduce((sum, task) => sum + task.plannedMinutes, 0)} 分钟`}
+              {`${searchedTasks.length} 项 · 计划 ${formatMinutes(searchedTasks.reduce((sum, task) => sum + task.plannedMinutes, 0))}`}
             </p>
           }
           locale={{
@@ -602,9 +597,6 @@ export function TasksPage() {
         >
           <DialogHeader>
             <DialogTitle>{editing ? `编辑任务：${editing.title}` : '编辑任务'}</DialogTitle>
-            <DialogDescription>
-              保存时会按目标来源版本校验；只提交发生变化的字段，变更会写入审计。
-            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3">
             <div className="grid gap-1.5">
@@ -638,10 +630,10 @@ export function TasksPage() {
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="task-criteria">完成条件</Label>
+              <Label htmlFor="task-criteria">完成标准</Label>
               <Textarea
                 id="task-criteria"
-                aria-label="完成条件"
+                aria-label="完成标准"
                 rows={3}
                 maxLength={2000}
                 value={editCompletionCriteria}

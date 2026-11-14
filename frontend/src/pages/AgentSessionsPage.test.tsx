@@ -145,7 +145,8 @@ describe('AgentSessionsPage', () => {
   it('Mock 数据源下说明不可用，不请求后端', async () => {
     renderPage(makeStore('mock'));
 
-    expect(await screen.findByText('当前是 Mock 数据源，会话页不可用。')).toBeTruthy();
+    expect(await screen.findByText('演示模式看不了会话')).toBeTruthy();
+    expect(screen.getByText('切到真实接口后可用。')).toBeTruthy();
     expect(mocks.listAgentSessions).not.toHaveBeenCalled();
   });
 
@@ -173,12 +174,12 @@ describe('AgentSessionsPage', () => {
     expect(mocks.getAgentSession).toHaveBeenCalledWith('s1');
   });
 
-  it('没有会话时显示空态三段与新建入口', async () => {
+  it('没有会话时显示一行空态与新建入口', async () => {
     mocks.listAgentSessions.mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 });
 
     renderPage(makeStore('api'));
 
-    expect(await screen.findByText('还没有任何会话。')).toBeTruthy();
+    expect(await screen.findByText('还没有会话')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: '新建会话' }).length).toBeGreaterThan(0);
   });
 
@@ -200,7 +201,7 @@ describe('AgentSessionsPage', () => {
 
     renderPage(makeStore('api'));
 
-    expect(await screen.findByText('这条会话还没有消息。')).toBeTruthy();
+    expect(await screen.findByText('还没有消息')).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText('写下这次要跟进的内容'), {
       target: { value: '下周开始做小项目。' },
     });
@@ -208,7 +209,7 @@ describe('AgentSessionsPage', () => {
 
     await waitFor(() => expect(mocks.appendAgentMessage).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('下周开始做小项目。')).toBeTruthy();
-    expect(await screen.findByText('已追加第 1 条消息。')).toBeTruthy();
+    expect(await screen.findByText('已发送第 1 条')).toBeTruthy();
   });
 
   it('读取失败时给出错误态与重试', async () => {

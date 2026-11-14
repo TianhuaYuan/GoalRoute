@@ -48,7 +48,8 @@ export function EmptyState({
       data-narrative={narrative ? 'three-beat' : undefined}
       className={cn(
         'flex flex-col items-start',
-        compact ? 'min-h-[96px] gap-1.5 py-3' : 'min-h-[240px] gap-3 py-12',
+        // 整页空态贴页头：顶部只留 16px，避免空态内容被推到屏幕中部；底部多留白保持节奏。
+        compact ? 'min-h-[96px] gap-1.5 py-3' : 'min-h-[240px] gap-3 pt-4 pb-12',
         bordered && 'border-t border-border',
       )}
       role={isError ? 'alert' : 'status'}

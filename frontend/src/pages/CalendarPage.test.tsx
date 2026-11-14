@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
-import { expectThreeBeats } from '../test/narrative';
 import type { DemoState, Goal, GoalCalendar } from '../types';
 import { CalendarPage } from './CalendarPage';
 
@@ -113,20 +112,20 @@ function renderPage(store: StoreApi, goalId = 'g1') {
 }
 
 describe('CalendarPage', () => {
-  it('没有带期限的任务时说明补上期限后事件会出现', async () => {
+  it('没有带期限的任务时给出一行空态与去任务入口', async () => {
     renderPage(makeStore());
 
-    expect(await screen.findByText('还没有带期限的已确认任务')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /去阶段任务/ })).toBeTruthy();
+    expect(await screen.findByText('还没有带期限的任务')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /去任务/ })).toBeTruthy();
     expect(screen.queryByText('每周负载（U-12）')).toBeNull();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('图例覆盖网格里出现的四种事件颜色', async () => {
     renderPage(makeStore());
 
-    await screen.findByText('还没有带期限的已确认任务');
-    for (const label of ['按计划', '已完成', '即将到期', '已逾期']) {
+    await screen.findByText('还没有带期限的任务');
+    for (const label of ['计划中', '已完成', '3 天内到期', '已逾期']) {
       expect(screen.getByText(label)).toBeTruthy();
     }
   });
@@ -138,19 +137,19 @@ describe('CalendarPage', () => {
     renderPage(makeStore({ getCalendar }));
 
     expect(await screen.findByText('日历读取失败')).toBeTruthy();
-    expect(screen.getByText(/不补造事件/)).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(screen.queryByText('每周负载')).toBeNull();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
     await waitFor(() => expect(getCalendar).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText('还没有带期限的已确认任务')).toBeTruthy();
+    expect(await screen.findByText('还没有带期限的任务')).toBeTruthy();
   });
 
-  it('目标不存在时给出返回列表的三段说明', async () => {
+  it('目标不存在时给出一行空态与返回列表入口', async () => {
     renderPage(makeStore({}, { goals: [], stages: [], tasks: [], logs: [], proposals: [] }), 'missing');
 
-    expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('找不到这个目标')).length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: /返回目标列表/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 });

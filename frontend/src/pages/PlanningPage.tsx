@@ -1,4 +1,3 @@
-import { Info } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -14,7 +13,6 @@ import {
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
@@ -60,8 +58,6 @@ export function PlanningPage() {
         <Alert
           tone="error"
           title="读取失败"
-          description={`${store.error}。检查服务后点「重试」。`}
-          result="重试成功后，这页会回到方案差异或空起点；失败时已确认任务保持不变。"
           action={
             <Button size="sm" variant="outline" onClick={() => void store.refresh()}>
               重试
@@ -74,11 +70,9 @@ export function PlanningPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
-          title="当前账号下没有这个目标。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，可以读待审差异，再决定确认或退回。"
+          title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
       </PageContainer>
@@ -119,11 +113,7 @@ export function PlanningPage() {
     </p>
   ) : null;
   const commandsExpanded = commandsOpen || Boolean(pending?.draftDirty);
-  const generateLabel = tasks.length === 0 ? '生成初始计划' : '生成调整建议';
-  const generateHelp =
-    tasks.length === 0
-      ? '生成只会创建一份待审方案；确认前不会写入任何任务。'
-      : '调整会保留已完成任务与原有执行记录；新增、保留和修改的任务都会列在差异里，确认后才写入。';
+  const generateLabel = tasks.length === 0 ? '生成初始计划' : '生成调整方案';
 
   return (
     <PageContainer
@@ -149,18 +139,11 @@ export function PlanningPage() {
           <Alert
             tone={latest.status === 'APPLIED' ? 'success' : 'info'}
             title={latest.localNotice}
-            description={
-              latest.status === 'APPLIED'
-                ? real
-                  ? '服务端已应用并读回。下面三个视图读取同一份已确认任务，可以直接走下一步。'
-                  : '演示事实已在浏览器内更新。下面三个视图都读取同一份已确认任务，可以直接走下一步。'
-                : undefined
-            }
           />
           {latest.status === 'APPLIED' ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={() => navigate(`/goals/${goal.goalId}/tasks`)}>
-                {real ? '查看阶段任务' : '去阶段任务改状态'}
+                {real ? '查看任务' : '去任务改状态'}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -168,10 +151,10 @@ export function PlanningPage() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-40">
                   <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/execution`)}>
-                    去执行记录记一笔
+                    记录一次
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/calendar`)}>
-                    看日历联动
+                    看日历
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -185,32 +168,19 @@ export function PlanningPage() {
           <div className="w-full">
             <EmptyState
               bordered={false}
-              title="当前没有待审方案"
+              title="没有待确认方案"
               description={
                 tasks.length === 0
-                  ? '还没有已确认任务。先看一份初始计划，确认差异后才生效。'
-                  : '按已确认任务生成一份调整建议，先看差异再决定是否应用。'
+                  ? '先生成一份初始计划'
+                  : '根据现有任务生成调整方案，确认后再应用。'
               }
               actions={
-                <>
-                  <Button
-                    disabled={generating}
-                    onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
-                  >
-                    {generateLabel}
-                  </Button>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button variant="ghost" size="sm" aria-label="生成说明">
-                          <Info className="size-4" aria-hidden="true" />
-                          说明
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-[280px] leading-5">{generateHelp}</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
-                </>
+                <Button
+                  disabled={generating}
+                  onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
+                >
+                  {generateLabel}
+                </Button>
               }
             />
           </div>
@@ -232,7 +202,7 @@ export function PlanningPage() {
                 {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
               </Badge>
               <span className="text-xs text-muted-foreground">
-                方案修订 {pending.proposalRevision} · 来源版本（不透明）{pending.sourceVersion}
+                方案修订 {pending.proposalRevision}
               </span>
             </div>
             <p className="planning-meta__summary">{pending.summary}</p>
@@ -245,7 +215,6 @@ export function PlanningPage() {
                   <li key={item.id}>{item.text}</li>
                 ))}
               </ul>
-              <p className="planning-messages__footnote">说明文字不是写入通道。看到「已给出待审方案」也不表示任务已经更新。</p>
             </section>
           ) : null}
           <section className="planning-change" aria-label="待审差异">
@@ -256,11 +225,7 @@ export function PlanningPage() {
             ) : null}
             {pending.draftDirty ? (
               <div className="mb-4">
-                <Alert
-                  tone="warning"
-                  title="命令已修改，尚未重算"
-                  description="差异表仍是上一份已重算的结果。未重算的草稿不会画成前后对比。"
-                />
+                <Alert tone="warning" title="命令已修改，尚未重算" />
               </div>
             ) : null}
             <ProposalDiffView diffs={pending.diffs} labelFor={diffLabel} mode={real ? 'api' : 'mock'} />
@@ -274,18 +239,10 @@ export function PlanningPage() {
               onClick={() => setCommandsOpen((open) => !open)}
             >
               <span className="planning-commands__title">{commandsExpanded ? '收起编辑命令' : '展开编辑命令'}</span>
-              <span className="planning-commands__meta">{pending.draftCommands.length} 条命令 · 默认收起</span>
+              <span className="planning-commands__meta">{pending.draftCommands.length} 条命令</span>
             </button>
-            <p className="planning-commands__hint">
-              差异读完后需要改命令时再展开；展开后修改内容必须先重算，才能确认应用。
-            </p>
             {commandsExpanded ? (
               <div className="planning-commands__body" id="planning-commands-body">
-                <p className="text-xs leading-5 text-muted-foreground">
-                  {real
-                    ? '改完后要点「提交修改并重算差异」。这会 PUT /proposals/{proposalId}，由服务端重算差异并递增方案修订。'
-                    : '改完后要点「提交修改并重算差异」。这是将来更新待审方案的本地替身，会递增方案修订。'}
-                </p>
                 <label className="planning-command-summary">
                   <span>说明</span>
                   <Textarea
@@ -373,14 +330,14 @@ export function PlanningPage() {
                           />
                         </label>
                         <label className="planning-command-field planning-command-field--priority">
-                          <span>优先级（演示）</span>
+                          <span>优先级</span>
                           <Select
                             ariaLabel="优先级"
                             value={taskAfter.priority}
                             options={[
-                              { value: '高', label: '高（演示）' },
-                              { value: '中', label: '中（演示）' },
-                              { value: '低', label: '低（演示）' },
+                              { value: '高', label: '高' },
+                              { value: '中', label: '中' },
+                              { value: '低', label: '低' },
                             ]}
                             onChange={(value) => {
                               const after: TaskDraft = { ...taskAfter, priority: value as PriorityLabel };
@@ -391,7 +348,7 @@ export function PlanningPage() {
                           />
                         </label>
                         <label className="planning-command-field planning-command-field--criteria">
-                          <span>完成条件</span>
+                          <span>完成标准</span>
                           <Input
                             value={taskAfter.completionCriteria}
                             onChange={(event) => {

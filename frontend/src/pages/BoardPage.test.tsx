@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, Stage, Task } from '../types';
-import { expectThreeBeats } from '../test/narrative';
 import { BoardPage } from './BoardPage';
 
 beforeAll(() => {
@@ -165,7 +164,7 @@ describe('BoardPage', () => {
     expect(screen.getByLabelText('已完成列，共 0 项')).toBeTruthy();
     expect(screen.getAllByText('待办任务').length).toBeGreaterThan(0);
     expect(screen.getAllByText('受阻任务').length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/第 1 周/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/1 小时 30 分/).length).toBeGreaterThan(0);
   });
 
   it('点行尾状态会调用 setTaskStatus，并即时把行移到新列', async () => {
@@ -214,30 +213,30 @@ describe('BoardPage', () => {
     const retry = screen.getByRole('button', { name: /重\s*试/ });
     fireEvent.click(retry);
     await waitFor(() => expect(setTaskStatus).toHaveBeenCalledTimes(2));
-    expectThreeBeats(document.body);
-    expect(screen.getByText('这一行已回到原来的列，状态没有被改掉。')).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('来源版本已变化');
   });
 
-  it('没有已确认任务时给出空态与去方案预览入口', async () => {
+  it('没有已确认任务时给出一行空态与去方案预览入口', async () => {
     renderPage(makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [] }));
 
-    expect(await screen.findByText('看板上还没有任务。')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /去方案预览/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(await screen.findByText('还没有任务')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /打开方案预览/ })).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
-  it('目标不存在时给出返回列表的三段说明', async () => {
+  it('目标不存在时给出一行空态与返回列表入口', async () => {
     renderPage(makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }));
 
-    expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('找不到这个目标')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /返回目标列表/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
-  it('空列只说一句暂无任务，拖拽说明收进 title', async () => {
+  it('空列只说一句没有任务，拖拽说明收进 title', async () => {
     renderPage(makeStore(state));
 
-    const empties = await screen.findAllByText(/^暂无.+任务$/);
+    const empties = await screen.findAllByText(/^没有.+任务$/);
     expect(empties.length).toBe(2);
     expect(empties[0].closest('[title]')?.getAttribute('title')).toContain('拖到这一列');
   });

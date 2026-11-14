@@ -20,8 +20,8 @@ export function LoginPage() {
   const real = session.mode === 'api';
 
   const run = async (kind: 'signIn' | 'signUp') => {
-    if (!email.trim()) return setFormError('请填写邮箱');
-    if (!password) return setFormError('请填写口令');
+    if (!email.trim()) return setFormError('填写邮箱');
+    if (!password) return setFormError('填写密码');
     setFormError(null);
     setBusy(true);
     setMessage(null);
@@ -55,17 +55,14 @@ export function LoginPage() {
           <h1 className="mt-6 text-3xl font-semibold tracking-tight text-foreground">
             把长期目标拆成每天能推进的一步
           </h1>
-          <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            阶段、任务、执行记录和日历读同一份数据；调整计划先看差异，再决定是否应用。
-          </p>
         </section>
 
         <Card className="w-full max-w-[420px] lg:justify-self-end">
           <CardHeader>
             <CardTitle>{real ? '登录' : '进入演示'}</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {real ? '用邮箱和口令继续。' : `当前演示身份：${DEMO_USER_LABEL}`}
-            </p>
+            {real ? null : (
+              <p className="text-sm text-muted-foreground">当前演示身份：{DEMO_USER_LABEL}</p>
+            )}
           </CardHeader>
           <CardContent className="grid gap-4">
             {real ? (
@@ -83,7 +80,7 @@ export function LoginPage() {
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="login-password">口令</Label>
+                    <Label htmlFor="login-password">密码</Label>
                     <Input
                       id="login-password"
                       type="password"
@@ -108,7 +105,7 @@ export function LoginPage() {
                       disabled={busy}
                       onClick={() => void run('signUp')}
                     >
-                      注册并登录
+                      注册
                     </Button>
                   </div>
                 </form>
@@ -117,7 +114,7 @@ export function LoginPage() {
             ) : (
               <>
                 <p className="text-sm leading-6">
-                  这是原型的演示入口。不收集口令，不实现注册，也不会把口令写入本地存储。真实注册与登录留到后续。
+                  这是原型的演示入口。不收集密码，不实现注册，也不会把密码写入本地存储。
                 </p>
                 {session.entered ? (
                   <div className="grid gap-2">

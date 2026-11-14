@@ -147,11 +147,11 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         });
         if (attempt.status !== 'PENDING_REVIEW' || !attempt.proposalId) {
           const failure = attempt.failure ? `（${attempt.failure.code}）` : '';
-          return fail(`生成未产出待审方案：${attempt.status}${failure}。正式任务未改变。`);
+          return fail(`生成未产出待确认方案：${attempt.status}${failure}。正式任务未改变。`);
         }
         const dto = await api.getProposal(attempt.proposalId);
         upsertProposal(toProposal(dto));
-        return ok(`已生成待审方案 ${dto.proposalId}（修订 ${dto.proposalRevision}）。正式任务未改变。`);
+        return ok(`已生成待确认方案 ${dto.proposalId}（修订 ${dto.proposalRevision}）。正式任务未改变。`);
       } catch (caught) {
         return fail(api.messageOf(caught));
       }
@@ -402,7 +402,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       },
       omitOneExistingTask: async (proposalId) => {
         const proposal = findProposal(proposalId);
-        if (!proposal || proposal.status !== 'PENDING_REVIEW') return '找不到待审方案。';
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return '找不到待确认方案。';
         const index = proposal.draftCommands.findIndex(
           (command: ChangeCommand) =>
             command.entityType === 'TASK' &&
@@ -428,7 +428,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       },
       recalculate: async (proposalId) => {
         const proposal = findProposal(proposalId);
-        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待审方案。');
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待确认方案。');
         try {
           const dto: ProposalDto = await api.updateProposal(proposal.proposalId, {
             proposalRevision: proposal.proposalRevision,
@@ -454,7 +454,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       },
       confirmShownDiffs: async (proposalId) => {
         const proposal = findProposal(proposalId);
-        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待审方案。');
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待确认方案。');
         if (proposal.draftDirty) {
           return fail('命令已修改但尚未重算。请先提交修改并重算差异，再确认当前展示的差异。');
         }
@@ -498,14 +498,14 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       },
       rejectPending: async (proposalId) => {
         const proposal = findProposal(proposalId);
-        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待审方案。');
+        if (!proposal || proposal.status !== 'PENDING_REVIEW') return fail('找不到待确认方案。');
         try {
           const dto = await api.rejectProposal(proposal.proposalId, {
             proposalRevision: proposal.proposalRevision,
             reason: proposal.draftSummary || null,
           });
           const next = toProposal(dto);
-          next.localNotice = '已拒绝，尚未生效。正式任务保持原样。';
+          next.localNotice = '已放弃，尚未生效。正式任务保持原样。';
           upsertProposal(next);
           return ok(next.localNotice);
         } catch (caught) {

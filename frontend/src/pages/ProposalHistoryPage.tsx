@@ -50,8 +50,6 @@ export function ProposalHistoryPage() {
         <Alert
           tone="error"
           title="读取失败"
-          description={`${store.error}。检查服务后点「重试」。`}
-          result="重试成功后，这页会回到方案历史列表；失败时已确认任务保持不变。"
           action={
             <Button size="sm" variant="outline" onClick={() => void store.refresh()}>
               重试
@@ -64,12 +62,10 @@ export function ProposalHistoryPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
           bordered={false}
-          title="当前账号下没有这个目标。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，可以读这个目标的全部历史方案与规划轨迹。"
+          title="找不到这个目标"
           actions={
             <Button asChild>
               <Link to="/goals">返回目标列表</Link>
@@ -117,27 +113,23 @@ export function ProposalHistoryPage() {
       ]}
       extra={
         <Button variant="outline" asChild>
-          <Link to={`/goals/${goal.goalId}/planning`}>去方案预览</Link>
+          <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
         </Button>
       }
     >
       {proposals.length === 0 ? (
         <EmptyState
           bordered={false}
-          title="这个目标还没有任何方案。"
-          description="去方案预览页生成初始计划或调整建议。"
-          result="生成后，每次成功的方案都会在这里留一条只读记录。"
+          title="还没有方案"
           actions={
             <Button asChild>
-              <Link to={`/goals/${goal.goalId}/planning`}>去生成方案</Link>
+              <Link to={`/goals/${goal.goalId}/planning`}>生成方案</Link>
             </Button>
           }
         />
       ) : (
         <>
-          <p className="m-0 mb-3 text-xs text-muted-foreground">
-            共 {proposals.length} 份方案 · 新→旧 · 只读，不提供删除
-          </p>
+          <p className="m-0 mb-3 text-xs text-muted-foreground">共 {proposals.length} 份方案</p>
           <div role="list" className="m-0 flex flex-col gap-3">
             {proposals.map((proposal) => {
               const expanded = openId === proposal.proposalId;
@@ -168,17 +160,17 @@ export function ProposalHistoryPage() {
                       aria-expanded={expanded}
                       onClick={() => setOpenId(expanded ? null : proposal.proposalId)}
                     >
-                      {expanded ? '收起详情' : '展开详情'}
+                      {expanded ? '收起' : '查看'}
                     </Button>
                   </div>
                   {expanded ? (
                     <div className="border-t border-border px-4 py-3">
                       <p className="m-0 mb-2 text-sm leading-6 text-foreground">{proposal.summary}</p>
                       <p className="m-0 mb-3 text-xs text-muted-foreground">
-                        来源版本（不透明）{proposal.sourceVersion} · 最近更新 {formatTimestamp(proposal.updatedAt)}
+                        最近更新 {formatTimestamp(proposal.updatedAt)}
                       </p>
                       {proposal.diffs.length === 0 ? (
-                        <p className="m-0 text-sm text-muted-foreground">这份方案没有差异记录。</p>
+                        <p className="m-0 text-sm text-muted-foreground">没有改动</p>
                       ) : (
                         <ProposalDiffView diffs={proposal.diffs} labelFor={labelFor} mode={real ? 'api' : 'mock'} />
                       )}
@@ -196,16 +188,6 @@ export function ProposalHistoryPage() {
                             </Button>
                           ) : null}
                         </div>
-                        {!real ? (
-                          <p className="m-0 mt-2 text-xs leading-5 text-muted-foreground">
-                            轨迹只存在于真实接口模式。Mock 模式下没有生成尝试，不编造轨迹数据。
-                          </p>
-                        ) : null}
-                        {real && !proposal.attemptId ? (
-                          <p className="m-0 mt-2 text-xs leading-5 text-muted-foreground">
-                            这份方案没有关联的生成尝试，无法读取轨迹。
-                          </p>
-                        ) : null}
                         {trace && trace !== 'loading' ? (
                           'error' in trace ? (
                             <p className="m-0 mt-2 text-xs leading-5 text-destructive">轨迹读取失败：{trace.error}</p>

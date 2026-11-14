@@ -23,8 +23,8 @@ const TONE_LABEL: Record<StatusTone, string> = {
   progress: '进行中',
   blocked: '受阻',
   done: '已完成',
-  overdue: '已逾期',
-  'due-soon': '即将到期',
+  overdue: '逾期',
+  'due-soon': '3 天内到期',
 };
 
 const TONE_CLASS: Record<StatusTone, string> = {
