@@ -13,6 +13,7 @@ import { PageContainer } from '../components/PageContainer';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import { useDemoStore } from '../store';
 import type { Task, TaskStatus } from '../types';
 import { formatMinutes, relativeDueLabel } from '../utils/format';
@@ -38,6 +39,8 @@ export function BoardPage() {
   const navigate = useNavigate();
   const { state, loading, setTaskStatus, updateTask } = useDemoStore();
   const reduce = useReducedMotion();
+  /** <768 四列纵向堆叠（CSS 负责布局），跨列拖拽在触屏上不可用，这里直接关掉。 */
+  const stacked = useMediaQuery('(max-width: 767px)');
 
   /** 乐观更新：先按用户意图移动行，服务端返回失败时删除覆盖、回到原列。 */
   const [overrides, setOverrides] = useState<Record<string, TaskStatus>>({});
@@ -219,22 +222,34 @@ export function BoardPage() {
                 key={status}
                 className={`board__col${over ? ' board__col--over' : ''}`}
                 aria-label={`${TASK_STATUS_LABEL[status]}列，共 ${columnTasks.length} 项`}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  if (dragOver !== status) setDragOver(status);
-                }}
-                onDragLeave={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                    setDragOver((current) => (current === status ? null : current));
-                  }
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDragOver(null);
-                  setDraggingId(null);
-                  const taskId = event.dataTransfer?.getData('text/plain') || draggingId;
-                  if (taskId) dropOn(status, taskId);
-                }}
+                onDragOver={
+                  stacked
+                    ? undefined
+                    : (event) => {
+                        event.preventDefault();
+                        if (dragOver !== status) setDragOver(status);
+                      }
+                }
+                onDragLeave={
+                  stacked
+                    ? undefined
+                    : (event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                          setDragOver((current) => (current === status ? null : current));
+                        }
+                      }
+                }
+                onDrop={
+                  stacked
+                    ? undefined
+                    : (event) => {
+                        event.preventDefault();
+                        setDragOver(null);
+                        setDraggingId(null);
+                        const taskId = event.dataTransfer?.getData('text/plain') || draggingId;
+                        if (taskId) dropOn(status, taskId);
+                      }
+                }
               >
                 <header className="board__col-head">
                   <span className="flex items-baseline gap-2">
@@ -244,7 +259,11 @@ export function BoardPage() {
                   <p className="board__col-hint">{COLUMN_HINT[status]}</p>
                 </header>
                 {columnTasks.length === 0 ? (
-                  <div title="按住卡片拖到这一列，或在任务表行尾改状态">
+                  <div
+                    className="board__empty"
+                    style={stacked ? { display: 'none' } : undefined}
+                    title="按住卡片拖到这一列，或在任务表行尾改状态"
+                  >
                     <EmptyState
                       size="compact"
                       bordered={false}
@@ -293,16 +312,24 @@ export function BoardPage() {
                           data-task-id={task.taskId}
                           data-status={statusOf(task)}
                           aria-busy={saving}
-                          draggable
-                          onDragStartCapture={(event) => {
-                            setDraggingId(task.taskId);
-                            event.dataTransfer?.setData('text/plain', task.taskId);
-                            if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-                          }}
-                          onDragEndCapture={() => {
-                            setDraggingId(null);
-                            setDragOver(null);
-                          }}
+                          draggable={!stacked}
+                          onDragStartCapture={
+                            stacked
+                              ? undefined
+                              : (event) => {
+                                  setDraggingId(task.taskId);
+                                  event.dataTransfer?.setData('text/plain', task.taskId);
+                                  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                                }
+                          }
+                          onDragEndCapture={
+                            stacked
+                              ? undefined
+                              : () => {
+                                  setDraggingId(null);
+                                  setDragOver(null);
+                                }
+                          }
                         >
                           <CardSpotlight
                             className="board__spotlight"
