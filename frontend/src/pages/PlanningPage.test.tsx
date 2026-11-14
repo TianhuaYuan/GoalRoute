@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, MockProposal } from '../types';
-import { expectThreeBeats } from '../test/narrative';
 import { PlanningPage } from './PlanningPage';
 
 beforeAll(() => {
@@ -176,7 +175,7 @@ describe('PlanningPage', () => {
       makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [] }, { generateInitial }),
     );
 
-    expect((await screen.findAllByText('当前没有待审方案')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('没有待确认方案')).length).toBeGreaterThan(0);
     // 保证性说明收进帮助，不再占正文
     expect(screen.queryByText(/原执行记录不会被清掉/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '生成初始计划' }));
@@ -184,7 +183,7 @@ describe('PlanningPage', () => {
     await waitFor(() => expect(generateInitial).toHaveBeenCalledWith('g1'));
   });
 
-  it('存在待审方案时显示「待审建议，尚未生效」', async () => {
+  it('存在待确认方案时显示「待确认方案，尚未生效」', async () => {
     renderPage(
       makeStore({
         goals: [goal],
@@ -196,7 +195,7 @@ describe('PlanningPage', () => {
     );
 
     expect(
-      (await screen.findAllByText('待审建议，尚未生效')).length,
+      (await screen.findAllByText('待确认方案，尚未生效')).length,
     ).toBeGreaterThan(0);
   });
 
@@ -206,8 +205,9 @@ describe('PlanningPage', () => {
       makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }, { error: '后端不可用', refresh }),
     );
 
-    expect((await screen.findAllByText('读取失败')).length).toBeGreaterThan(0);
-    expectThreeBeats(document.body);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('读取失败');
+    expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
 
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
@@ -216,9 +216,9 @@ describe('PlanningPage', () => {
   it('目标不存在时显示不可用状态', async () => {
     renderPage(makeStore({ goals: [], stages: [], tasks: [], logs: [], proposals: [] }), 'missing');
 
-    expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('找不到这个目标')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /返回目标列表/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(screen.queryByRole('table')).toBeNull();
   });
 
   it('待审横幅以 role=status 呈现，且不使用 Alert 卡片外壳', async () => {
@@ -227,8 +227,8 @@ describe('PlanningPage', () => {
     );
 
     const statuses = await screen.findAllByRole('status');
-    expect(statuses.some((item) => item.textContent?.includes('待审建议，尚未生效'))).toBe(true);
-    expect(screen.getByText('待审建议，尚未生效').closest('.proposal-banner')).not.toBeNull();
+    expect(statuses.some((item) => item.textContent?.includes('待确认方案，尚未生效'))).toBe(true);
+    expect(screen.getByText('待确认方案，尚未生效').closest('.proposal-banner')).not.toBeNull();
     expect(container.querySelector('.proposal-banner .ant-alert')).toBeNull();
   });
 
@@ -237,9 +237,9 @@ describe('PlanningPage', () => {
       makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [pendingProposalWithDiff] }),
     );
 
-    expect((await screen.findAllByText('演示用服务端差异')).length).toBeGreaterThan(0);
-    const before = screen.getByRole('region', { name: '已有计划' });
-    const after = screen.getByRole('region', { name: 'AI 建议' });
+    expect((await screen.findAllByText('改动')).length).toBeGreaterThan(0);
+    const before = screen.getByRole('region', { name: '现在' });
+    const after = screen.getByRole('region', { name: '建议' });
     expect(within(before).getByText('期限')).toBeTruthy();
     expect(within(before).getByText('2026-11-20')).toBeTruthy();
     expect(within(after).getByText('2026-11-22')).toBeTruthy();
@@ -270,14 +270,14 @@ describe('PlanningPage', () => {
       makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [deleteDiff] }),
     );
 
-    const before = await screen.findByRole('region', { name: '已有计划' });
+    const before = await screen.findByRole('region', { name: '现在' });
     const removed = before.querySelector('.diff-column__summary.is-removed');
     expect(removed?.textContent).toContain('临时任务');
-    expect(within(screen.getByRole('region', { name: 'AI 建议' })).getByText('不再保留')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: '建议' })).getByText('不再保留')).toBeTruthy();
     expect(screen.getByText(/与目标无关，移出计划/)).toBeTruthy();
   });
 
-  it('新增差异明确标注「原本没有」并用细线连接到 AI 建议', async () => {
+  it('新增差异明确标注「原本没有」并用细线连接到建议一侧', async () => {
     const createDiff: MockProposal = {
       ...pendingProposalWithDiff,
       diffs: [
@@ -299,9 +299,9 @@ describe('PlanningPage', () => {
       makeStore({ goals: [goal], stages: [], tasks: [], logs: [], proposals: [createDiff] }),
     );
 
-    const before = await screen.findByRole('region', { name: '已有计划' });
+    const before = await screen.findByRole('region', { name: '现在' });
     expect(within(before).getByText('原本没有')).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'AI 建议' })).getByText(/新增练习/)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: '建议' })).getByText(/新增练习/)).toBeTruthy();
     expect(container.querySelector('.diff-connector')).not.toBeNull();
   });
 
@@ -343,7 +343,7 @@ describe('PlanningPage', () => {
     expect(screen.queryByTestId('delayed-skeleton')).toBeNull();
 
     rerender(pageElement(makeStore(state)));
-    expect((await screen.findAllByText('当前没有待审方案')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('没有待确认方案')).length).toBeGreaterThan(0);
 
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 360));

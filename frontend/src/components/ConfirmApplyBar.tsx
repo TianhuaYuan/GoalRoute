@@ -51,7 +51,7 @@ export function ConfirmApplyBar({
         </div>
         <div className="proposal-confirm__actions">
           <Button variant="destructive" disabled={rejectDisabled} onClick={onReject}>
-            拒绝方案
+            放弃方案
           </Button>
           <ShimmerButton
             disabled={confirmDisabled}

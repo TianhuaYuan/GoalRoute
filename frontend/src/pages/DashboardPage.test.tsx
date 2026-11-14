@@ -3,7 +3,6 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalStats } from '../types';
-import { expectThreeBeats } from '../test/narrative';
 import { DashboardPage } from './DashboardPage';
 
 vi.mock('echarts', () => ({
@@ -180,11 +179,9 @@ describe('DashboardPage 真实统计', () => {
     });
     renderPage(makeStore(getStats));
 
-    expect((await screen.findAllByText(/统计读取失败/)).length).toBeGreaterThan(0);
-    expect(await screen.findByText(/stats unavailable/)).toBeTruthy();
-    expect(screen.getByText(/不用本地数字代替/)).toBeTruthy();
+    expect((await screen.findAllByText('统计读取失败')).length).toBeGreaterThan(0);
     expect(screen.queryByText('各目标完成率')).toBeNull();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
 
@@ -200,11 +197,11 @@ describe('DashboardPage 真实统计', () => {
 
     expect(await screen.findByText(/还没有目标/)).toBeTruthy();
     expect(screen.getByRole('link', { name: /新建目标/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
     expect(getStats).not.toHaveBeenCalled();
   });
 
-  it('有目标但没有已确认任务时给出去目标列表的三段说明', async () => {
+  it('有目标但没有已确认任务时给出一行空态与去目标列表入口', async () => {
     const emptyStats = {
       ...statsA,
       totalTasks: 0,
@@ -218,9 +215,9 @@ describe('DashboardPage 真实统计', () => {
       state: { goals: [goalA], stages: [], tasks: [], logs: [], proposals: [] },
     });
 
-    expect(await screen.findByText('还没有已确认任务')).toBeTruthy();
+    expect(await screen.findByText('还没有任务')).toBeTruthy();
     expect(screen.getByRole('link', { name: /去目标列表/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('读取在 300ms 内完成时不显示骨架屏', async () => {

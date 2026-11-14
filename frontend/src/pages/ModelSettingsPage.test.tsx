@@ -123,8 +123,8 @@ describe('ModelSettingsPage', () => {
 
     expect(await screen.findByText('gpt-4o-mini')).toBeTruthy();
     expect(screen.getByText('••••1234')).toBeTruthy();
-    expect(screen.getByText('会调用外部接口')).toBeTruthy();
-    expect(screen.getAllByText('已保存 ••••1234，留空表示保持不变')).toHaveLength(1);
+    expect(screen.getByText('需要')).toBeTruthy();
+    expect(screen.getAllByText('已保存 ••••1234，留空不修改')).toHaveLength(1);
   });
 
   it('密钥无法解密时提示重新填写', async () => {
@@ -148,11 +148,11 @@ describe('ModelSettingsPage', () => {
     renderPage();
     await screen.findByLabelText('Base URL');
 
-    fireEvent.click(screen.getByRole('button', { name: '保存并生效' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
-    expect(screen.getByText('请填写 Base URL。')).toBeTruthy();
-    expect(screen.getByText('请填写模型名。')).toBeTruthy();
-    expect(screen.getByText('请填写 API Key。')).toBeTruthy();
+    expect(screen.getByText('填写 Base URL。')).toBeTruthy();
+    expect(screen.getByText('填写模型名。')).toBeTruthy();
+    expect(screen.getByText('填写 API 密钥。')).toBeTruthy();
     expect(mocks.saveModelSettings).not.toHaveBeenCalled();
   });
 
@@ -163,7 +163,7 @@ describe('ModelSettingsPage', () => {
     await screen.findByLabelText('Base URL');
     fireEvent.change(screen.getByLabelText('Base URL'), { target: { value: 'api.example.com' } });
 
-    fireEvent.click(screen.getByRole('button', { name: '保存并生效' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
     expect(screen.getByText('Base URL 需以 http:// 或 https:// 开头。')).toBeTruthy();
     expect(mocks.saveModelSettings).not.toHaveBeenCalled();
@@ -181,7 +181,7 @@ describe('ModelSettingsPage', () => {
     await screen.findByLabelText('Base URL');
     fireEvent.change(screen.getByLabelText('模型名'), { target: { value: 'gpt-4.1-mini' } });
 
-    fireEvent.click(screen.getByRole('button', { name: '保存并生效' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
     await waitFor(() => {
       expect(mocks.saveModelSettings).toHaveBeenCalledWith({
@@ -195,7 +195,7 @@ describe('ModelSettingsPage', () => {
     });
     expect(await screen.findByText('已保存并生效')).toBeTruthy();
     expect(screen.getByText('下一次生成将使用 gpt-4.1-mini。')).toBeTruthy();
-    expect((screen.getByLabelText('API Key') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('API 密钥') as HTMLInputElement).value).toBe('');
   });
 
   it('测试连接失败时展示可读原因', async () => {

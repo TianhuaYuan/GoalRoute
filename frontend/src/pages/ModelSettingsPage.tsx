@@ -83,14 +83,14 @@ function validateForm(
   }
   if (form.provider === 'openai') {
     const baseUrl = form.baseUrl.trim();
-    if (!baseUrl) errors.baseUrl = '请填写 Base URL。';
+    if (!baseUrl) errors.baseUrl = '填写 Base URL。';
     else if (!/^https?:\/\//i.test(baseUrl)) errors.baseUrl = 'Base URL 需以 http:// 或 https:// 开头。';
-    if (!form.modelName.trim()) errors.modelName = '请填写模型名。';
+    if (!form.modelName.trim()) errors.modelName = '填写模型名。';
     const reusableKey =
       settings?.apiKeyConfigured === true &&
       settings.apiKeyState !== 'undecryptable' &&
       !clearKey;
-    if (!form.apiKey.trim() && !reusableKey) errors.apiKey = '请填写 API Key。';
+    if (!form.apiKey.trim() && !reusableKey) errors.apiKey = '填写 API 密钥。';
   }
   return errors;
 }
@@ -214,10 +214,10 @@ export function ModelSettingsPage() {
 
   const undecryptable = settings?.apiKeyState === 'undecryptable';
   const keyHint = settings?.apiKeyConfigured
-    ? `已保存 ••••${settings.apiKeyLast4 ?? '****'}，留空表示保持不变`
+    ? `已保存 ••••${settings.apiKeyLast4 ?? '****'}，留空不修改`
     : undecryptable
       ? '已保存的密钥无法解密，请重新填写'
-      : '尚未配置 API Key';
+      : '尚未配置 API 密钥';
 
   return (
     <PageContainer title="模型配置">
@@ -225,7 +225,7 @@ export function ModelSettingsPage() {
         <Alert tone="info" title="当前是 Mock 数据源，模型配置页不可用。" description="请切换到 api 数据源后再管理模型配置。" />
       ) : (
         <>
-          <p className="mb-5 text-sm text-muted-foreground">选择规划器使用的模型服务，保存后立即生效。</p>
+          <p className="mb-5 text-sm text-muted-foreground">规划任务用哪个模型。</p>
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-4">
               {undecryptable ? (
@@ -246,13 +246,13 @@ export function ModelSettingsPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Provider 与凭据</CardTitle>
+                  <CardTitle className="text-base">服务与密钥</CardTitle>
                 </CardHeader>
                 <form onSubmit={handleSave} noValidate>
                   <CardContent className="space-y-4">
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-1.5">
-                        <Label htmlFor="model-provider">Provider</Label>
+                        <Label htmlFor="model-provider">服务商</Label>
                         <TooltipProvider>
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -274,7 +274,7 @@ export function ModelSettingsPage() {
                         value={form.provider}
                         options={PROVIDER_OPTIONS}
                         onChange={(value) => patchForm({ provider: value })}
-                        ariaLabel="Provider"
+                        ariaLabel="服务商"
                       />
                     </div>
 
@@ -289,7 +289,7 @@ export function ModelSettingsPage() {
                         aria-invalid={Boolean(fieldErrors.baseUrl)}
                         disabled={form.provider !== 'openai'}
                       />
-                      <p className="text-xs text-muted-foreground">通常以 /v1 结尾，不要包含 /chat/completions。</p>
+                      <p className="text-xs text-muted-foreground">以 /v1 结尾</p>
                       {fieldErrors.baseUrl ? <p className="text-xs text-destructive">{fieldErrors.baseUrl}</p> : null}
                     </div>
 
@@ -308,13 +308,13 @@ export function ModelSettingsPage() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="model-api-key">API Key</Label>
+                      <Label htmlFor="model-api-key">API 密钥</Label>
                       <Input
                         id="model-api-key"
                         type="password"
                         value={form.apiKey}
                         onChange={(event) => patchForm({ apiKey: event.target.value })}
-                        placeholder="输入新的 API Key"
+                        placeholder="输入新的 API 密钥"
                         autoComplete="new-password"
                         aria-invalid={Boolean(fieldErrors.apiKey)}
                         disabled={form.provider !== 'openai'}
@@ -335,7 +335,7 @@ export function ModelSettingsPage() {
                               disabled={Boolean(form.apiKey.trim())}
                             />
                             <Label htmlFor="model-api-key-clear" className="text-xs font-normal text-muted-foreground">
-                              清除已保存的密钥
+                              清除密钥
                             </Label>
                           </span>
                         ) : null}
@@ -368,11 +368,11 @@ export function ModelSettingsPage() {
                     <div className="flex items-center gap-2">
                       <Button type="button" variant="ghost" onClick={() => void load()} disabled={loading || saving}>
                         <RefreshCw aria-hidden="true" />
-                        重新读取
+                        刷新
                       </Button>
                       <Button type="submit" disabled={saving || loading}>
                         <Save aria-hidden="true" />
-                        {saving ? '保存中…' : '保存并生效'}
+                        {saving ? '保存中…' : '保存'}
                       </Button>
                     </div>
                   </CardFooter>
@@ -383,23 +383,22 @@ export function ModelSettingsPage() {
             <aside aria-label="模型配置说明" className="min-w-0 space-y-3">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-xs font-medium text-muted-foreground">当前生效</CardTitle>
+                  <CardTitle className="text-xs font-medium text-muted-foreground">当前使用</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
                   {loading ? (
                     <p className="text-sm text-muted-foreground">正在读取配置…</p>
                   ) : settings ? (
                     <>
-                      <StatusRow label="Provider">
+                      <StatusRow label="服务商">
                         {settings.provider === 'openai' ? 'OpenAI 兼容' : '本地确定性'}
                         <span className="ml-1.5 text-xs text-muted-foreground">
-                          （{SOURCE_LABEL[settings.sources.provider] ?? settings.sources.provider}）
+                          · {SOURCE_LABEL[settings.sources.provider] ?? settings.sources.provider}
                         </span>
                       </StatusRow>
                       <StatusRow label="模型名">{settings.modelName || '—'}</StatusRow>
-                      <StatusRow label="实际使用">
+                      <StatusRow label="使用中">
                         <span className="inline-flex items-center gap-1.5">
-                          {settings.effective}
                           {settings.fallback ? (
                             <Badge variant="destructive">走兜底</Badge>
                           ) : (
@@ -407,8 +406,8 @@ export function ModelSettingsPage() {
                           )}
                         </span>
                       </StatusRow>
-                      <StatusRow label="网络出网">{settings.networkEgress ? '会调用外部接口' : '不出网'}</StatusRow>
-                      <StatusRow label="API Key">
+                      <StatusRow label="外网访问">{settings.networkEgress ? '需要' : '不需要'}</StatusRow>
+                      <StatusRow label="API 密钥">
                         <span className="inline-flex items-center gap-1.5">
                           {settings.apiKeyConfigured ? (
                             <Badge variant="outline">••••{settings.apiKeyLast4 ?? '****'}</Badge>
@@ -421,7 +420,7 @@ export function ModelSettingsPage() {
                       </StatusRow>
                       <StatusRow label="超时">{settings.timeoutSeconds} 秒</StatusRow>
                       <StatusRow label="最近保存">
-                        {settings.updatedAt ? formatTimestamp(settings.updatedAt) : '尚未通过页面保存'}
+                        {settings.updatedAt ? formatTimestamp(settings.updatedAt) : '—'}
                       </StatusRow>
                     </>
                   ) : (
@@ -429,7 +428,7 @@ export function ModelSettingsPage() {
                   )}
                 </CardContent>
               </Card>
-              <p className="px-1 text-xs leading-[1.6] text-muted-foreground">保存后立即生效；密钥不会显示明文。</p>
+              <p className="px-1 text-xs leading-[1.6] text-muted-foreground">密钥不会显示明文。</p>
             </aside>
           </div>
         </>

@@ -39,8 +39,8 @@ export function PendingProposalBanner({ status, mode }: PendingProposalBannerPro
       <p className="proposal-banner__title">{REJECTED_BANNER_TEXT}</p>
       <p className="proposal-banner__note">
         {real
-          ? '正式事实保持确认前的样子。拒绝已写入服务端的方案状态。'
-          : '演示事实保持确认前的样子。拒绝只改变了这份待审方案的本地状态。'}
+          ? '正式事实保持确认前的样子。放弃已写入服务端的方案状态。'
+          : '演示事实保持确认前的样子。放弃只改变了这份待确认方案的本地状态。'}
       </p>
     </section>
   );

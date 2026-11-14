@@ -19,17 +19,17 @@ export function GoalNewPage() {
   const [category, setCategory] = useState('学习');
   const [priority, setPriority] = useState<PriorityLabel>('中');
   const [dueDate, setDueDate] = useState('');
-  const [weeklyMinutes, setWeeklyMinutes] = useState('');
+  const [weeklyHours, setWeeklyHours] = useState('');
   const [criteria, setCriteria] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!title.trim()) return setError('请填写标题');
-    if (!category.trim()) return setError('请填写分类');
-    if (!dueDate) return setError('请选择截止日');
-    if (weeklyMinutes.trim() === '' || Number(weeklyMinutes) < 0) return setError('请填写每周可投入分钟');
-    if (!criteria.trim()) return setError('请填写完成标准');
+    if (!title.trim()) return setError('填写标题');
+    if (!category.trim()) return setError('填写分类');
+    if (!dueDate) return setError('选择截止日');
+    if (weeklyHours.trim() === '' || Number(weeklyHours) < 0) return setError('填写每周可投入');
+    if (!criteria.trim()) return setError('填写完成标准');
     setError(null);
     void (async () => {
       const result = await createGoal({
@@ -37,7 +37,7 @@ export function GoalNewPage() {
         category: category.trim(),
         priority,
         dueDate,
-        weeklyAvailableMinutes: Number(weeklyMinutes),
+        weeklyAvailableMinutes: Math.round(Number(weeklyHours) * 60),
         completionCriteria: criteria.trim(),
       });
       if (result.ok) {
@@ -92,19 +92,16 @@ export function GoalNewPage() {
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="goal-weekly">每周可投入时间（分钟）</Label>
+          <Label htmlFor="goal-weekly">每周可投入（小时）</Label>
           <Input
             id="goal-weekly"
             type="number"
             min={0}
-            step={30}
-            aria-label="每周可投入时间（分钟）"
-            value={weeklyMinutes}
-            onChange={(event) => setWeeklyMinutes(event.target.value)}
+            step={0.5}
+            aria-label="每周可投入（小时）"
+            value={weeklyHours}
+            onChange={(event) => setWeeklyHours(event.target.value)}
           />
-          <p className="m-0 max-w-[40em] text-xs leading-[1.6] text-muted-foreground">
-            非负整数。例如 360 约等于每周 6 小时，这只是换算提示，不是排期公式。
-          </p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="goal-criteria">完成标准</Label>

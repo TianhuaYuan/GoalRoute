@@ -1,9 +1,9 @@
+import dayjs from 'dayjs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, ExecutionLog, Goal, Stage, Task } from '../types';
-import { expectThreeBeats } from '../test/narrative';
 import { ExecutionPage } from './ExecutionPage';
 
 beforeAll(() => {
@@ -76,9 +76,9 @@ function logAt(offsetMs: number, logId = 'l1'): ExecutionLog {
   };
 }
 
-/** 页面表格与「最近一次记录」都直接展示 ISO 字符串的 UTC 片段，测试按同一口径推导。 */
+/** 页面表格与「最近一次记录」都按本地时区显示到分钟：11 月 14 日 09:20。 */
 function displayOf(iso: string): string {
-  return iso.replace('T', ' ').slice(0, 16);
+  return dayjs(iso).format('M 月 D 日 HH:mm');
 }
 
 const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
@@ -147,17 +147,17 @@ function renderPage(store: StoreApi, query = '') {
 }
 
 describe('ExecutionPage', () => {
-  it('没有已确认任务时只提示不能追加记录', async () => {
+  it('没有任务时只给空态与入口，不显示追加表单', async () => {
     renderPage(
       makeStore({ goals: [goal], stages: [stage], tasks: [], logs: [], proposals: [] }),
     );
 
-    expect(await screen.findByText('还没有已确认的任务，暂时不能追加执行记录。')).toBeTruthy();
-    expect(await screen.findByText('还没有执行记录')).toBeTruthy();
+    expect(await screen.findByText('还没有任务')).toBeTruthy();
+    expect((await screen.findAllByText('还没有执行记录')).length).toBeGreaterThan(0);
     expect(screen.getByText('最近一次记录')).toBeTruthy();
-    expect(screen.getByText('还没有执行投入记录。')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /去方案预览/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(screen.getByRole('button', { name: /打开方案预览/ })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: '记录一次' })).toBeNull();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('渲染执行记录并在更正弹窗提交 correctLog', async () => {
@@ -174,9 +174,9 @@ describe('ExecutionPage', () => {
     expect(screen.getByText('最近一次记录')).toBeTruthy();
     expect(screen.getByText('最近一次记录').parentElement?.textContent).toContain(shown.slice(5));
 
-    fireEvent.click(screen.getAllByRole('button', { name: /更\s*正/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /编\s*辑/ })[0]);
     expect(await screen.findByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /保存更正/ }));
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
 
     await waitFor(() => expect(correctLog).toHaveBeenCalledTimes(1));
     expect(correctLog.mock.calls[0]).toEqual([
@@ -194,9 +194,9 @@ describe('ExecutionPage', () => {
       makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [stale], proposals: [] }),
     );
 
-    const button = await screen.findByRole('button', { name: /更\s*正/ });
+    const button = await screen.findByRole('button', { name: /编\s*辑/ });
     expect(button).toHaveProperty('disabled', true);
-    expect(button.getAttribute('title')).toBe('超过 24 小时，不能再更正');
+    expect(button.getAttribute('title')).toBe('超过 24 小时，不能再编辑');
 
     fireEvent.click(button);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -212,7 +212,7 @@ describe('ExecutionPage', () => {
     );
 
     expect((await screen.findAllByText('读取失败')).length).toBeGreaterThan(0);
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
 
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
@@ -225,9 +225,9 @@ describe('ExecutionPage', () => {
     );
 
     expect(
-      await screen.findByText('地址里的 taskId 不是本目标的已确认任务。'),
+      await screen.findByText('链接里的任务不存在'),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: /去阶段任务/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(screen.getByRole('link', { name: /去任务/ })).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 });

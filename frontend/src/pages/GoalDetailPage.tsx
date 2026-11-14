@@ -29,6 +29,7 @@ import { Textarea } from '../components/ui/textarea';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
 import type { GoalAuditItem, GoalAudits, GoalStats, PriorityLabel } from '../types';
+import { formatDateCN, formatMinutes, formatMonthDayTime } from '../utils/format';
 
 const AUDIT_ENTITY_LABEL: Record<string, string> = {
   GOAL: '目标',
@@ -56,10 +57,7 @@ function describeAuditChange(item: GoalAuditItem): string {
 }
 
 function auditStamp(value: string): string {
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? value
-    : parsed.toLocaleString('zh-CN', { hour12: false });
+  return formatMonthDayTime(value);
 }
 
 interface EditFormShape {
@@ -87,6 +85,7 @@ export function GoalDetailPage() {
   const [auditsReloadKey, setAuditsReloadKey] = useState(0);
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
+  const [editWeeklyHours, setEditWeeklyHours] = useState('');
   const [editValues, setEditValues] = useState<EditFormShape>({
     title: '',
     category: '',
@@ -152,9 +151,7 @@ export function GoalDetailPage() {
     return (
       <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
-          title="当前账号下没有这个目标，或目标已被移除。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，可以看完成率、路线脊柱和变更历史。"
+          title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
       </PageContainer>
@@ -169,17 +166,17 @@ export function GoalDetailPage() {
   );
 
   const primary = pending
-    ? { label: '查看待审方案', to: `/goals/${goal.goalId}/planning` }
+    ? { label: '查看待确认方案', to: `/goals/${goal.goalId}/planning` }
     : tasks.length > 0
       ? { label: '记录执行', to: `/goals/${goal.goalId}/execution` }
       : { label: '查看方案', to: `/goals/${goal.goalId}/planning` };
 
   const secondary = [
-    { label: '阶段任务', to: `/goals/${goal.goalId}/tasks` },
-    { label: '任务看板', to: `/goals/${goal.goalId}/board` },
+    { label: '任务', to: `/goals/${goal.goalId}/tasks` },
+    { label: '看板', to: `/goals/${goal.goalId}/board` },
     { label: '执行记录', to: `/goals/${goal.goalId}/execution` },
     { label: '方案预览', to: `/goals/${goal.goalId}/planning` },
-    { label: '日历联动', to: `/goals/${goal.goalId}/calendar` },
+    { label: '日历', to: `/goals/${goal.goalId}/calendar` },
   ].filter((item) => item.to !== primary.to);
 
   const openEdit = () => {
@@ -191,6 +188,7 @@ export function GoalDetailPage() {
       weeklyAvailableMinutes: goal.weeklyAvailableMinutes,
       completionCriteria: goal.completionCriteria,
     });
+    setEditWeeklyHours(String(goal.weeklyAvailableMinutes / 60));
     setEditOpen(true);
   };
 
@@ -199,19 +197,19 @@ export function GoalDetailPage() {
     const category = editValues.category.trim();
     const criteria = editValues.completionCriteria.trim();
     if (!title) {
-      toast.error('请填写标题');
+      toast.error('填写标题');
       return;
     }
     if (!category) {
-      toast.error('请填写分类');
+      toast.error('填写分类');
       return;
     }
     if (!editValues.dueDate) {
-      toast.error('请选择截止日');
+      toast.error('选择截止日');
       return;
     }
     if (!criteria) {
-      toast.error('请填写完成标准');
+      toast.error('填写完成标准');
       return;
     }
     setEditSaving(true);
@@ -291,7 +289,7 @@ export function GoalDetailPage() {
       {pending ? (
         <p className="m-0 mb-4 inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
           <span aria-hidden="true" className="size-1.5 rounded-[1px] bg-[var(--gr-amber)]" />
-          方案预览里有待审建议，尚未生效
+          有待确认方案，尚未生效
         </p>
       ) : null}
       <DetailSpine
@@ -314,7 +312,7 @@ export function GoalDetailPage() {
       <section className="detail-facts-section" aria-label="目标事实">
         <dl className="detail-facts">
           <div className="detail-fact">
-            <dt>归属</dt>
+            <dt>负责人</dt>
             <dd>{goal.ownerLabel}</dd>
           </div>
           <div className="detail-fact">
@@ -327,11 +325,11 @@ export function GoalDetailPage() {
           </div>
           <div className="detail-fact">
             <dt>截止日</dt>
-            <dd>{goal.dueDate || '未设置'}</dd>
+            <dd>{goal.dueDate ? formatDateCN(goal.dueDate) : '未设置'}</dd>
           </div>
           <div className="detail-fact">
             <dt>每周可投入</dt>
-            <dd>{goal.weeklyAvailableMinutes} 分钟</dd>
+            <dd>{formatMinutes(goal.weeklyAvailableMinutes)}</dd>
           </div>
           <div className="detail-fact">
             <dt>完成标准</dt>
@@ -347,9 +345,7 @@ export function GoalDetailPage() {
         {auditsError ? (
           <Alert
             tone="error"
-            title={`变更历史读取失败：${auditsError}`}
-            description="点「重试」再读这一份变更历史。"
-            result="读成功后，这张表会列出时间、对象和前后差异；上面的目标事实保持不动。"
+            title="变更历史读取失败"
             action={
               <Button variant="outline" size="sm" onClick={() => setAuditsReloadKey((value) => value + 1)}>
                 重试
@@ -374,12 +370,10 @@ export function GoalDetailPage() {
           />
         ) : audits ? (
           <EmptyState
-            title="还没有确认或变更记录。"
-            description="确认一版方案，或在本页编辑目标。"
-            result="确认或保存之后，这张表会列出时间、对象和前后差异。"
+            title="还没有变更记录"
             actions={
               <Button asChild variant="outline">
-                <Link to={`/goals/${goal.goalId}/planning`}>去方案预览</Link>
+                <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
               </Button>
             }
           />
@@ -432,20 +426,22 @@ export function GoalDetailPage() {
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="goal-weekly">每周可投入时间（分钟）</Label>
+              <Label htmlFor="goal-weekly">每周可投入（小时）</Label>
               <Input
                 id="goal-weekly"
                 type="number"
                 min={0}
-                step={30}
-                aria-label="每周可投入时间（分钟）"
-                value={editValues.weeklyAvailableMinutes}
-                onChange={(event) =>
+                step={0.5}
+                aria-label="每周可投入（小时）"
+                value={editWeeklyHours}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setEditWeeklyHours(next);
                   setEditValues((prev) => ({
                     ...prev,
-                    weeklyAvailableMinutes: Number(event.target.value) || 0,
-                  }))
-                }
+                    weeklyAvailableMinutes: Math.round((Number(next) || 0) * 60),
+                  }));
+                }}
               />
             </div>
             <div className="grid gap-1.5">

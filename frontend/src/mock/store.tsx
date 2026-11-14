@@ -300,7 +300,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         if (!proposal || proposal.status !== 'PENDING_REVIEW') {
-          return '找不到待审方案。';
+          return '找不到待确认方案。';
         }
         const index = proposal.draftCommands.findIndex(
           (command) =>
@@ -336,7 +336,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         if (!proposal || proposal.status !== 'PENDING_REVIEW') {
-          return { ok: false, message: '找不到待审方案。' };
+          return { ok: false, message: '找不到待确认方案。' };
         }
         const goalStages = current.stages.filter((stage) => stage.goalId === proposal.goalId);
         const goalTasks = current.tasks.filter((task) => task.goalId === proposal.goalId);
@@ -371,7 +371,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         const goal = current.goals.find((item) => item.goalId === proposal?.goalId);
         if (!proposal || !goal || proposal.status !== 'PENDING_REVIEW') {
-          return { ok: false, message: '找不到待审方案。' };
+          return { ok: false, message: '找不到待确认方案。' };
         }
         if (proposal.draftDirty) {
           return { ok: false, message: '命令已修改但尚未重算。请先提交修改并重算差异，再确认当前展示的差异。' };
@@ -413,9 +413,9 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         const current = stateRef.current;
         const proposal = current.proposals.find((item) => item.proposalId === proposalId);
         if (!proposal || proposal.status !== 'PENDING_REVIEW') {
-          return { ok: false, message: '找不到待审方案。' };
+          return { ok: false, message: '找不到待确认方案。' };
         }
-        const notice = '已拒绝，尚未生效。演示事实保持原样。没有请求后端。';
+        const notice = '已放弃，尚未生效。演示事实保持原样。没有请求后端。';
         commit(
           replaceProposal(current, proposalId, {
             ...proposal,
@@ -431,7 +431,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         const goal = current.goals.find((item) => item.goalId === goalId);
         if (!goal) return { ok: false, message: '找不到目标。' };
         if (current.proposals.some((item) => item.goalId === goalId && item.status === 'PENDING_REVIEW')) {
-          return { ok: false, message: '已有一份待审建议。请先模拟确认或拒绝。' };
+          return { ok: false, message: '已有一份待确认方案，先确认或放弃。' };
         }
         if (current.tasks.some((task) => task.goalId === goalId)) {
           return { ok: false, message: '已有确认过的任务。请改用调整建议。' };
@@ -459,21 +459,21 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
           structureError: null,
           messages: [
             { id: createId('msg'), text: '正在生成初始计划（原型模拟）。没有调用模型，也没有写入正式任务。' },
-            { id: createId('msg'), text: '已给出待审方案。消息结束不等于任务已更新。' },
+            { id: createId('msg'), text: '已给出待确认方案。消息结束不等于任务已更新。' },
           ],
           localNotice: null,
           createdAt: stamp,
           updatedAt: stamp,
         };
         commit({ ...current, proposals: [proposal, ...current.proposals] });
-        return { ok: true, message: '已给出待审的初始计划。正式任务列表仍然为空。' };
+        return { ok: true, message: '已给出待确认的初始计划。正式任务列表仍然为空。' };
       },
       generateAdjustment: async (goalId) => {
         const current = stateRef.current;
         const goal = current.goals.find((item) => item.goalId === goalId);
         if (!goal) return { ok: false, message: '找不到目标。' };
         if (current.proposals.some((item) => item.goalId === goalId && item.status === 'PENDING_REVIEW')) {
-          return { ok: false, message: '已有一份待审建议。请先模拟确认或拒绝。' };
+          return { ok: false, message: '已有一份待确认方案，先确认或放弃。' };
         }
         const goalTasks = current.tasks.filter((task) => task.goalId === goalId);
         if (goalTasks.length === 0) {
@@ -506,14 +506,14 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
           structureError: null,
           messages: [
             { id: createId('msg'), text: '正在生成调整建议（原型模拟）。没有调用模型。已完成任务只会保留。' },
-            { id: createId('msg'), text: '已给出待审方案。消息结束不等于任务已更新。执行记录仍留在原任务上。' },
+            { id: createId('msg'), text: '已给出待确认方案。消息结束不等于任务已更新。执行记录仍留在原任务上。' },
           ],
           localNotice: null,
           createdAt: stamp,
           updatedAt: stamp,
         };
         commit({ ...current, proposals: [proposal, ...current.proposals] });
-        return { ok: true, message: '已给出待审的调整建议。任务列表在模拟确认前不会改变。' };
+        return { ok: true, message: '已给出待确认的调整建议。任务列表在模拟确认前不会改变。' };
       },
     };
   }, [state]);

@@ -20,7 +20,7 @@ import { Input } from '../components/ui/input';
 import { NumberTicker } from '../components/ui/number-ticker';
 import { useDemoStore } from '../store';
 import type { ExecutionLog, Goal, GoalStats, Task } from '../types';
-import { formatMinutes, relativeDueLabel } from '../utils/format';
+import { formatDateCN, formatMinutes, formatMonthDay, relativeDueLabel } from '../utils/format';
 
 type Segment = 'all' | 'active' | 'done';
 
@@ -173,25 +173,24 @@ export function GoalsPage() {
 
   const kpis: { label: string; value: number; suffix?: string; hint: string }[] = [
     {
-      label: '进行中目标',
+      label: '进行中',
       value: totals.activeGoals,
-      hint: `共 ${rows.length} 个目标`,
+      hint: '',
     },
     {
-      label: '整体完成率',
+      label: '完成率',
       value: percentOf(totals.completionRate),
       suffix: '%',
       hint: `${totals.completedTasks} / ${totals.totalTasks} 项任务`,
     },
     {
-      label: '逾期任务',
+      label: '逾期',
       value: totals.overdueTasks,
-      hint: totals.dueSoonTasks > 0 ? `${totals.dueSoonTasks} 项 3 天内到期` : '暂无临期',
+      hint: totals.dueSoonTasks > 0 ? `其中 ${totals.dueSoonTasks} 项 3 天内到期` : '暂无 3 天内到期',
     },
     {
       label: '本周投入',
       value: totals.weekActual,
-      suffix: ' 分钟',
       hint: `计划 ${formatMinutes(totals.weekPlanned)}`,
     },
   ];
@@ -207,8 +206,7 @@ export function GoalsPage() {
         <EmptyState
           variant="error"
           title="目标读取失败"
-          description={`${error}。检查后端服务与网络后点「重试」。`}
-          result="重试成功后，目标卡片会重新列出来；失败时不显示空表，也不用筛选无结果代替这次失败。"
+          description="点「重试」再读一次。"
           actions={
             <Button variant="outline" onClick={() => void reset()}>
               重试
@@ -220,8 +218,6 @@ export function GoalsPage() {
       ) : state.goals.length === 0 ? (
         <EmptyState
           title="还没有目标"
-          description="先创建第一个目标，或填充一份演示数据。"
-          result="创建或填充之后，这页会列出目标，并可以进入进度与任务。"
           actions={
             <>
               <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
@@ -240,12 +236,18 @@ export function GoalsPage() {
                 <dt className="gr-micro text-[var(--gr-muted)]">{item.label}</dt>
                 <dd className="m-0 flex items-baseline gap-2">
                   <span className="font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                    <NumberTicker value={item.value} />
-                    {item.suffix ?? ''}
+                    {item.label === '本周投入' ? formatMinutes(item.value) : (
+                      <>
+                        <NumberTicker value={item.value} />
+                        {item.suffix ?? ''}
+                      </>
+                    )}
                   </span>
-                  <span className="hidden text-2xs text-[var(--gr-muted)] tabular-nums sm:inline">
-                    {item.hint}
-                  </span>
+                  {item.hint ? (
+                    <span className="hidden text-2xs text-[var(--gr-muted)] tabular-nums sm:inline">
+                      {item.hint}
+                    </span>
+                  ) : null}
                 </dd>
               </div>
             ))}
@@ -296,8 +298,6 @@ export function GoalsPage() {
             <EmptyState
               variant="no-result"
               title="没有符合筛选的目标"
-              description="点「清空筛选」，去掉关键词和状态。"
-              result="清空后会看到全部目标。"
               actions={
                 <Button
                   variant="outline"
@@ -339,10 +339,10 @@ export function GoalsPage() {
                         </h2>
                         <span className="flex flex-wrap items-center gap-1.5">
                           {row.overdue > 0 ? (
-                            <StatusTag tone="overdue">逾期 {row.overdue}</StatusTag>
+                            <StatusTag tone="overdue">逾期 {row.overdue} 项</StatusTag>
                           ) : null}
                           {row.dueSoon > 0 ? (
-                            <StatusTag tone="due-soon">临期 {row.dueSoon}</StatusTag>
+                            <StatusTag tone="due-soon">3 天内 {row.dueSoon} 项</StatusTag>
                           ) : null}
                           <StatusTag
                             tone={completed ? 'done' : row.stats?.totalTasks === 0 ? 'todo' : 'progress'}
@@ -362,7 +362,7 @@ export function GoalsPage() {
                       </span>
 
                       <div className="flex flex-col gap-1">
-                        <span className="gr-micro text-[var(--gr-muted)]">下一里程碑</span>
+                        <span className="gr-micro text-[var(--gr-muted)]">下一步</span>
                         {row.nextTask ? (
                           <>
                             <span className="truncate text-sm font-medium text-[var(--gr-ink)]">
@@ -381,13 +381,15 @@ export function GoalsPage() {
                         <div>
                           <dt className="gr-micro text-[var(--gr-muted)]">截止日</dt>
                           <dd className="m-0 mt-1 whitespace-nowrap font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                            {row.goal.dueDate || '—'}
+                            {formatDateCN(row.goal.dueDate)}
                           </dd>
                         </div>
                         <div>
                           <dt className="gr-micro text-[var(--gr-muted)]">投入 / 计划</dt>
-                          <dd className="m-0 mt-1 font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                            {row.stats ? `${row.stats.actualMinutes} / ${row.stats.plannedMinutes}` : '—'}
+                          <dd className="m-0 mt-1 whitespace-nowrap font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                            {row.stats
+                              ? `已投入 ${formatMinutes(row.stats.actualMinutes)} · 计划 ${formatMinutes(row.stats.plannedMinutes)}`
+                              : '—'}
                           </dd>
                         </div>
                       </dl>
@@ -401,9 +403,7 @@ export function GoalsPage() {
           {/* 最近执行：只读流水，用留白与上方目标卡分组，不再用横线切分 */}
           {recentLogs.length > 0 ? (
             <section className="mt-14">
-              <h2 className="m-0 text-sm font-medium text-[var(--gr-muted)]">
-                最近执行 · {recentLogs.length} 条
-              </h2>
+              <h2 className="m-0 text-sm font-medium text-[var(--gr-muted)]">最近记录</h2>
               <ul className="m-0 mt-3 list-none p-0">
                 {recentLogs.map((log) => (
                   <li
@@ -413,7 +413,7 @@ export function GoalsPage() {
                     <span className="truncate text-sm text-[var(--gr-ink)]">{taskTitleOf(log)}</span>
                     <span className="flex shrink-0 items-center gap-4 font-mono text-xs text-[var(--gr-muted)] tabular-nums">
                       <span>{formatMinutes(log.actualMinutes)}</span>
-                      <span>{dayjs(log.recordedAt).format('MM-DD')}</span>
+                      <span>{formatMonthDay(log.recordedAt)}</span>
                     </span>
                   </li>
                 ))}

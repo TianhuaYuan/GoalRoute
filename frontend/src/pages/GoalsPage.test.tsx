@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal } from '../types';
-import { expectThreeBeats } from '../test/narrative';
 import { GoalsPage } from './GoalsPage';
 
 beforeAll(() => {
@@ -154,7 +153,7 @@ describe('GoalsPage', () => {
     });
 
     expect(await screen.findByText('没有符合筛选的目标')).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('点击目标标题进入详情路由', async () => {
@@ -167,10 +166,11 @@ describe('GoalsPage', () => {
   it('读取失败时只展示错误提示，不渲染空表与筛选无结果文案', async () => {
     renderPage(makeStore(baseState, { error: '后端不可用' }));
 
-    expect(await screen.findByText(/后端不可用/)).toBeTruthy();
+    expect(await screen.findByText('目标读取失败')).toBeTruthy();
+    expect(screen.getByText('点「重试」再读一次。')).toBeTruthy();
     expect(screen.queryByText('没有符合筛选的目标')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('空账号显示「还没有目标」，与筛选无结果区分', async () => {
@@ -179,7 +179,7 @@ describe('GoalsPage', () => {
     expect(await screen.findByText('还没有目标')).toBeTruthy();
     expect(screen.queryByText('没有符合筛选的目标')).toBeNull();
     expect(screen.queryByPlaceholderText('按标题筛选')).toBeNull();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('读取失败后可以点重试重新拉取', async () => {

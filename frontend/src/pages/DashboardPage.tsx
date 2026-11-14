@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '../components/ui/table';
 import { useDemoStore } from '../store';
-import { relativeDueLabel } from '../utils/format';
+import { formatMinutes, relativeDueLabel } from '../utils/format';
 import type { Goal, GoalStats, TaskStatus } from '../types';
 
 const STATUS_ORDER: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
@@ -206,10 +206,10 @@ export function DashboardPage() {
     { label: '逾期', value: totals.overdueTasks, hint: overdueFirst ? '先处理' : '无' },
     {
       label: '本周投入',
-      text: weekMinutes === 0 ? '0 分钟' : `${weekMinutes} 分钟`,
-      hint: `${weekLogs.length} 条记录`,
+      text: weekMinutes === 0 ? '0 分' : formatMinutes(weekMinutes),
+      hint: `${weekLogs.length} 次`,
     },
-    { label: '已确认任务', value: totals.totalTasks, hint: `${rows.length} 个目标` },
+    { label: '任务', value: totals.totalTasks, hint: `${rows.length} 个目标` },
   ];
 
   return (
@@ -225,8 +225,6 @@ export function DashboardPage() {
         <Alert
           tone="error"
           title="统计读取失败"
-          description={`${statsError}。点「重试」再读各目标统计。`}
-          result="读成功后，总进度、逾期、本周投入和各目标明细会重新出现；这次不用本地数字代替，失败时表格与推进带先不显示。"
           action={
             <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
               重试
@@ -236,8 +234,6 @@ export function DashboardPage() {
       ) : state.goals.length === 0 ? (
         <EmptyState
           title="还没有目标"
-          description="先新建一个目标。"
-          result="确认初始计划后再回到这里，会看到完成率、逾期和投入。"
           actions={
             <Button asChild>
               <Link to="/goals/new">新建目标</Link>
@@ -246,9 +242,7 @@ export function DashboardPage() {
         />
       ) : totals.totalTasks === 0 ? (
         <EmptyState
-          title="还没有已确认任务"
-          description="到目标列表打开一个目标，在方案预览里确认初始计划。"
-          result="确认后，这里会显示完成率、逾期、本周投入和各目标明细。"
+          title="还没有任务"
           actions={
             <Button asChild>
               <Link to="/goals">去目标列表</Link>
@@ -584,7 +578,7 @@ export function DashboardPage() {
               </Link>
             </div>
             {recentTasks.length === 0 ? (
-              <p className="mt-2 mb-0 text-sm text-[var(--gr-muted)]">还没有已确认任务。</p>
+              <p className="mt-2 mb-0 text-sm text-[var(--gr-muted)]">还没有任务。</p>
             ) : (
               <ul className="m-0 mt-2 list-none p-0">
                 {recentTasks.map((task) => {

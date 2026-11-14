@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalAudits, GoalStats } from '../types';
-import { expectThreeBeats } from '../test/narrative';
 import { GoalDetailPage } from './GoalDetailPage';
 
 beforeAll(() => {
@@ -214,9 +213,10 @@ describe('GoalDetailPage', () => {
     expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
     // 单锚点：完成率数字，不再有四张等权指标卡，也不再包一层 Card。
     expect((await screen.findAllByText('完成率')).length).toBeGreaterThan(0);
-    expect(screen.getByText('计划分钟')).toBeTruthy();
-    expect(screen.getByText('实际分钟')).toBeTruthy();
-    expect(screen.getByText('逾期任务')).toBeTruthy();
+    const summary = screen.getByRole('region', { name: '进度摘要' });
+    expect(within(summary).getByText('计划')).toBeTruthy();
+    expect(within(summary).getByText('已投入')).toBeTruthy();
+    expect(within(summary).getByText('逾期')).toBeTruthy();
     expect(container.querySelector('.ant-card')).toBeNull();
     expect((await screen.findAllByText(/title: 旧标题 → 八周 Python 基础/)).length).toBeGreaterThan(0);
     expect(screen.getByText('变更历史')).toBeTruthy();
@@ -242,8 +242,9 @@ describe('GoalDetailPage', () => {
       (await screen.findAllByText(/统计读取失败，显示的是本地计数/)).length,
     ).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /重\s*试/ })).toBeTruthy();
-    expect(screen.getByText('计划分钟')).toBeTruthy();
-    expectThreeBeats(document.body);
+    const summary = screen.getByRole('region', { name: '进度摘要' });
+    expect(within(summary).getByText('计划')).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('审计读取失败时显示错误，不隐藏目标详情', async () => {
@@ -253,19 +254,19 @@ describe('GoalDetailPage', () => {
 
     expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
     expect(
-      (await screen.findAllByText(/变更历史读取失败：audits unavailable/)).length,
+      (await screen.findAllByText('变更历史读取失败')).length,
     ).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /重\s*试/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('目标不存在时显示不可用状态', async () => {
     renderPage(makeStore({}), 'missing');
 
-    expect((await screen.findAllByText('没有这个目标')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('找不到这个目标')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: /返回目标列表/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '编辑目标' })).toBeNull();
-    expectThreeBeats(document.body);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('路线脊柱按阶段顺序渲染节点：完成阶段收拢、逾期任务下沉', async () => {
@@ -306,14 +307,14 @@ describe('GoalDetailPage', () => {
     expect(row.dataset.due).toBe('completed');
   });
 
-  it('没有阶段时路线脊柱给出空态与去生成方案入口', async () => {
+  it('没有阶段时路线脊柱给出一行空态与生成初始计划入口', async () => {
     renderPage(makeStore({}));
 
     expect((await screen.findAllByText('八周 Python 基础')).length).toBeGreaterThan(0);
-    expect(screen.getByText('路线脊柱')).toBeTruthy();
-    expect(screen.getByText(/还没有已确认的阶段/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /去生成方案/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(screen.getByRole('region', { name: '路线' })).toBeTruthy();
+    expect(screen.getByText('还没有阶段和任务')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /生成初始计划/ })).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('变更历史为空时说明确认之后会出现记录', async () => {
@@ -323,9 +324,9 @@ describe('GoalDetailPage', () => {
       }),
     );
 
-    expect(await screen.findByText('还没有确认或变更记录。')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /去方案预览/ })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(await screen.findByText('还没有变更记录')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /打开方案预览/ })).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('读取在 300ms 内完成时不显示骨架屏', async () => {

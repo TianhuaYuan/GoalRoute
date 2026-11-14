@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalCalendar, Stage, Task } from '../types';
-import { expectThreeBeats } from '../test/narrative';
 import { TasksPage } from './TasksPage';
 
 beforeAll(() => {
@@ -207,11 +206,11 @@ describe('TasksPage 到期提醒', () => {
 
     expect((await screen.findAllByText('逾期任务')).length).toBeGreaterThan(0);
     expect(
-      await screen.findByText('提醒：1 项已逾期，1 项即将到期（阈值 3 天），1 项受阻。'),
+      await screen.findByText('1 项逾期 · 1 项 3 天内到期 · 1 项受阻'),
     ).toBeTruthy();
-    // 提醒列默认收起：首屏只留任务、状态、期限、优先级、完成条件、操作 6 列。
-    expect(screen.queryByText('已逾期')).toBeNull();
-    expect(screen.queryByText('即将到期')).toBeNull();
+    // 提醒列默认收起：首屏只留任务、状态、期限、优先级、完成标准、操作 6 列。
+    expect(screen.queryByText('逾期')).toBeNull();
+    expect(screen.queryByText('3 天内到期')).toBeNull();
   });
 
   it('日历失败时只提示提醒读取失败，不用本地猜测补标记', async () => {
@@ -223,11 +222,10 @@ describe('TasksPage 到期提醒', () => {
     );
 
     expect((await screen.findAllByText('逾期任务')).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText(/提醒读取失败：calendar unavailable/)).length).toBeGreaterThan(0);
-    expect(screen.getByText(/不补造提醒标记/)).toBeTruthy();
-    expectThreeBeats(document.body);
-    expect(screen.queryByText('已逾期')).toBeNull();
-    expect(screen.queryByText('即将到期')).toBeNull();
+    expect((await screen.findAllByText('状态提示读取失败')).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expect(screen.queryByText('逾期')).toBeNull();
+    expect(screen.queryByText('3 天内到期')).toBeNull();
   });
 
   it('日历失败时可以重试并恢复提醒', async () => {
@@ -239,22 +237,22 @@ describe('TasksPage 到期提醒', () => {
     );
 
     expect(
-      (await screen.findAllByText(/提醒读取失败：calendar unavailable/)).length,
+      (await screen.findAllByText('状态提示读取失败')).length,
     ).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
 
     await waitFor(() => expect(getCalendar).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText(/1 项已逾期/)).toBeTruthy();
+    expect(await screen.findByText('1 项逾期 · 1 项 3 天内到期 · 1 项受阻')).toBeTruthy();
   });
 
   it('没有已确认任务时显示空态，且不出提醒汇总', async () => {
     renderPage(makeStore(async () => calendarFor([]), { goals: [goal], stages: [], tasks: [], logs: [], proposals: [] }));
 
-    expect(await screen.findByText('还没有已确认的任务')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /去方案预览/ })).toBeTruthy();
-    expect(screen.queryByText(/已逾期，/)).toBeNull();
-    expectThreeBeats(document.body);
+    expect(await screen.findByText('还没有任务')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /打开方案预览/ })).toBeTruthy();
+    expect(screen.queryByText(/项逾期/)).toBeNull();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('修改任务状态会调用 setTaskStatus，并带上任务与目标', async () => {
@@ -293,7 +291,7 @@ describe('TasksPage 到期提醒', () => {
     fireEvent.change(screen.getByLabelText('预计分钟') as HTMLInputElement, {
       target: { value: '90' },
     });
-    fireEvent.change(screen.getByLabelText('完成条件') as HTMLTextAreaElement, {
+    fireEvent.change(screen.getByLabelText('完成标准') as HTMLTextAreaElement, {
       target: { value: '能独立运行' },
     });
 

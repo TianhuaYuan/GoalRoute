@@ -20,6 +20,7 @@ import { ExecutionLogForm } from '../components/ExecutionLogForm';
 import { PageContainer } from '../components/PageContainer';
 import { createId, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
+import { formatMinutes, formatMonthDayTime } from '../utils/format';
 import type { ExecutionLog } from '../types';
 
 export function ExecutionPage() {
@@ -55,8 +56,6 @@ export function ExecutionPage() {
         <Alert
           tone="error"
           title="读取失败"
-          description={`${error}。检查服务后点「重试」。`}
-          result="重试成功后，可以给已确认任务记下投入；失败时已有执行记录保持不变。"
           action={
             <Button size="sm" variant="outline" onClick={() => void refresh()}>
               重试
@@ -69,11 +68,9 @@ export function ExecutionPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
-          title="当前账号下没有这个目标。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，可以给该目标的已确认任务记下实际分钟和产出。"
+          title="找不到这个目标"
           actions={
             <Button asChild>
               <Link to="/goals">返回目标列表</Link>
@@ -126,30 +123,38 @@ export function ExecutionPage() {
       dataIndex: 'taskId',
       render: (id) => taskTitle.get(String(id)) ?? String(id),
     },
-    { key: 'outcome', title: '记下的是', dataIndex: 'outcome', width: 120 },
+    { key: 'outcome', title: '类型', dataIndex: 'outcome', width: 120 },
     { key: 'note', title: '内容', dataIndex: 'note' },
-    { key: 'minutes', title: '实际分钟', dataIndex: 'actualMinutes', width: 110 },
+    {
+      key: 'minutes',
+      title: '用时',
+      dataIndex: 'actualMinutes',
+      width: 110,
+      align: 'right',
+      render: (value) => (
+        <span className="whitespace-nowrap font-mono tabular-nums">{formatMinutes(Number(value))}</span>
+      ),
+    },
     {
       key: 'recordedAt',
-      title: '记录时间',
+      title: '时间',
       dataIndex: 'recordedAt',
       width: 180,
-      render: (value) =>
-        typeof value === 'string' && value ? value.replace('T', ' ').slice(0, 16) : '—',
+      render: (value) => (typeof value === 'string' && value ? formatMonthDayTime(value) : '—'),
     },
     {
       key: 'actions',
-      title: '操作',
+      title: '',
       width: 100,
       render: (_, log) => (
         <Button
           size="xs"
           variant="outline"
           disabled={!canCorrect(log)}
-          title={canCorrect(log) ? undefined : '超过 24 小时，不能再更正'}
+          title={canCorrect(log) ? undefined : '超过 24 小时，不能再编辑'}
           onClick={() => openCorrection(log)}
         >
-          更正
+          编辑
         </Button>
       ),
     },
@@ -172,10 +177,10 @@ export function ExecutionPage() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-36">
             <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/tasks`)}>
-              回到阶段任务
+              回到任务
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/calendar`)}>
-              看日历联动
+              看日历
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -185,12 +190,10 @@ export function ExecutionPage() {
         <div className="mb-4">
           <Alert
             tone="warning"
-            title="地址里的 taskId 不是本目标的已确认任务。"
-            description="从阶段任务重新选一个已确认任务，或去掉地址里的 taskId。"
-            result="选对之后，表单会停在该任务上，可以记下这次投入。"
+            title="链接里的任务不存在"
             action={
               <Button asChild size="sm" variant="outline">
-                <Link to={`/goals/${goal.goalId}/tasks`}>去阶段任务</Link>
+                <Link to={`/goals/${goal.goalId}/tasks`}>去任务</Link>
               </Button>
             }
           />
@@ -198,40 +201,30 @@ export function ExecutionPage() {
       ) : null}
       {tasks.length === 0 ? (
         <EmptyState
-          title="还没有已确认的任务，暂时不能追加执行记录。"
-          description="去方案预览确认初始计划。"
-          result="确认后可以在这里给任务记下实际分钟和产出；待审方案里的任务现在不能记。"
+          title="还没有任务"
           actions={
-            <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>去方案预览</Button>
+            <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>打开方案预览</Button>
           }
         />
       ) : null}
-      <section className="execution-result-table" aria-label="本目标的执行记录">
-        <h2 className="execution-section__title">本目标的执行记录</h2>
+      <section className="execution-result-table" aria-label="全部记录">
+        <h2 className="execution-section__title">全部记录</h2>
         <section className="execution-recent" aria-label="最近一次记录">
           <p className="execution-recent__label">最近一次记录</p>
           {latestLog ? (
             <p className="execution-recent__body">
               {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
-              {latestLog.actualMinutes} 分钟
+              {formatMinutes(latestLog.actualMinutes)}
               {latestLog.recordedAt ? (
                 <span className="execution-recent__meta">
                   {' '}
-                  · {latestLog.recordedAt.replace('T', ' ').slice(5, 16)}
+                  · {formatMonthDayTime(latestLog.recordedAt)}
                 </span>
               ) : null}
             </p>
           ) : (
-            <div data-narrative="three-beat" role="status">
-              <p className="execution-recent__body" data-beat="situation">
-                还没有执行投入记录。
-              </p>
-              <p className="execution-recent__body" data-beat="action">
-                {tasks.length === 0 ? '先确认已确认任务，再回来记一笔。' : '在下方表单记下一次投入。'}
-              </p>
-              <p className="execution-recent__body" data-beat="result">
-                保存后，这里会换成任务名、结果和分钟数，下面的表也会多出一行。
-              </p>
+            <div role="status">
+              <p className="execution-recent__body">还没有执行记录</p>
             </div>
           )}
         </section>
@@ -243,24 +236,16 @@ export function ExecutionPage() {
           pagination={false}
           locale={{
             emptyText: (
-              <div data-narrative="three-beat" role="status" className="mx-auto max-w-[40em] text-left">
-                <p data-beat="situation" className="m-0">
-                  还没有执行记录
-                </p>
-                <p data-beat="action" className="m-0 mt-1">
-                  {tasks.length === 0 ? '先到方案预览确认任务。' : '用下方表单记下一次投入。'}
-                </p>
-                <p data-beat="result" className="m-0 mt-1">
-                  保存成功后，这一行会出现在表里。
-                </p>
+              <div role="status" className="mx-auto max-w-[40em] text-left">
+                <p className="m-0">还没有执行记录</p>
               </div>
             ),
           }}
         />
       </section>
       {tasks.length > 0 ? (
-        <section id="execution-form" className="gr-card mt-6 p-5" aria-label="记一笔">
-          <h2 className="execution-section__title">记一笔</h2>
+        <section id="execution-form" className="gr-card mt-6 p-5" aria-label="记录一次">
+          <h2 className="execution-section__title">记录一次</h2>
           <div className="execution-form">
             <ExecutionLogForm
               tasks={tasks}
@@ -301,10 +286,7 @@ export function ExecutionPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>更正执行记录</DialogTitle>
-            <DialogDescription>
-              只能改实际分钟数与备注；越界会被服务端拒绝（24 小时窗口 / 422），每次成功更正写入审计。
-            </DialogDescription>
+            <DialogTitle>编辑执行记录</DialogTitle>
           </DialogHeader>
           <div className="grid gap-1.5">
             <Label htmlFor="correct-minutes">实际分钟数</Label>
@@ -332,7 +314,7 @@ export function ExecutionPage() {
               取消
             </Button>
             <Button disabled={saving} onClick={submitCorrection}>
-              {saving ? '保存中…' : '保存更正'}
+              {saving ? '保存中…' : '保存'}
             </Button>
           </DialogFooter>
         </DialogContent>

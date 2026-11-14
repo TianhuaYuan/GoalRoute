@@ -1,6 +1,7 @@
 import 'temporal-polyfill/global';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
+import dayjs from 'dayjs';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { DataTable } from '../components/DataTable';
@@ -8,6 +9,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
 import { useDemoStore } from '../store';
 import type { GoalCalendar, GoalCalendarWeek } from '../types';
+import { formatMinutes } from '../utils/format';
 import FullCalendar from '@fullcalendar/react';
 import type { CalendarRef } from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
@@ -19,11 +21,17 @@ import '@fullcalendar/react/themes/classic/theme.css';
 type EventTone = 'normal' | 'done' | 'due-soon' | 'overdue';
 
 const LEGEND: { tone: EventTone; label: string }[] = [
-  { tone: 'normal', label: '按计划' },
+  { tone: 'normal', label: '计划中' },
   { tone: 'done', label: '已完成' },
-  { tone: 'due-soon', label: '即将到期' },
+  { tone: 'due-soon', label: '3 天内到期' },
   { tone: 'overdue', label: '已逾期' },
 ];
+
+/** 一列里同时给出周起止：11/09 – 11/15，比两个完整日期更易扫读。 */
+function formatWeekRange(start: string, end: string): string {
+  const fmt = (value: string) => (dayjs(value).isValid() ? dayjs(value).format('MM/DD') : '—');
+  return `${fmt(start)} – ${fmt(end)}`;
+}
 
 export function CalendarPage() {
   const { goalId = '' } = useParams();
@@ -90,11 +98,9 @@ export function CalendarPage() {
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
+      <PageContainer title="找不到这个目标" breadcrumb={[{ title: <Link to="/goals">目标列表</Link> }]}>
         <EmptyState
-          title="当前账号下没有这个目标。"
-          description="返回目标列表，改选一个仍在的目标。"
-          result="打开之后，月历只显示该目标已确认任务的期限，不另存一份日历。"
+          title="找不到这个目标"
           actions={
             <Button asChild>
               <Link to="/goals">返回目标列表</Link>
@@ -119,8 +125,6 @@ export function CalendarPage() {
           <Alert
             tone="error"
             title="日历读取失败"
-            description={`${loadError}。点「重试」再读本目标的日历投影。`}
-            result="读成功后，带期限的已确认任务会按天出现在月历上，周负载表也会列出；失败期间不补造事件。"
             action={
               <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
                 重试
@@ -139,12 +143,10 @@ export function CalendarPage() {
       </div>
       {calendar && events.length === 0 ? (
         <EmptyState
-          title="还没有带期限的已确认任务"
-          description="到阶段任务，给已确认任务补上期限。"
-          result="补上之后，事件会按天出现在月历上，周负载也会按周列出计划分钟；待审方案的期限不会出现。"
+          title="还没有带期限的任务"
           actions={
             <Button asChild>
-              <Link to={`/goals/${goal.goalId}/tasks`}>去阶段任务</Link>
+              <Link to={`/goals/${goal.goalId}/tasks`}>去任务</Link>
             </Button>
           }
         />
@@ -199,15 +201,13 @@ export function CalendarPage() {
       </div>
       {calendar && events.length > 0 ? (
         <>
-          <h2 className="mt-12 mb-3 text-lg leading-6 font-semibold text-foreground">每周负载（U-12）</h2>
+          <h2 className="mt-12 mb-3 text-lg leading-6 font-semibold text-foreground">每周负载</h2>
           {calendar.weeks.length === 0 ? (
             <EmptyState
-              title="还没有可汇总的周负载"
-              description="到阶段任务核对已确认任务的期限。"
-              result="期限落在某一周后，这张表会列出该周的计划分钟、容量和负载率。"
+              title="还没有周负载"
               actions={
                 <Button asChild>
-                  <Link to={`/goals/${goal.goalId}/tasks`}>去阶段任务</Link>
+                  <Link to={`/goals/${goal.goalId}/tasks`}>去任务</Link>
                 </Button>
               }
             />
@@ -218,40 +218,50 @@ export function CalendarPage() {
         pagination={false}
         dataSource={calendar?.weeks ?? []}
         columns={[
-          { title: '周起始（周一）', dataIndex: 'weekStart', width: 160 },
-          { title: '周结束', dataIndex: 'weekEnd', width: 160 },
           {
-            title: '未完成计划分钟',
-            dataIndex: 'plannedMinutes',
-            width: 160,
-            align: 'right',
-            render: (value) => (
-              <span className="font-mono tabular-nums">{typeof value === 'number' ? value : '—'}</span>
-            ),
-          },
-          {
-            title: '每周容量',
-            dataIndex: 'capacityMinutes',
-            width: 140,
-            align: 'right',
-            render: (value) => (
-              <span className="font-mono tabular-nums">
-                {typeof value === 'number' ? value : '—'}
+            title: '周',
+            key: 'week',
+            width: 220,
+            render: (_value, record) => (
+              <span className="whitespace-nowrap font-mono tabular-nums">
+                {`${formatWeekRange(record.weekStart, record.weekEnd)}`}
               </span>
             ),
           },
           {
-            title: '负载率',
+            title: '待完成',
+            dataIndex: 'plannedMinutes',
+            width: 160,
+            align: 'right',
+            render: (value) => (
+              <span className="whitespace-nowrap font-mono tabular-nums">
+                {typeof value === 'number' ? formatMinutes(value) : '—'}
+              </span>
+            ),
+          },
+          {
+            title: '容量',
+            dataIndex: 'capacityMinutes',
+            width: 140,
+            align: 'right',
+            render: (value) => (
+              <span className="whitespace-nowrap font-mono tabular-nums">
+                {typeof value === 'number' ? formatMinutes(value) : '—'}
+              </span>
+            ),
+          },
+          {
+            title: '负载',
             dataIndex: 'loadRate',
             align: 'right',
             render: (value) =>
               typeof value === 'number' ? (
-                <span className="font-mono tabular-nums">{`${value}×`}</span>
+                <span className="font-mono tabular-nums">{`${Math.round(value * 100)}%`}</span>
               ) : (
-                '—（容量未设置）'
+                '—'
               ),
           },
-            ]}
+        ]}
             />
           )}
         </>

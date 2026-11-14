@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
-import { expectThreeBeats } from '../test/narrative';
 import type { DemoState, Goal, MockProposal } from '../types';
 import { ProposalHistoryPage } from './ProposalHistoryPage';
 
@@ -148,12 +147,12 @@ function renderPage(store: StoreApi) {
 const baseState: DemoState = { goals: [goal], stages: [], tasks: [], logs: [], proposals: [] };
 
 describe('ProposalHistoryPage', () => {
-  it('没有方案时显示空态三段，并指向生成入口', async () => {
+  it('没有方案时显示一行空态，并指向生成入口', async () => {
     renderPage(makeStore(baseState));
 
-    expect(await screen.findByText('这个目标还没有任何方案。')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '去生成方案' })).toBeTruthy();
-    expectThreeBeats(document.body);
+    expect(await screen.findByText('还没有方案')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '生成方案' })).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
   it('按新到旧列出方案，并显示状态与修订号', async () => {
@@ -173,8 +172,8 @@ describe('ProposalHistoryPage', () => {
       }),
     );
 
-    expect(await screen.findByText('共 2 份方案 · 新→旧 · 只读，不提供删除')).toBeTruthy();
-    expect(screen.getAllByText('待审').length).toBeGreaterThan(0);
+    expect(await screen.findByText('共 2 份方案')).toBeTruthy();
+    expect(screen.getAllByText('待确认').length).toBeGreaterThan(0);
     expect(screen.getAllByText('已应用').length).toBeGreaterThan(0);
     expect(screen.getByText(/方案修订 3/)).toBeTruthy();
   });
@@ -203,9 +202,9 @@ describe('ProposalHistoryPage', () => {
     });
     renderPage(makeStore({ ...baseState, proposals: [proposal()] }));
 
-    fireEvent.click(await screen.findByRole('button', { name: '展开详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看' }));
     expect(await screen.findByText('先打基础，再做小项目。')).toBeTruthy();
-    expect(screen.getByText('这份方案没有差异记录。')).toBeTruthy();
+    expect(screen.getByText('没有改动')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '读取规划轨迹' }));
 
@@ -213,20 +212,21 @@ describe('ProposalHistoryPage', () => {
     expect(await screen.findByText('snapshot')).toBeTruthy();
   });
 
-  it('Mock 数据源不展示轨迹按钮，并说明不编造轨迹', async () => {
+  it('Mock 数据源不展示轨迹按钮，也不编造轨迹', async () => {
     renderPage(makeStore({ ...baseState, proposals: [proposal()] }, { mode: 'mock' }));
 
-    fireEvent.click(await screen.findByRole('button', { name: '展开详情' }));
+    fireEvent.click(await screen.findByRole('button', { name: '查看' }));
 
     expect(screen.queryByRole('button', { name: '读取规划轨迹' })).toBeNull();
-    expect(screen.getByText(/Mock 模式下没有生成尝试/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: '规划轨迹' })).toBeTruthy();
+    expect(screen.queryByText('这次尝试没有留下轨迹步骤。')).toBeNull();
   });
 
   it('读取失败时给出错误态与重试，不渲染方案列表', async () => {
     const refresh = vi.fn(async () => {});
     renderPage(makeStore(baseState, { error: '后端不可用', refresh }));
 
-    expect(await screen.findByText(/后端不可用/)).toBeTruthy();
+    expect((await screen.findAllByText('读取失败')).length).toBeGreaterThan(0);
     expect(screen.queryByText(/共 \d+ 份方案/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));

@@ -14,14 +14,14 @@ describe('formatMinutes', () => {
   });
 
   it('不足一小时只显示分钟', () => {
-    expect(formatMinutes(45)).toBe('45 分钟');
-    expect(formatMinutes(1)).toBe('1 分钟');
+    expect(formatMinutes(45)).toBe('45 分');
+    expect(formatMinutes(1)).toBe('1 分');
     expect(formatMinutes(61)).toBe('1 小时 1 分');
   });
 
   it('0 与负数收敛为 0 分钟，不出现负时长', () => {
-    expect(formatMinutes(0)).toBe('0 分钟');
-    expect(formatMinutes(-30)).toBe('0 分钟');
+    expect(formatMinutes(0)).toBe('0 分');
+    expect(formatMinutes(-30)).toBe('0 分');
   });
 });
 

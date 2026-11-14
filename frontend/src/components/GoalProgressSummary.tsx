@@ -1,4 +1,5 @@
 import type { ExecutionLog, Goal, GoalStats, Task, TaskStatus } from '../types';
+import { formatMinutes } from '../utils/format';
 import { Alert } from './ui/alert';
 import { Button } from './ui/button';
 
@@ -47,7 +48,6 @@ export function GoalProgressSummary({
   const hasLogs = stats ? stats.plannedActualDifference !== null : logs.length > 0;
   const overdue = stats?.overdueTasks ?? 0;
   const loading = Boolean(statsLoading && !stats);
-  const remaining = Math.max(total - completed, 0);
 
   const counts = STATUS_ORDER.reduce<Record<TaskStatus, number>>(
     (accumulator, status) => {
@@ -81,12 +81,10 @@ export function GoalProgressSummary({
             />
           </div>
           {total === 0 ? (
-            <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)]">还没有已确认的任务。</p>
+            <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)]">还没有任务</p>
           ) : (
             <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)] tabular-nums">
-              {`已完成 ${completed} / 共 ${total} 项`}
-              <span className="mx-2 text-[var(--gr-rule)]">·</span>
-              还差 {remaining} 项
+              {`${completed}/${total} 项完成`}
             </p>
           )}
           {total > 0 ? (
@@ -114,9 +112,9 @@ export function GoalProgressSummary({
 
         <dl className="m-0 grid grid-cols-3 self-start border-t border-[var(--gr-hairline)] pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-8">
           {[
-            { label: '计划分钟', value: `${planned}` },
-            { label: '实际分钟', value: hasLogs ? `${actual}` : '—' },
-            { label: '逾期任务', value: `${overdue}` },
+            { label: '计划', value: formatMinutes(planned) },
+            { label: '已投入', value: hasLogs ? formatMinutes(actual) : '—' },
+            { label: '逾期', value: `${overdue} 项` },
           ].map((fact, index) => (
             <div
               key={fact.label}
@@ -137,8 +135,7 @@ export function GoalProgressSummary({
         <Alert
           tone="error"
           title="统计读取失败，显示的是本地计数"
-          description={`${statsError}。点「重试」再读服务端统计。`}
-          result="读成功后，完成率与分钟数会改成服务端读数；重试前这页继续显示本地计数，不把失败藏起来。"
+          description={`${statsError}。点「重试」再读一次。`}
           action={
             onRetryStats ? (
               <Button size="sm" variant="outline" onClick={onRetryStats}>
