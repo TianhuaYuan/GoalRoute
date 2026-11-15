@@ -136,6 +136,9 @@ export function GoalShell() {
     { label: '日历', to: `${base}/calendar` },
   ].filter((item) => item.to !== primary.to);
 
+  /** 方案预览 tab 自己就是待确认方案的落点，页头不再放一个指向当前页的主操作。 */
+  const hideSelfPrimary = pending && activeKey === 'planning';
+
   const openEdit = () => {
     setEditValues({
       title: goal.title,
@@ -215,9 +218,11 @@ export function GoalShell() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button size="sm" onClick={() => navigate(primary.to)}>
-              {primary.label}
-            </Button>
+            {hideSelfPrimary ? null : (
+              <Button size="sm" onClick={() => navigate(primary.to)}>
+                {primary.label}
+              </Button>
+            )}
           </div>
         </div>
         <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xl leading-7 text-muted-foreground tabular-nums">
