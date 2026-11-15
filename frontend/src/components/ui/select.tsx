@@ -50,16 +50,16 @@ export function Select({
         aria-describedby={describedBy}
         className={cn(
           'flex w-full items-center justify-between gap-2 rounded-control border border-input bg-background text-foreground',
-          'transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+          'transition-colors outline-none focus-visible:outline-2! focus-visible:outline-solid! focus-visible:outline-offset-2! focus-visible:outline-[var(--ring)]!',
           'aria-invalid:border-destructive',
           'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border',
-          size === 'sm' ? 'h-7 px-2 text-2xs' : 'h-8 px-3 text-[14px] leading-5',
+          size === 'sm' ? 'h-7 px-2 text-[14px] leading-5' : 'h-8 px-3 text-[14px] leading-5',
           className,
         )}
       >
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon asChild>
-          <ChevronDown className="size-3.5 shrink-0 opacity-60" />
+          <ChevronDown className="size-4 shrink-0 opacity-60" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>

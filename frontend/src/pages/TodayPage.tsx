@@ -233,6 +233,7 @@ export function TodayPage() {
           <Button
             size="sm"
             disabled={open.length === 0}
+            title={open.length === 0 ? '今天没有待办任务，先添加任务' : undefined}
             onClick={(event) => {
               const first = shown[0] ?? open[0];
               if (first) openPanel(first, event.currentTarget);

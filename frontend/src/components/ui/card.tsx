@@ -6,7 +6,8 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col gap-3 rounded-lg border bg-card py-5 text-card-foreground shadow-sm",
+        // 卡片保留独立一层：自身描边取 --border，不跟随前景色（裸 border 会走 currentColor）
+        "flex flex-col gap-3 rounded-lg border border-border bg-card py-5 text-card-foreground shadow-sm",
         className
       )}
       {...props}

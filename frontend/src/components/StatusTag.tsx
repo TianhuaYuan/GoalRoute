@@ -60,12 +60,13 @@ export function statusFillClass(status: TaskStatus): string {
   return STATUS_FILL_CLASS[status];
 }
 
-/** 可编辑状态胶囊与只读徽章共用同一套语义色，避免看板/任务表出现两套配色。 */
+/** 可编辑状态与只读优先级共用同一种「无框文字」形态，避免并排时只有一个像控件。
+    语义色只保留文字色；底色与描边等第五批把 48 个内联控件整体收敛时再一并处理。 */
 const TONE_SELECT_CLASS: Record<TaskStatus, string> = {
-  TODO: 'border-transparent bg-muted text-muted-foreground',
-  IN_PROGRESS: 'border-transparent bg-[var(--gr-primary-bg)] text-[var(--gr-accent)]',
-  BLOCKED: 'border-transparent bg-[var(--gr-caution-bg)] text-[var(--gr-caution-fg)]',
-  COMPLETED: 'border-transparent bg-[var(--gr-success-bg)] text-[var(--gr-success-fg)]',
+  TODO: 'text-muted-foreground',
+  IN_PROGRESS: 'text-[var(--gr-accent)]',
+  BLOCKED: 'text-[var(--gr-caution-fg)]',
+  COMPLETED: 'text-[var(--gr-success-fg)]',
 };
 
 export function statusTone(status: TaskStatus): StatusTone {
@@ -105,9 +106,10 @@ interface TaskStatusSelectProps {
   className?: string;
 }
 
-/**
- * 任务状态的可编辑胶囊：看板卡片与任务表共用，配色由 TONE_SELECT_CLASS 统一提供。
- * 高度 24px、最小宽 72px 且不换行，刚好放进任务表 96px 状态列（左右各 12px 内边距）。
+/*
+ * 任务状态的可编辑形态：无框文字 + 右侧 chevron。
+ * 高度 28px（控件下限）、最小宽 72px 且不换行，放进任务表 96px 状态列；
+ * 与只读的 PriorityTag 同一处理（都不画框和底），只有可编辑的那一个带箭头。
  */
 export function TaskStatusSelect({
   status,
@@ -126,7 +128,7 @@ export function TaskStatusSelect({
       disabled={disabled}
       size="sm"
       className={cn(
-        'h-6 w-auto min-w-[72px] gap-1 whitespace-nowrap rounded-full px-2 text-2xs',
+        'h-7 w-auto min-w-[72px] gap-1 rounded-control border-transparent bg-transparent px-2 text-[14px] leading-5 whitespace-nowrap hover:bg-muted/60',
         TONE_SELECT_CLASS[status],
         className,
       )}
@@ -158,26 +160,24 @@ const PRIORITY_RANK: Record<PriorityLabel, 'high' | 'mid' | 'low'> = {
   低: 'low',
 };
 
+/* 优先级用字重与文字深浅区分，不画框、不填底——与 TaskStatusSelect 同一形态。
+   高 / 中 / 低 只差 font-weight 与前景色，避免和逾期、受阻、临期的语义色互相干扰。 */
 const PRIORITY_CLASS: Record<'high' | 'mid' | 'low', string> = {
-  high: 'border-transparent bg-primary text-primary-foreground',
-  mid: 'border-border bg-transparent text-muted-foreground',
-  low: 'border-transparent bg-transparent font-normal text-muted-foreground',
+  high: 'text-foreground font-medium',
+  mid: 'text-muted-foreground',
+  low: 'text-muted-foreground',
 };
 
 interface PriorityTagProps {
   priority: PriorityLabel;
 }
 
-/**
- * 优先级用中性灰阶（实底 / 描边 / 纯文字）区分，不复用语义色，
- * 避免与逾期、受阻、临期在真实数据里互相干扰。
- */
 export function PriorityTag({ priority }: PriorityTagProps) {
   const rank = PRIORITY_RANK[priority];
   return (
     <Badge
       variant="outline"
-      className={`h-5 px-1.5 text-2xs ${PRIORITY_CLASS[rank]}`}
+      className={`h-7 border-transparent bg-transparent px-2 text-xs ${PRIORITY_CLASS[rank]}`}
       data-rank={rank}
       aria-label={`优先级 ${priority}`}
     >

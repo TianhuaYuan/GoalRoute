@@ -109,10 +109,10 @@ const emptySettings: ModelSettingsDto = {
 };
 
 describe('ModelSettingsPage', () => {
-  it('Mock 数据源下说明不可用，不请求后端', () => {
+  it('演示模式下说明不可用，不请求后端', () => {
     renderPage('mock');
 
-    expect(screen.getByText('当前是 Mock 数据源，模型配置页不可用。')).toBeTruthy();
+    expect(screen.getByText('当前是演示模式（Mock 数据源，不写后端）')).toBeTruthy();
     expect(mocks.getModelSettings).not.toHaveBeenCalled();
   });
 

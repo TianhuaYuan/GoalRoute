@@ -4,6 +4,7 @@ import * as api from '../api/client';
 import { messageOf } from '../api/client';
 import type { ConnectionTestDto, ModelSettingsDto } from '../api/client';
 import { PageContainer } from '../components/PageContainer';
+import { MOCK_MODE_LABEL } from '../labels';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -222,7 +223,7 @@ export function ModelSettingsPage() {
   return (
     <PageContainer title="模型配置">
       {mode !== 'api' ? (
-        <Alert tone="info" title="当前是 Mock 数据源，模型配置页不可用。" description="请切换到 api 数据源后再管理模型配置。" />
+        <Alert tone="info" title={`当前是${MOCK_MODE_LABEL}`} description="模型配置要写后端，先切到 api 数据源再管理。" />
       ) : (
         <>
           <p className="mb-5 text-sm text-muted-foreground">规划任务用哪个模型。</p>

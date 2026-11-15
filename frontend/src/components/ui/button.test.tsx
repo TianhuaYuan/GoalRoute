@@ -5,15 +5,24 @@ import { Button } from './button';
 afterEach(cleanup);
 
 describe('Button 焦点与按下态', () => {
-  it('焦点环只用 focus-visible，2px 环 + 2px offset，鼠标点击不出环', () => {
+  it('焦点环只用 focus-visible，和输入框同一套 2px 环 + 2px 间隙', () => {
     render(<Button>保存</Button>);
     const className = screen.getByRole('button', { name: '保存' }).className;
     expect(className).toContain('focus-visible:outline-2!');
     expect(className).toContain('focus-visible:outline-solid!');
     expect(className).toContain('focus-visible:outline-offset-2!');
-    expect(className).toContain('focus-visible:outline-[var(--gr-focus-outline)]!');
-    expect(className).toContain('focus-visible:shadow-[0_0_0_2px_var(--gr-focus-gap)]!');
+    expect(className).toContain('focus-visible:outline-[var(--ring)]!');
+    expect(className).not.toContain('shadow-[0_0_0_2px');
     expect(className).not.toMatch(/(^|\s)focus:/);
+  });
+
+  it('控件高度只有 28 / 32 / 40 三档', () => {
+    const sizes = { xs: 'h-7', sm: 'h-7', default: 'h-8', lg: 'h-10' } as const;
+    for (const [size, height] of Object.entries(sizes)) {
+      const { unmount } = render(<Button size={size as keyof typeof sizes}>{size}</Button>);
+      expect(screen.getByRole('button', { name: size }).className).toContain(height);
+      unmount();
+    }
   });
 
   it('五个变体都有 active 底色，按下不位移，过渡只走颜色 80ms', () => {

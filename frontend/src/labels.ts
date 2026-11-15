@@ -73,8 +73,12 @@ export const MOCK_CONFIRM_SUCCESS =
 export const PENDING_BANNER_TEXT = '待确认方案，尚未生效';
 export const REJECTED_BANNER_TEXT = '已放弃，尚未生效';
 
+/** 数据源口径：全站只有这一种叫法。徽标放不下时用短句，正文用完整说法。 */
+export const MOCK_MODE_SHORT = '演示模式';
+export const MOCK_MODE_LABEL = '演示模式（Mock 数据源，不写后端）';
+
 /** 确认条上的 Mock 标识与边界文案。只用于演示，不暗示已接通后端。 */
-export const MOCK_TAG_TEXT = 'Mock 演示';
+export const MOCK_TAG_TEXT = MOCK_MODE_SHORT;
 export const MOCK_CONFIRM_TITLE = '只做演示，不产生正式写入';
 export const MOCK_CONFIRM_DESCRIPTION =
   '此按钮只把当前已展示的差异合并到浏览器内存里的演示事实。真实确认应用（Confirm Apply）仍为 BLOCK；不会请求后端，也不会产生 FormalReadback。';
