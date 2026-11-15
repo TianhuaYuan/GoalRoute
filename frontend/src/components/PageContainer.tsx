@@ -11,6 +11,8 @@ interface PageContainerProps {
    */
   headingSize?: 'page' | 'section';
   extra?: ReactNode;
+  /** 标题下的元信息一行，节奏与目标详情页头一致；不传时不占位。 */
+  meta?: ReactNode;
   children: ReactNode;
 }
 
@@ -23,6 +25,7 @@ export function PageContainer({
   srOnlyTitle,
   headingSize = 'page',
   extra,
+  meta,
   children,
 }: PageContainerProps) {
   return (
@@ -43,6 +46,11 @@ export function PageContainer({
           </h1>
         </div>
         {extra ? <div className="flex shrink-0 items-center gap-2">{extra}</div> : null}
+        {meta ? (
+          <p className="m-0 mt-1.5 flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-xl leading-7 text-muted-foreground tabular-nums">
+            {meta}
+          </p>
+        ) : null}
       </header>
       {children}
     </div>

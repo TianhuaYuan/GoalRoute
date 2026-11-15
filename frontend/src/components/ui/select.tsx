@@ -22,6 +22,8 @@ interface SelectProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  /** 只作用于右侧 chevron（行内静默时用它在静止态隐藏箭头）。 */
+  iconClassName?: string;
   size?: 'sm' | 'md';
   id?: string;
   invalid?: boolean;
@@ -36,6 +38,7 @@ export function Select({
   placeholder = '请选择',
   disabled,
   className,
+  iconClassName,
   size = 'md',
   id,
   invalid = false,
@@ -59,7 +62,7 @@ export function Select({
       >
         <SelectPrimitive.Value placeholder={placeholder} />
         <SelectPrimitive.Icon asChild>
-          <ChevronDown className="size-4 shrink-0 opacity-60" />
+          <ChevronDown className={cn('size-4 shrink-0 opacity-60', iconClassName)} />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>

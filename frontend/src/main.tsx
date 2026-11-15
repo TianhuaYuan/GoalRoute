@@ -23,6 +23,8 @@ function ThemedRoot() {
       <Toaster
         theme={dark ? 'dark' : 'light'}
         position="bottom-right"
+        /* 方案预览底部的确认条是 sticky 的（56–64px），toast 统一离底 72px，不压住主按钮。 */
+        offset={{ bottom: 72 }}
         richColors
         closeButton
         toastOptions={{ duration: 3200 }}
