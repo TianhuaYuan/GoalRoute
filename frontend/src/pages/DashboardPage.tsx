@@ -213,11 +213,26 @@ export function DashboardPage() {
     { label: '任务', value: totals.totalTasks, hint: `${rows.length} 个目标` },
   ];
 
+  /* 页头元信息：与目标详情页头同一条节奏（标题 24 + 元信息一行 20），
+     数字全部走 tabular-nums，行内用「·」分隔。 */
+  const metaLine =
+    !error && !statsError && !loading && !statsLoading && rows.length > 0 ? (
+      <>
+        <span>{`${rows.length} 个目标`}</span>
+        <span aria-hidden="true">·</span>
+        <span>{`${totals.totalTasks} 项任务`}</span>
+        <span aria-hidden="true">·</span>
+        <span>{`已完成 ${totals.completedTasks} 项`}</span>
+        <span aria-hidden="true">·</span>
+        <span>{`逾期 ${totals.overdueTasks} 项`}</span>
+      </>
+    ) : null;
+
   return (
     <PageContainer
       title="统计"
-      headingSize="section"
       extra={headerActions}
+      meta={metaLine}
     >
       {error ? (
         <EmptyState

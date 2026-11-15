@@ -1,4 +1,4 @@
-import { Info, Pencil, PenLine } from 'lucide-react';
+import { ClockPlus, Info, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -299,7 +299,8 @@ export function TasksPage() {
           ariaLabel={`${task.title}的状态`}
           // 行内控件默认静默：chevron 只在行 hover 或控件获得焦点时出现，
           // 一屏十几行不再同时亮着十几个下拉箭头（48 个行内控件的统一收敛方案）。
-          className="transition-opacity [&>svg]:opacity-0 group-hover:[&>svg]:opacity-100 group-focus-within:[&>svg]:opacity-100"
+          // 箭头单独走 iconClassName：直接命中 ChevronDown，静止态 opacity 为 0。
+          iconClassName="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
           onChange={(next) => {
             void setTaskStatus(task.taskId, next).then((result) => {
@@ -383,31 +384,41 @@ export function TasksPage() {
       width: 76,
       fixed: 'right',
       render: (_, task) => (
-        <div className="flex flex-nowrap items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="gr-hit text-muted-foreground hover:text-foreground"
-            aria-label={`编辑${task.title}`}
-            title="编辑"
-            onClick={(event) => {
-              editTriggerRef.current = event.currentTarget;
-              openEdit(task);
-            }}
-          >
-            <Pencil className="size-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            className="gr-hit text-muted-foreground hover:text-foreground"
-            aria-label={`给${task.title}记录一次`}
-            title="记录一次"
-            onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
-          >
-            <PenLine className="size-3.5" aria-hidden="true" />
-          </Button>
-        </div>
+        <TooltipProvider delayDuration={200}>
+          <div className="flex flex-nowrap items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="gr-hit text-muted-foreground hover:text-foreground"
+                  aria-label={`编辑${task.title}`}
+                  onClick={(event) => {
+                    editTriggerRef.current = event.currentTarget;
+                    openEdit(task);
+                  }}
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">编辑任务</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="gr-hit text-muted-foreground hover:text-foreground"
+                  aria-label={`给${task.title}记录一次`}
+                  onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
+                >
+                  <ClockPlus className="size-3.5" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">记录一次</TooltipContent>
+            </Tooltip>
+          </div>
+        </TooltipProvider>
       ),
     },
   ];
@@ -521,31 +532,41 @@ export function TasksPage() {
                         {task.title}
                       </p>
                       <div className="flex shrink-0 items-center gap-0.5">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="gr-hit text-muted-foreground hover:text-foreground"
-                          aria-label={`编辑${task.title}`}
-                          title="编辑"
-                          onClick={(clickEvent) => {
-                            editTriggerRef.current = clickEvent.currentTarget;
-                            openEdit(task);
-                          }}
-                        >
-                          <Pencil className="size-4" aria-hidden="true" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="gr-hit text-muted-foreground hover:text-foreground"
-                          aria-label={`给${task.title}记录一次`}
-                          title="记录一次"
-                          onClick={() =>
-                            navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)
-                          }
-                        >
-                          <PenLine className="size-4" aria-hidden="true" />
-                        </Button>
+                        <TooltipProvider delayDuration={200}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="gr-hit text-muted-foreground hover:text-foreground"
+                                aria-label={`编辑${task.title}`}
+                                onClick={(clickEvent) => {
+                                  editTriggerRef.current = clickEvent.currentTarget;
+                                  openEdit(task);
+                                }}
+                              >
+                                <Pencil className="size-4" aria-hidden="true" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">编辑任务</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="gr-hit text-muted-foreground hover:text-foreground"
+                                aria-label={`给${task.title}记录一次`}
+                                onClick={() =>
+                                  navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)
+                                }
+                              >
+                                <ClockPlus className="size-4" aria-hidden="true" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">记录一次</TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                       </div>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">

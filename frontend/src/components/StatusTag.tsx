@@ -104,6 +104,8 @@ interface TaskStatusSelectProps {
   ariaLabel: string;
   disabled?: boolean;
   className?: string;
+  /** 只作用于 chevron；行内表格用它把箭头收进 hover / focus。 */
+  iconClassName?: string;
 }
 
 /*
@@ -118,6 +120,7 @@ export function TaskStatusSelect({
   ariaLabel,
   disabled,
   className,
+  iconClassName,
 }: TaskStatusSelectProps) {
   return (
     <Select
@@ -127,6 +130,7 @@ export function TaskStatusSelect({
       ariaLabel={ariaLabel}
       disabled={disabled}
       size="sm"
+      iconClassName={iconClassName}
       className={cn(
         'h-7 w-auto min-w-[72px] gap-1 rounded-control border-transparent bg-transparent px-2 text-[14px] leading-5 whitespace-nowrap hover:bg-muted/60',
         TONE_SELECT_CLASS[status],
