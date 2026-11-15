@@ -318,7 +318,7 @@ export function DashboardPage() {
                   <p className="gr-label m-0">当前推进</p>
                   <Link
                     to={`/goals/${focus.goal.goalId}`}
-                    className="mt-1.5 inline-flex min-h-6 items-center text-lg leading-6 font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-150 hover:text-[var(--gr-accent)] hover:underline"
+                    className="mt-1.5 inline-flex min-h-6 items-center text-lg leading-6 font-semibold text-[var(--gr-ink)] decoration-[var(--gr-accent)] decoration-1 underline-offset-4 transition-colors duration-100 hover:text-[var(--gr-accent)] hover:underline"
                   >
                     {focus.goal.title}
                   </Link>
@@ -498,7 +498,7 @@ export function DashboardPage() {
                       delay: reduce ? 0 : index * 0.04,
                       ease: [0.2, 0, 0, 1],
                     }}
-                    className="group border-b border-[var(--gr-hairline)] transition-colors duration-[80ms] last:border-b-0 hover:bg-[var(--hover)] hover:shadow-[inset_2px_0_0_0_var(--gr-accent)]"
+                    className="group border-b border-[var(--gr-hairline)] transition-colors duration-100 last:border-b-0 hover:bg-row-hover hover:shadow-[inset_2px_0_0_0_var(--gr-accent)]"
                   >
                     <TableCell className="py-3 pl-2">
                       <Link

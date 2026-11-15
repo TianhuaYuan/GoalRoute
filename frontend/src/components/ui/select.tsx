@@ -49,11 +49,11 @@ export function Select({
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-sm border border-input bg-background text-foreground',
-          'transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+          'flex w-full items-center justify-between gap-2 rounded-control border border-input bg-background text-foreground',
+          'transition-colors outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
           'aria-invalid:border-destructive',
-          'disabled:cursor-not-allowed disabled:opacity-50',
-          size === 'sm' ? 'h-7 px-2 text-xs' : 'h-9 px-3 text-sm',
+          'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border',
+          size === 'sm' ? 'h-7 px-2 text-2xs' : 'h-8 px-3 text-[14px] leading-5',
           className,
         )}
       >

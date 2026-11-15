@@ -178,7 +178,7 @@ export function DataTable<T extends object>({
                   }}
                   placeholder={search.placeholder ?? '搜索…'}
                   aria-label={search.placeholder ?? '搜索'}
-                  className="h-8 max-lg:h-10 w-[200px] pr-7 pl-8 text-xs"
+                  className="h-8 max-lg:h-10 w-[200px] pr-7 pl-8"
                 />
                 {search.value ? (
                   <Button
@@ -199,7 +199,7 @@ export function DataTable<T extends object>({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-8 max-lg:h-10 gap-1.5 text-xs"
+                    className="h-8 max-lg:h-10 gap-1.5"
                     aria-label="选择显示列"
                     title="显示列"
                   >
@@ -237,7 +237,7 @@ export function DataTable<T extends object>({
       <div className="gr-card gr-hscroll overflow-x-auto rounded-lg">
         <table
           className={cn(
-            'w-full border-collapse text-left text-sm leading-[1.5]',
+            'w-full border-collapse text-left text-2xs leading-5',
             tableLayout === 'fixed' && 'table-fixed',
           )}
           style={{ minWidth: Math.max(scroll?.x ?? 0, minTableWidth) }}
@@ -245,10 +245,10 @@ export function DataTable<T extends object>({
           <thead>
             <tr className="border-b border-[var(--gr-row-line)]">
               {rowSelection ? (
-                <th scope="col" className="w-8 p-0">
+                <th scope="col" className="relative w-8 p-0">
                   <span
                     data-hit="40"
-                    className="-mx-1 flex h-10 w-10 cursor-pointer items-center justify-center"
+                    className="absolute inset-y-0 -left-1 flex w-10 cursor-pointer items-center justify-center"
                     onClick={toggleAll}
                   >
                     <Checkbox
@@ -323,24 +323,24 @@ export function DataTable<T extends object>({
                     initial={stagger && !reduce ? { opacity: 0, y: 4 } : false}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{
-                      duration: reduce ? 0 : 0.15,
+                      duration: reduce ? 0 : 0.3,
                       delay: reduce ? 0 : Math.min(index, 8) * 0.03,
-                      ease: [0.2, 0, 0, 1],
+                      ease: [0.3, 0.8, 0.6, 1],
                     }}
                     data-state={selected ? 'selected' : undefined}
                     onClick={() => onRowClick?.(record)}
                     className={cn(
-                      'group border-b border-[var(--gr-row-line)] transition-colors duration-100 last:border-b-0',
-                      'hover:bg-hover',
+                      'group h-9 border-b border-[var(--gr-row-line)] transition-colors duration-100 last:border-b-0',
+                      'hover:bg-row-hover',
                       selected && 'bg-muted',
                       onRowClick && 'cursor-pointer',
                     )}
                   >
                     {rowSelection ? (
-                      <td className="w-8 p-0" onClick={(event) => event.stopPropagation()}>
+                      <td className="relative w-8 p-0" onClick={(event) => event.stopPropagation()}>
                         <span
                           data-hit="40"
-                          className="-mx-1 flex h-10 w-10 cursor-pointer items-center justify-center"
+                          className="absolute inset-y-0 -left-1 flex w-10 cursor-pointer items-center justify-center"
                           onClick={() =>
                             rowSelection.onChange(
                               selected
@@ -374,13 +374,13 @@ export function DataTable<T extends object>({
                         <td
                           key={id}
                           className={cn(
-                            'px-3',
-                            size === 'small' ? 'py-2' : 'py-2.5',
+                            'px-3 leading-5',
+                            size === 'small' ? 'py-1' : 'py-1.5',
                             column.align === 'right' && 'text-right',
                             column.align === 'center' && 'text-center',
                             column.ellipsis && 'max-w-0 truncate',
                             column.fixed === 'right' &&
-                              'gr-sticky-right sticky right-0 z-10 bg-card text-right group-hover:bg-hover',
+                              'gr-sticky-right sticky right-0 z-10 bg-card text-right group-hover:bg-row-hover',
                           )}
                           title={column.ellipsis ? String(raw ?? '') : undefined}
                         >

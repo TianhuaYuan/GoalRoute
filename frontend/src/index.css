@@ -36,17 +36,20 @@
   --text-3xl: 28px;
   --text-3xl--line-height: 36px;
 
-  /* 圆角四档：4 小控件 / 8 卡片与按钮 / 12 浮层与大容器 / full 胶囊 */
+  /* 控件字号 14 / 20（Primer control）直接写在控件组件里，正文仍是 13px 档 */
+
+  /* 圆角五档：4 小控件 / 6 控件（按钮·输入框·表格）/ 8 卡片 / 12 浮层与大容器 / full 胶囊 */
   --radius-sm: 4px;
+  --radius-control: 6px;
   --radius-md: 8px;
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 12px;
   --radius-3xl: 12px;
 
-  /* 动效只表达因果，120–200ms */
-  --default-transition-duration: 150ms;
-  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  /* 动效只表达因果：hover 100 / 展开 200 / 进入 300（Primer motion） */
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
 
   /* 阴影只给浮层 */
   --shadow-popover: 0 8px 24px rgb(28 31 36 / 0.08);
@@ -70,16 +73,21 @@
   --secondary: #f5f5f5;
   --secondary-foreground: #171717;
   --muted: #f4f4f5;
-  --muted-foreground: #6b6b6b;
+  --muted-foreground: #59636e; /* 6.11:1（Primer fgColor-muted） */
   --accent: #f5f5f5;
   --accent-foreground: #171717;
   /* 唯一的彩色：进度、当前站、链接与焦点环都用它 */
   --accent-strong: #1f5fd8;
   --destructive: #e7000b;
   --destructive-foreground: #ffffff;
-  --border: #e5e5e5;
-  --input: #e5e5e5;
+  --border: #d1d9e0; /* 控件轮廓 1.43:1（Primer borderColor-default） */
+  --border-muted: #d1d9e0b3; /* 分隔线：同色 70% α（Primer borderColor-muted） */
+  --input: #d1d9e0;
   --ring: var(--accent-strong);
+  --row-hover: #818b981a; /* 表格行悬停（Primer control-transparent-bgColor-hover） */
+  --disabled-bg: #eff2f5;
+  --disabled-fg: #818b98;
+  --disabled-border: #818b981a;
   /* 侧栏保持纯白，与灰色画布形成边界 */
   --sidebar: #ffffff;
   --sidebar-foreground: #0a0a0a;
@@ -105,16 +113,23 @@
   --secondary: #22272f;
   --secondary-foreground: #e8ebf1;
   --muted: #242a34;
-  --muted-foreground: #a4abba; /* 对卡片 7.04:1 */
+  --muted-foreground: #9198a1; /* 对卡片 5.52:1（Primer fgColor-muted） */
   /* 浮层上的高亮/选中：主色轻染，和 popover 本身拉开一档，避免"菜单点不到" */
   --accent: color-mix(in oklab, #5b9dff 18%, var(--popover));
   --accent-foreground: #f2f4f7;
   --accent-strong: #5b9dff;
   --destructive: #f04438;
   --destructive-foreground: #1b0806;
-  --border: #666e7c; /* 对画布 3.79:1、对卡片 3.17:1 */
+  /* 深色刻意不与浅色对称：降到 Primer 的 #4a525f 只有约 2.1:1，卡片轮廓就丢了。
+     深色靠更亮的描边分层，维持 3:1（对画布 3.79:1、对卡片 3.17:1）——已定，不要再改。 */
+  --border: #666e7c;
+  --border-muted: #3d444db3; /* 深色分隔线：Primer 同色 70% α */
   --input: #666e7c;
   --ring: var(--accent-strong);
+  --row-hover: #656c7633;
+  --disabled-bg: #212830;
+  --disabled-fg: #656c76;
+  --disabled-border: #656c761a;
   --sidebar: #0e1014;
   --sidebar-foreground: #f2f4f7;
   --sidebar-accent: #262b35;
@@ -143,6 +158,11 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-border-muted: var(--border-muted);
+  --color-row-hover: var(--row-hover);
+  --color-disabled: var(--disabled-bg);
+  --color-disabled-foreground: var(--disabled-fg);
+  --color-disabled-border: var(--disabled-border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
@@ -183,14 +203,15 @@
   --gr-sidebar: var(--sidebar);
   --gr-sidebar-border: var(--border);
   --gr-ink: var(--foreground);
-  --gr-slate: #525252;
+  /* 文字三档：default（--gr-ink）/ muted / disabled；Primer 已无 subtle，这里不再留第四档 */
+  --gr-slate: var(--muted-foreground);
   --gr-muted: var(--muted-foreground);
   /* 日历跨月日期：压在 #fafafa 上 4.54:1，低于当月日期但达到正文 4.5:1 下限 */
   --gr-cal-outside-fg: #737373;
-  --gr-hairline: var(--border);
+  --gr-hairline: var(--border-muted);
   --gr-rule: var(--input);
-  /* 表格行线：浅色沿用 --border；深色退到装饰档，避免 3:1 轮廓线在密集行间过重 */
-  --gr-row-line: var(--border);
+  /* 表格行线：浅色用分隔线（70% α）；深色单独校准，避免轮廓线在密集行间过重 */
+  --gr-row-line: var(--border-muted);
   /* 进度条轨道：浅色沿用分隔线；深色单独提亮，保证能看出总量 */
   --gr-track: var(--gr-hairline);
   --gr-primary: var(--primary);
@@ -255,13 +276,15 @@
   --gr-radius-md: 8px;
   --gr-radius-lg: 8px;
 
-  /* 动效：fast 120 / mid 180 / slow 240 / emphasis 320，两条曲线（05 T67–T71；08 §1） */
-  --gr-dur-fast: 120ms;
-  --gr-dur-mid: 180ms;
-  --gr-dur-slow: 240ms;
-  --gr-dur-emphasis: 320ms;
-  --gr-ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --gr-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* 动效三档（Primer motion）：hover 100 / 展开 200 / 进入 300；
+     曲线：hover 用 (0.25,0.1,0.25,1)，位移与进入合到 move (0.6,0,0.2,1) */
+  --gr-dur-fast: 100ms;
+  --gr-dur-mid: 200ms;
+  --gr-dur-slow: 300ms;
+  --gr-dur-emphasis: 300ms;
+  --gr-ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --gr-ease-in-out: cubic-bezier(0.6, 0, 0.2, 1);
+  --gr-ease-enter: cubic-bezier(0.3, 0.8, 0.6, 1);
 
   /* 统一卡片 elevation：1px 描边 + 极轻阴影；悬停把描边与阴影各提一档（12 M5 修订） */
   --gr-shadow-drag: 0 8px 24px rgba(28, 31, 36, 0.14);
@@ -297,8 +320,8 @@
 /* 深色：只重定需要单独校准的档位；其余别名继续指回上面的 .dark shadcn token */
 .dark {
   color-scheme: dark;
-  --gr-slate: #c9ced8; /* 12.33:1 */
-  --gr-muted: #a4abba;
+  --gr-slate: var(--muted-foreground);
+  --gr-muted: var(--muted-foreground);
   /* 日历跨月日期：在深色画布上明显低于当月日期，避免与 11/2 混读 */
   --gr-cal-outside-fg: #757e8f;
   --gr-hairline: #2a2f39; /* 纯分隔线，不承担轮廓职责 */

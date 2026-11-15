@@ -38,7 +38,7 @@ export function CardSpotlight({
       {!disabled && pos ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-200 group-hover/spotlight:opacity-100"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-100 group-hover/spotlight:opacity-100"
           style={{
             background: `radial-gradient(240px circle at ${pos.x}px ${pos.y}px, color-mix(in oklab, var(--gr-brick) 12%, transparent), transparent 70%)`,
           }}

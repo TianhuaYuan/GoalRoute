@@ -10,9 +10,9 @@ export function ShimmerButton({ className, children, ...props }: ComponentProps<
   return (
     <button
       className={cn(
-        'gr-shimmer-button relative inline-flex h-9 items-center justify-center gap-2 overflow-hidden rounded-lg',
-        'bg-[var(--gr-ink)] px-4 text-sm font-medium text-[var(--gr-canvas)]',
-        'transition-transform duration-150 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50',
+        'gr-shimmer-button relative inline-flex h-8 items-center justify-center gap-2 overflow-hidden rounded-control',
+        'bg-[var(--gr-ink)] px-3 text-[14px] leading-5 font-medium text-[var(--gr-canvas)]',
+        'transition-colors duration-[80ms] disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground',
         className,
       )}
       {...props}

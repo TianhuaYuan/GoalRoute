@@ -84,7 +84,7 @@ export function Segmented<T extends string>({
               }
             }}
             className={cn(
-              'gr-hit relative rounded-sm font-medium transition-colors duration-150',
+              'gr-hit relative rounded-sm font-medium transition-colors duration-100',
               size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm',
               active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
