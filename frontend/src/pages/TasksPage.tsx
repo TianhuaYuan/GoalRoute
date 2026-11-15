@@ -20,7 +20,6 @@ import { Textarea } from '../components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
-import { PageContainer } from '../components/PageContainer';
 import { PriorityTag, StatusTag, TaskStatusSelect, TaskStatusTag } from '../components/StatusTag';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
@@ -198,15 +197,15 @@ export function TasksPage() {
 
   if (loading) {
     return (
-      <PageContainer title="正在读取任务">
+      <div className="w-full">
         <DelayedSkeleton active label="正在读取任务" rows={6} variant="table" />
-      </PageContainer>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <PageContainer title="读取失败">
+      <div className="w-full">
         <EmptyState
           variant="error"
           title="任务读取失败"
@@ -217,18 +216,18 @@ export function TasksPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标">
+      <div className="w-full">
         <EmptyState
           title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
-      </PageContainer>
+      </div>
     );
   }
 
@@ -272,8 +271,9 @@ export function TasksPage() {
     {
       title: '任务',
       dataIndex: 'title',
-      // 主列：任务名普遍在 12–16 字，按内容收紧到 180，余量留给完成条件。
-      width: 180,
+      // 主列：任务名普遍在 12–16 字，按内容收紧到 172，余量留给完成条件；
+      // 172 同时保证 1024 视口下（内容区 718px）七列不触发横向滚动。
+      width: 172,
       ellipsis: true,
       sortValue: (task) => task.title,
       render: (_, task) => (
@@ -346,7 +346,7 @@ export function TasksPage() {
       title: '完成标准',
       dataIndex: 'completionCriteria',
       // 唯一自适应列：不写死宽，吃掉其余列的剩量；minWidth 是它自己的下限。
-      // 硬下限：勾选 32 + 任务 180 + 状态 96 + 期限 96 + 优先级 72 + 操作 76 = 552。
+      // 硬下限：勾选 32 + 任务 172 + 状态 96 + 期限 96 + 优先级 72 + 操作 76 = 544。
       minWidth: 172,
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
@@ -432,21 +432,12 @@ export function TasksPage() {
   );
 
   return (
-    <PageContainer
-      title="任务"
-      extra={
-        <div className="flex items-center gap-3">
-          <TaskViewSwitch goalId={goal.goalId} current="list" />
-          <Button
-            onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
-            disabled={tasks.length === 0}
-            title={tasks.length === 0 ? '先添加任务，才能记录执行' : undefined}
-          >
-            记录执行
-          </Button>
-        </div>
-      }
-    >
+    <div className="w-full">
+      {/* 视图切换是内容区控件：放进浅底工具条，与上方带下划线的导航 tab 区分层级 */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--gr-board-col)] px-3 py-2">
+        <span className="text-xs font-medium text-muted-foreground">任务视图</span>
+        <TaskViewSwitch goalId={goal.goalId} current="list" />
+      </div>
       {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
         <div className="mb-4">
           <Alert
@@ -680,6 +671,6 @@ export function TasksPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </PageContainer>
+    </div>
   );
 }

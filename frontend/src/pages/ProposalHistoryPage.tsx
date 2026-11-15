@@ -5,7 +5,6 @@ import { messageOf } from '../api/client';
 import type { PlanningTraceDto } from '../api/adapter';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
-import { PageContainer } from '../components/PageContainer';
 import { ProposalDiffView } from '../components/ProposalDiffView';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
@@ -38,15 +37,15 @@ export function ProposalHistoryPage() {
 
   if (store.loading) {
     return (
-      <PageContainer title="正在读取方案历史">
+      <div className="w-full">
         <DelayedSkeleton active label="正在读取目标与方案" rows={5} />
-      </PageContainer>
+      </div>
     );
   }
 
   if (store.error) {
     return (
-      <PageContainer title="读取失败">
+      <div className="w-full">
         <Alert
           tone="error"
           title="读取失败"
@@ -56,13 +55,13 @@ export function ProposalHistoryPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标">
+      <div className="w-full">
         <EmptyState
           bordered={false}
           title="找不到这个目标"
@@ -72,7 +71,7 @@ export function ProposalHistoryPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
@@ -104,14 +103,12 @@ export function ProposalHistoryPage() {
   };
 
   return (
-    <PageContainer
-      title="方案历史"
-      extra={
+    <div className="w-full">
+      <div className="mb-4 flex justify-end">
         <Button variant="outline" asChild>
           <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
         </Button>
-      }
-    >
+      </div>
       {proposals.length === 0 ? (
         <EmptyState
           bordered={false}
@@ -230,6 +227,6 @@ export function ProposalHistoryPage() {
           </div>
         </>
       )}
-    </PageContainer>
+    </div>
   );
 }

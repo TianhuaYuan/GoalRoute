@@ -6,7 +6,6 @@ import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { DataTable } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
-import { PageContainer } from '../components/PageContainer';
 import { useDemoStore } from '../store';
 import type { GoalCalendar, GoalCalendarWeek } from '../types';
 import { formatMinutes } from '../utils/format';
@@ -98,7 +97,7 @@ export function CalendarPage() {
 
   if (error) {
     return (
-      <PageContainer title="读取失败">
+      <div className="w-full">
         <EmptyState
           variant="error"
           title="目标读取失败"
@@ -109,13 +108,13 @@ export function CalendarPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标">
+      <div className="w-full">
         <EmptyState
           title="找不到这个目标"
           actions={
@@ -124,14 +123,12 @@ export function CalendarPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   return (
-    <PageContainer
-      title="日历"
-    >
+    <div className="w-full">
       {loadError ? (
         <div className="mb-4">
           <Alert
@@ -278,6 +275,6 @@ export function CalendarPage() {
           )}
         </>
       ) : null}
-    </PageContainer>
+    </div>
   );
 }

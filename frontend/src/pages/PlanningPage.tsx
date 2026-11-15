@@ -16,7 +16,6 @@ import { Textarea } from '../components/ui/textarea';
 import { ConfirmApplyBar } from '../components/ConfirmApplyBar';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
-import { PageContainer } from '../components/PageContainer';
 import { PendingProposalBanner } from '../components/PendingProposalBanner';
 import { ProposalDiffView } from '../components/ProposalDiffView';
 import { API_TAG_TEXT, ENTITY_LABEL, MOCK_TAG_TEXT, MODE_LABEL, OPERATION_LABEL } from '../labels';
@@ -46,15 +45,15 @@ export function PlanningPage() {
 
   if (store.loading) {
     return (
-      <PageContainer title="正在读取方案">
+      <div className="w-full">
         <DelayedSkeleton active label="正在读取目标与方案" rows={5} />
-      </PageContainer>
+      </div>
     );
   }
 
   if (store.error) {
     return (
-      <PageContainer title="读取失败">
+      <div className="w-full">
         <Alert
           tone="error"
           title="读取失败"
@@ -64,18 +63,18 @@ export function PlanningPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标">
+      <div className="w-full">
         <EmptyState
           title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
-      </PageContainer>
+      </div>
     );
   }
 
@@ -116,9 +115,7 @@ export function PlanningPage() {
   const generateLabel = tasks.length === 0 ? '生成初始计划' : '生成调整方案';
 
   return (
-    <PageContainer
-      title="方案预览"
-    >
+    <div className="w-full">
       {generating ? (
         <p className="planning-generating" role="status">
           {real
@@ -463,6 +460,6 @@ export function PlanningPage() {
             />
         </div>
       ) : null}
-    </PageContainer>
+    </div>
   );
 }

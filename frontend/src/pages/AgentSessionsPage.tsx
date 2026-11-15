@@ -5,7 +5,6 @@ import { messageOf, newIdempotencyKey } from '../api/client';
 import type { AgentMessageDto, AgentSessionDetailDto, AgentSessionDto } from '../api/adapter';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
-import { PageContainer } from '../components/PageContainer';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -74,21 +73,19 @@ export function AgentSessionsPage() {
 
   if (!real) {
     return (
-      <PageContainer
-        title="会话记录"
-      >
+      <div className="w-full">
         <Alert
           tone="info"
           title={`${MOCK_MODE_SHORT}看不了会话`}
           description="会话要读后端，切到真实接口后可用。"
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (store.error) {
     return (
-      <PageContainer title="读取失败">
+      <div className="w-full">
         <EmptyState
           variant="error"
           title="目标读取失败"
@@ -99,13 +96,13 @@ export function AgentSessionsPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!goal) {
     return (
-      <PageContainer title="没有这个目标">
+      <div className="w-full">
         <EmptyState
           bordered={false}
           title="找不到这个目标"
@@ -115,7 +112,7 @@ export function AgentSessionsPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
@@ -166,14 +163,12 @@ export function AgentSessionsPage() {
   const closed = detail?.status === 'CLOSED';
 
   return (
-    <PageContainer
-      title="会话记录"
-      extra={
+    <div className="w-full">
+      <div className="mb-4 flex justify-end">
         <Button disabled={busy} onClick={() => void createSession()}>
           新建会话
         </Button>
-      }
-    >
+      </div>
       {error ? (
         <Alert
           tone="error"
@@ -284,7 +279,7 @@ export function AgentSessionsPage() {
           </section>
         </div>
       ) : null}
-    </PageContainer>
+    </div>
   );
 }
 

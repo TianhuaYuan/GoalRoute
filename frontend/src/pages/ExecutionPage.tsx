@@ -3,12 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -17,10 +11,9 @@ import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ExecutionLogForm } from '../components/ExecutionLogForm';
-import { PageContainer } from '../components/PageContainer';
 import { createId, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
-import { formatMinutes, formatMonthDayTime } from '../utils/format';
+import { formatMinutes, formatMonthDayTime, formatTimestamp } from '../utils/format';
 import type { ExecutionLog } from '../types';
 
 export function ExecutionPage() {
@@ -44,15 +37,15 @@ export function ExecutionPage() {
 
   if (loading) {
     return (
-      <PageContainer title="正在读取目标">
+      <div className="w-full">
         <DelayedSkeleton active label="正在读取目标" rows={5} variant="table" />
-      </PageContainer>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <PageContainer title="读取失败">
+      <div className="w-full">
         <Alert
           tone="error"
           title="读取失败"
@@ -62,13 +55,13 @@ export function ExecutionPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标">
+      <div className="w-full">
         <EmptyState
           title="找不到这个目标"
           actions={
@@ -77,7 +70,7 @@ export function ExecutionPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
@@ -123,13 +116,13 @@ export function ExecutionPage() {
       dataIndex: 'taskId',
       render: (id) => taskTitle.get(String(id)) ?? String(id),
     },
-    { key: 'outcome', title: '类型', dataIndex: 'outcome', width: 120 },
+    { key: 'outcome', title: '类型', dataIndex: 'outcome', width: 88 },
     { key: 'note', title: '内容', dataIndex: 'note' },
     {
       key: 'minutes',
       title: '用时',
       dataIndex: 'actualMinutes',
-      width: 110,
+      width: 100,
       align: 'right',
       render: (value) => (
         <span className="whitespace-nowrap font-mono tabular-nums">{formatMinutes(Number(value))}</span>
@@ -139,13 +132,18 @@ export function ExecutionPage() {
       key: 'recordedAt',
       title: '时间',
       dataIndex: 'recordedAt',
-      width: 180,
-      render: (value) => (typeof value === 'string' && value ? formatMonthDayTime(value) : '—'),
+      width: 160,
+      render: (value) =>
+        typeof value === 'string' && value ? (
+          <span className="whitespace-nowrap tabular-nums">{formatTimestamp(value)}</span>
+        ) : (
+          '—'
+        ),
     },
     {
       key: 'actions',
       title: '',
-      width: 100,
+      width: 76,
       render: (_, log) => (
         <Button
           size="xs"
@@ -161,26 +159,7 @@ export function ExecutionPage() {
   ];
 
   return (
-    <PageContainer
-      title="执行记录"
-      extra={
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm">
-              更多
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36">
-            <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/tasks`)}>
-              回到任务
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate(`/goals/${goal.goalId}/calendar`)}>
-              看日历
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
-    >
+    <div className="w-full">
       {!knownTask ? (
         <div className="mb-4">
           <Alert
@@ -204,31 +183,30 @@ export function ExecutionPage() {
       ) : null}
       <section className="execution-result-table" aria-label="全部记录">
         <h2 className="execution-section__title">全部记录</h2>
-        <section className="execution-recent" aria-label="最近一次记录">
-          <p className="execution-recent__label">最近一次记录</p>
-          {latestLog ? (
-            <p className="execution-recent__body">
-              {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
-              {formatMinutes(latestLog.actualMinutes)}
-              {latestLog.recordedAt ? (
-                <span className="execution-recent__meta">
-                  {' '}
-                  · {formatMonthDayTime(latestLog.recordedAt)}
-                </span>
-              ) : null}
-            </p>
-          ) : (
-            <div className="w-full">
-              <EmptyState size="compact" bordered={false} title="还没有执行记录" />
-            </div>
-          )}
-        </section>
         <DataTable<ExecutionLog>
           rowKey="logId"
           columns={columns}
           dataSource={logs}
-          scroll={{ x: 860 }}
           pagination={false}
+          toolbar={
+            <section className="execution-recent" aria-label="最近一次记录">
+              <span className="execution-recent__label">最近一次记录</span>
+              {latestLog ? (
+                <span className="execution-recent__body">
+                  {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
+                  {formatMinutes(latestLog.actualMinutes)}
+                  {latestLog.recordedAt ? (
+                    <span className="execution-recent__meta">
+                      {' '}
+                      · {formatMonthDayTime(latestLog.recordedAt)}
+                    </span>
+                  ) : null}
+                </span>
+              ) : (
+                <span className="execution-recent__meta">还没有执行记录</span>
+              )}
+            </section>
+          }
           locale={{
             emptyText: (
               <div className="mx-auto max-w-[40em] text-left">
@@ -315,6 +293,6 @@ export function ExecutionPage() {
         </DialogContent>
       </Dialog>
 
-    </PageContainer>
+    </div>
   );
 }

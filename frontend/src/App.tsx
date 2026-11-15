@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { AppShell } from './components/AppShell';
+import { GoalShell } from './components/GoalShell';
 import { BoardPage } from './pages/BoardPage';
 import { ExecutionPage } from './pages/ExecutionPage';
 import { GoalDetailPage } from './pages/GoalDetailPage';
@@ -66,35 +67,38 @@ export function AppRoutes() {
         <Route path="/today" element={<TodayPage />} />
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/goals/new" element={<GoalNewPage />} />
-        <Route path="/goals/:goalId" element={<GoalDetailPage />} />
-        <Route path="/goals/:goalId/tasks" element={<TasksPage />} />
-        <Route path="/goals/:goalId/board" element={<BoardPage />} />
-        <Route path="/goals/:goalId/execution" element={<ExecutionPage />} />
-        <Route path="/goals/:goalId/planning" element={<PlanningPage />} />
-        <Route
-          path="/goals/:goalId/proposals"
-          element={
-            <LaterPage>
-              <ProposalHistoryPage />
-            </LaterPage>
-          }
-        />
-        <Route
-          path="/goals/:goalId/sessions"
-          element={
-            <LaterPage>
-              <AgentSessionsPage />
-            </LaterPage>
-          }
-        />
-        <Route
-          path="/goals/:goalId/calendar"
-          element={
-            <LaterPage>
-              <CalendarPage />
-            </LaterPage>
-          }
-        />
+        {/* 目标外框（H1 / 操作簇 / 元信息 / 六 tab）由 GoalShell 统一承担，子页只放内容 */}
+        <Route path="/goals/:goalId" element={<GoalShell />}>
+          <Route index element={<GoalDetailPage />} />
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="board" element={<BoardPage />} />
+          <Route path="execution" element={<ExecutionPage />} />
+          <Route path="planning" element={<PlanningPage />} />
+          <Route
+            path="proposals"
+            element={
+              <LaterPage>
+                <ProposalHistoryPage />
+              </LaterPage>
+            }
+          />
+          <Route
+            path="sessions"
+            element={
+              <LaterPage>
+                <AgentSessionsPage />
+              </LaterPage>
+            }
+          />
+          <Route
+            path="calendar"
+            element={
+              <LaterPage>
+                <CalendarPage />
+              </LaterPage>
+            }
+          />
+        </Route>
         <Route
           path="/dashboard"
           element={
