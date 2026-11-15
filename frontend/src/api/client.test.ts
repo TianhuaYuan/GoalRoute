@@ -4,11 +4,14 @@ import {
   confirmProposal,
   getGoalCalendar,
   getGoalStats,
+  getModelSettings,
   isAuthError,
   login,
   messageOf,
   me,
   newIdempotencyKey,
+  saveModelSettings,
+  testModelConnection,
   updateTaskStatus,
 } from './client';
 
@@ -178,5 +181,73 @@ describe('错误文案与幂等键', () => {
   it('newIdempotencyKey 返回 UUID', () => {
     expect(newIdempotencyKey()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(newIdempotencyKey()).not.toBe(newIdempotencyKey());
+  });
+});
+
+describe('模型配置热更新客户端', () => {
+  it('getModelSettings 走 GET /model-settings 且不带 CSRF', async () => {
+    const calls = installFetch(() =>
+      json({
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        baseUrl: 'https://api.openai.com/v1',
+        keyPresent: true,
+        keyMasked: '****abcd',
+        sources: { env: false, database: true },
+        envDefaults: { provider: 'openai', model: '', baseUrl: '', keyPresent: false },
+      }),
+    );
+    const settings = await getModelSettings();
+    expect(settings.provider).toBe('openai');
+    expect(settings.keyMasked).toBe('****abcd');
+    expect(calls[0].method).toBe('GET');
+    expect(calls[0].url).toBe('/api/v1/model-settings');
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBeUndefined();
+  });
+
+  it('saveModelSettings 走 PUT /model-settings，带 CSRF 与 JSON body', async () => {
+    const calls = installFetch(() =>
+      json({
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        baseUrl: 'https://api.openai.com/v1',
+        keyPresent: true,
+        keyMasked: '****ef01',
+        sources: { env: false, database: true },
+        envDefaults: { provider: 'openai', model: '', baseUrl: '', keyPresent: false },
+      }),
+    );
+    const payload = {
+      provider: 'openai',
+      model: 'gpt-4o-mini',
+      baseUrl: 'https://api.openai.com/v1',
+      apiKey: 'sk-new-key',
+    };
+    const saved = await saveModelSettings(payload);
+    expect(saved.keyMasked).toBe('****ef01');
+    expect(calls[0].method).toBe('PUT');
+    expect(calls[0].url).toBe('/api/v1/model-settings');
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(calls[0].headers['Content-Type']).toBe('application/json');
+    expect(JSON.parse(calls[0].body!)).toEqual(payload);
+  });
+
+  it('testModelConnection 走 POST /model-settings/test-connection', async () => {
+    const calls = installFetch(() =>
+      json({ ok: true, latencyMs: 120, model: 'gpt-4o-mini' }),
+    );
+    const payload = {
+      provider: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-test',
+    };
+    const result = await testModelConnection(payload);
+    expect(result.ok).toBe(true);
+    expect(result.latencyMs).toBe(120);
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].url).toBe('/api/v1/model-settings/test-connection');
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(JSON.parse(calls[0].body!)).toEqual(payload);
   });
 });
