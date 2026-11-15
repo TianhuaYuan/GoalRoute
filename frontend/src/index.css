@@ -1608,12 +1608,13 @@ body {
 }
 
 /* 确认条：单行 56–64px。徽标 + 一句边界标题 + 两个文字链，右侧只有一个主按钮；
-   长文案收进「边界说明」折叠区，展开时才增加高度。 */
+   长文案收进「边界说明」折叠区，展开时才增加高度。
+   上方留出「条高 + 16」的空白，滚到底时最后一行差异完整露在条上面。 */
 .proposal-confirm {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  margin-top: var(--gr-space-5);
+  margin-top: calc(57px + 16px);
   padding: 12px 0;
   min-height: 56px;
   border-top: 1px solid var(--gr-rule);
