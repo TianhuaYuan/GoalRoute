@@ -237,7 +237,7 @@ export function DataTable<T extends object>({
       <div className="gr-card gr-hscroll overflow-x-auto rounded-lg">
         <table
           className={cn(
-            'w-full border-collapse text-left text-2xs leading-5',
+            'w-full border-collapse text-left text-xs leading-5',
             tableLayout === 'fixed' && 'table-fixed',
           )}
           style={{ minWidth: Math.max(scroll?.x ?? 0, minTableWidth) }}
