@@ -596,7 +596,7 @@ export function DashboardPage() {
               </Link>
             </div>
             {recentTasks.length === 0 ? (
-              <p className="mt-2 mb-0 text-sm text-[var(--gr-muted)]">还没有任务。</p>
+              <EmptyState size="compact" bordered={false} title="还没有任务" />
             ) : (
               <ul className="m-0 mt-2 list-none p-0">
                 {recentTasks.map((task) => {

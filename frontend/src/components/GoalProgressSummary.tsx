@@ -1,5 +1,6 @@
 import type { ExecutionLog, Goal, GoalStats, Task, TaskStatus } from '../types';
 import { formatMinutes } from '../utils/format';
+import { EmptyState } from './EmptyState';
 import { ProgressBar } from './ProgressBar';
 import { statusFillClass } from './StatusTag';
 import { Alert } from './ui/alert';
@@ -65,7 +66,7 @@ export function GoalProgressSummary({
           </p>
           <ProgressBar className="mt-4" value={percent} label={`完成率 ${percent}%`} />
           {total === 0 ? (
-            <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)]">还没有任务</p>
+            <EmptyState size="compact" bordered={false} title="还没有任务" />
           ) : (
             <p className="m-0 mt-3 text-sm leading-[1.6] text-[var(--gr-slate)] tabular-nums">
               {`${completed}/${total} 项完成`}
