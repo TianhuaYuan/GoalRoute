@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type StoreApi } from '../store';
@@ -8,6 +8,7 @@ import { TodayPage } from './TodayPage';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.clearAllMocks();
 });
 
@@ -208,5 +209,21 @@ describe('TodayPage', () => {
         outcome: '完成内容',
       }),
     );
+  });
+
+  it('跨过上海零点后提示已跨天，列表原地不动', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(new Date('2026-11-15T15:59:58Z'));
+
+    renderPage(makeStore());
+    expect(listedTitles()).toEqual(['逾期最久', '逾期一天', '今天到期', '手上在做']);
+    expect(screen.queryByText('已跨天，点此刷新')).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(screen.getByRole('button', { name: '已跨天，点此刷新' })).toBeTruthy();
+    expect(listedTitles()).toEqual(['逾期最久', '逾期一天', '今天到期', '手上在做']);
   });
 });

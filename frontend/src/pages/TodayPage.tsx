@@ -24,7 +24,8 @@ function byPriority(a: Task, b: Task): number {
 export function TodayPage() {
   const navigate = useNavigate();
   const { state, loading, error, mode, refresh, addLog, setTaskStatus, seedDemoData } = useDemoStore();
-  const today = todayISO();
+  const [today, setToday] = useState(() => todayISO());
+  const [staleDay, setStaleDay] = useState(false);
   const [panelTaskId, setPanelTaskId] = useState<string | null>(null);
   const [minutes, setMinutes] = useState('');
   const [note, setNote] = useState('');
@@ -38,6 +39,24 @@ export function TodayPage() {
   useEffect(() => {
     if (panelTaskId) totalMinutesRef.current?.focus();
   }, [panelTaskId]);
+
+  // 跨天只提示、不重排：正在输入时行不能跳动。定时器等到上海的下一个零点再触发一次。
+  useEffect(() => {
+    const nextMidnight = new Date(`${addDays(today, 1)}T00:00:00+08:00`).getTime();
+    const timer = window.setTimeout(
+      () => setStaleDay(todayISO() !== today),
+      Math.max(1_000, nextMidnight - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [today]);
+
+  useEffect(() => {
+    function check() {
+      if (document.visibilityState === 'visible' && todayISO() !== today) setStaleDay(true);
+    }
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [today]);
 
   const goalTitle = useMemo(() => {
     const map = new Map<string, string>();
@@ -233,6 +252,21 @@ export function TodayPage() {
           </p>
         ) : null}
       </div>
+
+      {staleDay ? (
+        <p className="mb-6 text-sm text-[var(--gr-warning-fg)]">
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => {
+              setToday(todayISO());
+              setStaleDay(false);
+            }}
+          >
+            已跨天，点此刷新
+          </button>
+        </p>
+      ) : null}
 
       {notice ? (
         <p className="mb-6 text-sm text-[var(--gr-muted)]" role="status">
