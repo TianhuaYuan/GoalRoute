@@ -9,11 +9,11 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return (
     <textarea
       className={cn(
-        'flex min-h-[76px] w-full rounded-sm border border-input bg-background px-3 py-2 text-sm text-foreground',
+        'flex min-h-[76px] w-full rounded-control border border-input bg-background px-3 py-1.5 text-[14px] leading-5 text-foreground',
         'placeholder:text-muted-foreground outline-none transition-colors',
-        'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+        'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
         'aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border',
         className,
       )}
       {...props}

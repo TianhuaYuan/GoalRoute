@@ -160,7 +160,7 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       aria-label={collapsed ? item.label : undefined}
       className={cn(
-        'group relative flex h-8 items-center gap-2 rounded-sm text-sm transition-colors duration-150',
+        'group relative flex h-8 items-center gap-2 rounded-sm text-sm transition-colors duration-100',
         collapsed ? 'justify-center px-0' : 'px-2',
         'hover:bg-hover hover:text-foreground',
         active ? 'bg-secondary font-medium text-foreground' : 'text-[var(--gr-slate)]',

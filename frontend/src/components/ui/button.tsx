@@ -3,10 +3,10 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
-/* 焦点环：2px 主色外环 + 2px offset，offset 区域用画布色填成实带，
-   保证外环不会与任何按钮底色粘连。只用 focus-visible，鼠标点击不出环。 */
+/* 焦点环：2px 主色外环 + 2px 画布色分隔带；输入框改为 2px 内缩环，两者同色成套。
+   只用 focus-visible，鼠标点击不出环。过渡只走颜色，80ms，按下不位移。 */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:outline-2! focus-visible:outline-solid! focus-visible:outline-offset-2! focus-visible:outline-[var(--gr-focus-outline)]! focus-visible:shadow-[0_0_0_2px_var(--gr-focus-gap)]! active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control text-[14px] leading-5 font-medium whitespace-nowrap transition-colors duration-[80ms] ease-[cubic-bezier(0.65,0,0.35,1)] outline-none focus-visible:outline-2! focus-visible:outline-solid! focus-visible:outline-offset-2! focus-visible:outline-[var(--gr-focus-outline)]! focus-visible:shadow-[0_0_0_2px_var(--gr-focus-gap)]! disabled:pointer-events-none disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border disabled:shadow-none aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -24,9 +24,10 @@ const buttonVariants = cva(
           "hover:bg-accent hover:text-accent-foreground active:bg-accent/80 dark:hover:bg-accent/50",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 gap-1 px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1.5 px-3 has-[>svg]:px-2.5",
+        // Primer control：medium 32（6/12）、small 28（4/12）、xsmall 24（2/8）
+        default: "h-8 px-3 py-1.5 has-[>svg]:px-2.5",
+        xs: "h-6 gap-1 px-2 py-0.5 text-2xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-7 gap-1 px-3 py-1 has-[>svg]:px-2.5",
         "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",
         "icon-lg": "size-10",

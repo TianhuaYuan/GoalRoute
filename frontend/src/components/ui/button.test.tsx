@@ -16,12 +16,14 @@ describe('Button 焦点与按下态', () => {
     expect(className).not.toMatch(/(^|\s)focus:/);
   });
 
-  it('五个变体都有 active 态，且基类带 1px 按下位移', () => {
+  it('五个变体都有 active 底色，按下不位移，过渡只走颜色 80ms', () => {
     const variants = ['default', 'destructive', 'outline', 'secondary', 'ghost'] as const;
     for (const variant of variants) {
       const { unmount } = render(<Button variant={variant}>{variant}</Button>);
       const className = screen.getByRole('button', { name: variant }).className;
-      expect(className).toContain('active:translate-y-px');
+      expect(className).not.toContain('translate-y');
+      expect(className).toContain('transition-colors');
+      expect(className).toContain('duration-[80ms]');
       expect(className).toMatch(/active:bg-/);
       unmount();
     }
