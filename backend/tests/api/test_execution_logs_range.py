@@ -110,3 +110,55 @@ def test_range_requires_both_bounds(app_client) -> None:
     for params in ({}, {"from": "2026-11-15"}, {"to": "2026-11-15"}):
         response = client.get(RANGE_URL, params=params, headers=headers(client))
         assert response.status_code == 422, (params, response.text)
+
+
+def test_range_rejects_invalid_date_format_with_422(app_client) -> None:
+    """Malformed date strings are client errors, not 500s."""
+    client, emails = app_client
+    register(client, emails, prefix="range-invalid")
+    headers(client)
+
+    for bad in ("not-a-date", "2026-13-01", "2026-02-30", ""):
+        response = client.get(
+            RANGE_URL, params={"from": bad, "to": "2026-11-15"}, headers=headers(client)
+        )
+        assert response.status_code == 422, (bad, response.text)
+
+
+def test_range_inverted_bounds_returns_empty(app_client) -> None:
+    """`from` after `to` yields no rows without erroring."""
+    client, emails = app_client
+    owner = register(client, emails, prefix="range-inverted")
+    task_id = _seed_task(client, "Inverted goal")
+    log_id = _log(client, task_id, 30)
+    _stamp(client, log_id, datetime(2026, 11, 15, 8, 0, tzinfo=UTC))
+
+    _login(client, owner)
+    response = client.get(
+        RANGE_URL,
+        params={"from": "2026-11-20", "to": "2026-11-15"},
+        headers=headers(client),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["items"] == []
+    assert body["count"] == 0
+    assert body["totalMinutes"] == 0
+
+
+def test_range_empty_day_returns_zero_minutes(app_client) -> None:
+    """A day with no logs reports count 0 and totalMinutes 0."""
+    client, emails = app_client
+    owner = register(client, emails, prefix="range-empty")
+    _login(client, owner)
+
+    response = client.get(
+        RANGE_URL,
+        params={"from": "2026-11-15", "to": "2026-11-15"},
+        headers=headers(client),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["items"] == []
+    assert body["count"] == 0
+    assert body["totalMinutes"] == 0
