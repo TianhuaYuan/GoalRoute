@@ -148,6 +148,9 @@ export function ExecutionPage() {
         <Button
           size="xs"
           variant="outline"
+          // 禁用态沿用「显示列」那套描边按钮：30% 输入底 + 常规描边，只把文字降一档；
+          // 默认的 disabled:bg-disabled 在深色下是一块浅灰实心，和同页按钮不是一套。
+          className="disabled:border-border disabled:bg-input/30"
           disabled={!canCorrect(log)}
           title={canCorrect(log) ? undefined : '超过 24 小时，不能再编辑'}
           onClick={() => openCorrection(log)}

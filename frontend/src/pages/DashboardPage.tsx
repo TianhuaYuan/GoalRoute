@@ -426,18 +426,19 @@ export function DashboardPage() {
                     className="grid grid-cols-[minmax(120px,220px)_minmax(0,1fr)_48px_128px] items-center gap-x-4"
                   >
                     <span className="truncate text-sm text-[var(--gr-ink)]">{band.goal.title}</span>
+                    {/* 进度条只做尺度参照：4px、中性轨道、限宽 240，数值用 16px 600 压在它之上 */}
                     <ProgressBar
+                      className="max-w-[240px]"
+                      size="sm"
+                      track="neutral"
                       value={band.percent}
                       label={`${band.goal.title} 完成率 ${band.percent}%`}
                     />
-                    <span className="text-right font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
+                    <span className="text-right font-mono text-lg leading-6 font-semibold text-[var(--gr-ink)] tabular-nums">
                       {band.percent}%
                     </span>
                     <span className="text-right font-mono text-xs text-[var(--gr-muted)] tabular-nums">
                       {`${band.stats.completedTasks}/${band.stats.totalTasks} 项`}
-                      {band.stats.overdueTasks > 0 ? (
-                        <span className="ml-1.5 text-[var(--gr-brick)]">{`逾期 ${band.stats.overdueTasks}`}</span>
-                      ) : null}
                     </span>
                   </li>
                 ))}

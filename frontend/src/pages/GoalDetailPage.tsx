@@ -144,21 +144,22 @@ export function GoalDetailPage() {
           有待确认方案，尚未生效
         </p>
       ) : null}
-      <DetailSpine
-        goalId={goal.goalId}
-        stages={stages}
+      <GoalProgressSummary
+        goal={goal}
         tasks={tasks}
-        onOpenPlanning={() => navigate(`/goals/${goal.goalId}/planning`)}
+        logs={logs}
+        stats={stats}
+        statsError={statsError}
+        statsLoading={statsLoading}
+        onRetryStats={() => setStatsReloadKey((value) => value + 1)}
       />
-      <div className="mt-12 border-t border-[var(--gr-hairline)] pt-6">
-        <GoalProgressSummary
-          goal={goal}
+      {/* 进度摘要提到路线之前：它整块落在首屏内，不再骑在首屏底边上被裁掉一半 */}
+      <div className="mt-10">
+        <DetailSpine
+          goalId={goal.goalId}
+          stages={stages}
           tasks={tasks}
-          logs={logs}
-          stats={stats}
-          statsError={statsError}
-          statsLoading={statsLoading}
-          onRetryStats={() => setStatsReloadKey((value) => value + 1)}
+          onOpenPlanning={() => navigate(`/goals/${goal.goalId}/planning`)}
         />
       </div>
       <section className="detail-facts-section" aria-label="目标事实">

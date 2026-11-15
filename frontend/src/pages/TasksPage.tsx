@@ -99,7 +99,7 @@ function InlineDueDate({
 function CriteriaCell({ text }: { text: string }) {
   return (
     // overflow-wrap:anywhere 兜住无空格长串（token / 哈希）：不加时它会被 line-clamp 横向裁掉，只露一行。
-    <span className="line-clamp-2 [overflow-wrap:anywhere]" title={text}>
+    <span className="line-clamp-2 font-normal text-[var(--gr-slate)] [overflow-wrap:anywhere]" title={text}>
       {text}
     </span>
   );
@@ -297,6 +297,9 @@ export function TasksPage() {
         <TaskStatusSelect
           status={status as TaskStatus}
           ariaLabel={`${task.title}的状态`}
+          // 行内控件默认静默：chevron 只在行 hover 或控件获得焦点时出现，
+          // 一屏十几行不再同时亮着十几个下拉箭头（48 个行内控件的统一收敛方案）。
+          className="transition-opacity [&>svg]:opacity-0 group-hover:[&>svg]:opacity-100 group-focus-within:[&>svg]:opacity-100"
           options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
           onChange={(next) => {
             void setTaskStatus(task.taskId, next).then((result) => {
@@ -348,6 +351,7 @@ export function TasksPage() {
       // 唯一自适应列：不写死宽，吃掉其余列的剩量；minWidth 是它自己的下限。
       // 硬下限：勾选 32 + 任务 172 + 状态 96 + 期限 96 + 优先级 72 + 操作 76 = 544。
       minWidth: 172,
+      // 完成标准是补充信息：常规字重 + 次级色，一行里最重的永远是任务名。
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
     {
@@ -374,11 +378,12 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      // 图标常显：不再用 opacity-0 预留整列空气；76px 刚好放下两个 24px 图标。
+      // 行内操作默认隐藏，hover 行或用键盘把焦点移进来时整组露出：
+      // 整列不再常显 16 个铅笔，视觉重量回到任务名；点击热区仍由 gr-hit 保证 40px。
       width: 76,
       fixed: 'right',
       render: (_, task) => (
-        <div className="flex flex-nowrap items-center gap-0.5">
+        <div className="flex flex-nowrap items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100">
           <Button
             variant="ghost"
             size="icon-xs"
