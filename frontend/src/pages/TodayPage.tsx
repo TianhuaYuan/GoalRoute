@@ -1,10 +1,16 @@
-import { CalendarDays, Check, PencilLine } from 'lucide-react';
+import { CalendarDays, Check, MoreHorizontal, PencilLine } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PageContainer } from '../components/PageContainer';
 import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
 import { createId } from '../mock/engine';
 import { useDemoStore } from '../store';
@@ -23,7 +29,8 @@ function byPriority(a: Task, b: Task): number {
 
 export function TodayPage() {
   const navigate = useNavigate();
-  const { state, loading, error, mode, refresh, addLog, setTaskStatus, seedDemoData } = useDemoStore();
+  const { state, loading, error, mode, refresh, addLog, setTaskStatus, updateTask, seedDemoData } =
+    useDemoStore();
   const [today, setToday] = useState(() => todayISO());
   const [staleDay, setStaleDay] = useState(false);
   const [panelTaskId, setPanelTaskId] = useState<string | null>(null);
@@ -171,6 +178,17 @@ export function TodayPage() {
 
   async function complete(task: Task) {
     const result = await setTaskStatus(task.taskId, 'COMPLETED');
+    setNotice(result.message);
+  }
+
+  /** 逾期任务挪到今天：清掉逾期标记，同时留在今天的清单里。 */
+  async function moveToToday(task: Task) {
+    const result = await updateTask(task.taskId, { dueDate: today });
+    setNotice(result.message);
+  }
+
+  async function markBlocked(task: Task) {
+    const result = await setTaskStatus(task.taskId, 'BLOCKED');
     setNotice(result.message);
   }
 
@@ -332,6 +350,30 @@ export function TodayPage() {
                           <Check aria-hidden="true" />
                           完成
                         </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="sm" aria-label={`更多操作：${task.title}`}>
+                              <MoreHorizontal aria-hidden="true" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {task.dueDate === today ? null : (
+                              <DropdownMenuItem onSelect={() => void moveToToday(task)}>
+                                延期到今天
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem
+                              onSelect={() =>
+                                navigate(`/goals/${task.goalId}/execution?taskId=${task.taskId}`)
+                              }
+                            >
+                              打开任务
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => void markBlocked(task)}>
+                              记录受阻
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                       {panelTaskId === task.taskId ? (
                         <div className="w-full border-l-2 border-[var(--gr-accent)] pl-3">
