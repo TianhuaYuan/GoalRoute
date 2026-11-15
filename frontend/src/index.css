@@ -2196,10 +2196,12 @@ body {
   border: 1px solid transparent;
   border-radius: var(--gr-radius-sm);
   background: transparent;
-  color: inherit;
+  /* 任务名是一行里最重的一列：500 + 主文字色；完成标准已降为 400 + 次级色。
+     看板卡片仍由下方 .board__title 覆盖字号与字重。 */
+  color: var(--gr-ink);
   font-family: inherit;
   font-size: inherit;
-  font-weight: inherit;
+  font-weight: 500;
   line-height: inherit;
   text-align: left;
   overflow: hidden;
