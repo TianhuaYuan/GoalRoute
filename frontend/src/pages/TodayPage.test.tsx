@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type StoreApi } from '../store';
-import type { DemoState, Goal, Task } from '../types';
+import type { DemoState, ExecutionLog, Goal, Task } from '../types';
 import { addDays, todayISO } from '../utils/due';
 import { TodayPage } from './TodayPage';
 
@@ -54,6 +54,18 @@ const state: DemoState = {
   proposals: [],
 };
 
+function log(overrides: Partial<ExecutionLog> & Pick<ExecutionLog, 'logId'>): ExecutionLog {
+  return {
+    goalId: 'g1',
+    taskId: 't-old',
+    actualMinutes: 20,
+    outcome: '完成内容',
+    note: '推进了一点',
+    recordedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
 function makeStore(overrides: Partial<StoreApi> = {}): StoreApi {
   const base = {
     mode: 'demo',
@@ -92,7 +104,24 @@ describe('TodayPage', () => {
     renderPage(makeStore());
 
     expect(listedTitles()).toEqual(['逾期最久', '逾期一天', '今天到期', '手上在做']);
-    expect(screen.getByText('今天 · 2 项已逾期 · 1 项今天到期')).toBeTruthy();
+    expect(screen.getByText('4 件事，约 120 分钟；2 项已逾期')).toBeTruthy();
+  });
+
+  it('顶部只统计今天的执行记录，跨天的不计入', () => {
+    renderPage(
+      makeStore({
+        state: {
+          ...state,
+          logs: [
+            log({ logId: 'l1', actualMinutes: 20 }),
+            log({ logId: 'l2', taskId: 't-today', actualMinutes: 45 }),
+            log({ logId: 'l3', recordedAt: addDays(today, -1) + 'T02:00:00Z' }),
+          ],
+        },
+      }),
+    );
+
+    expect(screen.getByText('今天已记 2 条 · 65 分钟')).toBeTruthy();
   });
 
   it('接口失败渲染错误态而不是空态', () => {

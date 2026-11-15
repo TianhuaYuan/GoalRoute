@@ -86,13 +86,20 @@ export function TodayPage() {
     });
   }, [open, today]);
 
+  const todayLogs = useMemo(
+    () => state.logs.filter((log) => todayISO(new Date(log.recordedAt)) === today),
+    [state.logs, today],
+  );
+  const loggedMinutes = todayLogs.reduce((sum, log) => sum + log.actualMinutes, 0);
+
   const [, month, day] = today.split('-');
   const weekday = WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()];
   const dateLabel = `${Number(month)} 月 ${Number(day)} 日 · ${weekday}`;
+  const plannedTotal = todayList.reduce((sum, task) => sum + task.plannedMinutes, 0);
   const summary =
     todayList.length === 0
-      ? '今天没有到期的事'
-      : `${overdue.length} 项已逾期 · ${dueToday.length} 项今天到期`;
+      ? '今天没有安排'
+      : `${todayList.length} 件事，约 ${plannedTotal} 分钟${overdue.length > 0 ? `；${overdue.length} 项已逾期` : ''}`;
 
   function openPanel(task: Task, trigger: HTMLButtonElement | null = null) {
     triggerRef.current = trigger;
@@ -218,9 +225,14 @@ export function TodayPage() {
         </>
       }
     >
-      <p className="-mt-3 mb-8 text-sm text-[var(--gr-muted)]" role="status">
-        今天 · {summary}
-      </p>
+      <div className="-mt-3 mb-8 space-y-1 text-sm text-[var(--gr-muted)]" role="status">
+        <p>{summary}</p>
+        {todayLogs.length > 0 ? (
+          <p>
+            今天已记 {todayLogs.length} 条 · {loggedMinutes} 分钟
+          </p>
+        ) : null}
+      </div>
 
       {notice ? (
         <p className="mb-6 text-sm text-[var(--gr-muted)]" role="status">
