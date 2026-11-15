@@ -104,11 +104,13 @@ export function ProposalHistoryPage() {
 
   return (
     <div className="w-full">
-      <div className="mb-4 flex justify-end">
-        <Button variant="outline" asChild>
-          <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
-        </Button>
-      </div>
+      {proposals.length > 0 ? (
+        <div className="mb-4 flex justify-end">
+          <Button variant="outline" asChild>
+            <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
+          </Button>
+        </div>
+      ) : null}
       {proposals.length === 0 ? (
         <EmptyState
           bordered={false}
