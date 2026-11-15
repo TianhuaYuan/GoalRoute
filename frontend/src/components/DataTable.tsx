@@ -270,7 +270,7 @@ export function DataTable<T extends object>({
                     style={column.width ? { width: column.width } : undefined}
                     aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
                     className={cn(
-                      'h-10 px-3 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums',
+                      'h-10 px-3 text-2xs font-medium whitespace-nowrap text-muted-foreground tabular-nums',
                       column.align === 'right' && 'text-right',
                       column.align === 'center' && 'text-center',
                       column.fixed === 'right' && 'gr-sticky-right sticky right-0 z-10 bg-card text-right',
