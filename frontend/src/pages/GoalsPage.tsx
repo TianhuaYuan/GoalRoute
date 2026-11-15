@@ -21,6 +21,7 @@ import { Input } from '../components/ui/input';
 import { NumberTicker } from '../components/ui/number-ticker';
 import { useDemoStore } from '../store';
 import type { ExecutionLog, Goal, GoalStats, Task } from '../types';
+import { daysBetween, todayISO } from '../utils/due';
 import { formatDateCN, formatMinutes, formatMonthDay, relativeDueLabel } from '../utils/format';
 
 type Segment = 'all' | 'active' | 'done';
@@ -83,6 +84,10 @@ export function GoalsPage() {
     };
   }, [goalIdsKey, getStats, goalIds]);
 
+  // 「3 天内到期」与「今天」同口径：用上海日历日，不跟随浏览器本地时区，
+  // 否则同一条任务在目标页和任务页可能被算进不同的天数。
+  const today = todayISO();
+
   const rows = useMemo<Row[]>(
     () =>
       state.goals.map((goal) => {
@@ -97,12 +102,12 @@ export function GoalsPage() {
             .at(0) ?? null;
         const dueSoon = ownTasks.filter((task) => {
           if (task.status === 'COMPLETED' || !task.dueDate) return false;
-          const days = dayjs(task.dueDate).diff(dayjs().startOf('day'), 'day');
+          const days = daysBetween(today, task.dueDate);
           return days >= 0 && days <= 3;
         }).length;
         return { goal, stats, overdue: stats?.overdueTasks ?? 0, dueSoon, nextTask };
       }),
-    [state.goals, state.tasks, byGoal],
+    [state.goals, state.tasks, byGoal, today],
   );
 
   const totals = useMemo(() => {
@@ -374,7 +379,7 @@ export function GoalsPage() {
                               {row.nextTask.title}
                             </span>
                             <span className="text-xs text-[var(--gr-muted)]">
-                              {relativeDueLabel(row.nextTask.dueDate)}
+                              {relativeDueLabel(row.nextTask.dueDate, dayjs(today))}
                             </span>
                           </>
                         ) : (

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
-import type { DemoState, Goal } from '../types';
+import type { DemoState, Goal, Task } from '../types';
 import { GoalsPage } from './GoalsPage';
 
 beforeAll(() => {
@@ -212,5 +212,31 @@ describe('GoalsPage', () => {
 
     await waitFor(() => expect(resetDemoData).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('已清空演示数据。')).toBeTruthy();
+  });
+
+  it('「3 天内到期」按上海日界计算，不跟随浏览器本地时区', async () => {
+    // 上海 2026-11-15 00:30，UTC 还是 11-14：本地日界会把 11-18 算成「4 天后」而漏计。
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-14T16:30:00Z'));
+    try {
+      const dueSoonTask: Task = {
+        taskId: 't1',
+        goalId: 'g1',
+        stageId: 's1',
+        parentTaskId: null,
+        title: '三天后到期',
+        status: 'TODO',
+        dueDate: '2026-11-18',
+        priority: '中',
+        plannedMinutes: 60,
+        completionCriteria: '能运行',
+      };
+      renderPage(makeStore({ ...baseState, tasks: [dueSoonTask] }));
+
+      expect(await screen.findByText('3 天内 1 项')).toBeTruthy();
+      expect(await screen.findByText('3 天后到期')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
