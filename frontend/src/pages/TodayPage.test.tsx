@@ -76,6 +76,7 @@ function makeStore(overrides: Partial<StoreApi> = {}): StoreApi {
     refresh: vi.fn(async () => {}),
     addLog: vi.fn(async () => ({ ok: true, message: '已记 30 分钟' })),
     setTaskStatus: vi.fn(async () => ({ ok: true, message: '已标记完成' })),
+    updateTask: vi.fn(async () => ({ ok: true, message: '已更新任务' })),
     seedDemoData: vi.fn(async () => ({ ok: true, message: '已填充' })),
   } as unknown as StoreApi;
   return { ...base, ...overrides };
@@ -98,6 +99,13 @@ function listedTitles() {
     .getAllByRole('link')
     .filter((link) => link.getAttribute('href')?.includes('/execution?taskId='))
     .map((link) => link.textContent);
+}
+
+/** jsdom 没有 PointerEvent，Radix 的 trigger 读不到 button，这里补一个带 button 的 pointerdown。 */
+function openRowMenu(title: string) {
+  const row = screen.getByRole('link', { name: title }).closest('li') as HTMLElement;
+  const trigger = within(row).getByRole('button', { name: `更多操作：${title}` });
+  fireEvent(trigger, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
 }
 
 describe('TodayPage', () => {
@@ -225,5 +233,29 @@ describe('TodayPage', () => {
 
     expect(screen.getByRole('button', { name: '已跨天，点此刷新' })).toBeTruthy();
     expect(listedTitles()).toEqual(['逾期最久', '逾期一天', '今天到期', '手上在做']);
+  });
+
+  it('逾期行可以从「⋯」延期到今天', async () => {
+    const updateTask = vi.fn(async () => ({ ok: true, message: '已延期到今天' }));
+    renderPage(makeStore({ updateTask }));
+
+    openRowMenu('逾期最久');
+
+    fireEvent.click(await screen.findByRole('menuitem', { name: '延期到今天' }));
+    await waitFor(() => expect(updateTask).toHaveBeenCalledWith('t-old', { dueDate: today }));
+    expect(await screen.findByText('已延期到今天')).toBeTruthy();
+  });
+
+  it('今天到期的行没有「延期到今天」，可以由「⋯」记录受阻', async () => {
+    const setTaskStatus = vi.fn(async () => ({ ok: true, message: '已标记受阻' }));
+    renderPage(makeStore({ setTaskStatus }));
+
+    openRowMenu('今天到期');
+
+    await screen.findByRole('menuitem', { name: '记录受阻' });
+    expect(screen.queryByRole('menuitem', { name: '延期到今天' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: '记录受阻' }));
+    await waitFor(() => expect(setTaskStatus).toHaveBeenCalledWith('t-today', 'BLOCKED'));
   });
 });
