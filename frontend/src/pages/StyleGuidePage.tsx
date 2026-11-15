@@ -7,17 +7,20 @@ interface Sample {
   note: string;
 }
 
-/** 9 档样张：字号 / 行高 / 字重 / 字间距 / 颜色全部落在同一套 token 上 */
+/** 十档样张（6 档字号按用途拆开）：字号 / 行高 / 字重 / 字间距 / 颜色全部落在同一套 token 上。
+    这里是全站字号的唯一契约：spec 写的就是浏览器实测值，@theme 的 --text-* 必须与之一致。
+    正文 14/22 是目标值，尚未落地（会连锁改行高与列宽，单独立项），因此不在样张里冒充已实现。 */
 const SAMPLES: Sample[] = [
   { name: '标题', spec: '28 / 32 · 600', className: 'text-2xl leading-8 font-semibold tracking-[-0.01em] text-foreground', note: '页面唯一主标题；中文标题实际行高 1.3' },
   { name: '页面标题', spec: '20 / 28 · 600', className: 'text-xl leading-7 font-semibold tracking-[-0.01em] text-foreground', note: 'PageContainer 的 h1' },
   { name: '区块标题', spec: '16 / 24 · 600', className: 'text-lg leading-6 font-semibold text-foreground', note: '分区标题、卡片标题' },
-  { name: '正文', spec: '14 / 22 · 400', className: 'text-sm leading-[1.6] text-foreground', note: '正文与摘要，限宽 40 汉字' },
+  { name: '正文', spec: '13 / 21 · 400', className: 'text-sm leading-[1.6] text-foreground', note: '正文与摘要，限宽 40 汉字；14/22 是目标值' },
   { name: '次要', spec: '13 / 20 · 400', className: 'text-xs leading-5 text-muted-foreground', note: '时间戳、来源、辅助说明' },
   { name: '标签', spec: '12 / 16 · 500', className: 'text-2xs leading-4 font-medium tracking-[0.02em] text-muted-foreground', note: '字段标签、表头、徽标' },
-  { name: '表格单元格', spec: '14 / 22 · 400', className: 'text-sm leading-[1.5] text-foreground', note: '单元格行高 1.5' },
+  { name: '表格单元格', spec: '13 / 20 · 400', className: 'text-xs leading-5 text-foreground', note: '数据行 44、清单行与表头 40' },
   { name: '数值大号', spec: '28 / 36 · 600', className: 'text-3xl leading-9 font-semibold tracking-[-0.01em] tabular-nums text-foreground', note: '关键指标，等宽数字' },
-  { name: '等宽数字', spec: '14 / 22 · 500 mono', className: 'font-mono text-sm leading-[1.6] font-medium tabular-nums text-foreground', note: '所有计数、分钟、百分比' },
+  { name: '等宽数字', spec: '13 / 21 · 500 mono', className: 'font-mono text-sm leading-[1.6] font-medium tabular-nums text-foreground', note: '所有计数、分钟、百分比' },
+  { name: '控件', spec: '14 / 20 · 500', className: 'text-[14px] leading-5 font-medium text-foreground', note: '按钮、输入框、下拉的唯一字号；不在正文阶梯里' },
 ];
 
 const CJK = '把目标拆成可执行的阶段与任务';
@@ -31,7 +34,7 @@ export function StyleGuidePage() {
     >
       <div className="flex flex-col gap-12">
         <section className="flex flex-col gap-6">
-          <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">九档样张</h2>
+          <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">字号样张</h2>
           <div className="grid gap-6 border-t border-border pt-6 md:grid-cols-2">
             {SAMPLES.map((sample) => (
               <div key={sample.name} className="flex flex-col gap-3" data-sample={sample.name}>
@@ -51,12 +54,12 @@ export function StyleGuidePage() {
         <section className="flex flex-col gap-6">
           <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">表格单元格</h2>
           <div className="overflow-x-auto rounded-lg border border-border">
-            <table className="w-full border-collapse text-sm leading-[1.5]">
+            <table className="w-full border-collapse text-xs leading-5">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="px-3 py-2 text-left text-2xs font-medium tracking-[0.02em] text-muted-foreground">任务</th>
-                  <th className="px-3 py-2 text-right text-2xs font-medium tracking-[0.02em] text-muted-foreground">预计分钟</th>
-                  <th className="px-3 py-2 text-right text-2xs font-medium tracking-[0.02em] text-muted-foreground">进度</th>
+                  <th className="h-10 px-3 py-2.5 text-left text-2xs font-medium tracking-[0.02em] text-muted-foreground">任务</th>
+                  <th className="h-10 px-3 py-2.5 text-right text-2xs font-medium tracking-[0.02em] text-muted-foreground">预计分钟</th>
+                  <th className="h-10 px-3 py-2.5 text-right text-2xs font-medium tracking-[0.02em] text-muted-foreground">进度</th>
                 </tr>
               </thead>
               <tbody>
@@ -65,10 +68,10 @@ export function StyleGuidePage() {
                   ['写一个批量重命名脚本', 90, '40%'],
                   ['复习字典与集合', 30, '0%'],
                 ].map((row) => (
-                  <tr key={String(row[0])} className="border-b border-border last:border-0">
-                    <td className="px-3 py-2 text-left text-foreground">{row[0]}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">{row[1]}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">{row[2]}</td>
+                  <tr key={String(row[0])} className="h-10 border-b border-border last:border-0">
+                    <td className="px-3 py-2.5 text-left text-foreground">{row[0]}</td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground">{row[1]}</td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground">{row[2]}</td>
                   </tr>
                 ))}
               </tbody>

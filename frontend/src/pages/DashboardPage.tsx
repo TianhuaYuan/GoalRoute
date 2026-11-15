@@ -1,4 +1,4 @@
-import dayjs from 'dayjs';
+﻿import dayjs from 'dayjs';
 import { ArrowRight } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
@@ -463,25 +463,25 @@ export function DashboardPage() {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-9 pl-0 text-xs font-medium text-[var(--gr-muted)]">
+                  <TableHead className="pl-0 text-xs font-medium text-[var(--gr-muted)]">
                     目标
                   </TableHead>
-                  <TableHead className="h-9 text-right text-xs font-medium text-[var(--gr-muted)]">
+                  <TableHead className="text-right text-xs font-medium text-[var(--gr-muted)]">
                     任务
                   </TableHead>
-                  <TableHead className="h-9 text-xs font-medium text-[var(--gr-muted)]">
+                  <TableHead className="text-xs font-medium text-[var(--gr-muted)]">
                     完成率
                   </TableHead>
-                  <TableHead className="h-9 text-right text-xs font-medium text-[var(--gr-muted)]">
+                  <TableHead className="text-right text-xs font-medium text-[var(--gr-muted)]">
                     逾期
                   </TableHead>
-                  <TableHead className="h-9 text-right text-xs font-medium text-[var(--gr-muted)]">
+                  <TableHead className="text-right text-xs font-medium text-[var(--gr-muted)]">
                     预计时长
                   </TableHead>
-                  <TableHead className="h-9 text-right text-xs font-medium text-[var(--gr-muted)]">
+                  <TableHead className="text-right text-xs font-medium text-[var(--gr-muted)]">
                     已投入
                   </TableHead>
-                  <TableHead className="h-9 pr-0 text-right text-xs font-medium text-[var(--gr-muted)]">
+                  <TableHead className="pr-0 text-right text-xs font-medium text-[var(--gr-muted)]">
                     差
                   </TableHead>
                 </TableRow>
@@ -500,7 +500,7 @@ export function DashboardPage() {
                     }}
                     className="group border-b border-[var(--gr-hairline)] transition-colors duration-100 last:border-b-0 hover:bg-row-hover hover:shadow-[inset_2px_0_0_0_var(--gr-accent)]"
                   >
-                    <TableCell className="py-3 pl-2">
+                    <TableCell className="py-2.5 pl-2">
                       <Link
                         to={`/goals/${row.goal.goalId}`}
                         className="inline-flex min-h-6 items-center text-sm font-medium text-[var(--gr-ink)] underline-offset-4 decoration-[var(--gr-accent)] group-hover:underline"
@@ -508,10 +508,10 @@ export function DashboardPage() {
                         {row.goal.title}
                       </Link>
                     </TableCell>
-                    <TableCell className="py-3 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
+                    <TableCell className="py-2.5 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
                       {`${row.stats.completedTasks} / ${row.stats.totalTasks}`}
                     </TableCell>
-                    <TableCell className="py-3">
+                    <TableCell className="py-2.5">
                       <div className="flex items-center gap-2">
                         <ProgressBar
                           className="w-20 shrink-0"
@@ -524,7 +524,7 @@ export function DashboardPage() {
                         </span>
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 text-right">
+                    <TableCell className="py-2.5 text-right">
                       {row.stats.overdueTasks > 0 ? (
                         <span className="font-mono text-xs font-medium text-[var(--gr-danger-fg)] tabular-nums">
                           {row.stats.overdueTasks} 项
@@ -533,13 +533,13 @@ export function DashboardPage() {
                         <span className="font-mono text-xs text-[var(--gr-muted)]">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="py-3 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
+                    <TableCell className="py-2.5 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
                       {formatMinutes(row.stats.plannedMinutes)}
                     </TableCell>
-                    <TableCell className="py-3 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
+                    <TableCell className="py-2.5 text-right font-mono text-sm text-[var(--gr-slate)] tabular-nums">
                       {formatMinutes(row.stats.actualMinutes)}
                     </TableCell>
-                    <TableCell className="py-3 pr-2 text-right font-mono text-sm text-[var(--gr-ink)] tabular-nums">
+                    <TableCell className="py-2.5 pr-2 text-right font-mono text-sm text-[var(--gr-ink)] tabular-nums">
                       {minutes(row.stats.plannedActualDifference)}
                     </TableCell>
                   </motion.tr>

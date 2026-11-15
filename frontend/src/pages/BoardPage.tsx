@@ -176,6 +176,7 @@ export function BoardPage() {
           <Button
             onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
             disabled={tasks.length === 0}
+            title={tasks.length === 0 ? '先添加任务，才能记录执行' : undefined}
           >
             记录执行
           </Button>

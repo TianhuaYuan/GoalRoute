@@ -34,6 +34,7 @@ import { useDemoSession } from '@/session';
 import { useDemoStore } from '@/store';
 import { useThemeMode } from '@/theme';
 import { cn } from '@/lib/utils';
+import { MOCK_MODE_LABEL, MOCK_MODE_SHORT } from '@/labels';
 import { Button } from '@/components/ui/button';
 import {
   Breadcrumb,
@@ -243,7 +244,9 @@ function SideNav({
 }
 
 function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean }) {
-  const environment = api ? '本地 API' : '本地演示';
+  // 数据源口径统一走 labels：徽标用短句，悬停说明用完整说法，不再各叫一套
+  const environment = api ? '本地 API' : MOCK_MODE_SHORT;
+  const environmentTitle = api ? '本地 API（写本机开发数据库）' : MOCK_MODE_LABEL;
   const version = 'v0.1.0';
   if (collapsed) {
     return (
@@ -253,14 +256,15 @@ function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean })
             <div
               role="status"
               tabIndex={0}
-              aria-label={`${environment} · ${version}`}
+              aria-label={`${environmentTitle} · ${version}`}
+              title={environmentTitle}
               className="flex h-8 items-center justify-center rounded-sm"
             >
               <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" />
             </div>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
-            {environment} · {version}
+            {environmentTitle} · {version}
           </TooltipContent>
         </Tooltip>
       </div>
@@ -268,7 +272,10 @@ function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean })
   }
   return (
     <div className="mt-auto border-t border-[var(--gr-hairline)] px-2 py-2.5">
-      <div className="flex items-center gap-2 rounded-sm px-2 py-1 text-2xs text-muted-foreground">
+      <div
+        className="flex items-center gap-2 rounded-sm px-2 py-1 text-2xs text-muted-foreground"
+        title={environmentTitle}
+      >
         <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" aria-hidden="true" />
         <span>{environment}</span>
         <span className="ml-auto font-mono tabular-nums">{version}</span>
@@ -465,7 +472,7 @@ export function AppShell() {
                       type="button"
                       onClick={() => setCommandOpen(true)}
                       aria-label="搜索或跳转"
-                      className="flex h-8 w-full items-center justify-center rounded-sm border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
+                      className="flex h-8 w-full items-center justify-center rounded-control border border-border bg-background text-muted-foreground transition-colors hover:text-foreground"
                     >
                       <Search className="size-3.5" />
                     </button>
@@ -478,7 +485,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => setCommandOpen(true)}
-                  className="flex h-8 w-full items-center gap-2 rounded-sm border border-border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:border-input hover:text-foreground"
+                  className="flex h-8 w-full items-center gap-2 rounded-control border border-border bg-background px-2.5 text-[14px] leading-5 text-muted-foreground transition-colors hover:border-input hover:text-foreground"
                 >
                   <Search className="size-3.5 shrink-0 opacity-70" />
                   <span className="flex-1 text-left">搜索或跳转</span>

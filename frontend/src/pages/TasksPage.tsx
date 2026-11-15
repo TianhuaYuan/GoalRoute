@@ -326,7 +326,8 @@ export function TasksPage() {
     {
       title: '优先级',
       dataIndex: 'priority',
-      width: 60,
+      // 72 是「优先级」三字 + 排序箭头的单行下限（60 会折成「优先/级」）。
+      width: 72,
       render: (value) => <PriorityTag priority={value as PriorityLabel} />,
     },
     {
@@ -345,7 +346,7 @@ export function TasksPage() {
       title: '完成标准',
       dataIndex: 'completionCriteria',
       // 唯一自适应列：不写死宽，吃掉其余列的剩量；minWidth 是它自己的下限。
-      // 硬下限：勾选 32 + 任务 180 + 状态 96 + 期限 96 + 优先级 60 + 操作 76 = 540。
+      // 硬下限：勾选 32 + 任务 180 + 状态 96 + 期限 96 + 优先级 72 + 操作 76 = 552。
       minWidth: 172,
       render: (_, task) => <CriteriaCell text={task.completionCriteria} />,
     },
@@ -439,6 +440,7 @@ export function TasksPage() {
           <Button
             onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
             disabled={tasks.length === 0}
+            title={tasks.length === 0 ? '先添加任务，才能记录执行' : undefined}
           >
             记录执行
           </Button>

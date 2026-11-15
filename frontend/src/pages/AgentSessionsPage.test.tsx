@@ -146,7 +146,7 @@ describe('AgentSessionsPage', () => {
     renderPage(makeStore('mock'));
 
     expect(await screen.findByText('演示模式看不了会话')).toBeTruthy();
-    expect(screen.getByText('切到真实接口后可用。')).toBeTruthy();
+    expect(screen.getByText('会话要读后端，切到真实接口后可用。')).toBeTruthy();
     expect(mocks.listAgentSessions).not.toHaveBeenCalled();
   });
 

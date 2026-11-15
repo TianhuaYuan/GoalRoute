@@ -388,6 +388,7 @@ export function PlanningPage() {
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 disabled={!pending.draftDirty || busy}
+                title={!pending.draftDirty ? '先改一处草案，再提交重算' : busy ? '正在重算，完成后再试' : undefined}
                 onClick={() => {
                   void (async () => {
                     setBusy(true);
@@ -401,11 +402,17 @@ export function PlanningPage() {
               >
                 提交修改并重算差异
               </Button>
-              <Button disabled={!pending.draftDirty || busy} onClick={() => store.abandonDraft(pending.proposalId)} variant="outline">
+              <Button
+                disabled={!pending.draftDirty || busy}
+                title={!pending.draftDirty ? '没有未重算的修改可放弃' : busy ? '正在重算，完成后再试' : undefined}
+                onClick={() => store.abandonDraft(pending.proposalId)}
+                variant="outline"
+              >
                 放弃未重算的修改
               </Button>
               <Button
                 disabled={pending.mode === 'INITIAL' || busy}
+                title={pending.mode === 'INITIAL' ? '初始规划没有已有任务，漏不掉' : busy ? '正在重算，完成后再试' : undefined}
                 variant="ghost"
                 onClick={() => {
                   void store.omitOneExistingTask(pending.proposalId).then((text) => toast.info(text));

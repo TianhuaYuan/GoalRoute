@@ -10,7 +10,7 @@ import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Textarea } from '../components/ui/textarea';
-import { MESSAGE_ROLE_LABEL, SESSION_STATUS_LABEL } from '../labels';
+import { MESSAGE_ROLE_LABEL, MOCK_MODE_SHORT, SESSION_STATUS_LABEL } from '../labels';
 import { useDemoStore } from '../store';
 import { formatTimestamp } from '../utils/format';
 
@@ -79,8 +79,8 @@ export function AgentSessionsPage() {
       >
         <Alert
           tone="info"
-          title="演示模式看不了会话"
-          description="切到真实接口后可用。"
+          title={`${MOCK_MODE_SHORT}看不了会话`}
+          description="会话要读后端，切到真实接口后可用。"
         />
       </PageContainer>
     );

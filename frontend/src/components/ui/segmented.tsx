@@ -45,7 +45,7 @@ export function Segmented<T extends string>({
       aria-label={ariaLabel}
       aria-orientation="horizontal"
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-0.5',
+        'inline-flex items-center gap-0.5 rounded-control border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-0.5',
         className,
       )}
     >
@@ -85,7 +85,7 @@ export function Segmented<T extends string>({
             }}
             className={cn(
               'gr-hit relative rounded-sm font-medium transition-colors duration-100',
-              size === 'sm' ? 'h-7 px-2.5 text-xs' : 'h-8 px-3 text-sm',
+              size === 'sm' ? 'h-7 px-2.5 text-[14px] leading-5' : 'h-8 px-3 text-[14px] leading-5',
               active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >

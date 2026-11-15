@@ -159,7 +159,7 @@ export function DataTable<T extends object>({
               <Button
                 variant="ghost"
                 size="sm"
-                className="ml-1 h-6 px-1.5 text-xs"
+                className="ml-1 h-7 px-2"
                 onClick={() => rowSelection.onChange([])}
               >
                 清除
@@ -270,7 +270,7 @@ export function DataTable<T extends object>({
                     style={column.width ? { width: column.width } : undefined}
                     aria-sort={sorted ? (sorted === 'asc' ? 'ascending' : 'descending') : undefined}
                     className={cn(
-                      'h-9 px-3 text-2xs font-medium text-muted-foreground tabular-nums',
+                      'h-10 px-3 text-xs font-medium whitespace-nowrap text-muted-foreground tabular-nums',
                       column.align === 'right' && 'text-right',
                       column.align === 'center' && 'text-center',
                       column.fixed === 'right' && 'gr-sticky-right sticky right-0 z-10 bg-card text-right',
@@ -330,7 +330,8 @@ export function DataTable<T extends object>({
                     data-state={selected ? 'selected' : undefined}
                     onClick={() => onRowClick?.(record)}
                     className={cn(
-                      'group h-9 border-b border-[var(--gr-row-line)] transition-colors duration-100 last:border-b-0',
+                      'group border-b border-[var(--gr-row-line)] transition-colors duration-100 last:border-b-0',
+                      size === 'small' ? 'h-10' : 'h-11',
                       'hover:bg-row-hover',
                       selected && 'bg-muted',
                       onRowClick && 'cursor-pointer',
@@ -375,7 +376,7 @@ export function DataTable<T extends object>({
                           key={id}
                           className={cn(
                             'px-3 leading-5',
-                            size === 'small' ? 'py-1' : 'py-1.5',
+                            size === 'small' ? 'py-1.5' : 'py-2',
                             column.align === 'right' && 'text-right',
                             column.align === 'center' && 'text-center',
                             column.ellipsis && 'max-w-0 truncate',

@@ -12,13 +12,15 @@
   --font-mono:
     ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
-  /* 字号 6 档：12 标签 / 13 正文 / 16 卡片标题 / 24 板块标题 / 28 页面标题 / 28 大数值。
+  /* 字号 6 档（12 / 13 / 16 / 20 / 24 / 28），行高按用途分 7 档。
      12px 只给表头、单位、徽章；任务名、完成条件、阶段副行、「最近执行」一律 13px 起。
+     控件另有唯一一档 14/20，写在控件组件里，不占正文阶梯。
+     这份值与「文字样张」页（StyleGuidePage 的 SAMPLES）逐条对齐，改一处必须改另一处；
      层级由「字号 + 字重 + 颜色」三者叠加，不再靠随便调灰。 */
   --text-2xs: 12px;
   --text-2xs--line-height: 16px;
   --text-xs: 13px;
-  --text-xs--line-height: 21px;
+  --text-xs--line-height: 20px;
   --text-sm: 13px;
   --text-sm--line-height: 21px;
   --text-base: 13px;
@@ -31,18 +33,19 @@
   --text-h2: 24px;
   --text-h2--line-height: 32px;
   --text-2xl: 28px;
-  --text-2xl--line-height: 36px;
+  --text-2xl--line-height: 32px;
   /* 大数值与标题同字号，保证中文标题比例落在 1.25–1.35 */
   --text-3xl: 28px;
   --text-3xl--line-height: 36px;
 
   /* 控件字号 14 / 20（Primer control）直接写在控件组件里，正文仍是 13px 档 */
 
-  /* 圆角五档：4 小控件 / 6 控件（按钮·输入框·表格）/ 8 卡片 / 12 浮层与大容器 / full 胶囊 */
+  /* 圆角三档：4 小控件 / 6 控件与卡片（GitHub 卡片同档）/ 12 浮层与大容器；胶囊另走 full。
+     8px 档已并进 6，避免同屏出现两种「卡片圆角」。 */
   --radius-sm: 4px;
   --radius-control: 6px;
-  --radius-md: 8px;
-  --radius-lg: 8px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
   --radius-xl: 12px;
   --radius-2xl: 12px;
   --radius-3xl: 12px;
@@ -270,11 +273,11 @@
   /* 正文与摘要的阅读宽度：40 个汉字（13px × 40 = 520px） */
   --gr-measure: 40em;
 
-  /* 圆角四档（与 --radius-* 同值）：装饰件另有 0（方块）与 50%（圆点） */
+  /* 圆角三档（与 --radius-* 同值）：装饰件另有 0（方块）与 50%（圆点） */
   --gr-radius-xs: 4px;
   --gr-radius-sm: 4px;
-  --gr-radius-md: 8px;
-  --gr-radius-lg: 8px;
+  --gr-radius-md: 6px;
+  --gr-radius-lg: 6px;
 
   /* 动效三档（Primer motion）：hover 100 / 展开 200 / 进入 300；
      曲线：hover 用 (0.25,0.1,0.25,1)，位移与进入合到 move (0.6,0,0.2,1) */
@@ -308,12 +311,10 @@
   --gr-gutter: 24px;
   --gr-gutter-narrow: 16px;
 
-  /* 焦点环用不透明主色：浅色 6.41:1、暗色 8.45:1（对各自底色），不低于 3:1 */
-  --gr-focus-ring: 0 0 0 2px var(--gr-primary);
-  /* 按钮专用：2px 外环 + 2px 分隔带（画布色），外环对页面 ≥5.4:1、
-     分隔带对实心按钮底色 ≥4.7:1，两层保证任何底色下都分得开 */
-  --gr-focus-outline: var(--accent-strong);
-  --gr-focus-gap: var(--background);
+  /* 焦点环全站一套：2px 主色 + 2px 间隙（outline-offset 露出所在表面）。
+     浅色 6.41:1、暗色 8.45:1（对各自底色），不低于 3:1；
+     按钮、输入框、链接共用，别再各写一种。 */
+  --gr-focus-outline: var(--ring);
   --gr-font-metric: var(--gr-text-metric);
 }
 
@@ -405,6 +406,13 @@ body {
    三级视觉层级：主=28/36 600 ink；次=16/24 600 ink 或 20/28 600；
    辅=13/20 400 muted。标签与数值必须两档，不许同字号同颜色。
    ------------------------------------------------------------------------- */
+/* 行内可点的文字（期限、任务名）：不染色不改字重，只给焦点环，和按钮、输入框同一套 */
+.gr-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
 .gr-label {
   color: var(--gr-muted);
   font-size: 13px;
@@ -1071,11 +1079,11 @@ body {
   top: var(--gr-space-2);
 }
 
-/* 按钮（data-slot="button"）自带 2px 焦点环 + 分隔带，这里不再叠加全局环 */
+/* 焦点环全站一套：2px 主色 + 2px 间隙（对链接、输入框、行内按钮生效；
+   按钮在组件里写的是同一套，跳过以免覆盖 destructive 的前景色例外） */
 :focus-visible:not([data-slot="button"]) {
-  outline: 1px solid var(--gr-primary);
-  outline-offset: 0;
-  box-shadow: var(--gr-focus-ring);
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
