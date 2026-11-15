@@ -258,4 +258,19 @@ describe('TodayPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '记录受阻' }));
     await waitFor(() => expect(setTaskStatus).toHaveBeenCalledWith('t-today', 'BLOCKED'));
   });
+
+  it('已受阻的任务不再显示「记录受阻」（BLOCKED→BLOCKED 会被后端拒绝）', async () => {
+    renderPage(
+      makeStore({
+        state: {
+          ...state,
+          tasks: [task({ taskId: 't-blocked', title: '等接口', dueDate: today, status: 'BLOCKED' })],
+        },
+      }),
+    );
+
+    openRowMenu('等接口');
+    await screen.findByRole('menuitem', { name: '打开任务' });
+    expect(screen.queryByRole('menuitem', { name: '记录受阻' })).toBeNull();
+  });
 });

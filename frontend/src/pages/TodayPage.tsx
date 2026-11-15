@@ -370,9 +370,11 @@ export function TodayPage() {
                             >
                               打开任务
                             </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => void markBlocked(task)}>
-                              记录受阻
-                            </DropdownMenuItem>
+                            {task.status === 'BLOCKED' ? null : (
+                              <DropdownMenuItem onSelect={() => void markBlocked(task)}>
+                                记录受阻
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
