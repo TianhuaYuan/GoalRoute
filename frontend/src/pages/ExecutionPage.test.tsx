@@ -76,9 +76,13 @@ function logAt(offsetMs: number, logId = 'l1'): ExecutionLog {
   };
 }
 
-/** 页面表格与「最近一次记录」都按本地时区显示到分钟：11 月 14 日 09:20。 */
+/** 「最近一次记录」用短格式：11 月 14 日 09:20；表格按完整日期：2026-11-14 09:20。 */
 function displayOf(iso: string): string {
   return dayjs(iso).format('M 月 D 日 HH:mm');
+}
+
+function tableTimeOf(iso: string): string {
+  return dayjs(iso).format('YYYY-MM-DD HH:mm');
 }
 
 const ok = (message = 'ok'): Promise<OperationResult> => Promise.resolve({ ok: true, message });
@@ -169,10 +173,12 @@ describe('ExecutionPage', () => {
 
     expect((await screen.findAllByText('写第一个脚本')).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('完成了变量与循环练习')).length).toBeGreaterThan(0);
-    const shown = displayOf(recent.recordedAt);
+    const shown = tableTimeOf(recent.recordedAt);
     expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0);
     expect(screen.getByText('最近一次记录')).toBeTruthy();
-    expect(screen.getByText('最近一次记录').parentElement?.textContent).toContain(shown.slice(5));
+    expect(screen.getByText('最近一次记录').parentElement?.textContent).toContain(
+      displayOf(recent.recordedAt).slice(5),
+    );
 
     fireEvent.click(screen.getAllByRole('button', { name: /编\s*辑/ })[0]);
     expect(await screen.findByRole('dialog')).toBeTruthy();

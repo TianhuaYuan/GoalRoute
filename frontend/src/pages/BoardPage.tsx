@@ -9,7 +9,6 @@ import { InlineTitleEditor } from '../components/InlineTitleEditor';
 import { TaskStatusSelect } from '../components/StatusTag';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
-import { PageContainer } from '../components/PageContainer';
 import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { tasksForGoal } from '../mock/engine';
@@ -87,15 +86,15 @@ export function BoardPage() {
 
   if (loading) {
     return (
-      <PageContainer title="正在读取看板">
+      <div className="w-full">
         <DelayedSkeleton active label="正在读取任务" rows={4} variant="table" />
-      </PageContainer>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <PageContainer title="读取失败">
+      <div className="w-full">
         <EmptyState
           variant="error"
           title="看板读取失败"
@@ -106,18 +105,18 @@ export function BoardPage() {
             </Button>
           }
         />
-      </PageContainer>
+      </div>
     );
   }
 
   if (!goal) {
     return (
-      <PageContainer title="找不到这个目标">
+      <div className="w-full">
         <EmptyState
           title="找不到这个目标"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
-      </PageContainer>
+      </div>
     );
   }
 
@@ -168,21 +167,12 @@ export function BoardPage() {
   }
 
   return (
-    <PageContainer
-      title="看板"
-      extra={
-        <div className="flex items-center gap-3">
-          <TaskViewSwitch goalId={goal.goalId} current="board" />
-          <Button
-            onClick={() => navigate(`/goals/${goal.goalId}/execution`)}
-            disabled={tasks.length === 0}
-            title={tasks.length === 0 ? '先添加任务，才能记录执行' : undefined}
-          >
-            记录执行
-          </Button>
-        </div>
-      }
-    >
+    <div className="w-full">
+      {/* 视图切换是内容区控件：放进浅底工具条，与上方带下划线的导航 tab 区分层级 */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--gr-board-col)] px-3 py-2">
+        <span className="text-xs font-medium text-muted-foreground">任务视图</span>
+        <TaskViewSwitch goalId={goal.goalId} current="board" />
+      </div>
       {failure ? (
         <div className="board-failure">
           <Alert
@@ -377,6 +367,6 @@ export function BoardPage() {
           })}
         </div>
       )}
-    </PageContainer>
+    </div>
   );
 }

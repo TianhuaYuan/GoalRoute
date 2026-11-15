@@ -15,8 +15,8 @@ interface PageContainerProps {
 }
 
 /**
- * 页头只留标题与右侧操作。路径信息统一由顶栏 AppShell 的 RouteBreadcrumb 承担，
- * 页内不再重复渲染第二条面包屑。
+ * 页头只留标题与右侧操作。目标详情的位置由 GoalShell 的 tab 行表达，
+ * 子页面不再各顶一个 H1；非目标页仍走这里的页头。
  */
 export function PageContainer({
   title,

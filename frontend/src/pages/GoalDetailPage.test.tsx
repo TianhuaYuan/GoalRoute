@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalAudits, GoalStats } from '../types';
+import { GoalShell } from '../components/GoalShell';
 import { GoalDetailPage } from './GoalDetailPage';
 
 beforeAll(() => {
@@ -194,7 +195,9 @@ function pageElement(store: StoreApi, goalId = 'g1') {
     <StoreContext.Provider value={store}>
       <MemoryRouter initialEntries={[`/goals/${goalId}`]}>
         <Routes>
-          <Route path="/goals/:goalId" element={<GoalDetailPage />} />
+          <Route path="/goals/:goalId" element={<GoalShell />}>
+            <Route index element={<GoalDetailPage />} />
+          </Route>
         </Routes>
       </MemoryRouter>
     </StoreContext.Provider>

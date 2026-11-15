@@ -942,15 +942,17 @@ body {
 }
 
 /* 执行记录：现状行 → 640px 表单 → 结果表 */
+/* 最近一次记录收进表格工具栏，与「显示列」同一行；左对齐、可收缩，不再自成一条带 */
 .execution-recent {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--gr-space-2) var(--gr-space-3);
-  min-height: 32px;
-  margin-bottom: var(--gr-space-4);
-  padding-bottom: var(--gr-space-3);
-  border-bottom: 1px solid var(--gr-hairline);
+  gap: 2px var(--gr-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .execution-recent__label {

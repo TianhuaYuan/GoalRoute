@@ -6,28 +6,21 @@
  * 重写，新增 G→H/B/D/T/P 连按跳转；未逐行复制。
  */
 import {
-  ArrowUpRight,
   CalendarCheck,
-  Calendar as CalendarIcon,
   ChevronsLeft,
   ChevronsRight,
-  Columns3,
-  FileClock,
-  History,
   LayoutDashboard,
   ListChecks,
   LogOut,
-  MessagesSquare,
   Moon,
   PanelLeft,
   Plus,
   Search,
   Settings2,
-  Sparkles,
   Sun,
   Target,
 } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useDemoSession } from '@/session';
@@ -36,14 +29,6 @@ import { useThemeMode } from '@/theme';
 import { cn } from '@/lib/utils';
 import { MOCK_MODE_LABEL, MOCK_MODE_SHORT } from '@/labels';
 import { Button } from '@/components/ui/button';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import {
   CommandDialog,
   CommandEmpty,
@@ -86,8 +71,8 @@ interface NavGroup {
 
 const COLLAPSE_KEY = 'goalroute-sidebar-collapsed';
 
-function navGroups(goalId: string | undefined): NavGroup[] {
-  const groups: NavGroup[] = [
+function navGroups(): NavGroup[] {
+  return [
     {
       // 今天是默认落点，置顶且独立成组，不与目标列表混在一起
       label: '工作台',
@@ -100,31 +85,15 @@ function navGroups(goalId: string | undefined): NavGroup[] {
         { label: '新建目标', to: '/goals/new', icon: Plus },
       ],
     },
+    {
+      label: '视图',
+      items: [{ label: '统计', to: '/dashboard', icon: LayoutDashboard }],
+    },
+    {
+      label: '设置',
+      items: [{ label: '模型配置', to: '/settings/model', icon: Settings2 }],
+    },
   ];
-  if (goalId) {
-    groups.push({
-      label: '当前目标',
-      items: [
-        { label: '概览', to: `/goals/${goalId}`, icon: ArrowUpRight },
-        { label: '阶段任务', to: `/goals/${goalId}/tasks`, icon: ListChecks },
-        { label: '任务看板', to: `/goals/${goalId}/board`, icon: Columns3 },
-        { label: '执行记录', to: `/goals/${goalId}/execution`, icon: History },
-        { label: '方案预览', to: `/goals/${goalId}/planning`, icon: Sparkles },
-        { label: '方案历史', to: `/goals/${goalId}/proposals`, icon: FileClock },
-        { label: '会话记录', to: `/goals/${goalId}/sessions`, icon: MessagesSquare },
-        { label: '日历', to: `/goals/${goalId}/calendar`, icon: CalendarIcon },
-      ],
-    });
-  }
-  groups.push({
-    label: '视图',
-    items: [{ label: '统计', to: '/dashboard', icon: LayoutDashboard }],
-  });
-  groups.push({
-    label: '设置',
-    items: [{ label: '模型配置', to: '/settings/model', icon: Settings2 }],
-  });
-  return groups;
 }
 
 function Brand({ collapsed }: { collapsed: boolean }) {
@@ -193,15 +162,11 @@ function SideNav({
   pathname,
   collapsed,
   onNavigate,
-  goalTitle,
-  goalPercent,
 }: {
   groups: NavGroup[];
   pathname: string;
   collapsed: boolean;
   onNavigate: () => void;
-  goalTitle?: string;
-  goalPercent?: number | null;
 }) {
   return (
     <nav
@@ -217,17 +182,6 @@ function SideNav({
               {group.label}
             </div>
           )}
-          {group.label === '当前目标' && goalTitle && !collapsed ? (
-            <div className="mb-1.5 flex items-center gap-2 rounded-lg bg-[var(--gr-board-col)] px-2 py-1.5">
-              <Target className="size-3.5 shrink-0 text-[var(--gr-accent)]" aria-hidden="true" />
-              <span className="truncate text-xs font-medium text-[var(--gr-ink)]">{goalTitle}</span>
-              {goalPercent != null ? (
-                <span className="ml-auto shrink-0 font-mono text-2xs text-[var(--gr-muted)] tabular-nums">
-                  {goalPercent}%
-                </span>
-              ) : null}
-            </div>
-          ) : null}
           {group.items.map((item) => (
             <NavLink
               key={item.to}
@@ -284,55 +238,6 @@ function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean })
   );
 }
 
-function RouteBreadcrumb({ pathname, goalTitle }: { pathname: string; goalTitle: string | undefined }) {
-  const parts: { label: string; to?: string }[] = [{ label: '工作台', to: '/today' }];
-  if (pathname === '/today') parts.push({ label: '今天' });
-  else if (pathname === '/goals') parts.push({ label: '目标列表' });
-  else if (pathname === '/goals/new') parts.push({ label: '新建目标' });
-  else if (pathname === '/dashboard') parts.push({ label: '统计' });
-  else if (pathname === '/settings/model') {
-    parts.push({ label: '设置' });
-    parts.push({ label: '模型配置' });
-  } else if (pathname.startsWith('/goals/')) {
-    parts.push({ label: '目标列表', to: '/goals' });
-    parts.push({ label: goalTitle ?? '目标', to: pathname.split('/').slice(0, 3).join('/') });
-    const leaf = pathname.split('/')[3];
-    const LEAF: Record<string, string> = {
-      tasks: '阶段任务',
-      board: '任务看板',
-      execution: '执行记录',
-      planning: '方案预览',
-      proposals: '方案历史',
-      sessions: '会话记录',
-      calendar: '日历',
-    };
-    if (leaf && LEAF[leaf]) parts.push({ label: LEAF[leaf] });
-  }
-
-  return (
-    <Breadcrumb className="hidden min-w-0 md:block">
-      <BreadcrumbList className="flex-nowrap gap-1.5 text-xs">
-        {parts.map((part, index) => (
-          <Fragment key={`${part.label}-${index}`}>
-            {index > 0 ? <BreadcrumbSeparator /> : null}
-            <BreadcrumbItem>
-              {part.to && index < parts.length - 1 ? (
-                <BreadcrumbLink asChild>
-                  <Link to={part.to} className="truncate">
-                    {part.label}
-                  </Link>
-                </BreadcrumbLink>
-              ) : (
-                <BreadcrumbPage className="max-w-[280px] truncate">{part.label}</BreadcrumbPage>
-              )}
-            </BreadcrumbItem>
-          </Fragment>
-        ))}
-      </BreadcrumbList>
-    </Breadcrumb>
-  );
-}
-
 export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -351,16 +256,8 @@ export function AppShell() {
     }
   });
 
-  const goalId = params.goalId;
-  const groups = useMemo(() => navGroups(goalId), [goalId]);
+  const groups = useMemo(() => navGroups(), []);
   const displayName = userLabel.split(' <')[0];
-  const goalTitle = goalId ? state.goals.find((goal) => goal.goalId === goalId)?.title : undefined;
-  const goalPercent = useMemo(() => {
-    if (!goalId) return null;
-    const tasks = state.tasks.filter((task) => task.goalId === goalId);
-    if (tasks.length === 0) return null;
-    return Math.round((tasks.filter((task) => task.status === 'COMPLETED').length / tasks.length) * 100);
-  }, [goalId, state.tasks]);
 
   useEffect(() => {
     try {
@@ -501,8 +398,6 @@ export function AppShell() {
               pathname={location.pathname}
               collapsed={collapsed}
               onNavigate={() => setMobileOpen(false)}
-              goalTitle={goalTitle}
-              goalPercent={goalPercent}
             />
             <SidebarFooter collapsed={collapsed} api={mode === 'api'} />
           </aside>
@@ -523,14 +418,10 @@ export function AppShell() {
                     pathname={location.pathname}
                     collapsed={false}
                     onNavigate={() => setMobileOpen(false)}
-                    goalTitle={goalTitle}
-                    goalPercent={goalPercent}
                   />
                   <SidebarFooter collapsed={false} api={mode === 'api'} />
                 </SheetContent>
               </Sheet>
-
-              <RouteBreadcrumb pathname={location.pathname} goalTitle={goalTitle} />
 
               <div className="ml-auto flex items-center gap-1">
                 <Button
