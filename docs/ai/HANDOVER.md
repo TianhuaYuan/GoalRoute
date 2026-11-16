@@ -39,8 +39,8 @@
 | 类别 | 内容 | 判定标准 | 证据 |
 | --- | --- | --- | --- |
 | **必须能演示** | 8 分钟主链路：登录 → 三个演示目标 → 看板拖拽 → 执行记录保存 → 方案预览/确认 → 统计/日历 | 在 8080 上按 [defense-8min-script.md](../demo/defense-8min-script.md) 一次跑完，每步有截图或终端输出 | [evidence/2026-11-08/redesign/acceptance](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §3 全通过 |
-| **必须能复现** | 后端 `214 passed`、前端 `26 文件 / 163 用例`、OpenAPI 对外 `30 路径 / 36 操作`、迁移单 head `0009` | 命令跑出上述数字；不一致即失败 | CI run `43621982050`（#224）；[coverage-baseline](../testing/coverage-baseline.md) |
-| **论文口径** | docx `40 页 / 22073 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段与可访问性段后 Word COM 重生成实测）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
+| **必须能复现** | 后端 `224 passed`、前端 `30 文件 / 195 用例`、OpenAPI 对外 `33 路径 / 40 操作`、迁移单 head `0009` | 命令跑出上述数字；不一致即失败 | CI run `43812790302`（#265）；[coverage-baseline](../testing/coverage-baseline.md) |
+| **论文口径** | docx `41 页 / 22103 字 / 19 表 / 5 图`（2026-11-16 数字口径移动后 Word COM 重算统计并刷新域）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | **加分项（不作为验收门槛）** | 单机监控栈（Prometheus/Grafana/Loki + 4 条告警）、备份恢复演练（RTO 3.79 s）、边缘限流/安全头、性能基线、315 任务规模、8 条并发用例 | 有命令与真实输出即可，不承诺生产级 | [delivery-checklist](../demo/delivery-checklist.md) §3；[evidence 目录](../testing/evidence/) |
 | **明确不承诺** | 生产可用性、真实模型生成质量、浏览器 E2E 自动化入 CI、A11 人工视觉复核（除已留证据页） | 一律按 `Not Verified` / `BLOCK` 写 | [delivery-checklist](../demo/delivery-checklist.md) §6 |
 
@@ -177,7 +177,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | **字号只用 token 阶梯**：12 / 13 / 16 / 20 / 24 / 28（PR-A #216 后 14 档换成 24 档），禁止 15 / 17 / 18 / 26 等中间值，也不再补 34px 档 | #175 把 `--text-*` / `--gr-text-*` 定在六档；#216 保留六档、把 14px 换为 24px 并用于板块标题（`--text-3xl` 与 `.gr-metric` 都是 28px）。没有 antd，也没有 `ConfigProvider` | tasks 页曾出现 2 个 10px 排序箭头，改 12px 后才通过；看板列头由 13px/600 改为 16px/600，与 12px hint 拉开 | `frontend/src/index.css`；`frontend/src/theme.hierarchy.test.ts` 锁定阶梯，并断言不含 `ConfigProvider` / antd；[05-visual-direction](../design/05-visual-direction-and-tokens.md) |
 | **不引入新的动画库、不引入网络字体** | `motion` + `tw-animate-css` 已够用；网络字体在离线答辩环境不可用，且有隐私与首屏成本 | 字体走系统栈（`theme.tsx` 的 `fontFamily` / `fontFamilyCode`）；换字体会让全部截图证据失真 | 新增依赖必须能对应明确需求；`index.css` 不应出现 `@import url(...)` |
 | **安全默认不许为测试降级**：`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false` | 这些是产品红线，不是环境变量便利项 | ① 测试曾被 Secure cookie 打红，正确修法是 conftest 固定策略；② CSRF 非 ASCII 曾 500，是真实漏洞修复 | `backend/tests/conftest.py`、`test_security_negative.py` |
-| **已冻结数字不许随手改**：`214 passed`（2026-11-14 因模型配置新增 13 条；此前 165→197→200→201）、`2836 语句 / 169 missed / 94%`（此前 2806/168）、`26 文件 / 163 用例`（2026-11-15 CI `43621982050` 实测；此前 25/158→24/151→20/129）、`30 路径 / 36 操作`、docx `40 页 / 19 表 / 5 图`（2026-11-14 深色主题段增补后复测） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动（论文 md 线同批），2026-11-14 因深色主题与空态用例把前端 149→151、模型配置 +7 到 158，2026-11-15 设计批（PR-A/B1）把前端 158→163（+1 文件 / +5 用例）；之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二、三次整体移动（接入真实 provider + 评测集 v2 + 质量口径 10 轮分布）；2026-11-14 收尾对齐与模型配置（#194）；2026-11-15 PR-A/B1/PR-C/PR-D（#216–#224） | `grep -r "201 passed\|158\|30 路径"` 应一致；历史时点记录保留原数字 |
+| **已冻结数字不许随手改**：`224 passed`（2026-11-16 Q1 容量校验 +5；此前 214→201→200→197→165）、`3192 语句 / 180 missed / 94%`（此前 2836/169→2806/168→2177/197）、`30 文件 / 195 用例`（2026-11-16 本机与 CI 实测；此前 26/163→25/158→24/151→20/129）、`33 路径 / 40 操作`（此前 30/36）、docx 页数与表图数按最近一次重生成实测（2026-11-14 为 `40 页 / 19 表 / 5 图`） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动（论文 md 线同批），2026-11-14 因深色主题与空态用例把前端 149→151、模型配置 +7 到 158，2026-11-15 设计批（PR-A/B1）把前端 158→163（+1 文件 / +5 用例）；之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二、三次整体移动（接入真实 provider + 评测集 v2 + 质量口径 10 轮分布）；2026-11-14 收尾对齐与模型配置（#194）；2026-11-15 PR-A/B1/PR-C/PR-D（#216–#224） | `grep -r "201 passed\|158\|30 路径"` 应一致；历史时点记录保留原数字 |
 | **单一任务数据源**：看板/日历/统计都从同一份任务表派生 | 需求 §4.1 明确“不得为不同视图维护互相矛盾的任务副本” | 看板改状态复用 `PATCH` + `sourceVersion`（#99），没有另存副本 | 新增视图时先问：数据从哪来，写回走哪个接口 |
 | **模型不得直接改库；未确认/校验失败数据不变** | 核心流程就是“待审方案 + 用户确认” | 确认链路补了幂等、锁、崩溃恢复测试（`test_confirm.py`） | 涉及写入的 PR 必须覆盖失败路径用例 |
 | **生产/共享环境保持 BLOCK** | 缺主机、TLS、密钥托管、容量评估 | 本机能跑 ≠ 可上线；越权宣布会造成交付事故 | 文档里出现“已上线/生产可用”即为错误 |
@@ -206,7 +206,7 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 | 0 对齐 | 拉最新、确认工作区干净、确认基线 | `git fetch origin`；`git rev-parse --short origin/main`；`git status --short` |
 | 1 开分支 | 从最新 `origin/main` 开短分支 | `git switch -c fix/<scope>-<short> origin/main` |
 | 2 改 | 只改本任务相关文件；补成功与失败路径测试；同步受影响文档 | 不并行编辑同一文件；不动 `docs/thesis/`、`docs/demo/` 正文 |
-| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | `pytest -q` → `214 passed`；`ruff`/`mypy` 0 错；`npm test` → `26/163`；`npm run build` 通过 |
+| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | `pytest -q` → `224 passed`；`ruff`/`mypy` 0 错；`npm test` → `30/195`；`npm run build` 通过 |
 | 4 提 PR | 说明“做了什么 / 怎么验证 / 未做什么 / 影响数字吗” | `gh pr create`；未跑的验证必须写出来 |
 | 5 等 CI | `backend` 与 `frontend` 两个 job 都绿 | `gh pr checks --watch`；红了一律不合 |
 | 6 合并 | squash 合并、删远端分支；**合并后双证**：远端 SHA 与 PR 状态互相印证 | `gh pr merge --squash --delete-branch` → `git ls-remote origin main` + `gh pr view <n> --json state,mergeCommit` → `git pull --ff-only`；退出码 0 与「Merged」都不等于本地已更新（§5 squash 坑） |
@@ -230,7 +230,7 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 
 git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `08b6479`（#206）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
 
-**2026-11-16 更新**：`origin/main` = `575568b`（#264，39 个提交自 `17e07e5` 起，含 2026-11-15 设计批全部余项）。下表标「11-16」的行是本轮实测（来源为 `D:\Project\graduation project\GoalRoute` 树，已对齐 `575568b`）；其余行保留旧读数，不要当成今天的状态引用。本会话无网络（`git fetch` 被拦截），`origin/main` 引用取自上次成功抓取；开放 PR 与 CI 状态未核验，以 GitHub 页面为准。冻结口径（214 / 29 文件 177 用例 / 30 路径 36 操作 / docx 40 页 19 表 5 图）**未随本批移动**——219 / 30 文件 195 用例 / 33 路径 40 操作的实测值待与论文线同批冻结。
+**2026-11-16 更新**：`origin/main` = `575568b`（#264，39 个提交自 `17e07e5` 起，含 2026-11-15 设计批全部余项）。下表标「11-16」的行是本轮实测（来源为 `D:\Project\graduation project\GoalRoute` 树，已对齐 `575568b`）；其余行保留旧读数，不要当成今天的状态引用。本会话无网络（`git fetch` 被拦截），`origin/main` 引用取自上次成功抓取；开放 PR 与 CI 状态未核验，以 GitHub 页面为准。冻结口径已于本批**整体移动**为 `224 / 30 文件 195 用例 / 33 路径 40 操作 / 覆盖率 3192-180-94%`（docx 页数按最近一次重生成实测）；该段原文「未随本批移动」的说明作废，历史读数保留在下表带日期的行里。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
@@ -246,7 +246,7 @@ git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `
 | OpenAPI（11-16） | 对外 `33 路径 / 40 操作`（GET 23 / POST 12 / PATCH 3 / PUT 2；本机含 `demo` 2 条为 `35/42`）。较 2026-11-14 的 32/39 增 1：#243 `GET /api/v1/execution-logs?from=&to=`；[api-skeleton](../design/api-skeleton.md) §14.1 已同步 | 一次性容器 `create_app().openapi()` 实数 |
 | UI 点检（11-16） | 真实 provider 路径 CDP 9 步 **9/9 过**（台账 `GR-T-149`），两轮基线：① `78c4aaf` 旧包（`ui-check/ui-check.json`）；② 切回 `D:\` 树后的 `856132c` 新包（`ui-check/post-switch/ui-check.json`）——两轮都是 `effective=openai`/`fallback=false`、方案页 `provider=openai`、轨迹「提供方 openai · 真实模型」、确认应用后任务落库、console error 0。新包确认成功文案为「已应用确认：…」。测试账号均已级联清理 | [`ui-check/ui-check.json`](../testing/evidence/2026-11-16/ui-check/ui-check.json)、[`post-switch/ui-check.json`](../testing/evidence/2026-11-16/ui-check/post-switch/ui-check.json) |
 | 迁移 | 单 head `0009_model_settings_audit`（2026-11-16 未变） | `alembic current`（文档/CI 记录） |
-| 论文 docx | `40 页 / 22073 字 / 19 表 / 5 图`（2026-11-14 增补深色主题段与可访问性段后 Word COM 重生成实测；目录域与页码域已刷新） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
+| 论文 docx | `41 页 / 22103 字 / 19 表 / 5 图`（2026-11-16 数字口径移动后 Word COM 重算并刷新目录/页码域；正文测试与契约数字与 md 一致） | Word `ComputeStatistics`；`docs/thesis/GoalRoute-毕业设计论文.docx` |
 | 演示数据 | `demo@goalroute.dev`：**3 目标 / 17 任务 / 1 待审**；`reset` 后为 1 目标 / 5 任务，`reset + seed` 回到当前值 | `psql` 计数；[demo 路由](../../backend/app/api/routes/demo.py) |
 | 深色主题 | 第五轮深色主题已合入（#189 实现与证据、#188 设计决定/论文/答辩材料）：双层 token、四组语义色三元组、26/26 对比度实测通过；浅色未重做。见 [doc 12](../design/12-visual-and-motion-references.md) §10 与 [`evidence/2026-11-14/round5-dark/`](../testing/evidence/2026-11-14/round5-dark/README.md)（23 张 PNG + 量测 JSON） | 目录内 `README.md`、`contrast-dark.json` |
 | 本轮视觉收尾 | #203–#206（`08b6479`）：1280 列宽下任务表列宽策略与操作列常显；执行记录首屏容器化；看板与任务表共用状态胶囊、列内空态与列头副标题统一；日历跨月日期对比度、排序提示与列按钮可用性；方案历史/会话记录空态不再横贯分隔线。改前基线 `round6-audit/`、改后复测 `round7-audit/`，逐项对应见 [`evidence/2026-11-14/round6-audit/README.md`](../testing/evidence/2026-11-14/round6-audit/README.md) | 目录内 `README.md`、`measure-*.json` |
@@ -372,7 +372,7 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | 死代码清理：`MetricAnchor` + `.dash-meter` | **已关闭（2026-11-16 核实）**：#240（`04a5aef`）已把 `MetricAnchor.tsx`、`MetricAnchor.test.tsx` 与 `index.css` 的 `.dash-meter` 规则一并删除（`git grep -n "dash-meter\|MetricAnchor" -- frontend/src` 现为 0 命中）。本行 2026-11-15 所记「未做，等派单」在 #240 合入后即已过期，按 §5 文档纪律补时间锚点：截至 2026-11-16，依据 #240 | `git log --all --name-only -- "*MetricAnchor*"` | — |
 | **#248 跨天测试日期漂移（2026-11-16 发现）** | `TodayPage.test.tsx`「跨过上海零点」用例把 fake 时钟硬编码为 `2026-11-15T15:59:58Z`，而 fixture 用真实当天 `addDays(today,…)`——2026-11-16 起 `main` 原样必红（本日实测 1 failed / 194 passed，CI 也会红）。**本地已修**（改为 `vi.setSystemTime(new Date(\`${today}T15:59:58Z\))`，相对构造，修后 30/195 全绿），修复未提交 | `frontend/src/pages/TodayPage.test.tsx` | 台账规则 9 明令的写法；修复属测试内部相对化，不动断言与产品代码 |
 | **Q1 升级为服务端校验拒绝（2026-11-16）** | **本地已实现待提交**（`D-2026-11-16-01`，`GR-T-148`，用户批「全部继续」）：`evaluate_commands` 增 `weekly_capacity`，生成直出 / 确定性回退 / 确认重校验三处传入；已超载周豁免至当前负载（可保持或降低、不得加码）；模型直出违规→回退，回退也放不下→502 带真实原因。实测：全量 **224 passed**（+5）、`ruff`/`mypy` 0 错、真实 provider 10 例 10/10 过 / **1 回退（empty-goal 真实 Q1 违规被拦，正是评测定位的系统性场景）** / 0 硬拒绝 | [`D-2026-11-16-01`](DECISIONS.md)；[`eval-v3-after-q1-enforcement.json`](../testing/evidence/2026-11-16/capacity-rejection/eval-v3-after-q1-enforcement.json) | 模型侧 Q1 违规此后表现为**回退率**而非质量观察；2026-11-13 的十轮分布数据为 enforcement 前口径，引用注明时点；`test_scale_315_tasks` 目标改无周容量（该用例本意是规模性能） |
-| 冻结口径整体移动 | 待办：实测值后端 219→**224**（Q1 实现 +5，原冻结 214）、前端 30 文件/195（原 29/177）、对外契约 33/40（原 32/39，冻结口径写 30/36）需与论文线 md + docx 同批移动 | §9（11-16 行） | 历次移动均经用户批准（`D-2026-11-13-06` 等），本批只记录实测，不动冻结数字 |
+| 冻结口径整体移动 | **已完成**（2026-11-16，`D-2026-11-16-02`）：后端 `214 → 224 passed`（28 测试文件）、前端 `29/177 → 30 文件/195 用例`、对外 `30/36 → 33/40`、覆盖率 `2836-169-94% → 3192-180-94%`、docx `40 页 → 41 页`（22073 → 22103 字，19 表 / 5 图不变）；论文 md 5 件 + 工程文档 13 件 + docx 同批 | §9（11-16 行） | 历次移动均经用户批准（`D-2026-11-13-06` 等），本批经「一直做/不要停」授权 |
 
 **仍未关闭的数字/口径遗留**
 

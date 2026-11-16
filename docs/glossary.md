@@ -76,7 +76,7 @@
 | 缩写 | 全称 | 在本仓库的含义 |
 | --- | --- | --- |
 | API | Application Programming Interface | HTTP JSON 接口，契约见 `docs/design/api-skeleton.md` |
-| OpenAPI | OpenAPI Specification | FastAPI 自动生成的接口描述；对外契约实测 30 路径 / 36 操作（本机 `demo` 2 条另计为 32/38） |
+| OpenAPI | OpenAPI Specification | FastAPI 自动生成的接口描述；对外契约实测 33 路径 / 40 操作（本机 `demo` 2 条另计为 35/42） |
 | ORM | Object-Relational Mapping | SQLAlchemy 2 映射层 |
 | ADR | Architecture Decision Record | 见 §1 |
 | CSRF | Cross-Site Request Forgery | 双提交 Cookie 令牌：`XSRF-TOKEN` Cookie 与 `X-XSRF-TOKEN` 请求头同值；写请求校验 |

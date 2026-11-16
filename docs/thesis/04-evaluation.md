@@ -33,7 +33,7 @@
 
 | 项 | 结果 | 来源 |
 | --- | --- | --- |
-| 后端全量测试 | `214 passed`（2026-11-14 容器全量，真实 PostgreSQL 16）；2026-11-13 为 `201 passed`，2026-11-08 冻结口径为 `165 passed`，11-14 模型配置用例 +13 | 容器内 `python -m pytest -q` |
+| 后端全量测试 | `224 passed`（2026-11-16 容器全量，真实 PostgreSQL 16）；2026-11-14 为 `214 passed`、2026-11-13 为 `201 passed`、2026-11-08 冻结口径为 `165 passed`；11-16 Q1 容量校验 +5 | 容器内 `python -m pytest -q` |
 | 覆盖率基线 | `2836 statements, 169 missed, 94%`（2026-11-13 实测，不设门槛） | `docs/testing/coverage-baseline.md` |
 | 可观测性 | `X-Request-ID` 与错误信封 `requestId` 同值；404/405/500 均为契约信封；本地诊断与指标接口仅 `APP_ENV=local` 可达 | `backend/tests/api/test_observability.py`；[证据 §7](../testing/evidence/2026-11-03-gates/README.md) |
 | 进度统计口径 | 完成率/差异/逾期/状态计数按 U-12；无任务与无执行记录分别为 `null` | `backend/tests/api/test_tasks_execution.py` |

@@ -166,6 +166,15 @@ TOTAL  2836 statements  169 missed  94% coverage
 
 - 变更来源：`design_plan` 容量感知放置（`planning.py` +~30 语句）与日期无关单测（+1 条）、提示词 v2.3 断言句（不增计数）。197 → 200 → 201 三步与 2806/168 → 2836/169 的差值全部集中在 `app/services/planning.py`。
 - `providers.py` 89% 不变；真实 HTTP 分支仍未覆盖（同下「已知未覆盖原因」第 1 条）。
+## 第五次复测（2026-11-16，Q1 容量校验拒绝 `D-2026-11-16-01`）
+
+```text
+TOTAL  3192 statements  180 missed  94% coverage
+224 passed, 1 warning in 72.41s
+```
+
+- 变更来源：`_weekly_load_map` / `_validate_weekly_capacity`（`planning.py`）、确认重校验与 502 处置（`routes/planning.py`、`confirm.py`、`providers.py`）、评测脚本容量拒绝分支，以及 `test_capacity_rejection.py` 新文件（+3 条）与 `test_planning_provider.py`（+2 条）。201 → 219（#243/#258）→ 224 三步的语句增量集中在 `app/services/planning.py` 与 `app/api/routes/planning.py`。
+- 覆盖率比例仍为 94%（未覆盖 180 条，分母同时增长）。
 
 
 ## 已知未覆盖原因

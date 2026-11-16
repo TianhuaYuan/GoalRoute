@@ -300,7 +300,7 @@ goal-detail 200 sv-2 stages=1 tasks=3
 幂等键同键不同请求 → `409 IDEMPOTENCY_KEY_REUSED`；同方案已被其他键应用 → `409 PROPOSAL_ALREADY_APPLIED`。
 
 容器内测试：`tests/api/test_planning_proposals.py` 12 项、`tests/api/test_confirm.py` 10 项、`tests/api/test_tasks_execution.py` 11 项、`tests/api/test_observability.py` 10 项，含并发、中断恢复、日历投影、请求追踪、审计查询与账号隔离；
-全量 `docker compose exec -T backend python -m pytest -q` → **214 passed**（2026-11-14 实测，26 个测试文件）；前端 `npm test` → **25 files / 158 passed**。
+全量 `docker compose exec -T backend python -m pytest -q` → **224 passed**（2026-11-16 实测，28 个测试文件）；前端 `npm test` → **30 files / 195 passed**。
 
 可观测性（`D-2026-11-04-13`）：`LOG_LEVEL`/`LOG_JSON`/`ERROR_BUFFER_SIZE` 走 `.env`；日志为单行 JSON，`docker compose logs -f backend` 直接可读；每个响应带 `X-Request-ID`；
 `GET /api/v1/diagnostics/errors` 只在 `APP_ENV=local` 返回进程内最近 5xx（重启清空，不落库）；

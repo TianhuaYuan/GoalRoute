@@ -34,6 +34,19 @@
 | 可撤销条件 | 若产品决定允许超载方案进入待审（例如「先排满、由用户手动调整」），撤销本条并恢复仅观测口径；撤销时须同步评测脚本与论文表述。 |
 | 生效日期 | 2026-11-16 |
 
+### D-2026-11-16-02 冻结口径整批移动到 2026-11-16 实测值（用户批准）
+
+| 字段 | 内容 |
+| --- | --- |
+| 授权人 | 用户 Tianhua（2026-11-16 会话指令「一直做」「不要停」，承接既有约定「冻结数字再改需论文线与工程线一起动、经用户批准」） |
+| 执行签人 | 程序总负责人 |
+| 范围 | 论文线 `docs/thesis/` 5 件（`00-thesis-draft.md`、`04-evaluation.md`、`05-test-evidence-index.md`、`README.md`、docx）；工程线 13 件（`HANDOVER` §0/§6/§9/§10、`PROJECT_STATUS`、`TASK_LEDGER` 规则 8、`README.md`、`testing/README.md`、`testing/ACCEPTANCE_CHECKLIST.md`、`glossary.md`、`dev/docker.md`、`dev/release-and-rollback.md`、`design/production-readiness.md`、`ai/handover-kickoff.md`、demo 三件与 `testing/coverage-baseline.md`） |
+| 口径变化 | 后端 `214 → 224 passed`（`26 → 28` 个测试文件）；覆盖率 `2836/169/94% → 3192/180/94%`；前端 `29 文件 177 用例 → 30 文件 195 用例`；对外契约 `30 路径 36 操作 → 33 路径 40 操作`（本机含 demo 为 `35/42`）；docx `40 页 22073 字 → 41 页 22103 字`（`19` 表 / `5` 图不变） |
+| 依据 | 2026-11-16 实测：一次性容器 `python -m pytest -q` → `224 passed`；`--cov=app` → `3192 statements / 180 missed / 94%`；本机 `npm test` → `30 文件 / 195 用例`；`create_app().openapi()` → `35/42`（对外 `33/40`）；Word `ComputeStatistics` → `41 页 / 22103 字 / 19 表 / 5 图` |
+| 证据 | [`coverage-baseline.md`](../testing/coverage-baseline.md) 「第五次复测」节；`HANDOVER` §9 当日快照行；`TASK_LEDGER` `GR-T-152` |
+| 边界 | 带日期的历史时点记录保留原数字不改写（如 2026-11-14 的 214、2026-11-13 的 201）；闸门、验收标准与「生产/共享 BLOCK」不变；docx 只做数字替换与目录/页码域刷新，不改结构，替换前留存备份 |
+| 生效日期 | 2026-11-16 |
+
 ---
 
 ## 3. 2026-11-15

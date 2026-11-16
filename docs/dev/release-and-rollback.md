@@ -21,7 +21,7 @@
 | 工作区干净 | `git status --short` | 无输出（或只有明确知道来源的临时文件） |
 | 当前提交 | `git log --oneline -1` | 与要发布的提交一致 |
 | 迁移状态 | `docker compose exec -T backend alembic current` | `0009_model_settings_audit (head)` |
-| 后端测试 | `docker compose exec -T backend python -m pytest -q` | `214 passed`（2026-11-14 实测，26 个测试文件；以本轮实际输出为准） |
+| 后端测试 | `docker compose exec -T backend python -m pytest -q` | `224 passed`（2026-11-16 实测，28 个测试文件；以本轮实际输出为准） |
 | 前端构建 | `docker compose --profile frontend run --rm frontend npm run build` | 构建成功（退出码 0） |
 | 数据库健康 | `docker inspect --format '{{.State.Health.Status}}' goalroute-db` | `healthy` |
 | 发布前备份 | `scripts/backup.ps1` | 退出码 0，打印 `file=` / `bytes=` / `sha256=` |

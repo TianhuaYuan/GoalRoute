@@ -19,7 +19,7 @@
 | 评测 harness 契约 | `backend/tests/test_evaluate_planner.py` | mock 基线可复现（六断言全量）、逐例计数与质量指标、`_quality_metrics` 单元 | `4 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例 10 例（空目标×3、既有计划、已完成任务、受阻任务、小容量、模糊目标、长周期、大快照、父子链） | 已入库，可复跑 |
 
-全量：`214 passed`（2026-11-14 容器实测，真实 PostgreSQL 16；2026-11-13 为 `201 passed`；2026-11-15 `main` = `d8ecb4e` 的 CI run `43623828202` 复核仍为 `214 passed`，`alembic current` = `0009_model_settings_audit`）。覆盖率基线 `2836 statements / 169 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，2026-11-13 口径，不设门槛）。前端：CI `26 files / 163 passed`（2026-11-15 凌晨，run `43623828202`；2026-11-14 本机为 `25 files / 158 passed`）。
+全量：`224 passed`（2026-11-16 容器实测，真实 PostgreSQL 16，`28` 个测试文件；2026-11-14 为 `214 passed`、2026-11-13 为 `201 passed`）。覆盖率基线 `3192 statements / 180 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，2026-11-16 口径，不设门槛）。前端：`30 files / 195 passed`（2026-11-16 本机与 CI 实测；此前 2026-11-15 为 `26 files / 163 passed`、2026-11-14 为 `25 files / 158 passed`）。
 
 ## 2. 关键验证点与证据位置
 
