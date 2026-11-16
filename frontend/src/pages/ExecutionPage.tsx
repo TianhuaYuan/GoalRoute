@@ -11,6 +11,7 @@ import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ExecutionLogForm } from '../components/ExecutionLogForm';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import { createId, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
 import { formatMinutes, formatMonthDayTime, formatTimestamp } from '../utils/format';
@@ -28,6 +29,7 @@ export function ExecutionPage() {
   const [result, setResult] = useState<string | null>(null);
   const goal = state.goals.find((item) => item.goalId === goalId);
   const taskId = searchParams.get('taskId') ?? undefined;
+  const narrow = useMediaQuery('(max-width: 767px)');
 
   // 记录表移到首屏后，从任务表「记一笔」带 taskId 进来时把表单滚回视野。
   useEffect(() => {
@@ -219,6 +221,56 @@ export function ExecutionPage() {
       )}
       <section className="execution-result-table" aria-label="全部记录">
         <h2 className="execution-section__title">全部记录</h2>
+        {narrow ? (
+          <>
+            <section className="execution-recent" aria-label="最近一次记录">
+              <span className="execution-recent__label">最近一次记录</span>
+              {latestLog ? (
+                <span className="execution-recent__body">
+                  {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
+                  {formatMinutes(latestLog.actualMinutes)}
+                  {latestLog.recordedAt ? (
+                    <span className="execution-recent__meta">
+                      {' '}
+                      · {formatMonthDayTime(latestLog.recordedAt)}
+                    </span>
+                  ) : null}
+                </span>
+              ) : (
+                <span className="execution-recent__meta">还没有执行记录</span>
+              )}
+            </section>
+            {logs.length === 0 ? (
+              <EmptyState size="compact" bordered={false} title="还没有执行记录" />
+            ) : (
+              <ul className="m-0 mt-3 list-none border-t border-[var(--gr-hairline)] p-0">
+                {logs.map((log) => (
+                  <li key={log.logId} className="border-b border-[var(--gr-hairline)] py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="m-0 min-w-0 text-sm leading-5 font-medium text-foreground">
+                        {taskTitle.get(log.taskId) ?? log.taskId}
+                      </p>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        className="shrink-0 disabled:border-border disabled:bg-input/30"
+                        disabled={!canCorrect(log)}
+                        title={canCorrect(log) ? undefined : '超过 24 小时，不能再编辑'}
+                        onClick={() => openCorrection(log)}
+                      >
+                        编辑
+                      </Button>
+                    </div>
+                    <p className="m-0 mt-1 text-sm leading-5 text-foreground">{log.note}</p>
+                    <p className="m-0 mt-1 text-xs leading-5 text-muted-foreground">
+                      {`${log.outcome} · ${formatMinutes(log.actualMinutes)} · ${log.recordedAt ? formatTimestamp(log.recordedAt) : '—'}`}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
         <DataTable<ExecutionLog>
           rowKey="logId"
           columns={columns}
@@ -251,6 +303,7 @@ export function ExecutionPage() {
             ),
           }}
         />
+        )}
       </section>
 
       <Dialog

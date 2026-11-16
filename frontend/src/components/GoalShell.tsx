@@ -197,7 +197,7 @@ export function GoalShell() {
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <header>
         <p className="m-0 mb-2 text-sm text-muted-foreground">
           <Link to="/goals" className="hover:text-foreground hover:underline">
@@ -244,8 +244,8 @@ export function GoalShell() {
         </p>
       </header>
 
-      <nav aria-label="目标视图" className="mt-4 border-b border-[var(--gr-hairline)]">
-        <ul className="-mb-px flex list-none gap-1 overflow-x-auto p-0">
+      <nav aria-label="目标视图" className="mt-4 min-w-0 max-w-full overflow-x-auto border-b border-[var(--gr-hairline)]">
+        <ul className="-mb-px flex w-max min-w-full list-none gap-1 p-0">
           {TABS.map((tab) => {
             const active = tab.key === activeKey;
             return (

@@ -500,6 +500,7 @@ export function AppShell() {
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={location.pathname}
+                    className="min-w-0"
                     initial={reduce ? false : { opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={reduce ? undefined : { opacity: 0 }}
