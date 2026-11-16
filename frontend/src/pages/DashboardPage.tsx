@@ -213,8 +213,7 @@ export function DashboardPage() {
     { label: '任务', value: totals.totalTasks, hint: `${rows.length} 个目标` },
   ];
 
-  /* 页头元信息：与目标详情页头同一条节奏（标题 24 + 元信息一行 20），
-     数字全部走 tabular-nums，行内用「·」分隔。 */
+  /* 页头元信息：标题 28，事实一行 13。数字走 tabular-nums。 */
   const metaLine =
     !error && !statsError && !loading && !statsLoading && rows.length > 0 ? (
       <>

@@ -79,8 +79,8 @@
   --muted-foreground: #59636e; /* 6.11:1（Primer fgColor-muted） */
   --accent: #f5f5f5;
   --accent-foreground: #171717;
-  /* 唯一的彩色：进度、当前站、链接与焦点环都用它 */
-  --accent-strong: #1f5fd8;
+  /* 唯一的彩色：进度、当前项、链接与焦点环。靛蓝 #3d4ec9 对 #fafafa 约 6.3:1 */
+  --accent-strong: #3d4ec9;
   --destructive: #e7000b;
   --destructive-foreground: #ffffff;
   --border: #d1d9e0; /* 控件轮廓 1.43:1（Primer borderColor-default） */
@@ -91,12 +91,12 @@
   --disabled-bg: #eff2f5;
   --disabled-fg: #818b98;
   --disabled-border: #818b981a;
-  /* 侧栏保持纯白，与灰色画布形成边界 */
-  --sidebar: #ffffff;
+  /* 侧栏与画布同色，只靠 1px 分隔；强调色是靛蓝，不拿来铺底 */
+  --sidebar: #fafafa;
   --sidebar-foreground: #0a0a0a;
-  --sidebar-accent: #f5f5f5;
+  --sidebar-accent: #eceef2;
   --sidebar-accent-foreground: #171717;
-  --hover: #f5f5f5;
+  --hover: #eceef2;
   --overlay: rgb(0 0 0 / 0.5);
 }
 
@@ -110,17 +110,18 @@
   --card-foreground: #f2f4f7;
   --popover: #262b35;
   --popover-foreground: #f2f4f7;
-  /* 主色：蓝 #5b9dff，对画布 7.15:1、对卡片 5.99:1；按钮文字用近黑 6.95:1 */
-  --primary: #5b9dff;
-  --primary-foreground: #08111f;
+  /* 深色主按钮用浅中性，文字 #14161c 对 #e6e8ec 高于 12:1。链接与焦点仍走强调色 */
+  --primary: #e6e8ec;
+  --primary-foreground: #14161c;
   --secondary: #22272f;
   --secondary-foreground: #e8ebf1;
   --muted: #242a34;
   --muted-foreground: #9198a1; /* 对卡片 5.52:1（Primer fgColor-muted） */
   /* 浮层上的高亮/选中：主色轻染，和 popover 本身拉开一档，避免"菜单点不到" */
-  --accent: color-mix(in oklab, #5b9dff 18%, var(--popover));
+  --accent: color-mix(in oklab, #9aa6ff 18%, var(--popover));
   --accent-foreground: #f2f4f7;
-  --accent-strong: #5b9dff;
+  /* 靛蓝 #9aa6ff 对卡片 #1c2029 约 7.2:1，对画布更高 */
+  --accent-strong: #9aa6ff;
   --destructive: #f04438;
   --destructive-foreground: #1b0806;
   /* 深色刻意不与浅色对称：降到 Primer 的 #4a525f 只有约 2.1:1，卡片轮廓就丢了。
@@ -217,7 +218,7 @@
   --gr-row-line: var(--border-muted);
   /* 进度条轨道：浅色沿用分隔线；深色单独提亮，保证能看出总量 */
   --gr-track: var(--gr-hairline);
-  --gr-primary: var(--primary);
+  --gr-primary: var(--accent-strong);
   --gr-accent: var(--accent-strong);
   --gr-amber: #b45309;
   --gr-brick: var(--destructive);
@@ -330,8 +331,8 @@
   --gr-row-line: #3a4150; /* 表格行线：装饰档，和卡片约 1.6:1 */
   /* 进度条轨道：必须和卡片底色明确分开，否则只剩一截蓝线悬着 */
   --gr-track: #454d5b; /* 对卡片 1.91:1、对主色 3.13:1，两条都守住 */
-  --gr-primary: #5b9dff;
-  --gr-accent: #5b9dff;
+  --gr-primary: var(--accent-strong);
+  --gr-accent: var(--accent-strong);
   --gr-amber: #f5b544;
   --gr-brick: #f04438;
 
@@ -349,13 +350,13 @@
   --gr-success-bg: color-mix(in oklab, #17b26a 15%, var(--card));
   --gr-success-border: color-mix(in oklab, #17b26a 44%, var(--card));
 
-  --gr-indigo: #5b9dff;
+  --gr-indigo: var(--accent-strong);
   --gr-status-todo: #a4abba;
-  --gr-status-in-progress: #5b9dff;
+  --gr-status-in-progress: var(--accent-strong);
   --gr-status-blocked: #f5b544;
   --gr-status-completed: #7d8696;
 
-  --gr-primary-bg: color-mix(in oklab, #5b9dff 16%, var(--card));
+  --gr-primary-bg: color-mix(in oklab, var(--accent-strong) 16%, var(--card));
   --gr-amber-bg: color-mix(in oklab, #f5b544 14%, var(--card));
   --gr-brick-bg: color-mix(in oklab, #f04438 14%, var(--card));
   --gr-indigo-bg: var(--muted);

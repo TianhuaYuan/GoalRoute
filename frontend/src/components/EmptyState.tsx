@@ -48,19 +48,16 @@ export function EmptyState({
       data-narrative={narrative ? 'three-beat' : undefined}
       className={cn(
         'flex flex-col items-start',
-        // 整页空态贴页头：顶部只留 16px，避免空态内容被推到屏幕中部；底部多留白保持节奏。
-        compact ? 'min-h-[96px] gap-1.5 py-3' : 'min-h-[240px] gap-3 pt-4 pb-12',
-        bordered && 'border-t border-border',
+        compact ? 'gap-1.5 py-3' : 'gap-2 py-8',
+        bordered && 'border-t border-[var(--gr-hairline)]',
       )}
       role={isError ? 'alert' : 'status'}
     >
       <div
         className={cn(
-          'flex items-center justify-center rounded-lg border',
-          compact ? 'size-7' : 'size-9',
-          isError
-            ? 'border-destructive/30 bg-destructive/10 text-destructive'
-            : 'border-border bg-muted text-muted-foreground',
+          'flex items-center justify-center',
+          compact ? 'size-4' : 'size-5',
+          isError ? 'text-destructive' : 'text-muted-foreground',
         )}
         aria-hidden="true"
       >

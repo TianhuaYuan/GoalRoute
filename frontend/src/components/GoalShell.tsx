@@ -193,7 +193,12 @@ export function GoalShell() {
   return (
     <div className="w-full">
       <header>
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <p className="m-0 mb-2 text-sm text-muted-foreground">
+          <Link to="/goals" className="hover:text-foreground hover:underline">
+            目标
+          </Link>
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h1
             className="m-0 min-w-0 truncate text-2xl font-semibold tracking-[-0.02em] text-foreground max-md:text-lg"
             title={goal.title}
@@ -225,18 +230,15 @@ export function GoalShell() {
             )}
           </div>
         </div>
-        <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xl leading-7 text-muted-foreground tabular-nums">
+        <p className="m-0 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground tabular-nums">
           <span>{`截止日 ${goal.dueDate ? formatDateCN(goal.dueDate) : '未设置'}`}</span>
-          <span aria-hidden="true">·</span>
-          <span>{`周期 每周 ${formatMinutes(goal.weeklyAvailableMinutes)}`}</span>
-          <span aria-hidden="true">·</span>
+          <span>{`每周 ${formatMinutes(goal.weeklyAvailableMinutes)}`}</span>
           <span>{`完成率 ${completion}`}</span>
-          <span aria-hidden="true">·</span>
           <span>{`${tasks.length} 个任务`}</span>
         </p>
       </header>
 
-      <nav aria-label="目标视图" className="mt-5 border-b border-[var(--gr-hairline)]">
+      <nav aria-label="目标视图" className="mt-4 border-b border-[var(--gr-hairline)]">
         <ul className="-mb-px flex list-none gap-1 overflow-x-auto p-0">
           {TABS.map((tab) => {
             const active = tab.key === activeKey;
@@ -247,11 +249,14 @@ export function GoalShell() {
                   aria-current={active ? 'page' : undefined}
                   className={
                     active
-                      ? 'inline-flex h-9 items-center border-b-2 border-[var(--gr-accent)] px-3 text-[14px] leading-5 font-medium whitespace-nowrap text-foreground'
-                      : 'inline-flex h-9 items-center border-b-2 border-transparent px-3 text-[14px] leading-5 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground'
+                      ? 'inline-flex h-9 items-center gap-1.5 border-b-2 border-[var(--gr-accent)] px-3 text-[14px] leading-5 font-medium whitespace-nowrap text-foreground'
+                      : 'inline-flex h-9 items-center gap-1.5 border-b-2 border-transparent px-3 text-[14px] leading-5 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground'
                   }
                 >
                   {tab.label}
+                  {tab.key === 'planning' && pending ? (
+                    <span className="text-2xs font-medium text-[var(--gr-warning-fg)]">待确认</span>
+                  ) : null}
                 </Link>
               </li>
             );
