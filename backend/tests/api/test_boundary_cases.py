@@ -119,7 +119,7 @@ def _register(client: TestClient, emails: list[str]) -> None:
     assert response.status_code == 201, response.text
 
 
-def _goal(client: TestClient, due: date | None, minutes: int = 600) -> dict:
+def _goal(client: TestClient, due: date | None, minutes: int | None = 600) -> dict:
     body = {
         "title": "Boundary goal",
         "description": "Boundary case.",
@@ -350,7 +350,11 @@ def test_scale_315_tasks_stats_and_calendar(app_client) -> None:
 
     client, emails = app_client
     _register(client, emails)
-    goal = _goal(client, date.today() + timedelta(days=365), minutes=300)
+    # No weekly capacity: this case measures stats/calendar at 315 tasks, not
+    # capacity placement. Since D-2026-11-16-01 a 300-minute cap would make the
+    # deterministic planner refuse (315 x 100 minutes cannot fit in 52 x 300),
+    # so the goal is created without one — U-12/Q1 are simply not applicable.
+    goal = _goal(client, date.today() + timedelta(days=365), minutes=None)
     confirmations = 105
 
     for _ in range(confirmations):

@@ -391,7 +391,14 @@ def run_confirmation(
                 )
 
             current = capture_source(session, goal)
-            diffs = evaluate_commands(proposal.commands, current)
+            # Re-check against the CURRENT goal state, including the weekly
+            # capacity (Q1, D-2026-11-16-01): a proposal generated under a
+            # higher weeklyAvailableMinutes is rejected here after the user
+            # lowered it, before any row is written.
+            diffs = evaluate_commands(
+                proposal.commands, current,
+                weekly_capacity=goal.weekly_available_minutes,
+            )
             _ = diffs  # validation only; the stored diffs stay untouched
 
             applied_entities = _apply_commands(session, goal, proposal, execution_id, current)
