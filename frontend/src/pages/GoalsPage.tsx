@@ -1,6 +1,5 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import { Settings2 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
@@ -18,7 +17,6 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
-import { NumberTicker } from '../components/ui/number-ticker';
 import { useDemoStore } from '../store';
 import type { ExecutionLog, Goal, GoalStats, Task } from '../types';
 import { daysBetween, todayISO } from '../utils/due';
@@ -54,7 +52,6 @@ export function GoalsPage() {
   const { state, reset, seedDemoData, resetDemoData, mode, loading, error, getStats } =
     useDemoStore();
   const real = mode === 'api';
-  const reduce = useReducedMotion();
   const [keyword, setKeyword] = useState('');
   const [segment, setSegment] = useState<Segment>('all');
   const [resetOpen, setResetOpen] = useState(false);
@@ -177,34 +174,14 @@ export function GoalsPage() {
     }
   }
 
-  const kpis: { label: string; value: number; suffix?: string; hint: string }[] = [
-    {
-      label: '进行中',
-      value: totals.activeGoals,
-      hint: '',
-    },
-    {
-      label: '完成率',
-      value: percentOf(totals.completionRate),
-      suffix: '%',
-      hint: `${totals.completedTasks} / ${totals.totalTasks} 项任务`,
-    },
-    {
-      label: '逾期',
-      value: totals.overdueTasks,
-      hint:
-        totals.dueSoonTasks > 0 ? `另有 ${totals.dueSoonTasks} 项 3 天内到期` : '暂无 3 天内到期',
-    },
-    {
-      label: '本周投入',
-      value: totals.weekActual,
-      hint: `计划 ${formatMinutes(totals.weekPlanned)}`,
-    },
-  ];
-
   return (
     <PageContainer
       title="目标"
+      meta={
+        <span className="tabular-nums">
+          {`进行中 ${totals.activeGoals} · 完成率 ${percentOf(totals.completionRate)}% · 逾期 ${totals.overdueTasks} · 本周投入 ${formatMinutes(totals.weekActual)}`}
+        </span>
+      }
       extra={
         <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
       }
@@ -214,6 +191,7 @@ export function GoalsPage() {
           variant="error"
           title="目标读取失败"
           description="点「重试」再读一次。"
+          result="读到之后，目标会回到这张列表。"
           actions={
             <Button variant="outline" onClick={() => void reset()}>
               重试
@@ -225,6 +203,8 @@ export function GoalsPage() {
       ) : state.goals.length === 0 ? (
         <EmptyState
           title="还没有目标"
+          description="先新建一个目标，或填入演示数据。"
+          result="建好之后，目标会出现在这张列表里。"
           actions={
             <>
               <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
@@ -236,31 +216,7 @@ export function GoalsPage() {
         />
       ) : (
         <>
-          {/* 摘要带：统计降为一行事实，权重低于下方目标卡 */}
-          <dl className="mb-8 flex flex-wrap items-baseline gap-x-10 gap-y-3">
-            {kpis.map((item) => (
-              <div key={item.label} className="flex items-baseline gap-2">
-                <dt className="gr-micro text-[var(--gr-muted)]">{item.label}</dt>
-                <dd className="m-0 flex items-baseline gap-2">
-                  <span className="font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                    {item.label === '本周投入' ? formatMinutes(item.value) : (
-                      <>
-                        <NumberTicker value={item.value} />
-                        {item.suffix ?? ''}
-                      </>
-                    )}
-                  </span>
-                  {item.hint ? (
-                    <span className="hidden text-2xs text-[var(--gr-muted)] tabular-nums sm:inline">
-                      {item.hint}
-                    </span>
-                  ) : null}
-                </dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gr-hairline)] pb-3">
             <div className="flex items-center gap-1">
               {(['all', 'active', 'done'] as Segment[]).map((key) => (
                 <Button
@@ -305,6 +261,8 @@ export function GoalsPage() {
             <EmptyState
               variant="no-result"
               title="没有符合筛选的目标"
+              description="清空筛选后再看全部目标。"
+              result="符合条件的目标会回到这张列表。"
               actions={
                 <Button
                   variant="outline"
@@ -318,30 +276,21 @@ export function GoalsPage() {
               }
             />
           ) : (
-            <motion.ul className="m-0 grid list-none gap-5 p-0 md:grid-cols-2 xl:grid-cols-3">
-              {data.map((row, index) => {
+            <ul className="m-0 list-none border-t border-[var(--gr-hairline)] p-0">
+              {data.map((row) => {
                 const percent = percentOf(row.stats?.completionRate ?? null);
                 const completed =
                   row.stats !== null &&
                   row.stats.totalTasks > 0 &&
                   row.stats.completedTasks === row.stats.totalTasks;
                 return (
-                  <motion.li
-                    key={row.goal.goalId}
-                    initial={reduce ? false : { opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: 0.18,
-                      delay: reduce ? 0 : index * 0.04,
-                      ease: [0.2, 0, 0, 1],
-                    }}
-                  >
+                  <li key={row.goal.goalId} className="border-b border-[var(--gr-hairline)]">
                     <Link
                       to={`/goals/${row.goal.goalId}`}
-                      className="gr-card gr-card--interactive group flex h-full flex-col gap-4 rounded-lg p-5"
+                      className="group flex flex-col gap-2 py-3 hover:bg-hover"
                     >
-                      <div className="flex flex-col gap-2">
-                        <h2 className="m-0 text-lg leading-6 font-semibold text-[var(--gr-ink)] group-hover:underline group-hover:decoration-[var(--gr-accent)] group-hover:underline-offset-4">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:underline">
                           {row.goal.title}
                         </h2>
                         <span className="flex flex-wrap items-center gap-1.5">
@@ -357,63 +306,38 @@ export function GoalsPage() {
                             {completed ? '已完成' : row.stats?.totalTasks === 0 ? '未开始' : '进行中'}
                           </StatusTag>
                         </span>
+                        <span className="font-mono text-xs tabular-nums text-muted-foreground">{percent}%</span>
                       </div>
-
-                      <div className="flex items-center gap-2">
-                        <ProgressBar
-                          className="flex-1"
-                          size="sm"
-                          value={percent}
-                          label={`${row.goal.title} 完成率 ${percent}%`}
-                        />
-                        <span className="font-mono text-sm leading-none font-medium text-[var(--gr-ink)] tabular-nums">
-                          {percent}%
+                      <ProgressBar
+                        size="sm"
+                        value={percent}
+                        label={`${row.goal.title} 完成率 ${percent}%`}
+                      />
+                      <p className="m-0 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span>
+                          下一步{' '}
+                          {row.nextTask ? (
+                            <>
+                              <span className="text-foreground">{row.nextTask.title}</span>
+                              {' '}
+                              <span>{relativeDueLabel(row.nextTask.dueDate, dayjs(today))}</span>
+                            </>
+                          ) : (
+                            '没有待办任务'
+                          )}
                         </span>
-                      </div>
-
-                      <div className="flex flex-col gap-1">
-                        <span className="gr-micro text-[var(--gr-muted)]">下一步</span>
-                        {row.nextTask ? (
-                          <>
-                            <span className="truncate text-sm font-medium text-[var(--gr-ink)]">
-                              {row.nextTask.title}
-                            </span>
-                            <span className="text-xs text-[var(--gr-muted)]">
-                              {relativeDueLabel(row.nextTask.dueDate, dayjs(today))}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-sm text-[var(--gr-muted)]">没有待办任务</span>
-                        )}
-                      </div>
-
-                      <dl className="m-0 mt-auto grid grid-cols-2 gap-6 pt-1">
-                        <div>
-                          <dt className="gr-micro text-[var(--gr-muted)]">截止日</dt>
-                          <dd className="m-0 mt-1 whitespace-nowrap font-mono text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                            {formatDateCN(row.goal.dueDate)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="gr-micro text-[var(--gr-muted)]">投入 / 计划</dt>
-                          {/* 窄卡里两行对齐：标签在左、数值右对齐，避免长数值折行后左右参差 */}
-                          <dd className="m-0 mt-1 grid grid-cols-[auto_1fr] items-baseline gap-x-2 text-sm font-medium text-[var(--gr-ink)] tabular-nums">
-                            {row.stats ? (
-                              <>
-                                <span className="text-xs font-normal text-[var(--gr-muted)]">已投入</span>
-                                <span className="text-right">{formatMinutes(row.stats.actualMinutes)}</span>
-                                <span className="text-xs font-normal text-[var(--gr-muted)]">计划</span>
-                                <span className="text-right">{formatMinutes(row.stats.plannedMinutes)}</span>
-                              </>
-                            ) : '—'}
-                          </dd>
-                        </div>
-                      </dl>
+                        <span>截止日 {formatDateCN(row.goal.dueDate)}</span>
+                        <span>
+                          {row.stats
+                            ? `已投入 ${formatMinutes(row.stats.actualMinutes)} / 计划 ${formatMinutes(row.stats.plannedMinutes)}`
+                            : '投入 / 计划 —'}
+                        </span>
+                      </p>
                     </Link>
-                  </motion.li>
+                  </li>
                 );
               })}
-            </motion.ul>
+            </ul>
           )}
 
           {/* 最近执行：只读流水，用留白与上方目标卡分组，不再用横线切分 */}

@@ -30,7 +30,9 @@
 
 2026-11-16 注记五（收尾交接复验，15:21–15:26）：在 `main`=`999612c` 上做全量复验，结论与冻结口径一致——后端 `224 passed, 1 warning in 95.22s`（`--cov=app` → `3192 statements / 180 missed / 94%`）、`ruff check app tests` → `All checks passed!`、`mypy app` → `Success: no issues found in 51 source files`、前端 `npm test` → `30 文件 / 195 用例`（21.14s）、对外契约 `33 路径 / 40 操作`（本机含 demo `35/42`）、迁移单 head `0009_model_settings_audit`、5 个 GoalRoute 容器 healthy 且 `frontend-app` 服务的 `index-ojc64Slb.js` 与 `frontend/dist` 一致、`/` 与 `/api/v1/ready` 均 200、开放 PR 0、最近 CI run `43821306394` success。工作树干净（`git status --short` 空），本地仅 `main` 一个分支。**两项留给用户拍板**：① 前端 UI/UX 重构的后续内页（第一刀已由程序总负责人授权并开工，见注记六）；② 演示数据 2 条待审方案是否保留（比文档口径多 1 条）。生产与共享环境仍 **BLOCK**。
 
-2026-11-16 注记六（`GR-T-155` 第一刀）：程序总负责人授权前端先改共享外壳、今天页和登录页，对照现有后端能力，不新增功能、不改接口。设计说明见 [`docs/frontend/ui-refresh.md`](frontend/ui-refresh.md)。目标内页、统计和模型配置留到后续 PR。生产与共享环境仍 **BLOCK**。
+2026-11-16 注记六（`GR-T-155` 第一刀）：外壳、今天页和登录页已合入。设计说明见 [`docs/frontend/ui-refresh.md`](frontend/ui-refresh.md)。
+
+2026-11-16 注记七（`GR-T-155` 第二轮）：程序总负责人要求按产品语言重排目标列表、新建目标、概览、任务、看板和执行，并修正窄屏顶栏账户名截断。方案预览、方案历史、会话、日历内页、统计和模型配置留到后续 PR。生产与共享环境仍 **BLOCK**。
 
 ## 2. 闸门
 

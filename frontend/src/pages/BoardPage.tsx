@@ -9,7 +9,7 @@ import { InlineTitleEditor } from '../components/InlineTitleEditor';
 import { TaskStatusSelect } from '../components/StatusTag';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
-import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
+import { useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { tasksForGoal } from '../mock/engine';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -168,11 +168,6 @@ export function BoardPage() {
 
   return (
     <div className="w-full">
-      {/* 视图切换是内容区控件：放进浅底工具条，与上方带下划线的导航 tab 区分层级 */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--gr-board-col)] px-3 py-2">
-        <span className="text-xs font-medium text-muted-foreground">任务视图</span>
-        <TaskViewSwitch goalId={goal.goalId} current="board" />
-      </div>
       {failure ? (
         <div className="board-failure">
           <Alert

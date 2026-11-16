@@ -183,7 +183,40 @@ export function ExecutionPage() {
             <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>打开方案预览</Button>
           }
         />
-      ) : null}
+      ) : (
+        <section id="execution-form" className="mb-8 border-b border-[var(--gr-hairline)] pb-6" aria-label="记录一次">
+          <h2 className="execution-section__title">记录一次</h2>
+          <div className="execution-form">
+            <ExecutionLogForm
+              tasks={tasks}
+              initialTaskId={knownTask ? taskId : undefined}
+              onSubmit={(values) => {
+                void addLog({
+                  logId: createId('log'),
+                  goalId: goal.goalId,
+                  taskId: values.taskId,
+                  actualMinutes: values.actualMinutes,
+                  outcome: values.outcome,
+                  note: values.note,
+                  recordedAt: values.recordedAt,
+                }).then((outcome) => {
+                  if (outcome.ok) {
+                    toast.success(outcome.message);
+                    setResult(outcome.message);
+                  } else {
+                    toast.error(outcome.message);
+                  }
+                });
+              }}
+            />
+          </div>
+          {result ? (
+            <p className="execution-result" role="status">
+              {result}
+            </p>
+          ) : null}
+        </section>
+      )}
       <section className="execution-result-table" aria-label="全部记录">
         <h2 className="execution-section__title">全部记录</h2>
         <DataTable<ExecutionLog>
@@ -219,40 +252,6 @@ export function ExecutionPage() {
           }}
         />
       </section>
-      {tasks.length > 0 ? (
-        <section id="execution-form" className="gr-card mt-6 p-5" aria-label="记录一次">
-          <h2 className="execution-section__title">记录一次</h2>
-          <div className="execution-form">
-            <ExecutionLogForm
-              tasks={tasks}
-              initialTaskId={knownTask ? taskId : undefined}
-              onSubmit={(values) => {
-                void addLog({
-                  logId: createId('log'),
-                  goalId: goal.goalId,
-                  taskId: values.taskId,
-                  actualMinutes: values.actualMinutes,
-                  outcome: values.outcome,
-                  note: values.note,
-                  recordedAt: values.recordedAt,
-                }).then((outcome) => {
-                  if (outcome.ok) {
-                    toast.success(outcome.message);
-                    setResult(outcome.message);
-                  } else {
-                    toast.error(outcome.message);
-                  }
-                });
-              }}
-            />
-          </div>
-          {result ? (
-            <p className="execution-result" role="status">
-              {result}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
 
       <Dialog
         open={editing !== null}

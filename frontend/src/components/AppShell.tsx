@@ -335,14 +335,14 @@ export function AppShell() {
         <Button
           variant="ghost"
           size={iconOnly ? 'icon-lg' : 'sm'}
-          className={cn('font-normal', iconOnly ? '' : 'h-8 max-w-full gap-2 px-1.5')}
+          className={cn('shrink-0 font-normal', iconOnly ? '' : 'h-8 gap-2 px-1.5')}
           aria-label={`账户：${displayName}`}
         >
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-2xs font-medium text-foreground">
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-2xs font-medium text-foreground" aria-hidden="true">
             {displayName.slice(0, 1)}
           </span>
           {iconOnly ? null : (
-            <span className="truncate text-[13px] text-muted-foreground">{displayName}</span>
+            <span className="whitespace-nowrap text-[13px] text-foreground">{displayName}</span>
           )}
         </Button>
       </DropdownMenuTrigger>
@@ -487,10 +487,10 @@ export function AppShell() {
                 <SidebarFooter collapsed={false} api={mode === 'api'} />
               </SheetContent>
             </Sheet>
-            <span className="text-[15px] font-semibold tracking-[-0.02em]">GoalRoute</span>
-            <div className="ml-auto flex items-center">
+            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.02em]">GoalRoute</span>
+            <div className="ml-auto flex shrink-0 items-center">
               {themeButton}
-              {accountMenu(true)}
+              {accountMenu(false)}
             </div>
           </header>
 

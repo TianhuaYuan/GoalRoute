@@ -58,7 +58,7 @@ export function GoalProgressSummary({
 
   return (
     <section aria-label="进度摘要" aria-busy={loading} className="flex flex-col gap-3">
-      <div className="grid gap-6 rounded-lg border border-[var(--gr-hairline)] bg-[var(--gr-surface)] p-5 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:gap-8">
+      <div className="grid gap-6 border-b border-[var(--gr-hairline)] pb-6 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:gap-10">
         <div className="min-w-0">
           <p className="gr-label m-0">完成率</p>
           <p className="m-0 mt-1 text-xl leading-7 font-semibold tabular-nums text-[var(--gr-ink)]">

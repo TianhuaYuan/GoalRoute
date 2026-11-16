@@ -55,7 +55,10 @@ export function GoalNewPage() {
     <PageContainer
       title="新建目标"
     >
-      <form className="grid max-w-[640px] gap-6" onSubmit={submit} noValidate>
+      <p className="m-0 mb-6 max-w-[40em] text-sm leading-6 text-muted-foreground">
+        写上期限、每周能投入的时间和完成标准。创建之后可以再生成初始计划。
+      </p>
+      <form className="grid max-w-[560px] gap-4 border-t border-[var(--gr-hairline)] pt-6" onSubmit={submit} noValidate>
         <div className="grid gap-2">
           <Label htmlFor="goal-title">标题</Label>
           <Input
@@ -154,7 +157,10 @@ export function GoalNewPage() {
             </p>
           ) : null}
         </div>
-        <div>
+        <div className="flex items-center justify-end gap-2 border-t border-[var(--gr-hairline)] pt-4">
+          <Button type="button" variant="outline" onClick={() => navigate('/goals')}>
+            取消
+          </Button>
           <Button type="submit">创建目标</Button>
         </div>
       </form>

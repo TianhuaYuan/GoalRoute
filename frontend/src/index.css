@@ -833,6 +833,14 @@ body {
   margin-top: var(--gr-space-5);
 }
 
+.detail-facts-section--aside {
+  margin-top: 0;
+}
+
+.detail-facts-section--aside .detail-facts {
+  grid-template-columns: 1fr;
+}
+
 .detail-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
