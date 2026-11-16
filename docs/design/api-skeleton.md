@@ -393,9 +393,9 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 
 > 状态：**本机开发实现记录**。本节由两道证据共同约束：运行时 `/openapi.json` 实测，以及 `backend/tests/api/test_openapi_contract.py` 的集合断言（增删改路由必须先同步本节与该测试，否则 CI 失败）。本节不新增冻结契约，也不解除生产/共享 BLOCK。
 
-### 14.1 实测路由表（对外契约 32 条路径 / 39 个操作；本机 `demo` 2 条另计，完整表为 34/41）
+### 14.1 实测路由表（对外契约 33 条路径 / 40 个操作；本机 `demo` 2 条另计，完整表为 35/42）
 
-> **口径以本行为准（2026-11-14 实测，唯一真值）：32 条路径 / 39 个操作**（GET 22、POST 12、PATCH 3、PUT 2；**不含** `POST /api/v1/demo/seed`、`POST /api/v1/demo/reset` 两条本机演示入口。本机 `/openapi.json` 会注册这两条（默认关闭，调用返回 `404`），计数为 `34/41`；下方表格是完整 34/41 列表）。
+> **口径以本行为准（2026-11-16 实测，唯一真值）：33 条路径 / 40 个操作**（GET 23、POST 12、PATCH 3、PUT 2；**不含** `POST /api/v1/demo/seed`、`POST /api/v1/demo/reset` 两条本机演示入口。本机 `/openapi.json` 会注册这两条（默认关闭，调用返回 `404`），计数为 `35/42`；下方表格是完整 35/42 列表）。2026-11-14 时点为 32/39，#243 新增 `GET /api/v1/execution-logs?from=&to=` 后为 33/40。
 > 复现命令（后端起来后执行）：
 >
 > ```powershell
