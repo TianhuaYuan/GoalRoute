@@ -1,7 +1,7 @@
 # GoalRoute Agent 交接手册
 
 > 面向：从零接手本仓库的 agent 或人。先读本页，再按 §11 看专题文档，不要先翻历史聊天记录。
-> 基线：`origin/main` = `999612c`（2026-11-16 收尾交接：逐页点检 `GR-T-153` 入库后完成全量复核——后端 224 passed、前端 30 文件 195 用例、对外 33 路径 40 操作、运行栈服务 `index-ojc64Slb.js` 全部复验通过；**其后仅有文档登记提交**，若 head 已前移一格属正常，以 `git rev-parse origin/main` 为准）；当日自有六提交：`c06af04` TodayPage 日期漂移修复 → `ec36128` Q1 周容量校验拒绝（`D-2026-11-16-01`）→ `04f2735` 文档对齐与 2026-11-16 证据 → `d9e5fdc` 台账哈希回填 → `856132c` 推送结果记录 → `ea3e830` 运行源切回工作树并复验；其前 `575568b` 为 #264 Card 组件阴影改用 `--gr-shadow-card` 与 `.gr-card` 对齐）。其前 2026-11-15 设计批余下链：`be62491` 为 #263 确认条上方留 73px、`983e41e` 为 #262 空态收敛到 `EmptyState`、`ae9f6b6` 为 #261 模型配置热更新 API 客户端测试、`d7468f2` 为 #260 确认条收到 57px 与差异保留项折叠分组、`6b4563a` 为 #259 页面层局部收口与统计页减重、`2a709c2` 为 #258 execution-logs 边界用例、`6dbb6c6` 为 #257 目标页 GitHub 仓库页式页头与六链接 tab、`4c2bd0c` 为 #256 受阻任务不再显示「记录受阻」、`0a35475` 为 #255 表格容器不设 12px 硬约束测试、`26d5499` 为 #254 表头字号回口径、`d5e3b63` 为 #253 全局一致性收口（边框/字号/控件/焦点环/术语）、`a83cfb3` 为 #252 行尾「⋯」菜单（延期到今天/打开任务/记录受阻）、`9a51af8` 为 #251 表体回到 13px、`a54825e` 为 #250「3 天内到期」上海日界、`fbbd20a` 为 #249 设计系统层对齐 Primer、`0297418` 为 #248 跨天提示刷新且列表不重排、`6babe0e` 为 #246 今天页状态句与今天已记汇总、`1522912` 为 #245 登录字段级 aria-invalid、`8bca6ff` 为 #244 答辩脚本按目标分工、`78c4aaf` 为 #243 按日执行记录查询接口、`348c59e` 为 #242 行内记一笔表单化、`32f4d08` 为 #241 按 `27f1176` 重拍 27 张截图、`04a5aef` 为 #240 统计页余下五类组件收敛、`6d40fbf` 为 #239 视图切换 roving tabindex、`819efeb` 为 #238 字号阶梯口径文档；再前 `27f1176` 为 #237 截图重拍清单与状态口径、`205ec79` 为 #233 区分「找不到」与「读取失败」、`17b3225` 为 #235 新增 `/today` 并作为默认落点、`8f76561` 为 #236 交接手册刷新、`ec246d2` 为 #234、`e703d20` 为 #232、`8be7bff` 为 #231、`b49ccd6` 为 #230；再前 `c8e8b52` 为 #226 交接文档刷新、`3bf0209` 为 #225 PR-C 第一批落地、`17e07e5` 为 #224 PR-D 清点、`80e0110` 为 #223 PR-B 文案、`16e4dc0` 为 #222、`27b25cb` 为 #221、`2372bb1` 为 #220 PR-B1 表格自适应、`61d5298` 为 #219、`cdba449` 为 #218、`5e77dd6` 为 #217、`783bcda` 为 #216 PR-A 字号阶梯与默认 6 列、`0845ffe` 为 #213 时区口径；再前 `08b6479` 为 #206 视觉收尾、`2ed185d` 为 #194 模型配置页与运行期热更新、`b53e501` 为 #189 第五轮深色主题与证据入库。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
+> 基线：`origin/main` = `74f9276`（完整 `74f927688dfb31779e530bd66d299644d5dc2e05`，2026-11-16，#268 squash）。`GR-T-155` 计划内页面已全部在 `main`：#266 `a88f660`（更安静的外壳、GitHub 式目标页头、登录与今天，浅色与深色）、#267 `fd0672d`（目标列表、新建目标、概览、任务与看板同一页签、执行；另有 390px 账户名、执行记录上下排列、目标页签可滚动、手写 `YYYY-MM-DD`）、#268 `74f9276`（合并前 head `c3cda2ccd60602c9d59fa1be3e53eb5cc4ccc098`；frontend 与 backend 的 GitHub Actions 均为 success。方案预览与确认写入保持不变，并重排方案历史、会话、目标日历（FullCalendar 7）、统计（ECharts 6）、模型配置。390px 下打开「方案历史」或「会话记录」时，该页签在首次绘制和路由变化时自动完整进入视野。演示条里一处小写 “api” 改为 “API”）。临时收口：不新开界面刷新切片，直到程序总负责人恢复。#268 后本机前端 `npm test` 为 31 文件 / 198 用例全过、`npx tsc -b` 通过。后端未在 #268 改动；上次实测仍是 `999612c` 的后端 **224 passed**、覆盖率 **3192/180/94%**、对外 **33 路径 / 40 操作**，本次未再复测，冻结口径不移动。本地检出可能落后于 `origin/main`，不要静默 pull，先用 `git rev-parse` 与 `git status` 核对。此前 `999612c`（2026-11-16 收尾交接：逐页点检 `GR-T-153` 入库后完成全量复核——后端 224 passed、前端 30 文件 195 用例、对外 33 路径 40 操作、运行栈服务 `index-ojc64Slb.js` 全部复验通过）。该提交当日自有六提交：`c06af04` TodayPage 日期漂移修复 → `ec36128` Q1 周容量校验拒绝（`D-2026-11-16-01`）→ `04f2735` 文档对齐与 2026-11-16 证据 → `d9e5fdc` 台账哈希回填 → `856132c` 推送结果记录 → `ea3e830` 运行源切回工作树并复验；其前 `575568b` 为 #264 Card 组件阴影改用 `--gr-shadow-card` 与 `.gr-card` 对齐。其前 2026-11-15 设计批余下链：`be62491` 为 #263 确认条上方留 73px、`983e41e` 为 #262 空态收敛到 `EmptyState`、`ae9f6b6` 为 #261 模型配置热更新 API 客户端测试、`d7468f2` 为 #260 确认条收到 57px 与差异保留项折叠分组、`6b4563a` 为 #259 页面层局部收口与统计页减重、`2a709c2` 为 #258 execution-logs 边界用例、`6dbb6c6` 为 #257 目标页 GitHub 仓库页式页头与六链接 tab、`4c2bd0c` 为 #256 受阻任务不再显示「记录受阻」、`0a35475` 为 #255 表格容器不设 12px 硬约束测试、`26d5499` 为 #254 表头字号回口径、`d5e3b63` 为 #253 全局一致性收口（边框/字号/控件/焦点环/术语）、`a83cfb3` 为 #252 行尾「⋯」菜单（延期到今天/打开任务/记录受阻）、`9a51af8` 为 #251 表体回到 13px、`a54825e` 为 #250「3 天内到期」上海日界、`fbbd20a` 为 #249 设计系统层对齐 Primer、`0297418` 为 #248 跨天提示刷新且列表不重排、`6babe0e` 为 #246 今天页状态句与今天已记汇总、`1522912` 为 #245 登录字段级 aria-invalid、`8bca6ff` 为 #244 答辩脚本按目标分工、`78c4aaf` 为 #243 按日执行记录查询接口、`348c59e` 为 #242 行内记一笔表单化、`32f4d08` 为 #241 按 `27f1176` 重拍 27 张截图、`04a5aef` 为 #240 统计页余下五类组件收敛、`6d40fbf` 为 #239 视图切换 roving tabindex、`819efeb` 为 #238 字号阶梯口径文档；再前 `27f1176` 为 #237 截图重拍清单与状态口径、`205ec79` 为 #233 区分「找不到」与「读取失败」、`17b3225` 为 #235 新增 `/today` 并作为默认落点、`8f76561` 为 #236 交接手册刷新、`ec246d2` 为 #234、`e703d20` 为 #232、`8be7bff` 为 #231、`b49ccd6` 为 #230；再前 `c8e8b52` 为 #226 交接文档刷新、`3bf0209` 为 #225 PR-C 第一批落地、`17e07e5` 为 #224 PR-D 清点、`80e0110` 为 #223 PR-B 文案、`16e4dc0` 为 #222、`27b25cb` 为 #221、`2372bb1` 为 #220 PR-B1 表格自适应、`61d5298` 为 #219、`cdba449` 为 #218、`5e77dd6` 为 #217、`783bcda` 为 #216 PR-A 字号阶梯与默认 6 列、`0845ffe` 为 #213 时区口径；再前 `08b6479` 为 #206 视觉收尾、`2ed185d` 为 #194 模型配置页与运行期热更新、`b53e501` 为 #189 第五轮深色主题与证据入库。本页所有状态都括注实测命令或文档出处；无出处的判断标「未验证」。
 > 本页不复制其他文档正文，只给结论、命令和链接。
 
 ## 三十秒看完
@@ -9,11 +9,11 @@
 | 问题 | 答案 |
 | --- | --- |
 | 这是什么 | 个人学习/个人项目的中长期目标规划与执行系统。模型只读业务数据、产出**待审方案**，用户确认后由后端原子写入 |
-| 现在在哪 | `origin/main` = `999612c`（2026-11-16 收尾交接：真实 provider UI 点检 9/9、逐页点检 13/13、冻结口径整批移动均已入库并复验；开放 PR 0、当日 CI 全 success；**运行源为工作树**，见 §4.1）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）、模型配置页 `/settings/model`（数据库优先于 `.env`，密钥只写不读，保存即时生效、不重启后端）均已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）。2026-11-15 设计主线：PR-A 字号阶梯与任务表默认 6 列、PR-B1 表格自适应（1024 零横滚）、PR-B 文案、PR-C 第一批（#225 面包屑/圆角/按钮/进度条）与后续收敛（#240 统计页、#253 全局一致性、#262 空态 `EmptyState`、#264 Card 阴影）、PR-D1/D2（#231 焦点环 / #233 找不到≠读取失败）、PR-E1 `/today` 默认落点（#235）及其后续迭代（#242 行内表单、#246/#248 状态句与跨天提示、#252「⋯」菜单、#256 受阻口径）、#249 设计系统对齐 Primer、#257 目标页 GitHub 式页头、#243 后端按日执行记录接口均已合；截图已于 2026-11-15 按 `27f1176` 重拍 27 张（见 [`05-test-evidence-index.md`](../thesis/05-test-evidence-index.md) §3.1 与 §10.6）。2026-11-16 收尾实测（`main`=`999612c`）：后端 **224 passed**（28 文件）、覆盖率 **3192/180/94%**、前端 **30 文件 / 195 用例**、OpenAPI 对外 **33 路径 / 40 操作**；冻结口径已随 `D-2026-11-16-02` **整批移动**到上述实测值（docx 41 页 22103 字 19 表 5 图） |
+| 现在在哪 | `origin/main` = `74f9276`（完整 `74f927688dfb31779e530bd66d299644d5dc2e05`，#268）。`GR-T-155` 计划内页面已合入（#266 `a88f660`、#267 `fd0672d`、#268 `74f9276`），见 §10.7 与 [`ui-refresh.md`](../frontend/ui-refresh.md)。#268 后本机前端 31 文件 / 198 用例全过、`npx tsc -b` 通过；后端 **224 passed**、覆盖率 **3192/180/94%**、对外 **33 路径 / 40 操作** 保持 `999612c` 的上次实测，本次未再复测。栈不变：React 19 + Tailwind 4 + Radix/shadcn + FullCalendar 7 + ECharts 6，无 antd；本轮界面刷新不改后端 API、鉴权与确认写入。此前 `999612c`（2026-11-16 收尾交接：真实 provider UI 点检 9/9、逐页点检 13/13、冻结口径整批移动均已入库并复验；开放 PR 0、当日 CI 全 success；**运行源为工作树**，见 §4.1）。真实模型已接入（DeepSeek `deepseek-flash`，`D-2026-11-13-01`），评测集 v3（10 例六断言全量）+ 质量口径 v1 十轮分布落地，现行提示词 **v2.3**；方案历史页（R11/R5）与会话页（R12）、模型配置页 `/settings/model`（数据库优先于 `.env`，密钥只写不读，保存即时生效、不重启后端）均已上线；第五轮深色主题与语义色 token 已合入（#189，设计决定见 [doc 12](../design/12-visual-and-motion-references.md) §10）。2026-11-15 设计主线：PR-A 字号阶梯与任务表默认 6 列、PR-B1 表格自适应（1024 零横滚）、PR-B 文案、PR-C 第一批（#225 面包屑/圆角/按钮/进度条）与后续收敛（#240 统计页、#253 全局一致性、#262 空态 `EmptyState`、#264 Card 阴影）、PR-D1/D2（#231 焦点环 / #233 找不到≠读取失败）、PR-E1 `/today` 默认落点（#235）及其后续迭代（#242 行内表单、#246/#248 状态句与跨天提示、#252「⋯」菜单、#256 受阻口径）、#249 设计系统对齐 Primer、#257 目标页 GitHub 式页头、#243 后端按日执行记录接口均已合；截图已于 2026-11-15 按 `27f1176` 重拍 27 张（见 [`05-test-evidence-index.md`](../thesis/05-test-evidence-index.md) §3.1 与 §10.6）。2026-11-16 收尾实测（`main`=`999612c`）：后端 **224 passed**（28 文件）、覆盖率 **3192/180/94%**、前端 **30 文件 / 195 用例**、OpenAPI 对外 **33 路径 / 40 操作**；冻结口径已随 `D-2026-11-16-02` **整批移动**到上述实测值（docx 41 页 22103 字 19 表 5 图） |
 | 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-15 按 `27f1176` 重拍彩排截图（12 张，看板/执行/日历与方案/任务分目标执行）；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）已升级为服务端校验拒绝（`D-2026-11-16-01`，已合入）：empty-goal 类物理冲突场景的模型违规被拒绝并回退确定性 planner，物理放不下时生成 502 带原因——**历史「系统性失败」缺口已闭合，剩余为消融/对比类研究性工作**；② 完整业务联调：接口级证据 + 真实 provider UI 点检（9/9）+ **逐页点检 13/13**（含深色抽检，[`ui-sweep`](../testing/evidence/2026-11-16/ui-sweep/ui-sweep.json)）均已落地，剩余为答辩前的真人走查；③ 消融与其他模型/温度对比未做（分布仅单一配置） |
-| 下一步做什么 | `GR-T-155` 进行中：六张剩余内页（方案预览、方案历史、会话、日历、统计、模型配置）已在本轮重排。见 [`ui-refresh.md`](../frontend/ui-refresh.md) |
+| 下一步做什么 | 临时收口，停在 `74f9276`。不新开界面刷新切片，直到程序总负责人恢复。下一位程序总负责人从 §10.7 继续，派工只用角色标题（程序总负责人 / 产品文档 / 后端 / 前端 / 测试 / 项目赞助人）。页面范围已落地；余量是打磨与日后审阅。既有阻塞保持：生产与共享环境 BLOCK；真实模型密钥仍由项目赞助人提供；§10.4 两项演示数据仍待审阅。本地检出可能落后于 `origin/main`，不要静默 pull |
 | 千万别做什么 | 把前端栈换回 antd；为测试方便关安全开关；随手改论文冻结数字；并行改同一文件 |
 
 ---
@@ -39,7 +39,7 @@
 | 类别 | 内容 | 判定标准 | 证据 |
 | --- | --- | --- | --- |
 | **必须能演示** | 8 分钟主链路：登录 → 三个演示目标 → 看板拖拽 → 执行记录保存 → 方案预览/确认 → 统计/日历 | 在 8080 上按 [defense-8min-script.md](../demo/defense-8min-script.md) 一次跑完，每步有截图或终端输出 | [evidence/2026-11-08/redesign/acceptance](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §3 全通过 |
-| **必须能复现** | 后端 `224 passed`、前端 `30 文件 / 195 用例`、OpenAPI 对外 `33 路径 / 40 操作`、迁移单 head `0009` | 命令跑出上述数字；不一致即失败 | CI run `43812790302`（#265）；[coverage-baseline](../testing/coverage-baseline.md) |
+| **必须能复现** | 冻结口径（`D-2026-11-16-02`，上次整批移动；#266–#268 后未再移动）：后端 `224 passed`、前端 `30 文件 / 195 用例`、OpenAPI 对外 `33 路径 / 40 操作`、迁移单 head `0009`。#268 后本机前端另测为 `31 文件 / 198 用例` 全过、`npx tsc -b` 通过；后端数字未再复测 | 冻结口径以整批移动为准。#268 的前端计数是合入后本机复测，不改冻结口径 | CI run `43812790302`（#265，冻结移动前）；[coverage-baseline](../testing/coverage-baseline.md)。#268 的 frontend 与 backend GitHub Actions 均为 success（本次文档同步未记 run id） |
 | **论文口径** | docx `41 页 / 22103 字 / 19 表 / 5 图`（2026-11-16 数字口径移动后 Word COM 重算统计并刷新域）；论文与答辩材料引用同一组数字 | 论文线确认后全仓一致，[PROJECT_STATUS](../PROJECT_STATUS.md) §1 | `docs/thesis/GoalRoute-毕业设计论文.docx` |
 | **加分项（不作为验收门槛）** | 单机监控栈（Prometheus/Grafana/Loki + 4 条告警）、备份恢复演练（RTO 3.79 s）、边缘限流/安全头、性能基线、315 任务规模、8 条并发用例 | 有命令与真实输出即可，不承诺生产级 | [delivery-checklist](../demo/delivery-checklist.md) §3；[evidence 目录](../testing/evidence/) |
 | **明确不承诺** | 生产可用性、真实模型生成质量、浏览器 E2E 自动化入 CI、A11 人工视觉复核（除已留证据页） | 一律按 `Not Verified` / `BLOCK` 写 | [delivery-checklist](../demo/delivery-checklist.md) §6 |
@@ -177,7 +177,7 @@ docker compose up -d --force-recreate frontend-app                # 打开 http:
 | **字号只用 token 阶梯**：12 / 13 / 16 / 20 / 24 / 28（PR-A #216 后 14 档换成 24 档），禁止 15 / 17 / 18 / 26 等中间值，也不再补 34px 档 | #175 把 `--text-*` / `--gr-text-*` 定在六档；#216 保留六档、把 14px 换为 24px 并用于板块标题（`--text-3xl` 与 `.gr-metric` 都是 28px）。没有 antd，也没有 `ConfigProvider` | tasks 页曾出现 2 个 10px 排序箭头，改 12px 后才通过；看板列头由 13px/600 改为 16px/600，与 12px hint 拉开 | `frontend/src/index.css`；`frontend/src/theme.hierarchy.test.ts` 锁定阶梯，并断言不含 `ConfigProvider` / antd；[05-visual-direction](../design/05-visual-direction-and-tokens.md) |
 | **不引入新的动画库、不引入网络字体** | `motion` + `tw-animate-css` 已够用；网络字体在离线答辩环境不可用，且有隐私与首屏成本 | 字体走系统栈（`theme.tsx` 的 `fontFamily` / `fontFamilyCode`）；换字体会让全部截图证据失真 | 新增依赖必须能对应明确需求；`index.css` 不应出现 `@import url(...)` |
 | **安全默认不许为测试降级**：`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false` | 这些是产品红线，不是环境变量便利项 | ① 测试曾被 Secure cookie 打红，正确修法是 conftest 固定策略；② CSRF 非 ASCII 曾 500，是真实漏洞修复 | `backend/tests/conftest.py`、`test_security_negative.py` |
-| **已冻结数字不许随手改**：`224 passed`（2026-11-16 Q1 容量校验 +5；此前 214→201→200→197→165）、`3192 语句 / 180 missed / 94%`（此前 2836/169→2806/168→2177/197）、`30 文件 / 195 用例`（2026-11-16 本机与 CI 实测；此前 26/163→25/158→24/151→20/129）、`33 路径 / 40 操作`（此前 30/36）、docx 页数与表图数按最近一次重生成实测（2026-11-16 为 `41 页 / 22103 字 / 19 表 / 5 图`；此前 40 页 / 22073 字） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动（论文 md 线同批），2026-11-14 因深色主题与空态用例把前端 149→151、模型配置 +7 到 158，2026-11-15 设计批（PR-A/B1）把前端 158→163（+1 文件 / +5 用例）；之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二、三次整体移动（接入真实 provider + 评测集 v2 + 质量口径 10 轮分布）；2026-11-14 收尾对齐与模型配置（#194）；2026-11-15 PR-A/B1/PR-C/PR-D（#216–#224） | `grep -r "201 passed\|158\|30 路径"` 应一致；历史时点记录保留原数字 |
+| **已冻结数字不许随手改**：`224 passed`（2026-11-16 Q1 容量校验 +5；此前 214→201→200→197→165）、`3192 语句 / 180 missed / 94%`（此前 2836/169→2806/168→2177/197）、`30 文件 / 195 用例`（2026-11-16 本机与 CI 实测；此前 26/163→25/158→24/151→20/129；#268 合入后本机再测为 31 文件 / 198 用例，本次不移动冻结口径）、`33 路径 / 40 操作`（此前 30/36）、docx 页数与表图数按最近一次重生成实测（2026-11-16 为 `41 页 / 22103 字 / 19 表 / 5 图`；此前 40 页 / 22073 字） | 全仓多处引用，论文与答辩按同一口径；2026-11-13 经用户批准整体移动（论文 md 线同批），2026-11-14 因深色主题与空态用例把前端 149→151、模型配置 +7 到 158，2026-11-15 设计批（PR-A/B1）把前端 158→163（+1 文件 / +5 用例）；之后再改仍需论文线与工程线一起动 | 曾整轮统一刷新（#160/#161）；2026-11-13 第二、三次整体移动（接入真实 provider + 评测集 v2 + 质量口径 10 轮分布）；2026-11-14 收尾对齐与模型配置（#194）；2026-11-15 PR-A/B1/PR-C/PR-D（#216–#224） | `grep -r "201 passed\|158\|30 路径"` 应一致；历史时点记录保留原数字 |
 | **单一任务数据源**：看板/日历/统计都从同一份任务表派生 | 需求 §4.1 明确“不得为不同视图维护互相矛盾的任务副本” | 看板改状态复用 `PATCH` + `sourceVersion`（#99），没有另存副本 | 新增视图时先问：数据从哪来，写回走哪个接口 |
 | **模型不得直接改库；未确认/校验失败数据不变** | 核心流程就是“待审方案 + 用户确认” | 确认链路补了幂等、锁、崩溃恢复测试（`test_confirm.py`） | 涉及写入的 PR 必须覆盖失败路径用例 |
 | **生产/共享环境保持 BLOCK** | 缺主机、TLS、密钥托管、容量评估 | 本机能跑 ≠ 可上线；越权宣布会造成交付事故 | 文档里出现“已上线/生产可用”即为错误 |
@@ -206,7 +206,7 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 | 0 对齐 | 拉最新、确认工作区干净、确认基线 | `git fetch origin`；`git rev-parse --short origin/main`；`git status --short` |
 | 1 开分支 | 从最新 `origin/main` 开短分支 | `git switch -c fix/<scope>-<short> origin/main` |
 | 2 改 | 只改本任务相关文件；补成功与失败路径测试；同步受影响文档 | 不并行编辑同一文件；不动 `docs/thesis/`、`docs/demo/` 正文 |
-| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | `pytest -q` → `224 passed`；`ruff`/`mypy` 0 错；`npm test` → `30/195`；`npm run build` 通过 |
+| 3 本地验证 | 后端全量 + 静态检查；前端单测 + 构建；必要时迁移/接口手测 | 冻结口径仍是 `pytest -q` → `224 passed`、`npm test` → `30 文件 / 195 用例`（`999612c` 整批移动，#266–#268 后未再移动，后端未再复测）。#268 合入后本机前端复测为 `31 文件 / 198 用例` 全过、`npx tsc -b` 通过。`ruff`/`mypy` 的上次结果见 §9 `999612c` 行 |
 | 4 提 PR | 说明“做了什么 / 怎么验证 / 未做什么 / 影响数字吗” | `gh pr create`；未跑的验证必须写出来 |
 | 5 等 CI | `backend` 与 `frontend` 两个 job 都绿 | `gh pr checks --watch`；红了一律不合 |
 | 6 合并 | squash 合并、删远端分支；**合并后双证**：远端 SHA 与 PR 状态互相印证 | `gh pr merge --squash --delete-branch` → `git ls-remote origin main` + `gh pr view <n> --json state,mergeCommit` → `git pull --ff-only`；退出码 0 与「Merged」都不等于本地已更新（§5 squash 坑） |
@@ -230,10 +230,13 @@ Get-ChildItem frontend/src -Recurse -Include *.ts,*.tsx,*.css |
 
 git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `08b6479`（#206）当场实测：后端 `pytest -q`、前端 `npm test`、工作树、分支、容器、卷、演示数据、磁盘均为当场读数。
 
+**2026-11-16 临时收口（文档同步，未重跑后端、覆盖率、契约、docx 与容器）**：`origin/main` = `74f9276`（完整 `74f927688dfb31779e530bd66d299644d5dc2e05`）。#266 `a88f660`、#267 `fd0672d`、#268 `74f9276` 已 squash 合入。`GR-T-155` 计划内页面已全部在 `main`。#268 合并前 head `c3cda2ccd60602c9d59fa1be3e53eb5cc4ccc098`，frontend 与 backend 的 GitHub Actions 均为 success。#268 后本机前端 `npm test` 为 31 文件 / 198 用例全过，`npx tsc -b` 通过。后端 `224 passed`（28 文件）、覆盖率 `3192/180/94%`、对外 `33 路径 / 40 操作`、docx `41 页 / 22103 字 / 19 表 / 5 图` 保持 `999612c` 的上次实测，本次未再复测。开放 PR 数本次未核。下表「11-16 收尾」行仍是 `999612c` 的实测，沿用时注明未再复测。继续工作的入口是 §10.7。
+
 **2026-11-16 收尾更新（15:2x 实测，网络与 `gh` 均可用）**：`origin/main` = `999612c`（当日从 `575568b` 起又推了 6 个自有提交 + #265 squash 合入；逐页点检 `GR-T-153` 为最后一个）。下表标「11-16」的行是本轮实测（来源为 `D:\Project\graduation project\GoalRoute` 树，`git status` 干净、本地与远端同点）；其余行保留旧读数，不要当成今天的状态引用。**开放 PR = 0；当日全部 `ci` run success（最近 `43821306394`，1m53s）**。冻结口径已**整体移动**为 `224 / 30 文件 195 用例 / 33 路径 40 操作 / 覆盖率 3192-180-94%`（`D-2026-11-16-02`，docx 41 页）；历史读数保留在下表带日期的行里。
 
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
+| `origin/main`（11-16 临时收口） | `74f9276`（#268 squash；完整 `74f927688dfb31779e530bd66d299644d5dc2e05`；其前 `fd0672d` #267、`a88f660` #266）。`GR-T-155` 页面范围已合入。本机前端 31 文件 / 198 用例全过、`npx tsc -b` 通过。后端、覆盖率、对外契约与 docx 未再复测，仍用下一行 `999612c` 的数字 | 本次文档同步所记的已核验合并事实。写入时 `git rev-parse HEAD` 等于 `74f927688dfb31779e530bd66d299644d5dc2e05` |
 | `origin/main`（11-16 收尾） | `999612c`（2026-11-16 收尾交接实测，本地与远端同点、`git status` 干净；其前 `52e5997` 基线表述修正、`9871159` 基线对齐、`de091fc` #265 空态 CTA 实机复验、`6f19ea3` 冻结口径整批移动、`894c811` #265 合入的文档记录）。下行为当日自有提交链与 #265 前状态 | `git rev-parse origin/main`；`git ls-remote --heads origin main` 实测 |
 | `origin/main`（11-16 自有链） | `02c1b87`（#265 squash，2026-11-16 13:52：方案历史与会话记录空态不再出现两个同指向 CTA；其前 `8433059` 为当日文档基线推进）；当日六提交链与 #265 前状态见下行 | `git rev-parse origin/main`；`git fetch` 实测 |
 | `origin/main`（11-16 当日自有提交） | `ea3e830`（2026-11-16 当日六提交推送后，`git ls-remote` 已核验远端 head；其前 `d9e5fdc`/`856132c` 为推送与文档记录，再前 `575568b`（#264；其前 `be62491` #263、`983e41e` #262、`ae9f6b6` #261、`d7468f2` #260、`6b4563a` #259、`2a709c2` #258、`6dbb6c6` #257、`4c2bd0c` #256、`0a35475` #255、`26d5499` #254、`d5e3b63` #253、`a83cfb3` #252、`9a51af8` #251、`a54825e` #250、`fbbd20a` #249、`0297418` #248、`6babe0e` #246、`1522912` #245、`8bca6ff` #244、`78c4aaf` #243、`348c59e` #242、`32f4d08` #241、`04a5aef` #240、`6d40fbf` #239、`819efeb` #238、`27f1176` #237） | 本地 `git rev-parse origin/main`（上次 fetch 时点） |
@@ -260,7 +263,7 @@ git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `
 
 ## 10. 待办与遗留
 
-> 10.1–10.5 已于 2026-11-14 收尾按 `origin/main` = `8099ecb` 全部复核重写；#194 合并后再按 `2ed185d` 复测 §9。**10.6 是 2026-11-15 设计批的进展与在办清单，接手先看它。** 2026-11-08 的工作树记录已失效，不要再去 `C:\Users\Tianhua\Documents\Trae-CN\temp_20261103_01` 或同级 `GoalRoute-wt-*` 目录找东西。每项都给复核命令；未决定的事不要自行处理。
+> 10.1–10.5 已于 2026-11-14 收尾按 `origin/main` = `8099ecb` 全部复核重写；#194 合并后再按 `2ed185d` 复测 §9。**接手先看 §10.7（2026-11-16 临时收口，`main` = `74f9276`）。** §10.6 是 2026-11-15 设计批的进展与在办清单。2026-11-08 的工作树记录已失效，不要再去旧的临时克隆目录找东西。每项都给复核命令；未决定的事不要自行处理。
 
 ### 10.1 工作树与未提交改动（已关闭）
 
@@ -323,8 +326,8 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | 项 | 现状 | 需要谁 | 证据 |
 | --- | --- | --- | --- |
 | 台账 `GR-T-095` / `GR-T-096` / `GR-T-097`（A11–A13） | 均已合入。A11 由 #174 回填（#170，`bce3121`）；A12 与 A13 由 #175 合入（`8e711a6`）。A12 阶梯为 12 / 13 / 14 / 16 / 20 / 28，无 antd、无 `ConfigProvider`。A13 空态与失败态三段已写入台账。不再当作开放视觉缺口 | 不再作为第一件纯文档 PR | [TASK_LEDGER](TASK_LEDGER.md)；[acceptance README](../testing/evidence/2026-11-08/redesign/acceptance/README.md) §1、§5 |
-| 真实模型 API key | **已接入并验证**（#178）：DeepSeek `deepseek-flash`，key 仅本机 `.env`；生成 → 确认 → 追加调整全链已实机走通。演示前确认 `docker compose up -d backend` 且 `/diagnostics/...` 显示 `effective=openai` | key 保管在用户本机 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md)；[real-provider 证据](../testing/evidence/2026-11-13/real-provider/README.md) |
-| 生产/共享环境 | **BLOCK**：缺主机、域名/TLS、密钥托管、容量评估 | 用户 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 |
+| 真实模型 API key | **本机曾接入并验证**（#178）：DeepSeek `deepseek-flash`，key 曾只在本机 `.env`、不入库；生成 → 确认 → 追加调整全链已实机走通。真实模型密钥仍由项目赞助人提供。本次不重开为问题，不指派到具名个人 | 项目赞助人 | `.env.example`；[MODEL_PROVIDER_SETUP](MODEL_PROVIDER_SETUP.md)；[real-provider 证据](../testing/evidence/2026-11-13/real-provider/README.md) |
+| 生产/共享环境 | **BLOCK**：缺主机、域名/TLS、密钥托管、容量评估。本次不重开为问题 | 项目赞助人 | [PROJECT_STATUS](../PROJECT_STATUS.md) §2 |
 | 浏览器 E2E 入 CI | 未做；只有一次性 Chrome headless + CDP 证据 | 需外网/预装浏览器 + 隔离测试库授权 | [delivery-checklist](../demo/delivery-checklist.md) §3 |
 | 浏览器/UI 点检真实 provider 路径 | **已完成并入库**（台账 `GR-T-149`）：CDP 9 步 9/9 过——真实 provider 生成（`provider=openai`、差异 10 条）→ 轨迹「提供方 openai · 真实模型」→ 确认应用 → 8 任务落库 → console error 0。两轮基线：旧包 `78c4aaf` 与切回 `D:\` 树后的新包；另有逐页点检 13/13（`GR-T-153`） | 收口归档即可 | [`ui-check/ui-check.json`](../testing/evidence/2026-11-16/ui-check/ui-check.json)、[`post-switch/`](../testing/evidence/2026-11-16/ui-check/post-switch/ui-check.json)、[`ui-sweep/`](../testing/evidence/2026-11-16/ui-sweep/ui-sweep.json) |
 | 智能体会话 / 规划轨迹 / 方案历史 | **已补前端页**（#178：`/goals/:goalId/proposals`、`/goals/:goalId/sessions`），不再是开放缺口 | — | [delivery-checklist](../demo/delivery-checklist.md) §3 |
@@ -332,15 +335,15 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | 质量口径 v1 扩展 | **已完成并合入 #180**（`GR-T-142`/`-143` 已回填台账）：断言全 10 例、10 轮分布（v2.1 88/100、v2.3 91/100）、确定性对照 10/10、提示词 v2.3 修复 tight 例。**新遗留**：empty-goal 类场景 Q1 系统性失败（9/10），升级为校验拒绝需用户批准 | 用户批准 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §9/§10 |
 | `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
 | 深色主题与语义色 token | **已合入**（#189 实现与证据、#188 设计决定/论文/答辩材料）：双层 token、四组语义色三元组、`--gr-track` / `--gr-row-line` / `--gr-shadow-card`、26/26 对比度实测、浅色未重做；`index.css` 顶部明度注释已由前端在 #189 校正为 `#1c2029` / `#262b35` | 无开放项；后续改色先读 [doc 12](../design/12-visual-and-motion-references.md) §10 | [round5-dark](../testing/evidence/2026-11-14/round5-dark/README.md) |
-| **前端 UI/UX 重构（GR-T-155，进行中）** | 外壳、今天、登录、目标列表、新建、概览、任务、看板、执行已合入。本轮重排方案预览、方案历史、会话、日历内页、统计和模型配置。设计说明见 [`ui-refresh.md`](../frontend/ui-refresh.md)。不引入 antd / 网络字体；字号阶梯不变；不改接口 | 本切片没有留下未重排的内页。生产与共享仍 BLOCK | [ui-refresh.md](../frontend/ui-refresh.md) |
-| 演示数据的待审方案比口径多 1 条 | 2026-11-16 15:24 实测 `demo@goalroute.dev` 为 3 目标 / 17 任务 / **2 条 `PENDING_REVIEW`**（种子目标 1 条 + `演示 · 每周三次跑步` 1 条），而 `HANDOVER` §4 与答辩脚本记的是 1 条 | 答辩前定：留 2 条（多一个可确认项）或确认/删除其中一条；不要擅自删数据 | `psql -c \"SELECT status,count(*) FROM proposals WHERE user_id=(SELECT id FROM users WHERE email='demo@goalroute.dev') GROUP BY status\"` |
+| **前端 UI/UX 重构（GR-T-155，页面范围已合入）** | `main` = `74f9276`。计划内页面已落地：外壳、今天、登录（#266 `a88f660`）；目标列表、新建、概览、任务、看板、执行（#267 `fd0672d`）；方案预览（确认写入不变）、方案历史、会话、目标日历、统计、模型配置（#268 `74f9276`）。#268 后本机前端 31 文件 / 198 用例全过、`npx tsc -b` 通过；后端数字未再复测。不引入 antd；不改接口、鉴权与确认写入。说明见 [`ui-refresh.md`](../frontend/ui-refresh.md) 与 §10.7 | 页面范围已落地。余量是打磨与日后审阅，不是缺页，也不是合并门槛。不新开界面刷新切片，直到程序总负责人恢复。生产与共享仍 BLOCK | [ui-refresh.md](../frontend/ui-refresh.md) |
+| 演示数据两项仍待审阅 | 2026-11-16 15:24 实测 `demo@goalroute.dev` 为 3 目标 / 17 任务 / **2 条 `PENDING_REVIEW`**（种子目标 1 条 + `演示 · 每周三次跑步` 1 条），而 `HANDOVER` §4 与答辩脚本记的是 1 条。这两项仍待审阅。本次不重开为问题，不删数据，不指派到具名个人 | 项目赞助人 | `psql -c \"SELECT status,count(*) FROM proposals WHERE user_id=(SELECT id FROM users WHERE email='demo@goalroute.dev') GROUP BY status\"` |
 
 ### 10.5 本轮遗留与本轮踩到的坑
 
 | 项 | 事实 | 处理 |
 | --- | --- | --- |
 | 5 个悬空卷 | 见 10.3：`goalroute_frontend_node_modules`、`goalroute_frontend_node_modules_wt`、`goalroute_garage_data`、`goalroute_loki_data`、`goalroute_prometheus_data` | 保留；删除需用户点头（`docker volume rm`），删了下次 `up` 会重建 |
-| 本地 `HEAD` 未同步 | **已关闭**（2026-11-16 15:21 实测）：`D:\Project\graduation project\GoalRoute` 的 `HEAD` = `origin/main` = `999612c`，`git status --short` 为空；旧记录「停在 `c3668d0` / 工作区停在 `400da1a`」为 §5 第一条写权限限制导致，已随对齐批消除 | 复核：`git -C "D:\Project\graduation project\GoalRoute" status --short`；若以后再漂，`git fetch && git merge --ff-only origin/main` |
+| 本地 `HEAD` 未同步 | **已关闭**（2026-11-16 15:21 实测）：`D:\Project\graduation project\GoalRoute` 的 `HEAD` = `origin/main` = `999612c`，`git status --short` 为空；旧记录「停在 `c3668d0` / 工作区停在 `400da1a`」为 §5 第一条写权限限制导致，已随对齐批消除。**2026-11-16 临时收口补充**：那次对齐记录停在 `999612c`，其后 `main` 已到 `74f9276`。另一处检出可能仍落后。不要静默 pull | 复核：`git rev-parse HEAD` 与 `git status --short`。由接手人自行决定是否把本地引用对齐到 `origin/main`，不要在未核对的情况下 pull |
 | `GH_TOKEN` 对私有库无权限 | **已解除**（2026-11-16 13:49 实测）：本会话环境无 `GH_TOKEN` / `GITHUB_TOKEN`，`gh` 直接走 keyring 的 `gho_` 账号令牌，`gh pr list` / `pr checks` / `pr merge` 均正常。若再遇 404，按 §5 第二条清环境变量 | 同上 |
 | 一次 `git fetch` 权限拒绝 | 2026-11-14 09:42 `git fetch --all --prune` 报 `.git/FETCH_HEAD: Permission denied`，紧接重试退出码 0；当时未查到 `git` 进程 | **原因已定位**：同 §5 第一条——fetch 需要在 `.git` 下新建临时/pack 文件，被写白名单拒绝；遇此改到白名单目录执行，不要删除或改写 `.git/FETCH_HEAD` |
 | 远端分支 92 个 | 见 10.2 | 保留；是否清理需用户决定 |
@@ -384,12 +387,39 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 - 深色主题下「·」分隔符 1.75:1：按装饰档保留，不改。
 - 1024 零横滚已在 PR-B1 达成（718/718），9 列展开时容器内滚动属预期；复测命令见 `pr-b1/` 目录。
 
+### 10.7 2026-11-16 临时收口（接手先看这节）
+
+停在 `origin/main` = `74f9276`（完整 `74f927688dfb31779e530bd66d299644d5dc2e05`）。这是临时收口：不新开界面刷新切片，直到程序总负责人恢复。下一位程序总负责人按角色标题继续（程序总负责人 / 产品文档 / 后端 / 前端 / 测试 / 项目赞助人），不使用具名个人、机器人或会话显示名。
+
+| 已合入 | 提交 | 页面范围 |
+| --- | --- | --- |
+| #266 | `a88f660` | 第一刀：更安静的外壳、GitHub 式目标页头、登录与今天（浅色与深色） |
+| #267 | `fd0672d` | 目标列表、新建目标、概览、任务与看板同一页签、执行；390px 账户名、执行记录上下排列、目标页签可滚动、手写 `YYYY-MM-DD` |
+| #268 | `74f9276` | 方案预览（确认写入不变）、方案历史、会话、目标日历（FullCalendar 7）、统计（ECharts 6）、模型配置。合并前 head `c3cda2ccd60602c9d59fa1be3e53eb5cc4ccc098`。frontend 与 backend 的 GitHub Actions 均为 success。390px 下打开「方案历史」或「会话记录」时，该页签在首次绘制和路由变化时自动完整进入视野。演示条里一处小写 “api” 改为 “API” |
+
+`GR-T-155` 计划内页面已经落在 `main`。留下的是打磨与日后审阅，不是缺页，也不是合并门槛：
+
+- 会话页与模型配置页在演示 / mock 模式仍只说明须切换到真实 API。这两页读写后端，属于既有能力。
+- 统计文案例如「计划与实际差（合计）-750 分」偏生。
+- 窄屏页头「查看待确认方案」视觉上偏响。
+
+本轮授权的视觉余地仍然有效：不受旧 `AppShell` / `GoalShell` / 页面骨架约束；以大厂设计语言和成熟的 GitHub / 开源产品体验为主；Vikunja、Leantime、Super Productivity 只作信息架构参照，不复制 AGPL、GPL 或无许可证代码。栈不变：React 19 + Tailwind 4 + Radix/shadcn + FullCalendar 7 + ECharts 6，无 antd。本轮界面刷新不改后端 API、鉴权与确认写入。
+
+数字：#268 后本机前端 `npm test` 为 31 文件 / 198 用例全过，`npx tsc -b` 通过。后端未在 #268 改动。后端 `224 passed`（28 文件）、覆盖率 `3192/180/94%`、对外 `33 路径 / 40 操作`、docx `41 页 / 22103 字 / 19 表 / 5 图` 保持 `999612c` 的上次实测，本次未再复测，冻结口径不移动。
+
+继续时保持的阻塞（不重开为问题，不指派到具名个人）：
+
+- 生产与共享环境仍 BLOCK：缺主机、域名/TLS、密钥托管、容量评估。
+- 真实模型密钥仍由项目赞助人提供。
+- §10.4 的两项演示数据仍待审阅：种子目标上的 1 条 `PENDING_REVIEW`，以及「演示 · 每周三次跑步」上的 1 条 `PENDING_REVIEW`。不删数据。
+- 本地检出可能落后于 `origin/main`。不要静默 pull。继续前先看 `git rev-parse HEAD` 与 `git status`。
+
 ## 11. 读什么、按什么顺序
 
 | 顺序 | 文件 | 用途 |
 | --- | --- | --- |
-| 1 | 本页 | 全貌、边界、流程 |
-| 2 | [handover-kickoff.md](handover-kickoff.md) | 可直接发给下一个 agent 的开场指令 |
+| 1 | 本页，先看 §10.7 | 全貌、边界、流程；当前停在 `74f9276` |
+| 2 | [handover-kickoff.md](handover-kickoff.md) | 开场指令。该文件基线行仍停在 `999612c`（本次未改）；当前 tip 以本页 §10.7 的 `74f9276` 为准 |
 | 3 | [PROJECT_STATUS.md](../PROJECT_STATUS.md) | 闸门与阶段状态 |
 | 4 | [TASK_LEDGER.md](TASK_LEDGER.md) | 任务台账（待办/在办/待审/已合入/阻塞） |
 | 5 | [GOVERNANCE.md](GOVERNANCE.md) / [AGENT_ROLES.md](AGENT_ROLES.md) | 角色、所有权、升级规则 |
