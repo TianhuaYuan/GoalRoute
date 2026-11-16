@@ -556,7 +556,9 @@ def _fallback_plan(
         {"commandCount": len(normalized)},
     )
     started = time.perf_counter()
-    diffs = evaluate_commands(normalized, snapshot)
+    diffs = evaluate_commands(
+        normalized, snapshot, weekly_capacity=goal.weekly_available_minutes
+    )
     _record_trace(
         trace,
         "EVALUATE_DIFFS",
@@ -649,7 +651,9 @@ def generate_plan(
 
     started = time.perf_counter()
     try:
-        diffs = evaluate_commands(normalized, snapshot)
+        diffs = evaluate_commands(
+            normalized, snapshot, weekly_capacity=goal.weekly_available_minutes
+        )
     except ApiError as exc:
         reason = getattr(exc, "code", None) or "INVALID_COMMANDS"
         # The code alone ("INVALID_PROPOSAL") says nothing about which rule the

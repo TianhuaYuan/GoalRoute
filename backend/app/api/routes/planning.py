@@ -332,14 +332,20 @@ def create_attempt(
                 trace=trace,
                 intent=payload.intent,
             )
-        except ApiError:
+        except ApiError as exc:
+            # Structural violations and, since D-2026-11-16-01, weekly-capacity
+            # rejections (Q1) both land here. The capacity case means even the
+            # deterministic fallback could not fit the goal inside
+            # weeklyAvailableMinutes before the deadline — surface the concrete
+            # reason instead of the generic structural message.
+            failure_message = f"Planner output failed validation: {exc.message}"
             session.execute(
                 update(PlanningAttempt)
                 .where(PlanningAttempt.id == attempt.id, PlanningAttempt.status == "RUNNING")
                 .values(
                     status="FAILED",
                     failure_code="MODEL_OUTPUT_INVALID",
-                    failure_message="Planner output failed structural validation.",
+                    failure_message=failure_message,
                     finished_at=datetime.now(UTC),
                 )
             )
@@ -348,8 +354,11 @@ def create_attempt(
             raise ApiError(
                 502,
                 "MODEL_OUTPUT_INVALID",
-                "Planner output failed structural validation.",
-                details={"attemptId": attempt.public_id},
+                failure_message,
+                details={
+                    "attemptId": attempt.public_id,
+                    "violations": (getattr(exc, "details", None) or {}).get("violations"),
+                },
             ) from None
         attempt_public_id = attempt.public_id
         finished_now = datetime.now(UTC)

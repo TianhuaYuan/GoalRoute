@@ -45,6 +45,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.core.config import Settings
+from app.core.errors import ApiError
 from app.services.providers import generate_plan, validate_command_shape
 
 CASES = Path(__file__).resolve().parent.parent / "tests" / "evals" / "plan_cases.json"
@@ -135,8 +136,11 @@ def _quality_metrics(
     Q3 dependency order: a subtask must not be due before its parent.
 
     All three are computable without a database by applying KEEP/UPDATE/CREATE
-    to the snapshot in memory; none of them is enforced by `evaluate_commands`,
-    so a violation here is a quality observation, not a validation failure.
+    to the snapshot in memory. Since D-2026-11-16-01 Q1 is ALSO enforced as a
+    server-side rejection inside `evaluate_commands` (when the caller passes
+    `weekly_capacity`), so an over-capacity plan surfaces as a fallback or a
+    rejection in `generate_plan` rather than only as a quality observation
+    here; Q2/Q3 remain observational only.
 
     Computed over `diffs` rather than raw commands: a KEEP command carries
     `after=None` while its diff re-states the unchanged fields, so the command
@@ -215,7 +219,33 @@ def evaluate(settings: Settings) -> dict[str, Any]:
         snapshot = build_snapshot(case)
         # build_goal returns a SimpleNamespace that quacks like a Goal; the
         # planner only reads the attributes listed there.
-        commands, diffs, label = generate_plan(settings, goal, snapshot)  # type: ignore[arg-type]
+        try:
+            commands, diffs, label = generate_plan(settings, goal, snapshot)  # type: ignore[arg-type]
+        except ApiError as exc:
+            # D-2026-11-16-01: weekly capacity (Q1) is now a server-side
+            # rejection. Landing here means even the deterministic fallback
+            # could not fit the goal inside weeklyAvailableMinutes before the
+            # deadline — record it as a first-class outcome instead of
+            # crashing the run.
+            violations = (getattr(exc, "details", None) or {}).get("violations") or []
+            rows.append(
+                {
+                    "case": case["name"],
+                    "providerLabel": "rejected",
+                    "capacityRejected": True,
+                    "rejectionCode": getattr(exc, "code", None),
+                    "rejectionMessage": getattr(exc, "message", None),
+                    "firstViolations": violations[:3],
+                    "existingTasks": len(snapshot["tasks"]),
+                    "commands": 0,
+                    "creates": 0,
+                    "meetsMinCreateTasks": False,
+                    "passesExpectations": False,
+                    "failedExpectations": ["capacityRejected"],
+                    "durationMs": round((time.perf_counter() - started) * 1000, 2),
+                }
+            )
+            continue
         duration_ms = round((time.perf_counter() - started) * 1000, 2)
         try:
             validate_command_shape(commands)
@@ -265,6 +295,8 @@ def evaluate(settings: Settings) -> dict[str, Any]:
         )
 
     fallbacks = [row for row in rows if row["providerLabel"].startswith("deterministic")]
+    rejected = [row for row in rows if row.get("capacityRejected")]
+    deliverable = [row for row in rows if not row.get("capacityRejected")]
     labels = sorted({row["providerLabel"] for row in rows})
     return {
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -274,19 +306,26 @@ def evaluate(settings: Settings) -> dict[str, Any]:
         "casesPassingMinCreateTasks": sum(1 for row in rows if row["meetsMinCreateTasks"]),
         "casesPassingAllExpectations": sum(1 for row in rows if row["passesExpectations"]),
         "structuralValidRate": round(
-            sum(1 for row in rows if row["shapeValid"]) / len(rows), 4
+            sum(1 for row in deliverable if row["shapeValid"]) / len(deliverable), 4
         )
-        if rows
+        if deliverable
         else 0.0,
         "fallbackCount": len(fallbacks),
         "fallbackRate": round(len(fallbacks) / len(rows), 4) if rows else 0.0,
+        "capacityRejectionCount": len(rejected),
+        "capacityRejectionRate": round(len(rejected) / len(rows), 4) if rows else 0.0,
         "avgDurationMs": round(
             sum(row["durationMs"] for row in rows) / len(rows), 2
         )
         if rows
         else 0.0,
         "maxDurationMs": max((row["durationMs"] for row in rows), default=0.0),
-        "note": "Mock/deterministic run unless providerLabels contains a real model name.",
+        "note": (
+            "Mock/deterministic run unless providerLabels contains a real model name. "
+            "Since D-2026-11-16-01 over-capacity plans are rejected server-side (Q1): "
+            "model-side Q1 violations surface as fallbacks, and rows with "
+            "capacityRejected=true mean even the deterministic fallback could not fit."
+        ),
         "results": rows,
     }
 

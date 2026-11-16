@@ -1,0 +1,72 @@
+{
+  "generatedAt": "2026-11-16T03:25:18.913Z",
+  "baseUrl": "http://127.0.0.1:8080",
+  "account": "uicheck-20261116b@goalroute.dev",
+  "goalId": "01M7H65TNESZKWNMFNFZA6TWDW",
+  "steps": [
+    {
+      "id": "1 登录页为 api 模式",
+      "expected": "登录页出现「注册」入口（api 模式；mock 模式显示演示入口文案）",
+      "observed": "注册入口=true",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "2 UI 注册/登录",
+      "expected": "注册 uicheck-20261116b@goalroute.dev 后离开 /login（重跑自动降级为登录）",
+      "observed": "当前路径 /goals",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "3 当前生效 provider",
+      "expected": "effective=openai 且 fallback=false（真实 DeepSeek）",
+      "observed": "effective=openai, fallback=false",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "4 创建目标",
+      "expected": "提交后回到目标列表，新目标出现",
+      "observed": "clicked=true, goalId=01M7H65TNESZKWNMFNFZA6TWDW",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "5 真实 provider 生成方案",
+      "expected": "出现待审差异与确认条，provider 标注为 openai",
+      "observed": "clicked=true, 差异条=10, 页面 provider 标注=openai",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "6 规划轨迹含真实 provider",
+      "expected": "展开方案后读取轨迹，轨迹出现 openai（提供方 openai · 真实模型）",
+      "observed": "展开=true, 点击读取=true, openai 出现=true",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "7 确认并应用",
+      "expected": "出现「已应用确认：<id>；来源版本 x → 当前版本 y」提示",
+      "observed": "clicked=true, 已应用确认=true",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "8 任务已写入",
+      "expected": "任务页出现生成方案中的任务",
+      "observed": "任务行数=8",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "9 全程无控制台错误",
+      "expected": "console error / exception 为 0",
+      "observed": "错误数=0",
+      "pass": true,
+      "note": ""
+    }
+  ],
+  "consoleErrors": []
+}

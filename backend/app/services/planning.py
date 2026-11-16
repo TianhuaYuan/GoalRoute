@@ -8,6 +8,13 @@ MISSING_EXISTING_ENTITY and COMPLETED_TASK_MUST_KEEP. Structural problems it
 describes but does not name (duplicate target, cross-goal reference, invalid
 order, no-op UPDATE) report the existing top-level code INVALID_PROPOSAL as the
 violation code instead of inventing new public codes (see api-skeleton §12).
+
+Since D-2026-11-16-01 the quality criterion Q1 (weekly capacity) is enforced
+here as a server-side rejection when `weekly_capacity` is passed: per calendar
+week (Monday start, the U-12 load basis) the planned minutes of non-COMPLETED
+tasks due that week must not exceed `weeklyAvailableMinutes`. Weeks already
+above capacity in the source snapshot are exempt up to their current load, so
+a proposal may keep or reduce an existing overload but never add to it.
 """
 
 from __future__ import annotations
@@ -143,11 +150,15 @@ def _parse_after(
 def evaluate_commands(
     commands: list[dict[str, Any]],
     snapshot: dict[str, Any],
+    *,
+    weekly_capacity: int | None = None,
 ) -> list[dict[str, Any]]:
     """Validate a full command list against a source snapshot and build diffs.
 
     Raises ApiError(422) on structural violations; DELETE is
-    ApiError(422, OPERATION_NOT_SUPPORTED). No formal rows are touched.
+    ApiError(422, OPERATION_NOT_SUPPORTED). With `weekly_capacity` set, the
+    resulting task set is additionally checked against the weekly capacity
+    (Q1, D-2026-11-16-01). No formal rows are touched.
     """
 
     violations: list[dict[str, str]] = []
@@ -356,6 +367,9 @@ def evaluate_commands(
     if not violations:
         violations.extend(_validate_references(parsed, existing_stages, existing_tasks))
 
+    if not violations:
+        violations.extend(_validate_weekly_capacity(parsed, snapshot, weekly_capacity))
+
     if violations:
         raise invalid_proposal(violations)
 
@@ -468,6 +482,59 @@ def _validate_references(
 
 def has_effective_change(commands: list[dict[str, Any]]) -> bool:
     return any(item["operation"] in {"CREATE", "UPDATE"} for item in commands)
+
+
+def _weekly_load_map(tasks: Any) -> dict[date, int]:
+    """Monday-start weekly load of non-COMPLETED tasks with a due date.
+
+    Same basis as the U-12 load and the eval criterion Q1: tasks without a
+    due date carry no weekly load; COMPLETED tasks are excluded.
+    """
+
+    loads: dict[date, int] = {}
+    for task in tasks:
+        if task.get("status") == "COMPLETED" or not task.get("dueDate"):
+            continue
+        due = date.fromisoformat(task["dueDate"])
+        week = due - timedelta(days=due.weekday())
+        loads[week] = loads.get(week, 0) + int(task.get("plannedMinutes") or 0)
+    return loads
+
+
+def _validate_weekly_capacity(
+    parsed: list[dict[str, Any]],
+    snapshot: dict[str, Any],
+    weekly_capacity: int | None,
+) -> list[dict[str, str]]:
+    """Q1 as a server-side rejection (D-2026-11-16-01, user-approved).
+
+    A proposal must not push any calendar week above `weeklyAvailableMinutes`.
+    Weeks already above capacity in the source snapshot are exempt up to their
+    current load: a plan may keep or reduce an existing overload (e.g. after
+    the user lowered the goal's weekly time), but must not add to it.
+    """
+
+    if not weekly_capacity or weekly_capacity <= 0:
+        return []
+    current = _weekly_load_map(snapshot["tasks"])
+    resulting = _weekly_load_map(
+        entry["after"] for entry in parsed if entry["entityType"] == "TASK"
+    )
+    violations: list[dict[str, str]] = []
+    for week in sorted(resulting):
+        load = resulting[week]
+        if load > weekly_capacity and load > current.get(week, 0):
+            violations.append(
+                _violation(
+                    "commands",
+                    "INVALID_PROPOSAL",
+                    f"Week starting {week.isoformat()} plans {load} minutes, above the "
+                    f"weeklyAvailableMinutes limit of {weekly_capacity}. Reschedule tasks "
+                    "to other weeks, reduce plannedMinutes, or extend the goal deadline "
+                    "/ raise the weekly time.",
+                )
+            )
+    return violations
 
 
 def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:

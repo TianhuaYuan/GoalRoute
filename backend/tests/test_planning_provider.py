@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -747,3 +747,149 @@ def test_dev_planner_moves_new_tasks_out_of_a_saturated_week() -> None:
         assert due <= goal.due_date, "due dates must not move past the goal deadline"
     assert all(minutes <= 300 for minutes in loads.values()), "Q1: weekly cap"
 
+
+
+def test_evaluate_commands_enforces_weekly_capacity() -> None:
+    """D-2026-11-16-01: Q1 as a server-side rejection inside evaluate_commands.
+
+    An existing overload may be kept unchanged (exempt up to the current
+    load), adding load to that week is rejected, and without a configured
+    capacity the same commands stay valid.
+    """
+
+    due = date.today().isoformat()
+    snapshot = {
+        "revision": 1,
+        "stages": [{"stageId": "s1", "title": "阶段一", "order": 1}],
+        "tasks": [
+            {
+                "taskId": "t1",
+                "title": "已有任务",
+                "stageRef": "s1",
+                "parentTaskRef": None,
+                "status": "TODO",
+                "dueDate": due,
+                "priority": "HIGH",
+                "plannedMinutes": 200,
+                "completionCriteria": "c",
+            }
+        ],
+    }
+    keep = [
+        {
+            "operation": "KEEP",
+            "entityType": "STAGE",
+            "targetId": "s1",
+            "localRef": None,
+            "after": None,
+            "reason": "keep",
+        },
+        {
+            "operation": "KEEP",
+            "entityType": "TASK",
+            "targetId": "t1",
+            "localRef": None,
+            "after": None,
+            "reason": "keep",
+        },
+    ]
+    # 200 minutes already exceed the 100-minute capacity; keeping it is allowed.
+    evaluate_commands(keep, snapshot, weekly_capacity=100)
+
+    overloaded = keep + [
+        {
+            "operation": "CREATE",
+            "entityType": "TASK",
+            "targetId": None,
+            "localRef": "t2",
+            "after": {
+                "title": "加塞任务",
+                "stageRef": "s1",
+                "parentTaskRef": None,
+                "status": "TODO",
+                "dueDate": due,
+                "priority": "HIGH",
+                "plannedMinutes": 50,
+                "completionCriteria": "c",
+            },
+            "reason": "r",
+        }
+    ]
+    with pytest.raises(ApiError) as excinfo:
+        evaluate_commands(overloaded, snapshot, weekly_capacity=100)
+    violations = excinfo.value.details["violations"]
+    assert violations[0]["code"] == "INVALID_PROPOSAL"
+    assert "weeklyAvailableMinutes" in violations[0]["message"]
+
+    # No capacity configured -> the same commands stay valid.
+    evaluate_commands(overloaded, snapshot)
+
+
+def test_generate_plan_falls_back_on_over_capacity_model_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A structurally valid model plan that breaks the weekly capacity (Q1) is
+    rejected by evaluate_commands and replaced by the capacity-aware
+    deterministic fallback, whose delivered plan respects the cap."""
+
+    case = _cases()[0]  # empty-goal-with-deadline, weekly capacity configured
+    goal, snapshot = _goal(case), _snapshot(case)
+    capacity = goal.weekly_available_minutes
+    assert capacity
+
+    class _GreedyProvider:
+        name = "openai"
+
+        def plan(self, goal, snapshot, intent=None):  # noqa: ANN001, ANN202
+            return [
+                {
+                    "operation": "CREATE",
+                    "entityType": "STAGE",
+                    "targetId": None,
+                    "localRef": "s-greedy",
+                    "after": {"title": "加塞阶段", "order": 1},
+                    "reason": "r",
+                },
+                {
+                    "operation": "CREATE",
+                    "entityType": "TASK",
+                    "targetId": None,
+                    "localRef": "t-greedy",
+                    "after": {
+                        "title": "超载任务",
+                        "stageRef": "s-greedy",
+                        "parentTaskRef": None,
+                        "status": "TODO",
+                        "dueDate": (date.today() + timedelta(days=1)).isoformat(),
+                        "priority": "HIGH",
+                        "plannedMinutes": capacity + 1,
+                        "completionCriteria": "c",
+                    },
+                    "reason": "r",
+                },
+            ]
+
+    monkeypatch.setattr(
+        "app.services.providers.build_provider", lambda _settings: _GreedyProvider()
+    )
+    settings = Settings(
+        model_provider="openai",
+        model_api_key="k",
+        model_base_url="http://x",
+        model_name="m",
+    )
+    commands, diffs, label = generate_plan(settings, goal, snapshot)
+    assert label.startswith("deterministic(fallback=INVALID_PROPOSAL)")
+
+    week_loads: dict[date, int] = {}
+    for diff in diffs:
+        if diff["entityType"] != "TASK":
+            continue
+        after = diff["after"]
+        if after["status"] == "COMPLETED" or not after["dueDate"]:
+            continue
+        due = date.fromisoformat(after["dueDate"])
+        week = due - timedelta(days=due.weekday())
+        week_loads[week] = week_loads.get(week, 0) + int(after["plannedMinutes"] or 0)
+    assert week_loads
+    assert all(load <= capacity for load in week_loads.values()), week_loads
