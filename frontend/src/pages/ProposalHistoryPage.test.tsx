@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, MockProposal } from '../types';
+import { expectThreeBeats } from '../test/narrative';
 import { ProposalHistoryPage } from './ProposalHistoryPage';
 
 const mocks = vi.hoisted(() => ({ getAttemptTrace: vi.fn() }));
@@ -152,7 +153,7 @@ describe('ProposalHistoryPage', () => {
 
     expect(await screen.findByText('还没有方案')).toBeTruthy();
     expect(screen.getByRole('link', { name: '生成方案' })).toBeTruthy();
-    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expectThreeBeats(document.body);
   });
 
   it('按新到旧列出方案，并显示状态与修订号', async () => {

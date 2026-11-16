@@ -22,6 +22,7 @@ import { API_TAG_TEXT, ENTITY_LABEL, MOCK_TAG_TEXT, MODE_LABEL, OPERATION_LABEL 
 import { hasEffectiveChange, isTaskDraft, stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useDemoStore, type OperationResult } from '../store';
 import type { ChangeCommand, PriorityLabel, ProposalDiff, TaskDraft } from '../types';
+import { DATE_PLACEHOLDER } from '../utils/dateInput';
 
 interface Outcome {
   tone: 'success' | 'error' | 'info';
@@ -54,10 +55,12 @@ export function PlanningPage() {
   if (store.error) {
     return (
       <div className="w-full">
-        <Alert
-          tone="error"
+        <EmptyState
+          variant="error"
           title="读取失败"
-          action={
+          description="点「重试」再读一次。"
+          result="读到之后，待确认方案会回到这里。"
+          actions={
             <Button size="sm" variant="outline" onClick={() => void store.refresh()}>
               重试
             </Button>
@@ -72,6 +75,8 @@ export function PlanningPage() {
       <div className="w-full">
         <EmptyState
           title="找不到这个目标"
+          description="返回目标列表，打开仍然存在的目标。"
+          result="打开之后，可以继续看方案和任务。"
           actions={<Button onClick={() => navigate('/goals')}>返回目标列表</Button>}
         />
       </div>
@@ -155,35 +160,32 @@ export function PlanningPage() {
         </div>
       ) : null}
       {!pending && !generating ? (
-        /* 空态紧跟页头（24px），不靠垂直居中把内容推到屏幕中部留出空带 */
-        <div className="mt-6">
-          <div className="w-full">
-            <EmptyState
-              bordered={false}
-              title="没有待确认方案"
-              description={
-                tasks.length === 0
-                  ? '先生成一份初始计划'
-                  : '根据现有任务生成调整方案，确认后再应用。'
-              }
-              actions={
-                <Button
-                  disabled={generating}
-                  onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
-                >
-                  {generateLabel}
-                </Button>
-              }
-            />
-          </div>
-        </div>
+        <EmptyState
+          bordered={false}
+          title="没有待确认方案"
+          description={
+            tasks.length === 0
+              ? '先生成一份初始计划。'
+              : '根据现有任务生成调整方案，确认后再应用。'
+          }
+          result="生成之后，差异会出现在这里。确认之前，任务不会改变。"
+          actions={
+            <Button
+              disabled={generating}
+              onClick={() => void runGenerate(tasks.length === 0 ? 'initial' : 'adjustment')}
+            >
+              {generateLabel}
+            </Button>
+          }
+        />
       ) : null}
 
       {pending ? (
         <div className="planning-pending">
           <PendingProposalBanner status="PENDING_REVIEW" mode={store.mode} />
           <section className="planning-meta" aria-label="方案摘要">
-            <div className="flex flex-wrap items-center gap-2">
+            <h2 className="m-0 max-w-[40em] text-lg leading-6 font-semibold text-foreground">{pending.summary}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               <Badge variant="outline" className="text-muted-foreground">
                 {MODE_LABEL[pending.mode]}
               </Badge>
@@ -193,11 +195,8 @@ export function PlanningPage() {
               >
                 {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
               </Badge>
-              <span className="text-xs text-muted-foreground">
-                方案修订 {pending.proposalRevision}
-              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">方案修订 {pending.proposalRevision}</span>
             </div>
-            <p className="planning-meta__summary">{pending.summary}</p>
           </section>
           {pending.messages.length > 0 ? (
             <section className="planning-messages" aria-label="生成说明">
@@ -293,7 +292,10 @@ export function PlanningPage() {
                         <label className="planning-command-field planning-command-field--date">
                           <span>期限</span>
                           <Input
-                            type="date"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            placeholder={DATE_PLACEHOLDER}
                             aria-label="期限"
                             aria-describedby={pending.structureError ? 'planning-structure-error' : undefined}
                             value={taskAfter.dueDate ?? ''}

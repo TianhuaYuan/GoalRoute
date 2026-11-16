@@ -10,6 +10,7 @@ import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Textarea } from '../components/ui/textarea';
 import { MESSAGE_ROLE_LABEL, MOCK_MODE_SHORT, SESSION_STATUS_LABEL } from '../labels';
+import { cn } from '../lib/utils';
 import { useDemoStore } from '../store';
 import { formatTimestamp } from '../utils/format';
 
@@ -18,6 +19,7 @@ const CONTENT_MAX = 8000;
 /**
  * R12 会话记录：列出本人会话、读会话正文、追加一条消息。
  * 后端不调用模型也不流式输出；助手消息由调用方以确定性文本写入，界面如实标注。
+ * 窄屏先列会话、再看正文，两段都是整行，不把中文挤进并排窄列。
  */
 export function AgentSessionsPage() {
   const { goalId = '' } = useParams();
@@ -78,6 +80,7 @@ export function AgentSessionsPage() {
           tone="info"
           title={`${MOCK_MODE_SHORT}看不了会话`}
           description="会话要读后端，切到真实接口后可用。"
+          result="切到真实接口之后，可以在这里查看和追加消息。"
         />
       </div>
     );
@@ -90,6 +93,7 @@ export function AgentSessionsPage() {
           variant="error"
           title="目标读取失败"
           description="点「重试」再读一次。"
+          result="读到之后，可以继续看这个目标下的会话。"
           actions={
             <Button variant="outline" onClick={() => void store.reset()}>
               重试
@@ -106,6 +110,8 @@ export function AgentSessionsPage() {
         <EmptyState
           bordered={false}
           title="找不到这个目标"
+          description="返回目标列表，打开仍然存在的目标。"
+          result="打开之后，可以查看它的会话记录。"
           actions={
             <Button asChild>
               <Link to="/goals">返回目标列表</Link>
@@ -176,6 +182,7 @@ export function AgentSessionsPage() {
           tone="error"
           title="读取会话失败"
           description={`${error}。点「重试」再读一次。`}
+          result="读到之后，会话和消息会回到这里。"
           action={
             <Button size="sm" variant="outline" onClick={() => void loadSessions()}>
               重试
@@ -190,6 +197,8 @@ export function AgentSessionsPage() {
         <EmptyState
           bordered={false}
           title="还没有会话"
+          description="新建一条会话，把这次要跟进的内容记下来。"
+          result="消息会留在这条会话里，方便以后回看。"
           actions={
             <Button disabled={busy} onClick={() => void createSession()}>
               新建会话
@@ -199,24 +208,29 @@ export function AgentSessionsPage() {
       ) : null}
 
       {!error && sessions !== null && sessions.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-[260px_1fr]">
-          <section aria-label="会话列表" className="flex flex-col gap-2">
+        <div className="grid items-start gap-6 md:grid-cols-[minmax(220px,280px)_minmax(0,1fr)] md:gap-8">
+          <section aria-label="会话列表" className="min-w-0">
             <p className="m-0 text-xs text-muted-foreground">共 {total} 条</p>
-            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <ul className="m-0 mt-2 list-none border-t border-[var(--gr-hairline)] p-0">
               {sessions.map((session) => {
                 const active = session.sessionId === activeId;
                 return (
-                  <li key={session.sessionId}>
+                  <li key={session.sessionId} className="border-b border-[var(--gr-hairline)]">
                     <button
                       type="button"
                       aria-current={active ? 'true' : undefined}
                       onClick={() => setActiveId(session.sessionId)}
-                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                        active ? 'border-accent-strong/50 bg-muted text-foreground' : 'border-border text-foreground hover:bg-muted/60'
-                      }`}
+                      className={cn(
+                        'w-full px-1 py-2.5 text-left',
+                        active
+                          ? 'border-l-2 border-l-[var(--gr-accent)] bg-[var(--gr-primary-bg)] pl-2'
+                          : 'hover:bg-hover',
+                      )}
                     >
-                      <span className="block truncate">{session.title ?? '未命名会话'}</span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {session.title ?? '未命名会话'}
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
                         {SESSION_STATUS_LABEL[session.status]} · {formatTimestamp(session.lastActivityAt)}
                       </span>
                     </button>
@@ -229,27 +243,31 @@ export function AgentSessionsPage() {
           <section aria-label="会话正文" className="flex min-w-0 flex-col gap-3">
             {detail ? (
               <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="text-muted-foreground">
-                    {SESSION_STATUS_LABEL[detail.status]}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">
-                    会话 {detail.sessionId} · 开始 {formatTimestamp(detail.startedAt)} · 最近活动{' '}
-                    {formatTimestamp(detail.lastActivityAt)}
-                  </span>
+                <div className="flex flex-col gap-1 border-b border-[var(--gr-hairline)] pb-3">
+                  <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">
+                    {detail.title ?? '未命名会话'}
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Badge variant="outline" className="text-muted-foreground">
+                      {SESSION_STATUS_LABEL[detail.status]}
+                    </Badge>
+                    <span className="text-xs leading-5 text-muted-foreground tabular-nums">
+                      开始 {formatTimestamp(detail.startedAt)} · 最近活动 {formatTimestamp(detail.lastActivityAt)}
+                    </span>
+                  </div>
                 </div>
                 {detail.messages.length === 0 ? (
-                  <EmptyState title="还没有消息" />
+                  <EmptyState size="compact" bordered={false} title="还没有消息" />
                 ) : (
-                  <ol className="m-0 flex list-none flex-col gap-2 p-0">
+                  <ol className="m-0 flex list-none flex-col p-0">
                     {detail.messages.map((message) => (
                       <MessageRow key={message.messageId} message={message} />
                     ))}
                   </ol>
                 )}
-                <div className="flex flex-col gap-2 border-t border-border pt-3">
+                <div className="flex flex-col gap-2 border-t border-[var(--gr-hairline)] pt-3">
                   <label className="flex flex-col gap-1">
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       追加消息（{draft.length}/{CONTENT_MAX}）
                     </span>
                     <Textarea
@@ -288,10 +306,8 @@ export function AgentSessionsPage() {
 function MessageRow({ message }: { message: AgentMessageDto }) {
   const mine = message.role === 'USER';
   return (
-    <li
-      className={`rounded-lg border px-3 py-2 ${mine ? 'border-accent-strong/30 bg-muted/50' : 'border-border'}`}
-    >
-      <div className="flex flex-wrap items-center gap-2">
+    <li className={cn('border-b border-[var(--gr-hairline)] py-3', mine && 'border-l-2 border-l-[var(--gr-accent)] pl-3')}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge variant="outline" className="text-muted-foreground">
           {MESSAGE_ROLE_LABEL[message.role]}
         </Badge>
@@ -299,7 +315,7 @@ function MessageRow({ message }: { message: AgentMessageDto }) {
           #{message.sequenceNo} · {formatTimestamp(message.createdAt)}
         </span>
       </div>
-      <p className="m-0 mt-1 text-sm leading-6 whitespace-pre-wrap text-foreground">{message.content}</p>
+      <p className="m-0 mt-1 max-w-[40em] text-sm leading-6 whitespace-pre-wrap text-foreground">{message.content}</p>
     </li>
   );
 }

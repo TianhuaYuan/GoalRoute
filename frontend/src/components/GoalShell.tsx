@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { DelayedSkeleton } from './DelayedSkeleton';
@@ -24,6 +24,7 @@ import { Textarea } from './ui/textarea';
 import { useDemoStore } from '../store';
 import { TaskViewSwitch } from './TaskViewSwitch';
 import type { PriorityLabel } from '../types';
+import { DATE_PLACEHOLDER, parseDateInput } from '../utils/dateInput';
 import { formatDateCN, formatMinutes } from '../utils/format';
 
 interface GoalTab {
@@ -49,6 +50,78 @@ const TASK_VIEWS: { leaf: string; label: string }[] = [
   { leaf: 'calendar', label: '日历' },
 ];
 const TASK_VIEW_LEAVES = new Set(TASK_VIEWS.map((view) => view.leaf));
+
+/** 当前页签贴边时留出的空隙，避免下划线被滚动容器裁掉。 */
+const TAB_SCROLL_SLACK = 12;
+
+/**
+ * 只滚动页签容器，不带动页面。当前页签在容器左右两侧之外时，把它完整移进视野。
+ */
+function revealActiveTab(nav: HTMLElement) {
+  const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!active) return;
+  const navBox = nav.getBoundingClientRect();
+  const tabBox = active.getBoundingClientRect();
+  if (tabBox.left < navBox.left) {
+    nav.scrollLeft = Math.max(0, nav.scrollLeft - (navBox.left - tabBox.left) - TAB_SCROLL_SLACK);
+  } else if (tabBox.right > navBox.right) {
+    nav.scrollLeft += tabBox.right - navBox.right + TAB_SCROLL_SLACK;
+  }
+}
+
+function GoalTabNav({
+  activeKey,
+  base,
+  pending,
+}: {
+  activeKey: string;
+  base: string;
+  pending: boolean;
+}) {
+  const navRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const align = () => revealActiveTab(nav);
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [activeKey, pending]);
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label="目标视图"
+      className="mt-4 min-w-0 max-w-full overflow-x-auto overscroll-x-contain border-b border-[var(--gr-hairline)] [scrollbar-width:thin]"
+    >
+      <ul className="-mb-px flex w-max min-w-full list-none gap-1 p-0 pr-4">
+        {TABS.map((tab) => {
+          const active = tab.key === activeKey;
+          return (
+            <li key={tab.key} className="shrink-0">
+              <Link
+                to={tab.to ? `${base}/${tab.to}` : base}
+                aria-current={active ? 'page' : undefined}
+                className={
+                  active
+                    ? 'inline-flex h-9 items-center gap-1.5 border-b-2 border-[var(--gr-accent)] px-3 text-[14px] leading-5 font-medium whitespace-nowrap text-foreground'
+                    : 'inline-flex h-9 items-center gap-1.5 border-b-2 border-transparent px-3 text-[14px] leading-5 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground'
+                }
+              >
+                {tab.label}
+                {tab.key === 'planning' && pending ? (
+                  <span className="text-2xs font-medium text-[var(--gr-warning-fg)]">待确认</span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
 
 interface EditFormShape {
   title: string;
@@ -170,8 +243,13 @@ export function GoalShell() {
       toast.error('填写分类');
       return;
     }
-    if (!editValues.dueDate) {
-      toast.error('选择截止日');
+    const due = parseDateInput(editValues.dueDate);
+    if (due === null) {
+      toast.error(`截止日用 ${DATE_PLACEHOLDER}`);
+      return;
+    }
+    if (!due) {
+      toast.error('填写截止日');
       return;
     }
     if (!criteria) {
@@ -183,7 +261,7 @@ export function GoalShell() {
       title,
       category,
       priority: editValues.priority,
-      dueDate: editValues.dueDate,
+      dueDate: due,
       weeklyAvailableMinutes: editValues.weeklyAvailableMinutes,
       completionCriteria: criteria,
     });
@@ -244,31 +322,7 @@ export function GoalShell() {
         </p>
       </header>
 
-      <nav aria-label="目标视图" className="mt-4 min-w-0 max-w-full overflow-x-auto border-b border-[var(--gr-hairline)]">
-        <ul className="-mb-px flex w-max min-w-full list-none gap-1 p-0">
-          {TABS.map((tab) => {
-            const active = tab.key === activeKey;
-            return (
-              <li key={tab.key} className="shrink-0">
-                <Link
-                  to={tab.to ? `${base}/${tab.to}` : base}
-                  aria-current={active ? 'page' : undefined}
-                  className={
-                    active
-                      ? 'inline-flex h-9 items-center gap-1.5 border-b-2 border-[var(--gr-accent)] px-3 text-[14px] leading-5 font-medium whitespace-nowrap text-foreground'
-                      : 'inline-flex h-9 items-center gap-1.5 border-b-2 border-transparent px-3 text-[14px] leading-5 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground'
-                  }
-                >
-                  {tab.label}
-                  {tab.key === 'planning' && pending ? (
-                    <span className="text-2xs font-medium text-[var(--gr-warning-fg)]">待确认</span>
-                  ) : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <GoalTabNav activeKey={activeKey} base={base} pending={pending} />
 
       {TASK_VIEW_LEAVES.has(leaf) ? (
         <div className="flex items-center pt-3">
@@ -319,7 +373,10 @@ export function GoalShell() {
               <Label htmlFor="goal-due">截止日</Label>
               <Input
                 id="goal-due"
-                type="date"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder={DATE_PLACEHOLDER}
                 aria-label="截止日"
                 value={editValues.dueDate}
                 onChange={(event) => setEditValues((prev) => ({ ...prev, dueDate: event.target.value }))}

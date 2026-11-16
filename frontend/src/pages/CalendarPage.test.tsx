@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalCalendar } from '../types';
+import { expectThreeBeats } from '../test/narrative';
 import { CalendarPage } from './CalendarPage';
 
 vi.mock('@fullcalendar/react', () => ({
@@ -118,7 +119,7 @@ describe('CalendarPage', () => {
     expect(await screen.findByText('还没有带期限的任务')).toBeTruthy();
     expect(screen.getByRole('link', { name: /去任务/ })).toBeTruthy();
     expect(screen.queryByText('每周负载（U-12）')).toBeNull();
-    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expectThreeBeats(document.body);
   });
 
   it('图例覆盖网格里出现的四种事件颜色', async () => {
@@ -138,7 +139,7 @@ describe('CalendarPage', () => {
 
     expect(await screen.findByText('日历读取失败')).toBeTruthy();
     expect(screen.queryByText('每周负载')).toBeNull();
-    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expectThreeBeats(document.body);
 
     fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }));
     await waitFor(() => expect(getCalendar).toHaveBeenCalledTimes(2));
@@ -150,6 +151,6 @@ describe('CalendarPage', () => {
 
     expect((await screen.findAllByText('找不到这个目标')).length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: /返回目标列表/ })).toBeTruthy();
-    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expectThreeBeats(document.body);
   });
 });
