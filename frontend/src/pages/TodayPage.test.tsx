@@ -221,7 +221,9 @@ describe('TodayPage', () => {
 
   it('跨过上海零点后提示已跨天，列表原地不动', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    vi.setSystemTime(new Date('2026-11-15T15:59:58Z'));
+    // 相对 fixture 的 today 构造（台账规则 9：不许改断言，漂移改成相对时间），
+    // 15:59:58Z 即上海 23:59:58，任何日历日运行都跨同一天零点。
+    vi.setSystemTime(new Date(`${today}T15:59:58Z`));
 
     renderPage(makeStore());
     expect(listedTitles()).toEqual(['逾期最久', '逾期一天', '今天到期', '手上在做']);
