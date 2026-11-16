@@ -1,4 +1,4 @@
-import { CalendarDays, Check, MoreHorizontal, PencilLine } from 'lucide-react';
+import { Check, MoreHorizontal, PencilLine } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
@@ -198,7 +198,8 @@ export function TodayPage() {
         <EmptyState
           variant="error"
           title="今天读取失败"
-          description={`任务没有读出来，这不代表今天没有安排。${error}`}
+          description={`任务没有读出来，这不代表今天没有安排。点「重试」再读一次。${error}`}
+          result="读成功后，逾期和今天到期的任务会回到这页。"
           actions={
             <Button variant="outline" onClick={() => void refresh()}>
               重试
@@ -222,7 +223,8 @@ export function TodayPage() {
       <PageContainer title={dateLabel}>
         <EmptyState
           title="还没有目标"
-          description="建好目标后，逾期和今天到期的任务会自动出现在这里。"
+          description="先新建一个目标，写上期限和每周可投入时间。"
+          result="建好之后，逾期和今天到期的任务会自动出现在这里。"
           actions={
             <>
               <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
@@ -263,7 +265,7 @@ export function TodayPage() {
         </>
       }
     >
-      <div className="-mt-3 mb-8 space-y-1 text-sm text-[var(--gr-muted)]" role="status">
+      <div className="-mt-2 mb-8 space-y-1 text-sm text-muted-foreground" role="status">
         <p>{summary}</p>
         {todayLogs.length > 0 ? (
           <p>
@@ -296,16 +298,14 @@ export function TodayPage() {
       {nothingScheduled ? (
         <EmptyState
           title="今天没有要做的事"
-          description="今天没有到期任务，未来三天也没有排期。可以去目标里给阶段加任务。"
+          description="去目标里给阶段任务加上期限。"
+          result="到期的任务会回到今天清单，未来三天也会列出排期。"
           actions={<Button variant="outline" onClick={() => navigate('/goals')}>查看全部目标</Button>}
         />
       ) : (
         <>
           <section aria-labelledby="today-list-title" className="mb-10">
-            <h2
-              id="today-list-title"
-              className="mb-3 text-[length:var(--gr-text-h2)] leading-[var(--gr-leading-h2)] font-semibold text-foreground"
-            >
+            <h2 id="today-list-title" className="mb-2 text-lg leading-6 font-semibold text-foreground">
               今天要做
             </h2>
             {todayList.length === 0 ? (
@@ -316,13 +316,21 @@ export function TodayPage() {
                   const days = overdueDays(task, today);
                   const overdueTask = isOverdueTask(task, today);
                   return (
-                    <li
-                      key={task.taskId}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--gr-hairline)] py-3"
-                    >
+                    <li key={task.taskId} className="border-b border-[var(--gr-hairline)]">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                      <span
+                        aria-hidden="true"
+                        className={
+                          overdueTask
+                            ? 'size-1.5 shrink-0 rounded-full bg-[var(--gr-brick)]'
+                            : task.status === 'IN_PROGRESS'
+                              ? 'size-1.5 shrink-0 rounded-full bg-[var(--gr-accent)]'
+                              : 'size-1.5 shrink-0 rounded-full bg-[var(--gr-status-todo)]'
+                        }
+                      />
                       <Link
                         to={`/goals/${task.goalId}/execution?taskId=${task.taskId}`}
-                        className="min-w-0 flex-1 truncate text-sm text-foreground hover:underline"
+                        className="min-w-0 flex-1 truncate text-sm font-medium text-foreground hover:underline"
                       >
                         {task.title}
                       </Link>
@@ -334,7 +342,7 @@ export function TodayPage() {
                             : 'font-mono text-2xs tabular-nums text-[var(--gr-muted)]'
                         }
                       >
-                        {overdueTask ? `逾期 ${days} 天` : '今天到期'}
+                        {overdueTask ? `逾期 ${days} 天` : task.dueDate === today ? '今天到期' : '进行中'}
                       </span>
                       <span className="font-mono text-2xs tabular-nums text-[var(--gr-muted)]">
                         {task.plannedMinutes} 分
@@ -377,6 +385,7 @@ export function TodayPage() {
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
+                      </div>
                       </div>
                       {panelTaskId === task.taskId ? (
                         <div className="w-full border-l-2 border-[var(--gr-accent)] pl-3">
@@ -450,11 +459,7 @@ export function TodayPage() {
           </section>
 
           <section aria-labelledby="today-upcoming-title">
-            <h2
-              id="today-upcoming-title"
-              className="mb-3 flex items-center gap-2 text-[length:var(--gr-text-h2)] leading-[var(--gr-leading-h2)] font-semibold text-foreground"
-            >
-              <CalendarDays aria-hidden="true" className="size-5 text-[var(--gr-muted)]" />
+            <h2 id="today-upcoming-title" className="mb-2 text-lg leading-6 font-semibold text-foreground">
               接下来三天
             </h2>
             {upcoming.every((day) => day.items.length === 0) ? (

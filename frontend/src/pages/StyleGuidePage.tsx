@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/EmptyState';
 import { PageContainer } from '@/components/PageContainer';
 
 interface Sample {
@@ -12,7 +13,7 @@ interface Sample {
     正文 14/22 是目标值，尚未落地（会连锁改行高与列宽，单独立项），因此不在样张里冒充已实现。 */
 const SAMPLES: Sample[] = [
   { name: '标题', spec: '28 / 32 · 600', className: 'text-2xl leading-8 font-semibold tracking-[-0.01em] text-foreground', note: '页面唯一主标题；中文标题实际行高 1.3' },
-  { name: '页面标题', spec: '20 / 28 · 600', className: 'text-xl leading-7 font-semibold tracking-[-0.01em] text-foreground', note: 'PageContainer 的 h1' },
+  { name: '页面标题', spec: '20 / 28 · 600', className: 'text-xl leading-7 font-semibold tracking-[-0.01em] text-foreground', note: '次级标题。页头默认用上面的 28，元信息用 13' },
   { name: '区块标题', spec: '16 / 24 · 600', className: 'text-lg leading-6 font-semibold text-foreground', note: '分区标题、卡片标题' },
   { name: '正文', spec: '13 / 21 · 400', className: 'text-sm leading-[1.6] text-foreground', note: '正文与摘要，限宽 40 汉字；14/22 是目标值' },
   { name: '次要', spec: '13 / 20 · 400', className: 'text-xs leading-5 text-muted-foreground', note: '时间戳、来源、辅助说明' },
@@ -33,6 +34,27 @@ export function StyleGuidePage() {
       title="文字样张"
     >
       <div className="flex flex-col gap-12">
+        <section className="flex flex-col gap-4">
+          <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">外壳</h2>
+          <p className="m-0 text-sm text-muted-foreground">侧栏保持安静。对象页用标题、一行事实和下划线页签，强调色只标当前项。</p>
+          <div className="border-b border-[var(--gr-hairline)]">
+            <div className="flex">
+              <span className="inline-flex h-9 items-center border-b-2 border-[var(--gr-accent)] px-3 text-[14px] leading-5 font-medium text-foreground">
+                概览
+              </span>
+              <span className="inline-flex h-9 items-center border-b-2 border-transparent px-3 text-[14px] leading-5 text-muted-foreground">
+                阶段任务
+              </span>
+            </div>
+          </div>
+          <EmptyState
+            bordered={false}
+            title="还没有要做的事"
+            description="先给一个任务加上今天的期限。"
+            result="到期之后，它会出现在今天清单里。"
+          />
+        </section>
+
         <section className="flex flex-col gap-6">
           <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">字号样张</h2>
           <div className="grid gap-6 border-t border-border pt-6 md:grid-cols-2">

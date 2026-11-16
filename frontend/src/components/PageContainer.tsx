@@ -30,24 +30,22 @@ export function PageContainer({
 }: PageContainerProps) {
   return (
     <div className="w-full">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <h1
-            className={cn(
-              'm-0 font-semibold',
-              headingSize === 'section'
-                ? 'text-[length:var(--gr-text-h2)] leading-[var(--gr-leading-h2)] tracking-[-0.01em] text-[var(--gr-muted)]'
-                : 'text-2xl tracking-[-0.02em] text-foreground',
-              'max-md:text-lg',
-              srOnlyTitle && 'sr-only'
-            )}
-          >
-            {title}
-          </h1>
-        </div>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1
+          className={cn(
+            'm-0 min-w-0 font-semibold tracking-[-0.02em]',
+            headingSize === 'section'
+              ? 'text-[length:var(--gr-text-h2)] leading-[var(--gr-leading-h2)] text-muted-foreground'
+              : 'text-2xl text-foreground',
+            'max-md:text-lg',
+            srOnlyTitle && 'sr-only',
+          )}
+        >
+          {title}
+        </h1>
         {extra ? <div className="flex shrink-0 items-center gap-2">{extra}</div> : null}
         {meta ? (
-          <p className="m-0 mt-1.5 flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-xl leading-7 text-muted-foreground tabular-nums">
+          <p className="m-0 flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground tabular-nums">
             {meta}
           </p>
         ) : null}

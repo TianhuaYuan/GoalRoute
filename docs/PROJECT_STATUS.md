@@ -28,7 +28,9 @@
 
 2026-11-16 注记四（冻结口径整批移动，`D-2026-11-16-02`）：按用户「一直做/不要停」授权，把 2026-11-14 冻结点整体移到当日实测——后端 `214 → 224 passed`（`26 → 28` 个测试文件）、覆盖率 `2836/169/94% → 3192/180/94%`、前端 `29 文件 177 用例 → 30 文件 195 用例`、对外契约 `30 路径 36 操作 → 33 路径 40 操作`（本机含 demo `35/42`）、docx `40 页 22073 字 → 41 页 22103 字`（`19` 表 / `5` 图不变，Word `ComputeStatistics` 重算并刷新目录与页码域）。改动面：论文 md 5 件、工程文档 13 件（HANDOVER / 本页 / TASK_LEDGER 规则 8 / README / testing 三件 / glossary / dev 两件 / production-readiness / handover-kickoff / demo 三件）、`coverage-baseline` 新增「第五次复测」与 docx。带日期的历史时点记录按规则保留原数字；闸门与生产/共享 BLOCK 不变。
 
-2026-11-16 注记五（收尾交接复验，15:21–15:26）：在 `main`=`999612c` 上做全量复验，结论与冻结口径一致——后端 `224 passed, 1 warning in 95.22s`（`--cov=app` → `3192 statements / 180 missed / 94%`）、`ruff check app tests` → `All checks passed!`、`mypy app` → `Success: no issues found in 51 source files`、前端 `npm test` → `30 文件 / 195 用例`（21.14s）、对外契约 `33 路径 / 40 操作`（本机含 demo `35/42`）、迁移单 head `0009_model_settings_audit`、5 个 GoalRoute 容器 healthy 且 `frontend-app` 服务的 `index-ojc64Slb.js` 与 `frontend/dist` 一致、`/` 与 `/api/v1/ready` 均 200、开放 PR 0、最近 CI run `43821306394` success。工作树干净（`git status --short` 空），本地仅 `main` 一个分支。**两项留给用户拍板**：① 前端 UI/UX 组件与文字动效重构（用户 2026-11-16 提出、本会话只做现状审查未开工）；② 演示数据 2 条待审方案是否保留（比文档口径多 1 条）。生产与共享环境仍 **BLOCK**。
+2026-11-16 注记五（收尾交接复验，15:21–15:26）：在 `main`=`999612c` 上做全量复验，结论与冻结口径一致——后端 `224 passed, 1 warning in 95.22s`（`--cov=app` → `3192 statements / 180 missed / 94%`）、`ruff check app tests` → `All checks passed!`、`mypy app` → `Success: no issues found in 51 source files`、前端 `npm test` → `30 文件 / 195 用例`（21.14s）、对外契约 `33 路径 / 40 操作`（本机含 demo `35/42`）、迁移单 head `0009_model_settings_audit`、5 个 GoalRoute 容器 healthy 且 `frontend-app` 服务的 `index-ojc64Slb.js` 与 `frontend/dist` 一致、`/` 与 `/api/v1/ready` 均 200、开放 PR 0、最近 CI run `43821306394` success。工作树干净（`git status --short` 空），本地仅 `main` 一个分支。**两项留给用户拍板**：① 前端 UI/UX 重构的后续内页（第一刀已由程序总负责人授权并开工，见注记六）；② 演示数据 2 条待审方案是否保留（比文档口径多 1 条）。生产与共享环境仍 **BLOCK**。
+
+2026-11-16 注记六（`GR-T-155` 第一刀）：程序总负责人授权前端先改共享外壳、今天页和登录页，对照现有后端能力，不新增功能、不改接口。设计说明见 [`docs/frontend/ui-refresh.md`](frontend/ui-refresh.md)。目标内页、统计和模型配置留到后续 PR。生产与共享环境仍 **BLOCK**。
 
 ## 2. 闸门
 
