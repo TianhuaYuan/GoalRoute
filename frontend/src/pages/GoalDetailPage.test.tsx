@@ -353,4 +353,52 @@ describe('GoalDetailPage', () => {
     });
     expect(screen.getByTestId('delayed-skeleton')).toBeTruthy();
   });
+
+  it('窄容器里把当前页签滚进视野，换页后再对齐一次', () => {
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      const box = (left: number, right: number) =>
+        ({
+          left,
+          right,
+          top: 0,
+          bottom: 36,
+          width: right - left,
+          height: 36,
+          x: left,
+          y: 0,
+          toJSON() {
+            return {};
+          },
+        }) as DOMRect;
+      if (this.getAttribute('aria-label') === '目标视图') return box(0, 200);
+      if (this.getAttribute('aria-current') === 'page') return box(420, 500);
+      return original.call(this);
+    };
+
+    try {
+      render(
+        <StoreContext.Provider value={makeStore({})}>
+          <MemoryRouter initialEntries={['/goals/g1/proposals']}>
+            <Routes>
+              <Route path="/goals/:goalId" element={<GoalShell />}>
+                <Route path="proposals" element={<div>历史</div>} />
+                <Route path="sessions" element={<div>会话</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </StoreContext.Provider>,
+      );
+
+      const nav = screen.getByRole('navigation', { name: '目标视图' });
+      expect(nav.scrollLeft).toBeGreaterThan(200);
+      const afterFirst = nav.scrollLeft;
+
+      fireEvent.click(screen.getByRole('link', { name: '会话记录' }));
+      expect(screen.getByRole('link', { name: '会话记录' }).getAttribute('aria-current')).toBe('page');
+      expect(nav.scrollLeft).toBeGreaterThan(afterFirst);
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = original;
+    }
+  });
 });

@@ -219,7 +219,7 @@ export function ModelSettingsPage() {
         <Alert
           tone="info"
           title={`当前是${MOCK_MODE_LABEL}`}
-          description="模型配置要写后端，先切到 api 数据源再管理。"
+          description="模型配置要写后端，先切到 API 数据源再管理。"
           result="切到真实接口之后，可以在这里读取、保存和测试连接。"
         />
       ) : (
