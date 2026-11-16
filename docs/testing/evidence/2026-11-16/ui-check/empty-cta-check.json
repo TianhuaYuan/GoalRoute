@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-11-16T06:08:41.233Z",
+  "baseUrl": "http://127.0.0.1:8080",
+  "account": "ctacheck-20261116@goalroute.dev",
+  "goalTitle": "空态 CTA 检查 11-160608",
+  "steps": [
+    {
+      "id": "0 登录",
+      "expected": "离开 /login",
+      "observed": "path=/goals",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "1 建目标",
+      "expected": "新目标无方案",
+      "observed": "goalId=01M7HFHGXY4ZWXMTPTKE3V286F",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "2 方案历史空态只有 1 个 CTA",
+      "expected": "「打开方案预览」=0 且「生成方案」=1",
+      "observed": "打开方案预览=0, 生成方案=1",
+      "pass": true,
+      "note": "跳到主要内容 GoalRoute 搜索或跳转 ⌘K 工作台 今天 目标 目标列表 新建目标 视图 统计 设置 模型配置 本地 API v0.1.0 c ctac"
+    },
+    {
+      "id": "3 会话记录空态只有 1 个 CTA",
+      "expected": "「新建会话」按钮计数 = 1",
+      "observed": "新建会话=1",
+      "pass": true,
+      "note": ""
+    },
+    {
+      "id": "4 无控制台错误",
+      "expected": "console error / exception = 0",
+      "observed": "错误数=0",
+      "pass": true,
+      "note": ""
+    }
+  ],
+  "consoleErrors": []
+}
