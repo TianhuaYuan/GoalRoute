@@ -164,11 +164,13 @@ export function AgentSessionsPage() {
 
   return (
     <div className="w-full">
-      <div className="mb-4 flex justify-end">
-        <Button disabled={busy} onClick={() => void createSession()}>
-          新建会话
-        </Button>
-      </div>
+      {sessions !== null && sessions.length > 0 ? (
+        <div className="mb-4 flex justify-end">
+          <Button disabled={busy} onClick={() => void createSession()}>
+            新建会话
+          </Button>
+        </div>
+      ) : null}
       {error ? (
         <Alert
           tone="error"
