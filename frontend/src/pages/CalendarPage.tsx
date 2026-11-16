@@ -1,14 +1,12 @@
 import 'temporal-polyfill/global';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import dayjs from 'dayjs';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
-import { DataTable } from '../components/DataTable';
 import { EmptyState } from '../components/EmptyState';
 import { useDemoStore } from '../store';
-import type { GoalCalendar, GoalCalendarWeek } from '../types';
-import { formatMinutes } from '../utils/format';
+import type { GoalCalendar } from '../types';
+import { formatMinutes, formatMonthDay } from '../utils/format';
 import FullCalendar from '@fullcalendar/react';
 import type { CalendarRef } from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
@@ -26,10 +24,9 @@ const LEGEND: { tone: EventTone; label: string }[] = [
   { tone: 'overdue', label: '已逾期' },
 ];
 
-/** 一列里同时给出周起止：11/09 – 11/15，比两个完整日期更易扫读。 */
+/** 周起止用中文月日，和全站日期写法一致。 */
 function formatWeekRange(start: string, end: string): string {
-  const fmt = (value: string) => (dayjs(value).isValid() ? dayjs(value).format('MM/DD') : '—');
-  return `${fmt(start)} – ${fmt(end)}`;
+  return `${formatMonthDay(start)} – ${formatMonthDay(end)}`;
 }
 
 export function CalendarPage() {
@@ -117,6 +114,8 @@ export function CalendarPage() {
       <div className="w-full">
         <EmptyState
           title="找不到这个目标"
+          description="返回目标列表，打开仍然存在的目标。"
+          result="打开之后，可以在日历里看它的期限。"
           actions={
             <Button asChild>
               <Link to="/goals">返回目标列表</Link>
@@ -134,6 +133,8 @@ export function CalendarPage() {
           <Alert
             tone="error"
             title="日历读取失败"
+            description="点「重试」再读一次。"
+            result="读到之后，月历和每周负载会回到这里。"
             action={
               <Button size="sm" variant="outline" onClick={() => setReloadKey((value) => value + 1)}>
                 重试
@@ -153,6 +154,8 @@ export function CalendarPage() {
       {calendar && events.length === 0 ? (
         <EmptyState
           title="还没有带期限的任务"
+          description="去任务列表，给任务写上期限。"
+          result="有期限之后，任务会出现在月历上，每周负载也会算出来。"
           actions={
             <Button asChild>
               <Link to={`/goals/${goal.goalId}/tasks`}>去任务</Link>
@@ -160,7 +163,7 @@ export function CalendarPage() {
           }
         />
       ) : null}
-      <div className="mb-4 flex items-center justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">{monthTitle}</h2>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" className="h-10" onClick={() => calendarRef.current?.getApi().prev()}>
@@ -214,6 +217,8 @@ export function CalendarPage() {
           {calendar.weeks.length === 0 ? (
             <EmptyState
               title="还没有周负载"
+              description="给未完成的任务写上期限。"
+              result="有期限之后，每周的待完成、容量和负载会列在这里。"
               actions={
                 <Button asChild>
                   <Link to={`/goals/${goal.goalId}/tasks`}>去任务</Link>
@@ -221,57 +226,33 @@ export function CalendarPage() {
               }
             />
           ) : (
-            <DataTable<GoalCalendarWeek>
-        size="small"
-        rowKey="weekStart"
-        pagination={false}
-        dataSource={calendar?.weeks ?? []}
-        columns={[
-          {
-            title: '周',
-            key: 'week',
-            width: 220,
-            render: (_value, record) => (
-              <span className="whitespace-nowrap font-mono tabular-nums">
-                {`${formatWeekRange(record.weekStart, record.weekEnd)}`}
-              </span>
-            ),
-          },
-          {
-            title: '待完成',
-            dataIndex: 'plannedMinutes',
-            width: 160,
-            align: 'right',
-            render: (value) => (
-              <span className="whitespace-nowrap font-mono tabular-nums">
-                {typeof value === 'number' ? formatMinutes(value) : '—'}
-              </span>
-            ),
-          },
-          {
-            title: '容量',
-            dataIndex: 'capacityMinutes',
-            width: 140,
-            align: 'right',
-            render: (value) => (
-              <span className="whitespace-nowrap font-mono tabular-nums">
-                {typeof value === 'number' ? formatMinutes(value) : '—'}
-              </span>
-            ),
-          },
-          {
-            title: '负载',
-            dataIndex: 'loadRate',
-            align: 'right',
-            render: (value) =>
-              typeof value === 'number' ? (
-                <span className="font-mono tabular-nums">{`${Math.round(value * 100)}%`}</span>
-              ) : (
-                '—'
-              ),
-          },
-        ]}
-            />
+            <ul className="m-0 list-none border-t border-[var(--gr-hairline)] p-0">
+              {calendar.weeks.map((week) => (
+                <li key={week.weekStart} className="border-b border-[var(--gr-hairline)] py-3">
+                  <p className="m-0 text-sm font-medium text-foreground">{formatWeekRange(week.weekStart, week.weekEnd)}</p>
+                  <p className="m-0 mt-1 flex flex-col gap-0.5 text-xs leading-5 text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-4">
+                    <span>
+                      待完成{' '}
+                      <span className="tabular-nums text-foreground">
+                        {typeof week.plannedMinutes === 'number' ? formatMinutes(week.plannedMinutes) : '—'}
+                      </span>
+                    </span>
+                    <span>
+                      容量{' '}
+                      <span className="tabular-nums text-foreground">
+                        {typeof week.capacityMinutes === 'number' ? formatMinutes(week.capacityMinutes) : '—'}
+                      </span>
+                    </span>
+                    <span>
+                      负载{' '}
+                      <span className="tabular-nums text-foreground">
+                        {typeof week.loadRate === 'number' ? `${Math.round(week.loadRate * 100)}%` : '—'}
+                      </span>
+                    </span>
+                  </p>
+                </li>
+              ))}
+            </ul>
           )}
         </>
       ) : null}

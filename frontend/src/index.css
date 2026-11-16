@@ -1385,9 +1385,8 @@ body {
   margin: 0 0 var(--gr-space-2);
   color: var(--gr-muted);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 500;
+  line-height: 16px;
 }
 
 .diff-column__summary {
@@ -1503,6 +1502,23 @@ body {
 
   .diff-connector {
     display: none;
+  }
+
+  /* 窄屏把「字段名 / 值」改成上下两行，避免中文在并排窄列里逐字折行。 */
+  .diff-field {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .diff-kept__item {
+    flex-wrap: wrap;
+  }
+
+  .diff-kept__identity,
+  .diff-kept__summary {
+    max-width: 100%;
+    white-space: normal;
   }
 }
 
@@ -1714,6 +1730,16 @@ body {
   .proposal-confirm__row {
     flex-wrap: wrap;
     row-gap: var(--gr-space-2);
+  }
+
+  .proposal-confirm__lead {
+    flex-wrap: wrap;
+  }
+
+  .proposal-confirm__title {
+    flex: 1 1 100%;
+    overflow: visible;
+    white-space: normal;
   }
 
   .proposal-confirm__row .gr-shimmer-button {

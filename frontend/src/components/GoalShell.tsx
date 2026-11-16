@@ -24,6 +24,7 @@ import { Textarea } from './ui/textarea';
 import { useDemoStore } from '../store';
 import { TaskViewSwitch } from './TaskViewSwitch';
 import type { PriorityLabel } from '../types';
+import { DATE_PLACEHOLDER, parseDateInput } from '../utils/dateInput';
 import { formatDateCN, formatMinutes } from '../utils/format';
 
 interface GoalTab {
@@ -170,8 +171,13 @@ export function GoalShell() {
       toast.error('填写分类');
       return;
     }
-    if (!editValues.dueDate) {
-      toast.error('选择截止日');
+    const due = parseDateInput(editValues.dueDate);
+    if (due === null) {
+      toast.error(`截止日用 ${DATE_PLACEHOLDER}`);
+      return;
+    }
+    if (!due) {
+      toast.error('填写截止日');
       return;
     }
     if (!criteria) {
@@ -183,7 +189,7 @@ export function GoalShell() {
       title,
       category,
       priority: editValues.priority,
-      dueDate: editValues.dueDate,
+      dueDate: due,
       weeklyAvailableMinutes: editValues.weeklyAvailableMinutes,
       completionCriteria: criteria,
     });
@@ -244,8 +250,11 @@ export function GoalShell() {
         </p>
       </header>
 
-      <nav aria-label="目标视图" className="mt-4 min-w-0 max-w-full overflow-x-auto border-b border-[var(--gr-hairline)]">
-        <ul className="-mb-px flex w-max min-w-full list-none gap-1 p-0">
+      <nav
+        aria-label="目标视图"
+        className="mt-4 min-w-0 max-w-full overflow-x-auto overscroll-x-contain border-b border-[var(--gr-hairline)] [scrollbar-width:thin]"
+      >
+        <ul className="-mb-px flex w-max min-w-full list-none gap-1 p-0 pr-4">
           {TABS.map((tab) => {
             const active = tab.key === activeKey;
             return (
@@ -319,7 +328,10 @@ export function GoalShell() {
               <Label htmlFor="goal-due">截止日</Label>
               <Input
                 id="goal-due"
-                type="date"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder={DATE_PLACEHOLDER}
                 aria-label="截止日"
                 value={editValues.dueDate}
                 onChange={(event) => setEditValues((prev) => ({ ...prev, dueDate: event.target.value }))}
