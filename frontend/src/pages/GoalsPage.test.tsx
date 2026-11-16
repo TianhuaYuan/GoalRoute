@@ -153,7 +153,9 @@ describe('GoalsPage', () => {
     });
 
     expect(await screen.findByText('没有符合筛选的目标')).toBeTruthy();
-    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expect(screen.getByText('清空筛选后再看全部目标。')).toBeTruthy();
+    expect(screen.getByText('符合条件的目标会回到这张列表。')).toBeTruthy();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeTruthy();
   });
 
   it('点击目标标题进入详情路由', async () => {
@@ -168,18 +170,21 @@ describe('GoalsPage', () => {
 
     expect(await screen.findByText('目标读取失败')).toBeTruthy();
     expect(screen.getByText('点「重试」再读一次。')).toBeTruthy();
+    expect(screen.getByText('读到之后，目标会回到这张列表。')).toBeTruthy();
     expect(screen.queryByText('没有符合筛选的目标')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeTruthy();
   });
 
   it('空账号显示「还没有目标」，与筛选无结果区分', async () => {
     renderPage(makeStore({ ...baseState, goals: [] }));
 
     expect(await screen.findByText('还没有目标')).toBeTruthy();
+    expect(screen.getByText('先新建一个目标，或填入演示数据。')).toBeTruthy();
+    expect(screen.getByText('建好之后，目标会出现在这张列表里。')).toBeTruthy();
     expect(screen.queryByText('没有符合筛选的目标')).toBeNull();
     expect(screen.queryByPlaceholderText('按标题筛选')).toBeNull();
-    expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
+    expect(document.querySelector('[data-narrative="three-beat"]')).toBeTruthy();
   });
 
   it('读取失败后可以点重试重新拉取', async () => {

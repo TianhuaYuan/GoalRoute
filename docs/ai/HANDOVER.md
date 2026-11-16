@@ -13,7 +13,7 @@
 | 能跑吗 | 能。2026-11-14 早实测 `docker ps`：db / backend / redis / grafana / frontend-app(8080) 5 个容器 Up 且 healthy，`/api/v1/ready` 返回 `{"status":"ok"}`、`http://localhost:8080/` 返回 200；两个 exporter 与 edge 未起。若容器停机：先启动 Docker Desktop，再 `docker compose --profile frontend run --rm frontend npm run build` 与 `docker compose up -d frontend-app`（`frontend` 是一次性构建容器，常驻服务是 `frontend-app`） |
 | 主链路通吗 | 通。登录 → 目标 → 方案预览 → 确认写入 → 改任务状态 → 记执行 → 统计/日历 → 看板，2026-11-15 按 `27f1176` 重拍彩排截图（12 张，看板/执行/日历与方案/任务分目标执行）；真实 provider 生成 → 确认 → 追加调整全链 2026-11-13 已实机走通（`real-provider/confirm-chain.md`） |
 | 最大的缺口 | ① 容量遵守（Q1）已升级为服务端校验拒绝（`D-2026-11-16-01`，已合入）：empty-goal 类物理冲突场景的模型违规被拒绝并回退确定性 planner，物理放不下时生成 502 带原因——**历史「系统性失败」缺口已闭合，剩余为消融/对比类研究性工作**；② 完整业务联调：接口级证据 + 真实 provider UI 点检（9/9）+ **逐页点检 13/13**（含深色抽检，[`ui-sweep`](../testing/evidence/2026-11-16/ui-sweep/ui-sweep.json)）均已落地，剩余为答辩前的真人走查；③ 消融与其他模型/温度对比未做（分布仅单一配置） |
-| 下一步做什么 | `GR-T-155` 第一刀进行中：外壳、今天页、登录页。内页重排留到后续 PR。见 [`ui-refresh.md`](../frontend/ui-refresh.md) |
+| 下一步做什么 | `GR-T-155` 进行中：目标列表、新建、概览、任务、看板、执行已在本轮重排。方案、会话、日历内页、统计、模型配置留到后续 PR。见 [`ui-refresh.md`](../frontend/ui-refresh.md) |
 | 千万别做什么 | 把前端栈换回 antd；为测试方便关安全开关；随手改论文冻结数字；并行改同一文件 |
 
 ---
@@ -332,7 +332,7 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 | 质量口径 v1 扩展 | **已完成并合入 #180**（`GR-T-142`/`-143` 已回填台账）：断言全 10 例、10 轮分布（v2.1 88/100、v2.3 91/100）、确定性对照 10/10、提示词 v2.3 修复 tight 例。**新遗留**：empty-goal 类场景 Q1 系统性失败（9/10），升级为校验拒绝需用户批准 | 用户批准 | [eval-set-v2.md](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) §9/§10 |
 | `AGENTS.md` 把 Ant Design 6 写成现行栈 | 已改。现行基线为 React 19 + Vite 7 + Tailwind CSS 4 + Radix；`docs/ai/` 里仍把 antd 当成现行栈的句子一并改了。历史 ADR、台账、证据不改。生产/共享环境仍 BLOCK | 程序总负责人代审 | `AGENTS.md`；`frontend/package.json` |
 | 深色主题与语义色 token | **已合入**（#189 实现与证据、#188 设计决定/论文/答辩材料）：双层 token、四组语义色三元组、`--gr-track` / `--gr-row-line` / `--gr-shadow-card`、26/26 对比度实测、浅色未重做；`index.css` 顶部明度注释已由前端在 #189 校正为 `#1c2029` / `#262b35` | 无开放项；后续改色先读 [doc 12](../design/12-visual-and-motion-references.md) §10 | [round5-dark](../testing/evidence/2026-11-14/round5-dark/README.md) |
-| **前端 UI/UX 重构（GR-T-155，第一刀进行中）** | 程序总负责人已把第一刀定为共享外壳、今天页和登录页。设计说明见 [`ui-refresh.md`](../frontend/ui-refresh.md)。不引入 antd / 网络字体；字号阶梯不变；不改接口 | 后续 PR 再排目标内页、统计和模型配置 | [ui-refresh.md](../frontend/ui-refresh.md) |
+| **前端 UI/UX 重构（GR-T-155，进行中）** | 外壳、今天页和登录页已合入。本轮重排目标列表、新建、概览、任务、看板和执行。设计说明见 [`ui-refresh.md`](../frontend/ui-refresh.md)。不引入 antd / 网络字体；字号阶梯不变；不改接口 | 后续 PR 再排方案、会话、日历内页、统计和模型配置 | [ui-refresh.md](../frontend/ui-refresh.md) |
 | 演示数据的待审方案比口径多 1 条 | 2026-11-16 15:24 实测 `demo@goalroute.dev` 为 3 目标 / 17 任务 / **2 条 `PENDING_REVIEW`**（种子目标 1 条 + `演示 · 每周三次跑步` 1 条），而 `HANDOVER` §4 与答辩脚本记的是 1 条 | 答辩前定：留 2 条（多一个可确认项）或确认/删除其中一条；不要擅自删数据 | `psql -c \"SELECT status,count(*) FROM proposals WHERE user_id=(SELECT id FROM users WHERE email='demo@goalroute.dev') GROUP BY status\"` |
 
 ### 10.5 本轮遗留与本轮踩到的坑

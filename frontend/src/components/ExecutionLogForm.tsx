@@ -7,6 +7,7 @@ import { Select } from './ui/select';
 import { Textarea } from './ui/textarea';
 import { TASK_STATUS_LABEL } from '../labels';
 import type { LogOutcome, Task } from '../types';
+import { DATETIME_PLACEHOLDER, parseDateTimeInput } from '../utils/dateInput';
 
 export interface ExecutionLogValues {
   taskId: string;
@@ -50,6 +51,8 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
     if (!taskId) next.task = '请选择任务';
     if (!note.trim()) next.note = '请写下完成内容或受阻原因';
     if (minutes.trim() === '' || Number(minutes) < 0) next.minutes = '请填写实际分钟';
+    const stamp = parseDateTimeInput(recordedAt);
+    if (stamp === null) next.recordedAt = `用 ${DATETIME_PLACEHOLDER}，例如 2026-11-16 09:30`;
     setFieldErrors(next);
     if (Object.keys(next).length > 0) return;
     onSubmit({
@@ -58,7 +61,7 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
       outcome,
       note: note.trim(),
       // 留空时用本地当前时间；真实接口模式下服务端时间仍是正式记录时间。
-      recordedAt: recordedAt ? `${recordedAt.length === 16 ? `${recordedAt}:00` : recordedAt}` : localStamp(),
+      recordedAt: stamp || localStamp(),
     });
     setMinutes('');
     setNote('');
@@ -150,11 +153,21 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
         <Label htmlFor="execution-recorded-at">记录时间</Label>
         <Input
           id="execution-recorded-at"
-          type="datetime-local"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder={DATETIME_PLACEHOLDER}
           value={recordedAt}
+          aria-invalid={fieldErrors.recordedAt ? true : undefined}
+          aria-describedby={fieldErrors.recordedAt ? 'execution-recorded-at-error' : undefined}
           onChange={(event) => setRecordedAt(event.target.value)}
           aria-label="记录时间"
         />
+        {fieldErrors.recordedAt ? (
+          <p id="execution-recorded-at-error" className="text-sm text-destructive" role="alert">
+            {fieldErrors.recordedAt}
+          </p>
+        ) : null}
       </div>
 
       <div>

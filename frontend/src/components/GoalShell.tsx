@@ -22,6 +22,7 @@ import { Label } from './ui/label';
 import { Select } from './ui/select';
 import { Textarea } from './ui/textarea';
 import { useDemoStore } from '../store';
+import { TaskViewSwitch } from './TaskViewSwitch';
 import type { PriorityLabel } from '../types';
 import { formatDateCN, formatMinutes } from '../utils/format';
 
@@ -41,8 +42,13 @@ const TABS: GoalTab[] = [
   { key: 'sessions', label: '会话记录', to: 'sessions' },
 ];
 
-/** 列表 / 看板 / 日历共属「阶段任务」，三者切换只换内容视图，不换 tab。 */
-const TASK_VIEW_LEAVES = new Set(['tasks', 'board', 'calendar']);
+/** 列表 / 看板 / 日历是同一份任务的三种看法，挂在「阶段任务」下面，不另开主导航。 */
+const TASK_VIEWS: { leaf: string; label: string }[] = [
+  { leaf: 'tasks', label: '列表' },
+  { leaf: 'board', label: '看板' },
+  { leaf: 'calendar', label: '日历' },
+];
+const TASK_VIEW_LEAVES = new Set(TASK_VIEWS.map((view) => view.leaf));
 
 interface EditFormShape {
   title: string;
@@ -191,7 +197,7 @@ export function GoalShell() {
   };
 
   return (
-    <div className="w-full">
+    <div className="w-full min-w-0">
       <header>
         <p className="m-0 mb-2 text-sm text-muted-foreground">
           <Link to="/goals" className="hover:text-foreground hover:underline">
@@ -238,8 +244,8 @@ export function GoalShell() {
         </p>
       </header>
 
-      <nav aria-label="目标视图" className="mt-4 border-b border-[var(--gr-hairline)]">
-        <ul className="-mb-px flex list-none gap-1 overflow-x-auto p-0">
+      <nav aria-label="目标视图" className="mt-4 min-w-0 max-w-full overflow-x-auto border-b border-[var(--gr-hairline)]">
+        <ul className="-mb-px flex w-max min-w-full list-none gap-1 p-0">
           {TABS.map((tab) => {
             const active = tab.key === activeKey;
             return (
@@ -263,6 +269,12 @@ export function GoalShell() {
           })}
         </ul>
       </nav>
+
+      {TASK_VIEW_LEAVES.has(leaf) ? (
+        <div className="flex items-center pt-3">
+          <TaskViewSwitch goalId={goalId} current={leaf === 'board' ? 'board' : leaf === 'calendar' ? 'calendar' : 'list'} />
+        </div>
+      ) : null}
 
       <div className="pt-6">
         <Outlet />

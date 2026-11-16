@@ -137,32 +137,77 @@ export function GoalDetailPage() {
   ];
 
   return (
-    <div className="w-full">
-      {pending ? (
-        <p className="m-0 mb-4 inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
-          <span aria-hidden="true" className="size-1.5 bg-[var(--gr-amber)]" />
-          有待确认方案，尚未生效
-        </p>
-      ) : null}
-      <GoalProgressSummary
-        goal={goal}
-        tasks={tasks}
-        logs={logs}
-        stats={stats}
-        statsError={statsError}
-        statsLoading={statsLoading}
-        onRetryStats={() => setStatsReloadKey((value) => value + 1)}
-      />
-      {/* 进度摘要提到路线之前：它整块落在首屏内，不再骑在首屏底边上被裁掉一半 */}
-      <div className="mt-10">
-        <DetailSpine
-          goalId={goal.goalId}
-          stages={stages}
+    <div className="grid w-full items-start gap-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-12">
+      <div className="min-w-0">
+        {pending ? (
+          <p className="m-0 mb-4 inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
+            <span aria-hidden="true" className="size-1.5 bg-[var(--gr-amber)]" />
+            有待确认方案，尚未生效
+          </p>
+        ) : null}
+        <GoalProgressSummary
+          goal={goal}
           tasks={tasks}
-          onOpenPlanning={() => navigate(`/goals/${goal.goalId}/planning`)}
+          logs={logs}
+          stats={stats}
+          statsError={statsError}
+          statsLoading={statsLoading}
+          onRetryStats={() => setStatsReloadKey((value) => value + 1)}
         />
+        <div className="mt-8">
+          <DetailSpine
+            goalId={goal.goalId}
+            stages={stages}
+            tasks={tasks}
+            onOpenPlanning={() => navigate(`/goals/${goal.goalId}/planning`)}
+          />
+        </div>
+        <details className="detail-history mt-10 border-t border-[var(--gr-hairline)] pt-4" aria-label="变更历史">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
+            变更历史
+          </summary>
+          <div className="mt-4">
+            {auditsError ? (
+              <Alert
+                tone="error"
+                title="变更历史读取失败"
+                action={
+                  <Button variant="outline" size="sm" onClick={() => setAuditsReloadKey((value) => value + 1)}>
+                    重试
+                  </Button>
+                }
+              />
+            ) : null}
+            {auditsLoading && !audits && !auditsError ? (
+              <div className="detail-history-skeleton" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+            ) : null}
+            {audits && audits.items.length > 0 ? (
+              <DataTable
+                rowKey="auditId"
+                size="small"
+                pagination={false}
+                columns={auditColumns}
+                dataSource={audits.items}
+              />
+            ) : audits ? (
+              <EmptyState
+                title="还没有变更记录"
+                actions={
+                  <Button asChild variant="outline">
+                    <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
+                  </Button>
+                }
+              />
+            ) : null}
+          </div>
+        </details>
       </div>
-      <section className="detail-facts-section" aria-label="目标事实">
+      <aside className="detail-facts-section detail-facts-section--aside order-first lg:order-none lg:sticky lg:top-6" aria-label="目标事实">
+        <h2 className="m-0 mb-2 text-sm font-medium text-foreground">关于这个目标</h2>
         <dl className="detail-facts">
           <div className="detail-fact">
             <dt>负责人</dt>
@@ -189,50 +234,7 @@ export function GoalDetailPage() {
             <dd>{goal.completionCriteria}</dd>
           </div>
         </dl>
-      </section>
-      <details className="detail-history mt-12 border-t border-[var(--gr-hairline)] pt-4" aria-label="变更历史">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm text-[var(--gr-muted)] transition-colors hover:text-[var(--gr-ink)] [&::-webkit-details-marker]:hidden">
-          变更历史
-        </summary>
-        <div className="mt-4">
-        {auditsError ? (
-          <Alert
-            tone="error"
-            title="变更历史读取失败"
-            action={
-              <Button variant="outline" size="sm" onClick={() => setAuditsReloadKey((value) => value + 1)}>
-                重试
-              </Button>
-            }
-          />
-        ) : null}
-        {auditsLoading && !audits && !auditsError ? (
-          <div className="detail-history-skeleton" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
-        ) : null}
-        {audits && audits.items.length > 0 ? (
-          <DataTable
-            rowKey="auditId"
-            size="small"
-            pagination={false}
-            columns={auditColumns}
-            dataSource={audits.items}
-          />
-        ) : audits ? (
-          <EmptyState
-            title="还没有变更记录"
-            actions={
-              <Button asChild variant="outline">
-                <Link to={`/goals/${goal.goalId}/planning`}>打开方案预览</Link>
-              </Button>
-            }
-          />
-        ) : null}
-        </div>
-      </details>
+      </aside>
     </div>
   );
 }

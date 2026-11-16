@@ -21,7 +21,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../com
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { PriorityTag, StatusTag, TaskStatusSelect, TaskStatusTag } from '../components/StatusTag';
-import { TaskViewSwitch, useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
+import { useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { formatMinutes } from '../utils/format';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
@@ -449,11 +449,6 @@ export function TasksPage() {
 
   return (
     <div className="w-full">
-      {/* 视图切换是内容区控件：放进浅底工具条，与上方带下划线的导航 tab 区分层级 */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--gr-board-col)] px-3 py-2">
-        <span className="text-xs font-medium text-muted-foreground">任务视图</span>
-        <TaskViewSwitch goalId={goal.goalId} current="list" />
-      </div>
       {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
         <div className="mb-4">
           <Alert
@@ -526,7 +521,7 @@ export function TasksPage() {
               {searchedTasks.map((task) => {
                 const event = calendarEvent.get(task.taskId);
                 return (
-                  <li key={task.taskId} className="gr-card p-3" data-testid="task-card">
+                  <li key={task.taskId} className="border-b border-[var(--gr-hairline)] py-3" data-testid="task-card">
                     <div className="flex items-start justify-between gap-2">
                       <p className="m-0 min-w-0 text-sm leading-[1.45] font-medium text-foreground">
                         {task.title}

@@ -10,6 +10,7 @@ import { Textarea } from '../components/ui/textarea';
 import { PageContainer } from '../components/PageContainer';
 import { useDemoStore } from '../store';
 import type { PriorityLabel } from '../types';
+import { DATE_PLACEHOLDER, parseDateInput } from '../utils/dateInput';
 
 export function GoalNewPage() {
   const navigate = useNavigate();
@@ -28,17 +29,19 @@ export function GoalNewPage() {
     const next: Record<string, string> = {};
     if (!title.trim()) next.title = '填写标题';
     if (!category.trim()) next.category = '填写分类';
-    if (!dueDate) next.dueDate = '选择截止日';
+    const due = parseDateInput(dueDate);
+    if (due === null) next.dueDate = `用 ${DATE_PLACEHOLDER}，例如 2026-12-29`;
+    else if (!due) next.dueDate = '选择截止日';
     if (weeklyHours.trim() === '' || Number(weeklyHours) < 0) next.weeklyHours = '填写每周可投入';
     if (!criteria.trim()) next.criteria = '填写完成标准';
     setFieldErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0 || !due) return;
     void (async () => {
       const result = await createGoal({
         title: title.trim(),
         category: category.trim(),
         priority,
-        dueDate,
+        dueDate: due,
         weeklyAvailableMinutes: Math.round(Number(weeklyHours) * 60),
         completionCriteria: criteria.trim(),
       });
@@ -55,7 +58,10 @@ export function GoalNewPage() {
     <PageContainer
       title="新建目标"
     >
-      <form className="grid max-w-[640px] gap-6" onSubmit={submit} noValidate>
+      <p className="m-0 mb-6 max-w-[40em] text-sm leading-6 text-muted-foreground">
+        写上期限、每周能投入的时间和完成标准。创建之后可以再生成初始计划。
+      </p>
+      <form className="grid max-w-[560px] gap-4 border-t border-[var(--gr-hairline)] pt-6" onSubmit={submit} noValidate>
         <div className="grid gap-2">
           <Label htmlFor="goal-title">标题</Label>
           <Input
@@ -105,7 +111,10 @@ export function GoalNewPage() {
           <Label htmlFor="goal-due">截止日</Label>
           <Input
             id="goal-due"
-            type="date"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder={DATE_PLACEHOLDER}
             aria-label="截止日"
             value={dueDate}
             aria-invalid={fieldErrors.dueDate ? true : undefined}
@@ -154,7 +163,10 @@ export function GoalNewPage() {
             </p>
           ) : null}
         </div>
-        <div>
+        <div className="flex items-center justify-end gap-2 border-t border-[var(--gr-hairline)] pt-4">
+          <Button type="button" variant="outline" onClick={() => navigate('/goals')}>
+            取消
+          </Button>
           <Button type="submit">创建目标</Button>
         </div>
       </form>
