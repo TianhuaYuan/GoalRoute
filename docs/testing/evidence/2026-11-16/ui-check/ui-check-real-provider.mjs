@@ -177,14 +177,16 @@ async function main() {
   await shot(c, '05-trace');
   record('6 规划轨迹含真实 provider', '展开方案后读取轨迹，轨迹出现 openai（提供方 openai · 真实模型）', `展开=${expandClicked}, 点击读取=${traceClicked}, openai 出现=${hasOpenai}`, hasOpenai);
 
-  // 7. 确认并应用
+  // 7. 确认并应用（成功文案：#264 后为「已应用确认：<id>；来源版本 …」，见 labels.ts APPLIED='已应用'）
   await c.send('Page.navigate', { url: `${BASE}/goals/${goalId}/planning` });
   await delay(800); await waitFor(c, `document.body.innerText.includes('确认并应用')`); await delay(600); await ev(c, HELPERS);
   const confirmClicked = await ev(c, `__gr.click('确认并应用')`);
-  await waitFor(c, `document.body.innerText.includes('已确认') || document.body.innerText.includes('成功')`, 30000);
+  await waitFor(c, `document.body.innerText.includes('已应用') || document.body.innerText.includes('确认未成功')`, 30000);
   await delay(1500);
+  const confirmText = await ev(c, 'document.body.innerText');
+  const applied = /已应用确认/.test(confirmText);
   await shot(c, '06-confirmed');
-  record('7 确认并应用', '出现成功提示', `clicked=${confirmClicked}`, confirmClicked);
+  record('7 确认并应用', '出现「已应用确认：<id>；来源版本 x → 当前版本 y」提示', `clicked=${confirmClicked}, 已应用确认=${applied}`, confirmClicked && applied);
 
   // 8. 任务落库
   await c.send('Page.navigate', { url: `${BASE}/goals/${goalId}/tasks` });
