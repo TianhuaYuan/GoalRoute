@@ -49,6 +49,12 @@ docker build --target runtime -t goalroute-backend:runtime ./backend
 docker run --rm goalroute-backend:runtime python -c "import app.main; print('runtime import ok')"
 ```
 
+按当前 HEAD 自动打完整 SHA + 7 位短 SHA 两个标签，并做同一导入冒烟：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-runtime.ps1
+```
+
 CI 的 `secret-scan` job 会同时扫当前受跟踪文件和 HEAD 全历史（`fetch-depth: 0`）。本地复现需从普通 clone 根目录启动带 git 的容器；`git worktree` 的 `.git` 指向宿主机绝对路径，不能直接在 Linux 容器里复用：
 
 ```powershell
