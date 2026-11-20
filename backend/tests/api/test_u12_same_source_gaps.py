@@ -16,11 +16,7 @@ Real-database only; rows cleaned up by the real_db_client fixture.
 
 from __future__ import annotations
 
-import uuid
 from datetime import date, timedelta
-
-import pytest
-from fastapi.testclient import TestClient
 
 from _support import (  # noqa: F401 - real_db_client registers the app_client fixture
     calendar,
@@ -31,6 +27,7 @@ from _support import (  # noqa: F401 - real_db_client registers the app_client f
     register,
     stats,
 )
+from fastapi.testclient import TestClient
 
 
 def _goal(client: TestClient, weekly_minutes: int, emails: list[str]) -> dict:
