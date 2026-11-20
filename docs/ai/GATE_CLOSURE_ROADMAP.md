@@ -20,11 +20,11 @@
 | 项 | 内容 |
 | --- | --- |
 | 已具备证据 | 幂等登记与重放；`pg_try_advisory_xact_lock` 终止证明；60 s 不续租；`INTERRUPTED_UNCERTAIN` / `FAILED_ROLLED_BACK` 收敛；并发同键幂等与异键单次生效；终止数据库后端连接后锁释放并收敛；`test_confirm.py` 10 passed（PR #47） |
-| 缺口 | 进程级 `kill -9` 的独立复现记录（当前用终止数据库后端连接等效验证锁释放）；提交响应丢失的独立网络层记录；独立集成审查未重跑 |
+| 缺口 | 进程级 `kill -9` 与提交响应丢失**已于 2026-11-20 补独立复现记录**（见下方结论与 [`2026-11-20-gates`](../testing/evidence/2026-11-20-gates/README.md)）；仅余「独立集成审查未重跑」 |
 | 解除判据 | 上述实验有可复现记录；并发/恢复用例稳定全绿；契约错误码未变更 |
 | 谁签 | 程序总负责人（代审，依据 `D-2026-11-03-15`）；生产切换由用户 Tianhua 签 |
 | 顺序 | 2 |
-| 结论 | **已签关闭（本机开发，2026-11-03）**。残余风险：进程级强杀未单独复现；独立审查未重跑 |
+| 结论 | **已签关闭（本机开发，2026-11-03）**。2026-11-20 补记：进程级 `kill -9` 与提交响应丢失均已独立复现并留原始记录（[`2026-11-20-gates`](../testing/evidence/2026-11-20-gates/README.md)）——SIGKILL 后 advisory lock 释放、`tasks=0` 无部分写入、重放收敛 `FAILED_ROLLED_BACK / 503`；响应丢失场景服务端已提交（`SUCCEEDED`/`sv-2`），同键重放 `200 APPLIED replayed=true` 且仅 1 条 SUCCEEDED、版本仍为 2。残余风险仅余「独立集成审查未重跑」 |
 
 ## 2. 闸 2：正式 Alembic / 业务迁移（BLOCK-01）
 
@@ -96,6 +96,18 @@
 - **未做人工 UI 点检**；api 模式浏览器内写入仍为 `Not Verified`（会话注入被租户策略拒绝）。
 - 任何文档、汇报或演示不得把本闸表述为「已完成 UI 联调」；正确表述为「接口级联调已实证，UI 人工点检待补」。
 - 用户以后完成人工点检后，在 §4 结论追加「已人工复核 + 日期」，并同步 `DECISIONS.md`。
+
+
+## 7.2 2026-11-20 进程级强杀与响应丢失补证（GR-T-158）
+
+闸 1 原记「进程级 `kill -9` 独立复现记录」与「提交响应丢失的独立网络层记录」为残余风险，本日以独立容器 + scratch 库 + 真实 uvicorn 补齐，原始输出见 [`evidence/2026-11-20-gates`](../testing/evidence/2026-11-20-gates/README.md)。
+
+| 实验 | 关键观察 | 结论 |
+| --- | --- | --- |
+| 进程级 `kill -9` | 触发器阻塞在写入阶段时 SIGKILL uvicorn：`granted_advisory` 1→0（约 20s 后释放）、`tasks=0`（无部分写入）、确认行停留 PROCESSING；重放同键 `503 CONFIRMATION_INTERRUPTED (replayed=true)`，收敛 `FAILED_ROLLED_BACK`，目标版本 `sv-1` 未变 | 与 `pg_terminate_backend` 等效实验一致，补上进程级独立原始记录 |
+| 提交响应丢失 | TCP 代理在上游已返回 1864 字节响应后切断客户端：客户端 `RemoteProtocolError`；库内确认行 `SUCCEEDED` + `applied_at`、目标 `sv-2`（已提交）；同键重放 `200 APPLIED replayed=true`，仅 1 条 SUCCEEDED、版本仍为 2 | 无重复写入，补上网络层独立原始记录 |
+
+边界：独立 scratch 库 `goalroute_kill9` 与容器 `goalroute-kill9-lab`，不占用运行栈容器名、不动 `goalroute_dev`；生产/共享环境仍 BLOCK；不改变签约结论，仅补齐残余风险证据。
 
 ## 8. 不在本文件范围
 
