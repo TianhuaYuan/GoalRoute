@@ -122,6 +122,12 @@ services:
     # explicitly for offline demos or UI-only work.
     ports:
       - "8080:80"
+    # Static proxying still works if backend is briefly unavailable, but
+    # starting frontend-app only after backend is healthy avoids serving an
+    # API-less demo page on a cold start.
+    depends_on:
+      backend:
+        condition: service_healthy
     volumes:
       - ./frontend/dist:/usr/share/nginx/html:ro
       - ./infra/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro

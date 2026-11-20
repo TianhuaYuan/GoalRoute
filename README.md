@@ -27,6 +27,15 @@
 
 前置：Docker Desktop 已启动（建议 Docker Engine ≥ 24、Docker Compose v2.20+，可用 `docker version` / `docker compose version` 自检）；端口 `8000` 可用。`5432` 被占用时，在 `.env` 写入 `POSTGRES_HOST_PORT=5433` 再启动（容器内仍是 5432，`DATABASE_URL` 不用改）。
 
+一条命令起停（推荐；会等迁移完成并确认 `/api/v1/ready` 真查库通过）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-up.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-down.ps1   # 不删数据卷
+```
+
+`dev-up.ps1` 默认同时构建并启动静态前端；只起后端可加 `-BackendOnly`。也可传 `-ComposeFile` / `-ProjectDirectory` / `-ProjectName` / `-ReadyUrl` 指向隔离 compose 项目，避免接管当前运行栈。下面保留分步命令，供排障与定制使用。
+
 ```powershell
 # 1. 配置（口令只写在本机 .env，已被 .gitignore 忽略）
 Copy-Item .env.example .env

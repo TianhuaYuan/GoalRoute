@@ -32,7 +32,7 @@
 
 | 项 | 现状 | 缺什么 | 依赖 | 完成判据 |
 | --- | --- | --- | --- | --- |
-| 环境与部署 | **半成品**：`docker-compose.yml` 本机 dev（PostgreSQL 16 + 后端 + 前端 profile）已跑通 | 单命令起停脚本、配置档位（dev/test）、健康检查与启动顺序加固、可部署镜像（非 dev server） | 部署目标环境（用户提供） | 干净机器按 README 一条命令起全栈；`/health`、`/ready` 均 ok |
+| 环境与部署 | **本机 dev 已加固（2026-11-20）**：`docker-compose.yml` 已有 `db healthy → backend healthy → frontend-app` 顺序；新增 `scripts/dev-up.ps1` / `dev-down.ps1`，一条命令起停、自动 `alembic upgrade head`、以 `/api/v1/ready` 200 为真就绪门槛；`dev-down.ps1` 不传 `-v`，保留数据卷 | 配置档位（dev/test）与可部署镜像（非 dev server）；生产目标环境仍待用户提供 | 部署目标环境（用户提供） | 干净机器按 README 一条命令起全栈；`/health`、`/ready` 均 ok |
 | 密钥管理 | **半成品**：口令只在 `.env`，未入库；无 key 轮换与泄漏检测 | 模型 key / 数据库口令的注入方式统一、`.env.example` 字段说明、泄漏扫描 | provider 接口 | `.env.example` 覆盖全部键；`git grep` 无明文；CI 有 secret 扫描 |
 | 可观测性 | **已落地（2026-11-04，PR #57/#59）**：单行 JSON 日志、`requestId` 贯穿日志/响应头/错误信封、进程内错误收件箱与最小指标端点（均仅 `APP_ENV=local`，不接第三方，`D-2026-11-04-13`/`-15`）；未接外部 APM 与指标存储 | 外部 APM/日志聚合（需用户授权与预算） | 无 | requestId 贯穿日志与错误信封；确认/恢复事件可检索；有最小指标端点 |
 | 备份与恢复 | **已证据（2026-11-04）**：`pg_dump -Fc` → scratch 库 `pg_restore` → 11 表行数一致 → 清理；开发库未动（证据 §9） | 定时备份、异地存储、恢复后应用可读 | 生产目标环境 | 恢复演练有原始输出；生产策略待环境 |
