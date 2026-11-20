@@ -116,6 +116,62 @@ services:
     logging: *default-logging
     mem_limit: 512m
 
+  # --------------------------------------------------------------- test tier
+  # Opt-in with `--profile test`. Uses a throwaway PostgreSQL cluster in tmpfs
+  # and fixed local container names; it never touches goalroute_dev or the
+  # running core tier. `backend-test` exits after migrations + pytest.
+  db-test:
+    image: postgres:16
+    container_name: goalroute-db-test
+    restart: "no"
+    environment:
+      POSTGRES_DB: goalroute_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d goalroute_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    profiles: ["test"]
+    logging: *default-logging
+    mem_limit: 512m
+
+  backend-test:
+    build:
+      context: ./backend
+    image: goalroute-backend:latest
+    container_name: goalroute-backend-test
+    restart: "no"
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      <<: *no-proxy
+      APP_ENV: local
+      DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db-test:5432/goalroute_test
+      DB_CONNECT_TIMEOUT_SECONDS: "3"
+      CORS_ORIGINS: ""
+      LOG_LEVEL: INFO
+      LOG_JSON: "true"
+      ERROR_BUFFER_SIZE: "50"
+      SESSION_COOKIE_SECURE: "false"
+      DEMO_DATA_ENABLED: "false"
+      MODEL_PROVIDER: ""
+      MODEL_BASE_URL: ""
+      MODEL_NAME: ""
+      MODEL_API_KEY: ""
+    depends_on:
+      db-test:
+        condition: service_healthy
+    profiles: ["test"]
+    command: ["sh", "-c", "alembic upgrade head && python -m pytest -q tests"]
+    logging: *default-logging
+    mem_limit: 512m
+
   # Static frontend served by nginx. `frontend/dist` is produced by the existing
   # one-shot build (docker compose --profile frontend run --rm frontend npm run build).
   frontend-app:
