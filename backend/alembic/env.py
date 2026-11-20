@@ -7,7 +7,6 @@ written into alembic.ini or this module.
 from __future__ import annotations
 
 from alembic import context
-
 from app.core.config import Settings
 from app.core.db import create_engine_from_settings
 from app.models import Base

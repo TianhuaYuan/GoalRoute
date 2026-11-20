@@ -191,7 +191,7 @@
 
 | 事项 | 现状 | 影响 |
 | --- | --- | --- |
-| U-04 / U-06 | 参数/规则已定稿（`D-2026-11-03-11`），验证仍 `PENDING_VALIDATION` | 确认租约 60 秒、不续租、仅在证明原事务终止后接管；不确定结果不自动回滚；真实 PostgreSQL 实验仍缺 |
+| U-04 / U-06 | **已证据**（`D-2026-11-03-11` 定稿；PR #47 + 2026-11-20 进程级补证） | 确认租约 60 秒、不续租、仅在证明原事务终止后接管；不确定结果不自动回滚；真实 PostgreSQL 实验、`kill -9` 与提交响应丢失原始记录均已齐（[`2026-11-20-gates`](../testing/evidence/2026-11-20-gates/README.md)）；非本机仍 BLOCK |
 | U-05 | `PENDING_VALIDATION` | 生成执行者失效；未获定稿授权，影响正式路径 |
 | U-08 | **`APPROVED`**（`D-2026-11-20-01` 补签） | “即将到期”阈值：确认 `DUE_SOON_DAYS` 默认 3 天（`D-2026-11-04-09`、`GR-T-060`）为正式口径；不改实现 |
 | U-09 | **`APPROVED`（维持现状）**（`D-2026-11-20-01`） | 过程记录保留/清理期限：确认维持 `D-2026-11-04-04` **不做物理清理、不删数据**；过期仅表现为 `isStale=true` 与确认冲突 |
@@ -274,3 +274,4 @@
 | 2026-11-20 | 新增 `GR-T-161`（单命令起停与顺序加固，本分支）：`scripts/dev-up.ps1` / `dev-down.ps1` 落地，`dev-up` 等 db/backend healthy、幂等迁移并以 `/api/v1/ready` 200 为门槛；`dev-down` 不传 `-v`。`docker-compose.yml` 给 `frontend-app` 补 `backend: service_healthy` 依赖，README 增加一条命令入口。隔离 compose 项目实测 up/重复 up/down/重复 down 均 exit 0、卷保留、共享运行栈未受影响；首轮暴露的 PowerShell `-d`→`-Debug` 参数吞入已改为 `--detach`。证据 [`2026-11-20-a4`](../testing/evidence/2026-11-20-a4/README.md)。配置档位与可部署镜像仍待 | 本分支 |
 | 2026-11-20 | 新增 `GR-T-162`（`.env.example` 与明文扫描，本分支）：补齐 6 个应用键与 5 个可选键，`SESSION_COOKIE_SECURE=true`、`CORS_ORIGINS` 与 compose 对齐；compose 透传 4 个时序键（默认值不变）；`dev-up.ps1` 拒绝占位口令。新增零依赖 `scripts/scan_secrets.py`、`.github/secret-scan-allowlist.txt` 与 CI `secret-scan` job；只扫受跟踪文件、不回显命中值。实测覆盖 21 应用字段 + 24 compose 变量无缺、扫描 0 findings、假 token 负例 FAIL 且值未回显。证据 [`2026-11-20-a5`](../testing/evidence/2026-11-20-a5/README.md)；历史熵扫描与前端硬编码 `DUE_SOON_DAYS` 仍待 | 本分支 |
 | 2026-11-20 | 新增 `GR-T-163`（独立集成审查重跑，`D-2026-11-20-02`，本分支）：只读复核代理在隔离容器/ scratch 库重跑——后端全量 `228 passed`、专项 `25 passed`、`ruff`/`mypy` 0 错、单 head `0009`、本机 OpenAPI 35/42、secret scan 0 findings；结论「本机条件 READY」。复核 4 项 Fail 已修：A1 原始输出重跑补齐、A5 数字订正、I-03 口径对齐、未 commit/push 表述更新。证据 [`2026-11-20-integration-review`](../testing/evidence/2026-11-20-integration-review/README.md)；非外部验收、P1 对外仍 NOT READY、生产/共享仍 BLOCK | 本分支 |
+| 2026-11-20 | 新增 `GR-T-164`（全仓 lint 口径收口，本分支）：修复 `backend/alembic/env.py` 与 `0002`～`0009` 共 9 处 import 排序，CI backend job 的 Lint 从 `ruff check app tests` 改为 `ruff check .`；U-04/U-06 台账由 `PENDING_VALIDATION` 改为「已证据（PR #47 + 2026-11-20 进程级补证）」。隔离 scratch 库实测迁移 head、全量 `228 passed`、`ruff check .` 与 `mypy app` 0 错，证据 [`2026-11-20-lint`](../testing/evidence/2026-11-20-lint/README.md)；冻结口径不移动 | 本分支 |

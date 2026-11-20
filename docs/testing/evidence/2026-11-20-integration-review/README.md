@@ -43,7 +43,7 @@
 | F3 | `p1-closure-gaps.md` 仍写 I-03 需契约变更/待裁定，与 `D-2026-11-20-01` 矛盾 | 逐处改为「不新造公共错误码、不发起契约变更」，历史时点加注后续裁定 |
 | F4 | `TASK_LEDGER.md` / `PROJECT_STATUS.md` 仍写「未 commit/push」 | 改为「已在本分支提交至 `16b86e6`（共 7 提交，未 push）」 |
 
-复核另列出 P3（无日期的 `0004/214` 旧数字）等建议；带明确日期的历史时点记录按台账规则保留原数字，不改写。CI `ruff check app tests` 口径通过；全仓 `ruff check .` 对 alembic 迁移文件的 9 处 I001 未纳入本次范围，记为后续项。
+复核另列出 P3（无日期的 `0004/214` 旧数字）等建议；带明确日期的历史时点记录按台账规则保留原数字，不改写。CI `ruff check app tests` 口径通过后，全仓 `ruff check .` 的 9 处 I001 已于同日修复并统一 CI 口径，见 [`2026-11-20-lint`](../2026-11-20-lint/README.md)（`GR-T-164`）。
 
 ## 5. 边界与 Not Verified
 
