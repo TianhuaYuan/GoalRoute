@@ -199,7 +199,7 @@
 | 角色与多租户模型 | **不在范围**（`D-2026-11-20-01`） | 与 `00-project-brief.md` §2.2「只有个人用户角色，不设计团队协作」一致；完成计划 §1 该缺口关闭，不再列为待办 |
 | I-03 来源漂移的公共错误表示 | **不新造错误码**（`D-2026-11-20-01`） | 冻结契约错误码集合不变；来源漂移继续按既有「尝试失败、不产可确认 Proposal」由既有错误码表达；不发起契约变更申请 |
 | U-12 | **`APPROVED`**（`D-2026-11-03-11`） | 完成率/计划实际差异/每周排期/负载率/近期安排公式已定稿；仍需同源查询契约与测试 |
-| U-13 实施参数 | **已定稿**（`D-2026-11-03-11`） | Cookie 12 小时绝对过期、每小时清理、双提交 CSRF、Argon2id 参数；安全测试证据待补 |
+| U-13 实施参数 | **已定稿**（`D-2026-11-03-11`）；**参数证据已补**（2026-11-20，`GR-T-160`） | Cookie 12 小时绝对过期、每小时清理、双提交 CSRF、Argon2id 参数；安全测试证据见 [`2026-11-20-u13`](../testing/evidence/2026-11-20-u13/README.md)，`security-report.md` §7 残余风险不因此关闭 |
 | 11-13 节点验收口径 | 走查已完成，证据包见 PR #30；看板**不在** 11-13 范围（`D-2026-11-03-09`） | 节点交付仍由用户确认；Mock 不作为业务用例 Pass |
 | 本机 PostgreSQL 16 环境 | 已就绪：Docker Desktop 4.80.0 / Engine 29.6.1；`postgres:16` 容器 `goalroute-db` healthy，命名卷持久化 | 后续迁移、测试、前端构建一律容器内执行（`D-2026-11-03-12`）；生产/共享环境仍 BLOCK |
 | 远端已合并分支清理 | 已清理至仅 `main`（含 #18/#21/#23、#25/#27 分支）；新分支按同一规则随合入清理 | 不删未合并分支、不强推、不改历史 |
@@ -270,3 +270,4 @@
 | 2026-11-20 | 新增 `GR-T-157` 与 `D-2026-11-20-01`：用户"不在范围 / 补签 / 确认维持 / 关闭 / 不新造错误码"五项拍板，U-08 → APPROVED（默认 3 天补签）、U-09 → APPROVED（维持不清理）、U-10 → CLOSED、角色与多租户 → 不在范围、I-03 → 不新造公共错误码；BLOCK-02 解除条件同步去掉"契约变更审批"要求。独立工作树 `dev/backend-plan-20261120`（起点 `95c0752`）登记，未 commit/push | 本分支 |
 | 2026-11-20 | 新增 `GR-T-158`：闸 1 两项残余风险独立复现完成——进程级 SIGKILL（advisory lock 释放、零部分写入、重放收敛 FAILED_ROLLED_BACK）与提交响应丢失（服务端已提交、同键重放幂等、无重复写入）。证据 `docs/testing/evidence/2026-11-20-gates/`，实验用独立容器与 scratch 库、已清理，运行栈未受影响；`GATE_CLOSURE_ROADMAP`/`GRADUATION_COMPLETION_PLAN` 同步 | 本分支 |
 | 2026-11-20 | 新增 `GR-T-159`（U-12 同源口径补测，本分支）：`backend/tests/api/test_u12_same_source_gaps.py` 新增 2 条真实库用例——① 每周容量为 0 且有已确认任务时 `loadRate is None`（不再误显示 0%），② 任务 `TODO → IN_PROGRESS → COMPLETED` 前后 `stats.plannedMinutes == sum(calendar.weeks[].plannedMinutes)`，完成态从同源统计中正确退出。实测：专项 `2 passed`、隔离容器全量 `226 passed`（224 + 2）；不计入冻结口径，待论文线确认；实验容器与 scratch 库随之清理 | 本分支 |
+| 2026-11-20 | 新增 `GR-T-160`（U-13 参数证据补全，本分支）：`backend/tests/security/test_u13_parameters.py` 补两项独立断言——每小时调用一次 `DELETE FROM auth_sessions WHERE expires_at < now()` 并提交、Argon2id `m=65536/t=3/p=4` 且盐 16B / 摘要 32B。既有 Cookie/CSRF/轮换用例继续引用；`security-report.md` §7 非 U-13 残余风险保持原状。实测：新增 `2 passed`、安全子集 `15 passed`、`ruff`/`mypy` 0 错、隔离容器全量 `228 passed`（226 + 2）。证据 [`2026-11-20-u13`](../testing/evidence/2026-11-20-u13/README.md)；不计入冻结口径 | 本分支 |

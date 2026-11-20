@@ -131,9 +131,9 @@
 | I-09 | **已关闭** | 先登记 `PROCESSING` 再进主事务；`test_concurrent_different_keys_apply_once`、`test_concurrent_same_key_is_idempotent` 验证登记后退出、单次生效与按原键重放 |
 | U-04 | **已证据** | 60 s 不续租；过期无锁 → `FAILED_ROLLED_BACK`；持锁 → `202 INTERRUPTED_UNCERTAIN`；终止持锁连接后收敛（PR #47） |
 | U-06 | **已证据** | 同上；`INTERRUPTED_UNCERTAIN` 保留而非自动回滚 |
-| U-12 | **待证据** | 公式已定稿；列表/详情/日历/统计同源口径测试尚未全覆盖 |
-| U-13 | **待证据** | 12 h 会话参数与会话清理已实现；会话过期与清理边界的独立测试未补 |
+| U-12 | **已证据（关键缺口补齐）** | 公式已定稿；`stats/calendar` 同源、容量 0 且有任务时 `loadRate=null` 已由 `tests/api/test_u12_same_source_gaps.py` 锁定；跨时区展示人工复核仍待 |
+| U-13 | **已证据（参数边界）** | 12 h 绝对过期、Cookie 属性、CSRF 双提交/会话绑定、登录轮换/退出已有测试；`tests/security/test_u13_parameters.py` 补每小时清理 SQL/间隔与 Argon2id 五参数断言。`security-report.md` §7 的非 U-13 残余风险不因此关闭 |
 
-**汇总**：I-01/I-02/I-04/I-05/I-06/I-08/I-09 在本机开发/设计基线内已关闭；I-03/I-07 需拍板；U-04/U-06 已有实验证据，U-12/U-13 待证据。**整体 P1 仍不是对外验收结论**：独立集成审查未重新执行，统一门槛 4 未满足，故不写「P1 全部关闭」。
+**汇总**：I-01/I-02/I-04/I-05/I-06/I-08/I-09 在本机开发/设计基线内已关闭；I-03/I-07 需拍板；U-04/U-06/U-12/U-13 已有实验或测试证据，但 U-12 跨时区人工复核与 U-13 之外的 `security-report.md` §7 残余风险仍未关闭。**整体 P1 仍不是对外验收结论**：独立集成审查未重新执行，统一门槛 4 未满足，故不写「P1 全部关闭」。
 
 同步签字：`DECISIONS.md` `D-2026-11-03-16`；闸门状态见 [`../ai/GATE_CLOSURE_ROADMAP.md`](../ai/GATE_CLOSURE_ROADMAP.md)。
