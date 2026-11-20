@@ -46,6 +46,7 @@
 2026-11-20 注记十五（架构图口径校正，`GR-T-170`，本分支）：完成计划「架构图」行原写「无」，但 `docs/thesis/06-diagrams.md` 已有 Mermaid 源文件。本轮把部署图校正为默认 `frontend-app :8080` + 可选 `edge/cache/frontend-dev`，把 Confirm Apply 时序校正为短事务登记 + 60s 租约 + `pg_try_advisory_xact_lock` + 同键重放 / recover 不重跑业务写入；数据模型 ER 与可观测链路沿用现有源文件。**边界**：只改文档图形与口径，不改代码/契约/冻结数字；校方模板下的图片导出与排版仍待，生产/共享仍 BLOCK。
 2026-11-20 注记十六（runtime 镜像 git SHA 打标，`GR-T-171`，本分支）：新增 `scripts/build-runtime.ps1`，按 HEAD 构建 runtime 镜像并同时打完整 SHA / 7 位短 SHA 标签，随后 `import app.main` 冒烟。HEAD `4eee31f` 实测标签 `goalroute-backend:4eee31f12488ea1dfbfbf4739bebf0f1a8322033` 与 `:4eee31f`，冒烟通过；首轮 PowerShell 吞引号问题已修。证据 [`2026-11-20-image-tag`](testing/evidence/2026-11-20-image-tag/README.md)。**边界**：只构建打标，不部署、不推仓库/签名/扫描；冻结口径不移动，生产/共享仍 BLOCK。
 2026-11-20 注记十七（本机备份保留策略，`GR-T-172`，本分支）：`scripts/backup.ps1` 新增 opt-in `-Retain N`，默认 0 不删除；正数时只在本次备份校验成功后保留最新 N 份同前缀 dump，逐份打印删除记录，不碰无关文件。隔离目录实测 `-Retain 2` 正确删除 2 个最旧 dump、保留新备份和无关文件；`-Retain -1` 在连 Docker 前失败。证据 [`2026-11-20-backup-retention`](testing/evidence/2026-11-20-backup-retention/README.md)。**边界**：不是定时/异地/生产备份策略，冻结口径不移动，生产/共享仍 BLOCK。
+2026-11-20 注记十八（交接材料刷新，`GR-T-173`，本分支）：`HANDOVER` 新增 §10.8 当前入口，记录后端工作树/分支 `dev/backend-plan-20261120`/HEAD `0e5b753`/18 提交、实测、未关闭项、命令与证据索引；`handover-kickoff.md` 重写为后端分支版，移除“从 origin/main 开短分支”“遇到决策必须问”等过期指令。交接前重跑 `228 passed in 44.36s`、`ruff`/`mypy` 0 错、5 容器 healthy、8080 ready 200；HEAD `0e5b753` 已打 SHA 镜像标签并冒烟。**边界**：只改交接文档与验证，不改产品代码/冻结口径；未 push/merge，生产/共享仍 BLOCK。
 
 ## 2. 闸门
 

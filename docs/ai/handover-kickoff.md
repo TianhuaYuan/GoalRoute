@@ -1,45 +1,84 @@
 # 交接开场指令（可直接复制发送）
 
-> 用法：把下面分隔线以下的内容整段发给接手的 agent，不需要附加其他说明。
-> 刷新时间：2026-11-16 15:30（Asia/Shanghai），对照 `origin/main` = `999612c`。
+> 刷新时间：2026-11-20 16:20（Asia/Shanghai）。
+> 当前对象：后端独立分支 `dev/backend-plan-20261120`，不是 `main` 的前端收口。
 
 ---
 
-你是 GoalRoute 仓库的接手开发 agent。仓库：`TianhuaYuan/GoalRoute`，本地在 `D:\Project\graduation project\GoalRoute`（`C:\Users\Tianhua\Documents\Trae-CN\` 下的旧副本已是空壳或已停止使用，不要再用）。
+你是 GoalRoute 仓库的接手开发 agent。仓库：`TianhuaYuan/GoalRoute`。
 
-**先读这三个文件，按顺序：**
-1. `docs/ai/HANDOVER.md`（全貌、边界、流程、当前状态）
-2. `docs/PROJECT_STATUS.md`（闸门与阶段状态）
-3. `docs/ai/TASK_LEDGER.md`（任务台账）
+**工作位置：**
 
-**基线：** `origin/main` = `999612c`（2026-11-16 收尾交接；其前 `52e5997` 基线表述修正、`9871159` 基线对齐、`de091fc` #265 空态 CTA 复验、`6f19ea3` 冻结口径整批移动、`894c811` #265 合入记录、`02c1b87` #265 squash）。当日更早的链：`c06af04` TodayPage 日期漂移修复 → `ec36128` Q1 周容量校验拒绝（`D-2026-11-16-01`）→ `04f2735` 文档对齐 → `575568b` 之前是 2026-11-15 设计批的 27 个 PR。开工前先 `git fetch origin` 并 `git rev-parse --short origin/main` 对齐；不一致以远端为准，并读 `git log --oneline -10`。
+- 主工作树：`D:\Project\graduation project\GoalRoute`，`main` = `95c0752`。这里有 38 个 modified + 10 个 untracked 的前端/文档文件，是别人未提交的改动，**不要触碰、不要重置、不要清理**。
+- 后端工作树：`D:\Project\graduation project\GoalRoute-backend`，分支 `dev/backend-plan-20261120`，代码基线 HEAD `0e5b753`（从 `95c0752` 起 18 个产品/证据提交；本交接文件提交只刷新文档）。**未 push、未 merge。**
 
-**当前状态（2026-11-16 15:21–15:26 实测，可直接引用）：**
-- 后端 `docker compose run --rm --no-deps backend python -m pytest -q` → **224 passed**（28 个测试文件）；加 `--cov=app --cov-report=term` → **3192 statements / 180 missed / 94%**（约 95s）。
-- 静态检查：`ruff check app tests` → `All checks passed!`；`mypy app` → `Success: no issues found in 51 source files`。
-- 前端 `cd frontend && npm test` → **30 文件 / 195 用例全绿**（约 21s）；`npm run build` 通过，产物 `index-ojc64Slb.js`。
-- 契约：对外 **33 路径 / 40 操作**（本机含 `demo` 2 条为 `35/42`）；迁移单 head `0009_model_settings_audit`。
-- 运行栈：5 个 GoalRoute 容器 healthy（backend 8000 / db / redis / grafana / frontend-app 8080），两个服务容器挂 `D:\` 树；`/` 与 `/api/v1/ready` 均 200。
-- 仓库：开放 PR **0**，当日 CI 全 success（最近 `43821306394`），工作树 `git status` 干净，本地仅 `main` 一个分支。
-- 冻结口径（**不许随手改**）：224 passed / 28 文件、3192-180-94%、30 文件 195 用例、33 路径 40 操作、docx 41 页 22103 字 19 表 5 图；口径历史见 `HANDOVER` §6 与 `D-2026-11-16-02`。
+**先读，按顺序：**
 
-**待办（用户尚未拍板，不要自己开工）：**
-1. **前端 UI/UX 重构**（台账 `GR-T-155`）第一刀已授权：共享外壳、今天页、登录页，见 `docs/frontend/ui-refresh.md`。不要重做这一刀；后续只排目标内页、统计和模型配置。硬约束仍是不引入 antd / 网络字体、不改字号阶梯、不改接口。
-2. **演示数据 2 条待审方案是否保留**（比答辩脚本口径多 1 条；不要擅自删数据）。
-3. 消融 / 其他模型与温度对比（研究性，需真实 API 预算）；浏览器 E2E 入 CI（需 CI 基础设施授权）。
+1. `docs/ai/HANDOVER.md` §10.8（当前入口；§10.7 是 11-16 历史记录）
+2. `docs/PROJECT_STATUS.md`（闸门、注记十至十七）
+3. `docs/ai/TASK_LEDGER.md`（`GR-T-157`～`GR-T-172`）
+4. `docs/ai/handover-kickoff.md`（本文件）
+5. `docs/testing/evidence/2026-11-20-*/README.md`（证据索引见 HANDOVER §10.8）
 
-**工作方式：** 从最新 `origin/main` 开短分支 → 改代码并补测试 → 本地跑上面三条验证命令 → 开 PR → 等 `backend` 与 `frontend` 两个 CI job 全绿 → squash 合并并删分支。文档与代码同 PR。证据放 `docs/testing/evidence/<日期>/`，测试账号用完级联清理。
+**交接前实测（2026-11-20）：**
 
-**不许碰：**
-- `docs/thesis/` 与 `docs/demo/` 的论文正文、docx、幻灯片、讲稿、FAQ（口径移动需用户批准，并同批改 md + docx）；
-- 已冻结数字（见上；带日期的历史时点记录保留原数字）；
-- 前端技术栈（不得引入 antd 或新动画库/网络字体）、字号阶梯（`--text-2xs/ xs / lg / xl / h2 / 2xl` = 12/13/16/20/24/28，控件另有唯一一档 14/20；禁用 15/17/18/26 等中间值）；
-- 安全默认值（`SESSION_COOKIE_SECURE`、CSRF、账号隔离、`DEMO_DATA_ENABLED=false`）；
-- `main` 历史（不强推、不 rebase、不删提交）；
-- 生产/共享环境仍为 BLOCK，不要写成可上线。
+- `scripts/test-backend.ps1 -Image goalroute-backend:latest` → `228 passed, 1 warning in 44.36s`，scratch 库自动创建/删除。
+- `ruff check .` → `All checks passed!`；`mypy app` → `no issues found in 51 source files`。
+- 迁移单 head `0009_model_settings_audit`；本机 OpenAPI 注册态 `35/42`，对外冻结口径仍 `33/40`。
+- `scripts/build-runtime.ps1` 为 HEAD 打标：`goalroute-backend:0e5b753d6a5aeced6ed64de3a3d5c4df735f5698` 与 `:0e5b753`，导入冒烟通过。
+- 密钥扫描：当前文件 `1502 files / 0 findings`；HEAD 全历史 `2391 blobs / 0 findings`。
+- 5 个 GoalRoute 容器 healthy；`http://127.0.0.1:8080/api/v1/ready` 返回 200。
 
-**环境：** 一台机器只保留一个活动工作树；容器名固定 `goalroute-*`，跨工作树会互相接管。改了 `.env` 必须 `docker compose up -d --force-recreate <service>`，`restart` 不重读；模型配置优先在 `/settings/model` 页面改，保存后下一次生成即生效。演示账号 `demo@goalroute.dev / DemoPass123!`，页面 `http://127.0.0.1:8080`。前端重建：`docker compose --profile frontend run --rm frontend npm run build` → `docker compose up -d frontend-app`。
+**冻结口径（不许随手改）：**
 
-**遇到要决策的事：** 不要自己拍。按 `docs/ai/DECISIONS.md` §1 的记录规则追加一条候选决策（写清选项、各自代价、你的建议），然后只向用户问一个问题等确认；确认后再实现。涉及范围变化（新增页面、改需求）必须先问。
+- 后端 `224 passed`、覆盖率 `3192/180/94%`。
+- 前端 `30 文件 / 195 用例`。
+- 对外契约 `33 路径 / 40 操作`。
+- docx `41 页 / 22103 字 / 19 表 / 5 图`。
+- 本机实测 `228 passed` 只记本机，不移动冻结口径。
 
-**完成标准：** 代码与文档同 PR 同步；结论附命令输出或证据路径；未做的写 `Not Verified` / `BLOCK`，不要用“已完成”“应该没问题”。
+**本分支已完成（`GR-T-157`～`GR-T-172`）：**
+
+- 五项拍板（`D-2026-11-20-01`）：角色/多租户不在范围；U-08 补签；U-09 维持不清理；U-10 关闭；I-03 不新造公共错误码。
+- 闸 1 进程级 `kill -9` 与提交响应丢失补证；独立集成审查重跑为「本机条件 READY」。
+- U-12 同源口径 2 条真实库用例；U-13 会话清理与 Argon2 参数证据。
+- `dev-up.ps1` / `dev-down.ps1`、`test-backend.ps1`、compose `test` profile。
+- `.env.example` 全量核对、CI 明文扫描、HEAD 全历史扫描（`--history`、`fetch-depth: 0`）。
+- Dockerfile `runtime` / `dev` 两 target；runtime 非 root、无 tests/dev tools；`httpx` 移入运行期依赖；scratch 库 `/api/v1/ready` 200；CI `image-build`。
+- runtime 镜像按 git SHA 打标（`build-runtime.ps1`）；`backup.ps1 -Retain N`；部署图与 Confirm Apply 时序图按代码校正。
+
+**用户当前授权（2026-11-20）：**
+
+> 可以继续优化深化功能或者新增功能，同时写好相关文档。
+
+因此可以在本分支继续做后端功能优化/新增，并同步测试、台账、状态页、证据 README。仍然保持：
+
+- 不 push、不 merge（除非用户明确要求）。
+- 不改冻结口径，不重写带日期的历史读数。
+- 不解除生产/共享 BLOCK，不把本机条件写成生产验收。
+- 不触碰主工作树前端未提交文件。
+- U-05（生成执行者失效）仍 `PENDING_VALIDATION`，未获定稿授权，不要擅自实现。
+- 演示数据 2 条 `PENDING_REVIEW` 仍待审阅，不删数据。
+
+**当前未关闭：**
+
+- 生产目标环境、域名/TLS、密钥托管、容量评估未提供。
+- CI 的 `image-build` 与历史 `secret-scan` 未在 GitHub 远端实跑，需 push/PR 后核验。
+- gitleaks 级规则库/熵评分未做；当前是零依赖四条规则 + HEAD 可达历史。
+- 备份有本机保留份数，但没有定时、异地、生产 RPO/RTO。
+- 前端人工 UI/读屏/Playwright E2E、跨时区人工复核、前端 `DUE_SOON_DAYS` 硬编码未做。
+
+**工作方式：**
+
+1. 在当前分支继续，不另开 main 提交；代码、测试、文档、证据同批提交。
+2. 任何实验容器用独立容器名 + scratch 库，不占用 `goalroute-backend`，不动 `goalroute_dev`。
+3. **禁止** `docker compose --profile test down`：compose 项目名固定 `goalroute`，会误伤核心 db。清理 test profile 只能 `docker rm -f goalroute-db-test goalroute-backend-test`。
+4. Windows/Git Bash 的 docker 命令加 `MSYS_NO_PATHCONV=1`。
+5. PowerShell 向原生命令传 Python `-c` 时用外双引号、内单引号；内层双引号会被吞。
+6. 任何新结论都要有命令输出或证据路径；未做的写 `Not Verified` / `BLOCK`，不要用“应该没问题”。
+
+**完成标准：**
+
+- 改动有测试或可复跑证据。
+- 台账、状态页、相关计划与证据 README 同批更新。
+- 明确写出边界：未 push、未 merge、哪些项仍是 BLOCK / Not Verified。
