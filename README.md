@@ -32,6 +32,7 @@
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-up.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-down.ps1   # 不删数据卷
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-backend.ps1  # 隔离库跑全量后端测试，自动清理
 ```
 
 `dev-up.ps1` 默认同时构建并启动静态前端；只起后端可加 `-BackendOnly`。也可传 `-ComposeFile` / `-ProjectDirectory` / `-ProjectName` / `-ReadyUrl` 指向隔离 compose 项目，避免接管当前运行栈。下面保留分步命令，供排障与定制使用。
