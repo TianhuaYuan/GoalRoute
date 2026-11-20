@@ -42,6 +42,21 @@ docker compose --profile test up --no-build --abort-on-container-exit --exit-cod
 docker rm -f goalroute-db-test goalroute-backend-test
 ```
 
+后端镜像分两档（2026-11-20）：默认 `docker compose build backend` 走 `dev` target，保留 pytest / ruff / mypy 与 tests；交付 / 生产形态用 `runtime` target，非 root、不含 tests/dev tools。构建与冒烟：
+
+```powershell
+docker build --target runtime -t goalroute-backend:runtime ./backend
+docker run --rm goalroute-backend:runtime python -c "import app.main; print('runtime import ok')"
+```
+
+CI 的 `secret-scan` job 会同时扫当前受跟踪文件和 HEAD 全历史（`fetch-depth: 0`）。本地复现需从普通 clone 根目录启动带 git 的容器；`git worktree` 的 `.git` 指向宿主机绝对路径，不能直接在 Linux 容器里复用：
+
+```powershell
+docker run --rm -v "${PWD}:/scan" -w /scan -e DEBIAN_FRONTEND=noninteractive python:3.12-slim sh -c "apt-get update -qq; apt-get install -y -qq git >/dev/null; python scripts/scan_secrets.py; python scripts/scan_secrets.py --history"
+```
+
+该扫描复用四条规则与 `.github/secret-scan-allowlist.txt`，只输出路径 / 行号 / 规则 ID，不回显命中值。它不是 gitleaks 级熵评分；边界见 [`2026-11-20-history-secret-scan`](docs/testing/evidence/2026-11-20-history-secret-scan/README.md)。
+
 `dev-up.ps1` 默认同时构建并启动静态前端；只起后端可加 `-BackendOnly`。也可传 `-ComposeFile` / `-ProjectDirectory` / `-ProjectName` / `-ReadyUrl` 指向隔离 compose 项目，避免接管当前运行栈。下面保留分步命令，供排障与定制使用。
 
 ```powershell

@@ -16,6 +16,7 @@
 | `observability` | prometheus / grafana / loki / promtail / 导出器 | 9090 / 3000 / 3100 | 见 §0.1，单机轻量版 |
 | `frontend` | `frontend` | — | 原有一次性构建容器，命令不变 |
 | `frontend-dev` | `frontend-dev` | 5173 | 原有 Vite dev server，命令不变 |
+| `test` | `db-test` `backend-test` | — | opt-in 测试档：tmpfs 数据库 + 跑完即退的 pytest；**清理必须按容器名删**，见下文 |
 
 常用起停：
 
@@ -26,6 +27,20 @@ docker compose --profile cache --profile edge --profile observability up -d
 docker compose ps                                  # 看档位实际状态
 docker compose --profile edge logs -f edge
 docker compose down                                # 停容器，保留卷
+```
+
+`test` profile 是一次性隔离测试，不参与默认起停。启动与清理必须成对，且**不要使用 `docker compose down` 清理**——compose 项目名固定 `goalroute`，带 profile 的 down 会移除核心 db：
+
+```powershell
+docker compose --profile test up --no-build --abort-on-container-exit --exit-code-from backend-test backend-test
+docker rm -f goalroute-db-test goalroute-backend-test
+```
+
+后端 Dockerfile 有多个 target：默认（不传 `--target`）是最后的 `dev`，保持 compose bind mount 与容器内 pytest 行为不变；交付镜像用 `runtime`，非 root、不含 tests/dev tools，并已在 scratch 库上验证 `/api/v1/ready` 200：
+
+```powershell
+docker build --target runtime -t goalroute-backend:runtime ./backend
+docker run --rm goalroute-backend:runtime python -c "import app.main; print('runtime import ok')"
 ```
 
 首次使用 `edge` 前生成自签证书（写入 gitignore 目录，不提交）：
