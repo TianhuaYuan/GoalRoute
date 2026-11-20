@@ -104,3 +104,19 @@ jobs:
 
       - name: Scan tracked files for plaintext secrets
         run: python scripts/scan_secrets.py
+
+  image-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build runtime image
+        run: docker build --target runtime -t goalroute-backend:${{ github.sha }} ./backend
+
+      - name: Smoke import runtime image
+        run: docker run --rm goalroute-backend:${{ github.sha }} python -c 'import app.main; print("runtime import ok")'
+
+      - name: Verify runtime image excludes dev tools
+        run: |
+          docker run --rm --entrypoint python goalroute-backend:${{ github.sha }} -c 'import importlib.util as u; assert not u.find_spec("pytest"); assert not u.find_spec("ruff"); assert not u.find_spec("mypy"); print("runtime excludes dev tools")'
