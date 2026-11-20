@@ -32,6 +32,8 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1
 # 指定目录（仍然拒绝覆盖同名文件）：
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -OutputDir D:\goalroute-backups
+# 仅保留最新 7 份同名前缀 dump（默认 -Retain 0 表示永不删除）：
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -Retain 7
 ```
 
 脚本行为：
@@ -40,7 +42,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -OutputDi
 2. 目标文件已存在 → 立即失败，不覆盖；
 3. 容器内 `pg_dump -Fc` 写 `/tmp`，用 `pg_restore --list` 验证归档可读；
 4. `docker cp` 回宿主机，比对字节数，输出 SHA-256；
-5. 任一环节失败 → 退出码 1，不留下“看起来成功”的半成品。
+5. 仅当 `-Retain > 0` 时，按修改时间保留最新 N 份 `<database>-*.dump`，只删除同目录同前缀旧 dump，不碰其它文件；删除发生在备份校验成功之后，逐份打印 `retention deleted=`；
+6. 任一环节失败 → 退出码 1，不留下“看起来成功”的半成品。
 
 实测输出（2026-11-04，本机）：
 
