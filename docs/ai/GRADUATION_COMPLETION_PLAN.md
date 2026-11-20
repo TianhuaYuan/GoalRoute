@@ -42,7 +42,7 @@
 | 项 | 现状 | 缺什么 | 依赖 | 完成判据 |
 | --- | --- | --- | --- | --- |
 | 文档 | **半成品**：设计、契约、决策、台账、证据包齐全；论文素材已按通用工程结构起草（[`docs/thesis/`](../thesis/README.md)，2026-11-04），待校方模板校准 | 论文目录映射（章 → 现有文档）、系统说明书的"实现 vs 设计"对照 | 核心功能稳定 | 论文每章能指向仓库文档或实验输出，无空章节 |
-| 架构图 | **无**：仅有文字架构与模块划分 | 部署图、确认事务时序图、数据模型图（可渲染源文件） | 确认流程固化 | 三张图有源文件（Mermaid/PlantUML），与代码一致 |
+| 架构图 | **已落地（Mermaid 源文件）**：[`docs/thesis/06-diagrams.md`](../thesis/06-diagrams.md) 含部署/运行拓扑、Confirm Apply 时序、任务写入时序、核心数据模型 ER 与请求可观测链路；[`docs/design/02-data-model.md`](../design/02-data-model.md) 另有 ER 源，[`production-readiness.md`](../design/production-readiness.md) 有 B 档目标拓扑。2026-11-20 把旧图里的「目标行锁」校正为 `pg_try_advisory_xact_lock` + 60 秒不可续租约 + 短事务登记 | 校方模板下的图片导出与排版 | 确认流程固化 | 三张图有源文件且与代码一致；论文排版待校方模板校准 |
 | 演示 | **半成品**：Mock 主路径可演示；api 浏览器写入未验证 | 演示手册、api 写入的人工点检路径、失败兜底讲法 | 前端 minor 清理 | 照手册可完成一次无卡顿演示；api 环节有人工点检清单 |
 | 评测报告 | **Mock 基线已产出（2026-11-04）**：`backend/scripts/evaluate_planner.py` 可复跑（结构合法率/回退率/最少新建任务/耗时），报告 [`docs/testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)；3/3 合法、0 回退、均值 `0.09 ms`（**仅 mock**）；真实 provider 端到端与 10 轮分布已于 2026-11-13 补齐 | 人工语义评分；更大评测集；消融与跨模型对比 | 已完成（DeepSeek key 本机配置） | 评测脚本可复跑，产出固定格式报告；mock 与真实 provider 可对比 |
 
