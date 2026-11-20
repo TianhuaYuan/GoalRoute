@@ -29,7 +29,7 @@ python scripts/scan_secrets.py
 
 ```txt
 [secret-scan] .env is not tracked: ok
-[secret-scan] tracked files: 1467
+[secret-scan] tracked files: 1471
 [secret-scan] rules: 4; allowlisted matches: 66; findings: 0
 [secret-scan] PASS
 ```

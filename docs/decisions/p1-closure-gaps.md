@@ -28,7 +28,7 @@
 | --- | --- | --- | --- | --- | --- |
 | I-01 | P1 | Runtime 要求识别失效执行者，但数据库无持久 owner/epoch/生成租约；未到期的 `RUNNING` 不能仅因启动扫描判失败 | 后端（Database + Runtime）；测试（QA） | 设计稿写明持久失效证据、部署进程边界、条件收敛 SQL；真实 MySQL 强杀与活跃请求并存的验证记录 | 未关闭；U-05 仍 `PENDING_VALIDATION` |
 | I-02 | P1 | 有 `cancel_requested_at`，但没有 `RUNNING → CANCELLED` 的查询/恢复谓词；到期 SQL 未区分先受理的取消 | 后端（Database + Runtime）；测试 | 取消意图、截止、成功保存的竞争顺序与条件 SQL；`202` 取消后状态收敛的验证 | 未关闭 |
-| I-03 | P1 | 最终保存前要复核来源，但数据库只检查尝试状态/取消/截止，缺同事务 `goals.revision` 闸门 | 后端（Database + Runtime）；测试；用户（契约变更） | 一致快照与最终版本比较的设计；来源漂移时 Attempt 失败且不产可确认 Proposal 的测试；公共错误表示的契约变更申请 | 行为已批（U-07），**错误码映射仍待用户裁定**；设计未关闭 |
+| I-03 | P1 | 最终保存前要复核来源，但数据库只检查尝试状态/取消/截止，缺同事务 `goals.revision` 闸门 | 后端（Database + Runtime）；测试；用户（契约变更） | 一致快照与最终版本比较的设计；来源漂移时 Attempt 失败且不产可确认 Proposal 的测试；公共错误表示**按 `D-2026-11-20-01` 不新造码、不发起契约变更** | 行为已批（U-07）；错误码映射已按 `D-2026-11-20-01` 裁定；设计未关闭 |
 | I-04 | P1 | 以进程内注册表为空与方案待审推定确认事务已回滚，未证明旧事务终止 | 后端（Database）；测试 | 未证实时保留 `INTERRUPTED_UNCERTAIN`；可验证的事务终止/owner fencing 证据；失联、并发、提交响应丢失实验 | 未关闭；U-06 仍 `PENDING_VALIDATION` |
 | I-05 | P1 | `planning_attempts.proposal_id` 与 `proposals.attempt_id` 互指 FK，单步建表无法同时建立两侧约束 | 后端（Database） | 移除冗余侧或分步加 FK 的设计；真实 MySQL Alembic 升降级记录 | 未关闭；正式迁移仍 BLOCK |
 | I-06 | P1 | `tasks.goal_id` 与 `stage_id` 分别引用，数据库层不能保证同 Goal；执行记录复合 FK 缺同列序被引用索引说明 | 后端（Database + API）；测试 | 约束/索引设计或明示应用事务校验；已批父子任务同 Goal/Stage 与跨目标负例 | 未关闭；U-01 已批，落库未验证 |
@@ -66,7 +66,7 @@
 | --- | --- | --- |
 | I-01 | 无 `03-agent-runtime.md`；无 owner/epoch/生成租约的模型或迁移；无强杀验证记录 | **不具备关闭证据** |
 | I-02 | 无取消谓词的条件 SQL 与状态收敛实现；无三方竞争验证 | **不具备关闭证据** |
-| I-03 | 无同事务 `goals.revision` 闸门实现；公共错误表示仍待契约变更 | **不具备关闭证据** |
+| I-03 | 无同事务 `goals.revision` 闸门实现；公共错误表示原待契约变更（**后续 `D-2026-11-20-01` 已裁定不新造码、不发起契约变更**） | **不具备关闭证据** |
 | I-04 | 无事务终止证明实现；无并发/失联/响应丢失实验记录 | **不具备关闭证据** |
 | I-05 | 无 `02-data-model.md`；无互指 FK 修订；无迁移升降级记录 | **不具备关闭证据** |
 | I-06 | 无同 Goal/Stage 约束设计或应用层校验实现；无跨目标负例测试 | **不具备关闭证据** |
@@ -74,7 +74,7 @@
 | I-08 | 无 `savedError.message` 持久化或可重建规则；无重放测试 | **不具备关闭证据** |
 | I-09 | 无已登记新键退出 `PROCESSING` 的路径；无重放验证 | **不具备关闭证据** |
 | 统一门槛 1 | `docs/design/02-data-model.md`、`03-agent-runtime.md` 均不存在 | **不满足** |
-| 统一门槛 4 | 独立集成审查未重新执行，结论仍 `NOT READY` | **不满足** |
+| 统一门槛 4 | 2026-11-20 已由独立复核代理在本机开发环境与设计基线内重跑并给出「条件 READY」（[`2026-11-20-integration-review`](../testing/evidence/2026-11-20-integration-review/README.md)）；对外签字与生产/共享解除仍待 | **本机条件满足；对外不满足** |
 
 **结论：P1 不具备关闭条件，保持 `NOT READY`。** 待设计正文入库、I-01～I-09 逐项有可指认证据、U-04/U-06 有可复现实验后，再提交关闭结论并由用户裁定。
 
@@ -86,7 +86,7 @@
 | --- | --- | --- | --- |
 | I-01 | 02 §3.7 的 `executor_owner/executor_epoch/lease_expires_at`；03 §3 接管与 fencing | 真实 PostgreSQL 强杀与活跃请求并存的验证记录（RT-05） | 设计有、验证无 → **未关闭** |
 | I-02 | 03 §4 的取消意图先写与成功保存单一条件更新 | 三方竞争实测（RT-02/RT-03） | **未关闭** |
-| I-03 | 03 §5 同事务 `goals.revision` 闸门；漂移无方案行 | 实测（RT-04）；公共错误表示仍需**契约变更申请**（未新造码） | **未关闭** |
+| I-03 | 03 §5 同事务 `goals.revision` 闸门；漂移无方案行 | 实测（RT-04）；公共错误表示原需契约变更申请（未新造码），**已由 `D-2026-11-20-01` 裁定不新造码、不发起契约变更** | **未关闭** |
 | I-04 | 03 §6.3 advisory lock 终止证明；02 §5.5 恢复查询 | kill/失联/响应丢失实测（CF-04～CF-06） | **未关闭** |
 | I-05 | 02 §3.7/§3.8 删除互指 FK，仅保留 `proposals.attempt_id`；`0002_business_schema` 在容器内 `upgrade/downgrade/upgrade` 通过 | 无（迁移已实证） | **已具备关闭证据**（待独立审查确认） |
 | I-06 | 02 §3.5 复合 FK 与 `UNIQUE (goal_id,id)`、`(goal_id,stage_id,id)`；`tests/db/test_schema_constraints.py` 在真实 PostgreSQL 上拒绝跨目标阶段、跨阶段父任务、跨目标执行记录 | 无（负例已跑通） | **已具备关闭证据**（待独立审查确认） |
@@ -102,7 +102,7 @@
 
 | ID | 新增可指认证据（本次实现） | 仍缺 | 结论 |
 | --- | --- | --- | --- |
-| I-03 | 03 §4.2 保存闸门用条件 UPDATE（`status=RUNNING`、未取消、owner/epoch、deadline、`EXISTS goals revision=source_version`）实现，来源漂移时 Attempt 失败且不产方案行；`tests/api/test_planning_proposals.py` 覆盖同 id 重放/冲突与漂移 | 漂移的公共错误表示仍须**契约变更申请**（未新造码） | 实现已有；**未关闭** |
+| I-03 | 03 §4.2 保存闸门用条件 UPDATE（`status=RUNNING`、未取消、owner/epoch、deadline、`EXISTS goals revision=source_version`）实现，来源漂移时 Attempt 失败且不产方案行；`tests/api/test_planning_proposals.py` 覆盖同 id 重放/冲突与漂移 | 公共错误表示原须契约变更申请（未新造码），**已由 `D-2026-11-20-01` 裁定不新造码、不发起契约变更** | 实现已有；**未关闭** |
 | I-04 | `pg_try_advisory_xact_lock(hashtext('goalroute.confirm:<proposalId>'))` 作为事务终止证明；`tests/api/test_confirm.py` 实测外持锁 → `202 INTERRUPTED_UNCERTAIN`，释放后按 `FAILED_ROLLED_BACK(503 CONFIRMATION_INTERRUPTED)` 收敛并可按原键重放；租约过期无锁 → 不接管 | 进程强杀（RT-05）与提交响应丢失的独立记录；U-06 仍 `PENDING_VALIDATION` | 实现+实测已有；**未关闭** |
 | I-08 | 02 §3.9 `saved_error_code/message(≤300)/details` 落库；固定安全消息模板（`SAFE_MESSAGES`），不存堆栈、不存用户文本；重放只返回授权且与原结果一致的 message；`test_confirm.py` 覆盖 `details.replayed=true` 与敏感文本不入库 | 模板/语言变更的兼容记录 | 实现+实测已有；**未关闭** |
 | I-09 | 先登记 `PROCESSING` 再进入主事务；拿不到 advisory lock → `409 CONFIRMATION_IN_PROGRESS` 并保留登记行，后续可按原键查询/重放；`register` 遇 `IntegrityError` 读回原行并按 `request_fingerprint` 判定 `409 IDEMPOTENCY_KEY_REUSED` | 独立审查对「登记后退出路径」的确认 | 实现+实测已有；**未关闭** |
@@ -122,7 +122,7 @@
 | --- | --- | --- |
 | I-01 | **已关闭** | 02 §3.7 owner/epoch/lease + 03 §3 接管；`test_expired_lease_is_taken_over_as_interrupted`、`test_live_lock_reports_interrupted_uncertain`、`test_terminated_lock_holder_releases_lock_and_converges`（PR #47）。残余：进程级 `kill -9` 未单独复现，用终止 DB 后端连接等效验证 |
 | I-02 | **已关闭** | `POST …/planning-attempts/{id}/cancel` → `202`；`test_cancel_converges_running_attempt_to_cancelled`（PR #47），取消后 `CANCELLED`、无 proposal |
-| I-03 | **需拍板（实现有证据）** | 条件 UPDATE 含 `EXISTS goals revision=source_version`，漂移不产方案；同 id 重放/冲突测试通过。缺：来源漂移的**公共错误表示**须先走契约变更申请，未新造码 |
+| I-03 | **已拍板（`D-2026-11-20-01`；实现有证据）** | 条件 UPDATE 含 `EXISTS goals revision=source_version`，漂移不产方案；同 id 重放/冲突测试通过。公共错误表示**不新造码、不发起契约变更**，由既有错误码表达 |
 | I-04 | **已关闭** | advisory lock 终止证明；`test_live_lock_reports_interrupted_uncertain`、`test_expired_lease_without_lock_rolls_back`、`test_terminated_lock_holder_releases_lock_and_converges`、`test_recovery_after_interrupted_process`（PR #47）。残余：进程级强杀与提交响应丢失未单独记录 |
 | I-05 | **已关闭** | 02 §3.7/§3.8 删除互指 FK；scratch 库 `0001 → 0004 → 0001 → 0004` 可逆实验（PR #47），`0001` 仅 `alembic_version`，`head` 11 表 |
 | I-06 | **已关闭** | 02 §3.5 复合 FK + `tests/db/test_schema_constraints.py` 在真实 PostgreSQL 拒绝跨目标阶段、跨阶段父任务、跨目标执行记录 |
@@ -134,6 +134,6 @@
 | U-12 | **已证据（关键缺口补齐）** | 公式已定稿；`stats/calendar` 同源、容量 0 且有任务时 `loadRate=null` 已由 `tests/api/test_u12_same_source_gaps.py` 锁定；跨时区展示人工复核仍待 |
 | U-13 | **已证据（参数边界）** | 12 h 绝对过期、Cookie 属性、CSRF 双提交/会话绑定、登录轮换/退出已有测试；`tests/security/test_u13_parameters.py` 补每小时清理 SQL/间隔与 Argon2id 五参数断言。`security-report.md` §7 的非 U-13 残余风险不因此关闭 |
 
-**汇总**：I-01/I-02/I-04/I-05/I-06/I-08/I-09 在本机开发/设计基线内已关闭；I-03/I-07 需拍板；U-04/U-06/U-12/U-13 已有实验或测试证据，但 U-12 跨时区人工复核与 U-13 之外的 `security-report.md` §7 残余风险仍未关闭。**整体 P1 仍不是对外验收结论**：独立集成审查未重新执行，统一门槛 4 未满足，故不写「P1 全部关闭」。
+**汇总**：I-01/I-02/I-04/I-05/I-06/I-08/I-09 在本机开发/设计基线内已关闭；I-03 已按 `D-2026-11-20-01` 裁定不新造公共错误码、不发起契约变更，I-07 随 U-10 签关闭；U-04/U-06/U-12/U-13 已有实验或测试证据，但 U-12 跨时区人工复核与 U-13 之外的 `security-report.md` §7 残余风险仍未关闭。**整体 P1 对外仍不是验收结论**：2026-11-20 独立集成审查已在本机重跑并给出条件 READY，但不等于外部 READY、不写「P1 全部关闭」，生产/共享仍 BLOCK。
 
 同步签字：`DECISIONS.md` `D-2026-11-03-16`；闸门状态见 [`../ai/GATE_CLOSURE_ROADMAP.md`](../ai/GATE_CLOSURE_ROADMAP.md)。

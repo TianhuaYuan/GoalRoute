@@ -49,7 +49,7 @@
 
 结论：进程级 SIGKILL 后，业务目标版本仍为 `sv-1`，确认执行收敛到 `FAILED_ROLLED_BACK / 503`，**不重跑业务写入**，与 `pg_terminate_backend` 等效实验结论一致。这补上了「进程级独立复现」的原始记录缺口。
 
-原始输出：[`kill9-fire.txt`](kill9-fire.txt)、[`kill9-uvicorn-before.txt`](kill9-uvicorn-before.txt)、[`kill9-uvicorn-after.txt`](kill9-uvicorn-after.txt)。
+原始输出（首次）：[`kill9-fire.txt`](kill9-fire.txt)、[`kill9-uvicorn-before.txt`](kill9-uvicorn-before.txt)、[`kill9-uvicorn-after.txt`](kill9-uvicorn-after.txt)。这三个文件只保留了首次运行的片段；2026-11-20 独立复核时已按同一脚本重跑并补齐完整原始输出，见下方「复核重跑」节。
 
 ---
 
@@ -91,8 +91,41 @@ goal_revision = [(2,)]
 
 ---
 
+## 复核重跑（2026-11-20，原始输出补齐）
+
+独立集成审查时发现首次证据目录只保留了片段、实验 B 无原始输出，故以同一组脚本在新建的 `goalroute-kill9-lab`（scratch 库 `goalroute_kill9`，端口 8099）完整重跑一次。运行栈与 `goalroute_dev` 仍未受影响。
+
+关键读数（与首轮结论一致，PID/时间戳/UUID 不同属正常）：
+
+```txt
+[PROBE] {"confirmations": [["PROCESSING", ...]], "goals": 1,
+         "granted_advisory": 1, "sleeping_tx": 1, "tasks": 0}
+t+0s  granted_advisory=1, tasks=0
+t+5s  granted_advisory=1, tasks=0
+t+10s granted_advisory=0, tasks=0
+[REPLAY] status=503 body={"error":{"code":"CONFIRMATION_INTERRUPTED", ... "replayed":true}}
+[GOAL_AFTER_REPLAY] {"sourceVersion": "sv-1"}
+[PROBE] confirmations=[["FAILED_ROLLED_BACK", 503, "CONFIRMATION_INTERRUPTED", ...]], tasks=0
+
+[CLIENT_EXCEPTION] {"type": "RemoteProtocolError", "msg": "Server disconnected without sending a response."}
+[PROXY] upstream responded bytes=1864 drop=1
+[PROXY] response dropped after upstream commit
+[DB_BEFORE_REPLAY] [(..., 'SUCCEEDED', ..., 2)] goal_revision=[(2,)]
+[REPLAY_AFTER_LOSS] status=200 body={... "status":"APPLIED","replayed":true, ...}
+[GOAL_AFTER_REPLAY] {"sourceVersion": "sv-2"}
+[DB_AFTER_REPLAY] rows_for_key=[(..., 'SUCCEEDED')] goal_revision=[(2,)]
+```
+
+完整原始输出（均在 `lab/`）：
+
+- `lab/kill9-prepare.txt`、`lab/kill9-probe-blocked.txt`、`lab/kill9-fire-full.log`
+- `lab/kill9-uvicorn-before-full.txt`、`lab/kill9-probe-after.txt`、`lab/kill9-cleanup.txt`、`lab/kill9-expire.txt`、`lab/kill9-replay.txt`、`lab/kill9-probe-final.txt`
+- `lab/loss-prepare.txt`、`lab/loss-fire.txt`、`lab/loss-db-before.txt`、`lab/loss-replay.txt`、`lab/loss-db-after.txt`
+
+---
+
 ## 清理
 
-- scratch 库 `goalroute_kill9` 与实验容器 `goalroute-kill9-lab` 为本次新建，实验后删除（不影响开发库与运行栈）。
+- scratch 库 `goalroute_kill9` 与实验容器 `goalroute-kill9-lab` 为本次新建，实验后删除（不影响开发库与运行栈）；复核重跑使用的同名独立容器与 scratch 库亦在原始输出保存后删除。
 - 实验脚本保留在 `lab/`（`gate1_kill9.py`、`gate1_loss.py`、`proxy.py`），可复跑。
 - 测试账号（`kill9-*` / `loss-*`）仅存在于 scratch 库，随库删除一并清除。
