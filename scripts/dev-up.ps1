@@ -76,8 +76,12 @@ if (-not $SkipEnvCheck) {
     $passwordLine = (Get-Content $envPath | Where-Object { $_ -match '^\s*POSTGRES_PASSWORD=' } | Select-Object -First 1)
     if (-not $passwordLine) { Fail "POSTGRES_PASSWORD is missing from .env" }
     $password = ($passwordLine -split "=", 2)[1].Trim()
-    if (-not $password -or $password -eq "postgres" -or $password -eq "changeme") {
-        Fail "POSTGRES_PASSWORD is still a placeholder; edit .env before starting"
+    $weakPasswords = @(
+        "POSTGRES", "CHANGEME", "CHANGE_ME", "CHANGE_ME_LOCAL_ONLY",
+        "REPLACE_ME_LOCALLY", "PLACEHOLDER", "__RPC_SECRET__"
+    )
+    if (-not $password -or $password.Length -lt 8 -or ($weakPasswords -contains $password.ToUpperInvariant())) {
+        Fail "POSTGRES_PASSWORD is still a placeholder or too short; edit .env before starting"
     }
     Write-Host "      .env ok (POSTGRES_PASSWORD set)"
 } else {
