@@ -143,7 +143,51 @@ Success: no issues found in 51 source files
 
 该 job 只构建并本地验证，不推送镜像仓库、不做 CVE 扫描、不部署。CI 结果待 PR 触发后核验，本证据不声称 CI 已跑过新 job。
 
-## 7. 未关闭项
+## 7. runtime 镜像数据库联调（GR-T-168）
+
+上节只验证镜像自身能启动。追加一轮真正连库的 production-shape 冒烟：仍用 `goalroute-backend:runtime`，但在唯一 scratch 库上跑迁移并启动容器，`APP_ENV=production`、`SESSION_COOKIE_SECURE=true`、`DEMO_DATA_ENABLED=false`，端口映射到本机 18081（不占运行栈 8080/8000）。数据库 URL 从运行中的 `goalroute-backend` 容器读取后直接注入一次性容器，不落盘、不回显。
+
+迁移与版本：
+
+```txt
+$ docker run --rm --network goalroute_default -e DATABASE_URL=<scratch> goalroute-backend:runtime sh -c 'alembic upgrade head && alembic current'
+0009_model_settings_audit (head)
+```
+
+启动与路由：
+
+```txt
+$ curl -s http://127.0.0.1:18081/health
+{"status":"ok"}
+
+$ curl -s http://127.0.0.1:18081/api/v1/health
+{"status":"ok"}
+
+$ curl -s http://127.0.0.1:18081/api/v1/ready
+{"status":"ok"}
+
+$ curl -s -w '\ndiagnostics_http=%{http_code}\n' http://127.0.0.1:18081/api/v1/diagnostics/metrics
+{"error":{"code":"RESOURCE_NOT_FOUND","message":"Resource not found.","requestId":"721f7fc6-b53e-4668-ac21-2e25deaccfec"}}
+diagnostics_http=404
+
+$ curl -s -w '\ndemo_http=%{http_code}\n' -X POST http://127.0.0.1:18081/api/v1/demo/reset
+{"error":{"code":"AUTH_REQUIRED","message":"Authentication is required.","requestId":"22eb9669-70e4-479b-9273-6b21b0fee56a"}}
+demo_http=401
+
+$ docker exec goalroute-runtime-db-smoke python -c '... openapi ...'
+openapi paths 35 operations 42
+```
+
+结论：
+
+- `/api/v1/ready` 200 说明 runtime 镜像能连真实 PostgreSQL 并完成应用启动后的就绪检查，不只是进程存活。
+- `APP_ENV=production` 下 diagnostics 返回 404，符合 `_ensure_local` 守卫。
+- 演示写入路由在未带身份时返回 401（`AUTH_REQUIRED`）；本次没有构造身份去验证 `DEMO_DATA_ENABLED=false` 的 404 分支，不写成已验证。
+- OpenAPI 仍是注册态 `35/42`；对外冻结口径 `33/40` 不因此移动。
+- 首轮 `curl --retry-all-errors` 在 uvicorn 尚未监听时收到一次 `Empty reply from server`，随后重试成功；应用日志显示各路由最终均为预期状态码。
+- 一次性容器与 `goalroute_runtime_smoke_*` scratch 库均已清理，复查为空；核心 5 容器仍 healthy，`8080/api/v1/ready` 200。
+
+## 8. 未关闭项
 
 - 生产目标环境、域名/TLS、反向代理、多 worker、APM/日志聚合、备份策略仍缺，B 档设计不因本镜像自动落地。
 - 镜像未打仓库标签、未推送、未签名、未做漏洞扫描。
