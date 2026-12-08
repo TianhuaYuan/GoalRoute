@@ -109,10 +109,40 @@ const emptySettings: ModelSettingsDto = {
 };
 
 describe('ModelSettingsPage', () => {
+  it('从对话进入时提供返回原会话的入口', async () => {
+    mocks.getModelSettings.mockResolvedValue(savedSettings);
+    render(<StoreContext.Provider value={makeStore('api')}>
+      <MemoryRouter initialEntries={[{ pathname: '/settings/model', state: { returnTo: '/goals/g1/sessions?session=s1' } }]}>
+        <ModelSettingsPage />
+      </MemoryRouter>
+    </StoreContext.Provider>);
+    expect(screen.getByRole('link', { name: '返回原对话' }).getAttribute('href')).toBe('/goals/g1/sessions?session=s1');
+    expect(await screen.findByText('本地规则可生成规划；聊天回复需要配置可用的模型服务。')).toBeTruthy();
+  });
+  it('允许返回尚未创建的新对话', () => {
+    mocks.getModelSettings.mockResolvedValue(savedSettings);
+    render(<StoreContext.Provider value={makeStore('api')}>
+      <MemoryRouter initialEntries={[{ pathname: '/settings/model', state: { returnTo: '/goals/g1/sessions?new=1' } }]}>
+        <ModelSettingsPage />
+      </MemoryRouter>
+    </StoreContext.Provider>);
+    expect(screen.getByRole('link', { name: '返回原对话' }).getAttribute('href')).toBe('/goals/g1/sessions?new=1');
+  });
+  it('不接受站外地址作为返回对话入口', () => {
+    mocks.getModelSettings.mockResolvedValue(savedSettings);
+    render(<StoreContext.Provider value={makeStore('api')}>
+      <MemoryRouter initialEntries={[{ pathname: '/settings/model', state: { returnTo: 'https://example.com' } }]}>
+        <ModelSettingsPage />
+      </MemoryRouter>
+    </StoreContext.Provider>);
+    expect(screen.queryByRole('link', { name: '返回原对话' })).toBeNull();
+  });
   it('演示模式下说明不可用，不请求后端', () => {
     renderPage('mock');
 
-    expect(screen.getByText('当前是演示模式（Mock 数据源，不写后端）')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '内置演示规划' })).toBeTruthy();
+    expect(screen.queryByLabelText('API 密钥')).toBeNull();
+    expect(screen.queryByRole('button', { name: '测试连接' })).toBeNull();
     expect(mocks.getModelSettings).not.toHaveBeenCalled();
   });
 
@@ -140,6 +170,18 @@ describe('ModelSettingsPage', () => {
     renderPage();
 
     expect(await screen.findByText('密钥已失效，请重新填写。')).toBeTruthy();
+  });
+
+  it('本地规则规划的连接检查显示无需联网', async () => {
+    mocks.getModelSettings.mockResolvedValue({ ...savedSettings, provider: 'mock', effective: 'deterministic' });
+    mocks.testModelConnection.mockResolvedValue({
+      ok: false, reasonCode: 'NOT_APPLICABLE', message: '本地规划可直接使用。', latencyMs: 0,
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '测试连接' }));
+    expect(await screen.findByText('本地规划无需网络连接')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mocks.saveModelSettings).not.toHaveBeenCalled();
   });
 
   it('表单校验拦截缺失的 Base URL、模型名与密钥', async () => {
@@ -180,6 +222,7 @@ describe('ModelSettingsPage', () => {
     renderPage();
     await screen.findByLabelText('Base URL');
     fireEvent.change(screen.getByLabelText('模型名'), { target: { value: 'gpt-4.1-mini' } });
+    expect(screen.getByRole('heading', { name: 'gpt-4o-mini' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
@@ -195,6 +238,7 @@ describe('ModelSettingsPage', () => {
     });
     expect(await screen.findByText('已保存并生效')).toBeTruthy();
     expect(screen.getByText('下一次生成将使用 gpt-4.1-mini。')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'gpt-4.1-mini' })).toBeTruthy();
     expect((screen.getByLabelText('API 密钥') as HTMLInputElement).value).toBe('');
   });
 

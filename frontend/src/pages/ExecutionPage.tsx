@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import '../studio-execution.css';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
@@ -16,12 +17,14 @@ import { createId, tasksForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
 import { formatMinutes, formatMonthDayTime, formatTimestamp } from '../utils/format';
 import type { ExecutionLog } from '../types';
+import { goalChatPath } from '../goal-chat-location';
 
 export function ExecutionPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { state, addLog, correctLog, loading, error, refresh } = useDemoStore();
+  const { state, addLog, correctLog, loading, error, refresh, mode } = useDemoStore();
+  const correctionTrigger = useRef<HTMLButtonElement | null>(null);
   const [editing, setEditing] = useState<ExecutionLog | null>(null);
   const [editMinutes, setEditMinutes] = useState<number>(0);
   const [editNote, setEditNote] = useState('');
@@ -31,10 +34,11 @@ export function ExecutionPage() {
   const taskId = searchParams.get('taskId') ?? undefined;
   const narrow = useMediaQuery('(max-width: 767px)');
 
-  // 记录表移到首屏后，从任务表「记一笔」带 taskId 进来时把表单滚回视野。
+  // 从任务入口进入后，可直接用键盘填写表单。
   useEffect(() => {
     if (!taskId || loading) return;
     document.getElementById('execution-form')?.scrollIntoView?.({ block: 'start' });
+    document.getElementById('execution-task')?.focus({ preventScroll: true });
   }, [taskId, loading]);
 
   if (loading) {
@@ -78,8 +82,10 @@ export function ExecutionPage() {
 
   const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
   const knownTask = taskId ? tasks.some((task) => task.taskId === taskId) : true;
-  const logs = state.logs.filter((log) => log.goalId === goal.goalId);
-  const latestLog = [...logs].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0];
+  const logs = state.logs.filter(log => log.goalId === goal.goalId)
+    .sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt));
+  const latestLog = logs[0];
+  const totalMinutes = logs.reduce((sum, log) => sum + log.actualMinutes, 0);
   const taskTitle = new Map(tasks.map((task) => [task.taskId, task.title]));
   const canCorrect = (log: ExecutionLog): boolean => {
     const created = Date.parse(log.recordedAt);
@@ -87,7 +93,8 @@ export function ExecutionPage() {
     return Number.isNaN(created) || Date.now() - created <= 24 * 60 * 60 * 1000;
   };
 
-  const openCorrection = (log: ExecutionLog) => {
+  const openCorrection = (log: ExecutionLog, trigger: HTMLButtonElement) => {
+    correctionTrigger.current = trigger;
     setEditing(log);
     setEditMinutes(log.actualMinutes);
     setEditNote(log.note);
@@ -155,7 +162,7 @@ export function ExecutionPage() {
           className="disabled:border-border disabled:bg-input/30"
           disabled={!canCorrect(log)}
           title={canCorrect(log) ? undefined : '超过 24 小时，不能再编辑'}
-          onClick={() => openCorrection(log)}
+          onClick={event => openCorrection(log, event.currentTarget)}
         >
           编辑
         </Button>
@@ -164,7 +171,7 @@ export function ExecutionPage() {
   ];
 
   return (
-    <div className="w-full">
+    <div className="studio-exec studio-journal">
       {!knownTask ? (
         <div className="mb-4">
           <Alert
@@ -178,131 +185,123 @@ export function ExecutionPage() {
           />
         </div>
       ) : null}
-      {tasks.length === 0 ? (
-        <EmptyState
-          title="还没有任务"
-          actions={
-            <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>打开方案预览</Button>
-          }
-        />
-      ) : (
-        <section id="execution-form" className="mb-8 border-b border-[var(--gr-hairline)] pb-6" aria-label="记录一次">
-          <h2 className="execution-section__title">记录一次</h2>
-          <div className="execution-form">
-            <ExecutionLogForm
-              tasks={tasks}
-              initialTaskId={knownTask ? taskId : undefined}
-              onSubmit={(values) => {
-                void addLog({
-                  logId: createId('log'),
-                  goalId: goal.goalId,
-                  taskId: values.taskId,
-                  actualMinutes: values.actualMinutes,
-                  outcome: values.outcome,
-                  note: values.note,
-                  recordedAt: values.recordedAt,
-                }).then((outcome) => {
-                  if (outcome.ok) {
-                    toast.success(outcome.message);
-                    setResult(outcome.message);
-                  } else {
-                    toast.error(outcome.message);
-                  }
-                });
-              }}
-            />
-          </div>
-          {result ? (
-            <p className="execution-result" role="status">
-              {result}
-            </p>
-          ) : null}
-        </section>
-      )}
-      <section className="execution-result-table" aria-label="全部记录">
-        <h2 className="execution-section__title">全部记录</h2>
-        {narrow ? (
-          <>
-            <section className="execution-recent" aria-label="最近一次记录">
-              <span className="execution-recent__label">最近一次记录</span>
-              {latestLog ? (
-                <span className="execution-recent__body">
-                  {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
-                  {formatMinutes(latestLog.actualMinutes)}
-                  {latestLog.recordedAt ? (
-                    <span className="execution-recent__meta">
-                      {' '}
-                      · {formatMonthDayTime(latestLog.recordedAt)}
-                    </span>
-                  ) : null}
-                </span>
-              ) : (
-                <span className="execution-recent__meta">还没有执行记录</span>
-              )}
-            </section>
-            {logs.length === 0 ? (
-              <EmptyState size="compact" bordered={false} title="还没有执行记录" />
-            ) : (
-              <ul className="m-0 mt-3 list-none border-t border-[var(--gr-hairline)] p-0">
-                {logs.map((log) => (
-                  <li key={log.logId} className="border-b border-[var(--gr-hairline)] py-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="m-0 min-w-0 text-sm leading-5 font-medium text-foreground">
-                        {taskTitle.get(log.taskId) ?? log.taskId}
-                      </p>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className="shrink-0 disabled:border-border disabled:bg-input/30"
-                        disabled={!canCorrect(log)}
-                        title={canCorrect(log) ? undefined : '超过 24 小时，不能再编辑'}
-                        onClick={() => openCorrection(log)}
-                      >
-                        编辑
-                      </Button>
-                    </div>
-                    <p className="m-0 mt-1 text-sm leading-5 text-foreground">{log.note}</p>
-                    <p className="m-0 mt-1 text-xs leading-5 text-muted-foreground">
-                      {`${log.outcome} · ${formatMinutes(log.actualMinutes)} · ${log.recordedAt ? formatTimestamp(log.recordedAt) : '—'}`}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+      <div className="studio-entry-layout">
+        {tasks.length === 0 ? (
+          <EmptyState
+            title="还没有任务"
+            actions={
+              <Button onClick={() => navigate(`/goals/${goal.goalId}/planning`)}>打开方案预览</Button>
+            }
+          />
         ) : (
-        <DataTable<ExecutionLog>
-          rowKey="logId"
-          columns={columns}
-          dataSource={logs}
-          pagination={false}
-          toolbar={
-            <section className="execution-recent" aria-label="最近一次记录">
-              <span className="execution-recent__label">最近一次记录</span>
-              {latestLog ? (
-                <span className="execution-recent__body">
-                  {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
-                  {formatMinutes(latestLog.actualMinutes)}
-                  {latestLog.recordedAt ? (
-                    <span className="execution-recent__meta">
-                      {' '}
-                      · {formatMonthDayTime(latestLog.recordedAt)}
-                    </span>
-                  ) : null}
-                </span>
-              ) : (
-                <span className="execution-recent__meta">还没有执行记录</span>
-              )}
-            </section>
-          }
-          locale={{
-            emptyText: (
-              <div className="mx-auto max-w-[40em] text-left">
-                <EmptyState size="compact" bordered={false} title="还没有执行记录" />
-              </div>
-            ),
-          }}
-        />
+          <section id="execution-form" className="studio-entry studio-panel" aria-label="记录进展">
+            <h2 className="studio-section-title">记录进展</h2>
+            <div className="execution-form">
+              <ExecutionLogForm
+                tasks={tasks}
+                initialTaskId={knownTask ? taskId : undefined}
+                onSubmit={(values) => {
+                  void addLog({
+                    logId: createId('log'),
+                    goalId: goal.goalId,
+                    taskId: values.taskId,
+                    actualMinutes: values.actualMinutes,
+                    outcome: values.outcome,
+                    note: values.note,
+                    recordedAt: values.recordedAt,
+                  }).then((outcome) => {
+                    if (outcome.ok) {
+                      toast.success(outcome.message);
+                      setResult(outcome.message);
+                    } else {
+                      toast.error(outcome.message);
+                    }
+                  });
+                }}
+              />
+            </div>
+            {result ? (
+              <p className="execution-result" role="status">
+                {result}
+              </p>
+            ) : null}
+          </section>
+        )}
+        <aside className="studio-ledger studio-panel" aria-label="记录摘要">
+          <h2 className="studio-section-title">累计投入</h2>
+          <p className="studio-total">{formatMinutes(totalMinutes)}</p>
+          <p className="studio-caption">已记录 {logs.length} 次</p>
+          <section className="execution-recent" aria-label="最近一次记录">
+            <span className="execution-recent__label">最近一次记录</span>
+            {latestLog ? (
+              <span className="execution-recent__body">
+                {taskTitle.get(latestLog.taskId) ?? latestLog.taskId} · {latestLog.outcome} ·{' '}
+                {formatMinutes(latestLog.actualMinutes)}
+                {latestLog.recordedAt ? (
+                  <span className="execution-recent__meta">
+                    {' '}
+                    · {formatMonthDayTime(latestLog.recordedAt)}
+                  </span>
+                ) : null}
+              </span>
+            ) : (
+              <span className="execution-recent__meta">还没有执行记录</span>
+            )}
+          </section>
+          {logs.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-3">
+            <a className="studio-history-link" href="#execution-history">查看全部记录 ↓</a>
+            {mode === 'api' && <Button variant="outline" size="sm" asChild>
+              <Link to={goalChatPath(goal.goalId)} state={{ handoffSource: 'execution', handoffIntent: '请先查看这个目标近期的执行记录，帮我复盘进展和困难，并建议下一步。' }}>和助手复盘</Link>
+            </Button>}
+          </div>}
+        </aside>
+      </div>
+      <section id="execution-history" tabIndex={-1} className="studio-history" aria-label="全部记录">
+        <h2 className="studio-section-title">全部记录</h2>
+        {narrow ? (
+          logs.length === 0 ? (
+            <EmptyState size="compact" bordered={false} title="还没有执行记录" />
+          ) : (
+            <ul className="m-0 mt-3 list-none border-t border-[var(--gr-hairline)] p-0">
+              {logs.map((log) => (
+                <li key={log.logId} className="border-b border-[var(--gr-hairline)] py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="m-0 min-w-0 text-sm leading-5 font-medium text-foreground">
+                      {taskTitle.get(log.taskId) ?? log.taskId}
+                    </p>
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="shrink-0 disabled:border-border disabled:bg-input/30"
+                      disabled={!canCorrect(log)}
+                      title={canCorrect(log) ? undefined : '超过 24 小时，不能再编辑'}
+                      onClick={event => openCorrection(log, event.currentTarget)}
+                    >
+                      编辑
+                    </Button>
+                  </div>
+                  <p className="m-0 mt-1 text-sm leading-5 text-foreground">{log.note}</p>
+                  <p className="m-0 mt-1 text-xs leading-5 text-muted-foreground">
+                    {`${log.outcome} · ${formatMinutes(log.actualMinutes)} · ${log.recordedAt ? formatTimestamp(log.recordedAt) : '—'}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
+          <DataTable<ExecutionLog>
+            rowKey="logId"
+            columns={columns}
+            dataSource={logs}
+            pagination={false}
+            locale={{
+              emptyText: (
+                <div className="mx-auto max-w-[40em] text-left">
+                  <EmptyState size="compact" bordered={false} title="还没有执行记录" />
+                </div>
+              ),
+            }}
+          />
         )}
       </section>
 
@@ -312,7 +311,10 @@ export function ExecutionPage() {
           if (!open) setEditing(null);
         }}
       >
-        <DialogContent>
+        <DialogContent className="studio-exec-dialog" onCloseAutoFocus={event => {
+          event.preventDefault();
+          correctionTrigger.current?.focus();
+        }}>
           <DialogHeader>
             <DialogTitle>编辑执行记录</DialogTitle>
           </DialogHeader>
@@ -347,7 +349,6 @@ export function ExecutionPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
     </div>
   );
 }

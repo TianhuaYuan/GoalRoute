@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig(({ mode }) => {
   // loadEnv 同时合并容器注入的 process.env（前缀 VITE_）。
   const env = loadEnv(mode, '.', 'VITE_');
-  const dataSource = env.VITE_DATA_SOURCE ?? 'mock';
+  const dataSource = mode === 'api' ? 'api' : env.VITE_DATA_SOURCE ?? 'mock';
   const proxyTarget = env.VITE_API_PROXY_TARGET ?? 'http://backend:8000';
   return {
     plugins: [react(), tailwindcss()],

@@ -6,7 +6,8 @@ import type { DemoState, Goal, GoalStats } from '../types';
 import { expectThreeBeats } from '../test/narrative';
 import { DashboardPage } from './DashboardPage';
 
-vi.mock('echarts', () => ({
+vi.mock('echarts/core', () => ({
+  use: () => {},
   init: () => ({
     setOption: () => {},
     resize: () => {},
@@ -167,10 +168,19 @@ describe('DashboardPage 真实统计', () => {
     expect(screen.getAllByText('100%').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1 / 4').length).toBeGreaterThan(0);
     expect(screen.getAllByText('2 / 2').length).toBeGreaterThan(0);
-    expect(screen.getByText('-150 分')).toBeTruthy();
+    expect(screen.getByText('已记录用时比计划少 2 小时 30 分')).toBeTruthy();
     // 完成率列表不再整体包成一张 img：每条进度条各自带名称与数值，列表名承担汇总。
     expect(screen.getByRole('list', { name: /各目标完成率：八周 Python 基础 25%，算法复习 100%/ })).toBeTruthy();
     expect(screen.getAllByRole('progressbar').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('切换到已记录用时后展示真实分钟和每个目标的记录入口', async () => {
+    renderPage(makeStore(async (goalId) => goalId === 'g1' ? statsA : statsB));
+    fireEvent.click(await screen.findByRole('button', { name: '已记录用时' }));
+    const list = screen.getByRole('list', { name: '各目标已记录用时' });
+    expect(list.querySelector('a[href="/goals/g2/execution"]')?.parentElement?.textContent).toContain('2 小时 30 分');
+    fireEvent.click(screen.getByRole('button', { name: '完成率' }));
+    expect(screen.getByRole('heading', { name: '各目标完成率' })).toBeTruthy();
   });
 
   it('统计失败时显示错误并给出重试，不用本地数字替代', async () => {

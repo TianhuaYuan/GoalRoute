@@ -30,7 +30,7 @@ export function PageContainer({
 }: PageContainerProps) {
   return (
     <div className="w-full">
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <header className="studio-page-head mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1
           className={cn(
             'm-0 min-w-0 font-semibold tracking-[-0.02em]',

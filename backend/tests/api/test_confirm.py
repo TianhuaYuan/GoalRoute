@@ -401,7 +401,9 @@ def test_recovery_after_interrupted_process(
     _register(client, emails)
     goal, proposal = _goal_and_proposal(client)
     key = str(uuid.uuid4())
-    assert _confirm(client, proposal, key).status_code == 200
+    confirmed = _confirm(client, proposal, key)
+    assert confirmed.status_code == 200
+    confirmation_id = confirmed.json()['confirmationId']
 
     factory = client.app.state.session_factory
     with session_scope(factory) as session:
@@ -417,6 +419,21 @@ def test_recovery_after_interrupted_process(
         )
         session.commit()
 
+    read_by_id = client.get(
+        f"/api/v1/proposals/{proposal['proposalId']}/confirmations/{confirmation_id}",
+        headers=_headers(client),
+    )
+    assert read_by_id.status_code == 200, read_by_id.text
+    assert read_by_id.json()['status'] == 'APPLIED'
+    assert read_by_id.json()['readback']['tasks']
+    with TestClient(client.app) as other:
+        _register(other, emails)
+        forbidden = other.get(
+            f"/api/v1/proposals/{proposal['proposalId']}/confirmations/{confirmation_id}",
+            headers=_headers(other),
+        )
+        assert forbidden.status_code == 404
+
     read = client.get(
         f"/api/v1/proposals/{proposal['proposalId']}/confirmation",
         headers={**_headers(client), "Idempotency-Key": key},
@@ -424,6 +441,35 @@ def test_recovery_after_interrupted_process(
     assert read.status_code == 200, read.text
     assert read.json()["status"] == "APPLIED"
     assert read.json()["readback"]["tasks"]
+
+
+def test_recheck_does_not_treat_later_goal_revision_as_original_readback(
+    app_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = app_client
+    _register(client, emails)
+    goal, proposal = _goal_and_proposal(client)
+    key = str(uuid.uuid4())
+    confirmed = _confirm(client, proposal, key).json()
+    with session_scope(client.app.state.session_factory) as session:
+        session.execute(
+            text('UPDATE confirmation_executions SET readback = NULL WHERE idempotency_key = :key'),
+            {'key': key},
+        )
+        session.commit()
+    changed = client.patch(
+        f"/api/v1/goals/{goal['goalId']}",
+        json={'sourceVersion': confirmed['currentVersion'], 'title': 'Later edit'},
+        headers=_headers(client),
+    )
+    assert changed.status_code == 200, changed.text
+    check = client.get(
+        f"/api/v1/proposals/{proposal['proposalId']}/confirmations/{confirmed['confirmationId']}",
+        headers=_headers(client),
+    )
+    assert check.status_code == 202, check.text
+    assert check.json()['status'] == 'RESULT_PENDING_CHECK'
+    assert check.json()['readback'] is None
 
 
 def test_expired_lease_without_lock_rolls_back(

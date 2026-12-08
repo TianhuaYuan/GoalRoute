@@ -1,32 +1,33 @@
-/**
- * 应用外壳：可折叠侧栏、移动端 Sheet、⌘K 命令面板、G→H/B/D/T/P 跳转。
- * 结构参照 satnaing/shadcn-admin（MIT，Copyright Sat Naing 2024）的侧栏 + 命令面板，
- * 未逐行复制。视觉按 Linear 的安静侧栏与 GitHub 的内容优先：桌面不再放一条空顶栏，
- * 账户与主题收在侧栏底部；对象页头由 GoalShell 承担。
- */
+
 import {
   CalendarCheck,
-  ChevronsLeft,
-  ChevronsRight,
   LayoutDashboard,
+  FileText,
+  Menu,
+  FolderOpen,
+  PanelLeft,
   ListChecks,
+  MessagesSquare,
   LogOut,
   Moon,
-  PanelLeft,
   Plus,
+  Route as RouteMark,
   Search,
   Settings2,
   Sun,
   Target,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate, useNavigationType, useParams } from 'react-router';
 import { useDemoSession } from '@/session';
 import { useDemoStore } from '@/store';
 import { useThemeMode } from '@/theme';
-import { cn } from '@/lib/utils';
-import { MOCK_MODE_LABEL, MOCK_MODE_SHORT } from '@/labels';
+import { useGoalAttention } from '@/hooks/useGoalAttention';
+import { RecentConversations } from '@/components/RecentConversations';
+import { GOAL_CHAT_LOCATION_CHANGED, goalChatPath } from '@/goal-chat-location';
+
+import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -46,8 +47,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
 
 interface NavItem {
   label: string;
@@ -60,13 +60,13 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const COLLAPSE_KEY = 'goalroute-sidebar-collapsed';
 
-function navGroups(): NavGroup[] {
+
+function navGroups(mode: string): NavGroup[] {
   return [
     {
       label: '工作台',
-      items: [{ label: '今天', to: '/today', icon: CalendarCheck }],
+      items: [{ label: '目标助手', to: mode === 'api' ? '/assistant/chat' : '/assistant', icon: MessagesSquare }, { label: '今天', to: '/today', icon: CalendarCheck }],
     },
     {
       label: '目标',
@@ -86,180 +86,65 @@ function navGroups(): NavGroup[] {
   ];
 }
 
+const pageNames: Record<string, string> = {
+  '/assistant': '目标助手',
+  '/assistant/chat': '通用对话',
+  '/goals/new': '新建目标',
+  '/goals': '我的目标',
+  '/styleguide': '界面样式',
+};
+
+const goalViewNames: Record<string, string> = {
+  tasks: '阶段任务', board: '任务看板', calendar: '日历', execution: '执行记录',
+  planning: '方案预览', proposals: '方案历史', sessions: '智能体对话',
+};
+
 function isNavActive(to: string, pathname: string): boolean {
+  if (to === '/assistant' || to === '/assistant/chat') return pathname === '/assistant' || pathname === '/assistant/chat' || /^\/goals\/[^/]+\/sessions\/?$/.test(pathname);
   if (to === '/goals/new') return pathname === '/goals/new';
   if (to === '/goals') {
-    return pathname === '/goals' || (pathname.startsWith('/goals/') && !pathname.startsWith('/goals/new'));
+    return pathname === '/goals' || (pathname.startsWith('/goals/') && !pathname.startsWith('/goals/new') && !/^\/goals\/[^/]+\/sessions\/?$/.test(pathname));
   }
   if (to === '/settings/model') return pathname.startsWith('/settings');
   return pathname === to;
 }
 
-function Brand({ collapsed }: { collapsed: boolean }) {
-  return (
-    <Link
-      to="/today"
-      aria-label="GoalRoute 首页"
-      className={cn(
-        'flex h-12 shrink-0 items-center rounded-sm px-3 text-[15px] font-semibold tracking-[-0.02em] text-foreground',
-        collapsed && 'justify-center px-0',
-      )}
-    >
-      {collapsed ? <span aria-hidden="true">G</span> : 'GoalRoute'}
-    </Link>
-  );
-}
 
-function NavLink({
-  item,
-  active,
-  collapsed,
-  onNavigate,
-}: {
-  item: NavItem;
-  active: boolean;
-  collapsed: boolean;
-  onNavigate: () => void;
-}) {
-  const link = (
-    <Link
-      to={item.to}
-      onClick={onNavigate}
-      aria-current={active ? 'page' : undefined}
-      aria-label={collapsed ? item.label : undefined}
-      className={cn(
-        'group relative flex h-8 items-center gap-2 rounded-md text-[13px] leading-5 transition-colors duration-100',
-        collapsed ? 'justify-center px-0' : 'px-2',
-        active
-          ? 'bg-[var(--gr-primary-bg)] font-medium text-foreground'
-          : 'text-muted-foreground hover:bg-hover hover:text-foreground',
-      )}
-    >
-      <item.icon
-        className={cn('size-4 shrink-0', active ? 'text-[var(--gr-accent)]' : 'opacity-70')}
-        aria-hidden="true"
-      />
-      {collapsed ? null : <span className="truncate">{item.label}</span>}
-    </Link>
-  );
-
-  if (!collapsed) return link;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right" sideOffset={8}>
-        {item.label}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
-function SideNav({
-  groups,
-  pathname,
-  collapsed,
-  onNavigate,
-}: {
-  groups: NavGroup[];
-  pathname: string;
-  collapsed: boolean;
-  onNavigate: () => void;
-}) {
-  return (
-    <nav
-      aria-label="主导航"
-      className={cn('flex flex-1 flex-col gap-4 overflow-y-auto py-2', collapsed ? 'px-1.5' : 'px-2')}
-    >
-      {groups.map((group) => (
-        <div key={group.label} className="flex flex-col gap-0.5">
-          {collapsed ? (
-            <span aria-hidden className="mx-2 mb-1 h-px bg-[var(--gr-hairline)]" />
-          ) : (
-            <div className="px-2 pb-1 text-2xs text-muted-foreground">{group.label}</div>
-          )}
-          {group.items.map((item) => (
-            <NavLink
-              key={item.to}
-              item={item}
-              active={isNavActive(item.to, pathname)}
-              collapsed={collapsed}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </div>
-      ))}
-    </nav>
-  );
-}
-
-function SidebarFooter({ collapsed, api }: { collapsed: boolean; api: boolean }) {
-  const environment = api ? '本地 API' : MOCK_MODE_SHORT;
-  const environmentTitle = api ? '本地 API（写本机开发数据库）' : MOCK_MODE_LABEL;
-  const version = 'v0.1.0';
-  if (collapsed) {
-    return (
-      <div className="border-t border-[var(--gr-hairline)] px-1.5 py-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div
-              role="status"
-              tabIndex={0}
-              aria-label={`${environmentTitle} · ${version}`}
-              title={environmentTitle}
-              className="flex h-8 items-center justify-center rounded-sm"
-            >
-              <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="right" sideOffset={8}>
-            {environmentTitle} · {version}
-          </TooltipContent>
-        </Tooltip>
-      </div>
-    );
-  }
-  return (
-    <div className="border-t border-[var(--gr-hairline)] px-2 py-2">
-      <div
-        className="flex items-center gap-2 rounded-sm px-2 py-1 text-2xs text-muted-foreground"
-        title={environmentTitle}
-      >
-        <span className="size-1.5 rounded-full bg-[var(--gr-success-fg)]" aria-hidden="true" />
-        <span>{environment}</span>
-        <span className="ml-auto font-mono tabular-nums">{version}</span>
-      </div>
-    </div>
-  );
-}
 
 export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
+  const navigationType = useNavigationType();
+  const previousPath = useRef(location.pathname);
   const { leave, userLabel } = useDemoSession();
   const { loading, state, mode } = useDemoStore();
+  const attentionCount = useGoalAttention(mode === 'api' && !loading, state);
   const { dark, toggle } = useThemeMode();
   const reduce = useReducedMotion();
-  const [commandOpen, setCommandOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return window.localStorage.getItem(COLLAPSE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  const groups = useMemo(() => navGroups(), []);
-  const displayName = userLabel.split(' <')[0];
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isNewChat = location.pathname === '/assistant/chat' && new URLSearchParams(location.search).get('new') === '1';
+  const isChatRoute = location.pathname === '/assistant/chat' || /^\/goals\/[^/]+\/sessions\/?$/.test(location.pathname);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
-    } catch {
-      // 隐私模式下不可写时，折叠态只在本次会话内生效。
-    }
-  }, [collapsed]);
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.search]);
+
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [, setGoalChatRevision] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setGoalChatRevision(value => value + 1);
+    window.addEventListener(GOAL_CHAT_LOCATION_CHANGED, refresh);
+    return () => window.removeEventListener(GOAL_CHAT_LOCATION_CHANGED, refresh);
+  }, []);
+
+
+  const groups = useMemo(() => navGroups(mode), [mode]);
+  const displayName = userLabel.split(' <')[0];
+  const commandKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+
+
 
   useEffect(() => {
     let pendingG = false;
@@ -320,7 +205,7 @@ export function AppShell() {
 
   const go = (path: string) => {
     setCommandOpen(false);
-    setMobileOpen(false);
+
     navigate(path);
   };
 
@@ -329,30 +214,30 @@ export function AppShell() {
     navigate('/login', { replace: true });
   };
 
-  const accountMenu = (iconOnly: boolean) => (
+  const accountMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size={iconOnly ? 'icon-lg' : 'sm'}
-          className={cn('shrink-0 font-normal', iconOnly ? '' : 'h-8 gap-2 px-1.5')}
+          size="sm"
+          className="h-9 min-w-0 gap-2 px-1.5 font-normal"
           aria-label={`账户：${displayName}`}
         >
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-2xs font-medium text-foreground" aria-hidden="true">
             {displayName.slice(0, 1)}
           </span>
-          {iconOnly ? null : (
-            <span className="whitespace-nowrap text-[13px] text-foreground">{displayName}</span>
-          )}
+          <span className="min-w-0 truncate text-xs text-foreground">{displayName}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={iconOnly ? 'start' : 'end'} className="w-56">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{userLabel}</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{mode === 'api' ? '本机工作区' : '演示工作区'}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/goals/new')}>
           <Plus className="size-4" />
           新建目标
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/settings/model')}><Settings2 className="size-4" />模型配置</DropdownMenuItem>
         <DropdownMenuItem onSelect={toggle}>
           {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           {dark ? '浅色模式' : '深色模式'}
@@ -378,141 +263,159 @@ export function AppShell() {
     </Button>
   );
 
-  const searchButton = (iconOnly: boolean) =>
-    iconOnly ? (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={() => setCommandOpen(true)}
-            aria-label="搜索或跳转"
-            className="flex h-8 w-full items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-          >
-            <Search className="size-3.5" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={8}>
-          搜索或跳转 ⌘K
-        </TooltipContent>
-      </Tooltip>
-    ) : (
-      <button
-        type="button"
-        onClick={() => setCommandOpen(true)}
-        className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] leading-5 text-muted-foreground hover:bg-hover hover:text-foreground"
-      >
-        <Search className="size-3.5 shrink-0 opacity-70" />
-        <span className="flex-1 text-left">搜索或跳转</span>
-        <kbd className="rounded border border-border px-1 font-sans text-2xs leading-4 text-muted-foreground">⌘K</kbd>
-      </button>
-    );
+  const destinations = groups.flatMap((group) => group.items).filter((item) => item.to !== '/goals/new');
+  const currentGoal = state.goals.find((goal) => goal.goalId === params.goalId);
+  const workspaceLabel = mode === 'api' ? '本机工作区' : '演示工作区';
+  const leaf = location.pathname.split('/').filter(Boolean).at(-1) ?? '';
+  const pageName = params.goalId
+    ? [goalViewNames[leaf], currentGoal?.title ?? '目标'].filter(Boolean).join(' · ')
+    : pageNames[location.pathname] ?? destinations.find((item) => item.to === location.pathname)?.label ?? '界面样式';
+
+  useEffect(() => {
+    document.title = `${pageName} · GoalRoute`;
+  }, [pageName]);
+
+  useEffect(() => {
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
+    if (navigationType === 'PUSH' && !location.hash) {
+      window.scrollTo(0, 0);
+      document.getElementById('main-content')?.focus({ preventScroll: true });
+    }
+  }, [location.pathname, location.hash, navigationType]);
+
+  const brand = (
+    <Link to={mode === 'api' ? '/assistant/chat' : '/assistant'} className="studio-wordmark" aria-label="GoalRoute 首页">
+      <span><RouteMark size={22} aria-hidden="true" /></span>GoalRoute
+    </Link>
+  );
+  const chatShortcuts = mode === 'api' && (
+    <>
+      <Link className="studio-new-chat" to="/assistant/chat?new=1" aria-current={isNewChat ? 'page' : undefined}>
+        <Plus size={17} aria-hidden="true" />新对话
+      </Link>
+      <RecentConversations />
+    </>
+  );
+  const goalShortcuts = (
+    <div className="studio-collection">
+      <div className="studio-rail-label">目标快捷入口<Link to="/goals/new" aria-label="创建新目标"><Plus size={15} /></Link></div>
+      {state.goals.slice(0, 5).map((goal) => {
+        const ownTasks = state.tasks.filter((task) => task.goalId === goal.goalId);
+        const doneCount = ownTasks.filter((task) => task.status === 'COMPLETED').length;
+        const hasPending = state.proposals.some(
+          (proposal) => proposal.goalId === goal.goalId && proposal.status === 'PENDING_REVIEW',
+        );
+        const overviewPath = `/goals/${goal.goalId}`;
+        return (
+          <div className="studio-goal-shortcut" key={goal.goalId}>
+            <Link
+              to={mode === 'api' ? goalChatPath(goal.goalId) : overviewPath}
+              title={goal.title}
+              data-selected={goal.goalId === params.goalId}
+            >
+              <FolderOpen size={15} aria-hidden="true" />
+              <span>{goal.title}</span>
+              {hasPending ? (
+                <span className="studio-goal-dot" title="有待确认方案" aria-hidden="true" />
+              ) : ownTasks.length > 0 ? (
+                <span className="studio-goal-badge" aria-hidden="true">{doneCount}/{ownTasks.length}</span>
+              ) : null}
+            </Link>
+            {mode === 'api' && (
+              <Link className="studio-goal-overview" to={overviewPath}
+                aria-label={`查看目标概览：${goal.title}`} title="查看目标概览">
+                <FileText size={15} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+        );
+      })}
+      {state.goals.length === 0 && <Link to="/goals/new"><Plus size={15} aria-hidden="true" />新建第一个目标</Link>}
+    </div>
+  );
 
   return (
-    <TooltipProvider>
-      <div className="flex min-h-full bg-background text-foreground">
-        <a className="skip-link" href="#main-content">
-          跳到主要内容
-        </a>
-
-        <aside
-          aria-label="主导航"
-          className={cn(
-            'hidden shrink-0 flex-col border-r border-[var(--gr-sidebar-border)] bg-[var(--gr-sidebar)] transition-[width] duration-200 md:flex',
-            collapsed ? 'w-14' : 'w-[220px]',
+    <div className="studio-app atlas-app">
+      <a className="skip-link" href="#main-content">跳到主要内容</a>
+      <div className="studio-rail">
+        {brand}
+        {chatShortcuts}
+        <div className="studio-rail-label studio-tools-label">工作空间</div>
+        <nav className="studio-nav" aria-label="主导航">
+          {destinations.map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} className={to === '/settings/model' ? 'studio-nav-desktop-only' : undefined} aria-label={(to === '/assistant' || to === '/assistant/chat') && attentionCount ? `目标助手，${attentionCount} 个目标需要关注` : undefined}
+              aria-current={isNavActive(to, location.pathname) || (to === '/goals' && location.pathname === '/goals/new') ? 'page' : undefined}>
+              <span><Icon size={19} aria-hidden="true" /></span>{to === '/goals' ? '我的目标' : label}
+              {(to === '/assistant' || to === '/assistant/chat') && !!attentionCount && <small className="studio-attention-count" aria-hidden="true">{attentionCount > 99 ? '99+' : attentionCount}</small>}
+            </Link>
+          ))}
+        </nav>
+        {goalShortcuts}
+        <div className="studio-rail-foot"><span aria-hidden="true" />{workspaceLabel}</div>
+      </div>
+      <header className="studio-toolbar">
+        <div className="studio-location"><PanelLeft size={16} aria-hidden="true" /><span>工作空间</span>
+          <span aria-hidden="true">/</span>
+          {currentGoal ? (
+            <>
+              <Link to="/goals">我的目标</Link>
+              <span aria-hidden="true">/</span>
+              <strong className="max-w-[260px]">{currentGoal.title}</strong>
+            </>
+          ) : (
+            <strong>{pageName}</strong>
           )}
-          data-collapsed={collapsed ? 'true' : 'false'}
-        >
-          <div className={cn('flex items-center', collapsed ? 'flex-col' : 'justify-between pr-1')}>
-            <Brand collapsed={collapsed} />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setCollapsed((value) => !value)}
-              aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
-              aria-expanded={!collapsed}
-              className="text-muted-foreground"
-            >
-              {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
-            </Button>
-          </div>
-
-          <div className={cn('pb-1', collapsed ? 'px-1.5' : 'px-2')}>{searchButton(collapsed)}</div>
-
-          <SideNav
-            groups={groups}
-            pathname={location.pathname}
-            collapsed={collapsed}
-            onNavigate={() => setMobileOpen(false)}
-          />
-
-          <div
-            className={cn(
-              'mt-auto flex border-t border-[var(--gr-hairline)]',
-              collapsed ? 'flex-col items-center gap-1 px-1 py-2' : 'items-center gap-1 px-2 py-2',
-            )}
-          >
-            {collapsed ? (
-              <Tooltip>
-                <TooltipTrigger asChild>{themeButton}</TooltipTrigger>
-                <TooltipContent side="right" sideOffset={8}>
-                  {dark ? '浅色模式' : '深色模式'}
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              themeButton
-            )}
-            <div className={cn('min-w-0', collapsed ? '' : 'flex-1')}>{accountMenu(collapsed)}</div>
-          </div>
-          <SidebarFooter collapsed={collapsed} api={mode === 'api'} />
-        </aside>
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-[var(--gr-hairline)] bg-background px-3 md:hidden">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon-lg" aria-label="打开导航">
-                  <PanelLeft className="size-4" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="flex w-[280px] flex-col gap-0 bg-[var(--gr-sidebar)] p-0">
-                <SheetTitle className="sr-only">主导航</SheetTitle>
-                <Brand collapsed={false} />
-                <div className="px-2 pb-1">{searchButton(false)}</div>
-                <SideNav
-                  groups={groups}
-                  pathname={location.pathname}
-                  collapsed={false}
-                  onNavigate={() => setMobileOpen(false)}
-                />
-                <SidebarFooter collapsed={false} api={mode === 'api'} />
-              </SheetContent>
-            </Sheet>
-            <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.02em]">GoalRoute</span>
-            <div className="ml-auto flex shrink-0 items-center">
-              {themeButton}
-              {accountMenu(false)}
-            </div>
-          </header>
-
-          <main id="main-content" role="main" aria-busy={loading} tabIndex={-1} className="min-w-0 flex-1 outline-none">
-            <div className="w-full px-4 py-6 md:px-8 md:pt-8 md:pb-12">
-              <div className="mx-auto w-full max-w-[1120px]">
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={location.pathname}
-                    className="min-w-0"
-                    initial={reduce ? false : { opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={reduce ? undefined : { opacity: 0 }}
-                    transition={{ duration: reduce ? 0 : 0.12, ease: [0.2, 0, 0, 1] }}
-                  >
-                    <Outlet />
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-            </div>
-          </main>
         </div>
+        <div className="studio-mobile-heading">
+          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+            <SheetTrigger asChild>
+              <button type="button" className="studio-mobile-menu" aria-label="打开导航菜单">
+                <Menu size={20} aria-hidden="true" />
+              </button>
+            </SheetTrigger>
+            <SheetContent side="left" className="studio-mobile-drawer">
+              <SheetTitle className="sr-only">导航菜单</SheetTitle>
+              <SheetDescription className="sr-only">访问对话、目标和模型配置</SheetDescription>
+              {brand}
+              {chatShortcuts}
+              {goalShortcuts}
+              <nav className="studio-drawer-links" aria-label="工作区快捷操作">
+                <Link to="/goals/new"><Plus size={16} aria-hidden="true" />新建目标</Link>
+                <Link to="/settings/model"><Settings2 size={16} aria-hidden="true" />模型配置</Link>
+              </nav>
+            </SheetContent>
+          </Sheet>
+          <Link to={mode === 'api' ? '/assistant/chat' : '/assistant'} className="studio-mobile-brand" aria-label="GoalRoute 首页"><RouteMark size={19} />GoalRoute</Link>
+        </div>
+        <div className="studio-tools">
+          <button type="button" className="studio-search" aria-label="搜索或跳转" onClick={() => setCommandOpen(true)}><Search size={16} aria-hidden="true"/><span>搜索或跳转</span><kbd>{commandKey}</kbd></button>
+          {mode === 'api' && !isNewChat && (
+            <Link className="studio-mobile-new-chat" to="/assistant/chat?new=1" aria-label="新对话">
+              <Plus size={19} aria-hidden="true" />
+            </Link>
+          )}
+          {themeButton}{accountMenu}
+        </div>
+      </header>
+      <main id="main-content" role="main" aria-busy={loading} tabIndex={-1} className="studio-main min-w-0 outline-none">
+        <div className="studio-canvas" data-chat-route={isChatRoute ? 'true' : undefined}>
+          <div className="mx-auto w-full max-w-[1220px]">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={location.pathname}
+                className="min-w-0"
+                initial={reduce ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reduce ? undefined : { opacity: 0 }}
+                transition={{ duration: reduce ? 0 : 0.12, ease: [0.2, 0, 0, 1] }}
+              >
+                <Outlet />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+      </main>
 
         <CommandDialog open={commandOpen} onOpenChange={setCommandOpen} title="搜索或跳转" description="跳转到目标、任务视图，或切换主题">
           <CommandInput placeholder="搜索页面或目标…" />
@@ -539,8 +442,8 @@ export function AppShell() {
             </CommandGroup>
             <CommandSeparator />
             <CommandGroup heading="任务">
-              {state.tasks.slice(0, 12).map((task) => (
-                <CommandItem key={task.taskId} value={`任务 ${task.title}`} onSelect={() => go(`/goals/${task.goalId}/tasks`)}>
+              {state.tasks.map((task) => (
+                <CommandItem key={task.taskId} value={`任务 ${task.title}`} onSelect={() => go(`/goals/${task.goalId}/execution?taskId=${task.taskId}`)}>
                   <ListChecks className="size-4 opacity-60" />
                   <span className="truncate">{task.title}</span>
                 </CommandItem>
@@ -552,7 +455,7 @@ export function AppShell() {
                 {dark ? <Sun className="size-4 opacity-60" /> : <Moon className="size-4 opacity-60" />}
                 切换深浅主题
               </CommandItem>
-              <CommandItem value="退出登录" onSelect={() => go('/login')}>
+              <CommandItem value="退出登录" onSelect={() => { setCommandOpen(false); signOut(); }}>
                 <LogOut className="size-4 opacity-60" />
                 退出登录
               </CommandItem>
@@ -560,10 +463,9 @@ export function AppShell() {
           </CommandList>
           <div className="flex items-center justify-between border-t border-[var(--gr-hairline)] px-3 py-1.5 text-2xs text-muted-foreground">
             <span>回车跳转 · G 后接 H/B/D/T/P</span>
-            <CommandShortcut>⌘K 关闭</CommandShortcut>
+            <CommandShortcut>{commandKey} 关闭</CommandShortcut>
           </div>
         </CommandDialog>
-      </div>
-    </TooltipProvider>
+    </div>
   );
 }

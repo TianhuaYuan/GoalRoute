@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, ExecutionLog, Goal, Stage, Task } from '../types';
@@ -144,13 +144,47 @@ function renderPage(store: StoreApi, query = '') {
       <MemoryRouter initialEntries={[`/goals/g1/execution${query}`]}>
         <Routes>
           <Route path="/goals/:goalId/execution" element={<ExecutionPage />} />
+          <Route path="/goals/:goalId/sessions" element={<ChatDestination />} />
         </Routes>
       </MemoryRouter>
     </StoreContext.Provider>,
   );
 }
 
+function ChatDestination() {
+  const { state } = useLocation();
+  return <div>{state?.handoffSource}: {state?.handoffIntent}</div>;
+}
+
 describe('ExecutionPage', () => {
+  it('有执行记录时可带着复盘请求进入目标对话', async () => {
+    renderPage(makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [logAt(HOUR_MS)], proposals: [] }, { mode: 'api' }));
+    fireEvent.click(screen.getByRole('link', { name: '和助手复盘' }));
+    expect(await screen.findByText(/execution:.*近期的执行记录/)).toBeTruthy();
+  });
+
+  it('没有记录时不显示复盘入口', () => {
+    renderPage(makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [], proposals: [] }, { mode: 'api' }));
+    expect(screen.queryByRole('link', { name: '和助手复盘' })).toBeNull();
+  });
+  it('带任务进入时预选任务并聚焦，摘要只累计当前目标的日志', async () => {
+    const recent = logAt(HOUR_MS);
+    renderPage(makeStore({
+      goals: [goal], stages: [stage], tasks: [task], proposals: [],
+      logs: [recent, logAt(2 * HOUR_MS, 'l2'), { ...recent, logId: 'other', goalId: 'g2' }],
+    }), '?taskId=t1');
+    const select = await screen.findByRole('combobox', { name: '任务' });
+    expect(select.textContent).toContain(task.title);
+    expect(document.activeElement).toBe(select);
+    const summary = screen.getByRole('complementary', { name: '记录摘要' });
+    expect(summary.textContent).toContain('1 小时 30 分');
+    expect(summary.textContent).toContain('已记录 2 次');
+    const edit = screen.getAllByRole('button', { name: '编辑' })[0];
+    fireEvent.click(edit);
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+  });
+
   it('没有任务时只给空态与入口，不显示追加表单', async () => {
     renderPage(
       makeStore({ goals: [goal], stages: [stage], tasks: [], logs: [], proposals: [] }),
@@ -160,7 +194,7 @@ describe('ExecutionPage', () => {
     expect((await screen.findAllByText('还没有执行记录')).length).toBeGreaterThan(0);
     expect(screen.getByText('最近一次记录')).toBeTruthy();
     expect(screen.getByRole('button', { name: /打开方案预览/ })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: '记录一次' })).toBeNull();
+    expect(screen.queryByRole('region', { name: '记录进展' })).toBeNull();
     expect(document.querySelector('[data-narrative="three-beat"]')).toBeNull();
   });
 
@@ -247,6 +281,19 @@ describe('ExecutionPage', () => {
     expect(document.getElementById(taskTrigger.getAttribute('aria-describedby')!)?.textContent).toBe(
       '请选择任务',
     );
+  });
+
+  it('填写小数分钟时提示并阻止提交', async () => {
+    const addLog = vi.fn();
+    renderPage(
+      makeStore({ goals: [goal], stages: [stage], tasks: [task], logs: [], proposals: [] }, { addLog }),
+      '?taskId=t1',
+    );
+    fireEvent.change(screen.getByLabelText('内容'), { target: { value: '完成练习' } });
+    fireEvent.change(screen.getByLabelText('投入（分钟）'), { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /保\s*存/ }));
+    expect(screen.getByText('请输入非负整数分钟')).toBeTruthy();
+    expect(addLog).not.toHaveBeenCalled();
   });
 
   it('地址里的 taskId 不属于本目标时给出警示', async () => {

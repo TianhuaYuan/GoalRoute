@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -204,6 +204,200 @@ def test_openai_provider_parses_wrapped_json() -> None:
     assert commands[0]["targetId"] is None
     assert commands[1]["localRef"] == "new-task-1"
     assert recorder.requests[0].headers["Authorization"] == "Bearer test-key"
+
+
+def test_openai_provider_runs_read_only_tools_before_final_plan(monkeypatch) -> None:
+    requests: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        requests.append(body)
+        if len(requests) == 1:
+            return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
+                "role": "assistant", "content": None, "tool_calls": [{
+                    "id": "call-1", "type": "function",
+                    "function": {"name": "get_weekly_load", "arguments": "{}"},
+                }],
+            }}]})
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {
+            "role": "assistant", "content": _VALID_PAYLOAD,
+        }}]})
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="test-key", model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    monkeypatch.setattr("app.services.providers.build_provider", lambda settings: provider)
+    trace: list[dict[str, Any]] = []
+    generate_plan(Settings(model_provider="openai"), _goal(_cases()[0]), _snapshot(_cases()[0]), trace=trace)
+    assert requests[0]["tools"]
+    tool_message = requests[1]["messages"][-1]
+    assert tool_message["role"] == "tool"
+    assert tool_message["tool_call_id"] == "call-1"
+    assert json.loads(tool_message["content"])["weeklyAvailableMinutes"] == 600
+    tool_steps = [step for step in trace if step["step"] == "TOOL_CALL"]
+    assert len(tool_steps) == 1
+    assert tool_steps[0]["detail"] == {"tool": "get_weekly_load"}
+
+
+@pytest.mark.parametrize("name, arguments", [
+    ("get_weekly_load", '{"goalId":"other"}'),
+    ("delete_goal", "{}"),
+    ("get_current_plan", "not-json"),
+])
+def test_openai_provider_rejects_unauthorized_or_invalid_tools(name: str, arguments: str) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": "call-1", "type": "function", "function": {"name": name, "arguments": arguments},
+            }],
+        }}]})
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="test-key", model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert provider.tool_observations[0]["status"] == "FAILED"
+    assert provider.tool_observations[0]["name"] == ("unknown" if name == "delete_goal" else name)
+
+
+def test_openai_provider_limits_tool_rounds() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": f"call-{calls}", "type": "function",
+                "function": {"name": "get_current_plan", "arguments": "{}"},
+            }],
+        }}]})
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="test-key", model="test-model",
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ProviderError, match="limit"):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert calls == 4
+
+
+def test_provider_stops_before_next_round_after_deadline(monkeypatch) -> None:
+    import app.services.providers as providers
+
+    class Clock:
+        elapsed = 0.0
+
+        def monotonic(self):
+            return self.elapsed
+
+        def perf_counter(self):
+            return self.elapsed
+
+    clock = Clock()
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        clock.elapsed = 2.0
+        return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": "call-1", "type": "function",
+                "function": {"name": "get_current_plan", "arguments": "{}"},
+            }],
+        }}]})
+
+    monkeypatch.setattr(providers, "time", clock)
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="key", model="model",
+        transport=httpx.MockTransport(handler), deadline_monotonic=1.0,
+    )
+    with pytest.raises(providers.PlanningDeadlineExceeded):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert len(calls) == 1
+
+
+def test_provider_limits_request_timeout_to_remaining_budget(monkeypatch) -> None:
+    import app.services.providers as providers
+
+    class Clock:
+        def monotonic(self):
+            return 10.0
+
+        def perf_counter(self):
+            return 10.0
+
+    captured = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured.append(request.extensions["timeout"])
+        return httpx.Response(200, json={"choices": [{"message": {"content": _VALID_PAYLOAD}}]})
+
+    monkeypatch.setattr(providers, "time", Clock())
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="key", model="model", timeout_seconds=30,
+        transport=httpx.MockTransport(handler), deadline_monotonic=12.0,
+    )
+    provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert captured[0]["connect"] == 2.0
+    assert captured[0]["read"] == 2.0
+
+
+def test_provider_stops_after_cancellation_before_running_tools() -> None:
+    from app.services.providers import PlanningStopped
+
+    cancelled = False
+    calls = []
+
+    def checkpoint() -> None:
+        if cancelled:
+            raise PlanningStopped()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal cancelled
+        calls.append(request)
+        cancelled = True
+        return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": "call-1", "type": "function",
+                "function": {"name": "get_current_plan", "arguments": "{}"},
+            }],
+        }}]})
+
+    provider = OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="key", model="model",
+        transport=httpx.MockTransport(handler), checkpoint=checkpoint,
+    )
+    with pytest.raises(PlanningStopped):
+        provider.plan(_goal(_cases()[0]), _snapshot(_cases()[0]))
+    assert len(calls) == 1
+    assert provider.tool_observations == []
+
+
+def test_proposal_check_tool_uses_existing_validation_without_mutating_snapshot() -> None:
+    provider = OpenAICompatibleProvider(base_url="https://example.invalid/v1", api_key="key", model="model")
+    case = _cases()[0]
+    goal, snapshot = _goal(case), _snapshot(case)
+    before = json.dumps(snapshot, sort_keys=True)
+    valid = provider._run_tool("check_proposal", _VALID_PAYLOAD, goal, snapshot)
+    invalid = provider._run_tool("check_proposal", '{"commands": []}', goal, snapshot)
+    assert valid == {"valid": True}
+    assert invalid["valid"] is False
+    assert json.dumps(snapshot, sort_keys=True) == before
+
+
+def test_execution_records_are_available_to_prompt_and_read_only_tool() -> None:
+    case = _cases()[0]
+    goal, snapshot = _goal(case), _snapshot(case)
+    snapshot["recentExecutionLogs"] = [{"content": "遇到难点", "blockedReason": "缺少资料"}]
+    provider = OpenAICompatibleProvider(base_url="https://example.invalid/v1", api_key="key", model="model")
+    assert "遇到难点" in build_user_prompt(goal, snapshot)
+    assert provider._run_tool("get_recent_execution_logs", "{}", goal, snapshot) == {
+        "records": snapshot["recentExecutionLogs"],
+    }
 
 
 def test_openai_provider_rejects_non_json() -> None:
@@ -499,7 +693,13 @@ def test_generate_plan_trace_marks_deterministic_fallback() -> None:
 
 
 @pytest.mark.parametrize("case", _cases(), ids=lambda case: case["name"])
-def test_deterministic_plan_satisfies_eval_contract(case: dict[str, Any]) -> None:
+def test_deterministic_plan_satisfies_eval_contract(case: dict[str, Any], monkeypatch) -> None:
+    class EvalDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 11, 3, 12, tzinfo=tz)
+
+    monkeypatch.setattr("app.services.planning.datetime", EvalDateTime)
     settings = Settings(model_provider="mock")
     goal, snapshot = _goal(case), _snapshot(case)
     commands, diffs, label = generate_plan(settings, goal, snapshot)

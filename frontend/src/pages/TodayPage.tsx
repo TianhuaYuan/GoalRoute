@@ -1,4 +1,4 @@
-import { Check, MoreHorizontal, PencilLine } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ListTodo, MessageSquare, MoreHorizontal, Route as RouteMark } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
@@ -13,6 +13,9 @@ import {
 } from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
 import { createId } from '../mock/engine';
+import { WorkspaceBrief } from '../components/WorkspaceBrief';
+import { goalChatPath } from '../goal-chat-location';
+import { taskDiscussionIntent } from '../task-discussion';
 import { useDemoStore } from '../store';
 import type { PriorityLabel, Task } from '../types';
 import { addDays, daysBetween, isDueTodayTask, isOverdueTask, overdueDays, todayISO } from '../utils/due';
@@ -99,8 +102,10 @@ export function TodayPage() {
     () => [...overdue, ...dueToday, ...inProgress],
     [overdue, dueToday, inProgress],
   );
-  const shown = todayList.slice(0, TODAY_LIMIT);
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? todayList : todayList.slice(0, TODAY_LIMIT);
   const rest = todayList.length - shown.length;
+  const mixedSchedule = overdue.length > 0 && overdue.length < todayList.length;
 
   const upcoming = useMemo(() => {
     return [1, 2, 3].map((offset) => {
@@ -116,6 +121,17 @@ export function TodayPage() {
     () => state.logs.filter((log) => todayISO(new Date(log.recordedAt)) === today),
     [state.logs, today],
   );
+  const week = useMemo(() => {
+    const minutesByDay = new Map<string, number>();
+    for (const log of state.logs) {
+      const key = todayISO(new Date(log.recordedAt));
+      minutesByDay.set(key, (minutesByDay.get(key) ?? 0) + log.actualMinutes);
+    }
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = addDays(today, index - 6);
+      return { date, minutes: minutesByDay.get(date) ?? 0, label: index === 6 ? '今' : WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()].slice(1) };
+    });
+  }, [today, state.logs]);
   const loggedMinutes = todayLogs.reduce((sum, log) => sum + log.actualMinutes, 0);
 
   const [, month, day] = today.split('-');
@@ -194,7 +210,7 @@ export function TodayPage() {
 
   if (error && !loading) {
     return (
-      <PageContainer title={dateLabel}>
+      <PageContainer title="今天" meta={dateLabel}>
         <EmptyState
           variant="error"
           title="今天读取失败"
@@ -212,67 +228,29 @@ export function TodayPage() {
 
   if (loading) {
     return (
-      <PageContainer title={dateLabel}>
+      <PageContainer title="今天" meta={dateLabel}>
         <DelayedSkeleton active label="正在读取今天的任务" rows={5} variant="table" />
       </PageContainer>
     );
   }
 
-  if (state.goals.length === 0) {
-    return (
-      <PageContainer title={dateLabel}>
-        <EmptyState
-          title="还没有目标"
-          description="先新建一个目标，写上期限和每周可投入时间。"
-          result="建好之后，逾期和今天到期的任务会自动出现在这里。"
-          actions={
-            <>
-              <Button onClick={() => navigate('/goals/new')}>新建目标</Button>
-              {mode === 'mock' ? (
-                <Button variant="outline" onClick={() => void seedDemoData()}>
-                  填充演示数据
-                </Button>
-              ) : null}
-            </>
-          }
-        />
-      </PageContainer>
-    );
-  }
-
-  const nothingScheduled = todayList.length === 0 && upcoming.every((day) => day.items.length === 0);
+  const firstTask = todayList[0];
+  const focusGoal = firstTask ? state.goals.find((goal) => goal.goalId === firstTask.goalId) : state.goals[0];
+  const pendingGoals = new Set(state.proposals.filter((proposal) => proposal.status === 'PENDING_REVIEW').map((proposal) => proposal.goalId));
+  const reviewGoal = state.goals.find((goal) => pendingGoals.has(goal.goalId));
 
   return (
-    <PageContainer
-      title={dateLabel}
-      extra={
-        <>
-          <Button variant="outline" size="sm" onClick={() => navigate('/goals')}>
-            全部任务
-          </Button>
-          <Button
-            size="sm"
-            disabled={open.length === 0}
-            title={open.length === 0 ? '今天没有待办任务，先添加任务' : undefined}
-            onClick={(event) => {
-              const first = shown[0] ?? open[0];
-              if (first) openPanel(first, event.currentTarget);
-            }}
-          >
-            <PencilLine aria-hidden="true" />
-            记一笔
-          </Button>
-        </>
-      }
-    >
-      <div className="-mt-2 mb-8 space-y-1 text-sm text-muted-foreground" role="status">
-        <p>{summary}</p>
-        {todayLogs.length > 0 ? (
-          <p>
-            今天已记 {todayLogs.length} 条 · {loggedMinutes} 分钟
-          </p>
-        ) : null}
-      </div>
+    <div className="atlas-desk">
+      <header className="atlas-desk__head">
+        <h1>今天</h1>
+        <span className="atlas-date"><CalendarDays size={16} aria-hidden="true" />{dateLabel}</span>
+        {mode === 'api' && <Button asChild variant="outline" size="sm"><Link to="/assistant/chat?new=1"
+          state={{ handoffIntent: '请根据各目标的到期和受阻情况，帮我梳理今天需要关注什么。' }}><MessageSquare aria-hidden="true" />和助手安排今天</Link></Button>}
+      </header>
+      <WorkspaceBrief goal={focusGoal} review={reviewGoal} firstTask={firstTask}
+        needsPlan={!state.tasks.some((task) => task.goalId === focusGoal?.goalId)}
+        summary={summary} week={week} minutes={loggedMinutes} records={todayLogs.length} />
+
 
       {staleDay ? (
         <p className="mb-6 text-sm text-[var(--gr-warning-fg)]">
@@ -295,65 +273,40 @@ export function TodayPage() {
         </p>
       ) : null}
 
-      {nothingScheduled ? (
-        <EmptyState
-          title="今天没有要做的事"
-          description="去目标里给阶段任务加上期限。"
-          result="到期的任务会回到今天清单，未来三天也会列出排期。"
-          actions={<Button variant="outline" onClick={() => navigate('/goals')}>查看全部目标</Button>}
-        />
-      ) : (
-        <>
-          <section aria-labelledby="today-list-title" className="mb-10">
-            <h2 id="today-list-title" className="mb-2 text-lg leading-6 font-semibold text-foreground">
-              今天要做
-            </h2>
+      <div className="gr-agenda atlas-agenda">
+          <section aria-labelledby="today-list-title" className="atlas-panel">
+            <div className="atlas-panel__head"><h2 id="today-list-title"><ListTodo size={18} aria-hidden="true" />今天要做</h2><span>{todayList.length} 项</span></div>
             {todayList.length === 0 ? (
-              <p className="text-sm text-[var(--gr-muted)]">今天没有到期任务。</p>
+              <div className="atlas-quiet"><Check size={20} aria-hidden="true" /><div><strong>今天没有到期任务</strong><p>{reviewGoal ? '待审方案中的任务暂不列入清单。' : '逾期、今天到期以及未排期的进行中任务会出现在这里。'}</p></div></div>
             ) : (
               <ul className="m-0 list-none border-t border-[var(--gr-hairline)] p-0">
-                {shown.map((task) => {
+                {shown.map((task, index) => {
                   const days = overdueDays(task, today);
                   const overdueTask = isOverdueTask(task, today);
                   return (
                     <li key={task.taskId} className="border-b border-[var(--gr-hairline)]">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
-                      <span
-                        aria-hidden="true"
-                        className={
-                          overdueTask
-                            ? 'size-1.5 shrink-0 rounded-full bg-[var(--gr-brick)]'
-                            : task.status === 'IN_PROGRESS'
-                              ? 'size-1.5 shrink-0 rounded-full bg-[var(--gr-accent)]'
-                              : 'size-1.5 shrink-0 rounded-full bg-[var(--gr-status-todo)]'
-                        }
-                      />
-                      <Link
-                        to={`/goals/${task.goalId}/execution?taskId=${task.taskId}`}
-                        className="min-w-0 flex-1 truncate text-sm font-medium text-foreground hover:underline"
-                      >
-                        {task.title}
-                      </Link>
-                      <span className="text-2xs text-[var(--gr-muted)]">{goalTitle.get(task.goalId)}</span>
-                      <span
-                        className={
-                          overdueTask
-                            ? 'font-mono text-2xs tabular-nums text-[var(--gr-brick)]'
-                            : 'font-mono text-2xs tabular-nums text-[var(--gr-muted)]'
-                        }
-                      >
-                        {overdueTask ? `逾期 ${days} 天` : task.dueDate === today ? '今天到期' : '进行中'}
-                      </span>
-                      <span className="font-mono text-2xs tabular-nums text-[var(--gr-muted)]">
-                        {task.plannedMinutes} 分
-                      </span>
+                      {mixedSchedule && (index === 0 || index === overdue.length) && (
+                        <div className="atlas-agenda__group">
+                          {index === 0 ? '已逾期' : '今天到期 / 进行中'}
+                        </div>
+                      )}
+                      <div className="gr-agenda__row">
+                        <div className="min-w-0">
+                          <Link to={`/goals/${task.goalId}/execution?taskId=${task.taskId}`} className="gr-agenda__task">{task.title}</Link>
+                          <p className="m-0 mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            <Link to={`/goals/${task.goalId}`} className="underline-offset-2 hover:underline">{goalTitle.get(task.goalId)}</Link>
+                            <span className={overdueTask ? 'text-[var(--gr-danger-fg)]' : undefined}>{overdueTask ? `逾期 ${days} 天` : task.dueDate === today ? '今天到期' : '进行中'}</span>
+                            <span>预计 {task.plannedMinutes} 分钟</span>
+                          </p>
+                        </div>
                       <div className="flex items-center gap-1">
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="sm"
+                          aria-expanded={panelTaskId === task.taskId}
                           onClick={(event) => openPanel(task, event.currentTarget)}
                         >
-                          记一笔
+                          记录进展
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => void complete(task)}>
                           <Check aria-hidden="true" />
@@ -366,6 +319,9 @@ export function TodayPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
+                            {mode === 'api' && <DropdownMenuItem onSelect={() => navigate(goalChatPath(task.goalId), {
+                              state: { handoffSource: 'today', handoffIntent: taskDiscussionIntent(task.title) },
+                            })}>和助手讨论</DropdownMenuItem>}
                             {task.dueDate === today ? null : (
                               <DropdownMenuItem onSelect={() => void moveToToday(task)}>
                                 延期到今天
@@ -402,21 +358,37 @@ export function TodayPage() {
                               }
                             }}
                           >
-                            <div className="flex items-center gap-2">
+                            <p className="m-0 text-sm font-medium">记录进展 · {task.title}</p>
+                            <div className="gr-agenda__form">
                               <label htmlFor={`today-minutes-${task.taskId}`} className="text-2xs text-[var(--gr-muted)]">
                                 实际分钟
                               </label>
-                              <Input
-                                ref={totalMinutesRef}
-                                id={`today-minutes-${task.taskId}`}
-                                type="number"
-                                min={1}
-                                value={minutes}
-                                onChange={(event) => setMinutes(event.target.value)}
-                                className="h-8 w-24"
-                                aria-invalid={panelError ? true : undefined}
-                                aria-describedby={panelError ? `today-panel-error` : undefined}
-                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Input
+                                  ref={totalMinutesRef}
+                                  id={`today-minutes-${task.taskId}`}
+                                  type="number"
+                                  min={1}
+                                  value={minutes}
+                                  onChange={(event) => setMinutes(event.target.value)}
+                                  className="h-8 w-24"
+                                  aria-invalid={panelError ? true : undefined}
+                                  aria-describedby={panelError ? `today-panel-error` : undefined}
+                                />
+                                <div className="gr-quick-chips" role="group" aria-label="快捷时长">
+                                  {[15, 30, 60, 90].map((preset) => (
+                                    <button
+                                      key={preset}
+                                      type="button"
+                                      className="gr-quick-chip"
+                                      aria-pressed={minutes === String(preset)}
+                                      onClick={() => setMinutes(String(preset))}
+                                    >
+                                      {preset} 分
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
                               <label htmlFor={`today-note-${task.taskId}`} className="text-2xs text-[var(--gr-muted)]">
                                 完成内容
                               </label>
@@ -424,7 +396,7 @@ export function TodayPage() {
                                 id={`today-note-${task.taskId}`}
                                 value={note}
                                 onChange={(event) => setNote(event.target.value)}
-                                placeholder="做到哪了"
+                                placeholder="这次具体做了什么？"
                                 className="h-8 flex-1"
                                 aria-invalid={panelError ? true : undefined}
                                 aria-describedby={panelError ? `today-panel-error` : undefined}
@@ -451,19 +423,15 @@ export function TodayPage() {
             )}
             {rest > 0 ? (
               <p className="mt-3 text-sm">
-                <Link to="/goals" className="text-[var(--gr-accent)] hover:underline">
-                  还有 {rest} 件
-                </Link>
+                <Button variant="ghost" onClick={() => setShowAll(true)}>展开其余 {rest} 项任务</Button>
               </p>
             ) : null}
           </section>
 
-          <section aria-labelledby="today-upcoming-title">
-            <h2 id="today-upcoming-title" className="mb-2 text-lg leading-6 font-semibold text-foreground">
-              接下来三天
-            </h2>
+          <section aria-labelledby="today-upcoming-title" className="gr-agenda__upcoming atlas-panel">
+            <div className="atlas-panel__head"><h2 id="today-upcoming-title"><CalendarDays size={18} aria-hidden="true" />接下来三天</h2></div>
             {upcoming.every((day) => day.items.length === 0) ? (
-              <p className="text-sm text-[var(--gr-muted)]">未来三天没有排期。</p>
+              <p className="atlas-caption py-6">未来三天没有排期。</p>
             ) : (
               <ul className="m-0 list-none border-t border-[var(--gr-hairline)] p-0">
                 {upcoming.map(({ date, offset, items }) => (
@@ -491,8 +459,20 @@ export function TodayPage() {
               </ul>
             )}
           </section>
-        </>
-      )}
-    </PageContainer>
+      </div>
+      {state.goals.length > 0 ? (
+        <section className="atlas-routes" aria-label="我的路线">
+          <div className="atlas-panel__head"><h2><RouteMark size={18} aria-hidden="true" />我的路线</h2><Link to="/goals">全部目标 <ArrowRight size={14} aria-hidden="true" /></Link></div>
+          <ul>{state.goals.slice(0, 3).map((goal) => {
+            const tasks = state.tasks.filter((task) => task.goalId === goal.goalId);
+            const done = tasks.filter((task) => task.status === 'COMPLETED').length;
+            return <li key={goal.goalId}><Link to={`/goals/${goal.goalId}`}>
+              <span className="atlas-route__type">{goal.category}</span><strong>{goal.title}</strong>
+              <span>{pendingGoals.has(goal.goalId) ? '有方案待审' : tasks.length ? `任务完成 ${done} / ${tasks.length}` : '尚未安排任务'}</span>
+              <ArrowRight size={16} aria-hidden="true" /></Link></li>;
+          })}</ul>
+        </section>
+      ) : mode === 'mock' ? <Button variant="outline" onClick={() => void seedDemoData()}>填充演示数据</Button> : null}
+    </div>
   );
 }

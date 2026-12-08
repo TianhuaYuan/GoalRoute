@@ -1,19 +1,22 @@
+import '../studio-execution.css';
+import { ChevronDown, MessageSquare } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
-import { CardSpotlight } from '../components/ui/card-spotlight';
 import { InlineTitleEditor } from '../components/InlineTitleEditor';
 import { TaskStatusSelect } from '../components/StatusTag';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
-import { tasksForGoal } from '../mock/engine';
+import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useDemoStore } from '../store';
+import { goalChatPath } from '../goal-chat-location';
+import { taskDiscussionIntent } from '../task-discussion';
 import type { Task, TaskStatus } from '../types';
 import { formatMinutes, relativeDueLabel } from '../utils/format';
 
@@ -38,18 +41,22 @@ interface MoveFailure {
 export function BoardPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, loading, error, reset, setTaskStatus, updateTask } = useDemoStore();
+  const { state, loading, error, reset, setTaskStatus, updateTask, mode } = useDemoStore();
   const reduce = useReducedMotion();
   /** <768 四列纵向堆叠（CSS 负责布局），跨列拖拽在触屏上不可用，这里直接关掉。 */
   const stacked = useMediaQuery('(max-width: 767px)');
 
   /** 乐观更新：先按用户意图移动行，服务端返回失败时删除覆盖、回到原列。 */
   const [overrides, setOverrides] = useState<Record<string, TaskStatus>>({});
-  const [savingTaskId, setSavingTaskId] = useState<string | null>(null);
+  const [savingIds, setSavingIds] = useState<string[]>([]);
+  const [collapsed, setCollapsed] = useState<TaskStatus[]>([]);
+  const restoreTaskFocus = useRef<string | null>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<MoveFailure | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
   const [landedId, setLandedId] = useState<string | null>(null);
+  const [selectedStage, setSelectedStage] = useState('');
   const landedTimer = useRef<number | null>(null);
 
   useRestoreTaskViewScroll(goalId);
@@ -81,6 +88,16 @@ export function BoardPage() {
       return changed ? next : current;
     });
   }, [state.tasks]);
+
+  useEffect(() => {
+    const id = restoreTaskFocus.current;
+    if (!id || savingIds.includes(id)) return;
+    restoreTaskFocus.current = null;
+    if (document.activeElement !== document.body) return;
+    const row = Array.from(boardRef.current?.querySelectorAll<HTMLElement>('[data-task-id]') ?? [])
+      .find(element => element.dataset.taskId === id);
+    row?.querySelector<HTMLButtonElement>('[role="combobox"]')?.focus();
+  }, [savingIds]);
 
   const goal = state.goals.find((item) => item.goalId === goalId);
 
@@ -121,12 +138,16 @@ export function BoardPage() {
   }
 
   const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
+  const stages = stagesForGoal(state.stages, goal.goalId);
+  const stageTitle = new Map(stages.map(stage => [stage.stageId, stage.title]));
+  const stageFilter = stages.some(stage => stage.stageId === selectedStage) ? selectedStage : '';
+  const visibleTasks = stageFilter ? tasks.filter(task => task.stageId === stageFilter) : tasks;
 
   const statusOf = (task: Task): TaskStatus => overrides[task.taskId] ?? task.status;
 
   const byStatus = COLUMNS.reduce<Record<TaskStatus, Task[]>>(
     (groups, status) => {
-      groups[status] = tasks.filter((task) => statusOf(task) === status);
+      groups[status] = visibleTasks.filter((task) => statusOf(task) === status);
       return groups;
     },
     { TODO: [], IN_PROGRESS: [], BLOCKED: [], COMPLETED: [] },
@@ -134,13 +155,14 @@ export function BoardPage() {
 
   async function move(task: Task, next: TaskStatus) {
     const from = statusOf(task);
-    if (next === from || savingTaskId === task.taskId) return;
+    if (next === from || savingIds.includes(task.taskId)) return;
     setFailure(null);
-    setSavingTaskId(task.taskId);
+    setSavingIds(ids => [...ids, task.taskId]);
+    setCollapsed(current => current.filter(status => status !== next));
     setOverrides((current) => ({ ...current, [task.taskId]: next }));
 
     const result = await setTaskStatus(task.taskId, next);
-    setSavingTaskId(null);
+    setSavingIds(ids => ids.filter(id => id !== task.taskId));
     if (result.ok) {
       toast.success(result.message);
       // 落位反馈：行进入新列后 180ms 淡入归位，只做一次，不循环高亮。
@@ -167,7 +189,16 @@ export function BoardPage() {
   }
 
   return (
-    <div className="w-full">
+    <div className="studio-exec studio-board">
+      {tasks.length > 0 && <header className="studio-head">
+        <div><h2>任务看板</h2><p>{visibleTasks.length} 项任务 · {byStatus.IN_PROGRESS.length} 项进行中 · {byStatus.BLOCKED.length} 项受阻</p></div>
+        <label className="studio-filter">阶段
+          <select value={stageFilter} onChange={event => setSelectedStage(event.target.value)}>
+            <option value="">全部阶段</option>
+            {stages.map(stage => <option key={stage.stageId} value={stage.stageId}>{stage.title}</option>)}
+          </select>
+        </label>
+      </header>}
       {failure ? (
         <div className="board-failure">
           <Alert
@@ -205,14 +236,16 @@ export function BoardPage() {
           }
         />
       ) : (
-        <div className="board" role="group" aria-label="任务看板，按状态分列">
+        <div ref={boardRef} className="board" role="group" aria-label="任务看板，按状态分列">
           {COLUMNS.map((status) => {
             const columnTasks = byStatus[status];
             const over = dragOver === status;
+            const isOpen = !collapsed.includes(status);
             return (
               <section
                 key={status}
                 className={`board__col${over ? ' board__col--over' : ''}`}
+                data-status={status}
                 aria-label={`${TASK_STATUS_LABEL[status]}列，共 ${columnTasks.length} 项`}
                 onDragOver={
                   stacked
@@ -244,119 +277,130 @@ export function BoardPage() {
                 }
               >
                 <header className="board__col-head">
-                  <span className="flex items-baseline gap-2">
-                    <h2 className="board__col-title">{TASK_STATUS_LABEL[status]}</h2>
-                    <span className="board__count">{columnTasks.length}</span>
-                  </span>
+                  <h3 className="board__col-title">
+                    <button type="button" className="studio-lane-toggle"
+                      aria-expanded={isOpen} aria-controls={`lane-${status}`}
+                      onClick={() => setCollapsed(current => isOpen
+                        ? [...current, status] : current.filter(item => item !== status))}>
+                      {TASK_STATUS_LABEL[status]}
+                      <span className="board__count">{columnTasks.length}</span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </button>
+                  </h3>
                 </header>
-                {columnTasks.length === 0 ? (
-                  <div
-                    className="board__empty"
-                    style={stacked ? { display: 'none' } : undefined}
-                    title="拖到这一列"
-                  >
-                    <EmptyState
-                      size="compact"
-                      bordered={false}
-                      title={over ? '松手放到这里' : `没有${TASK_STATUS_LABEL[status]}任务`}
-                    />
-                  </div>
-                ) : (
-                  <ul className="board__rows">
-                    {columnTasks.map((task) => {
-                      /* 已完成的任务不再用逾期/临期色提醒，也不显示「逾期」字样 */
-                      const relative = boardRelative(task.dueDate, statusOf(task) === 'COMPLETED');
-                      const duration = formatMinutes(task.plannedMinutes);
-                      const meta = `${relative} · ${duration}`;
-                      const dueTone =
-                        relative.startsWith('逾期')
-                          ? 'board__meta-overdue'
-                          : relative === '今天' ||
-                              relative === '明天' ||
-                              /^[1-3] 天后$/.test(relative)
-                            ? 'board__meta-soon'
-                            : '';
-                      const saving = savingTaskId === task.taskId;
-                      return (
-                        <motion.li
-                          key={task.taskId}
-                          layout={!reduce}
-                          whileHover={reduce ? undefined : { y: -1 }}
-                          initial={false}
-                          animate={
-                            reduce
-                              ? { opacity: 1 }
-                              : landedId === task.taskId
-                                ? { opacity: [0.55, 1], y: [-4, 0] }
-                                : { opacity: 1, y: 0 }
-                          }
-                          transition={{ duration: reduce ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
-                          className={[
-                            'board__row',
-                            draggingId === task.taskId ? 'board__row--dragging' : '',
-                          ]
-                            .filter(Boolean)
-                            .join(' ')}
-                          data-testid="board-row"
-                          data-task-id={task.taskId}
-                          data-status={statusOf(task)}
-                          aria-busy={saving}
-                          draggable={!stacked}
-                          onDragStartCapture={
-                            stacked
-                              ? undefined
-                              : (event) => {
-                                  setDraggingId(task.taskId);
-                                  event.dataTransfer?.setData('text/plain', task.taskId);
-                                  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
-                                }
-                          }
-                          onDragEndCapture={
-                            stacked
-                              ? undefined
-                              : () => {
-                                  setDraggingId(null);
-                                  setDragOver(null);
-                                }
-                          }
-                        >
-                          <CardSpotlight
-                            className="board__spotlight"
-                            contentClassName="board__surface"
-                            disabled={!relative.startsWith('逾期')}
+                <div id={`lane-${status}`} hidden={!isOpen}>
+                  {columnTasks.length === 0 ? (
+                    <div
+                      className="board__empty"
+                      title="拖到这一列"
+                    >
+                      <EmptyState
+                        size="compact"
+                        bordered={false}
+                        title={over ? '松手放到这里' : `没有${TASK_STATUS_LABEL[status]}任务`}
+                      />
+                    </div>
+                  ) : (
+                    <ul className="board__rows">
+                      {columnTasks.map((task) => {
+                        /* 已完成的任务不再用逾期/临期色提醒，也不显示「逾期」字样 */
+                        const relative = boardRelative(task.dueDate, statusOf(task) === 'COMPLETED');
+                        const duration = formatMinutes(task.plannedMinutes);
+                        const meta = `${relative} · ${duration}`;
+                        const dueTone =
+                          relative.startsWith('逾期')
+                            ? 'board__meta-overdue'
+                            : relative === '今天' ||
+                                relative === '明天' ||
+                                /^[1-3] 天后$/.test(relative)
+                              ? 'board__meta-soon'
+                              : '';
+                        const saving = savingIds.includes(task.taskId);
+                        return (
+                          <motion.li
+                            key={task.taskId}
+                            layout={!reduce}
+                            whileHover={reduce ? undefined : { y: -1 }}
+                            initial={false}
+                            animate={
+                              reduce
+                                ? { opacity: 1 }
+                                : landedId === task.taskId
+                                  ? { opacity: [0.55, 1], y: [-4, 0] }
+                                  : { opacity: 1, y: 0 }
+                            }
+                            transition={{ duration: reduce ? 0 : 0.18, ease: [0.2, 0, 0, 1] }}
+                            className={[
+                              'board__row',
+                              draggingId === task.taskId ? 'board__row--dragging' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            data-testid="board-row"
+                            data-task-id={task.taskId}
+                            data-status={statusOf(task)}
+                            aria-busy={saving}
+                            draggable={!stacked}
+                            onDragStartCapture={
+                              stacked
+                                ? undefined
+                                : (event) => {
+                                    setDraggingId(task.taskId);
+                                    event.dataTransfer?.setData('text/plain', task.taskId);
+                                    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                                  }
+                            }
+                            onDragEndCapture={
+                              stacked
+                                ? undefined
+                                : () => {
+                                    setDraggingId(null);
+                                    setDragOver(null);
+                                  }
+                            }
                           >
-                            <InlineTitleEditor
-                              className="board__title"
-                              title={task.title}
-                              onSave={async (title) => {
-                                const result = await updateTask(task.taskId, { title });
-                                if (result.ok) toast.success(result.message);
-                                else toast.error(result.message);
-                                return result;
-                              }}
-                            />
-                            <p className="board__meta" title={meta}>
-                              <span className={dueTone || undefined}>{relative}</span> ·{' '}
-                              <span className="whitespace-nowrap">{duration}</span>
-                            </p>
-                            <span className="board__status">
-                              <TaskStatusSelect
-                                status={statusOf(task)}
-                                ariaLabel={`${task.title}的状态`}
-                                disabled={saving}
-                                options={COLUMNS.map((item) => ({
-                                  value: item,
-                                  label: TASK_STATUS_LABEL[item],
-                                }))}
-                                onChange={(next) => void move(task, next)}
+                            <div className="board__spotlight board__surface">
+                              <span className="studio-card-stage">{stageTitle.get(task.stageId) ?? task.stageId}</span>
+                              <InlineTitleEditor
+                                className="board__title"
+                                title={task.title}
+                                onSave={async (title) => {
+                                  const result = await updateTask(task.taskId, { title });
+                                  if (result.ok) toast.success(result.message);
+                                  else toast.error(result.message);
+                                  return result;
+                                }}
                               />
-                            </span>
-                          </CardSpotlight>
-                        </motion.li>
-                      );
-                    })}
-                  </ul>
-                )}
+                              <p className="board__meta" title={meta}>
+                                <span className={dueTone || undefined}>{relative}</span> ·{' '}
+                                <span className="whitespace-nowrap">{duration}</span>
+                              </p>
+                              <span className="board__status">
+                                <TaskStatusSelect
+                                  status={statusOf(task)}
+                                  ariaLabel={`${task.title}的状态`}
+                                  disabled={saving}
+                                  options={COLUMNS.map((item) => ({
+                                    value: item,
+                                    label: TASK_STATUS_LABEL[item],
+                                  }))}
+                                  onChange={next => {
+                                    restoreTaskFocus.current = task.taskId;
+                                    void move(task, next);
+                                  }}
+                                />
+                              </span>
+                              {mode === 'api' && <Button className="board__chat" variant="ghost" size="sm"
+                                aria-label={`与助手讨论${task.title}`}
+                                onClick={() => navigate(goalChatPath(task.goalId), { state: { handoffSource: 'board', handoffIntent: taskDiscussionIntent(task.title) } })}>
+                                <MessageSquare aria-hidden="true" />和助手讨论</Button>}
+                            </div>
+                          </motion.li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
               </section>
             );
           })}

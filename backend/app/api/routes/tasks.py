@@ -37,18 +37,11 @@ from app.schemas.tasks import (
     TaskStatusUpdateRequest,
     TaskStatusUpdateResponse,
 )
+from app.services.task_status import ALLOWED_TRANSITIONS
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 NOT_FOUND = "The task does not exist."
-
-# DEC-01: deliberately smaller than the full U-03 matrix.
-ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
-    "TODO": frozenset({"IN_PROGRESS", "BLOCKED"}),
-    "IN_PROGRESS": frozenset({"TODO", "BLOCKED", "COMPLETED"}),
-    "BLOCKED": frozenset({"TODO", "IN_PROGRESS"}),
-    "COMPLETED": frozenset({"TODO"}),  # explicit REOPEN only
-}
 
 IDEMPOTENCY_KEY_REUSED = "This Idempotency-Key was already used with a different request body."
 

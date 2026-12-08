@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.core.timezone import USER_TIMEZONE
-from app.models.entities import Goal, Stage, Task
+from app.models.entities import ExecutionLog, Goal, Stage, Task
 from app.schemas.proposals import StageDraft, TaskDraft
 
 STAGE_FIELDS = ("title", "order")
@@ -95,6 +95,23 @@ def capture_source(session: Session, goal: Goal) -> dict[str, Any]:
             for task in tasks
         ],
     }
+
+
+def capture_recent_execution_logs(session: Session, goal: Goal) -> list[dict[str, Any]]:
+    """Read recent records owned by this goal's user for model context."""
+    rows = session.execute(
+        select(ExecutionLog, Task)
+        .join(Task, (Task.id == ExecutionLog.task_id) & (Task.goal_id == ExecutionLog.goal_id))
+        .where(ExecutionLog.goal_id == goal.id, ExecutionLog.user_id == goal.user_id)
+        .order_by(ExecutionLog.recorded_at.desc(), ExecutionLog.id.desc())
+        .limit(10)
+    ).all()
+    return [
+        {"taskId": task.public_id, "taskTitle": task.title, "content": log.content,
+         "blockedReason": log.blocked_reason, "actualMinutes": log.actual_minutes,
+         "recordedAt": log.recorded_at.isoformat()}
+        for log, task in rows
+    ]
 
 
 def normalize_commands(commands: list[Any]) -> list[dict[str, Any]]:

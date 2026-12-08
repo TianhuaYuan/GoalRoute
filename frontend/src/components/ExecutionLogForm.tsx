@@ -51,6 +51,7 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
     if (!taskId) next.task = '请选择任务';
     if (!note.trim()) next.note = '请写下完成内容或受阻原因';
     if (minutes.trim() === '' || Number(minutes) < 0) next.minutes = '请填写实际分钟';
+    else if (!Number.isSafeInteger(Number(minutes))) next.minutes = '请输入非负整数分钟';
     const stamp = parseDateTimeInput(recordedAt);
     if (stamp === null) next.recordedAt = `用 ${DATETIME_PLACEHOLDER}，例如 2026-11-16 09:30`;
     setFieldErrors(next);
@@ -142,6 +143,19 @@ export function ExecutionLogForm({ tasks, initialTaskId, onSubmit }: ExecutionLo
           onChange={(event) => setMinutes(event.target.value)}
           aria-label="投入（分钟）"
         />
+        <div className="gr-quick-chips" role="group" aria-label="常用投入时长">
+          {[15, 30, 45, 60, 90].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className="gr-quick-chip"
+              aria-pressed={minutes === String(preset)}
+              onClick={() => setMinutes(String(preset))}
+            >
+              {preset} 分
+            </button>
+          ))}
+        </div>
         {fieldErrors.minutes ? (
           <p id="execution-minutes-error" className="text-sm text-destructive" role="alert">
             {fieldErrors.minutes}

@@ -1,8 +1,6 @@
 """Request and response shapes for /api/v1/agent-sessions (R12).
 
-Minimal scope: create, list, read with transcript, append message. There is no
-streaming chat and no model call here; an `ASSISTANT` message is written by the
-caller (deterministic stub) through the same append endpoint.
+Session and message shapes, shared by append and model-generated replies.
 """
 
 from __future__ import annotations
@@ -22,6 +20,11 @@ class AgentSessionCreateRequest(BaseModel):
 
     goalId: str | None = None
     title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class AgentSessionRenameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=200)
 
 
 class AgentSessionOut(BaseModel):

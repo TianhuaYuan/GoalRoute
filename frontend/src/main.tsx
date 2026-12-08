@@ -11,6 +11,8 @@ import { DemoStoreProvider } from './mock/store';
 import { DemoSessionProvider } from './session';
 import { ThemeModeProvider, useThemeMode } from './theme';
 import './index.css';
+import './workspace.css';
+import './studio.css';
 
 dayjs.locale('zh-cn');
 

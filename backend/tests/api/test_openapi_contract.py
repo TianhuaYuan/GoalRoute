@@ -41,6 +41,7 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("POST", "/api/v1/proposals/{proposalId}/reject"),
     ("POST", "/api/v1/proposals/{proposalId}/confirm"),
     ("GET", "/api/v1/proposals/{proposalId}/confirmation"),
+    ("GET", "/api/v1/proposals/{proposalId}/confirmations/{confirmationId}"),
     # Tasks and execution logs
     ("PATCH", "/api/v1/tasks/{taskId}"),
     ("GET", "/api/v1/tasks/{taskId}/execution-logs"),
@@ -54,10 +55,16 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("POST", "/api/v1/demo/seed"),
     ("POST", "/api/v1/demo/reset"),
     # Agent sessions (R12, D-2026-11-04-46)
+    ("GET", "/api/v1/assistant/observations"),
+    ("POST", "/api/v1/assistant/goal-draft"),
+    ("GET", "/api/v1/assistant/preferences"),
+    ("PUT", "/api/v1/assistant/preferences"),
     ("POST", "/api/v1/agent-sessions"),
     ("GET", "/api/v1/agent-sessions"),
     ("GET", "/api/v1/agent-sessions/{sessionId}"),
+    ("PATCH", "/api/v1/agent-sessions/{sessionId}"),
     ("POST", "/api/v1/agent-sessions/{sessionId}/messages"),
+    ("POST", "/api/v1/agent-sessions/{sessionId}/messages/{messageId}/reply"),
     # Runtime model settings (hot-reloadable provider configuration)
     ("GET", "/api/v1/model-settings"),
     ("PUT", "/api/v1/model-settings"),

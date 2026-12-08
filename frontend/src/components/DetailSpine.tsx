@@ -1,7 +1,7 @@
 import dayjs, { type Dayjs } from 'dayjs';
-import { useRef } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router';
-import { AnimatedBeam } from './ui/animated-beam';
+
 import { Button } from './ui/button';
 import { EmptyState } from './EmptyState';
 import { TASK_STATUS_LABEL } from '../labels';
@@ -111,19 +111,11 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
   ).length;
   const progressPct = totalTasks === 0 ? 0 : Math.round((completedCount / totalTasks) * 100);
   const currentIndex = nodes.findIndex((node) => node.state !== 'complete' && node.rows.length > 0);
-  const spineRef = useRef<HTMLOListElement>(null);
-  // 每个站点一个稳定的 ref 对象：AnimatedBeam 在 effect 里读 ref.current，
-  // 若每次渲染新建 { current } 副本，effect 只能读到 null。
-  const dotRefs = useRef<Array<{ current: HTMLSpanElement | null }>>([]);
-  const dotRefAt = (index: number) => {
-    dotRefs.current[index] ??= { current: null };
-    return dotRefs.current[index];
-  };
 
   return (
     <section className="detail-spine" aria-label="路线">
       <div className="detail-spine__head">
-        <h2 className="detail-section__title">路线</h2>
+        <h2 className="detail-section__title">目标路线图</h2>
       </div>
       {nodes.length === 0 ? (
         <EmptyState
@@ -140,9 +132,9 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                 {totalTasks} 项中完成 {completedCount} 项
               </span>
               {currentIndex >= 0 ? (
-                <span className="route-head__current">当前：第 {currentIndex + 1} 阶段</span>
+                <span className="route-head__current">当前阶段：{nodes[currentIndex].stage.title}</span>
               ) : (
-                <span className="route-head__current">路线已走完</span>
+                <span className="route-head__current">{totalTasks > 0 ? '任务均已完成' : '尚未安排任务'}</span>
               )}
               {overdueCount > 0 ? (
                 <span className="route-head__flag route-head__flag--over">逾期 {overdueCount} 项</span>
@@ -151,39 +143,8 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                 <span className="route-head__flag route-head__flag--due">3 天内 {dueSoonCount} 项</span>
               ) : null}
             </p>
-            <ul className="route-legend" aria-label="标记含义">
-              <li>
-                <span className="route-legend__mark route-legend__mark--done" aria-hidden="true" />
-                已完成
-              </li>
-              <li>
-                <span className="route-legend__mark route-legend__mark--progress" aria-hidden="true" />
-                进行中
-              </li>
-              <li>
-                <span className="route-legend__mark route-legend__mark--due" aria-hidden="true" />
-                3 天内
-              </li>
-              <li>
-                <span className="route-legend__mark route-legend__mark--over" aria-hidden="true" />
-                逾期
-              </li>
-              <li>
-                <span className="route-legend__mark route-legend__mark--todo" aria-hidden="true" />
-                待办
-              </li>
-            </ul>
           </div>
-          <ol className="spine" aria-label={`路线进度 ${progressPct}%`} ref={spineRef}>
-            {currentIndex > 0 ? (
-              <AnimatedBeam
-                containerRef={spineRef}
-                fromRef={dotRefAt(currentIndex - 1)}
-                toRef={dotRefAt(currentIndex)}
-                className="spine__beam"
-                duration={2.4}
-              />
-            ) : null}
+          <ol className="spine" aria-label={`路线进度 ${progressPct}%`}>
             {nodes.map((node, index) => {
               const current = index === currentIndex;
               const walked = node.state === 'complete';
@@ -199,17 +160,21 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                 >
                   <div className="spine__axis" aria-hidden="true">
                     <span className="spine__rail" />
-                    <span className="spine__dot" ref={dotRefAt(index)}>
-                      <span className="spine__dot-core" />
+                    <span className="spine__dot">
+                      {walked ? <Check size={14} /> : <span className="spine__dot-core" />}
                     </span>
                   </div>
-                  <div className="spine__body">
-                    <h3 className="spine__stage">{node.stage.title}</h3>
+                  <details className="spine__body" open={current}>
+                    <summary className="gr-stage-toggle">
+                      <span className="gr-stage-kicker">阶段 {String(index + 1).padStart(2, '0')} · {current ? '当前阶段' : walked ? '任务均已完成' : node.rows.length ? '后续阶段' : '尚无任务'}</span>
+                      <span className="spine__stage">{node.stage.title}</span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </summary>
                     <p className="spine__meta">
-                      第 {index + 1} 阶段 · {node.rows.length} 项 · 已完成 {node.doneCount}/{node.rows.length} ·{' '}
+                      完成 {node.doneCount}/{node.rows.length} 项 · 预计{' '}
                       {formatMinutes(node.plannedMinutes)}
                       {node.overdueCount > 0 ? ` · 逾期 ${node.overdueCount} 项` : ''}
-                      {current ? ' · 当前' : ''}
+
                     </p>
                     {node.rows.length === 0 ? (
                       <p className="spine__task-empty">这个阶段还没有任务</p>
@@ -223,7 +188,7 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                             <li key={task.taskId} data-testid="spine-task" data-due={due}>
                               <Link
                                 className={`spine__task spine__task--${DUE_CLASS[due]} gr-interactive`}
-                                to={`/goals/${goalId}/tasks`}
+                                to={`/goals/${goalId}/execution?taskId=${task.taskId}`}
                                 title={task.dueDate ? `期限 ${task.dueDate}，${dueText}` : '未排期'}
                               >
                                 <span className="sr-only">{TASK_STATUS_LABEL[task.status]}，</span>
@@ -246,7 +211,7 @@ export function DetailSpine({ goalId, stages, tasks, onOpenPlanning }: DetailSpi
                         })}
                       </ul>
                     )}
-                  </div>
+                  </details>
                 </li>
               );
             })}

@@ -81,12 +81,15 @@ class User(IdMixin, TimestampMixin, Base):
     timezone: Mapped[str] = mapped_column(
         Text, nullable=False, server_default=text("'Asia/Shanghai'")
     )
+    assistant_due_soon_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     __table_args__ = (
         CheckConstraint(
             "display_name IS NULL OR char_length(display_name) <= 100",
             name="display_name_length",
         ),
+        CheckConstraint("assistant_due_soon_days IS NULL OR assistant_due_soon_days BETWEEN 0 AND 30",
+                        name="assistant_due_soon_days_range"),
         Index("ix_users_email_lower", text("lower(email)"), unique=True),
     )
 
@@ -550,6 +553,7 @@ class ModelSettingsAudit(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
+    __table_args__ = (Index("ix_model_settings_audits_created_at", "created_at"),)
 
 
 class AgentSession(IdMixin, TimestampMixin, Base):
@@ -567,6 +571,8 @@ class AgentSession(IdMixin, TimestampMixin, Base):
         BigInteger, ForeignKey("goals.id"), nullable=True
     )
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    create_idempotency_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    create_request_fingerprint: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(
         Text, nullable=False, server_default=text("'ACTIVE'")
     )
@@ -583,6 +589,7 @@ class AgentSession(IdMixin, TimestampMixin, Base):
         CheckConstraint(_in_list("status", AGENT_SESSION_STATUSES), name="status_allowed"),
         Index("ix_agent_sessions_user_id_last_activity_at", "user_id", "last_activity_at"),
         Index("ix_agent_sessions_goal_id_started_at", "goal_id", "started_at"),
+        Index("uq_agent_sessions_user_create_key", "user_id", "create_idempotency_key", unique=True),
     )
 
 

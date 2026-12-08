@@ -1,5 +1,7 @@
 # GoalRoute 项目状态
 
+> 2026-12-06 当前工作区状态见[多 Agent 开发交接](handoffs/2026-12-06-worktree-sync.md)。下文是 2026-11-16 的历史快照。
+
 > 状态日期：2026-11-16（Asia/Shanghai）。汇总人：程序总负责人。
 > 本页只记录当前仓库事实与已归档决策，不新增产品范围。细则与站立规则见 [`docs/ai/GOVERNANCE.md`](ai/GOVERNANCE.md)。交接注记见 §7。
 > 当前任务与 PR 状态以 [`docs/ai/TASK_LEDGER.md`](ai/TASK_LEDGER.md) 为准；§1 的 `main` 快照是撰写时记录，接手时用 `git rev-parse HEAD` 对齐。

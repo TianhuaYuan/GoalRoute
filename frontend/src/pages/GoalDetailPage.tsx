@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import { DetailSpine } from '../components/DetailSpine';
 import { GoalProgressSummary } from '../components/GoalProgressSummary';
 import { Alert } from '../components/ui/alert';
@@ -45,6 +46,7 @@ export function GoalDetailPage() {
   const navigate = useNavigate();
   const { state, getStats, getAudits } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
+  const narrow = useMediaQuery('(max-width: 1023px)');
   const goalVersion = goal?.sourceVersion;
   const [stats, setStats] = useState<GoalStats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -137,7 +139,7 @@ export function GoalDetailPage() {
   ];
 
   return (
-    <div className="grid w-full items-start gap-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-12">
+    <div className="studio-overview">
       <div className="min-w-0">
         {pending ? (
           <p className="m-0 mb-4 inline-flex items-center gap-2 text-xs text-[var(--gr-amber)]">
@@ -145,21 +147,24 @@ export function GoalDetailPage() {
             有待确认方案，尚未生效
           </p>
         ) : null}
-        <GoalProgressSummary
-          goal={goal}
-          tasks={tasks}
-          logs={logs}
-          stats={stats}
-          statsError={statsError}
-          statsLoading={statsLoading}
-          onRetryStats={() => setStatsReloadKey((value) => value + 1)}
-        />
-        <div className="mt-8">
+
+        <div className="studio-roadmap">
           <DetailSpine
             goalId={goal.goalId}
             stages={stages}
             tasks={tasks}
             onOpenPlanning={() => navigate(`/goals/${goal.goalId}/planning`)}
+          />
+        </div>
+        <div className="studio-goal-summary">
+          <GoalProgressSummary
+            goal={goal}
+            tasks={tasks}
+            logs={logs}
+            stats={stats}
+            statsError={statsError}
+            statsLoading={statsLoading}
+            onRetryStats={() => setStatsReloadKey((value) => value + 1)}
           />
         </div>
         <details className="detail-history mt-10 border-t border-[var(--gr-hairline)] pt-4" aria-label="变更历史">
@@ -206,34 +211,36 @@ export function GoalDetailPage() {
           </div>
         </details>
       </div>
-      <aside className="detail-facts-section detail-facts-section--aside order-first lg:order-none lg:sticky lg:top-6" aria-label="目标事实">
-        <h2 className="m-0 mb-2 text-sm font-medium text-foreground">关于这个目标</h2>
-        <dl className="detail-facts">
-          <div className="detail-fact">
-            <dt>负责人</dt>
-            <dd>{goal.ownerLabel}</dd>
-          </div>
-          <div className="detail-fact">
-            <dt>分类</dt>
-            <dd>{goal.category}</dd>
-          </div>
-          <div className="detail-fact">
-            <dt>优先级</dt>
-            <dd>{goal.priority}</dd>
-          </div>
-          <div className="detail-fact">
-            <dt>截止日</dt>
-            <dd>{goal.dueDate ? formatDateCN(goal.dueDate) : '未设置'}</dd>
-          </div>
-          <div className="detail-fact">
-            <dt>每周可投入</dt>
-            <dd>{formatMinutes(goal.weeklyAvailableMinutes)}</dd>
-          </div>
-          <div className="detail-fact">
-            <dt>完成标准</dt>
-            <dd>{goal.completionCriteria}</dd>
-          </div>
-        </dl>
+      <aside className="studio-goal-inspector detail-facts-section detail-facts-section--aside" aria-label="目标事实">
+        <details open={!narrow}>
+          <summary className="mb-2 cursor-pointer text-sm font-medium text-foreground">目标信息</summary>
+          <dl className="detail-facts">
+            <div className="detail-fact">
+              <dt>负责人</dt>
+              <dd>{goal.ownerLabel}</dd>
+            </div>
+            <div className="detail-fact">
+              <dt>分类</dt>
+              <dd>{goal.category}</dd>
+            </div>
+            <div className="detail-fact">
+              <dt>优先级</dt>
+              <dd>{goal.priority}</dd>
+            </div>
+            <div className="detail-fact">
+              <dt>截止日</dt>
+              <dd>{goal.dueDate ? formatDateCN(goal.dueDate) : '未设置'}</dd>
+            </div>
+            <div className="detail-fact">
+              <dt>每周可投入</dt>
+              <dd>{formatMinutes(goal.weeklyAvailableMinutes)}</dd>
+            </div>
+            <div className="detail-fact detail-fact--criteria">
+              <dt>完成标准</dt>
+              <dd>{goal.completionCriteria}</dd>
+            </div>
+          </dl>
+        </details>
       </aside>
     </div>
   );

@@ -1,7 +1,7 @@
 """Confirm Apply routes (Contract §5.1, §5.2).
 
 The POST endpoint is the only path that writes formal goal/stage/task rows.
-Both endpoints require an Idempotency-Key header (a UUID).
+The original POST and key-based GET require an Idempotency-Key header (a UUID).
 """
 
 from __future__ import annotations
@@ -96,4 +96,30 @@ def read_confirmation(
         settings=request.app.state.settings,
         execution_id=execution_id,
     )
+    return JSONResponse(status_code=status_code, content=jsonable_encoder(body))
+
+
+@router.get('/{proposalId}/confirmations/{confirmationId}', status_code=200)
+def read_confirmation_by_id(
+    proposalId: str,
+    confirmationId: str,
+    request: Request,
+    user: User = Depends(require_user_with_csrf),
+) -> JSONResponse:
+    """Recheck an owned, committed confirmation without resubmitting it."""
+    with session_scope(request.app.state.session_factory) as session:
+        proposal = _owned_proposal(session, proposalId, user)
+        row = session.execute(
+            select(ConfirmationExecution).where(
+                ConfirmationExecution.public_id == confirmationId,
+                ConfirmationExecution.user_id == user.id,
+                ConfirmationExecution.proposal_id == proposal.id,
+                ConfirmationExecution.operation == 'CONFIRM',
+                ConfirmationExecution.status == 'SUCCEEDED',
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise ApiError(404, 'RESOURCE_NOT_FOUND', NOT_FOUND)
+        execution_id = row.id
+    status_code, body = get_confirmation(request.app.state.session_factory, request.app.state.settings, execution_id)
     return JSONResponse(status_code=status_code, content=jsonable_encoder(body))

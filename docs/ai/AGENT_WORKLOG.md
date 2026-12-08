@@ -1,5 +1,7 @@
 # Agent 工作日志
 
+> 2026-12-06 程序总负责人完成目录清理并移除闲置的后端检出。分支、测试证据和各角色待办见[当前开发交接](../handoffs/2026-12-06-worktree-sync.md)。
+
 > 状态：工作日志规范 + 已发生事实时间线（2026-11-04 建立）。
 >
 > 事实源：`git log`（`main` = `06b4b4b`，2026-11-04 07:56）、`docs/ai/TASK_LEDGER.md`、`docs/PROJECT_STATUS.md`、`docs/testing/coverage-baseline.md`、`docs/demo/delivery-checklist.md` 与各线工作树的 `git status` / `git log`。

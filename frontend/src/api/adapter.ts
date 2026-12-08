@@ -296,6 +296,8 @@ export interface ConfirmPayload {
 }
 
 function toPriority(value: string): PriorityLabel {
+  if (value === 'HIGH') return '高';
+  if (value === 'LOW') return '低';
   return value === '高' || value === '中' || value === '低' ? value : '中';
 }
 
@@ -432,11 +434,14 @@ export function toProposal(dto: ProposalDto): MockProposal {
     messages: [
       {
         id: `${dto.proposalId}-msg-1`,
-        text: '真实接口已生成并持久化待审方案（确定性 dev planner，不是模型调用）。',
+        text: '这是服务端保存的方案版本。',
       },
-      { id: `${dto.proposalId}-msg-2`, text: '已给出待审方案。消息结束不等于任务已更新。' },
+      { id: `${dto.proposalId}-msg-2`, text: '生成方案不会更新任务。只有确认应用后，计划才会改变。' },
     ],
-    localNotice: null,
+    localNotice: dto.confirmation?.status === 'RESULT_PENDING_CHECK'
+      ? '方案已提交，但暂时无法核实结果。请重新核实结果，暂勿重复提交。' : null,
+    confirmationPending: dto.confirmation?.status === 'RESULT_PENDING_CHECK',
+    confirmationId: dto.confirmation?.confirmationId,
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt,
   };
@@ -458,14 +463,12 @@ export function describeConfirmation(dto: ConfirmationDto): string {
   if (dto.status === 'APPLIED') {
     const stages = dto.readback?.stages.length ?? 0;
     const tasks = dto.readback?.tasks.length ?? 0;
-    return [
-      `${dto.replayed ? '已重放' : '已应用'}确认：${dto.confirmationId}`,
-      `来源版本 ${dto.sourceVersion ?? '?'} → 当前版本 ${dto.currentVersion ?? '?'}`,
-      `读回 ${stages} 个阶段 / ${tasks} 项任务`,
-    ].join('；');
+    return `${dto.replayed ? '这份方案此前已应用' : '方案已应用'}。当前计划包含 ${stages} 个阶段、${tasks} 项任务。`;
   }
   if (dto.status === 'RESULT_PENDING_CHECK') {
-    return `已提交，但新会话读回失败（202 RESULT_PENDING_CHECK）：${dto.confirmationId}。不自动回滚，请用同一 Idempotency-Key 查询。`;
+    return '方案已提交，但暂时无法核实结果。请重新核实结果，暂勿重复提交。';
   }
-  return `确认未完成（${dto.status}）：${dto.savedError?.code ?? '无错误码'} ${dto.savedError?.message ?? ''}${dto.confirmationId ? `；${dto.confirmationId}` : ''}`;
+  if (dto.status === 'PROCESSING') return '方案正在处理，请稍后刷新页面查看状态。';
+  if (dto.status === 'INTERRUPTED_UNCERTAIN') return '方案处理被中断，暂时无法确认是否生效。请刷新页面查看方案状态，暂勿重复提交。';
+  return `方案未能应用，计划未发生变化。${dto.savedError?.message ? `原因：${dto.savedError.message}` : '请检查方案后重试。'}`;
 }

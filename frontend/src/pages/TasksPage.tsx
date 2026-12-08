@@ -1,4 +1,5 @@
-import { ClockPlus, Info, Pencil } from 'lucide-react';
+import '../studio-execution.css';
+import { ClockPlus, Info, MessageSquare, Pencil } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -20,13 +21,15 @@ import { Textarea } from '../components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { EmptyState } from '../components/EmptyState';
-import { PriorityTag, StatusTag, TaskStatusSelect, TaskStatusTag } from '../components/StatusTag';
+import { PriorityTag, StatusTag, TaskStatusSelect } from '../components/StatusTag';
 import { useRestoreTaskViewScroll } from '../components/TaskViewSwitch';
 import { TASK_STATUS_LABEL } from '../labels';
 import { formatMinutes } from '../utils/format';
 import { stagesForGoal, tasksForGoal } from '../mock/engine';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useDemoStore } from '../store';
+import { goalChatPath } from '../goal-chat-location';
+import { taskDiscussionIntent } from '../task-discussion';
 import type { GoalCalendar, PriorityLabel, Task, TaskEditInput, TaskStatus } from '../types';
 
 const STATUS_OPTIONS: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
@@ -108,7 +111,7 @@ function CriteriaCell({ text }: { text: string }) {
 export function TasksPage() {
   const { goalId = '' } = useParams();
   const navigate = useNavigate();
-  const { state, setTaskStatus, updateTask, loading, error, reset, getCalendar } = useDemoStore();
+  const { state, setTaskStatus, updateTask, loading, error, reset, getCalendar, mode } = useDemoStore();
   const goal = state.goals.find((item) => item.goalId === goalId);
   const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);
@@ -120,7 +123,9 @@ export function TasksPage() {
   const [editCompletionCriteria, setEditCompletionCriteria] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('');
   const [query, setQuery] = useState('');
+  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   /** <1024 换成卡片列表（任务名 + 状态/期限徽标 + 编辑/记一笔）。
@@ -234,28 +239,63 @@ export function TasksPage() {
   const stages = stagesForGoal(state.stages, goal.goalId);
   const tasks = tasksForGoal(state.tasks, state.stages, goal.goalId);
   const keyword = query.trim().toLowerCase();
-  const searchedTasks = keyword
-    ? tasks.filter(
-        (task) =>
-          task.title.toLowerCase().includes(keyword) ||
-          task.completionCriteria.toLowerCase().includes(keyword),
-      )
-    : tasks;
+  const searchedTasks = tasks.filter(task =>
+    (!statusFilter || task.status === statusFilter) &&
+    (!keyword || task.title.toLowerCase().includes(keyword) ||
+      task.completionCriteria.toLowerCase().includes(keyword)),
+  );
+  const filtered = Boolean(keyword || statusFilter);
+  const clearFilters = () => {
+    setQuery('');
+    setStatusFilter('');
+    setSelected([]);
+  };
+  const renderStatus = (task: Task) => (
+    <TaskStatusSelect
+      status={task.status}
+      ariaLabel={`${task.title}的状态`}
+      options={STATUS_OPTIONS.map(value => ({ value, label: TASK_STATUS_LABEL[value] }))}
+      onChange={async next => {
+        const result = await setTaskStatus(task.taskId, next);
+        if (result.ok) toast.success(result.message);
+        else toast.error(result.message);
+      }}
+    />
+  );
+  const visibleSelection = searchedTasks.filter(task => selected.includes(task.taskId)).map(task => task.taskId);
   /** 批量把选中任务标记为已完成；逐条走同一 PATCH，失败条目回滚由 store 负责。 */
   const bulkComplete = async () => {
     setBulkBusy(true);
-    const results = await Promise.all(selected.map((taskId) => setTaskStatus(taskId, 'COMPLETED')));
+    const results = await Promise.all(visibleSelection.map((taskId) => setTaskStatus(taskId, 'COMPLETED')));
     const failed = results.filter((result) => !result.ok).length;
     setBulkBusy(false);
+    setSelecting(false);
     setSelected([]);
     if (failed === 0) toast.success(`已把 ${results.length} 个任务标记为已完成。`);
     else toast.error(`${failed} 个任务未更新成功，请刷新后重试。`);
   };
+  const bulkAction = visibleSelection.length > 0 && (
+    <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => void bulkComplete()}>
+      {bulkBusy ? '正在更新…' : `标记完成（${visibleSelection.length}）`}
+    </Button>
+  );
   const stageTitle = new Map(stages.map((stage) => [stage.stageId, stage.title]));
   const calendarEvent = new Map((calendar?.events ?? []).map((event) => [event.taskId, event]));
   const overdueCount = tasks.filter((task) => calendarEvent.get(task.taskId)?.isOverdue).length;
   const dueSoonCount = tasks.filter((task) => calendarEvent.get(task.taskId)?.isDueSoon).length;
   const blockedCount = tasks.filter((task) => task.status === 'BLOCKED').length;
+
+  const renderTitle = (task: Task) => (
+    <InlineTitleEditor
+      title={task.title}
+      onSave={async (title) => {
+        const result = await updateTask(task.taskId, { title });
+        if (result.ok) toast.success(result.message);
+        else toast.error(result.message);
+        return result;
+      }}
+    />
+  );
 
   const columns: DataTableColumn<Task>[] = [
     {
@@ -276,40 +316,14 @@ export function TasksPage() {
       width: 172,
       ellipsis: true,
       sortValue: (task) => task.title,
-      render: (_, task) => (
-        <InlineTitleEditor
-          title={task.title}
-          onSave={async (title) => {
-            const result = await updateTask(task.taskId, { title });
-            if (result.ok) toast.success(result.message);
-            else toast.error(result.message);
-            return result;
-          }}
-        />
-      ),
+      render: (_, task) => renderTitle(task),
     },
     {
       title: '状态',
       dataIndex: 'status',
       // 保底列：TaskStatusSelect 最小宽 72px + 左右各 12px 内边距。
       width: 96,
-      render: (status, task) => (
-        <TaskStatusSelect
-          status={status as TaskStatus}
-          ariaLabel={`${task.title}的状态`}
-          // 行内控件默认静默：chevron 只在行 hover 或控件获得焦点时出现，
-          // 一屏十几行不再同时亮着十几个下拉箭头（48 个行内控件的统一收敛方案）。
-          // 箭头单独走 iconClassName：直接命中 ChevronDown，静止态 opacity 为 0。
-          iconClassName="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-          options={STATUS_OPTIONS.map((item) => ({ value: item, label: TASK_STATUS_LABEL[item] }))}
-          onChange={(next) => {
-            void setTaskStatus(task.taskId, next).then((result) => {
-              if (result.ok) toast.success(result.message);
-              else toast.error(result.message);
-            });
-          }}
-        />
-      ),
+      render: (_, task) => renderStatus(task),
     },
     {
       title: '期限',
@@ -379,13 +393,15 @@ export function TasksPage() {
     {
       title: '操作',
       key: 'action',
-      // 行内操作默认隐藏，hover 行或用键盘把焦点移进来时整组露出：
-      // 整列不再常显 16 个铅笔，视觉重量回到任务名；点击热区仍由 gr-hit 保证 40px。
-      width: 76,
+      width: mode === 'api' ? 128 : 76,
       fixed: 'right',
       render: (_, task) => (
         <TooltipProvider delayDuration={200}>
-          <div className="flex flex-nowrap items-center gap-0.5 opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-within:opacity-100">
+          <div className="flex flex-nowrap items-center gap-2">
+            {mode === 'api' && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-xs"
+              className="gr-hit text-muted-foreground hover:text-foreground" aria-label={`与助手讨论${task.title}`}
+              onClick={() => navigate(goalChatPath(task.goalId), { state: { handoffSource: 'task', handoffIntent: taskDiscussionIntent(task.title) } })}>
+              <MessageSquare className="size-3.5" aria-hidden="true" /></Button></TooltipTrigger><TooltipContent side="top">和助手讨论</TooltipContent></Tooltip>}
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -409,13 +425,13 @@ export function TasksPage() {
                   variant="ghost"
                   size="icon-xs"
                   className="gr-hit text-muted-foreground hover:text-foreground"
-                  aria-label={`给${task.title}记录一次`}
+                  aria-label={`为「${task.title}」记录进展`}
                   onClick={() => navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)}
                 >
                   <ClockPlus className="size-3.5" aria-hidden="true" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="top">记录一次</TooltipContent>
+              <TooltipContent side="top">记录进展</TooltipContent>
             </Tooltip>
           </div>
         </TooltipProvider>
@@ -428,10 +444,10 @@ export function TasksPage() {
     <EmptyState
       size="compact"
       bordered={false}
-      title={keyword ? '没有符合条件的任务' : '还没有任务'}
+      title={filtered ? '没有符合条件的任务' : '还没有任务'}
       actions={
-        keyword ? (
-          <Button size="sm" variant="outline" onClick={() => setQuery('')}>
+        filtered ? (
+          <Button size="sm" variant="outline" onClick={clearFilters}>
             清除筛选
           </Button>
         ) : (
@@ -448,7 +464,25 @@ export function TasksPage() {
   );
 
   return (
-    <div className="w-full">
+    <div className="studio-exec studio-tasks">
+      {tasks.length > 0 && (
+        <header className="studio-head">
+          <div>
+            <h2>任务清单</h2>
+            <p>{stages.length} 个阶段 · {tasks.length} 项任务</p>
+          </div>
+          <label className="studio-filter">
+            筛选状态
+            <select value={statusFilter} onChange={event => {
+              setStatusFilter(event.target.value);
+              setSelected([]);
+            }}>
+              <option value="">全部状态</option>
+              {STATUS_OPTIONS.map(value => <option key={value} value={value}>{TASK_STATUS_LABEL[value]}</option>)}
+            </select>
+          </label>
+        </header>
+      )}
       {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
         <div className="mb-4">
           <Alert
@@ -513,7 +547,12 @@ export function TasksPage() {
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
               {`${searchedTasks.length} 条`}
             </span>
+            <Button variant="outline" disabled={bulkBusy} aria-pressed={selecting}
+              onClick={() => { setSelecting(!selecting); setSelected([]); }}>
+              {selecting ? '取消选择' : '选择'}
+            </Button>
           </div>
+          {selecting && bulkAction}
           {searchedTasks.length === 0 ? (
             emptyResult
           ) : (
@@ -521,13 +560,23 @@ export function TasksPage() {
               {searchedTasks.map((task) => {
                 const event = calendarEvent.get(task.taskId);
                 return (
-                  <li key={task.taskId} className="border-b border-[var(--gr-hairline)] py-3" data-testid="task-card">
+                  <li key={task.taskId} className="studio-task-card" data-testid="task-card">
                     <div className="flex items-start justify-between gap-2">
-                      <p className="m-0 min-w-0 text-sm leading-[1.45] font-medium text-foreground">
-                        {task.title}
-                      </p>
+                      {selecting && (
+                        <label className="studio-pick-task">
+                          <input type="checkbox" aria-label={`选择${task.title}`}
+                            checked={selected.includes(task.taskId)} disabled={bulkBusy}
+                            onChange={e => setSelected(e.target.checked
+                              ? [...selected, task.taskId] : selected.filter(id => id !== task.taskId))} />
+                        </label>
+                      )}
+                      <div className="min-w-0 flex-1">{renderTitle(task)}</div>
                       <div className="flex shrink-0 items-center gap-0.5">
                         <TooltipProvider delayDuration={200}>
+                          {mode === 'api' && <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm"
+                            className="gr-hit text-muted-foreground hover:text-foreground" aria-label={`与助手讨论${task.title}`}
+                            onClick={() => navigate(goalChatPath(task.goalId), { state: { handoffSource: 'task', handoffIntent: taskDiscussionIntent(task.title) } })}>
+                            <MessageSquare className="size-4" aria-hidden="true" /></Button></TooltipTrigger><TooltipContent side="top">和助手讨论</TooltipContent></Tooltip>}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
@@ -551,7 +600,7 @@ export function TasksPage() {
                                 variant="ghost"
                                 size="icon-sm"
                                 className="gr-hit text-muted-foreground hover:text-foreground"
-                                aria-label={`给${task.title}记录一次`}
+                                aria-label={`为「${task.title}」记录进展`}
                                 onClick={() =>
                                   navigate(`/goals/${goal.goalId}/execution?taskId=${task.taskId}`)
                                 }
@@ -559,21 +608,21 @@ export function TasksPage() {
                                 <ClockPlus className="size-4" aria-hidden="true" />
                               </Button>
                             </TooltipTrigger>
-                            <TooltipContent side="top">记录一次</TooltipContent>
+                            <TooltipContent side="top">记录进展</TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
                       </div>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <TaskStatusTag status={task.status} />
+                      {renderStatus(task)}
                       <span className="text-xs tabular-nums text-muted-foreground">
                         {task.dueDate ?? '无期限'}
                       </span>
                       <PriorityTag priority={task.priority} />
                       {event?.isOverdue ? <StatusTag tone="overdue" /> : null}
                       {event?.isDueSoon ? <StatusTag tone="due-soon" /> : null}
-                      {task.status === 'BLOCKED' ? <StatusTag tone="blocked" /> : null}
                     </div>
+                    <p className="studio-task-criteria">{task.completionCriteria}</p>
                     <p className="m-0 mt-1 text-xs text-muted-foreground">
                       {`${stageTitle.get(task.stageId) ?? task.stageId} · 计划 ${formatMinutes(task.plannedMinutes)}`}
                     </p>
@@ -591,15 +640,9 @@ export function TasksPage() {
           rowKey="taskId"
           columns={columns}
           dataSource={searchedTasks}
-          search={{ value: query, onChange: setQuery, placeholder: '搜索标题或完成标准' }}
-          rowSelection={{ selectedRowKeys: selected, onChange: setSelected, rowLabel: (task) => task.title }}
-          toolbar={
-            selected.length > 0 ? (
-              <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => void bulkComplete()}>
-                {bulkBusy ? '正在更新…' : `标记完成（${selected.length}）`}
-              </Button>
-            ) : null
-          }
+          search={{ value: query, onChange: value => { setQuery(value); setSelected([]); }, placeholder: '搜索标题或完成标准' }}
+          rowSelection={{ selectedRowKeys: visibleSelection, onChange: setSelected, rowLabel: (task) => task.title }}
+          toolbar={bulkAction}
           tableLayout="fixed"
           pagination={false}
           footer={
@@ -620,7 +663,7 @@ export function TasksPage() {
         }}
       >
         <DialogContent
-          className="max-w-[480px]"
+          className="studio-exec-dialog max-w-[480px]"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             editTriggerRef.current?.focus();

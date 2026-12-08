@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoalRoute · 线集 v11</title>
+<style>
+:root{
+  --paper:#F2F0E9;--surface:#FBFAF6;--ink:#161616;--muted:#6B675F;--faint:#9A958B;
+  --line:rgba(22,22,22,.14);--strong:#161616;--hover:rgba(22,22,22,.045);
+  --acc:#E8442E;--acc-ink:#B93220;--acc-soft:rgba(232,68,46,.08);
+  --blue:#1B4DD8;--blue-soft:rgba(27,77,216,.08);
+  --p-bg:#161616;--p-ink:#F6F3EC;
+  --display:"Bahnschrift","DIN Alternate","Franklin Gothic Medium","Segoe UI",sans-serif;
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Cascadia Mono","SF Mono",Consolas,monospace;
+  --shadow:0 18px 50px rgba(22,22,22,.18);
+}
+[data-theme="dark"]{
+  --paper:#151412;--surface:#1D1C18;--ink:#F0EDE4;--muted:#A39E92;--faint:#736E63;
+  --line:rgba(240,237,228,.15);--strong:#F0EDE4;--hover:rgba(240,237,228,.06);
+  --acc:#FF6B4A;--acc-ink:#FF8A6E;--acc-soft:rgba(255,107,74,.12);
+  --blue:#7C96FF;--blue-soft:rgba(124,150,255,.12);
+  --p-bg:#F0EDE4;--p-ink:#161616;
+  --shadow:0 18px 50px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:13px/1.55 var(--ui);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+svg{display:block}
+::selection{background:var(--acc-soft)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+.dsp{font-family:var(--display)}
+.caps{font-family:var(--display);text-transform:uppercase;letter-spacing:.08em}
+/* preview bar */
+.pbar{position:fixed;top:0;left:0;right:0;height:38px;z-index:60;display:flex;align-items:center;gap:4px;padding:0 12px;background:var(--surface);border-bottom:1px solid var(--line);font-size:12px}
+.pbar b{font-family:var(--display);letter-spacing:.05em;margin-right:8px}
+.pbar button{padding:4px 8px;color:var(--muted)}
+.pbar button:hover{color:var(--acc)}
+.pbar button.on{color:var(--acc);font-weight:700}
+.pbar .sp{flex:1}
+body.clean .pbar{display:none}
+body:not(.clean) .shell{padding-top:38px}
+/* shell */
+.shell{display:grid;grid-template-columns:78px 1fr;height:100vh}
+.rail{border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:14px 0 12px;background:var(--surface)}
+.mark{width:34px;height:34px;background:var(--ink);color:var(--paper);display:grid;place-items:center}
+.rnav{display:flex;flex-direction:column;gap:4px;margin-top:22px;width:100%;align-items:center}
+.ritem{width:62px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 0 7px;color:var(--muted);position:relative}
+.ritem span{font-size:10.5px;letter-spacing:.02em}
+.ritem:hover{color:var(--ink);background:var(--hover)}
+.ritem.on{color:var(--acc)}
+.ritem.on::before{content:"";position:absolute;left:-8px;top:8px;bottom:8px;width:3px;background:var(--acc)}
+.rlines{margin-top:20px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.lb{width:30px;height:30px;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:13px;border:1.5px solid currentColor;background:transparent}
+.lb.g1{color:var(--acc)} .lb.e2{color:var(--blue)}
+.lb.on{background:var(--acc);color:#FFF6EE;border-color:var(--acc)}
+.rfoot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px}
+.wordmark{writing-mode:vertical-rl;font-family:var(--display);font-size:12px;letter-spacing:.34em;color:var(--faint);text-transform:uppercase}
+.av{width:26px;height:26px;border-radius:50%;background:var(--acc-soft);color:var(--acc-ink);display:grid;place-items:center;font-size:11px;font-weight:700}
+.ibtn{width:30px;height:30px;display:grid;place-items:center;color:var(--muted)}
+.ibtn:hover{color:var(--acc);background:var(--hover)}
+.col{display:flex;flex-direction:column;min-width:0}
+.top{height:46px;flex:none;display:flex;align-items:center;gap:12px;padding:0 26px;border-bottom:1px solid var(--line)}
+.crumb{font-family:var(--display);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.crumb b{color:var(--ink);font-weight:700}
+.crumb .sep{color:var(--faint);margin:0 6px}
+.top .sp{flex:1}
+.kbd{font-family:var(--mono);font-size:10px;color:var(--muted);border:1px solid var(--line);padding:1px 5px}
+.sbtn{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.sbtn:hover{color:var(--acc)}
+.main{flex:1;overflow-y:auto;padding:26px 34px 46px}
+.wrap{max-width:1240px;margin:0 auto;animation:fadein .3s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}}
+/* page head */
+.phead{display:flex;align-items:flex-end;gap:18px;margin-bottom:22px;border-bottom:2px solid var(--strong);padding-bottom:16px}
+.phead .idx{font-family:var(--display);font-size:13px;letter-spacing:.1em;color:var(--acc);margin-bottom:6px}
+.phead h1{font-family:var(--display);font-size:44px;font-weight:700;letter-spacing:-.01em;line-height:1}
+.phead h1 .zh{font-family:var(--ui);font-size:26px;font-weight:700;margin-left:12px;letter-spacing:.02em}
+.phead .sub{color:var(--muted);font-size:12.5px;margin-top:8px}
+.phead .acts{margin-left:auto;display:flex;gap:10px;align-items:center}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 15px;border:1.5px solid var(--ink);font-size:12.5px;font-weight:600;border-radius:2px;transition:all .14s;white-space:nowrap;background:transparent}
+.btn-p{background:var(--ink);color:var(--paper)}
+.btn-p:hover{background:var(--acc);border-color:var(--acc);color:#FFF6EE}
+.btn-o:hover{background:var(--ink);color:var(--paper)}
+.btn-g{border-color:transparent;color:var(--muted)}
+.btn-g:hover{color:var(--acc);border-color:var(--acc)}
+.btn-a{background:var(--acc);border-color:var(--acc);color:#FFF6EE}
+.btn-a:hover{background:var(--acc-ink);border-color:var(--acc-ink)}
+.btn-d{color:var(--acc);border-color:transparent}
+.btn-d:hover{border-color:var(--acc)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn-sm{height:27px;padding:0 10px;font-size:11.5px}
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 7px;border:1px solid currentColor;font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:.04em;border-radius:2px;white-space:nowrap}
+.c-acc{color:var(--acc)} .c-blue{color:var(--blue)} .c-mut{color:var(--muted)}
+.c-fill{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.c-soft{background:var(--acc-soft);color:var(--acc-ink);border-color:transparent}
+.sdot{width:6px;height:6px;border-radius:50%;flex:none}
+/* sections: ruled, not boxed */
+.sect{border-top:2px solid var(--strong);padding-top:12px;margin-bottom:26px}
+.sect .shead{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
+.sect .shead h2{font-family:var(--display);font-size:15px;letter-spacing:.08em;text-transform:uppercase}
+.sect .shead .sub{color:var(--faint);font-size:11.5px}
+.sect .shead .sp{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 300px;gap:30px;align-items:start}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.stack{display:flex;flex-direction:column}
+/* tables */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-family:var(--display);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--strong)}
+.tbl td{padding:0 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.trow{height:52px;cursor:pointer;transition:background .12s}
+.trow:hover{background:var(--hover)}
+.trow.sel{background:var(--acc-soft);box-shadow:inset 3px 0 0 var(--acc)}
+.trow .tt{font-weight:600;font-size:13.5px}
+.trow .tt.done{text-decoration:line-through;color:var(--faint)}
+.trow .ts{font-size:11px;color:var(--faint);margin-top:2px}
+.ghead td{border-top:1.5px solid var(--strong);border-bottom:1px solid var(--line);height:34px;font-family:var(--display);font-size:12px;letter-spacing:.06em;color:var(--muted);background:transparent}
+.ghead .gc{color:var(--faint);margin-left:8px;font-family:var(--mono);font-size:11px}
+.ck{width:15px;height:15px;border:1.5px solid var(--muted);display:inline-grid;place-items:center;flex:none;transition:all .14s;border-radius:2px}
+.ck.on{background:var(--acc);border-color:var(--acc);color:#FFF6EE}
+.ck:active{transform:scale(.75)}
+.rowacts{opacity:0;display:flex;gap:2px;transition:opacity .12s}
+.trow:hover .rowacts{opacity:1}
+/* facts */
+.fact{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.fact:last-child{border-bottom:0}
+.fact dt{color:var(--muted);flex:none}
+.fact dd{text-align:right;font-weight:600}
+.help{font-size:11.5px;color:var(--faint);margin-top:4px}
+/* forms */
+.field{margin-bottom:14px}
+.field label{display:block;font-family:var(--display);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.inp{width:100%;height:34px;padding:0 10px;border:1.5px solid var(--line);border-radius:2px;background:var(--surface);font-size:13px;transition:border-color .14s}
+.inp:focus{outline:none;border-color:var(--acc)}
+.inp.err{border-color:var(--acc);background:var(--acc-soft)}
+textarea.inp{height:auto;min-height:74px;padding:8px 10px;resize:vertical}
+.errmsg{font-size:11.5px;color:var(--acc);margin-top:4px}
+/* hero */
+.hero{display:flex;align-items:flex-end;gap:34px;flex-wrap:wrap;border-bottom:2px solid var(--strong);padding-bottom:20px;margin-bottom:24px}
+.clock{font-family:var(--display);font-size:104px;font-weight:700;line-height:.9;letter-spacing:-.02em}
+.clock .colon{color:var(--acc)}
+.hero .hdate{font-family:var(--display);font-size:14px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-top:10px}
+.hero .hstat{text-align:right}
+.hero .hnum{font-family:var(--display);font-size:40px;font-weight:700;line-height:1}
+.hero .hlab{font-family:var(--display);font-size:11px;letter-spacing:.1em;color:var(--faint);text-transform:uppercase;margin-top:4px}
+.hero .hsp{flex:1}
+/* time blocks */
+.tgrid{display:flex}
+.tgut{width:60px;flex:none;padding-right:12px;border-right:1.5px solid var(--strong);text-align:right;font-family:var(--display);font-size:12px;letter-spacing:.04em;color:var(--faint)}
+.tgut div{height:46px;padding-top:2px}
+.tarea{flex:1;position:relative;height:552px;margin-left:16px}
+.tblock{position:absolute;left:0;right:0;border:1.5px solid var(--line);border-left:4px solid var(--ink);background:var(--surface);padding:7px 12px;cursor:pointer;overflow:hidden;transition:all .14s;border-radius:2px}
+.tblock:hover{border-color:var(--ink)}
+.tblock.sel{background:var(--acc-soft);border-color:var(--acc);border-left-color:var(--acc)}
+.tblock.late{border-left-color:var(--acc)}
+.tblock .l1{display:flex;align-items:center;gap:9px}
+.tblock .tt{font-weight:600;font-size:13.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tblock .l2{display:flex;gap:10px;margin-top:4px;font-size:11px;color:var(--muted);align-items:center}
+.tnow{position:absolute;left:0;right:0;display:flex;align-items:center;z-index:3}
+.tnow .t{font-family:var(--display);font-size:12px;font-weight:700;color:#FFF6EE;background:var(--acc);padding:2px 6px;margin-right:8px;letter-spacing:.04em}
+.tnow .l{flex:1;height:2px;background:var(--acc)}
+.ltag{font-family:var(--display);font-size:11px;font-weight:600;letter-spacing:.04em;padding:1px 5px;border:1px solid currentColor;border-radius:2px}
+.ltag.g1{color:var(--acc)} .ltag.e2{color:var(--blue)}
+.addrow{margin-top:12px;display:flex;align-items:center;gap:8px;color:var(--faint);font-size:12.5px;padding:10px 12px;border:1.5px dashed var(--line);width:100%;border-radius:2px}
+.addrow:hover{color:var(--acc);border-color:var(--acc)}
+/* rail map */
+.mapwrap{border-top:2px solid var(--strong);border-bottom:2px solid var(--strong);padding:18px 0 8px;margin-bottom:22px;position:relative}
+.mapid{position:absolute;right:2px;bottom:0;font-family:var(--display);font-size:96px;font-weight:700;line-height:1;color:var(--acc);opacity:.1;pointer-events:none;letter-spacing:-.03em}
+.legend{display:flex;gap:20px;align-items:center;font-size:11px;color:var(--muted);margin:6px 0 10px}
+.legend i{display:inline-block;width:18px;height:0;border-top:3px solid var(--ink);vertical-align:middle;margin-right:6px}
+.legend .lg-acc i{border-top-style:dashed;border-color:var(--acc)}
+.legend .lg-fut i{border-color:var(--line)}
+.stn{cursor:pointer}
+.stn:hover{opacity:.75}
+.stn rect{pointer-events:all}
+.maphead{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.maphead .t{font-family:var(--display);font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.maphead .pct{margin-left:auto;font-family:var(--display);font-size:44px;font-weight:700;line-height:1}
+.maphead .pct small{font-size:14px;color:var(--faint);font-weight:400;margin-left:6px}
+.draw{stroke-dasharray:1600;animation:draw 1.4s .1s cubic-bezier(.4,0,.2,1) both}
+@keyframes draw{from{stroke-dashoffset:1600}to{stroke-dashoffset:0}}
+.pop{animation:pop .4s cubic-bezier(.2,.9,.3,1.4) both}
+@keyframes pop{from{opacity:0;transform:scale(.4)}}
+.pulse{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.9}50%{opacity:.25}}
+.stagecards{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1.5px solid var(--strong)}
+.scard{padding:14px 16px;border-right:1px solid var(--line)}
+.scard:last-child{border-right:0}
+.scard .sn{font-weight:700;font-size:13px}
+.scard .sv{font-family:var(--display);font-size:30px;font-weight:700;margin:4px 0 6px}
+.scard .sv small{font-size:13px;color:var(--faint);font-weight:400}
+.bar{height:5px;background:var(--hover)}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar.acc i{background:var(--acc)}
+/* mini rail */
+.minirail{position:relative;height:14px}
+.mr-base{position:absolute;left:0;right:0;top:6px;height:2px;background:var(--line)}
+.mr-fill{position:absolute;left:0;top:5px;height:4px;background:var(--acc)}
+.mr-dot{position:absolute;top:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--acc)}
+/* tabs */
+.tabs{display:flex;gap:0;border-bottom:1.5px solid var(--strong);margin-bottom:18px;overflow-x:auto}
+.tab{position:relative;height:38px;padding:0 16px;font-family:var(--display);font-size:12.5px;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+.tab:hover{color:var(--acc)}
+.tab.on{color:var(--ink);font-weight:700}
+.tab.on::after{content:"";position:absolute;left:0;right:0;bottom:-1.5px;height:3px;background:var(--acc);animation:tabw .2s ease}
+.tab .ct{font-family:var(--mono);font-size:10px;color:var(--faint);margin-left:6px}
+@keyframes tabw{from{transform:scaleX(0)}}
+/* overlays */
+.overlay{position:fixed;inset:0;background:rgba(22,22,22,.4);z-index:70;display:grid;place-items:center;animation:fade .15s ease}
+.dialog{width:440px;max-width:calc(100vw - 40px);background:var(--surface);border:2px solid var(--ink);box-shadow:var(--shadow);animation:pop .18s ease;border-radius:2px}
+.dialog .dh{padding:18px 20px 0;font-family:var(--display);font-size:20px;font-weight:700}
+.dialog .db{padding:10px 20px 4px;color:var(--muted);font-size:13px}
+.dialog .df{display:flex;justify-content:flex-end;gap:10px;padding:16px 20px 18px}
+.menu{position:absolute;z-index:65;width:220px;background:var(--surface);border:1.5px solid var(--ink);box-shadow:var(--shadow);padding:6px;border-radius:2px}
+.menu button{display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 9px;font-size:12.5px;text-align:left}
+.menu button:hover{background:var(--hover)}
+.menu button .kbd{margin-left:auto}
+.menu .sep{height:1px;background:var(--line);margin:5px 0}
+.menu button.danger{color:var(--acc)}
+.toast{position:fixed;right:22px;bottom:22px;z-index:80;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--paper);padding:13px 18px;font-size:13px;box-shadow:var(--shadow);animation:slide .2s ease;border-radius:2px}
+.cmdk{width:540px;max-width:calc(100vw - 40px);background:var(--surface);border:2px solid var(--ink);box-shadow:var(--shadow);overflow:hidden;animation:pop .15s ease;border-radius:2px}
+.cmdk .ci{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1.5px solid var(--ink)}
+.cmdk .ci input{flex:1;border:0;outline:none;background:none;font-size:15px}
+.cmdk .cl{max-height:300px;overflow-y:auto;padding:8px}
+.cmdk .cg{font-family:var(--display);font-size:11px;letter-spacing:.1em;color:var(--faint);padding:6px 9px 3px;text-transform:uppercase}
+.cmdk button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 9px;font-size:13px;text-align:left}
+.cmdk button:hover,.cmdk button.hi{background:var(--acc-soft);color:var(--acc-ink)}
+.cmdk button .kbd{margin-left:auto}
+@keyframes fade{from{opacity:0}} @keyframes slide{from{opacity:0;transform:translateY(10px)}}
+/* feedback */
+.skel{height:12px;background:linear-gradient(90deg,var(--hover) 25%,var(--line) 50%,var(--hover) 75%);background-size:200% 100%;animation:sh 1.4s infinite;margin-bottom:9px;border-radius:2px}
+@keyframes sh{to{background-position:-200% 0}}
+.empty{padding:30px 16px;text-align:center;color:var(--muted)}
+.empty .et{font-family:var(--display);font-size:16px;color:var(--ink);margin-bottom:4px}
+.errbox{display:flex;gap:10px;padding:12px;border:1.5px solid var(--acc);background:var(--acc-soft);color:var(--acc-ink);font-size:12.5px;align-items:flex-start;border-radius:2px}
+.seg{display:inline-flex;border:1.5px solid var(--ink)}
+.seg button{height:28px;padding:0 12px;font-family:var(--display);font-size:12px;color:var(--muted);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:var(--paper)}
+/* board / calendar */
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;align-items:start}
+.bcol{border-top:2px solid var(--strong);padding-top:10px}
+.bcol .bh{display:flex;align-items:center;gap:8px;font-family:var(--display);font-size:13px;letter-spacing:.06em;margin-bottom:12px}
+.bcol .bh .ct{color:var(--faint)}
+.bcard{background:var(--surface);border:1.5px solid var(--line);padding:10px 12px;margin-bottom:10px;cursor:grab;transition:all .14s;border-radius:2px}
+.bcard:hover{border-color:var(--ink);transform:translateY(-2px)}
+.bcard .id{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+.bcard .tt{font-size:12.5px;font-weight:600;margin:4px 0 8px}
+.bcard .meta{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--faint)}
+.cal{display:grid;grid-template-columns:56px repeat(7,1fr);border:1.5px solid var(--ink)}
+.cal .ch{padding:8px 6px;text-align:center;border-bottom:1.5px solid var(--ink);border-left:1px solid var(--line);font-family:var(--display);font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.cal .ch b{display:block;font-size:20px;color:var(--ink);font-weight:700}
+.cal .ch.today b{color:var(--acc)}
+.cal .cgut{border-right:1.5px solid var(--ink)}
+.cal .cgut div{height:46px;font-family:var(--display);font-size:11px;color:var(--faint);text-align:right;padding:2px 8px 0 0}
+.cal .cday{position:relative;border-left:1px solid var(--line);height:460px;background:repeating-linear-gradient(to bottom,transparent 0 45px,var(--line) 45px 46px)}
+.cev{position:absolute;left:3px;right:3px;padding:4px 6px;font-size:11px;font-weight:600;overflow:hidden;border-left:3px solid;border-radius:2px}
+.cev.g{background:var(--acc-soft);color:var(--acc-ink);border-color:var(--acc)}
+.cev.t{background:var(--blue-soft);color:var(--blue);border-color:var(--blue)}
+.cev .tm{font-family:var(--mono);font-size:10px;opacity:.75}
+.cnow{position:absolute;left:0;right:0;height:2px;background:var(--acc);z-index:2}
+/* stats */
+.stat .sl{font-family:var(--display);font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.stat .sv{font-family:var(--display);font-size:44px;font-weight:700;line-height:1.05;margin:4px 0}
+.stat .sd{font-size:11.5px}
+.up{color:var(--acc-ink)} .down{color:var(--acc)}
+.swatch{height:44px;border:1px solid var(--line)}
+.swl{font-family:var(--mono);font-size:10px;color:var(--faint);margin-top:5px}
+.chat{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.chat .cn{font-weight:700;font-size:12.5px;margin-bottom:3px}
+.chat .cx{color:var(--muted);font-size:12.5px}
+/* login */
+.login{display:grid;grid-template-columns:1.15fr 1fr;height:100vh}
+.login .brand{border-right:2px solid var(--ink);padding:44px 48px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.login .form{display:grid;place-items:center;padding:40px;background:var(--surface)}
+.login .fw{width:330px;max-width:100%}
+.login .giant{font-family:var(--display);font-weight:700;line-height:.92;letter-spacing:-.02em}
+/* v11.1 breathing room: larger type, looser rhythm, fewer blocks per screen */
+body{font-size:14px;line-height:1.7}
+.main{padding:40px 48px 72px}
+.phead{margin-bottom:34px;padding-bottom:24px}
+.phead .sub{font-size:13px;margin-top:10px}
+.sect{margin-bottom:46px;padding-top:16px}
+.sect .shead{margin-bottom:18px}
+.grid2{grid-template-columns:1fr 320px;gap:48px}
+.grid4{gap:28px}
+.btn{height:38px;padding:0 18px;font-size:13px}
+.btn-sm{height:30px;padding:0 12px;font-size:12px}
+.inp{height:42px;font-size:14px}
+textarea.inp{min-height:96px}
+.field{margin-bottom:20px}
+.chip{height:22px;font-size:11.5px}
+.trow{height:64px}
+.trow .tt{font-size:15px}
+.trow .ts{font-size:12px;margin-top:3px}
+.tbl th{padding:10px 10px}
+.fact{padding:12px 0;font-size:13px}
+.help{font-size:12px}
+.tab{height:46px;font-size:13.5px;padding:0 20px}
+.hero{margin-bottom:38px;padding-bottom:30px;gap:44px}
+.hero .hdate{margin-top:14px;font-size:15px}
+.hero .hstat .hnum{font-size:44px}
+.hero .hstat .hlab{font-size:12px;margin-top:6px}
+.tgut div{height:64px;font-size:13px}
+.tgut{width:64px}
+.tarea{height:768px;margin-left:20px}
+.tblock{padding:10px 14px}
+.tblock .tt{font-size:15px}
+.tblock .l2{font-size:12px;margin-top:6px;gap:12px}
+.addrow{padding:14px 16px;font-size:13px;margin-top:16px}
+.mapwrap{padding:26px 0 16px;margin-bottom:34px}
+.maphead{margin-bottom:10px}
+.legend{font-size:12px;margin:10px 0 12px}
+.stagecards{margin-bottom:36px}
+.scard{padding:20px 22px}
+.scard .sn{font-size:14px}
+.scard .sv{font-size:34px;margin:6px 0 8px}
+.ritem{padding:12px 0 10px}
+.rnav{gap:8px;margin-top:26px}
+.empty{padding:44px 16px}
+.dialog .db{font-size:14px}
+.stat .sv{font-size:48px}
+.bcard{padding:14px}
+.board{gap:24px}
+/* mobile */
+.phone{width:390px;height:800px;margin:20px auto;border:2px solid var(--ink);background:var(--paper);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.phone .ptop{height:50px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:2px solid var(--ink);background:var(--surface)}
+.phone .pmain{flex:1;overflow-y:auto;padding:16px}
+.phone .pnav{height:56px;flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--ink);background:var(--surface)}
+.phone .pnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;color:var(--faint)}
+.phone .pnav button.on{color:var(--acc)}
+.phone .tblock .tt{font-size:12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pbar" id="pbar"></div>
+<div id="app"></div>
+<div id="layer"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const state={view:"today",theme:"light",sel:"t2",tab:"tasks",checked:new Set(),diff:false,menu:null,dialog:null,cmdk:false,cmdHi:0,toast:null,formErr:false,clean:false,applied:false,stageFilter:null,backlog:false};
+const TASKS=[
+ {id:"t1",no:"GR-118",title:"补齐方案确认接口测试",stage:"后端与智能体",line:"g1",due:"11-18",min:90,st:"late",start:"09:00"},
+ {id:"t2",no:"GR-121",title:"完成前端路线工作台重构",stage:"前端与联调",line:"g1",due:"11-20",min:120,st:"doing",start:"10:30"},
+ {id:"t3",no:"GR-122",title:"联调执行记录写入",stage:"前端与联调",line:"g1",due:null,min:60,st:"doing",start:"14:00"},
+ {id:"t4",no:"GR-126",title:"整理答辩演示脚本",stage:"答辩与交付",line:"g1",due:"11-24",min:45,st:"todo",start:"16:00"}
+];
+const STAGES=[{n:"需求与选题",en:"SCOPE",d:4,t:4,st:"done"},{n:"后端与智能体",en:"BACKEND",d:7,t:8,st:"late"},{n:"前端与联调",en:"FRONTEND",d:5,t:12,st:"now"},{n:"答辩与交付",en:"DEFENSE",d:0,t:5,st:"todo"}];
+const LINES=[{id:"g1",code:"G1",name:"毕业设计线",pct:62},{id:"e2",code:"E2",name:"六级备考线",pct:38}];
+const VIEWS=[["today","今天"],["goal","目标工作区"],["review","方案审阅"],["components","组件与规范"],["goals","目标列表"],["new","新建目标"],["board","看板"],["calendar","日历"],["execution","执行记录"],["proposals","方案历史"],["sessions","会话记录"],["dashboard","统计"],["settings","模型配置"],["style","界面样式"],["login","登录"],["mobile","窄屏"]];
+const ICO={
+ today:'<rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ goal:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+ cog:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+ bell:'<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+ moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5"/>',
+ chev:'<path d="M6 9l6 6 6-6"/>',
+ check:'<path d="M4 12l5 5L20 6"/>',
+ more:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+ board:'<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>',
+ doc:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',
+ chat:'<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>',
+ warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5h.01"/>',
+ route:'<circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="5" r="2.4"/><path d="M7 19h7a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h7"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+ filter:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>'
+};
+const ic=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[n]||""}</svg>`;
+const stBadge=st=>st==="late"?`<span class="chip c-acc">${ic("warn",10)}逾期 LATE</span>`:st==="doing"?`<span class="chip c-fill"><span class="sdot" style="background:var(--acc)"></span>进行中</span>`:st==="done"?`<span class="chip c-mut">${ic("check",10)}已完成</span>`:`<span class="chip c-mut">未开始</span>`;
+function miniRail(pct){
+  const dots=[3,35,68,97].map(p=>{const on=p<=pct+2;return `<span style="position:absolute;left:${p}%;top:${on?3:4}px;width:${on?8:6}px;height:${on?8:6}px;margin-left:-4px;border-radius:50%;background:${on?"var(--acc)":"var(--paper)"};box-shadow:${on?"none":"inset 0 0 0 1.5px var(--faint)"}"></span>`;}).join("");
+  return `<div class="minirail"><div class="mr-base"></div><div class="mr-fill" style="width:${pct}%"></div>${dots}<span class="mr-dot" style="left:${pct}%"></span></div>`;
+}
+function railMap(interactive){
+  if(interactive===undefined)interactive=true;
+  const xs=[80,420,760,1080],y=120;
+  let seg=`<path d="M80 ${y} H1080 Q1104 ${y} 1120 ${y-22} L1160 ${y-76}" fill="none" stroke="var(--line)" stroke-width="6"/>`;
+  seg+=`<path class="draw" d="M80 ${y} H420" fill="none" stroke="var(--ink)" stroke-width="6"/>`;
+  seg+=`<line x1="420" y1="${y}" x2="760" y2="${y}" stroke="var(--acc)" stroke-width="6" stroke-dasharray="14 10"/>`;
+  seg+=`<path class="draw" d="M760 ${y} H1080" fill="none" stroke="var(--acc)" stroke-width="6"/>`;
+  let dots="",ticks="",labels="";
+  STAGES.forEach((s,i)=>{
+    const x=xs[i];const n=s.t,done=s.d;
+    for(let k=0;k<n;k++){const tx=x-((n-1)*13)/2+k*13;const col=k<done?"var(--ink)":(s.st==="late"&&k===done?"var(--acc)":"var(--line)");ticks+=`<line x1="${tx}" y1="${y-26}" x2="${tx}" y2="${y-12}" stroke="${col}" stroke-width="3"/>`;}
+    if(s.st==="done")dots+=`<g class="pop" style="animation-delay:${i*90}ms"><circle cx="${x}" cy="${y}" r="15" fill="var(--ink)"/><path d="M${x-6} ${y} l4.4 4.8 l8.2-9.4" stroke="var(--paper)" stroke-width="3.4" fill="none" stroke-linecap="round"/></g>`;
+    else if(s.st==="late")dots+=`<g class="pop" style="animation-delay:${i*90}ms"><circle cx="${x}" cy="${y}" r="14" fill="var(--paper)" stroke="var(--acc)" stroke-width="5"/></g>`;
+    else if(s.st==="now")dots+=`<g class="pop" style="animation-delay:${i*90}ms"><circle class="pulse" cx="${x}" cy="${y}" r="26" fill="var(--acc)" opacity=".14"/><circle cx="${x}" cy="${y}" r="17" fill="var(--paper)" stroke="var(--acc)" stroke-width="4"/><circle cx="${x}" cy="${y}" r="8" fill="var(--acc)"/></g>`;
+    else dots+=`<g class="pop" style="animation-delay:${i*90}ms"><circle cx="${x}" cy="${y}" r="13" fill="var(--paper)" stroke="var(--line)" stroke-width="4"/></g>`;
+    labels+=`<text x="${x}" y="${y+52}" text-anchor="middle" font-family="var(--ui)" font-size="17" font-weight="700" fill="var(--ink)">${s.n}</text><text x="${x}" y="${y+74}" text-anchor="middle" font-family="var(--display)" font-size="12" letter-spacing="3" fill="var(--faint)">${s.en}</text><text x="${x}" y="${y+98}" text-anchor="middle" font-family="var(--mono)" font-size="13" fill="var(--muted)">${s.d}/${s.t} · ${s.st==="done"?"已完成":s.st==="late"?"1 逾期":s.st==="now"?"进行中":"未开始"}</text>`;
+    if(s.st==="now")labels+=`<rect x="${x-34}" y="${y-76}" width="68" height="26" fill="var(--acc)"/><text x="${x}" y="${y-58}" text-anchor="middle" font-family="var(--display)" font-size="14" font-weight="700" letter-spacing="2" fill="#FFF6EE">当前</text>`;
+  });
+  return `<svg viewBox="0 0 1240 250" width="100%" role="img" aria-label="毕业设计线路线图">${seg}${ticks}${dots}${labels}${interactive?STAGES.map((s,i)=>`<g class="stn" data-act="station" data-s="${s.n}"><rect x="${xs[i]-70}" y="${y-90}" width="140" height="200" fill="transparent"><title>点击筛选：${s.n}</title></rect></g>`).join(""):""}<rect x="1146" y="${y-92}" width="20" height="20" fill="var(--ink)"/><text x="1156" y="${y+52}" text-anchor="middle" font-family="var(--ui)" font-size="13" fill="var(--muted)">截止</text><text x="1156" y="${y+74}" text-anchor="middle" font-family="var(--mono)" font-size="13" fill="var(--muted)">12-20</text></svg>`;
+}
+/* shell */
+function rail(){
+  const items=[["today","today","今天"],["goals","goal","目标"],["new","plus","新建"],["dashboard","chart","统计"],["settings","cog","设置"]];
+  return `<aside class="rail"><span class="mark">${ic("route",19)}</span>
+   <nav class="rnav">${items.map(n=>`<button class="ritem ${state.view===n[0]||(n[0]==="goals"&&state.view==="goal")?"on":""}" data-act="nav" data-v="${n[0]}">${ic(n[1],19)}<span>${n[2]}</span></button>`).join("")}</nav>
+   <div class="rlines">${LINES.map(l=>`<button class="lb ${l.id} ${state.view==="goal"&&l.id==="g1"?"on":""}" data-act="nav" data-v="goal" title="${l.name}">${l.code}</button>`).join("")}</div>
+   <div class="rfoot"><span class="wordmark">GoalRoute</span><button class="ibtn" data-act="theme" aria-label="切换主题">${ic(state.theme==="light"?"moon":"sun",17)}</button><span class="av">田</span></div></aside>`;
+}
+function topbar(crumb){
+  return `<header class="top"><div class="crumb">${crumb}</div><div class="sp"></div>
+   <button class="sbtn" data-act="cmdk">${ic("search",15)}<span>搜索</span><span class="kbd">Ctrl K</span></button>
+   <button class="ibtn" aria-label="通知">${ic("bell",16)}</button>
+   <button class="ibtn" data-act="theme">${ic(state.theme==="light"?"moon":"sun",16)}</button></header>`;
+}
+function shell(inner,crumb){return `<div class="shell">${rail()}<div class="col">${topbar(crumb)}<main class="main"><div class="wrap">${inner}</div></main></div></div>`;}
+const phead=(idx,en,zh,sub,acts)=>`<div class="phead"><div><div class="idx">${idx}</div><h1>${en}<span class="zh">${zh}</span></h1><div class="sub">${sub}</div></div><div class="acts">${acts||""}</div></div>`;
+const shead=(t,sub,right)=>`<div class="shead"><h2>${t}</h2><span class="sub">${sub||""}</span><div class="sp"></div>${right||""}</div>`;
+/* views */
+function vToday(){
+  const sel=TASKS.find(t=>t.id===state.sel);
+  return shell(`${phead("01 / TODAY","TODAY","今天","11 月 20 日 周五 · 4 件事 · 约 315 分钟 · 1 项逾期",`<button class="btn btn-o">${ic("plus",14)}新建任务</button><button class="btn btn-a">${ic("plus",14)}新建目标</button>`)}
+  <div class="hero"><div><div class="clock">13<span class="colon">:</span>20</div><div class="hdate">Friday · 2026.11.20</div></div>
+   <div class="hsp"></div>
+   <div class="hstat"><div class="hnum">62<span style="color:var(--acc)">%</span></div><div class="hlab">G1 毕业设计线</div></div>
+   <div class="hstat"><div class="hnum">75</div><div class="hlab">今日分钟</div></div>
+   <div class="hstat"><div class="hnum" style="color:var(--acc)">01</div><div class="hlab">逾期</div></div></div>
+  <div class="grid2"><div class="stack">
+   <section class="sect">${shead("Schedule","时间块 · 高度即时长",`<div class="seg"><button class="on">计划</button><button data-act="nav" data-v="calendar">日历</button></div>`)}
+    <div class="tgrid"><div class="tgut">${[8,9,10,11,12,13,14,15,16,17,18,19].map(h=>`<div>${String(h).padStart(2,"0")}:00</div>`).join("")}</div>
+     <div class="tarea">${TASKS.map(t=>{const [hh,mm]=t.start.split(":").map(Number);const top=Math.round((hh-8)*64+(mm/60)*64);const hgt=Math.max(44,Math.round(t.min/60*64)-6);return `<div class="tblock ${state.sel===t.id?"sel":""} ${t.st==="late"?"late":""}" style="top:${top}px;height:${hgt}px" data-act="sel" data-id="${t.id}" role="button" tabindex="0"><div class="l1"><span class="ck ${state.checked.has(t.id)?"on":""}" data-act="check" data-id="${t.id}">${state.checked.has(t.id)?ic("check",10):""}</span><span class="tt ${state.checked.has(t.id)?"done":""}">${t.title}</span>${hgt>=56?stBadge(t.st):""}</div>${hgt>=56?`<div class="l2"><span class="ltag ${t.line}">${t.line==="g1"?"G1":"E2"} ${t.stage}</span><span class="mono">${t.min}m</span>${t.due?`<span style="${t.st==="late"?"color:var(--acc)":""}">${t.due}</span>`:""}</div>`:""}</div>`;}).join("")}<div class="tnow" style="top:${Math.round((13+20/60-8)*64)}px"><span class="t">13:20</span><span class="l"></span></div></div></div>
+    <button class="addrow">${ic("plus",13)}添加任务到今天</button></section>
+   <section class="sect">${shead("Backlog","未排期与稍后 · 3 项",`<button class="btn btn-g btn-sm" data-act="backlog">${state.backlog?"收起":"展开"}</button>`)}
+    ${state.backlog?`<table class="tbl"><tbody>${[["校对统计口径与图表","g1","11-22"],["真题训练一套","e2","11-21"],["回复导师意见","g1",null]].map(r=>`<tr class="trow"><td style="width:34px"><span class="ck"></span></td><td><div class="tt">${r[0]}</div></td><td><span class="ltag ${r[1]}">${r[1]==="g1"?"G1":"E2"}</span></td><td class="mono" style="font-size:12px">${r[2]||"未排期"}</td><td style="width:90px"><div class="rowacts"><button class="btn btn-o btn-sm">排入今天</button></div></td></tr>`).join("")}</tbody></table>`:`<div class="help">还有 3 项任务没有排进今天，需要时再展开处理。</div>`}</section>
+  </div>
+  <div class="stack">
+   <section class="sect">${shead("Focus","本次执行")}
+    <div style="font-weight:700;font-size:15px;margin-bottom:10px">${sel.title}</div>
+    <div class="fact"><dt>所属线路</dt><dd>G1 毕业设计线</dd></div><div class="fact"><dt>阶段</dt><dd>${sel.stage}</dd></div><div class="fact"><dt>期限</dt><dd class="mono">${sel.due||"未排期"}</dd></div><div class="fact"><dt>预计投入</dt><dd>${sel.min} 分钟</dd></div>
+    <div class="field" style="margin-top:14px"><label>实际分钟</label><input class="inp ${state.formErr?"err":""}" placeholder="45"><div class="${state.formErr?"errmsg":"help"}">${state.formErr?"请输入正整数":"记录真实投入，不自动验证完成情况。"}</div></div>
+    <div class="field"><label>完成内容</label><textarea class="inp" placeholder="写下完成了什么，或受阻原因"></textarea></div>
+    <div style="display:flex;gap:10px"><button class="btn btn-p" data-act="record">记录执行</button><button class="btn btn-g">全部记录</button></div></section>
+   <section class="sect">${shead("Lines","线路状态")}${LINES.map(l=>`<div style="margin-bottom:18px"><div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px"><span class="dsp" style="font-size:15px;font-weight:700">${l.code}</span><span style="font-weight:600;font-size:12.5px;flex:1">${l.name}</span><span class="dsp" style="font-size:20px;font-weight:700">${l.pct}%</span></div>${miniRail(l.pct)}</div>`).join("")}<div class="help">下一站 · 前端与联调 5/12</div></section>
+  </div></div>`, `<b>01</b><span class="sep">/</span>TODAY`);
+}
+function vGoal(){
+  const tabs=[["overview","概览"],["tasks","阶段任务",12],["exec","执行记录",3],["review","方案预览",1],["hist","方案历史",3],["sess","会话记录",2]];
+  const groups=STAGES.filter(s=>!state.stageFilter||s.n===state.stageFilter).map(s=>{
+    const ts=TASKS.filter(t=>t.stage===s.n);
+    const gh=`<tr class="ghead"><td colspan="6">${s.st==="done"?`<span class="gc" style="float:right">已完成 · 展开</span>`:""}${s.n}<span class="gc">${s.d}/${s.t}</span></td></tr>`;
+    if(s.st==="done")return gh;
+    if(!ts.length)return gh;
+    return gh+ts.map(t=>`<tr class="trow ${state.sel===t.id?"sel":""}" data-act="sel" data-id="${t.id}"><td style="width:34px"><span class="ck ${state.checked.has(t.id)?"on":""}" data-act="check" data-id="${t.id}">${state.checked.has(t.id)?ic("check",10):""}</span></td><td><div class="tt ${state.checked.has(t.id)?"done":""}">${t.title}</div><div class="ts mono">${t.no}</div></td><td>${stBadge(t.st)}</td><td class="mono" style="font-size:12px;${t.st==="late"?"color:var(--acc)":""}">${t.due||"—"}</td><td class="muted" style="font-size:12px">${t.min}m</td><td style="width:60px"><div class="rowacts"><button class="ibtn">${ic("more",15)}</button></div></td></tr>`).join("");
+  }).join("");
+  const body=state.tab==="tasks"?`<div class="grid2"><div class="stack"><section class="sect">${shead("Tasks",state.stageFilter?`筛选：${state.stageFilter}`:"阶段分组 · 同一数据源",`${state.stageFilter?`<button class="btn btn-g btn-sm" data-act="clearfilter">${ic("x",11)}清除筛选</button>`:""}<button class="btn btn-o btn-sm">${ic("filter",12)}筛选</button><button class="btn btn-o btn-sm">${ic("plus",12)}任务</button>`)}
+    <table class="tbl"><thead><tr><th></th><th>任务</th><th>状态</th><th>期限</th><th>预计</th><th></th></tr></thead><tbody>${groups}</tbody></table></section></div>
+    <div class="stack"><section class="sect">${shead("Info","目标信息")}<div class="fact"><dt>负责人</dt><dd>田华</dd></div><div class="fact"><dt>分类</dt><dd>毕业设计</dd></div><div class="fact"><dt>优先级</dt><dd><span class="chip c-acc">高</span></dd></div><div class="fact"><dt>完成标准</dt><dd style="max-width:180px">通过答辩，可演示规划与确认写入</dd></div><div class="help" style="margin-top:12px">车站与刻度来自已确认任务；逾期以期限和状态计算。</div></section>
+    <section class="sect">${shead("Next","下一步")}<div style="font-size:14px;font-weight:600;line-height:1.8">完成「前端与联调」剩余 7 项，<br>即可进入答辩与交付。</div><div style="margin-top:14px"><button class="btn btn-o btn-sm" data-act="nav" data-v="review">查看待确认方案 rev-2</button></div></section></div></div>`
+   :state.tab==="review"?vReviewInner()
+   :`<section class="sect"><div class="empty"><div class="et">${tabs.find(t=>t[0]===state.tab)[1]}</div><p>该页签复用同一组件与数据源。</p><button class="btn btn-o btn-sm" data-act="tab" data-t="tasks" style="margin-top:10px">返回阶段任务</button></div></section>`;
+  return shell(`${phead("02 / LINE G1","LINE G1","毕业设计线","完成 GoalRoute 毕业设计 · 18/29 项 · 每周 12h · 截止 12-20",`<button class="btn btn-o">编辑</button><button class="btn btn-a" data-act="nav" data-v="review">生成方案</button>`)}
+   <div class="mapwrap"><div class="mapid">G1</div><div class="maphead"><span class="t">Route Map · 路线轨</span><span class="pct"><span data-count="62">62</span>%<small>18/29 项</small></span></div>${railMap()}<div class="legend"><span><i></i>已走</span><span class="lg-acc"><i></i>逾期段</span><span class="lg-fut"><i></i>未走</span><span class="faint" style="margin-left:auto">点击车站可筛选下方任务</span></div></div>
+   <div class="stagecards" style="margin-bottom:24px">${STAGES.map(s=>`<div class="scard"><div class="sn">${s.n}</div><div class="sv">${s.d}<small> / ${s.t}</small></div><div class="bar ${s.st==="late"?"acc":""}"><i style="width:${Math.round(s.d/s.t*100)}%"></i></div></div>`).join("")}</div>
+   <div class="tabs">${tabs.map(t=>`<button class="tab ${state.tab===t[0]?"on":""}" data-act="tab" data-t="${t[0]}">${t[1]}${t[2]?`<span class="ct">${t[2]}</span>`:""}</button>`).join("")}</div>
+   ${body}`, `<b>02</b><span class="sep">/</span>LINE G1`);
+}
+function vReviewInner(){
+  const diffs=[["期限","11-20","11-22","改"],["预计投入","120 分钟","90 分钟","改"],["阶段","前端与联调","前端与联调","同"],["新增任务","—","校对统计口径与图表","增"]];
+  return `<div class="grid2"><div class="stack"><section class="sect">${shead("Diff",state.applied?"已应用为 sv-5":"sv-4 → rev-2",`<button class="btn btn-g btn-sm" data-act="diff">${state.diff?"收起":"展开"}全部</button>`)}
+   <table class="tbl"><thead><tr><th>字段</th><th>当前 sv-4</th><th>建议 rev-2</th><th></th></tr></thead><tbody>${diffs.map(d=>`<tr class="trow"><td style="font-weight:600">${d[0]}</td><td class="muted">${d[1]}</td><td style="font-weight:600">${d[2]}</td><td>${d[3]==="改"?`<span class="chip c-acc">修改</span>`:d[3]==="增"?`<span class="chip c-fill">新增</span>`:`<span class="chip c-mut">不变</span>`}</td></tr>`).join("")}</tbody></table>
+   ${state.diff?`<div class="help" style="padding:10px 0">17 条命令 · 3 修改 · 1 新增 · 13 不变。差异由后端计算，前端只展示。</div>`:""}</section>
+   <section class="sect">${shead("Commands","17 条 · 后端生成",`<button class="btn btn-g btn-sm">复制 JSON</button>`)}
+    <table class="tbl"><tbody>${[["cmd-01","update","GR-121 · 期限 11-20 → 11-22"],["cmd-02","update","GR-121 · 预计 120 → 90 分钟"],["cmd-03","create","校对统计口径与图表"],["cmd-04","update","GR-122 · 阶段保持"],["cmd-05","noop","其余 12 条不变"]].map(c=>`<tr class="trow"><td class="mono" style="font-size:11.5px;width:80px">${c[0]}</td><td style="width:80px"><span class="chip ${c[1]==="create"?"c-fill":c[1]==="update"?"c-acc":"c-mut"}">${c[1]}</span></td><td class="muted">${c[2]}</td></tr>`).join("")}</tbody></table></section></div>
+   <div class="stack"><section class="sect">${shead("Confirm","确认应用")}
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><span class="chip c-mut">sv-4 正线</span>${ic("arrow",14)}<span class="chip c-acc">rev-2 待确认</span>${ic("arrow",14)}<span class="chip c-mut">sv-5</span></div>
+    <div class="fact"><dt>命令数</dt><dd class="mono">17</dd></div><div class="fact"><dt>影响任务</dt><dd class="mono">4</dd></div><div class="fact"><dt>冲突</dt><dd><span class="chip c-fill">无</span></dd></div>
+    <div class="help" style="margin:12px 0">未确认或失败不会改动正式数据；确认后同事务写入并重读。</div>
+    <div style="display:flex;gap:10px">${state.applied?`<button class="btn btn-p" disabled>${ic("check",14)}已应用</button>`:`<button class="btn btn-a" data-act="confirm">确认应用</button><button class="btn btn-d">放弃方案</button>`}</div></section>
+   <section class="sect">${shead("Timeline","版本时间线")}${(state.applied?[["sv-4","历史版本","var(--faint)"],["rev-2","已应用 → sv-5","var(--acc)"],["sv-5","当前版本 · 已生成","var(--acc)"]]:[["sv-4","当前正线","var(--ink)"],["rev-2","待确认 · 本次审阅","var(--acc)"],["sv-5","确认后生成","var(--line)"]]).map(v=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:8px 0"><span class="sdot" style="background:${v[2]};margin-top:6px;width:8px;height:8px"></span><div><div class="mono" style="font-size:13px;font-weight:700">${v[0]}</div><div class="help" style="margin:0">${v[1]}</div></div></div>`).join("")}</section></div></div>`;
+}
+function vReview(){return shell(`${phead("03 / PROPOSAL","REVIEW","方案审阅","rev-2 · 基于 sv-4 · 今天 09:10 生成",`<button class="btn btn-o">查看命令</button>`)}${vReviewInner()}`,`<b>03</b><span class="sep">/</span>REVIEW`);}
+function vComponents(){
+  return shell(`${phead("04 / SYSTEM","SYSTEM","组件与规范","编辑级视觉 · 与 shadcn/Radix 对齐")}
+  <div class="grid2"><div class="stack">
+   <section class="sect">${shead("Buttons","操作层级")}<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-a">确认应用</button><button class="btn btn-p">记录执行</button><button class="btn btn-o">放弃方案</button><button class="btn btn-g">删除草稿</button><button class="btn btn-p" disabled>校验中</button></div><div class="help" style="margin-top:10px">朱红只给主操作与当前项；墨黑描边为次操作。</div></section>
+   <section class="sect">${shead("Task Row","任务行")}<table class="tbl"><tbody>${TASKS.slice(0,2).map(t=>`<tr class="trow ${state.sel===t.id?"sel":""}" data-act="sel" data-id="${t.id}"><td style="width:34px"><span class="ck ${state.checked.has(t.id)?"on":""}" data-act="check" data-id="${t.id}">${state.checked.has(t.id)?ic("check",10):""}</span></td><td><div class="tt">${t.title}</div><div class="ts">${t.stage} · ${t.min} 分钟</div></td><td>${stBadge(t.st)}</td></tr>`).join("")}</tbody></table></section>
+   <section class="sect">${shead("Feedback","反馈状态")}<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px"><div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div><div class="skel" style="width:70%"></div><div class="help">加载</div></div><div class="empty" style="padding:8px"><div class="et" style="font-size:14px">还没有执行记录</div><div class="help">记录一次投入后显示在这里。</div></div><div class="errbox">${ic("warn",14)}<div>读取失败<br><button class="btn btn-o btn-sm" style="margin-top:6px">重试</button></div></div></div></section>
+   <section class="sect">${shead("Overlays","菜单与命令面板")}<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="menu" style="position:static;box-shadow:none;width:100%"><button>${ic("doc",14)}打开任务详情</button><button>${ic("clock",14)}改期</button><div class="sep"></div><button class="danger">${ic("x",14)}删除草稿</button></div><div class="cmdk" style="width:100%;box-shadow:none"><div class="ci">${ic("search",14)}<input placeholder="搜索或跳转…"><span class="kbd">Esc</span></div><div class="cl" style="max-height:110px"><button class="hi">${ic("arrow",13)}今天</button><button>${ic("check",13)}确认应用 rev-2<span class="kbd">⏎</span></button></div></div></div></section>
+  </div><div class="stack">
+   <section class="sect">${shead("Chips","状态徽章")}<div style="display:flex;gap:8px;flex-wrap:wrap">${stBadge("doing")}${stBadge("late")}${stBadge("todo")}${stBadge("done")}<span class="chip c-blue">E2</span></div></section>
+   <section class="sect">${shead("Form","表单与校验")}<div class="field"><label>实际分钟</label><input class="inp" value="45"><div class="help">正整数，记录真实投入。</div></div><div class="field"><label>完成内容</label><input class="inp ${state.formErr?"err":""}"><div class="${state.formErr?"errmsg":"help"}">${state.formErr?"请填写完成内容":"必填，描述完成或受阻。"}</div></div><button class="btn btn-o btn-sm" data-act="formerr">触发校验</button></section>
+   <section class="sect">${shead("Tokens","色彩令牌")}<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">${[["acc","vermilion"],["ink","ink"],["blue","line E2"],["paper","paper"],["surface","surface"],["muted","muted"],["acc-soft","acc soft"],["blue-soft","blue soft"]].map(c=>`<div><div class="swatch" style="background:var(--${c[0]})"></div><div class="swl">${c[1]}</div></div>`).join("")}</div></section>
+   <section class="sect">${shead("Keys","键盘快捷键")}${[["Ctrl K","命令面板"],["g h","回到今天"],["g d","目标工作区"],["g b","看板"],["Esc","关闭浮层"]].map(k=>`<div class="fact"><dt>${k[1]}</dt><dd><span class="kbd">${k[0]}</span></dd></div>`).join("")}</section>
+  </div></div>`, `<b>04</b><span class="sep">/</span>SYSTEM`);
+}
+function vGoals(){
+  const rows=[["g1","G1","毕业设计线","完成 GoalRoute 毕业设计",62,"前端与联调","12-20"],["e2","E2","六级备考线","六级 550 分",38,"真题训练","12-12"]];
+  return shell(`${phead("02 / LINES","LINES","目标","2 条线路 · 1 条进行中",`<button class="btn btn-a" data-act="nav" data-v="new">${ic("plus",14)}新建目标</button>`)}
+  <section class="sect"><table class="tbl"><thead><tr><th>线路</th><th>目标</th><th style="width:200px">进度</th><th>当前阶段</th><th>截止</th></tr></thead><tbody>${rows.map(r=>`<tr class="trow" data-act="nav" data-v="goal"><td><span class="lb ${r[0]}" style="width:26px;height:26px">${r[1]}</span></td><td><div class="tt">${r[3]}</div><div class="ts">${r[2]}</div></td><td><div style="display:flex;align-items:center;gap:10px"><div class="bar" style="flex:1"><i style="width:${r[4]}%;background:${r[0]==="g1"?"var(--acc)":"var(--blue)"}"></i></div><span class="mono" style="font-size:12px">${r[4]}%</span></div></td><td class="muted">${r[5]}</td><td class="mono" style="font-size:12px">${r[6]}</td></tr>`).join("")}</tbody></table></section>`, `<b>02</b><span class="sep">/</span>LINES`);
+}
+function vNew(){
+  return shell(`${phead("02 / NEW","NEW LINE","新建目标","先定线路，再排车站")}
+  <div class="grid2"><section class="sect"><div class="field"><label>目标名称</label><input class="inp" placeholder="例如：完成 GoalRoute 毕业设计"></div>
+   <div class="field"><label>完成标准</label><textarea class="inp" placeholder="怎样算完成？"></textarea></div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><div class="field"><label>截止日期</label><input class="inp" type="date" value="2026-12-20"></div><div class="field"><label>每周投入</label><input class="inp" value="12 小时"></div></div>
+   <div class="field"><label>阶段（车站）</label>${STAGES.map(s=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="sdot" style="background:var(--acc)"></span><input class="inp" value="${s.n}"></div>`).join("")}<button class="btn btn-g btn-sm">${ic("plus",12)}添加阶段</button></div>
+   <div style="display:flex;gap:10px"><button class="btn btn-a">创建目标</button><button class="btn btn-g">取消</button></div></section>
+   <section class="sect">${shead("Preview","预览")}<div class="help" style="margin-bottom:12px">创建后生成 sv-1 与路线轨；阶段即车站，任务即刻度。</div>${miniRail(0)}</section></div>`, `<b>02</b><span class="sep">/</span>NEW`);
+}
+function vBoard(){
+  const cols=[["todo","未开始",["t4"]],["doing","进行中",["t2","t3"]],["late","受阻",["t1"]],["done","已完成",[]]];
+  return shell(`${phead("02 / BOARD","BOARD","看板","阶段任务 · 同一数据源",`<div class="seg"><button data-act="nav" data-v="goal">列表</button><button class="on">看板</button><button data-act="nav" data-v="calendar">日历</button></div>`)}
+  <div class="board">${cols.map(c=>`<div class="bcol"><div class="bh"><span class="sdot" style="background:${c[0]==="doing"?"var(--acc)":c[0]==="late"?"var(--acc)":"var(--faint)"}"></span>${c[1]}<span class="ct">${c[2].length}</span><div style="flex:1"></div><button class="ibtn">${ic("plus",13)}</button></div>${c[2].map(id=>{const t=TASKS.find(x=>x.id===id);return `<div class="bcard"><div class="id">${t.no}</div><div class="tt">${t.title}</div><div class="meta"><span class="ltag ${t.line}">${t.line==="g1"?"G1":"E2"}</span><span>${t.min}m</span><span style="margin-left:auto" class="mono">${t.due||"—"}</span></div></div>`;}).join("")||`<div class="empty" style="padding:16px"><div class="help">拖拽任务到此</div></div>`}</div>`).join("")}</div>`, `<b>02</b><span class="sep">/</span>BOARD`);
+}
+function vCalendar(){
+  const days=["一","二","三","四","五","六","日"],nums=[16,17,18,19,20,21,22];
+  const ev=[[4,"g","路线工作台重构","10:30",2.5],[4,"g","执行记录写入","14:00",1],[2,"t","确认接口测试","09:00",1.5],[6,"g","答辩演示脚本","16:00",.75],[1,"t","真题训练","19:00",1]];
+  const hours=[9,10,11,12,13,14,15,16,17,18];
+  return shell(`${phead("02 / CALENDAR","CALENDAR","日历","11 月 16 – 22 日",`<button class="btn btn-o btn-sm">今天</button><div class="seg"><button class="on">周</button><button>月</button></div>`)}
+  <div class="cal"><div class="ch" style="border-left:0"></div>${days.map((d,i)=>`<div class="ch ${i===4?"today":""}">周${d}<b>${nums[i]}</b></div>`).join("")}
+   <div class="cgut">${hours.map(h=>`<div>${String(h).padStart(2,"0")}:00</div>`).join("")}</div>
+   ${days.map((d,i)=>`<div class="cday" style="${i===4?"background:var(--acc-soft)":""}">${ev.filter(e=>e[0]===i).map(e=>`<div class="cev ${e[1]}" style="top:${(parseInt(e[3])-9)*46}px;height:${e[4]*46-4}px">${e[2]}<div class="tm">${e[3]}</div></div>`).join("")}${i===4?`<div class="cnow" style="top:${(13.33-9)*46}px"></div>`:""}</div>`).join("")}</div>`, `<b>02</b><span class="sep">/</span>CALENDAR`);
+}
+function vExecution(){
+  const rec=[["今天 10:20","路线工作台重构","45 分钟","推进组件解剖"],["昨天 16:05","执行记录写入","60 分钟","联调通过"],["11-18 09:30","确认接口测试","90 分钟","受阻：契约不一致"]];
+  return shell(`${phead("02 / LOG","LOG","执行记录","保留全部原始记录")}
+  <section class="sect"><table class="tbl"><thead><tr><th>时间</th><th>任务</th><th>投入</th><th>内容</th></tr></thead><tbody>${rec.map(r=>`<tr class="trow"><td class="mono" style="font-size:12px">${r[0]}</td><td style="font-weight:600">${r[1]}</td><td class="muted">${r[2]}</td><td class="muted">${r[3]}</td></tr>`).join("")}</tbody></table></section>`, `<b>02</b><span class="sep">/</span>LOG`);
+}
+function vProposals(){
+  const p=[["rev-2","今天 09:10","待确认",17,"c-acc"],["rev-1","11-16 14:20","已应用 → sv-4",12,"c-fill"],["rev-0","11-12 10:00","已拒绝 · 期限冲突",9,"c-mut"]];
+  return shell(`${phead("03 / HISTORY","HISTORY","方案历史","Proposal → Confirm 闭环")}
+  <section class="sect"><table class="tbl"><thead><tr><th>版本</th><th>生成时间</th><th>状态</th><th>命令</th><th></th></tr></thead><tbody>${p.map(r=>`<tr class="trow" data-act="nav" data-v="review"><td class="mono" style="font-weight:700">${r[0]}</td><td class="muted">${r[1]}</td><td><span class="chip ${r[4]}">${r[2]}</span></td><td class="muted">${r[3]}</td><td><button class="btn btn-g btn-sm">查看</button></td></tr>`).join("")}</tbody></table></section>`, `<b>03</b><span class="sep">/</span>HISTORY`);
+}
+function vSessions(){
+  const s=[["规划助手","今天 09:10","已生成 rev-2：调整期限与投入，新增校对任务。"],["规划助手","11-16 14:18","rev-1 已应用为 sv-4，重读完成。"]];
+  return shell(`${phead("03 / SESSIONS","SESSIONS","会话记录","与规划助手的往来")}
+  <section class="sect">${s.map(m=>`<div class="chat"><span class="av">助</span><div><div class="cn">${m[0]} <span class="faint" style="font-weight:400">${m[1]}</span></div><div class="cx">${m[2]}</div></div></div>`).join("")}<div style="display:flex;gap:10px;margin-top:14px"><input class="inp" placeholder="向规划助手提问…"><button class="btn btn-a">发送</button></div></section>`, `<b>03</b><span class="sep">/</span>SESSIONS`);
+}
+function vDashboard(){
+  return shell(`${phead("05 / STATS","STATS","统计","近 7 天 · 同一数据源")}
+  <div class="grid4" style="margin-bottom:26px">${[["完成率","62%","+6% 本周","up"],["投入","7.5h","今日 75 分钟","up"],["逾期","1","需处理","down"],["线路","2","1 进行中",""]].map(s=>`<div class="stat" style="border-top:2px solid var(--strong);padding-top:10px"><div class="sl">${s[0]}</div><div class="sv">${s[1]}</div><div class="sd ${s[3]}">${s[2]}</div></div>`).join("")}</div>
+  <div class="grid2"><section class="sect">${shead("Minutes","近七天投入 · 来自执行记录")}
+   ${(()=>{const p=[30,45,10,60,35,75,50].map((v,i)=>[i*(380/6)+10,120-v]);const line=p.map((pt,i)=>(i?"L":"M")+pt[0]+","+pt[1]).join(" ");const area=line+` L${p[p.length-1][0]},132 L${p[0][0]},132 Z`;
+   return `<svg viewBox="0 0 400 140" width="100%"><defs><linearGradient id="da" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E8442E" stop-opacity=".22"/><stop offset="1" stop-color="#E8442E" stop-opacity="0"/></linearGradient></defs>${[30,70,110].map(g=>`<line x1="10" y1="${g}" x2="390" y2="${g}" stroke="var(--line)" stroke-width="1"/>`).join("")}<path d="${area}" fill="url(#da)"/><path class="draw" d="${line}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${p.map((pt,i)=>`<circle cx="${pt[0]}" cy="${pt[1]}" r="${i===6?4.5:3}" fill="${i===6?"var(--acc)":"var(--paper)"}" stroke="${i===6?"none":"var(--muted)"}" stroke-width="1.5"/>${i===6?`<text x="${pt[0]}" y="${pt[1]-11}" text-anchor="middle" font-family="var(--display)" font-size="13" font-weight="700" fill="var(--ink)">50</text>`:""}`).join("")}${p.map((pt,i)=>`<text x="${pt[0]}" y="138" text-anchor="middle" font-family="var(--display)" font-size="11" fill="var(--faint)">${["六","日","一","二","三","四","今"][i]}</text>`).join("")}</svg>`;})()}</section>
+  <section class="sect">${shead("Progress","线路进度")}${LINES.map(l=>`<div style="margin-bottom:20px"><div style="display:flex;align-items:baseline;gap:10px;margin-bottom:8px"><span class="dsp" style="font-weight:700;font-size:15px">${l.code}</span><span style="flex:1;font-weight:600;font-size:12.5px">${l.name}</span><span class="dsp" style="font-size:20px;font-weight:700">${l.pct}%</span></div><div class="bar" style="height:6px"><i style="width:${l.pct}%;background:${l.id==="g1"?"var(--acc)":"var(--blue)"}"></i></div></div>`).join("")}</section></div>`, `<b>05</b><span class="sep">/</span>STATS`);
+}
+function vSettings(){
+  return shell(`${phead("06 / CONFIG","CONFIG","模型配置","规划助手所用模型")}
+  <div class="grid2"><section class="sect"><div class="field"><label>规划模型</label><select class="inp"><option>默认规划模型</option><option>备选模型 A</option></select><div class="help">仅影响方案生成，不影响确认写入。</div></div>
+   <div class="field"><label>温度</label><input class="inp" value="0.3"></div>
+   <div class="field"><label>每周投入上限</label><input class="inp" value="12 小时"></div>
+   <button class="btn btn-a">保存配置</button></section>
+   <section class="sect">${shead("Status","连接状态")}<div class="fact"><dt>后端</dt><dd><span class="chip c-fill">已连接</span></dd></div><div class="fact"><dt>模型</dt><dd><span class="chip c-fill">可用</span></dd></div><div class="fact"><dt>数据隔离</dt><dd>按用户</dd></div></section></div>`, `<b>06</b><span class="sep">/</span>CONFIG`);
+}
+function vStyle(){
+  return shell(`${phead("04 / TYPE","TYPE","界面样式","DIN 显示字 · 系统黑体正文 · 等宽数据")}
+  <div class="grid2"><section class="sect">${shead("Scale","字号")}${[[44,"页面标题"],[26,"中文标题"],[15,"小节标签"],[13,"正文"],[11,"微标签"]].map(t=>`<div style="display:flex;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)"><span class="mono faint" style="width:34px;font-size:11px">${t[0]}</span><span style="font-size:${t[0]}px;font-weight:${t[0]>=15?700:400}">${t[1]} GoalRoute</span></div>`).join("")}</section>
+  <section class="sect">${shead("Grid","间距与线")}<div class="fact"><dt>网格</dt><dd>4px</dd></div><div class="fact"><dt>控件高</dt><dd>34px</dd></div><div class="fact"><dt>发丝线</dt><dd>1px / 14% 墨</dd></div><div class="fact"><dt>节顶线</dt><dd>2px 全墨</dd></div><div class="fact"><dt>圆角</dt><dd>≤ 2px</dd></div><div class="fact"><dt>阴影</dt><dd>仅浮层</dd></div></section></div>`, `<b>04</b><span class="sep">/</span>TYPE`);
+}
+function vLogin(){
+  return `<div class="login"><div class="brand"><div style="display:flex;align-items:center;gap:12px"><span class="mark">${ic("route",19)}</span><span class="dsp" style="font-size:17px;letter-spacing:.06em">GoalRoute</span></div>
+   <div style="margin:auto 0">
+    <div class="giant" style="font-size:104px">GOAL<span style="color:var(--acc)">/</span><br>ROUTE</div>
+    <p style="font-size:22px;font-weight:700;line-height:1.5;margin:26px 0 8px">把目标铺成一条线，<br><span style="color:var(--acc)">今天只走一站。</span></p>
+    <p class="muted" style="font-size:13px;line-height:1.8;margin-bottom:26px">目标 = 线路，阶段 = 车站，任务 = 里程刻度。<br>方案先预览，确认才写入正式数据。</p>
+    <div style="margin:0 -10px">${railMap(false)}</div>
+    <div style="display:flex;gap:34px;margin-top:14px">${[["62%","毕业设计线"],["29","任务刻度"],["4","车站"]].map(s=>`<div><div class="dsp" style="font-size:30px;font-weight:700">${s[0]}</div><div class="faint" style="font-size:11px">${s[1]}</div></div>`).join("")}</div>
+   </div>
+   <div class="faint" style="margin-top:auto;font-family:var(--display);font-size:11px;letter-spacing:.14em;text-transform:uppercase">Graduation Project · Local Demo</div></div>
+   <div class="form"><div class="fw"><div class="idx caps" style="color:var(--acc);font-size:12px;margin-bottom:8px">Sign in</div><h2 class="dsp" style="font-size:34px;font-weight:700;margin-bottom:4px">登录</h2><p class="muted" style="margin-bottom:20px;font-size:12.5px">使用工作区账号继续</p>
+    <div class="field"><label>邮箱</label><input class="inp" type="email" placeholder="you@example.com"></div>
+    <div class="field"><label>密码</label><input class="inp" type="password" placeholder="••••••••"></div>
+    <button class="btn btn-a" style="width:100%;justify-content:center;height:38px" data-act="nav" data-v="today">登录</button>
+    <div class="help" style="text-align:center;margin-top:12px">演示环境不发送真实请求</div></div></div></div>`;
+}
+function vMobile(){
+  const sel=TASKS.find(t=>t.id===state.sel);
+  return `<div class="phone"><div class="ptop"><span class="mark" style="width:26px;height:26px">${ic("route",15)}</span><span class="dsp" style="font-size:15px;font-weight:700">GoalRoute</span><div style="flex:1"></div><button class="ibtn" data-act="theme">${ic(state.theme==="light"?"moon":"sun",15)}</button><span class="av">田</span></div>
+  <div class="pmain"><div class="caps" style="font-size:11px;color:var(--acc)">01 / Today</div><div class="dsp" style="font-size:40px;font-weight:700;line-height:1.1;margin:4px 0 2px">今天</div><div class="muted" style="font-size:11.5px;margin-bottom:14px">11-20 周五 · 4 件事</div>
+   ${TASKS.map(t=>`<div class="tblock ${state.sel===t.id?"sel":""} ${t.st==="late"?"late":""}" style="position:static;margin-bottom:10px;height:auto" data-act="sel" data-id="${t.id}"><div class="l1"><span class="ck ${state.checked.has(t.id)?"on":""}" data-act="check" data-id="${t.id}">${state.checked.has(t.id)?ic("check",10):""}</span><span class="tt ${state.checked.has(t.id)?"done":""}">${t.title}</span></div><div class="l2"><span class="ltag ${t.line}">${t.line==="g1"?"G1":"E2"}</span><span class="mono">${t.start}</span><span class="mono">${t.min}m</span><span style="${t.st==="late"?"color:var(--acc)":""}">${t.due||"未排期"}</span></div></div>`).join("")}
+   <div class="tnow" style="position:static;margin:12px 0"><span class="t">13:20</span><span class="l"></span></div>
+   <section class="sect" style="margin-top:16px">${shead("Focus","本次执行")}<div style="font-weight:700;font-size:13px;margin-bottom:10px">${sel.title}</div><div class="field"><label>实际分钟</label><input class="inp" placeholder="45"></div><button class="btn btn-a" style="width:100%;justify-content:center">记录执行</button></section>
+   <section class="sect">${shead("G1","毕业设计线")}<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span class="dsp" style="font-size:26px;font-weight:700">62%</span><span class="faint" style="font-size:11px">前端与联调 · 5/12</span></div>${miniRail(62)}</section>
+  </div>
+  <div class="pnav">${[["today","today","今天"],["goals","goal","目标"],["dashboard","chart","统计"],["settings","cog","设置"]].map(n=>`<button class="${state.view==="mobile"&&n[0]==="today"?"on":""}" data-act="nav" data-v="${n[0]}">${ic(n[1],18)}${n[2]}</button>`).join("")}</div></div>`;
+}
+const RENDER={today:vToday,goal:vGoal,review:vReview,components:vComponents,goals:vGoals,new:vNew,board:vBoard,calendar:vCalendar,execution:vExecution,proposals:vProposals,sessions:vSessions,dashboard:vDashboard,settings:vSettings,style:vStyle,login:vLogin,mobile:vMobile};
+/* overlays */
+function layer(){
+  let h="";
+  if(state.menu){h+=`<div class="menu" style="top:120px;right:60px" role="menu"><button data-act="noop">${ic("doc",14)}打开任务详情</button><button data-act="noop">${ic("clock",14)}改期</button><button data-act="noop">${ic("board",14)}移到看板</button><div class="sep"></div><button class="danger" data-act="noop">${ic("x",14)}删除草稿</button></div>`;}
+  if(state.dialog){h+=`<div class="overlay" data-act="closedialog"><div class="dialog" role="dialog" aria-modal="true"><div class="dh">确认应用 rev-2？</div><div class="db">将把 17 条命令同事务写入为 sv-5，并重读正式数据。未确认前不改动任何任务。</div><div class="df"><button class="btn btn-g" data-act="closedialog">取消</button><button class="btn btn-a" data-act="apply">确认应用</button></div></div></div>`;}
+  if(state.cmdk){h+=`<div class="overlay" data-act="closecmdk" style="place-items:start center;padding-top:12vh"><div class="cmdk"><div class="ci">${ic("search",15)}<input placeholder="搜索任务、目标或命令…" autofocus><span class="kbd">Esc</span></div><div class="cl"><div class="cg">跳转</div>${[["today","今天"],["goal","目标工作区"],["review","方案审阅"],["dashboard","统计"]].map((c,i)=>`<button class="${state.cmdHi===i?"hi":""}" data-act="nav" data-v="${c[0]}">${ic("arrow",13)}${c[1]}</button>`).join("")}<div class="cg">命令</div><button data-act="confirm">${ic("check",13)}确认应用 rev-2<span class="kbd">⏎</span></button><button data-act="theme">${ic("moon",13)}切换深浅色</button></div></div></div>`;}
+  if(state.toast){h+=`<div class="toast">${ic("check",15)}<span>${state.toast}</span></div>`;}
+  $("#layer").innerHTML=h;
+}
+function pbar(){
+  $("#pbar").innerHTML=`<b>GoalRoute v11 · 线集</b>${VIEWS.map(v=>`<button class="${state.view===v[0]?"on":""}" data-act="nav" data-v="${v[0]}">${v[1]}</button>`).join("")}<span class="sp"></span><button data-act="theme">${state.theme==="light"?"深色":"浅色"}</button><button data-act="clean">${state.clean?"显示栏":"隐藏栏"}</button>`;
+}
+function countUps(){
+  if(typeof requestAnimationFrame!=="function")return;
+  if(typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  document.querySelectorAll("[data-count]").forEach(el=>{
+    const target=Number(el.dataset.count);const t0=performance.now();
+    const tick=t=>{const k=Math.min(1,(t-t0)/900);el.textContent=Math.round(target*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(tick);};
+    requestAnimationFrame(tick);
+  });
+}
+function render(){document.documentElement.dataset.theme=state.theme;document.body.classList.toggle("clean",state.clean);$("#app").innerHTML=(RENDER[state.view]||vToday)();pbar();layer();countUps();}
+/* events */
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-act]");if(!el)return;
+  const act=el.dataset.act;
+  if(act==="check"){e.stopPropagation();const id=el.dataset.id;state.checked.has(id)?state.checked.delete(id):state.checked.add(id);render();return;}
+  if(act==="nav"){state.view=el.dataset.v;state.menu=null;state.cmdk=false;state.dialog=null;render();return;}
+  if(act==="backlog"){state.backlog=!state.backlog;render();return;}
+  if(act==="station"){state.stageFilter=el.dataset.s;state.tab="tasks";render();return;}
+  if(act==="clearfilter"){state.stageFilter=null;render();return;}
+  if(act==="sel"){state.sel=el.dataset.id;render();return;}
+  if(act==="tab"){state.tab=el.dataset.t;render();return;}
+  if(act==="theme"){state.theme=state.theme==="light"?"dark":"light";render();return;}
+  if(act==="clean"){state.clean=!state.clean;render();return;}
+  if(act==="diff"){state.diff=!state.diff;render();return;}
+  if(act==="menu"){state.menu=state.menu?null:true;render();return;}
+  if(act==="confirm"){state.dialog=true;state.cmdk=false;render();return;}
+  if(act==="closedialog"){state.dialog=null;render();return;}
+  if(act==="apply"){state.dialog=null;state.applied=true;state.toast="已应用 rev-2 → sv-5，正式数据已重读";render();setTimeout(()=>{state.toast=null;layer();},2600);return;}
+  if(act==="cmdk"){state.cmdk=true;state.cmdHi=0;render();return;}
+  if(act==="closecmdk"){if(e.target===el){state.cmdk=false;render();}return;}
+  if(act==="record"){state.formErr=true;state.toast=null;render();return;}
+  if(act==="formerr"){state.formErr=!state.formErr;render();return;}
+  if(act==="noop"){state.menu=null;render();return;}
+});
+document.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();state.cmdk=!state.cmdk;render();return;}
+  if(e.key==="Escape"){state.cmdk=false;state.dialog=false;state.menu=null;render();return;}
+  if(state.cmdk&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();state.cmdHi=(state.cmdHi+(e.key==="ArrowDown"?1:3))%4;layer();return;}
+});
+/* boot */
+const q=new URLSearchParams(location.search);
+if(q.get("screen"))state.view=q.get("screen");
+else if(location.hash)state.view=location.hash.slice(1);
+if(q.get("theme")==="dark")state.theme="dark";
+if(q.get("clean")==="1")state.clean=true;
+window.addEventListener("hashchange",()=>{state.view=location.hash.slice(1)||"today";render();});
+render();
+</script>
+</body>
+</html>

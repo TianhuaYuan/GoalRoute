@@ -17,7 +17,11 @@
 | [`06-diagrams.md`](06-diagrams.md) | 第 3/5 章 图 | 部署拓扑、确认时序、数据模型、可观测链路（Mermaid 源码） | 待校方模板校准 |
 | [`GoalRoute-毕业设计论文.docx`](GoalRoute-毕业设计论文.docx) | 全文 | **正式 Word 稿**：封面占位、中英文摘要、目录域、第 1–7 章、图表编号、参考文献、附录 A/B | 可用初稿（2026-11-04），数字待 md 定稿后统一在 docx 刷新 |
 | [`figures/`](figures/) | 第 4/6 章 | 图 4-1～4-4、图 6-1（PNG，200 dpi） | 已嵌入 Word；图 4-1、4-2 已于 2026-11-15 按 `06-diagrams.md` 重绘（4-1 前端栈改 Tailwind CSS 4 + Radix UI、迁移改 `0001`–`0009`，并补 Alembic 节点；4-2 补 `model_settings`、`model_settings_audits`，head `0009`、15 张业务表），旧版待替换；4-3/4-4/6-1 未改 |
-| [`school-template-checklist.md`](school-template-checklist.md) | 文末清单 | 24 项待按学校模板调整事项 | 待模板到位 |
+| [`school-template-checklist.md`](school-template-checklist.md) | 文末清单 | 学校规范对照与待调整事项 | 已读取学校规范，待逐项校准 |
+| [`software-design-specification.md`](software-design-specification.md) | 软件设计说明书 | 模块职责、数据约束、确认与对话机制 | 2026-12-01 初稿 |
+| [`software-user-guide.md`](software-user-guide.md) | 软件使用说明书 | 本机启动入口、目标、方案、执行与智能体对话操作 | 2026-12-01 初稿 |
+| [`software-test-report.md`](software-test-report.md) | 测试分析报告 | 本轮测试范围、结果、问题及限制 | 2026-12-01 实测 |
+| [`design-overview-draft.md`](design-overview-draft.md) | 设计总说明 | 按学校设计类模板准备的中文草稿 | 待核对选题、英文和最终表述 |
 | [`../demo/defense-slides.html`](../demo/defense-slides.html) | 答辩 | 15 页自包含 HTML 幻灯片（16:9、键盘翻页、可打印 PDF） | 可投影 |
 | [`../demo/defense-8min-script.md`](../demo/defense-8min-script.md) | 答辩 | 现场演示脚本（照念照点、含兜底）；[`../demo/defense-script-8min.md`](../demo/defense-script-8min.md) 为按 P1–P13 分段的讲稿要点（P14–P15 为补充页） | 可用 |
 | [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md) | 附录 可复现演示 | 从零跑通真实后端的命令与实测输出 | 事实已复跑 |

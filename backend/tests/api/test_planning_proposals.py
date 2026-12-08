@@ -7,14 +7,16 @@ import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, event, select, text
 
 from app.core.config import Settings
 from app.core.db import session_scope
+from app.core.errors import ApiError
 from app.main import create_app
-from app.models.entities import Goal, PlanningAttempt
+from app.models.entities import ExecutionLog, Goal, PlanningAttempt, Proposal, Stage, Task
 
 CSRF_COOKIE = "XSRF-TOKEN"
 CSRF_HEADER = "X-XSRF-TOKEN"
@@ -72,6 +74,10 @@ def app_client() -> Iterator[tuple[TestClient, list[str]]]:
                         {"ids": user_ids},
                     )
                     session.execute(
+                        text("DELETE FROM execution_logs WHERE user_id = ANY(:ids)"),
+                        {"ids": user_ids},
+                    )
+                    session.execute(
                         text("DELETE FROM tasks WHERE goal_id IN "
                              "(SELECT id FROM goals WHERE user_id = ANY(:ids))"),
                         {"ids": user_ids},
@@ -117,7 +123,7 @@ def _create_goal(client: TestClient) -> dict:
             "description": "Local development goal.",
             "category": "learning",
             "priority": "NORMAL",
-            "dueDate": "2026-12-31",
+            "dueDate": (datetime.now(UTC).date() + timedelta(days=60)).isoformat(),
             "weeklyAvailableMinutes": 600,
             "completionCriteria": "Explain it without notes.",
         },
@@ -173,6 +179,207 @@ def _commands(proposal: dict, *, drop_existing: bool = False):
                 }
             )
     return commands
+
+
+def test_planning_releases_database_connection_during_provider_call(app_client, monkeypatch) -> None:
+    import app.api.routes.planning as planning_route
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    original = planning_route.generate_plan
+    checked_out = []
+
+    def observe_connection(*args, **kwargs):
+        checked_out.append(client.app.state.engine.pool.checkedout())
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(planning_route, "generate_plan", observe_connection)
+    response = _attempt(client, goal["goalId"])
+    assert response.status_code == 201, response.text
+    assert checked_out == [0]
+
+
+def test_planning_fails_if_goal_changes_during_provider_call(app_client, monkeypatch) -> None:
+    import app.api.routes.planning as planning_route
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    original = planning_route.generate_plan
+
+    def change_goal(*args, **kwargs):
+        with session_scope(client.app.state.session_factory) as session:
+            row = session.execute(select(Goal).where(Goal.public_id == goal["goalId"])).scalar_one()
+            row.revision += 1
+            session.commit()
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(planning_route, "generate_plan", change_goal)
+    response = _attempt(client, goal["goalId"])
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "FAILED"
+    assert body["failure"]["code"] == "SOURCE_VERSION_CONFLICT"
+    assert body["proposalId"] is None
+
+
+def test_cancelled_attempt_is_not_overwritten_by_a_late_provider_failure(app_client, monkeypatch) -> None:
+    import app.api.routes.planning as planning_route
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+
+    def cancel_then_fail(*args, **kwargs):
+        with session_scope(client.app.state.session_factory) as session:
+            attempt = session.execute(select(PlanningAttempt).where(
+                PlanningAttempt.client_request_id == request_id,
+            )).scalar_one()
+            attempt.cancel_requested_at = datetime.now(UTC)
+            session.commit()
+        raise ApiError(422, "INVALID_PROPOSAL", "invalid")
+
+    request_id = str(uuid.uuid4())
+    monkeypatch.setattr(planning_route, "generate_plan", cancel_then_fail)
+    response = _attempt(client, goal["goalId"], request_id=request_id)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "CANCELLED"
+    assert response.json()["proposalId"] is None
+
+
+def test_cancellation_stops_provider_before_next_tool_round(app_client, monkeypatch) -> None:
+    import app.services.providers as providers
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    request_id = str(uuid.uuid4())
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        with session_scope(client.app.state.session_factory) as session:
+            attempt = session.execute(select(PlanningAttempt).where(
+                PlanningAttempt.client_request_id == request_id,
+            )).scalar_one()
+            attempt.cancel_requested_at = datetime.now(UTC)
+            session.commit()
+        return httpx.Response(200, json={"choices": [{"finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": None, "tool_calls": [{
+                "id": "call-1", "type": "function",
+                "function": {"name": "get_current_plan", "arguments": "{}"},
+            }],
+        }}]})
+
+    provider = providers.OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="key", model="model",
+        transport=httpx.MockTransport(handler),
+    )
+    monkeypatch.setattr(providers, "build_provider", lambda settings: provider)
+    response = _attempt(client, goal["goalId"], request_id=request_id)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "CANCELLED"
+    assert response.json()["proposalId"] is None
+    assert len(calls) == 1
+
+
+def test_provider_call_lease_covers_its_network_timeout(app_client, monkeypatch) -> None:
+    import app.services.providers as providers
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    request_id = str(uuid.uuid4())
+    monkeypatch.setattr(client.app.state, "settings", client.app.state.settings.model_copy(update={
+        "model_timeout_seconds": 60, "attempt_lease_seconds": 30, "planning_deadline_seconds": 120,
+    }))
+    remaining = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        with session_scope(client.app.state.session_factory) as session:
+            attempt = session.execute(select(PlanningAttempt).where(
+                PlanningAttempt.client_request_id == request_id,
+            )).scalar_one()
+            remaining.append((attempt.lease_expires_at - datetime.now(UTC)).total_seconds())
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"commands": ['
+            '{"operation":"CREATE","entityType":"STAGE","targetId":null,"localRef":"s1",'
+            '"after":{"title":"Stage","order":1},"reason":"test"}]}'}}]})
+
+    provider = providers.OpenAICompatibleProvider(
+        base_url="https://example.invalid/v1", api_key="key", model="model",
+        transport=httpx.MockTransport(handler),
+    )
+    monkeypatch.setattr(providers, "build_provider", lambda settings: provider)
+    response = _attempt(client, goal["goalId"], request_id=request_id)
+    assert response.status_code == 201, response.text
+    assert remaining[0] >= 60
+
+
+def test_planning_timeout_includes_wait_for_goal_lock(app_client, monkeypatch) -> None:
+    import app.api.routes.planning as planning_route
+    from tests.api.test_error_inventory import _ControlledTime
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    fake_time = _ControlledTime()
+    monkeypatch.setattr(planning_route, "time", fake_time)
+    monkeypatch.setattr(client.app.state, "settings", client.app.state.settings.model_copy(
+        update={"planning_deadline_seconds": 1},
+    ))
+
+    def after_lock(conn, cursor, statement, parameters, context, executemany):
+        if "FOR UPDATE" in statement and "goals.revision" in statement:
+            fake_time.elapsed = 2
+
+    event.listen(client.app.state.engine, "after_cursor_execute", after_lock)
+    try:
+        response = _attempt(client, goal["goalId"])
+    finally:
+        event.remove(client.app.state.engine, "after_cursor_execute", after_lock)
+    assert response.status_code == 504, response.text
+    assert response.json()["error"]["code"] == "GENERATION_TIMED_OUT"
+
+
+def test_planning_uses_recent_execution_records_without_copying_them_into_proposal(app_client, monkeypatch) -> None:
+    import app.api.routes.planning as planning_route
+
+    client, emails = app_client
+    _register(client, emails)
+    goal = _create_goal(client)
+    with session_scope(client.app.state.session_factory) as session:
+        row = session.execute(select(Goal).where(Goal.public_id == goal["goalId"])).scalar_one()
+        stage = Stage(goal_id=row.id, title="Stage", order_index=1)
+        session.add(stage)
+        session.flush()
+        task = Task(goal_id=row.id, stage_id=stage.id, title="Task", status="BLOCKED",
+                    priority="NORMAL", planned_minutes=30, completion_criteria="Done")
+        session.add(task)
+        session.flush()
+        for index in range(11):
+            session.add(ExecutionLog(user_id=row.user_id, goal_id=row.id, task_id=task.id,
+                                     actual_minutes=10, content=f"record {index}",
+                                     blocked_reason="need help", recorded_at=datetime.now(UTC) + timedelta(seconds=index)))
+        session.commit()
+
+    original = planning_route.generate_plan
+    captured = []
+
+    def observe_context(settings, row, snapshot, **kwargs):
+        captured.extend(snapshot["recentExecutionLogs"])
+        return original(settings, row, snapshot, **kwargs)
+
+    monkeypatch.setattr(planning_route, "generate_plan", observe_context)
+    response = _attempt(client, goal["goalId"])
+    assert response.status_code == 201, response.text
+    assert len(captured) == 10
+    assert captured[0]["content"] == "record 10"
+    assert captured[0]["blockedReason"] == "need help"
+    assert captured[-1]["content"] == "record 1"
+    with session_scope(client.app.state.session_factory) as session:
+        proposal = session.execute(select(Proposal).where(Proposal.public_id == response.json()["proposalId"])).scalar_one()
+        assert "recentExecutionLogs" not in proposal.source_snapshot
 
 
 def test_attempt_creates_a_persisted_proposal(

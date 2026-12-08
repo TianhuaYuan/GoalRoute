@@ -4,15 +4,22 @@ import { Link, useParams } from 'react-router';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/EmptyState';
+import { DelayedSkeleton } from '../components/DelayedSkeleton';
 import { useDemoStore } from '../store';
-import type { GoalCalendar } from '../types';
+import type { GoalCalendar, GoalCalendarEvent } from '../types';
 import { formatMinutes, formatMonthDay } from '../utils/format';
 import FullCalendar from '@fullcalendar/react';
-import type { CalendarRef } from '@fullcalendar/react';
+import dayjs from 'dayjs';
+import { useMediaQuery } from '../lib/useMediaQuery';
+import { TASK_STATUS_LABEL } from '../labels';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
 import zhCnLocale from '@fullcalendar/react/locales/zh-cn';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
+import '../studio-execution.css';
+import { goalChatPath } from '../goal-chat-location';
+import { taskDiscussionIntent } from '../task-discussion';
 
 /** 日历事件只有四类，颜色全部来自语义 token；图例与事件块共用同一组修饰类。 */
 type EventTone = 'normal' | 'done' | 'due-soon' | 'overdue';
@@ -29,28 +36,123 @@ function formatWeekRange(start: string, end: string): string {
   return `${formatMonthDay(start)} – ${formatMonthDay(end)}`;
 }
 
-export function CalendarPage() {
-  const { goalId = '' } = useParams();
-  const { state, error, reset, getCalendar } = useDemoStore();
-  const goal = state.goals.find((item) => item.goalId === goalId);
-  const [calendar, setCalendar] = useState<GoalCalendar | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [monthTitle, setMonthTitle] = useState('');
-  const calendarRef = useRef<CalendarRef>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
+function toneOf(event: GoalCalendarEvent): EventTone {
+  if (event.isCompleted) return 'done';
+  if (event.isOverdue) return 'overdue';
+  return event.isDueSoon ? 'due-soon' : 'normal';
+}
 
-  /** 跨月单元格没有稳定类名，用 data-date 与当前月比对后打标记，样式统一挂在 .gr-cal-outside 上。 */
-  const markOutsideDays = (viewStart: Date) => {
-    const root = wrapRef.current;
-    if (!root) return;
-    const monthKey = `${viewStart.getFullYear()}-${String(viewStart.getMonth() + 1).padStart(2, '0')}`;
-    root.querySelectorAll<HTMLElement>('[role="cell"][data-date]').forEach((cell) => {
-      const date = cell.dataset.date ?? '';
-      cell.classList.toggle('gr-cal-outside', date !== '' && date.slice(0, 7) !== monthKey);
-    });
+function SchedulePanel({ calendar, canChat }: { calendar: GoalCalendar; canChat: boolean }) {
+  const compact = useMediaQuery('(max-width: 767px)');
+  const [view, setView] = useState<'month' | 'agenda' | null>(null);
+  const agenda = view ? view === 'agenda' : compact;
+  const [month, setMonth] = useState(() => calendar.today.slice(0, 7));
+  const [selected, setSelected] = useState<GoalCalendarEvent | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const openEvent = (event: GoalCalendarEvent, element: HTMLElement) => {
+    trigger.current = element;
+    setSelected(event);
+  };
+  const events = useMemo(() => calendar.events.map(event => ({
+    id: event.taskId, title: event.title, start: event.dueDate, allDay: true,
+    className: `gr-cal-event gr-cal-event--${toneOf(event)}`,
+  })), [calendar.events]);
+  const days = useMemo(() => {
+    const result = new Map<string, GoalCalendarEvent[]>();
+    for (const event of calendar.events) {
+      if (!event.dueDate.startsWith(month)) continue;
+      const items = result.get(event.dueDate) ?? [];
+      items.push(event);
+      result.set(event.dueDate, items);
+    }
+    return [...result].sort(([a], [b]) => a.localeCompare(b));
+  }, [calendar.events, month]);
+  const shiftMonth = (offset: number) => {
+    setMonth(current => dayjs(current + '-01').add(offset, 'month').format('YYYY-MM'));
   };
 
+  return (
+    <section className="studio-panel studio-month" aria-label="任务日程">
+      <header className="studio-month-head">
+        <h3 className="studio-section-title" aria-live="polite">{dayjs(month + '-01').format('YYYY 年 M 月')}</h3>
+        <div className="studio-segments" role="group" aria-label="日程视图">
+          <button type="button" aria-pressed={!agenda} onClick={() => setView('month')}>月历</button>
+          <button type="button" aria-pressed={agenda} onClick={() => setView('agenda')}>议程</button>
+        </div>
+      </header>
+      <div className="studio-month-nav" role="group" aria-label="选择月份">
+        <Button variant="outline" size="sm" onClick={() => shiftMonth(-1)}>上月</Button>
+        <Button variant="ghost" size="sm" onClick={() => setMonth(calendar.today.slice(0, 7))}>今天</Button>
+        <Button variant="outline" size="sm" onClick={() => shiftMonth(1)}>下月</Button>
+      </div>
+      {agenda ? (
+        <div className="studio-agenda">
+          {days.length === 0 && <p role="status">本月没有到期任务</p>}
+          {days.map(([date, items]) => (
+            <section key={date} aria-label={date}>
+              <h4><time dateTime={date}>{formatMonthDay(date)}</time></h4>
+              <ul>{items.map(event => (
+                <li key={event.taskId}>
+                  <button type="button" onClick={e => openEvent(event, e.currentTarget)}>
+                    <strong>{event.title}</strong>
+                    <span>{LEGEND.find(item => item.tone === toneOf(event))?.label} · {formatMinutes(event.plannedMinutes)}</span>
+                  </button>
+                </li>
+              ))}</ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="gr-calendar">
+          <FullCalendar
+            key={month}
+            plugins={[dayGridPlugin]}
+            initialView="dayGridMonth"
+            initialDate={month + '-01'}
+            now={calendar.today}
+            locales={[zhCnLocale]}
+            locale="zh-cn"
+            height="auto"
+            events={events}
+            dayCellClass={day => day.isOther ? 'gr-cal-outside' : ''}
+            eventInteractive
+            eventContent={arg => <div className="gr-cal-event__title">{arg.event.title}</div>}
+            eventDidMount={info => info.el.setAttribute('title', info.event.title)}
+            eventClick={info => {
+              const event = calendar.events.find(item => item.taskId === info.event.id);
+              if (event) openEvent(event, info.el);
+            }}
+            headerToolbar={false}
+          />
+        </div>
+      )}
+      <Dialog open={selected !== null} onOpenChange={open => { if (!open) setSelected(null); }}>
+        <DialogContent className="studio-exec-dialog" onCloseAutoFocus={event => {
+          event.preventDefault();
+          trigger.current?.focus();
+        }}>
+          <DialogHeader>
+            <DialogTitle>{selected?.title}</DialogTitle>
+            {selected && <DialogDescription>
+              {TASK_STATUS_LABEL[selected.status]} · {selected.dueDate} 到期 · 预计 {formatMinutes(selected.plannedMinutes)}
+            </DialogDescription>}
+          </DialogHeader>
+          {selected && <Button asChild><Link to={`/goals/${calendar.goalId}/execution?taskId=${selected.taskId}`}>记录进展</Link></Button>}
+          {selected && canChat && <Button variant="outline" asChild><Link to={goalChatPath(calendar.goalId)} state={{ handoffSource: 'calendar', handoffIntent: taskDiscussionIntent(selected.title) }}>和助手讨论</Link></Button>}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+export function CalendarPage() {
+  const { goalId = '' } = useParams();
+  const { state, loading, error, reset, getCalendar, mode } = useDemoStore();
+  const goal = state.goals.find((item) => item.goalId === goalId);
+  const [data, setCalendar] = useState<GoalCalendar | null>(null);
+  const calendar = data?.goalId === goalId ? data : null;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => {
     if (!goalId) return;
     let cancelled = false;
@@ -70,28 +172,6 @@ export function CalendarPage() {
     };
   }, [goalId, getCalendar, reloadKey]);
 
-  const events = useMemo(
-    () =>
-      (calendar?.events ?? []).map((event) => {
-        const tone: EventTone = event.isCompleted
-          ? 'done'
-          : event.isOverdue
-            ? 'overdue'
-            : event.isDueSoon
-              ? 'due-soon'
-              : 'normal';
-        return {
-          id: event.taskId,
-          title: event.title,
-          start: event.dueDate,
-          allDay: true,
-          // 只给修饰类，底色/文字/左侧色条都在 CSS 里按语义 token 取，深浅主题同一套。
-          className: `gr-cal-event gr-cal-event--${tone}`,
-        };
-      }),
-    [calendar],
-  );
-
   if (error) {
     return (
       <div className="w-full">
@@ -108,6 +188,8 @@ export function CalendarPage() {
       </div>
     );
   }
+
+  if (loading) return <DelayedSkeleton active label="正在读取目标" rows={4} />;
 
   if (!goal) {
     return (
@@ -127,7 +209,7 @@ export function CalendarPage() {
   }
 
   return (
-    <div className="w-full">
+    <div className="studio-exec studio-calendar">
       {loadError ? (
         <div className="mb-4">
           <Alert
@@ -143,15 +225,20 @@ export function CalendarPage() {
           />
         </div>
       ) : null}
-      <div className="gr-calendar-legend" aria-label="日历图例">
+      {!calendar && !loadError && <DelayedSkeleton active label="正在读取日历排期" rows={4} />}
+      {calendar && <header className="studio-head">
+        <div><h2>任务排期</h2><p>已排期 {calendar.events.length} 项 · 未排期 {calendar.unscheduledTaskCount} 项</p></div>
+        {calendar.unscheduledTaskCount > 0 && <Button variant="outline" size="sm" asChild><Link to={`/goals/${goal.goalId}/tasks`}>查看任务列表</Link></Button>}
+      </header>}
+      {calendar && <div className="gr-calendar-legend" aria-label="日历图例">
         {LEGEND.map((item) => (
           <span key={item.tone} className={`gr-cal-legend__item gr-cal-legend__item--${item.tone}`}>
             <span className="gr-cal-legend__swatch" aria-hidden="true" />
             {item.label}
           </span>
         ))}
-      </div>
-      {calendar && events.length === 0 ? (
+      </div>}
+      {calendar && calendar.events.length === 0 ? (
         <EmptyState
           title="还没有带期限的任务"
           description="去任务列表，给任务写上期限。"
@@ -163,57 +250,11 @@ export function CalendarPage() {
           }
         />
       ) : null}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h2 className="m-0 text-lg leading-6 font-semibold text-foreground">{monthTitle}</h2>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="h-10" onClick={() => calendarRef.current?.getApi().prev()}>
-            上月
-          </Button>
-          <Button variant="outline" size="sm" className="h-10" onClick={() => calendarRef.current?.getApi().next()}>
-            下月
-          </Button>
-          <Button variant="ghost" size="sm" className="h-10" onClick={() => calendarRef.current?.getApi().today()}>
-            今天
-          </Button>
-        </div>
-      </div>
-      <div className="gr-calendar" ref={wrapRef}>
-        <FullCalendar
-          // 事件是异步载入的；用 key 在数据到达后重挂一次，initialDate 才会落到第一个事件所在的月份。
-          key={calendar ? 'loaded' : 'pending'}
-          ref={calendarRef}
-          plugins={[dayGridPlugin]}
-          initialView="dayGridMonth"
-          initialDate={events[0]?.start ?? (goal.dueDate || undefined)}
-          height="auto"
-          locales={[zhCnLocale]}
-          locale="zh-cn"
-          events={events}
-          // FullCalendar 7 的内部类名是压缩后的（fc-XX），样式挂不上去；
-          // 这里用自己的节点承接标题，窄屏两行截断才有一致的落点。
-          eventContent={(arg) => <div className="gr-cal-event__title">{arg.event.title}</div>}
-          eventDidMount={(info) => {
-            // 小屏事件块默认两行截断，完整标题挂在 title 上；点事件块可展开/收起（仅 <768 生效）。
-            info.el.setAttribute('title', `${info.event.title}（点一下展开或收起）`);
-          }}
-          eventClick={(info) => {
-            info.el.classList.toggle('gr-cal-event--open');
-          }}
-          datesSet={(arg) => {
-            setMonthTitle(arg.view.title);
-            // currentStart 是可见区间的起点（月视图会从上一月的周一开始），
-            // 主月份要用 getDate() 取到的锚点日期，否则跨月标记会整体错一个月。
-            const anchor = calendarRef.current?.getApi().getDate() ?? arg.view.currentStart;
-            markOutsideDays(anchor);
-            // datesSet 早于部分单元格布局完成，下一帧再补一次，避免跨月标记漏刷。
-            requestAnimationFrame(() => markOutsideDays(anchor));
-          }}
-          headerToolbar={false}
-        />
-      </div>
-      {calendar && events.length > 0 ? (
-        <>
-          <h2 className="mt-12 mb-3 text-lg leading-6 font-semibold text-foreground">每周负载</h2>
+      {calendar && calendar.events.length > 0 && <div className="studio-schedule">
+        <SchedulePanel key={calendar.goalId} calendar={calendar} canChat={mode === 'api'} />
+        <section className="studio-panel studio-load" aria-label="每周负载">
+          <h2 className="mb-2 text-lg font-semibold text-foreground">每周负载</h2>
+          <p className="mb-3 text-xs text-muted-foreground">按任务期限，将预计用时与每周可投入时间对照。</p>
           {calendar.weeks.length === 0 ? (
             <EmptyState
               title="还没有周负载"
@@ -230,6 +271,7 @@ export function CalendarPage() {
               {calendar.weeks.map((week) => (
                 <li key={week.weekStart} className="border-b border-[var(--gr-hairline)] py-3">
                   <p className="m-0 text-sm font-medium text-foreground">{formatWeekRange(week.weekStart, week.weekEnd)}</p>
+                  {week.loadRate != null && <div className="studio-load-track" aria-hidden="true" data-over={week.loadRate > 1}><i style={{ width: `${Math.max(0, Math.min(1, week.loadRate)) * 100}%` }} /></div>}
                   <p className="m-0 mt-1 flex flex-col gap-0.5 text-xs leading-5 text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-4">
                     <span>
                       待完成{' '}
@@ -246,7 +288,7 @@ export function CalendarPage() {
                     <span>
                       负载{' '}
                       <span className="tabular-nums text-foreground">
-                        {typeof week.loadRate === 'number' ? `${Math.round(week.loadRate * 100)}%` : '—'}
+                        {typeof week.loadRate === 'number' ? `${Math.round(week.loadRate * 100)}%${week.loadRate > 1 ? ' · 超出容量' : ''}` : '—'}
                       </span>
                     </span>
                   </p>
@@ -254,8 +296,8 @@ export function CalendarPage() {
               ))}
             </ul>
           )}
-        </>
-      ) : null}
+        </section>
+      </div>}
     </div>
   );
 }

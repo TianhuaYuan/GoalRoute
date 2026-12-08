@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { CalendarDays, ChartNoAxesCombined, ChevronLeft, Clock3, FileClock, Flag, ListChecks, MessagesSquare, NotebookPen, ScanText } from 'lucide-react';
 import { DelayedSkeleton } from './DelayedSkeleton';
 import { EmptyState } from './EmptyState';
 import { Button } from './ui/button';
@@ -26,6 +27,7 @@ import { TaskViewSwitch } from './TaskViewSwitch';
 import type { PriorityLabel } from '../types';
 import { DATE_PLACEHOLDER, parseDateInput } from '../utils/dateInput';
 import { formatDateCN, formatMinutes } from '../utils/format';
+import { goalChatPath } from '../goal-chat-location';
 
 interface GoalTab {
   key: string;
@@ -34,13 +36,14 @@ interface GoalTab {
   to: string;
 }
 
+const TAB_ICONS = { overview: Flag, tasks: ListChecks, execution: NotebookPen, planning: ScanText, proposals: FileClock, sessions: MessagesSquare };
 const TABS: GoalTab[] = [
   { key: 'overview', label: '概览', to: '' },
   { key: 'tasks', label: '阶段任务', to: 'tasks' },
   { key: 'execution', label: '执行记录', to: 'execution' },
   { key: 'planning', label: '方案预览', to: 'planning' },
   { key: 'proposals', label: '方案历史', to: 'proposals' },
-  { key: 'sessions', label: '会话记录', to: 'sessions' },
+  { key: 'sessions', label: '智能体对话', to: 'sessions' },
 ];
 
 /** 列表 / 看板 / 日历是同一份任务的三种看法，挂在「阶段任务」下面，不另开主导航。 */
@@ -79,6 +82,8 @@ function GoalTabNav({
   pending: boolean;
 }) {
   const navRef = useRef<HTMLElement>(null);
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   useLayoutEffect(() => {
     const nav = navRef.current;
@@ -91,35 +96,49 @@ function GoalTabNav({
   }, [activeKey, pending]);
 
   return (
-    <nav
-      ref={navRef}
-      aria-label="目标视图"
-      className="mt-4 min-w-0 max-w-full overflow-x-auto overscroll-x-contain border-b border-[var(--gr-hairline)] [scrollbar-width:thin]"
-    >
-      <ul className="-mb-px flex w-max min-w-full list-none gap-1 p-0 pr-4">
-        {TABS.map((tab) => {
-          const active = tab.key === activeKey;
-          return (
-            <li key={tab.key} className="shrink-0">
-              <Link
-                to={tab.to ? `${base}/${tab.to}` : base}
-                aria-current={active ? 'page' : undefined}
-                className={
-                  active
-                    ? 'inline-flex h-9 items-center gap-1.5 border-b-2 border-[var(--gr-accent)] px-3 text-[14px] leading-5 font-medium whitespace-nowrap text-foreground'
-                    : 'inline-flex h-9 items-center gap-1.5 border-b-2 border-transparent px-3 text-[14px] leading-5 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground'
-                }
-              >
-                {tab.label}
-                {tab.key === 'planning' && pending ? (
-                  <span className="text-2xs font-medium text-[var(--gr-warning-fg)]">待确认</span>
-                ) : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <>
+      <div className="studio-goal-picker">
+        <label>
+          <span>当前视图</span>
+          <select value={pathname.replace(/\/$/, '')} onChange={(event) => navigate(event.target.value)}>
+            <option value={base}>概览</option>
+            <optgroup label="阶段任务">{TASK_VIEWS.map((view) =>
+              <option key={view.leaf} value={`${base}/${view.leaf}`}>任务{view.label}</option>)}</optgroup>
+            {TABS.filter((tab) => tab.key !== 'overview' && tab.key !== 'tasks').map((tab) =>
+              <option key={tab.key} value={tab.key === 'sessions' ? goalChatPath(base.slice('/goals/'.length)) : `${base}/${tab.to}`}>{tab.label}{tab.key === 'planning' && pending ? ' · 待确认' : ''}</option>)}
+          </select>
+        </label>
+        <Link to={goalChatPath(base.slice('/goals/'.length))} className="studio-backlink shrink-0">
+            <MessagesSquare size={15} aria-hidden="true" />打开目标对话
+        </Link>
+      </div>
+      <nav
+        ref={navRef}
+        aria-label="目标视图"
+        className="studio-goal-nav"
+      >
+        <ul className="flex w-max min-w-full list-none">
+          {TABS.map((tab) => {
+            const active = tab.key === activeKey;
+            const Icon = TAB_ICONS[tab.key as keyof typeof TAB_ICONS];
+            return (
+              <li key={tab.key} className="shrink-0">
+                <Link
+                  to={tab.key === 'sessions' ? goalChatPath(base.slice('/goals/'.length)) : tab.to ? `${base}/${tab.to}` : base}
+                  aria-current={active ? 'page' : undefined}
+                  className="studio-goal-tab"
+                >
+                  <Icon size={15} aria-hidden="true" />{tab.label}
+                  {tab.key === 'planning' && pending ? (
+                    <span className="text-2xs font-medium text-[var(--gr-warning-fg)]">待确认</span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }
 
@@ -166,7 +185,7 @@ export function GoalShell() {
     );
   }
 
-  if (error) {
+  if (error && !(goal && activeKey === 'sessions')) {
     return (
       <div className="w-full">
         <EmptyState
@@ -202,9 +221,9 @@ export function GoalShell() {
   );
 
   const primary = pending
-    ? { label: '查看待确认方案', to: `${base}/planning` }
+    ? { label: '查看方案', to: `${base}/planning` }
     : tasks.length > 0
-      ? { label: '记录执行', to: `${base}/execution` }
+      ? { label: '记录进展', to: `${base}/execution` }
       : { label: '查看方案', to: `${base}/planning` };
 
   const secondary = [
@@ -216,7 +235,7 @@ export function GoalShell() {
   ].filter((item) => item.to !== primary.to);
 
   /** 方案预览 tab 自己就是待确认方案的落点，页头不再放一个指向当前页的主操作。 */
-  const hideSelfPrimary = pending && activeKey === 'planning';
+  const hideSelfPrimary = location.pathname === primary.to;
 
   const openEdit = () => {
     setEditValues({
@@ -276,15 +295,32 @@ export function GoalShell() {
 
   return (
     <div className="w-full min-w-0">
-      <header>
+      {leaf === 'sessions' ? <header className="studio-chat-goal-head">
+        <Link to={base} className="studio-backlink"><ChevronLeft size={14} aria-hidden="true" />目标概览</Link>
+        <h1 title={goal.title}>{goal.title}</h1>
+        <div className="studio-chat-goal-actions">
+          {pending && <Button asChild variant="outline" size="sm"><Link to={`${base}/planning`}>方案待确认</Link></Button>}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="sm">目标工作区</Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              <DropdownMenuItem asChild><Link to={base}>目标概览</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={`${base}/tasks`}>阶段任务</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={`${base}/execution`}>执行记录</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={`${base}/planning`}>方案预览</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={`${base}/calendar`}>日历</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={`${base}/proposals`}>方案历史</Link></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header> : <header className="studio-goal-head">
         <p className="m-0 mb-2 text-sm text-muted-foreground">
-          <Link to="/goals" className="hover:text-foreground hover:underline">
-            目标
+          <Link to="/goals" className="studio-backlink">
+            <ChevronLeft size={14} aria-hidden="true" />我的目标
           </Link>
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h1
-            className="m-0 min-w-0 truncate text-2xl font-semibold tracking-[-0.02em] text-foreground max-md:text-lg"
+            className="m-0 min-w-0 break-words text-2xl font-semibold tracking-[-0.02em] text-foreground max-md:text-lg"
             title={goal.title}
           >
             {goal.title}
@@ -308,29 +344,29 @@ export function GoalShell() {
               </DropdownMenuContent>
             </DropdownMenu>
             {hideSelfPrimary ? null : (
-              <Button size="sm" onClick={() => navigate(primary.to)}>
+              <Button size="sm" variant={pending ? 'outline' : 'default'} onClick={() => navigate(primary.to)}>
                 {primary.label}
               </Button>
             )}
           </div>
         </div>
-        <p className="m-0 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground tabular-nums">
-          <span>{`截止日 ${goal.dueDate ? formatDateCN(goal.dueDate) : '未设置'}`}</span>
-          <span>{`每周 ${formatMinutes(goal.weeklyAvailableMinutes)}`}</span>
-          <span>{`完成率 ${completion}`}</span>
+        <p className="studio-goal-facts">
+          <span><CalendarDays size={14} aria-hidden="true" />{`截止日 ${goal.dueDate ? formatDateCN(goal.dueDate) : '未设置'}`}</span>
+          <span><Clock3 size={14} aria-hidden="true" />{`每周 ${formatMinutes(goal.weeklyAvailableMinutes)}`}</span>
+          <span><ChartNoAxesCombined size={14} aria-hidden="true" />{`完成率 ${completion}`}</span>
           <span>{`${tasks.length} 个任务`}</span>
         </p>
-      </header>
+      </header>}
 
-      <GoalTabNav activeKey={activeKey} base={base} pending={pending} />
+      {leaf !== 'sessions' && <GoalTabNav activeKey={activeKey} base={base} pending={pending} />}
 
       {TASK_VIEW_LEAVES.has(leaf) ? (
-        <div className="flex items-center pt-3">
+        <div className="studio-task-switch flex items-center pt-3">
           <TaskViewSwitch goalId={goalId} current={leaf === 'board' ? 'board' : leaf === 'calendar' ? 'calendar' : 'list'} />
         </div>
       ) : null}
 
-      <div className="pt-6">
+      <div className={`studio-goal-content ${leaf === 'sessions' ? 'studio-chat-content' : 'pt-6'}`}>
         <Outlet />
       </div>
 

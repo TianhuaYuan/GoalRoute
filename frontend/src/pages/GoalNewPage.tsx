@@ -1,175 +1,177 @@
-import { useState } from 'react';
-import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { CalendarDays, Flag, ListChecks, NotebookPen, Target } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { PageContainer } from '../components/PageContainer';
+import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Select } from '../components/ui/select';
 import { Textarea } from '../components/ui/textarea';
-import { PageContainer } from '../components/PageContainer';
 import { useDemoStore } from '../store';
 import type { PriorityLabel } from '../types';
+import type { GoalDraftDto } from '../api/client';
 import { DATE_PLACEHOLDER, parseDateInput } from '../utils/dateInput';
+import '../studio-forms.css';
+
+function Field({ id, label, error, children }: {
+  id: string; label: string; error?: string; children: ReactNode;
+}) {
+  return (
+    <div className="sf-row">
+      <label htmlFor={id}>{label}</label>
+      <div className="sf-control">
+        {children}
+        {error && <p className="sf-error" id={id + '-error'} role="alert">{error}</p>}
+      </div>
+    </div>
+  );
+}
 
 export function GoalNewPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const suggested = location.state?.fromAssistant === true ? location.state?.goalDraft as GoalDraftDto | undefined : undefined;
+  const sourceText = suggested && typeof location.state?.sourceText === 'string' ? location.state.sourceText : '';
+  const sourceLabel = location.state?.sourceLabel === 'conversation' ? '查看对话整理的要求' : '查看你的原始描述';
+  const sourceMessageId = typeof location.state?.sourceMessageId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(location.state.sourceMessageId)
+    ? location.state.sourceMessageId : undefined;
+  const returnTo = typeof location.state?.returnTo === 'string' &&
+    /^\/(?:assistant\/chat|goals\/[A-Za-z0-9_-]+\/sessions)\?session=[A-Za-z0-9_-]+$/.test(location.state.returnTo)
+    ? location.state.returnTo : suggested ? '/assistant' : '/goals';
   const { createGoal, mode } = useDemoStore();
-  const mock = mode === 'mock';
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('学习');
-  const [priority, setPriority] = useState<PriorityLabel>('中');
-  const [dueDate, setDueDate] = useState('');
-  const [weeklyHours, setWeeklyHours] = useState('');
-  const [criteria, setCriteria] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState({
+    title: typeof suggested?.title === 'string' ? suggested.title : '',
+    category: typeof suggested?.category === 'string' ? suggested.category : '学习',
+    priority: (suggested?.priority === '高' || suggested?.priority === '低' ? suggested.priority : '中') as PriorityLabel,
+    dueDate: typeof suggested?.dueDate === 'string' ? suggested.dueDate : '',
+    weeklyHours: typeof suggested?.weeklyAvailableMinutes === 'number' ? String(suggested.weeklyAvailableMinutes / 60) : '',
+    criteria: typeof suggested?.completionCriteria === 'string' ? suggested.completionCriteria : '',
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [draftUsed, setDraftUsed] = useState(false);
+  const due = parseDateInput(draft.dueDate);
+  const minutes = Math.round(Number(draft.weeklyHours) * 60);
+  const validHours = draft.weeklyHours.trim() !== '' && Number(draft.weeklyHours) >= 0 && Number.isFinite(minutes);
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  function bind(key: Exclude<keyof typeof draft, 'priority'>) {
+    const id = 'goal-' + key;
+    return {
+      id, value: draft[key], 'aria-invalid': !!errors[key],
+      'aria-describedby': errors[key] ? id + '-error' : undefined,
+      onChange(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+        const value = event.target.value;
+        setDraft(current => ({ ...current, [key]: value }));
+        setErrors(current => ({ ...current, [key]: '' }));
+      },
+    };
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving || draftUsed) return;
     const next: Record<string, string> = {};
-    if (!title.trim()) next.title = '填写标题';
-    if (!category.trim()) next.category = '填写分类';
-    const due = parseDateInput(dueDate);
-    if (due === null) next.dueDate = `用 ${DATE_PLACEHOLDER}，例如 2026-12-29`;
-    else if (!due) next.dueDate = '选择截止日';
-    if (weeklyHours.trim() === '' || Number(weeklyHours) < 0) next.weeklyHours = '填写每周可投入';
-    if (!criteria.trim()) next.criteria = '填写完成标准';
-    setFieldErrors(next);
-    if (Object.keys(next).length > 0 || !due) return;
-    void (async () => {
-      const result = await createGoal({
-        title: title.trim(),
-        category: category.trim(),
-        priority,
-        dueDate: due,
-        weeklyAvailableMinutes: Math.round(Number(weeklyHours) * 60),
-        completionCriteria: criteria.trim(),
-      });
+    if (!draft.title.trim()) next.title = '给目标起一个名字。';
+    if (!draft.category.trim()) next.category = '填写目标分类。';
+    if (!due) next.dueDate = due === null ? '请输入有效日期，格式为 YYYY-MM-DD。' : '填写截止日期。';
+    if (!validHours) next.weeklyHours = '填写每周可投入的小时数，最少为 0。';
+    if (!draft.criteria.trim()) next.criteria = '写下判断目标完成的标准。';
+    setErrors(next);
+    if (Object.keys(next).length || !due) {
+      document.getElementById('goal-' + Object.keys(next)[0])?.focus();
+      return;
+    }
+    setSaving(true);
+    try {
+      const goalInput = {
+        title: draft.title.trim(), category: draft.category.trim(), priority: draft.priority,
+        dueDate: due, weeklyAvailableMinutes: minutes, completionCriteria: draft.criteria.trim(),
+      };
+      const result = sourceMessageId ? await createGoal(goalInput, sourceMessageId) : await createGoal(goalInput);
       if (result.ok) {
         toast.success(result.message);
-        navigate('/goals');
+        navigate(sourceMessageId ? returnTo : suggested ? '/assistant' : '/goals', { replace: true });
+      } else if (result.code === 'DRAFT_ALREADY_USED' && sourceMessageId) {
+        setDraftUsed(true);
       } else {
         toast.error(result.message);
       }
-    })();
-  };
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <PageContainer
-      title="新建目标"
-    >
-      <p className="m-0 mb-6 max-w-[40em] text-sm leading-6 text-muted-foreground">
-        写上期限、每周能投入的时间和完成标准。创建之后可以再生成初始计划。
-      </p>
-      <form className="grid max-w-[560px] gap-4 border-t border-[var(--gr-hairline)] pt-6" onSubmit={submit} noValidate>
-        <div className="grid gap-2">
-          <Label htmlFor="goal-title">标题</Label>
-          <Input
-            id="goal-title"
-            placeholder="例如：八周 Python 基础"
-            value={title}
-            aria-invalid={fieldErrors.title ? true : undefined}
-            aria-describedby={fieldErrors.title ? 'goal-title-error' : undefined}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-          {fieldErrors.title ? (
-            <p id="goal-title-error" className="text-sm text-destructive" role="alert">
-              {fieldErrors.title}
-            </p>
-          ) : null}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="goal-category">分类</Label>
-          <Input
-            id="goal-category"
-            value={category}
-            aria-invalid={fieldErrors.category ? true : undefined}
-            aria-describedby={fieldErrors.category ? 'goal-category-error' : undefined}
-            onChange={(event) => setCategory(event.target.value)}
-          />
-          {fieldErrors.category ? (
-            <p id="goal-category-error" className="text-sm text-destructive" role="alert">
-              {fieldErrors.category}
-            </p>
-          ) : null}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="goal-priority">{mock ? '优先级（演示）' : '优先级'}</Label>
-          <Select
-            id="goal-priority"
-            value={priority}
-            ariaLabel={mock ? '优先级（演示）' : '优先级'}
-            onChange={(value) => setPriority(value as PriorityLabel)}
-            options={[
-              { value: '高', label: mock ? '高（演示）' : '高' },
-              { value: '中', label: mock ? '中（演示）' : '中' },
-              { value: '低', label: mock ? '低（演示）' : '低' },
-            ]}
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="goal-due">截止日</Label>
-          <Input
-            id="goal-due"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder={DATE_PLACEHOLDER}
-            aria-label="截止日"
-            value={dueDate}
-            aria-invalid={fieldErrors.dueDate ? true : undefined}
-            aria-describedby={fieldErrors.dueDate ? 'goal-due-error' : undefined}
-            onChange={(event) => setDueDate(event.target.value)}
-          />
-          {fieldErrors.dueDate ? (
-            <p id="goal-due-error" className="text-sm text-destructive" role="alert">
-              {fieldErrors.dueDate}
-            </p>
-          ) : null}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="goal-weekly">每周可投入（小时）</Label>
-          <Input
-            id="goal-weekly"
-            type="number"
-            min={0}
-            step={0.5}
-            aria-label="每周可投入（小时）"
-            value={weeklyHours}
-            aria-invalid={fieldErrors.weeklyHours ? true : undefined}
-            aria-describedby={fieldErrors.weeklyHours ? 'goal-weekly-error' : undefined}
-            onChange={(event) => setWeeklyHours(event.target.value)}
-          />
-          {fieldErrors.weeklyHours ? (
-            <p id="goal-weekly-error" className="text-sm text-destructive" role="alert">
-              {fieldErrors.weeklyHours}
-            </p>
-          ) : null}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="goal-criteria">完成标准</Label>
-          <Textarea
-            id="goal-criteria"
-            rows={4}
-            placeholder="做到什么程度算完成"
-            value={criteria}
-            aria-invalid={fieldErrors.criteria ? true : undefined}
-            aria-describedby={fieldErrors.criteria ? 'goal-criteria-error' : undefined}
-            onChange={(event) => setCriteria(event.target.value)}
-          />
-          {fieldErrors.criteria ? (
-            <p id="goal-criteria-error" className="text-sm text-destructive" role="alert">
-              {fieldErrors.criteria}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex items-center justify-end gap-2 border-t border-[var(--gr-hairline)] pt-4">
-          <Button type="button" variant="outline" onClick={() => navigate('/goals')}>
-            取消
-          </Button>
-          <Button type="submit">创建目标</Button>
-        </div>
-      </form>
+    <PageContainer title="新建目标" meta={mode === 'mock' ? '创建后，目标会加入当前演示工作区。' : '创建后，可在目标详情中生成初始计划。'}>
+      <div className="sf-page">
+        {draftUsed && <Alert tone="error" title="该草稿已创建过目标"
+          description="本次表单内容与已创建的目标不同。请返回原对话查看结果；如需另建目标，请开始新的创建流程。"
+          action={<Button asChild variant="outline"><Link to={returnTo}>返回对话查看目标</Link></Button>} />}
+        {suggested && <div className="sf-draft-origin">
+          <p className="sf-hint">请检查整理出的内容，并补充未填写的部分；确认创建前不会保存目标。</p>
+          {(!suggested.category || !suggested.priority) && <p className="sf-hint">未指定的分类或优先级使用页面默认值，可以修改。</p>}
+          {sourceText && <details><summary>{sourceLabel}</summary><p>{sourceText}</p></details>}
+        </div>}
+        <nav className="sf-jumps" aria-label="新建目标页内导航">
+          <a href="#goal-fields">填写目标</a><a href="#goal-preview">查看草稿</a>
+        </nav>
+        <form className="sf-layout" noValidate onSubmit={submit}>
+          <fieldset id="goal-fields" className="sf-stack" disabled={saving} aria-label="目标设置">
+            <section className="sf-group">
+              <h2><Target aria-hidden="true" />目标信息</h2>
+              <Field id="goal-title" label="标题" error={errors.title}>
+                <Input {...bind('title')} placeholder="例如，完成我的第一个 Python 项目" />
+              </Field>
+              <Field id="goal-category" label="分类" error={errors.category}>
+                <Input {...bind('category')} />
+              </Field>
+              <div className="sf-row">
+                <span id="goal-priority-label">优先级</span>
+                <div className="sf-segments" role="radiogroup" aria-labelledby="goal-priority-label">
+                  {(['低', '中', '高'] as const).map(value => (
+                    <label key={value}>
+                      <input type="radio" name="priority" checked={draft.priority === value}
+                        onChange={() => setDraft(current => ({ ...current, priority: value }))} />
+                      <span>{value}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </section>
+            <section className="sf-group">
+              <h2><CalendarDays aria-hidden="true" />时间安排</h2>
+              <Field id="goal-dueDate" label="截止日" error={errors.dueDate}>
+                <Input {...bind('dueDate')} placeholder={DATE_PLACEHOLDER} autoComplete="off" />
+              </Field>
+              <Field id="goal-weeklyHours" label="每周可投入（小时）" error={errors.weeklyHours}>
+                <Input {...bind('weeklyHours')} type="number" min={0} step="any" placeholder="例如，4.5" />
+              </Field>
+            </section>
+            <section className="sf-group">
+              <h2><ListChecks aria-hidden="true" />验收条件</h2>
+              <Field id="goal-criteria" label="完成标准" error={errors.criteria}>
+                <Textarea {...bind('criteria')} rows={3} placeholder="你会用什么成果来确认目标完成？" />
+              </Field>
+            </section>
+          </fieldset>
+          <aside id="goal-preview" className="sf-summary" aria-labelledby="draft-heading">
+            <div className="sf-summary-head">
+              <h2 id="draft-heading"><NotebookPen aria-hidden="true" />草稿预览</h2>
+              <h3>{draft.title.trim() || '未命名目标'}</h3>
+              <p>{draft.category.trim() || '待填写分类'} · {draft.priority}优先级</p>
+            </div>
+            <dl className="sf-facts">
+              <div><dt>截止日</dt><dd>{due || (due === null ? '日期待修正' : '待填写')}</dd></div>
+              <div><dt>每周投入</dt><dd>{validHours ? minutes + ' 分钟' : '待填写'}</dd></div>
+            </dl>
+            <div className="sf-summary-note"><h4>完成标准</h4><p>{draft.criteria.trim() || '待填写'}</p></div>
+            <div className="sf-actions">
+              <Button type="submit" disabled={saving || draftUsed}><Flag aria-hidden="true" />{saving ? '创建中…' : '创建目标'}</Button>
+              <Button asChild variant="ghost"><Link to={returnTo}>取消</Link></Button>
+            </div>
+          </aside>
+        </form>
+      </div>
     </PageContainer>
   );
 }
