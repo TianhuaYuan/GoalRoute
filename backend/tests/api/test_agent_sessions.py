@@ -268,8 +268,10 @@ def test_session_search_is_scoped_and_paginates_literal_titles(app_client) -> No
 
 
 def test_assistant_observations_prioritize_overdue_and_blocked_goals(app_client) -> None:
-    from sqlalchemy import select
     from zoneinfo import ZoneInfo
+
+    from sqlalchemy import select
+
     from app.models.entities import Goal, Stage, Task
 
     client, emails = app_client
@@ -489,6 +491,7 @@ def test_chat_new_goal_draft_does_not_create_goal_and_survives_reload(app_client
         _register(other, emails, 'draft-intruder')
         assert other.post('/api/v1/goals', json=body, headers=_headers(other)).status_code == 404
     from sqlalchemy import delete
+
     from app.models.entities import Goal
     created_id = results[0].json()['goalId']
     with session_scope(client.app.state.session_factory) as db:

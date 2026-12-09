@@ -44,8 +44,8 @@ from app.schemas.agent_sessions import (
     AgentSessionCreateRequest,
     AgentSessionDetail,
     AgentSessionListResponse,
-    AgentSessionRenameRequest,
     AgentSessionOut,
+    AgentSessionRenameRequest,
     MessageRole,
 )
 from app.services.chat import reply
