@@ -346,6 +346,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `POST /api/v1/proposals/{proposalId}/reject` | 拒绝，终态 | `200`；非待审 `409 PROPOSAL_NOT_PENDING` |
 | `POST /api/v1/proposals/{proposalId}/confirm` | 需 `Idempotency-Key`（UUID） | `200 APPLIED` / `202 RESULT_PENDING_CHECK` / 业务错误；见 §13.3 |
 | `GET /api/v1/proposals/{proposalId}/confirmation` | 读取同一确认键的结果 | `200`/`202`；无记录 `404` |
+| `GET /api/v1/proposals/{proposalId}/confirmations/{confirmationId}` | 按确认记录查询本人已提交的方案结果，并尝试恢复回读 | `200`/`202`；记录不存在或不属于本人 `404` |
 
 ### 13.2 实现取舍（不改变契约）
 
@@ -435,6 +436,7 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | POST | `/api/v1/proposals/{proposalId}/reject` | 是 | 是 | 终态拒绝；非待审 `409 PROPOSAL_NOT_PENDING` |
 | POST | `/api/v1/proposals/{proposalId}/confirm` | 是 | 是 | 另需 `Idempotency-Key`（UUID）；`200 APPLIED` / `202 RESULT_PENDING_CHECK` |
 | GET | `/api/v1/proposals/{proposalId}/confirmation` | 是 | — | 同键结果；无记录 `404` |
+| GET | `/api/v1/proposals/{proposalId}/confirmations/{confirmationId}` | 是 | — | 按本人已提交的确认记录查询并尝试恢复回读；无记录 `404` |
 | PATCH | `/api/v1/tasks/{taskId}` | 是 | 是 | 状态写入；`sourceVersion` 必须匹配（`D-2026-11-03-13`） |
 | GET | `/api/v1/tasks/{taskId}/execution-logs` | 是 | — | 只读列表 |
 | POST | `/api/v1/tasks/{taskId}/execution-logs` | 是 | 是 | `201`；`Idempotency-Key` 去重 |
@@ -444,10 +446,17 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | GET | `/api/v1/diagnostics/metrics` | 公开 | — | 仅 `APP_ENV=local`（`D-2026-11-04-15`） |
 | POST | `/api/v1/demo/seed` | 是 | 是 | 仅 `DEMO_DATA_ENABLED=true`（默认关闭）；写入两个演示目标、12 个任务、4 条执行记录（含逾期与临期），重复调用先清旧演示数据 |
 | POST | `/api/v1/demo/reset` | 是 | 是 | 同一门控；只删除标题以 `演示 · ` 开头的演示目标及其派生数据 |
-| POST | `/api/v1/agent-sessions` | 是 | 是 | `201`；`goalId` 可空，`title` ≤200（`D-2026-11-04-46`） |
-| GET | `/api/v1/agent-sessions?limit=&offset=` | 是 | — | 按用户隔离；`last_activity_at DESC` |
+| POST | `/api/v1/agent-sessions` | 是 | 是 | `201`；`goalId` 可空，`title` ≤200；可带 UUID `Idempotency-Key`，同用户同键同请求返回同一会话，不同请求返回 `409` |
+| GET | `/api/v1/agent-sessions` | 是 | — | 可使用 `scope=general` 仅列出未绑定目标的通用会话；不可与 `goalId` 同时使用 |
+| GET | `/api/v1/assistant/observations` | 是 | — | 当前用户各目标的受阻、逾期、今天及近期到期任务数量；返回生成时间、用户时区、当地日期与近期窗口；只读、按账号隔离 |
+| POST | `/api/v1/assistant/goal-draft` | 是 | 是 | 将目标描述整理为可审阅草稿；未明确字段留空；不创建目标，模型不可用时返回错误 |
+| GET | `/api/v1/assistant/preferences` | 是 | — | 当前用户的提醒窗口设置及生效值 |
+| PUT | `/api/v1/assistant/preferences` | 是 | 是 | 设置 0–30 天的提醒窗口；`null` 恢复系统默认；只修改当前用户。可选 `expectedDueSoonDays` 用于检查原设置，冲突返回 `409 PREFERENCE_CONFLICT` |
+| GET | `/api/v1/agent-sessions?limit=&offset=&search=` | 是 | — | 按用户隔离；`search` 按标题匹配，`last_activity_at DESC` |
 | GET | `/api/v1/agent-sessions/{sessionId}` | 是 | — | 会话 + `messages`（按 `sequenceNo`）；跨账号 `404` |
+| PATCH | `/api/v1/agent-sessions/{sessionId}` | 是 | 是 | 更新会话标题，去除首尾空白后长度为 1–200；跨账号 `404` |
 | POST | `/api/v1/agent-sessions/{sessionId}/messages` | 是 | 是 | 需 `Idempotency-Key`；序号服务端自增；重放 `200`、同键异体 `409` |
+| POST | `/api/v1/agent-sessions/{sessionId}/messages/{messageId}/reply` | 是 | 是 | 为最新用户消息生成并保存一次回复；按会话归属隔离，失败可重试，不写目标和任务 |
 | GET | `/api/v1/model-settings` | 是 | — | 当前生效配置；密钥只回显 `apiKeyConfigured` + 末四位，绝不返回明文（`D-2026-11-14-01`） |
 | PUT | `/api/v1/model-settings` | 是 | 是 | 写库后下一次生成立即生效（免重启）；数据库非空字段优先，空字段回落 `.env` |
 | POST | `/api/v1/model-settings/test-connection` | 是 | 是 | 最小 `chat/completions` 探活，返回 `reasonCode`（`TIMEOUT`/`AUTH_FAILED`/`MODEL_NOT_FOUND`…），不落密钥 |
@@ -475,10 +484,14 @@ docker-compose.yml        # api + mysql（+ 可选 frontend）；无 Redis
 | `409` | `CONFIRMATION_IN_PROGRESS` | 同键确认仍在租约内处理中 | confirm |
 | `409` | `SOURCE_VERSION_CONFLICT` | 目标 `revision` 已前进 | 任务状态写入；confirm |
 | `409` | `IDEMPOTENCY_KEY_REUSED` | 同键对应不同执行记录请求 | 执行记录写入 |
+| `409` | `CHAT_CONTEXT_CHANGED` | 模型生成回复期间目标版本变化，回复未保存，可重试 | 会话回复 |
+| `409` | `MESSAGE_NOT_LATEST` | 待回复消息不再是当前会话最后一条消息 | 会话回复 |
+| `409` | `SESSION_CLOSED` | 会话已关闭，不能新增消息或回复 | 会话消息及回复 |
 | `422` | `INVALID_REQUEST` | 字段/类型不合格、含未知字段；审计查询参数越界（`details.violations[].code` = `INVALID_ENTITY_TYPE` / `INVALID_TIME_RANGE`）；纠错超窗（`EDIT_WINDOW_EXPIRED`）；纠错无变化（`NO_CHANGE`）；任务状态非法（`INVALID_STATUS` / `ILLEGAL_STATUS_TRANSITION`） | 全局校验；goals；tasks |
 | `422` | `INVALID_PROPOSAL` | 方案结构违规；`details.violations[].code` 复用 `NO_EFFECTIVE_CHANGE` / `MISSING_EXISTING_ENTITY` / `COMPLETED_TASK_MUST_KEEP` / `INVALID_PROPOSAL` | PUT / confirm |
 | `422` | `OPERATION_NOT_SUPPORTED` | `DELETE` 等不支持的命令 | PUT 方案 |
 | `502` | `MODEL_OUTPUT_INVALID` | 规划器输出未通过结构校验 | 创建尝试 |
+| `502` | `CHAT_PROVIDER_FAILED` | 对话模型配置不可用或请求失败，用户消息保留，可重试 | 会话回复 |
 | `503` | `NOT_READY` | 数据库短连接失败 | `GET /api/v1/ready` |
 | `503` | `CONFIRMATION_FAILED` | 确认内部失败（已记录 `FAILED_ROLLED_BACK`） | confirm |
 | `504` | `GENERATION_TIMED_OUT` | 生成超过 `PLANNING_DEADLINE_SECONDS` | 创建尝试 |

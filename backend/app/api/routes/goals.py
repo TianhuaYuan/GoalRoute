@@ -19,6 +19,7 @@ from app.core.errors import ApiError
 from app.core.timezone import USER_TIMEZONE
 from app.models.entities import (
     TASK_STATUSES,
+    AgentMessage,
     ConfirmationExecution,
     ExecutionLog,
     Goal,
@@ -44,6 +45,7 @@ from app.schemas.goals import (
     TaskOut,
 )
 from app.schemas.proposals import ProposalOut
+from app.services.observations import due_soon_window
 
 AUDIT_ENTITY_TYPES = ("GOAL", "STAGE", "TASK", "EXECUTION_LOG")
 
@@ -114,6 +116,23 @@ def create_goal(
     user: User = Depends(require_user_with_csrf),
 ) -> GoalOut:
     with session_scope(request.app.state.session_factory) as session:
+        source_message = None
+        if payload.sourceMessageId is not None:
+            source_message = session.execute(select(AgentMessage).where(
+                AgentMessage.public_id == payload.sourceMessageId, AgentMessage.user_id == user.id,
+            ).with_for_update()).scalar_one_or_none()
+            source_payload = source_message.payload if source_message else None
+            action = source_payload.get('action') if isinstance(source_payload, dict) else None
+            if not source_message or source_message.role != 'ASSISTANT' or not isinstance(source_payload, dict) or source_payload.get('generatedByServer') is not True or not isinstance(action, dict) or action.get('type') != 'goal_creation':
+                raise ApiError(404, 'RESOURCE_NOT_FOUND', 'The goal draft does not exist.')
+            existing_id = source_payload.get('createdGoalId')
+            if isinstance(existing_id, str):
+                if source_payload.get('createdGoalRequest') != payload.model_dump(mode='json', exclude={'sourceMessageId'}):
+                    raise ApiError(409, 'DRAFT_ALREADY_USED', 'This draft already created a goal with different details.')
+                existing = session.execute(select(Goal).where(Goal.public_id == existing_id, Goal.user_id == user.id)).scalar_one_or_none()
+                if existing is None:
+                    raise ApiError(409, 'DRAFT_ALREADY_USED', 'This draft was already used to create a goal.')
+                return _goal_out(existing)
         goal = Goal(
             user_id=user.id,
             title=payload.title,
@@ -127,6 +146,16 @@ def create_goal(
         session.add(goal)
         session.flush()
         session.refresh(goal)
+        if source_message is not None:
+            stored = source_message.payload
+            if isinstance(stored, dict):
+                source_message.payload = {
+                    **stored,
+                    'createdGoalId': goal.public_id,
+                    'createdGoalRequest': payload.model_dump(
+                        mode='json', exclude={'sourceMessageId'}
+                    ),
+                }
         session.commit()
     return _goal_out(goal)
 
@@ -383,7 +412,7 @@ def get_goal_calendar(
     """
 
     zone, timezone_source = _resolve_timezone(timezone, user)
-    due_soon_days = request.app.state.settings.due_soon_days
+    due_soon_days = due_soon_window(user, request.app.state.settings.due_soon_days)
     with session_scope(request.app.state.session_factory) as session:
         goal = session.execute(
             select(Goal).where(Goal.public_id == goalId, Goal.user_id == user.id)

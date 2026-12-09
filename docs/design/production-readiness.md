@@ -40,6 +40,8 @@ B 档不是高可用：它只把"单机内可自愈的故障"处理掉，整机�
 | 测试与 CI | 有 `.github/workflows/ci.yml`；本机/CI 全量测试 224 passed（2026-11-16，`release-and-rollback.md:24`） | CI 只验证，不产出可部署物；无镜像扫描/依赖审计门禁 | CI 增加镜像构建与 Trivy/pip-audit 门禁；产物带 SHA；部署脚本只拉取已通过 CI 的镜像 |
 | 单点 | 单机、单 PostgreSQL、单应用进程 | 整机/磁盘/数据库卷故障不可自愈 | B 档接受单点，但用备份 + 恢复演练兜底；C 档才解决 |
 
+> 2026-11-20 增量（后端分支，不改变本文 2026-11-04 设计基线）：`backend/Dockerfile` 已拆为 `runtime` / `dev` 两 target，runtime 只装运行依赖、非 root、不含 tests/dev tools；CI 新增 runtime 构建与导入门禁；另在 scratch 库以 `APP_ENV=production` 验证 `/api/v1/ready` 200；本机 `backup.ps1` 增加可选 `-Retain N` 保留最新 N 份 dump。证据见 [`2026-11-20-runtime-image`](../testing/evidence/2026-11-20-runtime-image/README.md)。定时/异地备份、生产 key 轮换仍未落地；镜像仍未推送仓库/签名/扫描，上表「无生产入口与进程模型」「CI 不产出可部署物」等 B 档差距只作表述更新，不代表生产入口、TLS、多 worker 或可观测性已落地。
+
 ## 4. B 档组件清单与配置
 
 ### 4.1 拓扑

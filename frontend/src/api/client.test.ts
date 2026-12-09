@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HttpError,
+  checkConfirmation,
+  checkConfirmationRequest,
   confirmProposal,
+  cancelAttempt,
+  findAttempt,
   getGoalCalendar,
   getGoalStats,
   getModelSettings,
@@ -54,6 +58,26 @@ beforeEach(() => {
 });
 
 describe('请求与错误信封', () => {
+  it('按确认记录或原请求编号查询，202 保持待核实状态', async () => {
+    const calls = installFetch(() => json({ status: 'RESULT_PENDING_CHECK', confirmationId: 'c1' }, 202));
+    const result = await checkConfirmation('p/1', 'c/1');
+    await checkConfirmationRequest('p/1', 'original-key');
+    expect(result.status).toBe('RESULT_PENDING_CHECK');
+    expect(calls[0].url).toBe('/api/v1/proposals/p%2F1/confirmations/c%2F1');
+    expect(calls[1].url).toBe('/api/v1/proposals/p%2F1/confirmation');
+    expect(calls[1].method).toBe('GET');
+    expect(calls[1].headers['Idempotency-Key']).toBe('original-key');
+  });
+  it('通过请求标识查找生成尝试，并以 CSRF 保护的请求取消', async () => {
+    const calls = installFetch(() => json({ attemptId: 'a/1', status: 'CANCELLED' }));
+    await findAttempt('g/1', 'request + id');
+    await cancelAttempt('g/1', 'a/1');
+    expect(calls[0].url).toBe('/api/v1/goals/g%2F1/planning-attempts?clientRequestId=request+%2B+id');
+    expect(calls[0].method).toBe('GET');
+    expect(calls[1].url).toBe('/api/v1/goals/g%2F1/planning-attempts/a%2F1/cancel');
+    expect(calls[1].method).toBe('POST');
+    expect(calls[1].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+  });
   it('GET 不带 CSRF，凭据随请求', async () => {
     const calls = installFetch(() => json({ userId: 'u1', email: 'a@b.c', displayName: 'A', timezone: 'Asia/Shanghai' }));
     const user = await me();

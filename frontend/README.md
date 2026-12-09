@@ -22,6 +22,8 @@ npm run build
 
 `tsc -b` 之后做 Vite 生产构建。
 
+为 Docker 的 `frontend-app` 更新真实后端版本时，在 `frontend/` 下运行 `npm run build:api`。该服务直接挂载 `dist`，普通 `npm run build` 默认生成 mock 演示版，会覆盖正在展示的版本。
+
 ## 依赖
 
 脚手架按当时 registry 安装，并锁在 `package-lock.json`。与 ADR-0001 / 评估 T5 对齐的组合是 Vite 7、React 19、TypeScript、Tailwind CSS 4、`@fullcalendar/react` 7、echarts 6。FullCalendar 7 还需要 `temporal-polyfill` 1.x。

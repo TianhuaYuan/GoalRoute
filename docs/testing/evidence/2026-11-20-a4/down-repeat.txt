@@ -1,0 +1,4 @@
+﻿[1/2] stopping services (volumes are preserved)
+[2/2] remaining services
+NAME      IMAGE     COMMAND   SERVICE   CREATED   STATUS    PORTS
+[ok] local stack stopped; named volumes were NOT removed

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
@@ -176,7 +176,13 @@ describe('ProposalHistoryPage', () => {
     expect(await screen.findByText('共 2 份方案')).toBeTruthy();
     expect(screen.getAllByText('待确认').length).toBeGreaterThan(0);
     expect(screen.getAllByText('已应用').length).toBeGreaterThan(0);
-    expect(screen.getByText(/方案修订 3/)).toBeTruthy();
+    const rows = within(screen.getByRole('region', { name: '方案列表' })).getAllByRole('button');
+    expect(rows[0].textContent).toContain('已确认的方案。');
+    expect(rows[0].getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('heading', { name: /初始规划方案 · 第 3 版/ })).toBeTruthy();
+    fireEvent.click(rows[1]);
+    expect(rows[1].getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('heading', { name: /初始规划方案 · 第 1 版/ })).toBeTruthy();
   });
 
   it('展开后显示摘要，点「读取规划轨迹」会带上目标与尝试 ID', async () => {
@@ -199,28 +205,73 @@ describe('ProposalHistoryPage', () => {
           detail: {},
           recordedAt: '2026-11-02T10:00:01Z',
         },
+        {
+          sequence: 2,
+          step: 'TOOL_CALL',
+          status: 'OK',
+          provider: 'openai',
+          durationMs: 2,
+          detail: { tool: 'get_weekly_load' },
+          recordedAt: '2026-11-02T10:00:02Z',
+        },
       ],
     });
     renderPage(makeStore({ ...baseState, proposals: [proposal()] }));
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看' }));
-    expect(await screen.findByText('先打基础，再做小项目。')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /先打基础/ }));
+    expect(within(screen.getByRole('region', { name: '所选方案' })).getByText('先打基础，再做小项目。')).toBeTruthy();
     expect(screen.getByText('没有改动')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '读取规划轨迹' }));
 
     await waitFor(() => expect(mocks.getAttemptTrace).toHaveBeenCalledWith('g1', 'a1'));
     expect(await screen.findByText('snapshot')).toBeTruthy();
+    expect(screen.getByText('检查每周负载')).toBeTruthy();
   });
 
   it('Mock 数据源不展示轨迹按钮，也不编造轨迹', async () => {
     renderPage(makeStore({ ...baseState, proposals: [proposal()] }, { mode: 'mock' }));
 
-    fireEvent.click(await screen.findByRole('button', { name: '查看' }));
+    fireEvent.click(await screen.findByRole('button', { name: /先打基础/ }));
 
     expect(screen.queryByRole('button', { name: '读取规划轨迹' })).toBeNull();
     expect(screen.getByRole('region', { name: '规划轨迹' })).toBeTruthy();
     expect(screen.queryByText('这次尝试没有留下轨迹步骤。')).toBeNull();
+  });
+
+  it('在当前目标内查找方案，过滤同步更新详情，空结果可以清除', () => {
+    renderPage(makeStore({ ...baseState, proposals: [
+      proposal(),
+      proposal({ proposalId: 'p2', status: 'REJECTED', summary: '减少每周练习' }),
+      proposal({ proposalId: 'other', goalId: 'g2', summary: '另一目标' }),
+    ] }));
+    const search = screen.getByRole('searchbox', { name: '查找方案' });
+    fireEvent.change(search, { target: { value: '已放弃' } });
+    const detail = screen.getByRole('region', { name: '所选方案' });
+    expect(within(detail).getByText('减少每周练习')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '确认应用' })).toBeNull();
+    fireEvent.change(search, { target: { value: '另一目标' } });
+    expect(screen.getByText('找到 0 份方案')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: '所选方案' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '清除搜索' }));
+    expect(screen.getByText('共 2 份方案')).toBeTruthy();
+  });
+
+  it('历史使用当时的字段快照，缺少尝试 ID 时说明轨迹不可查', () => {
+    const stageDiff = {
+      operation: 'UPDATE', entityType: 'STAGE', targetId: 's1', localRef: null,
+      before: { title: '旧阶段', order: 1 }, after: { title: '建议的阶段名', order: 1 },
+      fieldChanges: [{ path: 'title', before: '旧阶段', after: '建议的阶段名' }], reason: null,
+    } as const;
+    renderPage(makeStore({ ...baseState,
+      stages: [{ goalId: goal.goalId, stageId: 's1', title: '后来改过的阶段名', order: 1 }],
+      proposals: [proposal({ attemptId: undefined, diffs: [{ ...stageDiff, fieldChanges: [...stageDiff.fieldChanges] }] })],
+    }));
+    expect(screen.queryByText('后来改过的阶段名')).toBeNull();
+    expect(within(screen.getByRole('region', { name: '方案生成时' })).getByText('旧阶段')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: '当时的建议' })).getByText('建议的阶段名')).toBeTruthy();
+    expect(screen.getByText('这份方案没有关联的规划尝试。')).toBeTruthy();
+    expect(mocks.getAttemptTrace).not.toHaveBeenCalled();
   });
 
   it('读取失败时给出错误态与重试，不渲染方案列表', async () => {

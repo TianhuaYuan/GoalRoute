@@ -16,6 +16,7 @@ export type DataSource = 'mock' | 'api';
 export interface OperationResult {
   ok: boolean;
   message: string;
+  code?: string;
 }
 
 /**
@@ -29,7 +30,7 @@ export interface StoreApi {
   error: string | null;
   state: DemoState;
   refresh: () => Promise<void>;
-  createGoal: (input: GoalInput) => Promise<OperationResult>;
+  createGoal: (input: GoalInput, sourceMessageId?: string) => Promise<OperationResult>;
   updateGoal: (goalId: string, input: GoalInput) => Promise<OperationResult>;
   setTaskStatus: (taskId: string, status: TaskStatus) => Promise<OperationResult>;
   /** D-2026-11-04-36: field-level edits sharing the same source version lock. */
@@ -56,8 +57,8 @@ export interface StoreApi {
   recalculate: (proposalId: string) => Promise<OperationResult>;
   confirmShownDiffs: (proposalId: string) => Promise<OperationResult>;
   rejectPending: (proposalId: string) => Promise<OperationResult>;
-  generateInitial: (goalId: string) => Promise<OperationResult>;
-  generateAdjustment: (goalId: string) => Promise<OperationResult>;
+  generateInitial: (goalId: string, intent?: string, requestId?: string) => Promise<OperationResult>;
+  generateAdjustment: (goalId: string, intent?: string, requestId?: string) => Promise<OperationResult>;
 }
 
 export const StoreContext = createContext<StoreApi | null>(null);

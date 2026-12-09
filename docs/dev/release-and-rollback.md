@@ -32,6 +32,8 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1
 # 指定目录（仍然拒绝覆盖同名文件）：
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -OutputDir D:\goalroute-backups
+# 仅保留最新 7 份同名前缀 dump（默认 -Retain 0 表示永不删除）：
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -Retain 7
 ```
 
 脚本行为：
@@ -40,7 +42,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/backup.ps1 -OutputDi
 2. 目标文件已存在 → 立即失败，不覆盖；
 3. 容器内 `pg_dump -Fc` 写 `/tmp`，用 `pg_restore --list` 验证归档可读；
 4. `docker cp` 回宿主机，比对字节数，输出 SHA-256；
-5. 任一环节失败 → 退出码 1，不留下“看起来成功”的半成品。
+5. 仅当 `-Retain > 0` 时，按修改时间保留最新 N 份 `<database>-*.dump`，只删除同目录同前缀旧 dump，不碰其它文件；删除发生在备份校验成功之后，逐份打印 `retention deleted=`；
+6. 任一环节失败 → 退出码 1，不留下“看起来成功”的半成品。
 
 实测输出（2026-11-04，本机）：
 
@@ -58,6 +61,9 @@ sha256=5bbfd656a08a91cbc2eb0ade735d20775c66ddb3e5870f437b6fbbf8f08b661c
 # 1) 构建镜像（代码已提交在工作区）
 docker compose build backend
 
+# 1a) 交付形态 runtime 镜像按 HEAD 打标（只构建，不部署、不推仓库）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-runtime.ps1
+
 # 2) 重建并启动 backend（容器内 uvicorn 不热重载，改代码后必须重建/重启）
 docker compose up -d backend
 
@@ -68,6 +74,8 @@ Invoke-WebRequest http://127.0.0.1:8000/api/v1/ready -UseBasicParsing  # {"statu
 # 4) 指标端点（仅 APP_ENV=local 可见）
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/diagnostics/metrics
 ```
+
+`docker compose build backend` 走默认 `dev` target；`scripts/build-runtime.ps1` 走 `--target runtime`，把当前 HEAD 的完整 SHA 与 7 位短 SHA 作为标签并做导入冒烟。两者都只构建，不部署、不推仓库；证据见 [`2026-11-20-image-tag`](../testing/evidence/2026-11-20-image-tag/README.md)。
 
 发布后至少观察：`/health`、`/api/v1/ready` 返回 `ok`，`docker compose logs --tail 50 backend` 无未捕获异常，`diagnostics/metrics` 里 5xx 计数未增长。
 

@@ -15,12 +15,9 @@ import { hasEffectiveChange } from '../mock/engine';
 import { useDemoSession } from '../session';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { ChangeCommand, DemoState, MockProposal } from '../types';
+import { confirmationKey } from '../confirmation-keys';
 
 const EMPTY_STATE: DemoState = { goals: [], stages: [], tasks: [], logs: [], proposals: [] };
-
-/** 确认幂等键按「方案 + 修订」复用，避免一次重试生成第二条确认。 */
-const confirmKeys = new Map<string, string>();
-const confirmKeyOf = (proposalId: string, revision: number) => `${proposalId}.${revision}`;
 
 function byUpdatedAt(a: MockProposal, b: MockProposal): number {
   return b.updatedAt.localeCompare(a.updatedAt);
@@ -38,7 +35,7 @@ async function loadProposals(goalIds: string[], previous: MockProposal[]): Promi
     const mapped = toProposal(dto);
     const prior = previous.find((item) => item.proposalId === dto.proposalId);
     // 刷新会重建整份状态；把本会话里刚写下的提示带回去，避免界面跳变。
-    if (prior?.localNotice && prior.status === mapped.status) mapped.localNotice = prior.localNotice;
+    if (!mapped.confirmationPending && !prior?.confirmationPending && prior?.localNotice && prior.status === mapped.status) mapped.localNotice = prior.localNotice;
     return mapped;
   });
   const merged = [...loaded];
@@ -139,14 +136,20 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
     const runGeneration = async (
       goalId: string,
       mode: 'INITIAL' | 'ADJUSTMENT',
+      intent?: string,
+      requestId?: string,
     ): Promise<OperationResult> => {
       try {
         const attempt = await api.createAttempt(goalId, {
-          clientRequestId: api.newIdempotencyKey(),
+          clientRequestId: requestId ?? api.newIdempotencyKey(),
           mode,
+          ...(intent ? { intent } : {}),
         });
+        if (attempt.status === 'CANCELLED') {
+          return ok('已取消生成，正式任务未改变。');
+        }
         if (attempt.status !== 'PENDING_REVIEW' || !attempt.proposalId) {
-          const failure = attempt.failure ? `（${attempt.failure.code}）` : '';
+          const failure = attempt.failure ? `（${attempt.failure.code}：${attempt.failure.message}）` : '';
           return fail(`生成未产出待确认方案：${attempt.status}${failure}。正式任务未改变。`);
         }
         const dto = await api.getProposal(attempt.proposalId);
@@ -157,34 +160,29 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const idempotencyKey = (proposal: MockProposal): string => {
-      const storageKey = confirmKeyOf(proposal.proposalId, proposal.proposalRevision);
-      const stored = confirmKeys.get(storageKey);
-      if (stored) return stored;
-      const key = api.newIdempotencyKey();
-      confirmKeys.set(storageKey, key);
-      return key;
-    };
-
     return {
       mode: 'api',
       loading,
       error,
       state,
       refresh,
-      createGoal: async (input) => {
+      createGoal: async (input, sourceMessageId) => {
         try {
-          const goal = await api.createGoal({
+          await api.createGoal({
             title: input.title,
             category: input.category,
             priority: input.priority,
             dueDate: input.dueDate,
             weeklyAvailableMinutes: input.weeklyAvailableMinutes,
             completionCriteria: input.completionCriteria,
+            ...(sourceMessageId ? { sourceMessageId } : {}),
           });
           await refresh();
-          return ok(`已写入正式目标 ${goal.goalId}（sourceVersion ${goal.sourceVersion}）。`);
+          return ok('目标已创建。');
         } catch (caught) {
+          if (caught instanceof HttpError && caught.code === 'DRAFT_ALREADY_USED') {
+            return { ok: false, message: api.messageOf(caught), code: caught.code };
+          }
           return fail(api.messageOf(caught));
         }
       },
@@ -212,9 +210,9 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
         }
         if (Object.keys(payload).length === 1) return ok('没有需要保存的变化。');
         try {
-          const goal = await api.updateGoal(goalId, payload);
+          await api.updateGoal(goalId, payload);
           await refresh();
-          return ok(`已保存目标 ${goal.goalId}（sourceVersion ${goal.sourceVersion}）。`);
+          return ok('目标已保存。');
         } catch (caught) {
           return fail(api.messageOf(caught));
         }
@@ -231,12 +229,12 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           tasks: current.tasks.map((item) => (item.taskId === taskId ? { ...item, status } : item)),
         });
         try {
-          const result = await api.updateTaskStatus(taskId, {
+          await api.updateTaskStatus(taskId, {
             status,
             sourceVersion: goal.sourceVersion,
           });
           await refresh();
-          return ok(`已更新正式任务状态；目标来源版本现为 ${result.sourceVersion}。`);
+          return ok('任务状态已更新。');
         } catch (caught) {
           commit(previous);
           return fail(api.messageOf(caught));
@@ -305,7 +303,7 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
               item.goalId === saved.goalId ? { ...item, sourceVersion: result.sourceVersion } : item,
             ),
           });
-          return ok(`已保存任务字段；目标来源版本现为 ${result.sourceVersion}。`);
+          return ok('任务已保存。');
         } catch (caught) {
           commit(previous);
           if (caught instanceof HttpError && caught.code === 'SOURCE_VERSION_CONFLICT') {
@@ -334,17 +332,17 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           );
           await refresh();
           return result.replayed
-            ? ok(`已重放同一请求：${result.log.logId}（没有新增第二条记录）。`)
-            : ok(`已写入正式执行记录 ${result.log.logId}；目标来源版本 ${result.sourceVersion}。`);
+            ? ok('这条记录已经保存，没有重复添加。')
+            : ok('进展记录已保存。');
         } catch (caught) {
           return fail(api.messageOf(caught));
         }
       },
       correctLog: async (taskId, logId, input) => {
         try {
-          const result = await api.correctExecutionLog(taskId, logId, input);
+          await api.correctExecutionLog(taskId, logId, input);
           await refresh();
-          return ok(`已更正执行记录 ${result.log.logId}；目标来源版本 ${result.sourceVersion}。`);
+          return ok('进展记录已更正。');
         } catch (caught) {
           return fail(api.messageOf(caught));
         }
@@ -473,11 +471,13 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
               summary: proposal.draftSummary,
               commands: proposal.commands.map(toCommandPayload),
             },
-            idempotencyKey(proposal),
+            confirmationKey(proposal.proposalId, proposal.proposalRevision),
           );
           const notice = describeConfirmation(result);
           patchProposal(proposalId, {
             status: result.status === 'APPLIED' ? 'APPLIED' : proposal.status,
+            confirmationPending: result.status === 'RESULT_PENDING_CHECK',
+            confirmationId: result.confirmationId,
             localNotice: notice,
           });
           await refresh();
@@ -486,6 +486,8 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
             patchProposal(proposalId, {
               status: dto.status,
               proposalRevision: dto.proposalRevision,
+              confirmationPending: dto.confirmation?.status === 'RESULT_PENDING_CHECK',
+              confirmationId: dto.confirmation?.confirmationId,
               localNotice: notice,
             });
           }
@@ -512,8 +514,8 @@ export function ApiStoreProvider({ children }: { children: ReactNode }) {
           return fail(api.messageOf(caught));
         }
       },
-      generateInitial: (goalId) => runGeneration(goalId, 'INITIAL'),
-      generateAdjustment: (goalId) => runGeneration(goalId, 'ADJUSTMENT'),
+      generateInitial: (goalId, intent, requestId) => runGeneration(goalId, 'INITIAL', intent, requestId),
+      generateAdjustment: (goalId, intent, requestId) => runGeneration(goalId, 'ADJUSTMENT', intent, requestId),
     };
   }, [state, loading, error, refresh]);
 

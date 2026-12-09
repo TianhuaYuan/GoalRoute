@@ -8,7 +8,7 @@
    与 --gr-*（设计文档 05 T01–T98）保持单一来源。 */
 @theme {
   --font-sans:
-    -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
   --font-mono:
     ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
@@ -59,89 +59,104 @@
   --shadow-dialog: 0 16px 48px rgb(28 31 36 / 0.16);
 }
 
-/* ------------------------------------------------------------------ shadcn 语义层
-   取 tweakcn 的 shadcn「neutral」预设：一整条中性灰阶 + 单一强调色 --accent-strong。
-   色值只在这里出现一次；深浅两套同名 token 换值即可，页面代码不再写颜色。
+/* ------------------------------------------------------------------ 统一语义令牌层
+   Cartographic Atelier（墨石纸面 × 制图松石绿）：
+   浅色以温润纸面 #f6f5f1 承托纯白内容面，强调色统一回到品牌墨绿 #0e6b5c；
+   深色以暖曜石 #0d0f12 承托四层明度，强调色用松石青 #5fc9b3。
+   色值只在这里定义一次；studio/workspace/review/forms/execution 全部消费此处的语义变量。
    ------------------------------------------------------------------------- */
 :root {
-  /* 画布比卡片深一档：卡片靠明度差浮起来，不再白压白 */
-  --background: #fafafa;
-  --foreground: #0a0a0a;
+  /* 温润纸面画布 + 纯白工作面：柔和降眩光，靠明度差与 1px 温灰发丝线分层 */
+  --background: #f6f5f1;
+  --foreground: #171614;
   --card: #ffffff;
-  --card-foreground: #0a0a0a;
+  --card-foreground: #171614;
   --popover: #ffffff;
-  --popover-foreground: #0a0a0a;
-  --primary: #171717;
-  --primary-foreground: #fafafa;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #171717;
-  --muted: #f4f4f5;
-  --muted-foreground: #59636e; /* 6.11:1（Primer fgColor-muted） */
-  --accent: #f5f5f5;
-  --accent-foreground: #171717;
-  /* 唯一的彩色：进度、当前项、链接与焦点环。靛蓝 #3d4ec9 对 #fafafa 约 6.3:1 */
-  --accent-strong: #3d4ec9;
-  --destructive: #e7000b;
+  --popover-foreground: #171614;
+  --primary: #171614;
+  --primary-foreground: #faf9f6;
+  --secondary: #efece6;
+  --secondary-foreground: #171614;
+  --muted: #f1efe9;
+  --muted-foreground: #5c5952; /* 对 #ffffff 6.7:1，对 #f6f5f1 6.1:1 */
+  --accent: #efece6;
+  --accent-foreground: #171614;
+  /* 唯一品牌强调色：制图墨绿 #0e6b5c（与 BRAND.accent 一致，对白底 6.32:1） */
+  --accent-strong: #0e6b5c;
+  --destructive: #c8332b;
   --destructive-foreground: #ffffff;
-  --border: #d1d9e0; /* 控件轮廓 1.43:1（Primer borderColor-default） */
-  --border-muted: #d1d9e0b3; /* 分隔线：同色 70% α（Primer borderColor-muted） */
-  --input: #d1d9e0;
+  --border: #d9d6ce;
+  --border-muted: #e5e2da;
+  --input: #d5d1c8;
   --ring: var(--accent-strong);
-  --row-hover: #818b981a; /* 表格行悬停（Primer control-transparent-bgColor-hover） */
-  --disabled-bg: #eff2f5;
-  --disabled-fg: #818b98;
-  --disabled-border: #818b981a;
-  /* 侧栏与画布同色，只靠 1px 分隔；强调色是靛蓝，不拿来铺底 */
-  --sidebar: #fafafa;
-  --sidebar-foreground: #0a0a0a;
-  --sidebar-accent: #eceef2;
-  --sidebar-accent-foreground: #171717;
-  --hover: #eceef2;
-  --overlay: rgb(0 0 0 / 0.5);
+  --row-hover: rgb(23 22 20 / 0.035);
+  --disabled-bg: #efede8;
+  --disabled-fg: #8c887e;
+  --disabled-border: #e2dfd7;
+  /* 桌面侧栏比画布微沉半档（温亚麻），由 1px 细线隔开，形成平静的空间锚点 */
+  --sidebar: #efece6;
+  --sidebar-foreground: #171614;
+  --sidebar-accent: #e5e1d8;
+  --sidebar-accent-foreground: #171614;
+  --hover: #ece9e1;
+  --overlay: rgb(20 19 17 / 0.48);
+
+  /* 工作台扩展语义变量（统一收口，不再由 studio.css 覆写） */
+  --gr-rail: var(--sidebar);
+  --gr-selected: color-mix(in oklab, var(--accent-strong) 11%, var(--card));
+  --gr-studio-rule: var(--border-muted);
+  --gr-focus-bg: #102420;
+  --gr-focus-ink: #f5f7f5;
+  --gr-focus-muted: #b6ccc5;
+  --gr-focus-rule: #23453e;
 }
 
-/* 深色主题：四层明度（画布 0b0d10 < 看板列 12151a < 卡片 1c2029 < 浮层 262b35），
-   结构靠 3:1 描边而不是投影；实测对比度见
-   docs/testing/evidence/2026-11-14/round5-dark/README.md。 */
+/* 深色主题：暖曜石四层明度（画布 0d0f12 < 侧栏 111419 < 看板列 12161c < 卡片 161a20 < 浮层 1f242d），
+   结构靠清晰描边与顶部 1px 微光分层，品牌强调色为松石青 #5fc9b3。 */
 .dark {
-  --background: #0b0d10;
-  --foreground: #f2f4f7; /* 对画布 17.66:1 */
-  --card: #1c2029; /* 比上一版提亮一档，卡片靠明度差浮起，描边继续守 3:1 */
-  --card-foreground: #f2f4f7;
-  --popover: #262b35;
-  --popover-foreground: #f2f4f7;
-  /* 深色主按钮用浅中性，文字 #14161c 对 #e6e8ec 高于 12:1。链接与焦点仍走强调色 */
-  --primary: #e6e8ec;
-  --primary-foreground: #14161c;
-  --secondary: #22272f;
-  --secondary-foreground: #e8ebf1;
-  --muted: #242a34;
-  --muted-foreground: #9198a1; /* 对卡片 5.52:1（Primer fgColor-muted） */
-  /* 浮层上的高亮/选中：主色轻染，和 popover 本身拉开一档，避免"菜单点不到" */
-  --accent: color-mix(in oklab, #9aa6ff 18%, var(--popover));
-  --accent-foreground: #f2f4f7;
-  /* 靛蓝 #9aa6ff 对卡片 #1c2029 约 7.2:1，对画布更高 */
-  --accent-strong: #9aa6ff;
+  --background: #0d0f12;
+  --foreground: #f2f1ed;
+  --card: #161a20;
+  --card-foreground: #f2f1ed;
+  --popover: #1f242d;
+  --popover-foreground: #f2f1ed;
+  --primary: #ecebe6;
+  --primary-foreground: #121417;
+  --secondary: #20252e;
+  --secondary-foreground: #ecebe6;
+  --muted: #1e232c;
+  --muted-foreground: #969aa3;
+  --accent: color-mix(in oklab, #5fc9b3 16%, var(--popover));
+  --accent-foreground: #f2f1ed;
+  /* 品牌松石青 #5fc9b3（与 BRAND.accentDark 一致，对卡片 8.7:1） */
+  --accent-strong: #5fc9b3;
   --destructive: #f04438;
   --destructive-foreground: #1b0806;
-  /* 深色刻意不与浅色对称：降到 Primer 的 #4a525f 只有约 2.1:1，卡片轮廓就丢了。
-     深色靠更亮的描边分层，维持 3:1（对画布 3.79:1、对卡片 3.17:1）——已定，不要再改。 */
-  --border: #666e7c;
-  --border-muted: #3d444db3; /* 深色分隔线：Primer 同色 70% α */
-  --input: #666e7c;
+  /* 深色描边保持高辨识度（≥3:1 对比） */
+  --border: #5c6472;
+  --border-muted: #2d333e;
+  --input: #5c6472;
   --ring: var(--accent-strong);
-  --row-hover: #656c7633;
-  --disabled-bg: #212830;
-  --disabled-fg: #656c76;
-  --disabled-border: #656c761a;
-  --sidebar: #0e1014;
-  --sidebar-foreground: #f2f4f7;
-  --sidebar-accent: #262b35;
-  --sidebar-accent-foreground: #f2f4f7;
-  --hover: #2a3040;
-  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.06), 0 12px 32px rgb(0 0 0 / 0.55);
-  --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 64px rgb(0 0 0 / 0.65);
-  --overlay: rgb(3 4 6 / 0.72);
+  --row-hover: rgb(255 255 255 / 0.045);
+  --disabled-bg: #1e232b;
+  --disabled-fg: #666d7a;
+  --disabled-border: #2a303a;
+  --sidebar: #111419;
+  --sidebar-foreground: #f2f1ed;
+  --sidebar-accent: #222832;
+  --sidebar-accent-foreground: #f2f1ed;
+  --hover: #222833;
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.07), 0 12px 32px rgb(0 0 0 / 0.55);
+  --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.09), 0 24px 64px rgb(0 0 0 / 0.68);
+  --overlay: rgb(5 7 10 / 0.72);
+
+  --gr-rail: var(--sidebar);
+  --gr-selected: color-mix(in oklab, var(--accent-strong) 16%, var(--card));
+  --gr-studio-rule: var(--border-muted);
+  --gr-focus-bg: #102420;
+  --gr-focus-ink: #f2f5f4;
+  --gr-focus-muted: #a9c5bc;
+  --gr-focus-rule: #254a42;
 }
 
 @theme inline {
@@ -383,6 +398,7 @@ body,
 }
 
 body {
+  font-family: var(--font-sans);
   min-width: 320px;
   background: var(--gr-canvas);
   color: var(--gr-ink);
@@ -706,7 +722,8 @@ body {
 
 /* 跨月单元格：日期数字退到专用弱化档，事件片同步压暗 */
 .gr-calendar .gr-cal-outside > div > div[aria-hidden='true'] {
-  color: var(--gr-cal-outside-fg);
+  color: var(--muted-foreground);
+  opacity: 1;
 }
 
 /* <768：单元格约 46px 宽，标题会逐字竖排（实测 4~7 行）。字号档位不动（现为 12/13/16/20/24/28），
@@ -736,9 +753,10 @@ body {
 }
 
 .gr-calendar .gr-cal-outside .gr-cal-event {
-  /* 0.45 时跨月事件文字实测 2.1:1（浅）/ 3.2:1（深），压到 0.85 后仍弱于当月事件但过 AA */
-  opacity: 0.85;
+  opacity: 1;
 }
+
+.gr-calendar .gr-cal-event__title { color: var(--gr-cal-fg); }
 
 /* 今天：日期数字本身变成强调色胶囊，比整格描边更干净，也不会和邻格日期挤在一起 */
 .gr-calendar [aria-current='date'] > div > div[aria-hidden='true'] {
@@ -1758,11 +1776,83 @@ body {
 /* 目标详情 · 时间脊柱：纵向轴为骨架，阶段为节点，任务挂在节点上。
    逾期下沉、完成收拢；左侧轴 sticky，滚动时保持可见。 */
 .detail-spine {
-  margin-top: var(--gr-space-6);
+  margin-top: 0;
 }
 
 .detail-spine__head {
   max-width: var(--gr-reading-max);
+}
+
+.gr-agenda {
+  display: grid;
+  align-items: start;
+  gap: var(--gr-space-6);
+}
+
+.gr-agenda__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 16px 0;
+}
+
+.gr-agenda__task {
+  color: var(--gr-ink);
+  font-size: var(--gr-text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.gr-agenda__task:hover { text-decoration: underline; }
+.gr-agenda__upcoming {
+  min-width: 0;
+  padding: 16px 20px;
+  border-inline-start: 2px solid var(--gr-accent);
+  background: var(--gr-surface);
+  overflow-wrap: anywhere;
+}
+
+.gr-agenda__form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.gr-stage-toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+  gap: 4px 12px;
+  min-height: 44px;
+}
+.gr-stage-toggle::-webkit-details-marker { display: none; }
+.gr-stage-kicker {
+  grid-column: 1 / -1;
+  font-size: var(--gr-text-xs);
+  color: var(--gr-muted);
+}
+.spine__node[data-current="true"] .gr-stage-kicker { color: var(--gr-accent); }
+.spine__body[open] > .gr-stage-toggle > svg { transform: rotate(180deg); }
+.gr-stage-toggle .spine__stage { overflow-wrap: anywhere; }
+.spine__body {
+  background: var(--gr-surface);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.spine__node[data-current="true"] .spine__body {
+  box-shadow: inset 3px 0 var(--gr-accent);
+}
+.gr-agenda__row button { min-height: 36px; }
+@media (pointer: coarse) {
+  .gr-agenda__row button, .gr-agenda__form button { min-height: 44px; }
+}
+@media (min-width: 1024px) {
+  .gr-agenda { grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 32px; }
 }
 
 .detail-spine__note {
@@ -1963,9 +2053,8 @@ body {
 }
 
 .spine__task-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .spine__task-dur {
@@ -2077,7 +2166,7 @@ body {
 }
 
 .route-head__flag--over {
-  color: var(--gr-brick);
+  color: var(--gr-danger-fg);
 }
 
 .route-head__flag--due {

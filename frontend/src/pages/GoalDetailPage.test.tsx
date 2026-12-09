@@ -209,6 +209,33 @@ function renderPage(store: StoreApi, goalId = 'g1') {
 }
 
 describe('GoalDetailPage', () => {
+  it('从目标工作区返回上次查看的对话', () => {
+    sessionStorage.setItem('goalroute.chat.location.g1', 'old-session');
+    renderPage(makeStore());
+    expect(screen.getByRole('link', { name: '智能体对话' }).getAttribute('href')).toBe('/goals/g1/sessions?session=old-session');
+    sessionStorage.removeItem('goalroute.chat.location.g1');
+  });
+  it('目标对话保留工作区入口和待确认方案', () => {
+    const state = { goals: [goal], stages: [], tasks: [], logs: [], proposals: [{ goalId: 'g1', status: 'PENDING_REVIEW' }] } as unknown as DemoState;
+    render(<StoreContext.Provider value={makeStore({}, state)}><MemoryRouter initialEntries={['/goals/g1/sessions']}>
+      <Routes><Route path="/goals/:goalId" element={<GoalShell />}><Route path="sessions" element={<p>对话内容</p>} /></Route></Routes>
+    </MemoryRouter></StoreContext.Provider>);
+    expect(screen.getByRole('link', { name: '方案待确认' }).getAttribute('href')).toBe('/goals/g1/planning');
+    expect(screen.getByRole('button', { name: '目标工作区' })).toBeTruthy();
+    expect(screen.getByText('对话内容')).toBeTruthy();
+  });
+  it('会话页刷新失败时，目标外框保留子页面以展示已有对话', () => {
+    render(<StoreContext.Provider value={makeStore({ error: '网络中断' })}>
+      <MemoryRouter initialEntries={['/goals/g1/sessions']}>
+        <Routes><Route path="/goals/:goalId" element={<GoalShell />}>
+          <Route path="sessions" element={<p>已有对话</p>} />
+        </Route></Routes>
+      </MemoryRouter>
+    </StoreContext.Provider>);
+    expect(screen.getByText('已有对话')).toBeTruthy();
+    expect(screen.queryByText('目标读取失败')).toBeNull();
+  });
+
   it('展示目标字段与变更历史，并可通过编辑弹窗提交 updateGoal', async () => {
     const updateGoal = vi.fn(async () => ({ ok: true, message: '已保存目标 g1（sourceVersion sv-3）。' }));
     const { container } = renderPage(makeStore({ updateGoal }));
@@ -277,6 +304,10 @@ describe('GoalDetailPage', () => {
 
     const nodes = (await screen.findAllByTestId('spine-node')) as HTMLElement[];
     expect(nodes).toHaveLength(2);
+    expect(nodes[0].querySelector('details')?.open).toBe(false);
+    expect(nodes[1].querySelector('details')?.open).toBe(true);
+    fireEvent.click(nodes[0].querySelector('summary')!);
+    expect(nodes[0].querySelector('details')?.open).toBe(true);
     expect(nodes.map((node) => node.dataset.state)).toEqual(['complete', 'overdue']);
     expect(within(nodes[0]).getByText('基础语法')).toBeTruthy();
     expect(within(nodes[1]).getByText('项目实战')).toBeTruthy();
@@ -300,7 +331,7 @@ describe('GoalDetailPage', () => {
     const row = (await screen.findAllByTestId('spine-task'))[0] as HTMLElement;
     const link = row.querySelector('a') as HTMLAnchorElement;
     expect(link).toBeTruthy();
-    expect(link.getAttribute('href')).toBe('/goals/g1/tasks');
+    expect(link.getAttribute('href')).toBe('/goals/g1/execution?taskId=t1');
     // 可访问名直接用链接内容（标题 + 读屏状态 + 期限），避免 aria-label 与可见文字不一致
     expect(link.getAttribute('aria-label')).toBeNull();
     expect(link.textContent).toMatch(/变量与类型/);
@@ -383,7 +414,7 @@ describe('GoalDetailPage', () => {
             <Routes>
               <Route path="/goals/:goalId" element={<GoalShell />}>
                 <Route path="proposals" element={<div>历史</div>} />
-                <Route path="sessions" element={<div>会话</div>} />
+                <Route path="planning" element={<div>方案</div>} />
               </Route>
             </Routes>
           </MemoryRouter>
@@ -394,8 +425,8 @@ describe('GoalDetailPage', () => {
       expect(nav.scrollLeft).toBeGreaterThan(200);
       const afterFirst = nav.scrollLeft;
 
-      fireEvent.click(screen.getByRole('link', { name: '会话记录' }));
-      expect(screen.getByRole('link', { name: '会话记录' }).getAttribute('aria-current')).toBe('page');
+      fireEvent.click(screen.getByRole('link', { name: '方案预览' }));
+      expect(screen.getByRole('link', { name: '方案预览' }).getAttribute('aria-current')).toBe('page');
       expect(nav.scrollLeft).toBeGreaterThan(afterFirst);
     } finally {
       HTMLElement.prototype.getBoundingClientRect = original;

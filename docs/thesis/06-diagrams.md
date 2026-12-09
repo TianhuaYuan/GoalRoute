@@ -8,16 +8,22 @@
 
 ```mermaid
 flowchart LR
-    U[浏览器<br/>mock 或 api 模式] -->|HTTP :5173| F[frontend-dev<br/>Vite 7 + React 19<br/>Tailwind CSS 4 + Radix UI]
-    U -->|HTTP :8000| B[backend<br/>FastAPI + Pydantic v2 + SQLAlchemy 2]
-    F -->|/api 代理 或 直连| B
+    U[浏览器] -->|HTTP :8080| FA[frontend-app<br/>nginx 托管静态前端]
+    U -->|可选 HTTP :5173| FD[frontend-dev<br/>Vite dev server]
+    U -->|可选 HTTPS :8443| E[edge<br/>nginx 反代 + 自签 TLS]
+    E -->|内网 HTTP| B
+    FA -->|/api 反向代理或直连| B[backend<br/>FastAPI + Pydantic v2 + SQLAlchemy 2]
+    FD -->|/api 代理| B
     B -->|SQLAlchemy 2 同步会话| D[(PostgreSQL 16<br/>命名卷 postgres_data)]
+    B -->|可选| R[(Redis 7<br/>cache profile)]
     D -->|Alembic 迁移 0001–0009| A[(schema head<br/>0009_model_settings_audit)]
     B -->|stdout 单行 JSON| L[[容器日志]]
     B -->|进程内缓冲, 仅 APP_ENV=local| M[[/api/v1/diagnostics/*]]
+    B -.->|MODEL_PROVIDER=openai 时| P[[OpenAI 兼容 provider]]
 ```
 
 - 密钥只经 `.env` 注入容器；Compose 文件本身不含口令。
+- 默认 core 是 `db + backend + frontend-app`；`edge` / `cache` / `frontend-dev` 都是 opt-in profile，不把可选档位画成常驻链路。
 - 前端 mock 模式不触达后端；api 模式与 mock 共用同一套页面组件。
 - 前端栈为 Tailwind CSS 4 + Radix/shadcn，`antd` 已于重构中移除；迁移版本 `0001`–`0009`，`head` 为 `0009_model_settings_audit`。
 
@@ -27,23 +33,36 @@ flowchart LR
 sequenceDiagram
     autonumber
     participant C as 前端
-    participant B as backend /api/v1
+    participant A as API / confirm service
     participant DB as PostgreSQL
 
-    C->>B: POST /proposals/{id}/confirmation（X-XSRF-TOKEN + Idempotency-Key）
-    B->>DB: 校验会话与目标归属（本人）
-    B->>DB: 取目标行锁 / 读取当前 revision
-    alt 已存在同键确认
-        B-->>C: 200 原结果（replayed=true，不二次写入）
+    C->>A: POST /api/v1/proposals/{id}/confirmation<br/>XSRF-TOKEN + Idempotency-Key
+    A->>DB: 校验会话与目标归属（本人）
+    A->>DB: 短事务登记 confirmation_executions=PROCESSING<br/>60 s 租约 + 请求指纹
+
+    alt 同键重放且指纹一致
+        DB-->>A: 返回原执行行
+        A-->>C: 200 APPLIED / 202 PROCESSING 等原结果（replayed=true）
+    else 同键但指纹不同
+        A-->>C: 409 IDEMPOTENCY_KEY_REUSED
     else 首次确认
-        B->>DB: 校验 sourceVersion 与提案状态（终态拒绝）
-        B->>DB: 应用阶段与任务（单事务）
-        B->>DB: goals.revision + 1
-        B->>DB: 写 goal_audits（语义审计）
-        B-->>C: 200 APPLIED + 新 sourceVersion
+        A->>DB: 单事务：pg_try_advisory_xact_lock(hashtext(goalroute.confirm:{proposalId}))
+        alt 未拿到 advisory lock
+            A-->>C: 409 CONFIRMATION_IN_PROGRESS
+        else 拿到 lock
+            A->>DB: 校验提案状态 / revision / sourceVersion / 内容指纹 / 目标 revision / Q1 周容量
+            A->>DB: 应用阶段与任务、写 goal_audits
+            A->>DB: goals.revision + 1、proposal=APPLIED、execution=SUCCEEDED
+            A->>DB: COMMIT
+            A->>DB: 新会话回读（ADR-0005）
+            A-->>C: 200 APPLIED + 新 sourceVersion；回读失败则 202 RESULT_PENDING_CHECK
+        end
     end
-    Note over B,DB: 任何一步失败整体回滚；租约过期或持锁进程终止时，<br/>读取收敛为 FAILED_ROLLED_BACK / INTERRUPTED_UNCERTAIN
+
+    Note over A,DB: 业务失败整体回滚后落 BUSINESS_FAILED；<br/>5xx 失败落 FAILED_ROLLED_BACK。进程中断/租约过期后 recover 只收敛状态，<br/>不重跑业务写入（FAILED_ROLLED_BACK / INTERRUPTED_UNCERTAIN）。
 ```
+
+本图按 2026-11-20 代码与闸 1 进程级证据校正：旧版写「取目标行锁」不准确，实际是 `pg_try_advisory_xact_lock` + 60 秒不可续租约 + 短事务登记；`recover` 只收敛状态，不重跑业务写入。
 
 ## 3. 任务与执行记录写入
 

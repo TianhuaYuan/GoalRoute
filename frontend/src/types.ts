@@ -143,6 +143,8 @@ export interface MockProposal {
   structureError: string | null;
   messages: PlanMessage[];
   localNotice: string | null;
+  confirmationPending?: boolean;
+  confirmationId?: string;
   createdAt: string;
   updatedAt: string;
 }

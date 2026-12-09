@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, Stage, Task } from '../types';
@@ -155,6 +155,39 @@ function dragOnto(taskTitle: string, columnLabel: RegExp) {
 }
 
 describe('BoardPage', () => {
+  it('看板任务可以携带上下文进入目标对话', async () => {
+    function ChatTarget() { const location = useLocation(); return <p>{location.state?.handoffIntent}</p>; }
+    render(<StoreContext.Provider value={makeStore(state, { mode: 'api' })}><MemoryRouter initialEntries={['/goals/g1/board']}><Routes>
+      <Route path="/goals/:goalId/board" element={<BoardPage />} /><Route path="/goals/:goalId/sessions" element={<ChatTarget />} />
+    </Routes></MemoryRouter></StoreContext.Provider>);
+    fireEvent.click(await screen.findByRole('button', { name: '与助手讨论待办任务' }));
+    expect(await screen.findByText(/想讨论任务「待办任务」的下一步/)).toBeTruthy();
+  });
+  it('收起列仅影响展示，拖入任务后展开目标列', async () => {
+    const setTaskStatus = vi.fn(() => ok());
+    renderPage(makeStore(state, { setTaskStatus }));
+    const toggle = await screen.findByRole('button', { name: '进行中 0' });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(setTaskStatus).not.toHaveBeenCalled();
+    dragOnto('待办任务', /进行中列/);
+    await waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('true'));
+    expect(within(screen.getByLabelText('进行中列，共 1 项')).getByLabelText('待办任务的状态')).toBeTruthy();
+    expect(setTaskStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('切换阶段只筛选任务，不修改任务状态', async () => {
+    const setTaskStatus = vi.fn();
+    const other = { ...stage, stageId: 's2', title: '复盘', order: 2 };
+    renderPage(makeStore({ ...state, stages: [stage, other], tasks: [tasks[0], { ...tasks[1], stageId: 's2' }] }, { setTaskStatus }));
+    const filter = await screen.findByRole('combobox', { name: '阶段' });
+    fireEvent.change(filter, { target: { value: 's2' } });
+    expect(screen.queryByText('待办任务')).toBeNull();
+    expect(screen.getByLabelText('受阻列，共 1 项')).toBeTruthy();
+    fireEvent.change(filter, { target: { value: '' } });
+    expect(screen.getByLabelText('待办列，共 1 项')).toBeTruthy();
+    expect(setTaskStatus).not.toHaveBeenCalled();
+  });
   it('按状态分列展示同一份已确认任务，并给出各列计数', async () => {
     renderPage(makeStore(state));
 

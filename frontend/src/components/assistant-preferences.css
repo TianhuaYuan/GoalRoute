@@ -1,0 +1,8 @@
+.assistant-preferences { color: var(--gr-muted); font-size: var(--gr-text-sm); }
+.assistant-preferences > summary { cursor: pointer; width: fit-content; color: var(--gr-accent); padding: 6px 0; }
+.assistant-preferences > summary:focus-visible { outline: 2px solid var(--gr-accent); outline-offset: 3px; }
+.assistant-preferences__body { display: grid; gap: 8px; max-width: 32rem; padding: 14px; margin-top: 6px; border: 1px solid var(--gr-hairline); border-radius: 10px; background: var(--gr-surface); }
+.assistant-preferences__body p { margin: 0; line-height: 1.6; }
+.assistant-preferences__body label { color: var(--gr-ink); font-weight: 600; }
+.assistant-preferences__body input { max-width: 8rem; }
+.assistant-preferences__actions { display: flex; gap: 8px; flex-wrap: wrap; }

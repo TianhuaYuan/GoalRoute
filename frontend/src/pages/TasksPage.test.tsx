@@ -1,5 +1,5 @@
 ﻿import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type OperationResult, type StoreApi } from '../store';
 import type { DemoState, Goal, GoalCalendar, Stage, Task } from '../types';
@@ -199,6 +199,45 @@ function renderPage(store: StoreApi) {
 }
 
 describe('TasksPage 到期提醒', () => {
+  it('从任务列表进入目标对话时携带任务上下文', async () => {
+    const state: DemoState = { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] };
+    function ChatTarget() { const location = useLocation(); return <p>{location.state?.handoffIntent}</p>; }
+    render(<StoreContext.Provider value={makeStore(async () => fullCalendar, state, { mode: 'api' })}>
+      <MemoryRouter initialEntries={['/goals/g1/tasks']}><Routes>
+        <Route path="/goals/:goalId/tasks" element={<TasksPage />} /><Route path="/goals/:goalId/sessions" element={<ChatTarget />} />
+      </Routes></MemoryRouter></StoreContext.Provider>);
+    fireEvent.click(await screen.findByRole('button', { name: '与助手讨论逾期任务' }));
+    expect(await screen.findByText(/想讨论任务「逾期任务」的下一步/)).toBeTruthy();
+  });
+  it('窄屏可组合筛选、清空条件并在任务卡更改状态', async () => {
+    const original = window.matchMedia;
+    const media = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+      ...original(query), matches: query === '(max-width: 1023px)',
+    }));
+    const setTaskStatus = vi.fn(() => ok());
+    try {
+      renderPage(makeStore(async () => fullCalendar, {
+        goals: [goal], stages: [stage], tasks, logs: [], proposals: [],
+      }, { setTaskStatus }));
+      fireEvent.change(await screen.findByLabelText('筛选状态'), { target: { value: 'BLOCKED' } });
+      expect(screen.getAllByTestId('task-card')).toHaveLength(1);
+      fireEvent.change(screen.getByLabelText('搜索任务'), { target: { value: '不存在' } });
+      fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+      expect(screen.getAllByTestId('task-card')).toHaveLength(3);
+      expect(setTaskStatus).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByLabelText('受阻任务的状态'));
+      fireEvent.click(await screen.findByRole('option', { name: '进行中' }));
+      expect(setTaskStatus).toHaveBeenCalledWith('t3', 'IN_PROGRESS');
+      fireEvent.click(screen.getByRole('button', { name: '选择' }));
+      fireEvent.click(screen.getByRole('checkbox', { name: '选择临期任务' }));
+      fireEvent.click(screen.getByRole('button', { name: '标记完成（1）' }));
+      await waitFor(() => expect(setTaskStatus).toHaveBeenCalledWith('t2', 'COMPLETED'));
+      expect(setTaskStatus).toHaveBeenCalledTimes(2);
+    } finally {
+      media.mockRestore();
+    }
+  });
+
   it('按日历投影在提醒条给出汇总，明细列默认收在「显示列」', async () => {
     renderPage(
       makeStore(async () => fullCalendar, { goals: [goal], stages: [stage], tasks, logs: [], proposals: [] }),

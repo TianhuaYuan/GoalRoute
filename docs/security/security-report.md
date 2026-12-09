@@ -198,7 +198,7 @@
 7. **传输层**：compose 默认注入 `SESSION_COOKIE_SECURE=true`（安全默认）；本机回环 `http://localhost` / `http://127.0.0.1` 属浏览器安全上下文，`Secure` cookie 仍可正常设置与回传（2026-11-07 实测：登录 200、`/auth/me` 200、cookie 带 `Secure`），因此本地演示无需关闭该开关；公网必须 HTTPS 并保持默认。测试侧已在 `backend/tests/conftest.py` 把 cookie 策略固定为 `session_cookie_secure=False`，使套件对部署环境免疫。应用层未设置 HSTS，CSP 留给前端宿主。
 8. **生产/共享环境**：仍为 BLOCK，未做真实生产配置验证；`Secure` 目前在回环 http 与单元测试上有证据，生产 HTTPS 环境仍无实测。
 9. **依赖风险**：npm 2 critical + 1 moderate（仅测试工具）与 pip 工具链 12 条（同一包别名重复）仍未关闭，见 §5。
-10. **自动化密钥扫描**：仓库 CI 尚无 secret 扫描；本次为人工 `git grep`/`git log -S` 实证。
+10. **自动化密钥扫描**：2026-11-20 起 CI 增加 `secret-scan` job（`scripts/scan_secrets.py` + `.github/secret-scan-allowlist.txt`）：只扫受跟踪文件、`.env` 入跟踪即失败、命中不回显值；当前工作树 0 findings。该检查是零依赖最低防线，不做历史全量熵扫描，也不替代 gitleaks。
 11. **会话固定/并发策略**：已验证登录撤销全部旧会话；未提供“修改密码后撤销会话”功能（当前无修改密码接口）。
 12. **错误信息**：对外统一错误信封，未泄漏堆栈；但诊断端点在 local 会返回脱敏后的异常消息，需确保 `APP_ENV` 不被误设为 local。
 
@@ -213,6 +213,7 @@
 | pip-audit 应用依赖（JSON） | `docs/testing/evidence/2026-11-04-security/pip-audit-app.json` |
 | npm audit 原始 JSON | `docs/testing/evidence/2026-11-04-security/npm-audit.json` |
 | 密钥扫描记录 | `docs/testing/evidence/2026-11-04-security/secret-scan.txt` |
+| CI 明文扫描与 `.env.example` 覆盖记录（2026-11-20） | `docs/testing/evidence/2026-11-20-a5/`（`scan-pass.txt`、`scan-negative.txt`、`env-coverage.txt`） |
 
 复跑命令（容器内，真实数据库）：
 

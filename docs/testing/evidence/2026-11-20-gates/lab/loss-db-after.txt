@@ -1,0 +1,1 @@
+[DB_AFTER_REPLAY] rows_for_key= [(3, 'SUCCEEDED')] goal_revision= [(2,)]

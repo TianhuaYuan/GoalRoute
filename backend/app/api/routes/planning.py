@@ -39,8 +39,8 @@ from app.schemas.proposals import (
     PlanningTraceStepOut,
 )
 from app.services.model_settings import runtime_settings
-from app.services.planning import capture_source
-from app.services.providers import generate_plan
+from app.services.planning import capture_recent_execution_logs, capture_source
+from app.services.providers import PlanningDeadlineExceeded, PlanningStopped, generate_plan
 
 router = APIRouter(prefix="/goals/{goalId}/planning-attempts", tags=["planning"])
 
@@ -153,7 +153,7 @@ def _load_attempt(session, goal: Goal, attempt_public_id: str) -> PlanningAttemp
             PlanningAttempt.public_id == attempt_public_id,
             PlanningAttempt.goal_id == goal.id,
             PlanningAttempt.user_id == goal.user_id,
-        )
+        ).execution_options(populate_existing=True)
     ).scalar_one_or_none()
     if attempt is None:
         raise ApiError(404, "RESOURCE_NOT_FOUND", NOT_FOUND)
@@ -307,6 +307,7 @@ def create_attempt(
         snapshot_started = time.perf_counter()
         snapshot = capture_source(session, goal)
         snapshot["capturedAt"] = now.isoformat()
+        provider_snapshot = {**snapshot, "recentExecutionLogs": capture_recent_execution_logs(session, goal)}
         trace.append(
             _trace_step(
                 "SNAPSHOT",
@@ -320,18 +321,62 @@ def create_attempt(
                 },
             )
         )
+        # Resolve settings and release the snapshot transaction before waiting
+        # for the model. The source version is rechecked when saving the result.
+        provider_settings = runtime_settings(settings, session)
+        session.commit()
+
+        def checkpoint_attempt() -> None:
+            check_now = datetime.now(UTC)
+            if check_now >= attempt.deadline_at:
+                raise PlanningDeadlineExceeded()
+            with session_scope(factory) as check_session:
+                renewed = cast(Any, check_session.execute(
+                    update(PlanningAttempt)
+                    .where(
+                        PlanningAttempt.id == attempt.id,
+                        PlanningAttempt.status == "RUNNING",
+                        PlanningAttempt.cancel_requested_at.is_(None),
+                        PlanningAttempt.executor_owner == _owner(request),
+                        PlanningAttempt.executor_epoch == 1,
+                        PlanningAttempt.deadline_at > check_now,
+                    )
+                    .values(lease_expires_at=min(
+                        check_now + timedelta(seconds=max(
+                            settings.attempt_lease_seconds,
+                            provider_settings.model_timeout_seconds + 5,
+                        )),
+                        attempt.deadline_at,
+                    ))
+                )).rowcount
+                check_session.commit()
+            if renewed != 1:
+                raise PlanningStopped()
+
         try:
-            # Hot reload: resolve the database overrides now, so a save applies
-            # to this request and every later one without a process restart.
-            # This request keeps its resolved copy even if the row changes
-            # while the provider call is in flight.
             commands, diffs, provider_name = generate_plan(
-                runtime_settings(settings, session),
+                provider_settings,
                 goal,
-                snapshot,
+                provider_snapshot,
                 trace=trace,
                 intent=payload.intent,
+                deadline_monotonic=monotonic_started + settings.planning_deadline_seconds,
+                checkpoint=checkpoint_attempt,
             )
+        except PlanningStopped:
+            fresh = _load_attempt(session, goal, attempt.public_id)
+            _converge(session, fresh, settings)
+            _persist_trace(session, user, goal, fresh, trace)
+            if fresh.status == "TIMED_OUT":
+                raise ApiError(504, "GENERATION_TIMED_OUT", "Generation timed out.") from None
+            return _attempt_response(_attempt_out(session, fresh, goal), 200)
+        except PlanningDeadlineExceeded:
+            fresh = _load_attempt(session, goal, attempt.public_id)
+            _converge(session, fresh, settings, deadline_passed=True)
+            _persist_trace(session, user, goal, fresh, trace)
+            if fresh.status == "TIMED_OUT":
+                raise ApiError(504, "GENERATION_TIMED_OUT", "Generation timed out.") from None
+            return _attempt_response(_attempt_out(session, fresh, goal), 200)
         except ApiError as exc:
             # Structural violations and, since D-2026-11-16-01, weekly-capacity
             # rejections (Q1) both land here. The capacity case means even the
@@ -339,16 +384,37 @@ def create_attempt(
             # weeklyAvailableMinutes before the deadline — surface the concrete
             # reason instead of the generic structural message.
             failure_message = f"Planner output failed validation: {exc.message}"
-            session.execute(
-                update(PlanningAttempt)
-                .where(PlanningAttempt.id == attempt.id, PlanningAttempt.status == "RUNNING")
-                .values(
-                    status="FAILED",
-                    failure_code="MODEL_OUTPUT_INVALID",
-                    failure_message=failure_message,
-                    finished_at=datetime.now(UTC),
-                )
+            finished_now = datetime.now(UTC)
+            monotonic_overrun = (
+                time.monotonic() - monotonic_started >= settings.planning_deadline_seconds
             )
+            failed = 0
+            if not monotonic_overrun:
+                failed = cast(Any, session.execute(
+                    update(PlanningAttempt)
+                    .where(
+                        PlanningAttempt.id == attempt.id,
+                        PlanningAttempt.status == "RUNNING",
+                        PlanningAttempt.cancel_requested_at.is_(None),
+                        PlanningAttempt.executor_owner == _owner(request),
+                        PlanningAttempt.executor_epoch == 1,
+                        PlanningAttempt.deadline_at > finished_now,
+                    )
+                    .values(
+                        status="FAILED",
+                        failure_code="MODEL_OUTPUT_INVALID",
+                        failure_message=failure_message,
+                        finished_at=finished_now,
+                    )
+                )).rowcount
+            if failed != 1:
+                session.rollback()
+                fresh = _load_attempt(session, goal, attempt.public_id)
+                _converge(session, fresh, settings, deadline_passed=monotonic_overrun)
+                _persist_trace(session, user, goal, fresh, trace)
+                if fresh.status == "TIMED_OUT":
+                    raise ApiError(504, "GENERATION_TIMED_OUT", "Generation timed out.") from None
+                return _attempt_response(_attempt_out(session, fresh, goal), 200)
             session.commit()
             _persist_trace(session, user, goal, attempt, trace)
             raise ApiError(
@@ -378,6 +444,45 @@ def create_attempt(
 
         saved = 0
         if not monotonic_overrun:
+            current_revision = session.execute(
+                select(Goal.revision).where(Goal.id == goal.id).with_for_update()
+            ).scalar_one_or_none()
+            # Acquiring the goal lock can itself consume the remaining budget.
+            finished_now = datetime.now(UTC)
+            monotonic_overrun = (
+                time.monotonic() - monotonic_started >= settings.planning_deadline_seconds
+            )
+            if monotonic_overrun or finished_now >= attempt.deadline_at:
+                session.rollback()
+                fresh = _load_attempt(session, goal, attempt_public_id)
+                _converge(session, fresh, settings, deadline_passed=monotonic_overrun)
+                _persist_trace(session, user, goal, fresh, trace)
+                if fresh.status == "TIMED_OUT":
+                    raise ApiError(504, "GENERATION_TIMED_OUT", "Generation timed out.")
+                return _attempt_response(_attempt_out(session, fresh, goal), 200)
+            if current_revision != attempt.source_version:
+                failed = cast(Any, session.execute(
+                    update(PlanningAttempt)
+                    .where(
+                        PlanningAttempt.id == attempt.id,
+                        PlanningAttempt.status == "RUNNING",
+                        PlanningAttempt.cancel_requested_at.is_(None),
+                        PlanningAttempt.executor_owner == _owner(request),
+                        PlanningAttempt.executor_epoch == 1,
+                        PlanningAttempt.deadline_at > finished_now,
+                    )
+                    .values(
+                        status="FAILED",
+                        failure_code="SOURCE_VERSION_CONFLICT",
+                        failure_message="目标数据已变化，请重新生成方案。",
+                        finished_at=finished_now,
+                    )
+                )).rowcount
+                if failed == 1:
+                    session.commit()
+                    session.refresh(attempt)
+                    _persist_trace(session, user, goal, attempt, trace)
+                    return _attempt_response(_attempt_out(session, attempt, goal), 200)
             saved = cast(Any, session.execute(
                 update(PlanningAttempt)
                 .where(

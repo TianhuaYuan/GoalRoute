@@ -3,6 +3,9 @@ import * as api from './api/client';
 import { DATA_SOURCE } from './data/source';
 import { DEMO_USER_LABEL } from './labels';
 import type { DataSource, OperationResult } from './store';
+import { clearChatDrafts } from './chat-drafts';
+import { clearGoalChatLocations } from './goal-chat-location';
+import { clearConfirmationKeys } from './confirmation-keys';
 
 const STORAGE_KEY = 'goalroute.demo.entered';
 /** API 模式下的「可能已登录」标记：登录成功才写。没有它就不发 /auth/me，避免首屏 401。 */
@@ -121,6 +124,9 @@ export function DemoSessionProvider({ children }: { children: ReactNode }) {
         setEntered(true);
       },
       leave: async () => {
+        clearChatDrafts();
+        clearGoalChatLocations();
+        clearConfirmationKeys();
         if (isApi) {
           try {
             await api.logout();

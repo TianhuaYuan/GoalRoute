@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Info } from 'lucide-react';
+import { Cable, Cpu, KeyRound, RefreshCw, Settings2 } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
 import * as api from '../api/client';
 import { messageOf } from '../api/client';
 import type { ConnectionTestDto, ModelSettingsDto } from '../api/client';
 import { PageContainer } from '../components/PageContainer';
-import { MOCK_MODE_LABEL } from '../labels';
+import '../studio-forms.css';
 import { Alert } from '../components/ui/alert';
-import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
 import { Select } from '../components/ui/select';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { useDemoStore } from '../store';
 import { formatTimestamp } from '../utils/format';
 
 const PROVIDER_OPTIONS = [
-  { value: 'mock', label: '本地确定性 planner（mock）' },
+  { value: 'mock', label: '本地规则规划' },
   { value: 'openai', label: 'OpenAI 兼容接口' },
 ];
 
@@ -80,26 +78,24 @@ function validateForm(
     if (!baseUrl) errors.baseUrl = '填写 Base URL。';
     else if (!/^https?:\/\//i.test(baseUrl)) errors.baseUrl = 'Base URL 需以 http:// 或 https:// 开头。';
     if (!form.modelName.trim()) errors.modelName = '填写模型名。';
-    const reusableKey =
-      settings?.apiKeyConfigured === true &&
-      settings.apiKeyState !== 'undecryptable' &&
-      !clearKey;
+    const reusableKey = clearKey
+      ? settings?.envDefaults.apiKeyConfigured
+      : settings?.apiKeyConfigured && settings.apiKeyState !== 'undecryptable';
     if (!form.apiKey.trim() && !reusableKey) errors.apiKey = '填写 API 密钥。';
   }
   return errors;
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="m-0 mt-0.5 text-sm text-foreground">{children}</dd>
-    </div>
-  );
+  return <div><dt>{label}</dt><dd>{children}</dd></div>;
 }
 
 export function ModelSettingsPage() {
   const { mode } = useDemoStore();
+  const location = useLocation();
+  const returnTo = typeof location.state?.returnTo === 'string' &&
+    /^\/(?:assistant\/chat|goals\/[A-Za-z0-9_-]+\/sessions)\?(?:session=[A-Za-z0-9_-]+|new=1)$/.test(location.state.returnTo)
+    ? location.state.returnTo : null;
   const [settings, setSettings] = useState<ModelSettingsDto | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -118,11 +114,14 @@ export function ModelSettingsPage() {
     setLoading(true);
     try {
       const data = await api.getModelSettings();
+      setTestResult(null);
+      setFieldErrors({});
       setSettings(data);
       setForm(formFrom(data));
       setClearKey(false);
       setNotice(null);
     } catch (error) {
+      setSettings(null);
       setNotice({ tone: 'error', title: '读取模型配置失败', description: messageOf(error) });
     } finally {
       setLoading(false);
@@ -134,6 +133,8 @@ export function ModelSettingsPage() {
   }, [load]);
 
   function patchForm(patch: Partial<FormState>) {
+    setTestResult(null);
+    setNotice(null);
     setForm((current) => ({ ...current, ...patch }));
     setFieldErrors((current) => {
       const next = { ...current };
@@ -169,9 +170,9 @@ export function ModelSettingsPage() {
         tone: 'success',
         title: '已保存并生效',
         description:
-          next.provider === 'openai'
+          next.effective === 'openai' && !next.fallback
             ? `下一次生成将使用 ${next.modelName || '新模型'}。`
-            : '下一次生成将使用本地确定性 planner，不会发出网络请求。',
+            : '下一次生成将使用本地规则规划。',
       });
     } catch (error) {
       setNotice({ tone: 'error', title: '保存失败', description: messageOf(error) });
@@ -207,220 +208,127 @@ export function ModelSettingsPage() {
   }
 
   const undecryptable = settings?.apiKeyState === 'undecryptable';
-  const keyHint = settings?.apiKeyConfigured
+  const keyHint = settings?.apiKeyState === 'environment'
+    ? '使用环境变量中的密钥，留空可继续使用。'
+    : settings?.apiKeyConfigured
     ? `已保存 ••••${settings.apiKeyLast4 ?? '****'}，留空不修改`
     : undecryptable
       ? '已保存的密钥无法解密，请重新填写'
       : '尚未配置 API 密钥';
 
-  return (
-    <PageContainer title="模型配置">
-      {mode !== 'api' ? (
-        <Alert
-          tone="info"
-          title={`当前是${MOCK_MODE_LABEL}`}
-          description="模型配置要写后端，先切到 API 数据源再管理。"
-          result="切到真实接口之后，可以在这里读取、保存和测试连接。"
-        />
-      ) : (
-        <div className="flex max-w-[40em] flex-col gap-6">
-          <p className="m-0 text-sm leading-6 text-muted-foreground">
-            规划任务用哪个模型。数据库里的值优先于环境变量；清空一项即恢复环境变量里的默认值。
-          </p>
+  if (mode !== 'api') {
+    return (
+      <PageContainer title="模型配置" meta="当前工作区使用演示数据。">
+        <section className="sf-page sf-demo" aria-labelledby="demo-model">
+          <span className="sf-symbol"><Cpu aria-hidden="true" /></span>
+          <div><h2 id="demo-model">内置演示规划</h2>
+            <p>演示方案在浏览器中生成，无需填写 API 密钥。</p>
+          </div>
+          <dl className="sf-facts">
+            <Fact label="规划来源">本地演示规则</Fact>
+            <Fact label="外部模型连接">未启用</Fact>
+          </dl>
+          <p>使用 API 工作区后，可在此配置模型、保存密钥并测试连接。</p>
+        </section>
+      </PageContainer>
+    );
+  }
 
-          {undecryptable ? (
-            <Alert
-              tone="warning"
-              title="密钥已失效，请重新填写。"
-              description="已保存的密钥无法读取。在重新填写之前，生成会回落到本地确定性 planner。"
-              result="重新填写并保存之后，下一次生成会改用新的密钥。"
-            />
-          ) : null}
-          {notice ? <Alert tone={notice.tone} title={notice.title} description={notice.description} /> : null}
-          {testResult ? (
-            <Alert
-              tone={testResult.ok ? 'success' : 'error'}
-              title={testResult.ok ? `连接成功（${testResult.latencyMs} ms）` : `连接失败：${testResult.reasonCode}`}
-              description={testResult.message}
-            />
-          ) : null}
-
-          <section aria-label="模型配置说明" className="border-b border-[var(--gr-hairline)] pb-6">
-            <h2 className="m-0 text-lg font-semibold text-foreground">当前使用</h2>
-            {loading ? (
-              <p className="m-0 mt-3 text-sm text-muted-foreground">正在读取配置…</p>
-            ) : settings ? (
-              <dl className="m-0 mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Fact label="服务商">
-                  {settings.provider === 'openai' ? 'OpenAI 兼容' : '本地确定性'}
-                  <span className="text-muted-foreground">
-                    {' '}
-                    · {SOURCE_LABEL[settings.sources.provider] ?? settings.sources.provider}
-                  </span>
-                </Fact>
-                <Fact label="模型名">{settings.modelName || '—'}</Fact>
-                <Fact label="使用中">
-                  {settings.fallback ? <Badge variant="destructive">走兜底</Badge> : <Badge variant="secondary">正常</Badge>}
-                </Fact>
-                <Fact label="外网访问">{settings.networkEgress ? '需要' : '不需要'}</Fact>
-                <Fact label="API 密钥">
-                  {settings.apiKeyConfigured ? (
-                    <Badge variant="outline">••••{settings.apiKeyLast4 ?? '****'}</Badge>
-                  ) : (
-                    <Badge variant={undecryptable ? 'destructive' : 'secondary'}>
-                      {KEY_STATE_LABEL[settings.apiKeyState] ?? '未配置'}
-                    </Badge>
-                  )}
-                </Fact>
-                <Fact label="超时">{settings.timeoutSeconds} 秒</Fact>
-                <Fact label="最近保存">{settings.updatedAt ? formatTimestamp(settings.updatedAt) : '—'}</Fact>
-              </dl>
-            ) : (
-              <p className="m-0 mt-3 text-sm text-muted-foreground">配置不可用。</p>
-            )}
-          </section>
-
-          <form onSubmit={handleSave} noValidate className="flex flex-col gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5">
-                <Label htmlFor="model-provider">服务商</Label>
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label="配置优先级说明"
-                        className="text-muted-foreground transition-colors hover:text-foreground"
-                      >
-                        <Info className="size-3.5" aria-hidden="true" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-[260px]">
-                      数据库中的值优先于环境变量；清空内容即恢复 .env 默认值。
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              </div>
-              <Select
-                value={form.provider}
-                options={PROVIDER_OPTIONS}
-                onChange={(value) => patchForm({ provider: value })}
-                ariaLabel="服务商"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="model-base-url">Base URL</Label>
-              <Input
-                id="model-base-url"
-                value={form.baseUrl}
-                onChange={(event) => patchForm({ baseUrl: event.target.value })}
-                placeholder="https://api.openai.com/v1"
-                autoComplete="off"
-                aria-invalid={Boolean(fieldErrors.baseUrl)}
-                aria-describedby={fieldErrors.baseUrl ? 'model-base-url-error' : undefined}
-                disabled={form.provider !== 'openai'}
-              />
-              <p className="text-xs text-muted-foreground">以 /v1 结尾</p>
-              {fieldErrors.baseUrl ? (
-                <p id="model-base-url-error" className="text-xs text-destructive" role="alert">
-                  {fieldErrors.baseUrl}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="model-name">模型名</Label>
-              <Input
-                id="model-name"
-                value={form.modelName}
-                onChange={(event) => patchForm({ modelName: event.target.value })}
-                placeholder="gpt-4o-mini"
-                autoComplete="off"
-                aria-invalid={Boolean(fieldErrors.modelName)}
-                aria-describedby={fieldErrors.modelName ? 'model-name-error' : undefined}
-                disabled={form.provider !== 'openai'}
-              />
-              {fieldErrors.modelName ? (
-                <p id="model-name-error" className="text-xs text-destructive" role="alert">
-                  {fieldErrors.modelName}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="model-api-key">API 密钥</Label>
-              <Input
-                id="model-api-key"
-                type="password"
-                value={form.apiKey}
-                onChange={(event) => patchForm({ apiKey: event.target.value })}
-                placeholder="输入新的 API 密钥"
-                autoComplete="new-password"
-                aria-invalid={Boolean(fieldErrors.apiKey)}
-                aria-describedby={fieldErrors.apiKey ? 'model-api-key-error' : undefined}
-                disabled={form.provider !== 'openai'}
-              />
-              {fieldErrors.apiKey ? (
-                <p id="model-api-key-error" className="text-xs text-destructive" role="alert">
-                  {fieldErrors.apiKey}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{keyHint}</span>
-                {settings?.apiKeyConfigured ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <input
-                      id="model-api-key-clear"
-                      type="checkbox"
-                      className="size-3.5 accent-primary"
-                      checked={clearKey}
-                      onChange={(event) => setClearKey(event.target.checked)}
-                      disabled={Boolean(form.apiKey.trim())}
-                    />
-                    <Label htmlFor="model-api-key-clear" className="text-xs font-normal text-muted-foreground">
-                      清除密钥
-                    </Label>
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="model-timeout">超时（秒）</Label>
-              <Input
-                id="model-timeout"
-                type="number"
-                min={1}
-                max={120}
-                value={form.timeoutSeconds}
-                onChange={(event) => patchForm({ timeoutSeconds: event.target.value })}
-                aria-invalid={Boolean(fieldErrors.timeoutSeconds)}
-                aria-describedby={fieldErrors.timeoutSeconds ? 'model-timeout-error' : undefined}
-                className="max-w-[140px]"
-              />
-              {fieldErrors.timeoutSeconds ? (
-                <p id="model-timeout-error" className="text-xs text-destructive" role="alert">
-                  {fieldErrors.timeoutSeconds}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 border-t border-[var(--gr-hairline)] pt-4">
-              <Button type="submit" disabled={saving || loading}>
-                {saving ? '保存中…' : '保存'}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => void handleTest()} disabled={testing || saving}>
-                {testing ? '测试中…' : '测试连接'}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => void load()} disabled={loading || saving}>
-                刷新
-              </Button>
-            </div>
-          </form>
-          <p className="m-0 text-xs leading-5 text-muted-foreground">密钥不会显示明文。</p>
+  const busy = saving || testing || loading;
+  function inputRow(key: 'baseUrl' | 'modelName' | 'apiKey' | 'timeoutSeconds', label: string, hint?: string) {
+    const id = 'model-' + key;
+    const error = fieldErrors[key];
+    const password = key === 'apiKey';
+    const timeout = key === 'timeoutSeconds';
+    return (
+      <div className="sf-row">
+        <label htmlFor={id}>{label}</label>
+        <div className="sf-control">
+          <Input id={id} type={timeout ? 'number' : password ? 'password' : 'text'}
+            min={timeout ? 1 : undefined} max={timeout ? 120 : undefined}
+            value={form[key]} disabled={!timeout && form.provider !== 'openai'}
+            autoComplete={password ? 'new-password' : 'off'}
+            aria-invalid={!!error}
+            aria-describedby={[hint && id + '-hint', error && id + '-error'].filter(Boolean).join(' ') || undefined}
+            onChange={event => patchForm({ [key]: event.target.value })} />
+          {hint && <p className="sf-hint" id={id + '-hint'}>{hint}</p>}
+          {error && <p className="sf-error" role="alert" id={id + '-error'}>{error}</p>}
         </div>
-      )}
+      </div>
+    );
+  }
+
+  return (
+    <PageContainer title="模型配置" meta="管理对话和规划所使用的模型服务与凭据。">
+      <div className="sf-page sf-stack">
+        {returnTo && <Button asChild variant="outline" className="justify-self-start"><Link to={returnTo} state={location.state?.returnState}>返回原对话</Link></Button>}
+        {notice && <Alert tone={notice.tone} title={notice.title} description={notice.description} />}
+        {testResult && <Alert tone={testResult.reasonCode === 'NOT_APPLICABLE' ? 'info' : testResult.ok ? 'success' : 'error'}
+          title={testResult.reasonCode === 'NOT_APPLICABLE' ? '本地规划无需网络连接' : testResult.ok ? `连接成功（${testResult.latencyMs} ms）` : `连接失败：${testResult.reasonCode}`}
+          description={testResult.message} />}
+        {loading ? <p role="status">正在读取配置…</p> : !settings ? (
+          <Button variant="outline" className="justify-self-start" onClick={() => void load()}>重新读取配置</Button>
+        ) : (
+          <>
+            <nav className="sf-jumps" aria-label="模型配置页内导航">
+              <a href="#model-edit">编辑配置</a><a href="#model-current">生效配置</a>
+            </nav>
+            <div className="sf-layout">
+              <form onSubmit={handleSave} noValidate>
+                <fieldset id="model-edit" className="sf-stack" disabled={busy}>
+                  <section className="sf-group">
+                    <h2><Settings2 aria-hidden="true" />模型服务</h2>
+                    <p className="sf-hint">本地规则可生成规划；聊天回复需要配置可用的模型服务。</p>
+                    <div className="sf-row"><label htmlFor="model-provider">服务商</label>
+                      <Select id="model-provider" value={form.provider} options={PROVIDER_OPTIONS}
+                        disabled={busy} onChange={value => patchForm({ provider: value })} />
+                    </div>
+                    {inputRow('baseUrl', 'Base URL', '填写服务商提供的兼容接口地址。')}
+                    {inputRow('modelName', '模型名')}
+                    {inputRow('timeoutSeconds', '超时（秒）', '单次请求可等待 1–120 秒。')}
+                  </section>
+                  <section className="sf-group">
+                    <h2><KeyRound aria-hidden="true" />访问凭据</h2>
+                    {undecryptable && <Alert tone="warning" title="密钥已失效，请重新填写。" />}
+                    {inputRow('apiKey', 'API 密钥', keyHint)}
+                    {(settings.apiKeyState === 'database' || undecryptable) && (
+                      <label className="sf-check">
+                        <input type="checkbox" checked={clearKey} disabled={Boolean(form.apiKey.trim())}
+                          onChange={event => { setClearKey(event.target.checked); setTestResult(null); }} />
+                        保存时清除已存密钥，恢复环境默认值
+                      </label>
+                    )}
+                  </section>
+                  <div className="sf-actions">
+                    <Button type="submit">{saving ? '保存中…' : '保存'}</Button>
+                    <Button variant="outline" type="button" disabled={clearKey && !form.apiKey.trim()}
+                      onClick={() => void handleTest()}><Cable aria-hidden="true" />{testing ? '测试中…' : '测试连接'}</Button>
+                  </div>
+                </fieldset>
+              </form>
+              <aside id="model-current" className="sf-summary" aria-label="生效配置">
+                <div className="sf-summary-head">
+                  <h2><Cpu aria-hidden="true" />生效配置</h2>
+                  <h3>{settings.fallback || settings.effective !== 'openai' ? '本地规则规划' : settings.modelName}</h3>
+                  <p>{settings.fallback ? '当前使用本地回退方案' : PROVIDER_OPTIONS.find(item => item.value === settings.provider)?.label || settings.provider}</p>
+                </div>
+                <dl className="sf-facts">
+                  <Fact label="服务商来源">{SOURCE_LABEL[settings.sources.provider] ?? settings.sources.provider}</Fact>
+                  <Fact label="外网访问">{settings.networkEgress ? '需要' : '不需要'}</Fact>
+                  <Fact label="API 密钥">{settings.apiKeyConfigured ? '••••' + (settings.apiKeyLast4 ?? '****') : KEY_STATE_LABEL[settings.apiKeyState]}</Fact>
+                  <Fact label="请求超时">{settings.timeoutSeconds} 秒</Fact>
+                  <Fact label="最近保存">{settings.updatedAt ? formatTimestamp(settings.updatedAt) : '尚无保存记录'}</Fact>
+                </dl>
+                <div className="sf-actions">
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => void load()}>
+                    <RefreshCw aria-hidden="true" />刷新配置
+                  </Button>
+                </div>
+              </aside>
+            </div>
+          </>
+        )}
+      </div>
     </PageContainer>
   );
 }

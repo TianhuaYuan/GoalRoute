@@ -1,6 +1,7 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiStoreProvider } from './store';
+import { clearConfirmationKeys } from '../confirmation-keys';
 import { useDemoStore, type StoreApi } from '../store';
 import { DemoSessionProvider } from '../session';
 import type { ProposalDiff } from '../types';
@@ -303,6 +304,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearConfirmationKeys();
   vi.unstubAllGlobals();
   window.localStorage.removeItem('goalroute.api.entered');
 });
@@ -353,6 +355,7 @@ describe('生成与重算', () => {
     expect(result.ok).toBe(false);
     expect(result.message).toContain('FAILED');
     expect(result.message).toContain('E_PLAN');
+    expect(result.message).toContain('计划失败');
     expect(api().state.proposals).toEqual([]);
   });
 
@@ -432,14 +435,25 @@ describe('确认与拒绝', () => {
     await waitFor(() => expect(api().state.proposals).toHaveLength(1));
     const result = await api().confirmShownDiffs('p1');
     expect(result.ok).toBe(true);
-    expect(result.message).toContain('已应用确认：c1');
-    expect(result.message).toContain('读回 1 个阶段 / 2 项任务');
+    expect(result.message).toContain('方案已应用');
+    expect(result.message).toContain('1 个阶段、2 项任务');
     expect(suite.isApplied()).toBe(true);
     await waitFor(() => expect(api().state.proposals[0].status).toBe('APPLIED'));
-    expect(api().state.proposals[0].localNotice).toContain('已应用确认');
+    expect(api().state.proposals[0].localNotice).toContain('方案已应用');
     await waitFor(() => expect(api().state.tasks).toHaveLength(2));
     const confirmCall = recordedCalls.find((call) => /\/confirm$/.test(call.url));
     expect(confirmCall?.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('恢复页面时复用此前保存在当前标签页的确认编号', async () => {
+    const originalKey = '2dd1a239-4b36-4d82-b471-1513f72d46aa';
+    sessionStorage.setItem('goalroute.confirmation-key.p1.1', originalKey);
+    const api = await boot(standardRoutes({}).routes);
+    await api().generateInitial('g1');
+    await waitFor(() => expect(api().state.proposals).toHaveLength(1));
+    await api().confirmShownDiffs('p1');
+    const confirmCall = recordedCalls.find(call => /\/confirm$/.test(call.url));
+    expect(confirmCall?.headers['Idempotency-Key']).toBe(originalKey);
   });
 
   it('确认失败保留待审状态并写入失败提示', async () => {

@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StoreContext, type StoreApi } from '../store';
 import type { DemoState, ExecutionLog, Goal, Task } from '../types';
 import { addDays, todayISO } from '../utils/due';
 import { TodayPage } from './TodayPage';
+import { createSeedState } from '../mock/seed';
 
 afterEach(() => {
   cleanup();
@@ -95,7 +96,7 @@ function renderPage(store: StoreApi) {
 }
 
 function listedTitles() {
-  return screen
+  return within(screen.getByRole('region', { name: '今天要做' }))
     .getAllByRole('link')
     .filter((link) => link.getAttribute('href')?.includes('/execution?taskId='))
     .map((link) => link.textContent);
@@ -109,11 +110,38 @@ function openRowMenu(title: string) {
 }
 
 describe('TodayPage', () => {
+  it('任务菜单可以带着任务上下文进入目标对话', async () => {
+    function ChatTarget() { const location = useLocation(); return <p>{location.state?.handoffIntent}</p>; }
+    render(<StoreContext.Provider value={makeStore({ mode: 'api' })}><MemoryRouter initialEntries={['/today']}><Routes>
+      <Route path="/today" element={<TodayPage />} /><Route path="/goals/:goalId/sessions" element={<ChatTarget />} />
+    </Routes></MemoryRouter></StoreContext.Provider>);
+    openRowMenu('逾期最久');
+    fireEvent.click(await screen.findByRole('menuitem', { name: '和助手讨论' }));
+    expect(await screen.findByText(/想讨论任务「逾期最久」的下一步/)).toBeTruthy();
+  });
+  it('有待审方案但还没有任务时，首要入口只打开审阅，不代替用户确认', () => {
+    const seed = createSeedState();
+    const store = makeStore({ state: seed });
+    renderPage(store);
+    expect(within(screen.getByRole('region', { name: '下一步' })).getByRole('link', { name: '审阅方案' }).getAttribute('href')).toBe(`/goals/${seed.goals[0].goalId}/planning`);
+    expect(screen.queryByRole('button', { name: '确认应用' })).toBeNull();
+    expect(store.setTaskStatus).not.toHaveBeenCalled();
+  });
+
+  it('长清单在当前页面展开，不把用户送去目标目录', () => {
+    const tasks = Array.from({ length: 10 }, (_, index) => task({ taskId: String(index), title: `事项 ${index}`, dueDate: today }));
+    renderPage(makeStore({ state: { ...state, tasks } }));
+    expect(listedTitles()).toHaveLength(8);
+    fireEvent.click(screen.getByRole('button', { name: '展开其余 2 项任务' }));
+    expect(listedTitles()).toHaveLength(10);
+  });
   it('逾期按天数倒序、今天到期随后、进行中无期限最后，且已完成的被排除', () => {
     renderPage(makeStore());
 
     expect(listedTitles()).toEqual(['逾期最久', '逾期一天', '今天到期', '手上在做']);
     expect(screen.getByText('4 件事，约 120 分钟；2 项已逾期')).toBeTruthy();
+    expect(screen.getByText('已逾期')).toBeTruthy();
+    expect(screen.getByText('今天到期 / 进行中')).toBeTruthy();
   });
 
   it('顶部只统计今天的执行记录，跨天的不计入', () => {
@@ -130,7 +158,9 @@ describe('TodayPage', () => {
       }),
     );
 
-    expect(screen.getByText('今天已记 2 条 · 65 分钟')).toBeTruthy();
+    const ledger = within(screen.getByRole('region', { name: '今日投入' }));
+    expect(ledger.getByText('来自 2 条执行记录')).toBeTruthy();
+    expect(ledger.getByText('65').textContent).toBe('65分钟');
   });
 
   it('接口失败渲染错误态而不是空态', () => {
@@ -138,7 +168,7 @@ describe('TodayPage', () => {
 
     expect(screen.getByText('今天读取失败')).toBeTruthy();
     expect(screen.getByRole('button', { name: '重试' })).toBeTruthy();
-    expect(screen.queryByText('今天没有要做的事')).toBeNull();
+    expect(screen.queryByText('今天没有到期任务')).toBeNull();
     expect(screen.queryByText('还没有目标')).toBeNull();
   });
 
@@ -150,7 +180,7 @@ describe('TodayPage', () => {
     );
 
     expect(screen.getByText('还没有目标')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '新建目标' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '新建目标' }).getAttribute('href')).toBe('/goals/new');
     expect(screen.queryByText('今天读取失败')).toBeNull();
   });
 
@@ -161,14 +191,14 @@ describe('TodayPage', () => {
       }),
     );
 
-    expect(screen.getByText('今天没有要做的事')).toBeTruthy();
+    expect(screen.getByText('今天没有到期任务')).toBeTruthy();
   });
 
-  it('展开行内表单后焦点落在实际分钟，Esc 关闭并把焦点还给「记一笔」', () => {
+  it('展开行内表单后焦点落在实际分钟，Esc 关闭并把焦点还给「记录进展」', () => {
     renderPage(makeStore());
 
-    const row = screen.getByText('逾期最久').closest('li') as HTMLElement;
-    const trigger = within(row).getByRole('button', { name: '记一笔' });
+    const row = screen.getByRole('link', { name: '逾期最久' }).closest('li') as HTMLElement;
+    const trigger = within(row).getByRole('button', { name: '记录进展' });
     fireEvent.click(trigger);
 
     const minutesInput = screen.getByLabelText('实际分钟');
@@ -183,23 +213,25 @@ describe('TodayPage', () => {
     const store = makeStore();
     renderPage(store);
 
-    const row = screen.getByText('逾期最久').closest('li') as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: '记一笔' }));
+    const row = screen.getByText('逾期一天').closest('li') as HTMLElement;
+    expect(within(row).getByRole('link', { name: goal.title }).getAttribute('href')).toBe('/goals/g1');
+    fireEvent.click(within(row).getByRole('button', { name: '记录进展' }));
 
     fireEvent.change(screen.getByLabelText('完成内容'), { target: { value: '跑通脚本' } });
     fireEvent.submit(screen.getByLabelText('实际分钟').closest('form') as HTMLFormElement);
 
     await waitFor(() => expect(store.addLog).toHaveBeenCalledTimes(1));
-    expect(store.addLog).toHaveBeenCalledWith(expect.objectContaining({ taskId: 't-old' }));
+    expect(store.addLog).toHaveBeenCalledWith(expect.objectContaining({ taskId: 't-new' }));
+    expect(store.setTaskStatus).not.toHaveBeenCalled();
   });
 
-  it('行内记一笔：空内容报错，填好后调用 addLog', async () => {
+  it('行内记录进展：空内容报错，填好后调用 addLog', async () => {
     const store = makeStore();
     renderPage(store);
 
-    const row = screen.getByText('逾期最久').closest('li');
+    const row = screen.getByRole('link', { name: '逾期最久' }).closest('li');
     expect(row).not.toBeNull();
-    fireEvent.click(within(row as HTMLElement).getByRole('button', { name: '记一笔' }));
+    fireEvent.click(within(row as HTMLElement).getByRole('button', { name: '记录进展' }));
 
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(await screen.findByText('请写下完成内容')).toBeTruthy();

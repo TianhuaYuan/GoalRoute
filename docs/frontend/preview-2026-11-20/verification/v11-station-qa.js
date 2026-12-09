@@ -1,0 +1,10 @@
+const fs=require("fs"),{JSDOM}=require("D:/Project/graduation project/GoalRoute/frontend/node_modules/jsdom");
+const path="D:/Project/graduation project/GoalRoute/docs/frontend/preview-2026-11-20/GoalRoute-线集-v11.html";
+const d=new JSDOM(fs.readFileSync(path,"utf8"),{runScripts:"dangerously",url:"http://localhost/#goal"});
+const w=d.window;
+console.log("STATIONS="+w.document.querySelectorAll("[data-act=station]").length);
+w.document.querySelector('[data-act="station"][data-s="前端与联调"]').dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
+console.log("FILTER_HEAD="+w.document.body.textContent.includes("筛选：前端与联调"));
+console.log("FILTER_ROWS="+(w.document.querySelector(".tbl").textContent.includes("GR-126")===false));
+w.document.querySelector("[data-act=clearfilter]").dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
+console.log("CLEARED="+(w.document.querySelector("[data-act=clearfilter]")===null));

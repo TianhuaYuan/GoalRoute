@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId } from 'react';
+import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { ShimmerButton } from './ui/shimmer-button';
 import {
@@ -13,6 +14,9 @@ import type { DataSource } from '../store';
 
 interface ConfirmApplyBarProps {
   mode: DataSource;
+  goalTitle: string;
+  revision: number;
+  changeCount: number;
   confirmDisabled: boolean;
   rejectDisabled: boolean;
   disabledReason?: string;
@@ -20,14 +24,11 @@ interface ConfirmApplyBarProps {
   onReject: () => void;
 }
 
-/**
- * L5 确认应用条：单行 56–64px，只留一个主操作 + 行内次级入口。
- * 数据源徽标、边界文案、正式回读与 BLOCK 说明都收进「边界说明」折叠区，
- * 放弃方案降为文字链；禁用原因直接替换行内标题（不额外占行）。
- * 禁用原因以 aria-describedby 关联到确认按钮。
- */
 export function ConfirmApplyBar({
   mode,
+  goalTitle,
+  revision,
+  changeCount,
   confirmDisabled,
   rejectDisabled,
   disabledReason,
@@ -35,60 +36,31 @@ export function ConfirmApplyBar({
   onReject,
 }: ConfirmApplyBarProps) {
   const real = mode === 'api';
-  const [detailOpen, setDetailOpen] = useState(false);
-  const reasonId = disabledReason ? 'proposal-confirm-reason' : undefined;
-  const title = real ? API_CONFIRM_TITLE : MOCK_CONFIRM_TITLE;
+  const contextId = useId();
+  const reasonId = useId();
+
   return (
-    <section className="proposal-confirm" aria-label="确认应用方案">
-      <div className="proposal-confirm__row">
-        <div className="proposal-confirm__lead">
-          <Badge
-            variant="outline"
-            className={real ? 'border-accent-strong/40 text-accent-strong' : 'text-muted-foreground'}
-          >
-            {real ? API_TAG_TEXT : MOCK_TAG_TEXT}
-          </Badge>
-          <span
-            id={reasonId}
-            className={`proposal-confirm__title${disabledReason ? ' is-reason' : ''}`}
-            title={disabledReason ?? title}
-          >
-            {disabledReason ?? title}
-          </span>
-          <button
-            type="button"
-            className="proposal-confirm__link"
-            aria-expanded={detailOpen}
-            aria-controls="proposal-confirm-detail"
-            onClick={() => setDetailOpen((open) => !open)}
-          >
-            {detailOpen ? '收起边界说明' : '边界说明'}
-          </button>
-          <button
-            type="button"
-            className="proposal-confirm__link proposal-confirm__link--reject"
-            disabled={rejectDisabled}
-            onClick={onReject}
-          >
-            放弃方案
-          </button>
+    <section className="review-decision review-surface" aria-label="确认应用方案">
+      <div>
+        <Badge variant="outline">{real ? API_TAG_TEXT : MOCK_TAG_TEXT}</Badge>
+        <h2>应用这份方案？</h2>
+        <div id={contextId}>
+          <p>将第 {revision} 版的 {changeCount} 项变更应用到「{goalTitle}」。</p>
+          <p className="review-meta">{real ? API_CONFIRM_TITLE : MOCK_CONFIRM_TITLE}。{real ? API_CONFIRM_DESCRIPTION : MOCK_CONFIRM_DESCRIPTION}</p>
         </div>
+        {disabledReason && <p className="review-blocked" id={reasonId}>{disabledReason}</p>}
+      </div>
+      <div className="review-actions">
+        <Button variant="ghost" disabled={rejectDisabled} onClick={onReject}>放弃方案</Button>
         <ShimmerButton
           disabled={confirmDisabled}
           aria-disabled={confirmDisabled}
-          aria-describedby={reasonId}
+          aria-describedby={disabledReason ? `${contextId} ${reasonId}` : contextId}
           onClick={onConfirm}
         >
-          确认并应用
+          确认应用
         </ShimmerButton>
       </div>
-      {detailOpen ? (
-        <div id="proposal-confirm-detail" className="proposal-confirm__detail">
-          <p className="proposal-confirm__copy">
-            {real ? API_CONFIRM_DESCRIPTION : MOCK_CONFIRM_DESCRIPTION}
-          </p>
-        </div>
-      ) : null}
     </section>
   );
 }

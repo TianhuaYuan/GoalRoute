@@ -28,6 +28,11 @@ week is skipped when a week with headroom exists), so it satisfies every
 expectation by construction; a failing row therefore measures the real
 model, not the harness.
 
+Case dates in `plan_cases.json` are the 2026-11-16 calendar. `load_cases`
+rebases them forward by whole weeks so "today" in Asia/Shanghai stays in the
+same weekday position relative to that calendar. Week buckets do not move,
+and a later wall clock does not push the deadlines into the past.
+
 Usage (inside the backend container):
 
     python scripts/evaluate_planner.py
@@ -39,20 +44,50 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 from app.core.config import Settings
 from app.core.errors import ApiError
+from app.core.timezone import USER_TIMEZONE
 from app.services.providers import generate_plan, validate_command_shape
 
 CASES = Path(__file__).resolve().parent.parent / "tests" / "evals" / "plan_cases.json"
+# Monday of the week the v3 absolute dates still satisfied the mock contract.
+CASE_DATE_ANCHOR = date(2026, 11, 16)
+
+
+def _shift_iso(value: str, delta: timedelta) -> str:
+    return (date.fromisoformat(value) + delta).isoformat()
+
+
+def _rebase_case(case: dict[str, Any], delta: timedelta) -> dict[str, Any]:
+    if delta.days == 0:
+        return case
+    goal = dict(case["goal"])
+    if goal.get("dueDate"):
+        goal["dueDate"] = _shift_iso(goal["dueDate"], delta)
+    tasks = []
+    for task in case["snapshot"]["tasks"]:
+        item = dict(task)
+        if item.get("dueDate"):
+            item["dueDate"] = _shift_iso(item["dueDate"], delta)
+        tasks.append(item)
+    snapshot = {
+        "stages": [dict(item) for item in case["snapshot"]["stages"]],
+        "tasks": tasks,
+    }
+    return {**case, "goal": goal, "snapshot": snapshot}
 
 
 def load_cases() -> list[dict[str, Any]]:
-    return json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    raw = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
+    today = datetime.now(USER_TIMEZONE).date()
+    weeks = max((today - CASE_DATE_ANCHOR).days // 7, 0)
+    delta = timedelta(days=weeks * 7)
+    return [_rebase_case(case, delta) for case in raw]
 
 
 def build_goal(case: dict[str, Any]) -> SimpleNamespace:

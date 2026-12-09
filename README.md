@@ -2,6 +2,8 @@
 
 基于智能体的个人目标规划与执行管理系统：用户设定中长期学习目标或个人项目，系统持久化阶段任务与执行记录；智能体只读最新业务状态，产出**待审结构化方案**，经用户编辑/拒绝/确认与后端校验后原子写入。
 
+目标内的「智能体对话」可使用已配置的 OpenAI 兼容模型讨论目标与执行情况，并将最近一条用户消息带入方案页。对话不会直接修改任务；使用前需配置模型服务。验证记录见 [`docs/decisions/2026-11-28-goal-chat.md`](docs/decisions/2026-11-28-goal-chat.md)。
+
 ## 技术栈
 
 | 层 | 选型 |
@@ -26,6 +28,44 @@
 ## 快速开始（本机 Docker）
 
 前置：Docker Desktop 已启动（建议 Docker Engine ≥ 24、Docker Compose v2.20+，可用 `docker version` / `docker compose version` 自检）；端口 `8000` 可用。`5432` 被占用时，在 `.env` 写入 `POSTGRES_HOST_PORT=5433` 再启动（容器内仍是 5432，`DATABASE_URL` 不用改）。
+
+一条命令起停（推荐；会等迁移完成并确认 `/api/v1/ready` 真查库通过）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-up.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-down.ps1   # 不删数据卷
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-backend.ps1  # 隔离库跑全量后端测试，自动清理
+```
+
+也可使用 compose 的 `test` profile（**清理只能按容器名删，不能 `docker compose down`**）：
+
+```powershell
+docker compose --profile test up --no-build --abort-on-container-exit --exit-code-from backend-test backend-test
+docker rm -f goalroute-db-test goalroute-backend-test
+```
+
+后端镜像分两档（2026-11-20）：默认 `docker compose build backend` 走 `dev` target，保留 pytest / ruff / mypy 与 tests；交付 / 生产形态用 `runtime` target，非 root、不含 tests/dev tools。构建与冒烟：
+
+```powershell
+docker build --target runtime -t goalroute-backend:runtime ./backend
+docker run --rm goalroute-backend:runtime python -c "import app.main; print('runtime import ok')"
+```
+
+按当前 HEAD 自动打完整 SHA + 7 位短 SHA 两个标签，并做同一导入冒烟：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-runtime.ps1
+```
+
+CI 的 `secret-scan` job 会同时扫当前受跟踪文件和 HEAD 全历史（`fetch-depth: 0`）。本地复现需从普通 clone 根目录启动带 git 的容器；`git worktree` 的 `.git` 指向宿主机绝对路径，不能直接在 Linux 容器里复用：
+
+```powershell
+docker run --rm -v "${PWD}:/scan" -w /scan -e DEBIAN_FRONTEND=noninteractive python:3.12-slim sh -c "apt-get update -qq; apt-get install -y -qq git >/dev/null; python scripts/scan_secrets.py; python scripts/scan_secrets.py --history"
+```
+
+该扫描复用四条规则与 `.github/secret-scan-allowlist.txt`，只输出路径 / 行号 / 规则 ID，不回显命中值。它不是 gitleaks 级熵评分；边界见 [`2026-11-20-history-secret-scan`](docs/testing/evidence/2026-11-20-history-secret-scan/README.md)。
+
+`dev-up.ps1` 默认同时构建并启动静态前端；只起后端可加 `-BackendOnly`。也可传 `-ComposeFile` / `-ProjectDirectory` / `-ProjectName` / `-ReadyUrl` 指向隔离 compose 项目，避免接管当前运行栈。下面保留分步命令，供排障与定制使用。
 
 ```powershell
 # 1. 配置（口令只写在本机 .env，已被 .gitignore 忽略）
@@ -156,18 +196,36 @@ docker compose exec -T backend python -m pytest -q --cov=app --cov-report=term-m
 ## 目录
 
 ```text
-backend/          FastAPI 应用、Alembic 迁移、pytest
-frontend/         React/Vite 前端（mock 与 api 双数据源）
-docs/             设计、决策、测试证据、论文素材
-docs/demo/        可复现端到端演示
-.github/workflows/ci.yml
-docker-compose.yml
+backend/
+  app/            API 路由、业务模块、数据模型和服务
+  alembic/        数据库迁移
+  tests/          后端测试
+frontend/
+  src/pages/      页面
+  src/components/ 共享组件
+  src/api/        API 客户端与数据适配
+  src/mock/       本地模拟数据
+docs/
+  design/         产品、接口与数据模型设计
+  decisions/      决策记录
+  frontend/       前端设计记录及已定稿的展示原型
+  testing/        测试说明与证据
+  thesis/         论文素材
+  demo/           可复现的演示材料
+  ai/             协作规则、任务台账和模型接入说明
+infra/            基础设施配置
+scripts/          本地运维、发布和演示数据脚本
+.github/workflows/ CI 工作流
+docker-compose.yml 本地服务编排
 ```
+
+后端专项（隔离测试、runtime 镜像、备份保留份数与 2026-11-20 交接材料，`GR-T-157`～`GR-T-173`）已于 2026-12-09 并入本线。原同级 `GoalRoute-backend/` 检出目录已移除。当前本地 Docker 使用 `GoalRoute/`。
 
 ## 文档入口
 
 - 协作与边界：[`AGENTS.md`](AGENTS.md)
 - 当前状态：[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)
+- 多 Agent 当前进度与接手入口：[当前开发交接](docs/handoffs/2026-12-06-worktree-sync.md)
 - 授权与决策记录：[`docs/ai/DECISIONS.md`](docs/ai/DECISIONS.md)
 - 任务台账：[`docs/ai/TASK_LEDGER.md`](docs/ai/TASK_LEDGER.md)
 - 项目定义：[`docs/00-project-brief.md`](docs/00-project-brief.md)

@@ -1,5 +1,8 @@
 ﻿import dayjs from 'dayjs';
-import * as echarts from 'echarts';
+import { init, use } from 'echarts/core';
+import { BarChart } from 'echarts/charts';
+import { GridComponent, TooltipComponent } from 'echarts/components';
+import { CanvasRenderer } from 'echarts/renderers';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
@@ -15,6 +18,7 @@ import { formatDateCN, formatMinutes, relativeDueLabel } from '../utils/format';
 import type { Goal, GoalStats, TaskStatus } from '../types';
 
 const STATUS_ORDER: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'COMPLETED'];
+use([BarChart, GridComponent, TooltipComponent, CanvasRenderer]);
 const STATUS_SHORT: Record<TaskStatus, string> = {
   TODO: '待办',
   IN_PROGRESS: '进行中',
@@ -31,8 +35,10 @@ function percentOf(rate: number | null): number {
   return rate === null ? 0 : Math.round(rate * 100);
 }
 
-function minutes(value: number | null): string {
-  return value === null ? '—' : `${value > 0 ? '+' : ''}${value} 分`;
+function recordedDifference(value: number | null): string {
+  if (value === null) return '暂无投入记录';
+  if (value === 0) return '已记录用时与计划一致';
+  return `已记录用时比计划${value > 0 ? '多' : '少'} ${formatMinutes(Math.abs(value))}`;
 }
 
 /** 当前站：第一个还有未完成任务的阶段序号；全部完成返回 null。 */
@@ -54,14 +60,14 @@ function cssColor(name: string, fallback: string): string {
   return value || fallback;
 }
 
-function CompletionChart({ rows, dark }: { rows: { title: string; percent: number }[]; dark: boolean }) {
+function GoalComparisonChart({ rows, dark, unit }: { rows: { title: string; value: number }[]; dark: boolean; unit: '%' | ' 分钟' }) {
   const ref = useRef<HTMLDivElement>(null);
-  const signature = rows.map((row) => `${row.title}:${row.percent}`).join('|');
+  const signature = JSON.stringify(rows);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const chart = echarts.init(node);
+    const chart = init(node);
     const ink = cssColor('--foreground', dark ? '#f2f4f7' : '#0a0a0a');
     const muted = cssColor('--muted-foreground', dark ? '#9198a1' : '#59636e');
     const accent = cssColor('--accent-strong', dark ? '#9aa6ff' : '#3d4ec9');
@@ -71,19 +77,19 @@ function CompletionChart({ rows, dark }: { rows: { title: string; percent: numbe
     chart.setOption({
       animation: !reduce,
       textStyle: {
-        fontFamily: '-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+        fontFamily: getComputedStyle(node).fontFamily,
       },
       grid: { left: 4, right: 48, top: 8, bottom: 4, containLabel: true },
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'none' },
         confine: true,
-        valueFormatter: (value: unknown) => `${String(value)}%`,
+        valueFormatter: (value: unknown) => `${String(value)}${unit}`,
       },
       xAxis: {
         type: 'value',
-        max: 100,
-        axisLabel: { color: muted, fontSize: 12, formatter: '{value}%' },
+        max: unit === '%' ? 100 : undefined,
+        axisLabel: { color: muted, fontSize: 12, formatter: `{value}${unit === '%' ? '%' : ''}` },
         splitLine: { lineStyle: { color: hairline } },
         axisLine: { show: false },
         axisTick: { show: false },
@@ -99,10 +105,10 @@ function CompletionChart({ rows, dark }: { rows: { title: string; percent: numbe
       series: [
         {
           type: 'bar',
-          data: rows.map((row) => row.percent),
+          data: rows.map((row) => row.value),
           barWidth: 8,
           itemStyle: { color: accent, borderRadius: 2 },
-          label: { show: true, position: 'right', formatter: '{c}%', color: ink, fontSize: 12 },
+          label: { show: true, position: 'right', formatter: `{c}${unit}`, color: ink, fontSize: 12 },
         },
       ],
     });
@@ -116,7 +122,7 @@ function CompletionChart({ rows, dark }: { rows: { title: string; percent: numbe
     };
     // signature 已覆盖 rows 的内容；rows 身份每次渲染都会变，不能放进依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, dark]);
+  }, [signature, dark, unit]);
 
   const height = Math.max(160, rows.length * 40 + 24);
   return (
@@ -125,7 +131,7 @@ function CompletionChart({ rows, dark }: { rows: { title: string; percent: numbe
       className="w-full"
       style={{ height }}
       role="img"
-      aria-label="各目标完成率图"
+      aria-label={unit === '%' ? '各目标完成率图' : '各目标已记录用时图'}
     />
   );
 }
@@ -136,6 +142,7 @@ export function DashboardPage() {
   const [byGoal, setByGoal] = useState<Record<string, GoalStats>>({});
   const [statsLoading, setStatsLoading] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
+  const [measure, setMeasure] = useState<'completion' | 'minutes'>('completion');
   const [reloadKey, setReloadKey] = useState(0);
 
   const goalIds = useMemo(() => state.goals.map((goal) => goal.goalId), [state.goals]);
@@ -269,21 +276,10 @@ export function DashboardPage() {
     })
     .slice(0, 3);
 
-  const metaLine =
-    !error && !statsError && !loading && !statsLoading && rows.length > 0 ? (
-      <>
-        <span>{`${rows.length} 个目标`}</span>
-        <span aria-hidden="true">·</span>
-        <span>{`${totals.totalTasks} 项任务`}</span>
-        <span aria-hidden="true">·</span>
-        <span>{`已完成 ${totals.completedTasks} 项`}</span>
-        <span aria-hidden="true">·</span>
-        <span>{`逾期 ${totals.overdueTasks} 项`}</span>
-      </>
-    ) : null;
+
 
   return (
-    <PageContainer title="统计" extra={headerActions} meta={metaLine}>
+    <PageContainer title="统计" extra={headerActions}>
       {error ? (
         <EmptyState
           variant="error"
@@ -333,27 +329,35 @@ export function DashboardPage() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-10">
-          <section aria-labelledby="dash-band-title">
+        <div className="atlas-report">
+          <dl className="studio-report-totals" aria-label="累计统计">
+            <div><dt>整体完成率</dt><dd>{completion ?? 0}%</dd></div>
+            <div><dt>已完成任务</dt><dd>{totals.completedTasks}<small> / {totals.totalTasks}</small></dd></div>
+            <div><dt>累计记录</dt><dd>{formatMinutes(totals.actualMinutes)}</dd></div>
+            <div><dt>逾期任务</dt><dd>{totals.overdueTasks}<small> 项</small></dd></div>
+          </dl>
+          <section aria-labelledby="dash-band-title" className="atlas-report-chart">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="dash-band-title" className="m-0 text-lg font-semibold text-foreground">
-                  各目标完成率
+                  {measure === 'completion' ? '各目标完成率' : '各目标已记录用时'}
                 </h2>
                 <p className="m-0 mt-1 text-xs text-muted-foreground tabular-nums">
                   {totals.completedTasks} / {totals.totalTasks} 项已完成
                 </p>
               </div>
-              <p className="m-0 text-right">
-                <span className="block text-xs text-muted-foreground">整体</span>
-                <span className="text-lg font-semibold tabular-nums text-foreground">{completion ?? 0}%</span>
-              </p>
+              <div className="studio-segment" role="group" aria-label="比较指标">
+                <Button size="sm" variant="ghost" aria-pressed={measure === 'completion'} onClick={() => setMeasure('completion')}>完成率</Button>
+                <Button size="sm" variant="ghost" aria-pressed={measure === 'minutes'} onClick={() => setMeasure('minutes')}>已记录用时</Button>
+              </div>
             </div>
-            <CompletionChart
-              dark={dark}
-              rows={bands.map((band) => ({ title: band.goal.title, percent: band.percent }))}
+            <GoalComparisonChart
+              dark={dark} unit={measure === 'completion' ? '%' : ' 分钟'}
+              rows={bands.map((band) => ({ title: band.goal.title, value: measure === 'completion' ? band.percent : band.stats.actualMinutes }))}
             />
-            <ul aria-label={chartLabel} className="m-0 mt-4 list-none border-t border-[var(--gr-hairline)] p-0">
+            {measure === 'minutes' ? <ul aria-label="各目标已记录用时" className="studio-time-list">
+              {bands.map((band) => <li key={band.goal.goalId}><Link to={`/goals/${band.goal.goalId}/execution`}>{band.goal.title}</Link><strong>{formatMinutes(band.stats.actualMinutes)}</strong></li>)}
+            </ul> : <ul aria-label={chartLabel} className="m-0 mt-4 list-none border-t border-[var(--gr-hairline)] p-0">
               {bands.map((band) => (
                 <li key={band.goal.goalId} className="border-b border-[var(--gr-hairline)] py-3">
                   <div className="flex items-baseline justify-between gap-3">
@@ -381,11 +385,11 @@ export function DashboardPage() {
                   </p>
                 </li>
               ))}
-            </ul>
+            </ul>}
           </section>
 
           {focus ? (
-            <section className="border-b border-[var(--gr-hairline)] pb-8">
+            <section className="atlas-report-focus">
               <p className="gr-label m-0">当前推进</p>
               <Link
                 to={`/goals/${focus.goal.goalId}`}
@@ -451,9 +455,9 @@ export function DashboardPage() {
                 目标明细
               </h2>
               <p className="m-0 text-xs text-muted-foreground">
-                计划与实际差（合计）{' '}
+                全部目标 ·{' '}
                 <span className="text-sm font-medium tabular-nums text-foreground">
-                  {minutes(totals.plannedActualDifference)}
+                  {recordedDifference(totals.plannedActualDifference)}
                 </span>
               </p>
             </div>
@@ -495,7 +499,7 @@ export function DashboardPage() {
                       已投入 <span className="text-foreground">{formatMinutes(row.stats.actualMinutes)}</span>
                     </span>
                     <span>
-                      差 <span className="tabular-nums text-foreground">{minutes(row.stats.plannedActualDifference)}</span>
+                      <span className="tabular-nums text-foreground">{recordedDifference(row.stats.plannedActualDifference)}</span>
                     </span>
                   </p>
                 </li>

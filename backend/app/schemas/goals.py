@@ -19,6 +19,7 @@ class GoalCreateRequest(BaseModel):
     dueDate: date | None = None
     weeklyAvailableMinutes: int | None = Field(default=None, ge=0)
     completionCriteria: str | None = Field(default=None, max_length=2000)
+    sourceMessageId: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class GoalUpdateRequest(BaseModel):

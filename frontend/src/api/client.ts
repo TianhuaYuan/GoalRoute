@@ -159,6 +159,41 @@ export function listGoals(): Promise<GoalDto[]> {
   return request<GoalDto[]>('/goals');
 }
 
+export interface GoalDraftDto {
+  title: string | null;
+  category: string | null;
+  priority: '高' | '中' | '低' | null;
+  dueDate: string | null;
+  weeklyAvailableMinutes: number | null;
+  completionCriteria: string | null;
+}
+
+export function extractGoalDraft(text: string): Promise<GoalDraftDto> {
+  return request<GoalDraftDto>('/assistant/goal-draft', { method: 'POST', body: { text } });
+}
+
+export interface AssistantObservations {
+  generatedAt: string;
+  today: string;
+  timezone: string;
+  dueSoonDays: number;
+  items: Array<{ goalId: string; goalTitle: string; blockedCount: number; overdueCount: number; dueTodayCount: number; dueSoonCount: number }>;
+}
+
+export function getAssistantObservations(): Promise<AssistantObservations> {
+  return request<AssistantObservations>('/assistant/observations');
+}
+
+export interface AssistantPreferences { dueSoonDays: number | null; effectiveDueSoonDays: number }
+export function getAssistantPreferences(): Promise<AssistantPreferences> {
+  return request<AssistantPreferences>('/assistant/preferences');
+}
+export function updateAssistantPreferences(dueSoonDays: number | null, expectedDueSoonDays?: number | null): Promise<AssistantPreferences> {
+  return request<AssistantPreferences>('/assistant/preferences', { method: 'PUT', body: {
+    dueSoonDays, ...(expectedDueSoonDays !== undefined ? { expectedDueSoonDays } : {}),
+  } });
+}
+
 export function getGoal(goalId: string): Promise<GoalDetailDto> {
   return request<GoalDetailDto>(`/goals/${encodeURIComponent(goalId)}`);
 }
@@ -170,6 +205,7 @@ export function createGoal(payload: {
   dueDate: string;
   weeklyAvailableMinutes: number;
   completionCriteria: string;
+  sourceMessageId?: string;
 }): Promise<GoalDto> {
   return request<GoalDto>('/goals', { method: 'POST', body: payload });
 }
@@ -179,11 +215,12 @@ export function updateGoal(
   payload: {
     sourceVersion: string;
     title?: string;
-    category?: string;
+    description?: string | null;
+    category?: string | null;
     priority?: string;
-    dueDate?: string;
-    weeklyAvailableMinutes?: number;
-    completionCriteria?: string;
+    dueDate?: string | null;
+    weeklyAvailableMinutes?: number | null;
+    completionCriteria?: string | null;
   },
 ): Promise<GoalDto> {
   return request<GoalDto>(`/goals/${encodeURIComponent(goalId)}`, {
@@ -194,12 +231,24 @@ export function updateGoal(
 
 export function createAttempt(
   goalId: string,
-  payload: { clientRequestId: string; mode: 'INITIAL' | 'ADJUSTMENT' },
+  payload: { clientRequestId: string; mode: 'INITIAL' | 'ADJUSTMENT'; intent?: string },
 ): Promise<AttemptDto> {
   return request<AttemptDto>(`/goals/${encodeURIComponent(goalId)}/planning-attempts`, {
     method: 'POST',
     body: payload,
   });
+}
+
+export function findAttempt(goalId: string, clientRequestId: string): Promise<AttemptDto> {
+  const query = new URLSearchParams({ clientRequestId });
+  return request<AttemptDto>(`/goals/${encodeURIComponent(goalId)}/planning-attempts?${query}`);
+}
+
+export function cancelAttempt(goalId: string, attemptId: string): Promise<AttemptDto> {
+  return request<AttemptDto>(
+    `/goals/${encodeURIComponent(goalId)}/planning-attempts/${encodeURIComponent(attemptId)}/cancel`,
+    { method: 'POST' },
+  );
 }
 
 export function getGoalStats(goalId: string): Promise<GoalStatsDto> {
@@ -273,6 +322,16 @@ export function confirmProposal(
     method: 'POST',
     body: payload,
     headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}
+
+export function checkConfirmation(proposalId: string, confirmationId: string): Promise<ConfirmationDto> {
+  return request<ConfirmationDto>(`/proposals/${encodeURIComponent(proposalId)}/confirmations/${encodeURIComponent(confirmationId)}`);
+}
+
+export function checkConfirmationRequest(proposalId: string, key: string): Promise<ConfirmationDto> {
+  return request<ConfirmationDto>(`/proposals/${encodeURIComponent(proposalId)}/confirmation`, {
+    headers: { 'Idempotency-Key': key },
   });
 }
 
@@ -359,15 +418,24 @@ export function getAttemptTrace(goalId: string, attemptId: string): Promise<Plan
 }
 
 /** R12：会话列表（本人、按最近活动倒序）。 */
-export function listAgentSessions(limit = 20, offset = 0): Promise<AgentSessionListDto> {
-  return request<AgentSessionListDto>(`/agent-sessions?limit=${limit}&offset=${offset}`);
+export function listAgentSessions(limit = 20, offset = 0, goalId?: string, generalOnly = false, search?: string): Promise<AgentSessionListDto> {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (goalId) query.set('goalId', goalId);
+  if (generalOnly) query.set('scope', 'general');
+  if (search) query.set('search', search);
+  return request<AgentSessionListDto>(`/agent-sessions?${query}`);
+}
+
+export function renameAgentSession(sessionId: string, title: string): Promise<AgentSessionDto> {
+  return request<AgentSessionDto>(`/agent-sessions/${encodeURIComponent(sessionId)}`, { method: 'PATCH', body: { title } });
 }
 
 export function createAgentSession(payload: {
   goalId?: string | null;
   title?: string | null;
-}): Promise<AgentSessionDto> {
-  return request<AgentSessionDto>('/agent-sessions', { method: 'POST', body: payload });
+}, key?: string): Promise<AgentSessionDto> {
+  return request<AgentSessionDto>('/agent-sessions', { method: 'POST', body: payload,
+    headers: key ? { 'Idempotency-Key': key } : undefined });
 }
 
 export function getAgentSession(sessionId: string): Promise<AgentSessionDetailDto> {
@@ -384,6 +452,12 @@ export function appendAgentMessage(
     method: 'POST',
     body: payload,
     headers: { 'Idempotency-Key': idempotencyKey },
+  });
+}
+
+export function replyToAgentMessage(sessionId: string, messageId: string): Promise<AgentMessageCreateDto> {
+  return request<AgentMessageCreateDto>(`/agent-sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/reply`, {
+    method: 'POST',
   });
 }
 
