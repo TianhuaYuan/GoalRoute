@@ -1,0 +1,30 @@
+﻿[1/6] preflight
+      .env check skipped (-SkipEnvCheck)
+[2/6] starting core services: db, backend
+powershell :  Network goalroute-a4test_default Creating 
+所在位置 行:513 字符: 108
++ ... first.txt'; powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\P ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Network goalro...fault Creating  
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Network goalroute-a4test_default Created 
+ Container goalroute-a4test-db-1 Creating 
+ Container goalroute-a4test-db-1 Created 
+ Container goalroute-a4test-backend-1 Creating 
+ Container goalroute-a4test-backend-1 Created 
+ Container goalroute-a4test-db-1 Starting 
+ Container goalroute-a4test-db-1 Started 
+ Container goalroute-a4test-db-1 Waiting 
+ Container goalroute-a4test-db-1 Healthy 
+ Container goalroute-a4test-backend-1 Starting 
+ Container goalroute-a4test-backend-1 Started 
+[3/6] waiting for db and backend health
+[4/6] applying migrations (idempotent)
+[5/6] waiting for real readiness: http://127.0.0.1:18000/api/v1/ready
+[6/6] current status
+NAME                         IMAGE                      COMMAND                   SERVICE   CREATED          STATUS                    PORTS
+goalroute-a4test-backend-1   goalroute-backend:latest   "uvicorn app.main:ap鈥?   backend   18 seconds ago   Up 9 seconds (healthy)    0.0.0.0:18000->8000/tcp, [::]:18000->8000/tcp
+goalroute-a4test-db-1        postgres:16                "docker-entrypoint.s鈥?   db        19 seconds ago   Up 18 seconds (healthy)   5432/tcp
+[ok] local stack is ready (backend-only=True)

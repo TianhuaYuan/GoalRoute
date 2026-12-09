@@ -236,6 +236,8 @@ git / CI / 容器 / 分支 / 测试于 2026-11-14 收尾对照 `origin/main` = `
 
 **2026-11-16 收尾更新（15:2x 实测，网络与 `gh` 均可用）**：`origin/main` = `999612c`（当日从 `575568b` 起又推了 6 个自有提交 + #265 squash 合入；逐页点检 `GR-T-153` 为最后一个）。下表标「11-16」的行是本轮实测（来源为 `D:\Project\graduation project\GoalRoute` 树，`git status` 干净、本地与远端同点）；其余行保留旧读数，不要当成今天的状态引用。**开放 PR = 0；当日全部 `ci` run success（最近 `43821306394`，1m53s）**。冻结口径已**整体移动**为 `224 / 30 文件 195 用例 / 33 路径 40 操作 / 覆盖率 3192-180-94%`（`D-2026-11-16-02`，docx 41 页）；历史读数保留在下表带日期的行里。
 
+**2026-11-20 后端分支增量（独立工作树 `dev/backend-plan-20261120`，未 push）**：本分支在 `95c0752` 之上继续收口本机后端与基础设施，完成 A1–A6、`GR-T-164`～`GR-T-173`。与交接快照直接相关的是 `GR-T-167`：`backend/Dockerfile` 拆为 `runtime` / `dev` 两 target，`runtime` 非 root、不含 tests/dev tools，`httpx` 因运行期顶层导入已从 `[dev]` extra 移入主依赖；本机构建后导入、`/health` 200、连 scratch 库时 `/api/v1/ready` 200、OpenAPI 35/42、scratch 库 `228 passed`、静态检查 0 错。CI 增加 runtime 构建/导入门禁；secret scan 新增 `--history` 扫 HEAD 可达全历史（当前 0 findings，不等于 gitleaks 级熵评分）。冻结口径（224 / 3192-180-94% / 30-195 / 33-40 / docx 41 页）不移动，`228 passed` 只记本机实测；镜像未推仓库/签名/扫描，生产/共享仍 BLOCK。主工作树 45 个前端未提交文件全程未触碰。证据见 [`2026-11-20-runtime-image`](../testing/evidence/2026-11-20-runtime-image/README.md)，完整进展见 [`PROJECT_STATUS`](../PROJECT_STATUS.md) 注记十二。
+
 | 项 | 值 | 实测来源 |
 | --- | --- | --- |
 | `origin/main`（11-16 临时收口） | `74f9276`（#268 squash；完整 `74f927688dfb31779e530bd66d299644d5dc2e05`；其前 `fd0672d` #267、`a88f660` #266）。`GR-T-155` 页面范围已合入。本机前端 31 文件 / 198 用例全过、`npx tsc -b` 通过。后端、覆盖率、对外契约与 docx 未再复测，仍用下一行 `999612c` 的数字 | 本次文档同步所记的已核验合并事实。写入时 `git rev-parse HEAD` 等于 `74f927688dfb31779e530bd66d299644d5dc2e05` |
@@ -389,7 +391,7 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 - 深色主题下「·」分隔符 1.75:1：按装饰档保留，不改。
 - 1024 零横滚已在 PR-B1 达成（718/718），9 列展开时容器内滚动属预期；复测命令见 `pr-b1/` 目录。
 
-### 10.7 2026-11-16 临时收口（接手先看这节）
+### 10.7 2026-11-16 临时收口（历史记录，不是当前入口）
 
 停在 `origin/main` = `74f9276`（完整 `74f927688dfb31779e530bd66d299644d5dc2e05`）。这是临时收口：不新开界面刷新切片，直到程序总负责人恢复。下一位程序总负责人按角色标题继续（程序总负责人 / 产品文档 / 后端 / 前端 / 测试 / 项目赞助人），不使用具名个人、机器人或会话显示名。
 
@@ -416,12 +418,101 @@ git for-each-ref --format="%(committerdate:short)|%(refname:short)" refs/remotes
 - §10.4 的两项演示数据仍待审阅：种子目标上的 1 条 `PENDING_REVIEW`，以及「演示 · 每周三次跑步」上的 1 条 `PENDING_REVIEW`。不删数据。
 - 本地检出可能落后于 `origin/main`。不要静默 pull。继续前先看 `git rev-parse HEAD` 与 `git status`。
 
+### 10.8 2026-11-20 后端分支交接（当前入口）
+
+**先看这一节。§10.7 是 2026-11-16 的前端临时收口记录，不是当前后端分支状态。**
+
+#### 位置与分支
+
+| 项 | 值 |
+| --- | --- |
+| 主工作树 | `D:\Project\graduation project\GoalRoute`，`main` = `95c0752`；有 38 个 modified + 10 个 untracked 的前端/文档文件，不是本分支产物，**不要触碰** |
+| 后端工作树 | `D:\Project\graduation project\GoalRoute-backend` |
+| 分支 | `dev/backend-plan-20261120`，从 `95c0752` 起 18 个产品/证据提交 + 本交接提交 |
+| 当前 HEAD | `0e5b753`（`feat: 本机备份支持保留份数`）；本交接文档提交只刷新文档，代码/测试基线仍以 `0e5b753` 为准 |
+| 远端状态 | **未 push、未 merge**；`main` 未被本分支改写 |
+| 运行栈 | `goalroute-db` / `goalroute-backend` / `goalroute-frontend` / `goalroute-redis` / `goalroute-grafana` 全 healthy；`http://127.0.0.1:8080/api/v1/ready` 返回 200 |
+
+#### 交接前实测
+
+| 检查 | 结果 |
+| --- | --- |
+| 后端全量测试 | `scripts/test-backend.ps1 -Image goalroute-backend:latest` → `228 passed, 1 warning in 44.36s`，scratch 库自动创建/删除 |
+| 静态检查 | `ruff check .` → `All checks passed!`；`mypy app` → `no issues found in 51 source files` |
+| 迁移 | 单 head `0009_model_settings_audit` |
+| 契约 | 本机 OpenAPI 注册态 `35/42`；对外冻结口径仍 `33/40` |
+| runtime 镜像 | `scripts/build-runtime.ps1` 为当前 HEAD 打标：`goalroute-backend:0e5b753d6a5aeced6ed64de3a3d5c4df735f5698` 与 `:0e5b753`；导入冒烟 `runtime import ok` |
+| 密钥扫描 | 当前文件 `1502 files / 0 findings`；HEAD 全历史 `2391 blobs / 0 findings`（证据 `2026-11-20-history-secret-scan`） |
+| 备份保留 | `backup.ps1 -Retain 2` 隔离验证通过，只删同前缀旧 dump，无关文件未动 |
+
+#### 本分支做了什么（`GR-T-157`～`GR-T-172`）
+
+- **决策与证据**：五项拍板（`D-2026-11-20-01`）、独立集成审查重跑（`D-2026-11-20-02`）、闸 1 进程级 `kill -9` 与提交响应丢失补证。
+- **测试补齐**：U-12 同源口径 2 条真实库用例、U-13 会话清理与 Argon2 参数断言；本机全量从 224 到 `228 passed`，冻结口径不移动。
+- **本机起停与隔离**：`dev-up.ps1` / `dev-down.ps1`、`scripts/test-backend.ps1`、compose `test` profile；所有实验用独立容器名与 scratch 库。
+- **配置与安全**：`.env.example` 全量核对、CI 明文扫描、HEAD 全历史扫描（`--history`）、`fetch-depth: 0`。
+- **可部署形态**：Dockerfile 拆 `runtime` / `dev`；runtime 非 root、无 tests/dev tools；`httpx` 移入运行期依赖；scratch 库 `/api/v1/ready` 200；CI 新增 `image-build`。
+- **发布与运维**：runtime 镜像按 git SHA 打标；`backup.ps1 -Retain N`；部署图与 Confirm Apply 时序图按代码校正。
+
+#### 接手命令
+
+```powershell
+# 位置
+git -C "D:\Project\graduation project\GoalRoute-backend" status --short
+git -C "D:\Project\graduation project\GoalRoute-backend" log --oneline -18
+
+# 后端验证
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-backend.ps1 -Image goalroute-backend:latest
+docker run --rm --network none --workdir /app `
+  --volume "D:\Project\graduation project\GoalRoute-backend\backend:/app" `
+  goalroute-backend:latest sh -c "ruff check . && mypy app"
+
+# runtime 镜像
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-runtime.ps1
+
+# 运行栈
+docker ps --format "{{.Names}} {{.Status}}"
+Invoke-RestMethod http://127.0.0.1:8080/api/v1/ready
+```
+
+#### 当前未关闭
+
+- **生产/共享 BLOCK**：缺主机、域名/TLS、密钥托管、容量评估；runtime 镜像只是本机可连库就绪，不是生产验收。
+- **CI 未远端实跑**：`image-build` 与历史 `secret-scan` 只在本地验证过，需 push/PR 后核验。
+- **gitleaks 级规则库/熵评分**仍未落地；当前是零依赖四条规则 + HEAD 可达历史。
+- **备份**已有本机保留份数，但没有定时、异地、生产 RPO/RTO。
+- **前端/人工**：读屏、Playwright E2E、跨时区人工复核、`DUE_SOON_DAYS` 前端硬编码未做。
+- **U-05 生成执行者失效**仍 `PENDING_VALIDATION`，未获定稿授权，不要擅自实现。
+- 演示数据 2 条 `PENDING_REVIEW` 仍待审阅，不删数据。
+
+#### 工作边界（2026-11-20 用户已扩权）
+
+- 用户已明确：「可以继续优化深化功能或者新增功能，同时写好相关文档」。
+- 仍保持：不 push/merge（除非用户明确要求）、不改冻结口径、不解除生产/共享 BLOCK、不触碰主工作树前端未提交文件、不在没有定稿的情况下做 U-05。
+- 用户要求「非必要不询问我」：可自行做合理技术决策，但要把边界、代价与未验证项写进结果和文档。
+- Windows/Git Bash 用 `MSYS_NO_PATHCONV=1`；PowerShell 向原生命令传 Python `-c` 用外双引号、内单引号。
+
+#### 证据索引
+
+- [`docs/testing/evidence/2026-11-20-runtime-image/`](../testing/evidence/2026-11-20-runtime-image/README.md)
+- [`docs/testing/evidence/2026-11-20-history-secret-scan/`](../testing/evidence/2026-11-20-history-secret-scan/README.md)
+- [`docs/testing/evidence/2026-11-20-image-tag/`](../testing/evidence/2026-11-20-image-tag/README.md)
+- [`docs/testing/evidence/2026-11-20-backup-retention/`](../testing/evidence/2026-11-20-backup-retention/README.md)
+- [`docs/testing/evidence/2026-11-20-gates/`](../testing/evidence/2026-11-20-gates/README.md)
+- [`docs/testing/evidence/2026-11-20-integration-review/`](../testing/evidence/2026-11-20-integration-review/README.md)
+- [`docs/testing/evidence/2026-11-20-a4/`](../testing/evidence/2026-11-20-a4/README.md)
+- [`docs/testing/evidence/2026-11-20-a5/`](../testing/evidence/2026-11-20-a5/README.md)
+- [`docs/testing/evidence/2026-11-20-test-script/`](../testing/evidence/2026-11-20-test-script/README.md)
+- [`docs/testing/evidence/2026-11-20-test-profile/`](../testing/evidence/2026-11-20-test-profile/README.md)
+- [`docs/testing/evidence/2026-11-20-lint/`](../testing/evidence/2026-11-20-lint/README.md)
+- [`docs/testing/evidence/2026-11-20-u13/`](../testing/evidence/2026-11-20-u13/README.md)
+
 ## 11. 读什么、按什么顺序
 
 | 顺序 | 文件 | 用途 |
 | --- | --- | --- |
-| 1 | 本页，先看 §10.7 | 全貌、边界、流程；当前停在 `74f9276` |
-| 2 | [handover-kickoff.md](handover-kickoff.md) | 开场指令。该文件基线行仍停在 `999612c`（本次未改）；当前 tip 以本页 §10.7 的 `74f9276` 为准 |
+| 1 | 本页，先看 §10.8 | 当前分支入口、实测、未关闭项与证据索引；`dev/backend-plan-20261120` HEAD `0e5b753` |
+| 2 | [handover-kickoff.md](handover-kickoff.md) | 开场指令。已按 2026-11-20 后端分支刷新，可直接复制发送 |
 | 3 | [PROJECT_STATUS.md](../PROJECT_STATUS.md) | 闸门与阶段状态 |
 | 4 | [TASK_LEDGER.md](TASK_LEDGER.md) | 任务台账（待办/在办/待审/已合入/阻塞） |
 | 5 | [GOVERNANCE.md](GOVERNANCE.md) / [AGENT_ROLES.md](AGENT_ROLES.md) | 角色、所有权、升级规则 |

@@ -1,0 +1,2 @@
+[REPLAY] {"body": "{\"error\":{\"code\":\"CONFIRMATION_INTERRUPTED\",\"message\":\"The previous confirmation was interrupted and its outcome is still being verified.\",\"details\":{\"replayed\":true},\"requestId\":\"7e770032-0bf0-4b78-99a7-4d55d4d9a4dc\"}}", "status": 503}
+[GOAL_AFTER_REPLAY] {"sourceVersion": "sv-1"}
