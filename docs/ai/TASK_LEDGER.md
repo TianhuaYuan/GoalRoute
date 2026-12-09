@@ -1,6 +1,6 @@
 # GoalRoute 任务台账
 
-> 2026-12-06 未合入工作与独立后端分支状态统一见[当前开发交接](../handoffs/2026-12-06-worktree-sync.md)。历史任务编号和合入状态以下表为准。
+> 2026-12-09：后端专项分支 `dev/backend-plan-20261120` 已并入助手分支（PR #270）。2026-12-06 交接仍见[当前开发交接](../handoffs/2026-12-06-worktree-sync.md)。历史任务编号和合入状态以下表为准；表中「本分支 / 未 push」描述的是 2026-11-20 写入时的状态。
 
 > 状态：Git 内的任务台账（2026-11-03 起）。替代已停用的 Notion 任务板。
 > 维护者：程序总负责人。规则变更走 PR；台账更新也走 PR。
@@ -286,3 +286,4 @@
 | 2026-11-20 | 新增 `GR-T-171`（runtime 镜像 git SHA 打标，本分支）：`scripts/build-runtime.ps1` 从 HEAD 读取 40 位 SHA，`docker build --target runtime` 同时打完整 SHA 与 7 位短 SHA 标签，并做 `import app.main` 冒烟；`-SkipSmoke` 可跳过。实测 HEAD `4eee31f` 打成 `goalroute-backend:4eee31f12488ea1dfbfbf4739bebf0f1a8322033` / `:4eee31f`，冒烟 `runtime import ok`。首轮 PowerShell 吞掉 `-c` 内层双引号导致 `SyntaxError`，改为外双内单后通过。证据 [`2026-11-20-image-tag`](../testing/evidence/2026-11-20-image-tag/README.md)；README / docker.md / release-and-rollback.md 同步。**边界**：只构建打标，不部署、不推仓库/签名/扫描；运行栈未动，冻结口径不移动 | 本分支 |
 | 2026-11-20 | 新增 `GR-T-172`（本机备份保留策略，本分支）：`scripts/backup.ps1` 增加 opt-in `-Retain N`；默认 0 永不删除，正数时仅在本次备份字节/SHA 校验成功后按修改时间保留最新 N 份 `<database>-*.dump`，逐份打印删除记录，不碰无关文件，负数在连 Docker 前失败。步骤标签从 `[n/5]` 改为 `[n/6]`。隔离 `.tmp-backup-retention/` 实测：3 旧 dump + 1 无关文件，`-Retain 2` 删除 2 个最旧、保留最新旧 dump + 新备份 + 无关文件；`-Retain -1` 立即 FAIL；验证目录已删。证据 [`2026-11-20-backup-retention`](../testing/evidence/2026-11-20-backup-retention/README.md)。**边界**：不是定时/异地/生产备份策略，冻结口径不移动，生产/共享仍 BLOCK | 本分支 |
 | 2026-11-20 | 新增 `GR-T-173`（交接材料刷新，本分支）：`HANDOVER` 新增 §10.8 作为当前入口（位置/HEAD/18 提交/实测/未关闭/证据索引/命令/边界），§10.7 标为 11-16 历史；`handover-kickoff.md` 整体重写为后端分支版，移除“从 origin/main 开短分支”“遇到决策必须问”等过期指令，写入当前授权与 Windows/Docker 坑。交接前重跑隔离库 `228 passed in 44.36s`、`ruff`/`mypy` 0 错、5 容器 healthy、8080 ready 200；为 HEAD `0e5b753` 打 SHA 镜像标签并冒烟。**边界**：只改交接文档与验证，不改产品代码/冻结口径；未 push/merge | 本分支 |
+| 2026-12-09 | 程序总负责人把 `dev/backend-plan-20261120`（`02be530`）并入助手分支，进入 PR #270。共同路径无冲突：`pyproject.toml` 同时保留运行期 `httpx` 与 `pydantic-ai-slim`；README、项目状态、完成计划、交接手册、任务台账与开场指令保留两边内容，并把「后端分支尚未并入」的当前入口改成 2026-12-09 事实。迁移链接到 `0011_session_create_idempotency`。助手会话 3 处 ruff I001 已按 CI 日志修正；mypy 另有 4 处（目标草稿回写、会话重命名的 goal id、已创建目标 id 收集）已收窄类型。本轮本地核验：backend 目录 `ruff check .` 与 `mypy` 均 0 错；`scripts/scan_secrets.py` 当前文件与 HEAD 历史均为 0 findings。本环境没有 Docker / PostgreSQL，pytest 与 runtime 镜像留给 CI。冻结口径不移动；生产/共享仍 BLOCK | PR #270 |

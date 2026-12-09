@@ -1,6 +1,6 @@
 # GoalRoute 项目状态
 
-> 2026-12-06 当前工作区状态见[多 Agent 开发交接](handoffs/2026-12-06-worktree-sync.md)。下文是 2026-11-16 的历史快照。
+> 2026-12-09：助手主入口与对话工作区，以及后端专项分支 `dev/backend-plan-20261120`（注记十至十八）已在同一条线上，经 PR #270 合入 `main` 后以合并提交为准。迁移头为 `0011_session_create_idempotency`。2026-12-06 工作区交接见[多 Agent 开发交接](handoffs/2026-12-06-worktree-sync.md)。下文 2026-11-16 段落与 2026-11-20 注记保留为当时记录。
 
 > 状态日期：2026-11-16（Asia/Shanghai）。汇总人：程序总负责人。
 > 本页只记录当前仓库事实与已归档决策，不新增产品范围。细则与站立规则见 [`docs/ai/GOVERNANCE.md`](ai/GOVERNANCE.md)。交接注记见 §7。

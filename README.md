@@ -219,7 +219,7 @@ scripts/          本地运维、发布和演示数据脚本
 docker-compose.yml 本地服务编排
 ```
 
-后端专项开发保存在 Git 分支 `dev/backend-plan-20261120`，原同级 `GoalRoute-backend/` 检出目录已移除。当前本地 Docker 使用 `GoalRoute/`。
+后端专项（隔离测试、runtime 镜像、备份保留份数与 2026-11-20 交接材料，`GR-T-157`～`GR-T-173`）已于 2026-12-09 并入本线。原同级 `GoalRoute-backend/` 检出目录已移除。当前本地 Docker 使用 `GoalRoute/`。
 
 ## 文档入口
 
