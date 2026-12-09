@@ -243,7 +243,11 @@ def rename_agent_session(
         row.title = payload.title
         session.commit()
         session.refresh(row)
-        return _session_out(row, _goal_public_ids(session, [row]).get(row.goal_id))
+        goal_key = row.goal_id
+        return _session_out(
+            row,
+            _goal_public_ids(session, [row]).get(goal_key) if goal_key is not None else None,
+        )
 
 
 @router.get("/{sessionId}", response_model=AgentSessionDetail)
@@ -269,9 +273,16 @@ def get_agent_session(
         # Reconstruct action outcomes from authoritative records, not client state.
         actions = [(message, (message.payload or {}).get("action")) for message in messages
                    if message.role == "ASSISTANT" and (message.payload or {}).get("generatedByServer") is True]
-        created_goal_ids = {message.payload['createdGoalId'] for message, action in actions
-                            if isinstance(action, dict) and action.get('type') == 'goal_creation'
-                            and isinstance(message.payload.get('createdGoalId'), str)}
+        created_goal_ids: set[str] = set()
+        for message, action in actions:
+            body = message.payload
+            created = body.get('createdGoalId') if isinstance(body, dict) else None
+            if (
+                isinstance(action, dict)
+                and action.get('type') == 'goal_creation'
+                and isinstance(created, str)
+            ):
+                created_goal_ids.add(created)
         existing_goal_ids = set(session.execute(select(Goal.public_id).where(
             Goal.user_id == user.id, Goal.public_id.in_(created_goal_ids),
         )).scalars().all()) if created_goal_ids else set()

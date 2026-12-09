@@ -147,8 +147,15 @@ def create_goal(
         session.flush()
         session.refresh(goal)
         if source_message is not None:
-            source_message.payload = {**source_message.payload, 'createdGoalId': goal.public_id,
-                                      'createdGoalRequest': payload.model_dump(mode='json', exclude={'sourceMessageId'})}
+            stored = source_message.payload
+            if isinstance(stored, dict):
+                source_message.payload = {
+                    **stored,
+                    'createdGoalId': goal.public_id,
+                    'createdGoalRequest': payload.model_dump(
+                        mode='json', exclude={'sourceMessageId'}
+                    ),
+                }
         session.commit()
     return _goal_out(goal)
 
