@@ -46,6 +46,9 @@ export interface V2ProposalDiffItem {
   operation: 'CREATE' | 'UPDATE' | 'KEEP';
   entityLabel: string;
   title: string;
+  targetTaskId?: string;
+  stageTitle?: string;
+  newDueDate?: string;
   beforeSummary?: string;
   afterSummary: string;
   reason: string;
@@ -218,6 +221,8 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
       id: 'diff-1',
       operation: 'UPDATE',
       entityLabel: '任务调整',
+      targetTaskId: 'task-2',
+      newDueDate: '2026-12-15',
       title: '梳理 Alembic 迁移可逆性脚本并验证降级路径',
       beforeSummary: '截止 12-10（逾期） · 预计 60 分钟',
       afterSummary: '截止 12-15 · 预计 75 分钟（补充外键删表次序检查）',
@@ -228,6 +233,8 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
       id: 'diff-2',
       operation: 'CREATE',
       entityLabel: '新增任务',
+      stageTitle: '阶段二 · 数据持久化与事务',
+      newDueDate: '2026-12-17',
       title: '编写 SSE 流式响应断开重试与异常信封单测',
       afterSummary: '阶段二 · 截止 12-17 · 预计 60 分钟',
       reason: '配合流式对话改造，确保异常时错误信封与幂等行为一致',
@@ -238,6 +245,8 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
       id: 'diff-3',
       operation: 'UPDATE',
       entityLabel: '任务调整',
+      targetTaskId: 'task-3',
+      newDueDate: '2026-12-18',
       title: '实现 Proposal Confirm Apply 幂等键重放测试',
       beforeSummary: '截止 12-14 · 预计 75 分钟',
       afterSummary: '截止 12-18 · 预计 75 分钟',
@@ -248,6 +257,7 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
       id: 'diff-4',
       operation: 'KEEP',
       entityLabel: '保留已完成',
+      targetTaskId: 'task-4',
       title: '完成 FastAPI 错误信封与 CSRF 中间件接线',
       afterSummary: '保持 COMPLETED 与全部历史执行记录不变',
       reason: '系统不变量：重排方案永不覆盖已完成任务及执行记录',
@@ -292,7 +302,7 @@ export const INITIAL_V2_SESSIONS: V2ChatSession[] = [
       {
         id: 'm-3',
         role: 'assistant',
-        content: '本周调整方案已经准备好，你可以在右侧画布逐条检查变更前后差异、删减新增任务，核对无误后再原子写入。',
+        content: '本周调整方案已经准备好，你可以在目标路线图上直接查看变更前后差异、删减新增站点，核对无误后再原子写入。',
         timestamp: '17:43',
         actionCard: {
           id: 'act-plan-1',

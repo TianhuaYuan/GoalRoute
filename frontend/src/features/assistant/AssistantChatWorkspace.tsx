@@ -11,18 +11,28 @@ import type {
 
 interface AssistantChatWorkspaceProps {
   session: V2ChatSession;
+  sessions: V2ChatSession[];
   goals: V2GoalSummary[];
   attachedTask: V2TaskItem | null;
+  onSelectSession: (sessionId: string) => void;
   onClearAttachedTask: () => void;
   onSendMessage: (content: string) => void;
   onConfirmInlineAction: (messageId: string, card: V2InlineActionCard) => void;
   onOpenRoutePreview: () => void;
 }
 
+const EMPTY_STARTERS = [
+  '帮我从零规划一条 3 个月技术学习路线',
+  '本周只能投入 200 分钟，帮我重排受阻站点',
+  '复盘最近两周的执行偏差并给出调整建议',
+];
+
 export function AssistantChatWorkspace({
   session,
+  sessions,
   goals,
   attachedTask,
+  onSelectSession,
   onClearAttachedTask,
   onSendMessage,
   onConfirmInlineAction,
@@ -42,9 +52,33 @@ export function AssistantChatWorkspace({
     <div className="flex h-full min-h-0 flex-col bg-[var(--m3-bg)] text-[var(--m3-on-surface)]">
       {/* Clean Gemini Stream */}
       <div className="gr-v2-scroll flex-1 overflow-y-auto px-5 py-7 sm:px-10">
-        <div className="mx-auto max-w-[740px] space-y-7">
+        <div className="mx-auto max-w-[740px] space-y-6">
+          {/* Lightweight Session Switcher so New Plan never loses prior conversations */}
+          {sessions.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {sessions.slice(0, 4).map((item) => {
+                const active = item.id === session.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectSession(item.id)}
+                    title={item.title}
+                    className="max-w-[220px] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
+                      color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                    }}
+                  >
+                    {item.title}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {boundGoal && (
-            <div className="flex items-center justify-between rounded-2xl bg-[var(--m3-surface-low)] px-4 py-2.5 text-xs">
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--m3-surface-low)] px-4 py-2.5 text-xs">
               <span className="truncate text-[var(--m3-on-surface-variant)]">
                 当前讨论路线：<strong className="font-medium text-[var(--m3-on-surface)]">{boundGoal.title}</strong>
               </span>
@@ -59,13 +93,27 @@ export function AssistantChatWorkspace({
           )}
 
           {session.messages.length === 0 ? (
-            <div className="py-20">
-              <h1 className="text-[32px] font-medium tracking-[-0.02em] text-[var(--m3-primary)]">
-                你好，Tianhua
-              </h1>
-              <p className="mt-2 text-[22px] font-normal text-[var(--m3-on-surface-muted)]">
-                今天想规划哪条目标路线？
-              </p>
+            <div className="space-y-8 py-16">
+              <div>
+                <h1 className="text-[32px] font-medium tracking-[-0.02em] text-[var(--m3-primary)]">
+                  你好，Tianhua
+                </h1>
+                <p className="mt-2 text-[22px] font-normal text-[var(--m3-on-surface-muted)]">
+                  今天想规划哪条目标路线？
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                {EMPTY_STARTERS.map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    onClick={() => onSendMessage(starter)}
+                    className="rounded-2xl bg-[var(--m3-surface-low)] px-4 py-3 text-left text-[13.5px] text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)]"
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
             session.messages.map((msg) => (

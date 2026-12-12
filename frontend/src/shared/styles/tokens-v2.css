@@ -92,3 +92,20 @@
 .gr-v2-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+
+.gr-v2 button:focus-visible,
+.gr-v2 input:focus-visible,
+.gr-v2 textarea:focus-visible {
+  outline: 2px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+.gr-v2 input[type="number"]::-webkit-inner-spin-button,
+.gr-v2 input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.gr-v2 input[type="number"] {
+  -moz-appearance: textfield;
+}

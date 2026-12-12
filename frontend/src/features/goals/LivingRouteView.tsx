@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowUp, Check, Lock, Plus, RotateCcw } from 'lucide-react';
+import { ArrowUp, Check, Lock, Plus, RotateCcw, X } from 'lucide-react';
 import type { TaskStatus } from '../../types';
 import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
 
@@ -9,6 +9,7 @@ interface LivingRouteViewProps {
   proposal: V2ProposalItem;
   selectedTaskId: string | null;
   copilotReply: string | null;
+  onDismissCopilotReply: () => void;
   onSelectTask: (taskId: string) => void;
   onRemoveGhostDiff: (diffId: string) => void;
   onConfirmProposal: () => void;
@@ -29,6 +30,7 @@ export function LivingRouteView({
   proposal,
   selectedTaskId,
   copilotReply,
+  onDismissCopilotReply,
   onSelectTask,
   onRemoveGhostDiff,
   onConfirmProposal,
@@ -37,6 +39,7 @@ export function LivingRouteView({
 }: LivingRouteViewProps) {
   const [subTab, setSubTab] = useState<'route' | 'weekly' | 'review'>('route');
   const [prompt, setPrompt] = useState('');
+  const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const showPendingGhost = proposal.status === 'PENDING_REVIEW' && proposal.goalId === goal.id;
   const ghostCreates = showPendingGhost ? proposal.diffs.filter((d) => d.operation === 'CREATE') : [];
@@ -131,38 +134,54 @@ export function LivingRouteView({
               </div>
               <p className="text-xs leading-relaxed text-[var(--m3-on-surface-variant)]">
                 {showPendingGhost
-                  ? proposal.summary
+                  ? `含 ${proposal.diffs.length} 项待审调整，预计本周总负载 ${proposal.weeklyPlannedMinutes} / ${goal.weeklyCapacityMinutes} 分钟（确认前不写入）。`
                   : `每周可用上限 ${goal.weeklyCapacityMinutes} 分钟，点击任意站点即可更新状态或记录投入。`}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="w-28 overflow-hidden rounded-full bg-[var(--m3-surface-high)] h-2">
+              <div className="h-2 w-32 overflow-hidden rounded-full bg-[var(--m3-surface-high)]">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{ width: `${loadPct}%`, backgroundColor: 'var(--m3-primary)' }}
                 />
               </div>
-              <span className="gr-v2-nums text-[13px] font-medium text-[var(--m3-on-surface)]">
+              <span className="gr-v2-nums whitespace-nowrap text-[13px] font-medium text-[var(--m3-on-surface)]">
                 {proposal.weeklyPlannedMinutes} / {goal.weeklyCapacityMinutes} 分
               </span>
             </div>
           </div>
 
-          {/* Terminal feedback after Confirm / Reject */}
-          {proposal.status === 'APPLIED' && (
+          {/* Terminal feedback after Confirm / Reject (dismissible) */}
+          {proposal.status === 'APPLIED' && !bannerDismissed && (
             <div
               role="status"
-              className="flex items-center justify-between rounded-2xl bg-[var(--m3-success-container)] px-4 py-3 text-[13px] text-[var(--m3-success)]"
+              className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--m3-success-container)] px-4 py-3 text-[13px] text-[var(--m3-success)]"
             >
               <span className="font-medium">新路线已原子应用并回读核对（当前版本 {goal.sourceVersion}）</span>
+              <button
+                type="button"
+                onClick={() => setBannerDismissed(true)}
+                aria-label="关闭应用提示"
+                className="rounded-full p-1 transition-colors hover:bg-black/10"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
-          {proposal.status === 'REJECTED' && (
+          {proposal.status === 'REJECTED' && !bannerDismissed && (
             <div
               role="status"
-              className="flex items-center justify-between rounded-2xl bg-[var(--m3-surface-low)] px-4 py-3 text-[13px] text-[var(--m3-on-surface-variant)]"
+              className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--m3-surface-low)] px-4 py-3 text-[13px] text-[var(--m3-on-surface-variant)]"
             >
               <span>已取消本次路线调整，原计划与执行记录未受影响。</span>
+              <button
+                type="button"
+                onClick={() => setBannerDismissed(true)}
+                aria-label="关闭取消提示"
+                className="rounded-full p-1 transition-colors hover:bg-[var(--m3-surface-container)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
 
@@ -180,12 +199,14 @@ export function LivingRouteView({
                       </span>
                     </div>
 
-                    {/* Vertical Transit Route Track */}
+                    {/* Vertical Transit Route Track (hide spine when stage has only 1 station) */}
                     <div className="relative space-y-2.5 pl-7">
-                      <div
-                        aria-hidden="true"
-                        className="absolute bottom-5 left-[11px] top-5 w-[2px] rounded-full bg-[var(--m3-surface-high)]"
-                      />
+                      {stage.tasks.length + stageGhosts.length > 1 && (
+                        <div
+                          aria-hidden="true"
+                          className="absolute bottom-5 left-[11px] top-5 w-[2px] rounded-full bg-[var(--m3-surface-high)]"
+                        />
+                      )}
 
                       {stage.tasks.map((task) => {
                         const badge = STATUS_BADGE[task.status];
@@ -225,18 +246,20 @@ export function LivingRouteView({
                               )}
                             </span>
 
-                            {/* Tonal Route Node Row (ZERO 1px gray box borders!) */}
+                            {/* Tonal Route Node Row (ZERO harsh borders; real dashed border only for ghost diff) */}
                             <button
                               type="button"
                               onClick={() => onSelectTask(task.id)}
-                              className="w-full rounded-2xl px-4 py-3.5 text-left transition-colors"
+                              className="w-full rounded-2xl px-4 py-3.5 text-left transition-colors hover:brightness-[0.98]"
                               style={{
                                 backgroundColor: isSelected
                                   ? 'var(--m3-primary-container)'
                                   : ghostUpdate
                                     ? 'var(--m3-ghost-bg)'
                                     : 'var(--m3-surface-low)',
-                                outline: ghostUpdate ? '1.5px dashed var(--m3-ghost-border)' : 'none',
+                                border: ghostUpdate
+                                  ? '1.5px dashed var(--m3-ghost-border)'
+                                  : '1.5px solid transparent',
                               }}
                             >
                               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -316,7 +339,7 @@ export function LivingRouteView({
                             className="flex flex-wrap items-start justify-between gap-3 rounded-2xl px-4 py-3.5"
                             style={{
                               backgroundColor: 'var(--m3-ghost-bg)',
-                              outline: '1.5px dashed var(--m3-ghost-border)',
+                              border: '1.5px dashed var(--m3-ghost-border)',
                             }}
                           >
                             <div className="min-w-0 flex-1">
@@ -336,8 +359,9 @@ export function LivingRouteView({
                             <button
                               type="button"
                               onClick={() => onRemoveGhostDiff(ghost.id)}
-                              className="rounded-full px-3 py-1 text-xs font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-danger-container)] hover:text-[var(--m3-danger)]"
+                              className="inline-flex items-center gap-1 rounded-full bg-[var(--m3-bg)] px-3 py-1.5 text-xs font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-danger-container)] hover:text-[var(--m3-danger)]"
                             >
+                              <X className="h-3 w-3" />
                               移除
                             </button>
                           </div>
@@ -366,10 +390,18 @@ export function LivingRouteView({
         }}
       >
         <div className="mx-auto max-w-[820px] space-y-2">
-          {/* Compact Copilot reply toast if user spoke from Route view */}
+          {/* Compact Copilot reply toast if user spoke from Route view (dismissible) */}
           {copilotReply && (
-            <div className="rounded-2xl bg-[var(--m3-surface-low)] px-4 py-3 text-[13.5px] leading-relaxed text-[var(--m3-on-surface)]">
-              {copilotReply}
+            <div className="flex items-start justify-between gap-3 rounded-2xl bg-[var(--m3-surface-low)] px-4 py-3 text-[13.5px] leading-relaxed text-[var(--m3-on-surface)]">
+              <span>{copilotReply}</span>
+              <button
+                type="button"
+                onClick={onDismissCopilotReply}
+                aria-label="关闭助手提示"
+                className="shrink-0 rounded-full p-1 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
 

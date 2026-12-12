@@ -62,11 +62,47 @@ export function V2WorkspacePreview() {
   const attentionCount = tasks.filter((t) => t.status === 'BLOCKED' || t.dueBadge === 'overdue').length;
 
   const handleConfirmProposal = () => {
-    setProposal((prev) => ({ ...prev, status: 'APPLIED' }));
-    setGoals((prev) => prev.map((g) => (g.id === proposal.goalId ? { ...g, sourceVersion: 'sv-8' } : g)));
-    setTasks((prev) =>
-      prev.map((t) => (t.id === 'task-2' ? { ...t, status: 'TODO', dueDate: '2026-12-15', dueBadge: 'soon' } : t)),
+    const updateById = new Map(
+      proposal.diffs.filter((d) => d.operation === 'UPDATE' && d.targetTaskId).map((d) => [d.targetTaskId!, d]),
     );
+    const createdTasks: V2TaskItem[] = proposal.diffs
+      .filter((d) => d.operation === 'CREATE')
+      .map((d) => ({
+        id: `task-created-${d.id}`,
+        goalId: proposal.goalId,
+        stageTitle: d.stageTitle ?? '阶段二 · 数据持久化与事务',
+        title: d.title,
+        status: 'TODO',
+        dueDate: d.newDueDate ?? '2026-12-17',
+        dueBadge: 'soon',
+        plannedMinutes: d.plannedMinutes,
+        actualMinutes: 0,
+        completionCriteria: d.reason,
+      }));
+
+    setProposal((prev) => ({ ...prev, status: 'APPLIED' }));
+    setGoals((prev) =>
+      prev.map((g) =>
+        g.id === proposal.goalId
+          ? { ...g, sourceVersion: 'sv-8', totalTasks: g.totalTasks + createdTasks.length }
+          : g,
+      ),
+    );
+    setTasks((prev) => {
+      const updated = prev.map((t) => {
+        const diff = updateById.get(t.id);
+        if (!diff) return t;
+        return {
+          ...t,
+          status: t.status === 'BLOCKED' ? 'TODO' : t.status,
+          dueDate: diff.newDueDate ?? t.dueDate,
+          dueBadge: 'soon' as const,
+          plannedMinutes: diff.plannedMinutes || t.plannedMinutes,
+        };
+      });
+      const existingIds = new Set(updated.map((t) => t.id));
+      return [...updated, ...createdTasks.filter((ct) => !existingIds.has(ct.id))];
+    });
   };
 
   const handleRemoveGhostDiff = (diffId: string) => {
@@ -211,10 +247,13 @@ export function V2WorkspacePreview() {
             <div className="space-y-0.5">
               {goals.map((g) => {
                 const active = nav === 'route' && g.id === activeGoal.id;
+                const gTasks = tasks.filter((t) => t.goalId === g.id);
+                const doneCount = gTasks.filter((t) => t.status === 'COMPLETED').length;
                 return (
                   <button
                     key={g.id}
                     type="button"
+                    title={g.title}
                     onClick={() => {
                       setActiveGoalId(g.id);
                       setNav('route');
@@ -228,6 +267,9 @@ export function V2WorkspacePreview() {
                     }}
                   >
                     <span className="truncate">{g.title}</span>
+                    <span className="gr-v2-nums shrink-0 text-[11px] text-[var(--m3-on-surface-muted)]">
+                      {doneCount}/{gTasks.length}
+                    </span>
                   </button>
                 );
               })}
@@ -303,6 +345,7 @@ export function V2WorkspacePreview() {
                   proposal={proposal}
                   selectedTaskId={selectedTaskId}
                   copilotReply={copilotReply}
+                  onDismissCopilotReply={() => setCopilotReply(null)}
                   onSelectTask={(taskId) => setSelectedTaskId((prev) => (prev === taskId ? null : taskId))}
                   onRemoveGhostDiff={handleRemoveGhostDiff}
                   onConfirmProposal={handleConfirmProposal}
@@ -323,8 +366,10 @@ export function V2WorkspacePreview() {
               {nav === 'chat' && (
                 <AssistantChatWorkspace
                   session={activeSession}
+                  sessions={sessions}
                   goals={goals}
                   attachedTask={attachedTask}
+                  onSelectSession={(id) => setActiveSessionId(id)}
                   onClearAttachedTask={() => setAttachedTask(null)}
                   onSendMessage={handleSendChat}
                   onConfirmInlineAction={handleConfirmInlineAction}
@@ -334,23 +379,35 @@ export function V2WorkspacePreview() {
               {nav === 'settings' && <SettingsV2View dark={dark} onToggleDark={() => setDark((d) => !d)} />}
             </main>
 
-            {/* Optional Tonal Task Execution Sheet (ZERO border — pure M3 tonal elevation!) */}
+            {/* Optional Tonal Task Execution Sheet (with backdrop on non-xl screens + key reset on task switch) */}
             {selectedTask && (
-              <div className="fixed inset-y-0 right-0 z-30 w-full max-w-[388px] xl:static xl:z-auto xl:w-[388px] xl:shrink-0">
-                <TaskExecutionDrawer
-                  task={selectedTask}
-                  goal={goals.find((g) => g.id === selectedTask.goalId)}
-                  logs={logs.filter((l) => l.taskId === selectedTask.id)}
-                  onClose={() => setSelectedTaskId(null)}
-                  onStatusChange={handleStatusChange}
-                  onAddLog={handleAddLog}
-                  onAskAssistant={(task) => {
-                    setAttachedTask(task);
-                    setSelectedTaskId(null);
-                    setNav('chat');
-                  }}
+              <>
+                <button
+                  type="button"
+                  aria-label="点击遮罩关闭站点面板"
+                  onClick={() => setSelectedTaskId(null)}
+                  className="fixed inset-0 z-20 bg-black/30 xl:hidden"
                 />
-              </div>
+                <div
+                  className="fixed inset-y-0 right-0 z-30 w-full max-w-[388px] xl:static xl:z-auto xl:w-[388px] xl:shrink-0"
+                  style={{ boxShadow: 'var(--m3-shadow-float)' }}
+                >
+                  <TaskExecutionDrawer
+                    key={selectedTask.id}
+                    task={selectedTask}
+                    goal={goals.find((g) => g.id === selectedTask.goalId)}
+                    logs={logs.filter((l) => l.taskId === selectedTask.id)}
+                    onClose={() => setSelectedTaskId(null)}
+                    onStatusChange={handleStatusChange}
+                    onAddLog={handleAddLog}
+                    onAskAssistant={(task) => {
+                      setAttachedTask(task);
+                      setSelectedTaskId(null);
+                      setNav('chat');
+                    }}
+                  />
+                </div>
+              </>
             )}
           </div>
 

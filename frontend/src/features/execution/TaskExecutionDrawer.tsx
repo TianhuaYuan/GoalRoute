@@ -13,11 +13,31 @@ interface TaskExecutionDrawerProps {
   onAskAssistant: (task: V2TaskItem) => void;
 }
 
-const STATUS_OPTIONS: Array<{ value: TaskStatus; label: string }> = [
-  { value: 'TODO', label: '待办' },
-  { value: 'IN_PROGRESS', label: '进行中' },
-  { value: 'BLOCKED', label: '受阻' },
-  { value: 'COMPLETED', label: '已完成' },
+const STATUS_OPTIONS: Array<{ value: TaskStatus; label: string; activeBg: string; activeColor: string }> = [
+  {
+    value: 'TODO',
+    label: '待办',
+    activeBg: 'var(--m3-surface-high)',
+    activeColor: 'var(--m3-on-surface)',
+  },
+  {
+    value: 'IN_PROGRESS',
+    label: '进行中',
+    activeBg: 'var(--m3-primary-container)',
+    activeColor: 'var(--m3-on-primary-container)',
+  },
+  {
+    value: 'BLOCKED',
+    label: '受阻',
+    activeBg: 'var(--m3-danger-container)',
+    activeColor: 'var(--m3-danger)',
+  },
+  {
+    value: 'COMPLETED',
+    label: '已完成',
+    activeBg: 'var(--m3-success-container)',
+    activeColor: 'var(--m3-success)',
+  },
 ];
 
 const QUICK_MINUTES = [15, 30, 45, 60];
@@ -66,7 +86,7 @@ export function TaskExecutionDrawer({
       </header>
 
       <div className="gr-v2-scroll flex-1 space-y-5 overflow-y-auto px-6 pb-6">
-        {/* M3 Pill Status Selector */}
+        {/* M3 Semantic Pill Status Selector */}
         <div className="flex flex-wrap gap-1.5">
           {STATUS_OPTIONS.map((opt) => {
             const active = task.status === opt.value;
@@ -77,8 +97,8 @@ export function TaskExecutionDrawer({
                 onClick={() => onStatusChange(task.id, opt.value)}
                 className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
                 style={{
-                  backgroundColor: active ? 'var(--m3-primary-container)' : 'var(--m3-bg)',
-                  color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                  backgroundColor: active ? opt.activeBg : 'var(--m3-bg)',
+                  color: active ? opt.activeColor : 'var(--m3-on-surface-variant)',
                 }}
               >
                 {opt.label}
@@ -105,13 +125,13 @@ export function TaskExecutionDrawer({
         <form onSubmit={handleSubmit} className="space-y-3 rounded-2xl bg-[var(--m3-bg)] p-4">
           <div className="flex items-center justify-between">
             <h3 className="text-[13px] font-medium">记录本次投入</h3>
-            <div className="inline-flex rounded-full bg-[var(--m3-surface-low)] p-0.5 text-[11.5px]">
+            <div className="inline-flex rounded-full bg-[var(--m3-surface-low)] p-0.5 text-xs">
               {(['完成内容', '受阻原因'] as const).map((kind) => (
                 <button
                   key={kind}
                   type="button"
                   onClick={() => setOutcome(kind)}
-                  className="rounded-full px-2.5 py-1 font-medium transition-colors"
+                  className="rounded-full px-3 py-1.5 font-medium transition-colors"
                   style={{
                     backgroundColor: outcome === kind ? 'var(--m3-primary-container)' : 'transparent',
                     color: outcome === kind ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
@@ -129,7 +149,7 @@ export function TaskExecutionDrawer({
                 key={preset}
                 type="button"
                 onClick={() => setMinutes(preset)}
-                className="gr-v2-nums whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition-colors"
+                className="gr-v2-nums whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors"
                 style={{
                   backgroundColor: minutes === preset ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
                   color: minutes === preset ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
@@ -138,15 +158,18 @@ export function TaskExecutionDrawer({
                 {preset} 分
               </button>
             ))}
-            <input
-              type="number"
-              min={1}
-              max={600}
-              aria-label="自定义分钟数"
-              value={minutes}
-              onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 0))}
-              className="gr-v2-nums ml-auto w-14 rounded-full bg-[var(--m3-surface-low)] px-2.5 py-1 text-center text-xs text-[var(--m3-on-surface)] outline-none"
-            />
+            <label className="ml-auto inline-flex items-center rounded-full bg-[var(--m3-surface-low)] px-2.5 py-1 text-xs text-[var(--m3-on-surface-variant)]">
+              <input
+                type="number"
+                min={1}
+                max={600}
+                aria-label="自定义分钟数"
+                value={minutes}
+                onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 0))}
+                className="gr-v2-nums w-8 bg-transparent text-center text-xs text-[var(--m3-on-surface)] outline-none"
+              />
+              <span>分</span>
+            </label>
           </div>
 
           <textarea
