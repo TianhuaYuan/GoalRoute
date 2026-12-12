@@ -1,6 +1,6 @@
 """The generated OpenAPI surface must match the documented route table.
 
-The expected set mirrors `docs/design/api-skeleton.md` §14.1. Adding, removing
+The expected set mirrors `docs/design/14-接口契约总表.md` §14.1. Adding, removing
 or renaming a registered route therefore fails this test until the document
 (and this list) are updated together, which keeps the contract check honest.
 """

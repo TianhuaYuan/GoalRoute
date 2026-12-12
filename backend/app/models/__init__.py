@@ -1,4 +1,4 @@
-"""ORM models for the local development schema (docs/design/02-data-model.md).
+"""ORM models for the local development schema (docs/design/02-数据模型设计.md).
 
 Importing this package registers every table on ``Base.metadata`` so Alembic
 autogenerate sees the full schema. Table and column definitions live in

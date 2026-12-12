@@ -1,7 +1,7 @@
 """Requirement-aligned guards for R5, R8, R10 and R12.
 
 These tests pin the observable acceptance statements from
-`docs/testing/acceptance-criteria.md` that the rest of the suite does not
+`docs/testing/03-可观测验收准则.md` that the rest of the suite does not
 cover as one scenario:
 
 - R5: proposal generation trajectory (attempt -> editable draft -> reject ->

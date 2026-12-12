@@ -25,4 +25,4 @@ make lint-be        # ruff check . && mypy
 make test-be        # 隔离 PostgreSQL 运行全量 pytest
 ```
 
-核心参考：[`docs/design/api-skeleton.md`](../docs/design/api-skeleton.md) · [`docs/design/02-data-model.md`](../docs/design/02-data-model.md) · [`docs/design/01-proposal-and-apply-contract.md`](../docs/design/01-proposal-and-apply-contract.md)
+核心参考：[`docs/design/14-接口契约总表.md`](../docs/design/14-接口契约总表.md) · [`docs/design/02-数据模型设计.md`](../docs/design/02-数据模型设计.md) · [`docs/design/01-方案与应用冻结契约.md`](../docs/design/01-方案与应用冻结契约.md)

@@ -2,7 +2,7 @@
 
 基于智能体的个人目标规划与执行管理系统：用户设定中长期学习目标或个人项目，系统持久化阶段任务与执行记录；产品智能体只读最新业务状态，产出**待审结构化方案（Proposal）**，经用户审阅/编辑/拒绝或确认，并通过后端重校验与幂等事务原子写入。
 
-通用对话与目标内对话均支持接入已配置的 OpenAI 兼容模型讨论目标与执行进展；对话不会绕过后端直接修改业务表，写入统一经确认卡片或方案审阅页触发。详见 [`docs/decisions/2026-11-28-goal-chat.md`](docs/decisions/2026-11-28-goal-chat.md)。
+通用对话与目标内对话均支持接入已配置的 OpenAI 兼容模型讨论目标与执行进展；对话不会绕过后端直接修改业务表，写入统一经确认卡片或方案审阅页触发。详见 [`docs/decisions/2026-11-28-目标内对话验证.md`](docs/decisions/2026-11-28-目标内对话验证.md)。
 
 ## 技术栈
 
@@ -21,7 +21,7 @@
 
 ```bash
 python3 scripts/repo_facts.py       # 实时查看 Git、Alembic 迁移头、路由与测试统计
-python3 scripts/harness_check.py    # 7 项机械治理与文档卫生门禁
+python3 scripts/harness_check.py    # 9 项机械治理、SOP 与文档卫生门禁
 python3 scripts/scan_secrets.py     # 明文密钥扫描（支持 --history 扫全历史）
 ```
 
@@ -79,44 +79,46 @@ docker run --rm goalroute-backend:runtime python -c "import app.main; print('run
 
 - **认证与隔离**：`GET /api/v1/auth/csrf`、`POST /api/v1/auth/{register,login,logout}`、`GET /api/v1/auth/me`（会话 Cookie + `XSRF-TOKEN`）。
 - **业务闭环**：`/api/v1/goals`（含详情、字段级乐观锁更新、`stats`、`calendar`、`audits`）、`/planning-attempts`、`/proposals/{id}`（编辑/拒绝/带 `Idempotency-Key` 确认写入）、`/tasks/{id}`、`/execution-logs`（含 24h 内纠错）、`/agent-sessions`、`/assistant/*`、`/settings/model`。
-- **错误信封与追踪**：统一返回 `{"error":{"code","message","requestId","details"?}}` 并附 `X-Request-ID` 及安全响应头；完整契约见 [`docs/design/api-skeleton.md`](docs/design/api-skeleton.md)。
+- **错误信封与追踪**：统一返回 `{"error":{"code","message","requestId","details"?}}` 并附 `X-Request-ID` 及安全响应头；完整契约见 [`docs/design/14-接口契约总表.md`](docs/design/14-接口契约总表.md)。
 - **诊断与监控**：`APP_ENV=local` 下暴露 `/api/v1/diagnostics/{errors,metrics}`；可选 `docker compose --profile observability up -d` 拉起 Prometheus / Grafana / Loki。
 
 ## 目录结构
 
 ```text
 GoalRoute/
-├── AGENTS.md                 # AI 编程助手全局上下文内核（跨工具统一入口）
-├── CLAUDE.md                 # 跨工具指针 -> AGENTS.md
+├── AGENTS.md                 # AI 编程助手全局上下文内核（强制 SOP 入口）
+├── CLAUDE.md                 # Claude Code 自动加载指针 -> AGENTS.md
+├── .cursor/rules/            # Cursor alwaysApply SOP 自动加载规则
+├── .github/                  # CI 工作流、密钥白名单与 Copilot SOP 指针
 ├── PRODUCT.md                # 产品定位与视觉反模式约束
 ├── Makefile                  # macOS / Linux / Docker 统一开发入口
 ├── docker-compose.yml        # 多工作树可隔离的本地容器编排
 ├── backend/                  # FastAPI + SQLAlchemy 2 + Alembic + pytest（含 backend/AGENTS.md）
 ├── frontend/                 # React 19 + Vite 7 + Tailwind 4 + Vitest（含 frontend/AGENTS.md）
 ├── infra/                    # Nginx / Prometheus / Grafana / Loki / Garage 配置
-├── scripts/                  # repo_facts / harness_check / scan_secrets / seed / windows/*.ps1
+├── scripts/                  # repo_facts / harness_check / review_pack / check_commit_msg / scan_secrets / seed / windows/*.ps1
 └── docs/
-    ├── PROJECT_STATUS.md     # 极简现状快照与环境闸门
-    ├── 00-project-brief.md   # 项目简述与范围基线
-    ├── architecture.md       # 系统架构基线
-    ├── requirements.md       # R1–R12 需求基线
-    ├── glossary.md           # 统一术语表
-    ├── active/               # 分支独占临时计划与暂停交接包（用完即焚）
-    ├── ai/                   # Agent 协作协议（WORKFLOW）、模型接入与提示词
-    ├── archive/              # 冷归档历史里程碑与治理摘要
-    ├── decisions/            # 架构决策记录（ADR-0001 起）
-    ├── demo/                 # 答辩讲稿、演示脚本、幻灯片与端到端复现手册
-    ├── design/               # 冻结契约、数据模型、API 骨架、视觉与页面规范
-    ├── dev/                  # Docker、运维、发布回滚与模型回退指南
-    ├── research/             # 开源调研、对比评估与来源清单
-    ├── testing/              # 测试策略、用例、安全/性能报告与受保护论文证据
+    ├── 00-项目简述.md        # 项目简述与范围基线
+    ├── 01-项目现状.md        # 极简现状快照与环境闸门
+    ├── 02-需求基线.md        # R1–R12 需求基线
+    ├── 03-系统架构.md        # 系统架构基线
+    ├── 04-术语表.md          # 统一术语表
+    ├── active/               # 分支独占临时任务单与暂停交接包（用完即焚）
+    ├── ai/                   # 协作 SOP（01）、红队审查剧本（02）、模型配置（03）与提示词
+    ├── archive/              # 冷归档历史里程碑（YYYY-MM-DD-中文主题）
+    ├── decisions/            # 架构决策记录（ADR-0001 起 + 日期专题决策）
+    ├── demo/                 # 答辩演示脚本、PPT 讲稿、幻灯片与端到端复现（01–07）
+    ├── design/               # 冻结契约、数据模型、API 契约与视觉页面规范（01–22）
+    ├── dev/                  # 开发规范、Docker、运维、发布回滚与模型回退（01–05）
+    ├── research/             # 开源调研、对比评估与来源清单（01–07）
+    ├── testing/              # 测试策略、验收、安全/性能报告（01–07）与 183 个受保护论文证据
     └── thesis/               # 毕业论文草稿、终稿、图表、选题材料（proposal/）与保护清单
 ```
 
 ## 阅读入口
 
-1. **Agent 协作与开发规范**：[`AGENTS.md`](AGENTS.md) · [`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md) · [`docs/dev/contributing.md`](docs/dev/contributing.md) · [`docs/decisions/0013-agentic-harness-os.md`](docs/decisions/0013-agentic-harness-os.md)
-2. **现状与架构基线**：[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) · [`docs/architecture.md`](docs/architecture.md) · [`docs/requirements.md`](docs/requirements.md)
-3. **契约与数据模型**：[`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md) · [`docs/design/02-data-model.md`](docs/design/02-data-model.md) · [`docs/design/api-skeleton.md`](docs/design/api-skeleton.md)
-4. **运行与运维**：[`docs/dev/docker.md`](docs/dev/docker.md) · [`docs/dev/operations.md`](docs/dev/operations.md) · [`docs/ai/MODEL_PROVIDER_SETUP.md`](docs/ai/MODEL_PROVIDER_SETUP.md)
+1. **Agent 协作与开发规范**：[`AGENTS.md`](AGENTS.md) · [`docs/ai/01-协作SOP与执行模式.md`](docs/ai/01-协作SOP与执行模式.md) · [`docs/dev/01-开发与提交规范.md`](docs/dev/01-开发与提交规范.md) · [`docs/decisions/0013-Agent工程操作系统重构.md`](docs/decisions/0013-Agent工程操作系统重构.md)
+2. **现状与架构基线**：[`docs/01-项目现状.md`](docs/01-项目现状.md) · [`docs/03-系统架构.md`](docs/03-系统架构.md) · [`docs/02-需求基线.md`](docs/02-需求基线.md)
+3. **契约与数据模型**：[`docs/design/01-方案与应用冻结契约.md`](docs/design/01-方案与应用冻结契约.md) · [`docs/design/02-数据模型设计.md`](docs/design/02-数据模型设计.md) · [`docs/design/14-接口契约总表.md`](docs/design/14-接口契约总表.md)
+4. **运行与运维**：[`docs/dev/02-本地Docker开发指南.md`](docs/dev/02-本地Docker开发指南.md) · [`docs/dev/03-运维手册.md`](docs/dev/03-运维手册.md) · [`docs/ai/03-模型接入配置.md`](docs/ai/03-模型接入配置.md)
 5. **测试、论文与答辩**：[`docs/testing/README.md`](docs/testing/README.md) · [`docs/thesis/README.md`](docs/thesis/README.md) · [`docs/demo/README.md`](docs/demo/README.md)

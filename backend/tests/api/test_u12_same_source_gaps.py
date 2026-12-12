@@ -1,6 +1,6 @@
 """U-12 same-source coverage gaps (2026-11-20).
 
-The U-12 formula spec (docs/decisions/2026-11-03-u-parameters-finalization.md §3)
+The U-12 formula spec (docs/decisions/2026-11-03-U参数定稿.md §3)
 defines five metrics. Existing suite covers completionRate, plannedActualDifference,
 overdueTasks and statusCounts well. Two boundary relationships were not asserted:
 

@@ -1,4 +1,4 @@
-"""Real PostgreSQL constraint checks for docs/design/02-data-model.md.
+"""Real PostgreSQL constraint checks for docs/design/02-数据模型设计.md.
 
 These tests run inside the Docker backend container where DATABASE_URL points
 at goalroute_dev. They roll back every row they insert. When no reachable

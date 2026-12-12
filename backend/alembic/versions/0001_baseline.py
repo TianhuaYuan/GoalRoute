@@ -4,7 +4,7 @@ Revision ID: 0001_baseline
 Revises:
 Create Date: 2026-11-03
 
-The business tables depend on docs/design/02-data-model.md, which is not yet
+The business tables depend on docs/design/02-数据模型设计.md, which is not yet
 in main (P1 gap I-05). This revision intentionally creates no application
 tables: it proves the migration chain and alembic_version table work on
 PostgreSQL 16 in the local development container.

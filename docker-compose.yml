@@ -10,7 +10,7 @@
 #   --profile frontend-dev   vite dev server (unchanged)
 #
 # Secrets come from the gitignored .env file. This file never contains one.
-# Commands: docs/dev/docker.md, docs/dev/operations.md
+# Commands: docs/dev/02-本地Docker开发指南.md, docs/dev/03-运维手册.md
 
 name: ${COMPOSE_PROJECT_NAME:-goalroute}
 
@@ -81,7 +81,7 @@ services:
       # Local demo only: exposes /api/v1/demo/seed and /reset (data write).
       # Must stay false on any public deployment. See README "首次使用".
       DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-false}
-      # Plan provider (ADR-0001 D3, docs/ai/MODEL_PROVIDER_SETUP.md). Empty = deterministic planner.
+      # Plan provider (ADR-0001 D3, docs/ai/03-模型接入配置.md). Empty = deterministic planner.
       # Values are read from the host .env at `docker compose up` time; the key stays in .env only.
       MODEL_PROVIDER: ${MODEL_PROVIDER:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-}
@@ -447,7 +447,7 @@ services:
   # Object storage (S3/Garage) and a background worker tier are NOT part of this
   # deliverable: files stay on local volumes and long-running work is executed
   # synchronously. Re-adding either requires a decision record explaining the
-  # cost; see docs/dev/docker.md "替换点".
+  # cost; see docs/dev/02-本地Docker开发指南.md "替换点".
 
 volumes:
   postgres_data:

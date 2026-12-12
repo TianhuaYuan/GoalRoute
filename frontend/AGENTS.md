@@ -21,4 +21,4 @@ make test-fe        # vitest run
 make build-fe       # tsc -b && vite build
 ```
 
-核心参考：[`PRODUCT.md`](../PRODUCT.md) · [`docs/design/05-visual-direction-and-tokens.md`](../docs/design/05-visual-direction-and-tokens.md) · [`docs/design/frontend-ui-refresh.md`](../docs/design/frontend-ui-refresh.md)
+核心参考：[`PRODUCT.md`](../PRODUCT.md) · [`docs/design/05-视觉方向与设计令牌.md`](../docs/design/05-视觉方向与设计令牌.md) · [`docs/design/22-前端界面刷新记录.md`](../docs/design/22-前端界面刷新记录.md)

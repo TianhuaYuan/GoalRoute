@@ -5,7 +5,7 @@ Revises: 0002_business_schema
 Create Date: 2026-11-03
 
 Adds the nullable goal-level completion standard used by the goal form and
-the frontend `goal.completionCriteria` field (docs/design/02-data-model.md §3.3).
+the frontend `goal.completionCriteria` field (docs/design/02-数据模型设计.md §3.3).
 """
 
 from __future__ import annotations

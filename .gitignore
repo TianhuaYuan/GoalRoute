@@ -48,7 +48,8 @@ infra/garage/garage.toml
 infra/backup/out/
 backups/
 .codex/
-.cursor/
+.cursor/*
+!.cursor/rules/
 .claude/
 AGENTS.local.md
 

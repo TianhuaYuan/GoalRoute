@@ -98,7 +98,7 @@ def collect_facts() -> dict[str, Any]:
 
     active_dir = REPO_ROOT / "docs" / "active"
     active_items = (
-        sorted(p.name for p in active_dir.iterdir() if p.is_file() and p.name != "README.md")
+        sorted(p.name for p in active_dir.iterdir() if p.is_file() and p.name not in ("README.md", "任务单模板.md"))
         if active_dir.exists()
         else []
     )

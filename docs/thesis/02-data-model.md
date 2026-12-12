@@ -1,6 +1,6 @@
 # 系统设计：数据模型
 
-> 素材草稿，待校方模板校准。事实来源：`backend/app/models/entities.py`、`backend/alembic/versions/`、`docs/design/02-data-model.md`、真实库约束测试。
+> 素材草稿，待校方模板校准。事实来源：`backend/app/models/entities.py`、`backend/alembic/versions/`、`docs/design/02-数据模型设计.md`、真实库约束测试。
 
 ## 1. 实体总览
 

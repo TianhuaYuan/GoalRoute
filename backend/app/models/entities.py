@@ -1,4 +1,4 @@
-"""Persistence model for docs/design/02-data-model.md (revision 0002).
+"""Persistence model for docs/design/02-数据模型设计.md (revision 0002).
 
 Only enums frozen by Contract v0.1 and the approved U-items are constrained
 with CHECK clauses. Values that are still pending (priority, goal status,

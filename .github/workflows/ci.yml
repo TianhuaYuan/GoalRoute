@@ -1,5 +1,5 @@
 # Minimal CI: tests, mechanical harness, secret scan, and build only. No deployment, no paid services.
-# Authorization: docs/archive/2026-11-governance-summary.md (D-2026-11-04-06) & docs/decisions/0013-agentic-harness-os.md.
+# Authorization: docs/archive/2026-11-20-治理与决策归档摘要.md (D-2026-11-04-06) & docs/decisions/0013-Agent工程操作系统重构.md.
 #
 # Backend: real PostgreSQL 16 service container, apply migrations, run pytest.
 # Frontend: Node 22, npm ci, production build.
@@ -105,7 +105,14 @@ jobs:
       - name: Run mechanical governance and repository hygiene gates
         run: python scripts/harness_check.py
 
-      - name: Validate HEAD commit message format
+      - name: Validate PR title (Squash PR Conventional Commit format)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python scripts/check_commit_msg.py --text "$PR_TITLE"
+
+      - name: Validate HEAD commit message format (push)
+        if: github.event_name == 'push'
         run: python scripts/check_commit_msg.py --git-head
 
       - name: Print live repository facts

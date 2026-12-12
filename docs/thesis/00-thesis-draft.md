@@ -80,7 +80,7 @@
 
 ### 3.3 接口设计
 
-接口按资源分组，统一 `/api/v1` 前缀，错误体为 `{ "error": { "code", "message", "details?", "requestId"? } }`，并回写 `X-Request-ID`。实测路由表与错误码总表见 [`../design/api-skeleton.md`](../design/api-skeleton.md) §14；路由集合由 [`test_openapi_contract.py`](../../backend/tests/api/test_openapi_contract.py) 做等值断言，新增或删除路由必须同步文档与测试。
+接口按资源分组，统一 `/api/v1` 前缀，错误体为 `{ "error": { "code", "message", "details?", "requestId"? } }`，并回写 `X-Request-ID`。实测路由表与错误码总表见 [`../design/api-skeleton.md`](../design/14-接口契约总表.md) §14；路由集合由 [`test_openapi_contract.py`](../../backend/tests/api/test_openapi_contract.py) 做等值断言，新增或删除路由必须同步文档与测试。
 
 ## 4 关键机制
 
@@ -165,7 +165,7 @@
 
 ### 5.3 交付与运维
 
-提供 `docker compose` 一键启动、演示脚本与交付清单；备份与恢复脚本化为 `scripts/backup.ps1` / `scripts/restore.ps1`，发布与回滚流程见 [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)（仅本机 Docker 口径）。CI 运行后端测试与 `ruff`/`mypy`、前端单测与构建，不部署。
+提供 `docker compose` 一键启动、演示脚本与交付清单；备份与恢复脚本化为 `scripts/backup.ps1` / `scripts/restore.ps1`，发布与回滚流程见 [`../dev/release-and-rollback.md`](../dev/04-发布与回滚手册.md)（仅本机 Docker 口径）。CI 运行后端测试与 `ruff`/`mypy`、前端单测与构建，不部署。
 
 ### 5.4 数据迁移与运维脚本
 
@@ -221,7 +221,7 @@ $ docker compose exec -T backend python -m pytest -q tests/api/test_security_neg
 
 > 口径说明：本表与后续可复现对比使用**确定性 mock provider**——它不访问外部服务、同一输入结果稳定，适合验证结构、契约与链路，不受额度、网络与模型采样波动影响。真实 provider（DeepSeek `deepseek-flash`，2026-11-13 接入）另用于可行性验证与分布采样；采样非确定性，不据此宣称质量或准确率。
 
-该组数字只证明「评测脚本可复跑、链路可测」，**不能**外推为真实模型的质量或延迟。详见 [`../testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md)。
+该组数字只证明「评测脚本可复跑、链路可测」，**不能**外推为真实模型的质量或延迟。详见 [`../testing/planner-eval-2026-11-04.md`](../testing/07-规划器评测基线.md)。
 
 ### 6.4a 真实模型评测（DeepSeek `deepseek-flash`，2026-11-13）
 
@@ -361,14 +361,14 @@ GoalRoute 把「AI 生成的计划」处理为需要显式确认的结构化方�
 
 | 主题 | 位置 |
 | --- | --- |
-| 路由与错误码 | [`../design/api-skeleton.md`](../design/api-skeleton.md) §14 |
+| 路由与错误码 | [`../design/api-skeleton.md`](../design/14-接口契约总表.md) §14 |
 | 测试与安全证据 | [`../testing/evidence/2026-11-03-gates/README.md`](../testing/evidence/2026-11-03-gates/README.md) §1–§24 |
-| 规划器 mock 基线 | [`../testing/planner-eval-2026-11-04.md`](../testing/planner-eval-2026-11-04.md) |
+| 规划器 mock 基线 | [`../testing/planner-eval-2026-11-04.md`](../testing/07-规划器评测基线.md) |
 | 真实模型评测与验证链 | [`../testing/evidence/2026-11-13/real-provider/`](../testing/evidence/2026-11-13/real-provider/README.md)（评测集 v2/v3、十轮分布、提示词迭代、确定性对照、确认链、护栏验证） |
 | 生成提示词版本 | [`../ai/prompts/planner-v2.md`](../ai/prompts/planner-v2.md)（v2.3 现行；v1 已废弃留档） |
-| 备份/恢复与发布回滚 | [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)、`scripts/backup.ps1`、`scripts/restore.ps1` |
+| 备份/恢复与发布回滚 | [`../dev/release-and-rollback.md`](../dev/04-发布与回滚手册.md)、`scripts/backup.ps1`、`scripts/restore.ps1` |
 | 性能基线脚本 | [`../../backend/scripts/measure_latency.py`](../../backend/scripts/measure_latency.py) |
-| 决策记录 | [`../archive/2026-11-governance-summary.md`](../archive/2026-11-governance-summary.md) |
-| 任务台账 | [`../archive/2026-11-governance-summary.md`](../archive/2026-11-governance-summary.md) |
-| 演示与交付 | [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md)、[`../demo/delivery-checklist.md`](../demo/delivery-checklist.md) |
+| 决策记录 | [`../archive/2026-11-governance-summary.md`](../archive/2026-11-20-治理与决策归档摘要.md) |
+| 任务台账 | [`../archive/2026-11-governance-summary.md`](../archive/2026-11-20-治理与决策归档摘要.md) |
+| 演示与交付 | [`../demo/end-to-end-demo.md`](../demo/07-端到端复现演示手册.md)、[`../demo/delivery-checklist.md`](../demo/06-交付清单与验收矩阵.md) |
 | 架构图源码 | [`06-diagrams.md`](06-diagrams.md) |

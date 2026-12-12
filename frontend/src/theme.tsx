@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
- * 视觉方向与 token 以 docs/design/05-visual-direction-and-tokens.md（T01–T98）为准。
+ * 视觉方向与 token 以 docs/design/05-视觉方向与设计令牌.md（T01–T98）为准。
  * antd 已经从生产代码清零；页面只引用 index.css 的 --gr-* 语义变量，
  * 这里只保留品牌常量与深浅主题切换，不再生成组件库主题配置。
  */

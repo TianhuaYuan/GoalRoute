@@ -22,9 +22,9 @@
 | [`software-user-guide.md`](software-user-guide.md) | 软件使用说明书 | 本机启动入口、目标、方案、执行与智能体对话操作 | 2026-12-01 初稿 |
 | [`software-test-report.md`](software-test-report.md) | 测试分析报告 | 本轮测试范围、结果、问题及限制 | 2026-12-01 实测 |
 | [`design-overview-draft.md`](design-overview-draft.md) | 设计总说明 | 按学校设计类模板准备的中文草稿 | 待核对选题、英文和最终表述 |
-| [`../demo/defense-slides.html`](../demo/defense-slides.html) | 答辩 | 15 页自包含 HTML 幻灯片（16:9、键盘翻页、可打印 PDF） | 可投影 |
-| [`../demo/defense-8min-script.md`](../demo/defense-8min-script.md) | 答辩 | 现场演示脚本（照念照点、含兜底）；[`../demo/defense-script-8min.md`](../demo/defense-script-8min.md) 为按 P1–P13 分段的讲稿要点（P14–P15 为补充页） | 可用 |
-| [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md) | 附录 可复现演示 | 从零跑通真实后端的命令与实测输出 | 事实已复跑 |
+| [`../demo/defense-slides.html`](../demo/03-答辩幻灯片.html) | 答辩 | 15 页自包含 HTML 幻灯片（16:9、键盘翻页、可打印 PDF） | 可投影 |
+| [`../demo/defense-8min-script.md`](../demo/01-答辩8分钟现场演示脚本.md) | 答辩 | 现场演示脚本（照念照点、含兜底）；[`../demo/defense-script-8min.md`](../demo/02-答辩8分钟PPT讲稿要点.md) 为按 P1–P13 分段的讲稿要点（P14–P15 为补充页） | 可用 |
+| [`../demo/end-to-end-demo.md`](../demo/07-端到端复现演示手册.md) | 附录 可复现演示 | 从零跑通真实后端的命令与实测输出 | 事实已复跑 |
 
 ## 2. 已有可引用的工程事实
 

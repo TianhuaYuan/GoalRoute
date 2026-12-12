@@ -1,6 +1,6 @@
 # 系统设计：总体架构
 
-> 素材草稿，待校方模板校准。事实来源：仓库代码、`docs/architecture.md`、ADR-0001～ADR-0005、已合入 PR。
+> 素材草稿，待校方模板校准。事实来源：仓库代码、`docs/03-系统架构.md`、ADR-0001～ADR-0005、已合入 PR。
 
 ## 1. 问题与目标
 
@@ -40,7 +40,7 @@ GoalRoute 面向「有明确截止时间、需要拆解执行」的个人目标�
 
 1. **生成与生效分离**：`planning-attempt` 只产出 `Proposal`（`PENDING_REVIEW`），确认应用才写入目标结构（`ADR-0002`）。
 2. **确认幂等**：`Idempotency-Key` + 请求指纹 + `confirmation_executions` 记录，重放返回原结果并标 `replayed=true`。
-3. **确认互斥与恢复**：`pg_try_advisory_xact_lock` + 60 s 租约（不续租）+ `INTERRUPTED_UNCERTAIN` / `FAILED_ROLLED_BACK` 收敛（`docs/decisions/2026-11-03-u-parameters-finalization.md`）。
+3. **确认互斥与恢复**：`pg_try_advisory_xact_lock` + 60 s 租约（不续租）+ `INTERRUPTED_UNCERTAIN` / `FAILED_ROLLED_BACK` 收敛（`docs/decisions/2026-11-03-U参数定稿.md`）。
 4. **Proposal 版本锚定**：提案记录来源版本 `sourceVersion` 与 `proposalRevision`，确认时校验，过期返回 `409 SOURCE_VERSION_CONFLICT`。
 5. **任务写入最小化**：`PATCH /tasks/{taskId}` 只做受控状态转换；执行记录以追加为主，仅本人可在创建后 24 小时内更正 `actualMinutes` 与备注并写审计（`D-2026-11-03-13`、`D-2026-11-04-10`）。
 6. **错误信封统一**：业务错误沿用既有信封与错误码，不因实现便利新增公共码；框架 404/405 与未捕获异常也走同一信封（`D-2026-11-04-13`）。

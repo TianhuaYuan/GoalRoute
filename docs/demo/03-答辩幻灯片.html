@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoalRoute 毕业设计答辩 · 2026-11</title>
+<style>
+  :root{
+    --ink:#111827; --muted:#5b6472; --line:#e5e7eb;
+    --paper:#fbfbfa; --card:#ffffff; --accent:#1d4ed8; --accent-soft:#eef2ff;
+    --warn:#b45309; --warn-soft:#fffbeb; --ok:#047857; --ok-soft:#ecfdf5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0b1020;color:var(--ink);
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;}
+  .stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;}
+  .slide{
+    width:min(100vw,177.78vh);height:min(56.25vw,100vh);
+    background:var(--paper);position:absolute;inset:0;margin:auto;
+    padding:5.2vh 6.4vw 4.2vh;display:none;flex-direction:column;overflow:hidden;
+  }
+  .slide.active{display:flex;animation:fade .28s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .kicker{font-size:1.35vh;letter-spacing:.18em;color:var(--accent);font-weight:700;text-transform:uppercase}
+  h1{font-size:4.4vh;line-height:1.25;font-weight:800;letter-spacing:.01em}
+  h2{font-size:3.15vh;line-height:1.3;font-weight:800;margin:.6vh 0 1.6vh}
+  h2 .num{color:var(--accent);margin-right:.6vw;font-variant-numeric:tabular-nums}
+  p,li{font-size:1.92vh;line-height:1.62;color:var(--ink)}
+  .sub{color:var(--muted)}
+  .rule{height:1px;background:var(--line);margin:1.6vh 0}
+  .foot{position:absolute;left:6.4vw;right:6.4vw;bottom:2.2vh;display:flex;justify-content:space-between;
+    font-size:1.25vh;color:var(--muted);border-top:1px solid var(--line);padding-top:1.1vh}
+  .page{font-variant-numeric:tabular-nums}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:2.2vw;flex:1;min-height:0}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6vw;flex:1;min-height:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2.1vh 1.5vw;
+    box-shadow:0 1px 2px rgba(16,24,40,.04);display:flex;flex-direction:column;gap:.9vh;min-height:0}
+  .card h3{font-size:2.05vh;font-weight:800;line-height:1.35}
+  .card p{font-size:1.62vh;line-height:1.55;color:var(--muted)}
+  .chip{display:inline-flex;align-items:center;gap:.45vw;padding:.55vh .8vw;border-radius:999px;
+    background:var(--accent-soft);color:#1e3a8a;font-size:1.45vh;font-weight:700}
+  .chip.warn{background:var(--warn-soft);color:var(--warn)}
+  .chip.ok{background:var(--ok-soft);color:var(--ok)}
+  .mono{font-family:"Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+  .big{font-size:5.2vh;font-weight:800;line-height:1.05;color:var(--accent);font-variant-numeric:tabular-nums}
+  .big small{font-size:1.5vh;color:var(--muted);font-weight:600;margin-left:.35vw}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:1.4vw}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2vh 1.2vw}
+  .kpi .big{font-size:4.3vh}
+  .kpi p{font-size:1.35vh;margin-top:.5vh;color:var(--muted)}
+  table{border-collapse:collapse;width:100%;font-size:1.55vh;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:.85vh .75vw;text-align:left;vertical-align:top}
+  th{background:#f1f5ff;font-weight:800}
+  td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bars{display:flex;flex-direction:column;gap:.75vh;flex:1;justify-content:center}
+  .row{display:grid;grid-template-columns:8.2vw 1fr 7.6vw;align-items:center;gap:.8vw;font-size:1.4vh}
+  .track{height:1.5vh;background:#eef1f6;border-radius:99px;overflow:hidden}
+  .fill{height:100%;background:linear-gradient(90deg,#93c5fd,#1d4ed8);border-radius:99px}
+  .fill.warn{background:linear-gradient(90deg,#fcd34d,#f59e0b)}
+  .row .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .flow{display:flex;align-items:center;gap:.5vw;flex-wrap:wrap}
+  .node{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1vh .85vw;
+    font-size:1.45vh;font-weight:700;white-space:nowrap}
+  .arrow{color:var(--accent);font-size:1.8vh;font-weight:800}
+  .arch{display:grid;grid-template-rows:auto auto auto;gap:2.6vh;flex:1;justify-content:center;align-content:center}
+  .tier{display:flex;justify-content:center;gap:1.3vw}
+  .box{background:var(--card);border:1.5px solid #c7d2fe;border-radius:12px;padding:1.4vh 1.1vw;
+    min-width:12vw;text-align:center}
+  .box b{display:block;font-size:1.65vh}
+  .box span{font-size:1.25vh;color:var(--muted);line-height:1.45;display:block;margin-top:.3vh}
+  .box.store{border-color:#a7f3d0;background:var(--ok-soft)}
+  .box.side{border-style:dashed;border-color:#d1d5db;background:#f8fafc}
+  .vline{width:1.5px;height:2.2vh;background:#cbd5e1;margin:auto}
+  .note{background:var(--warn-soft);border-left:4px solid #f59e0b;padding:1.2vh 1vw;border-radius:6px;
+    font-size:1.5vh;line-height:1.55;color:#78350f}
+  .stamp{position:absolute;top:3.2vh;right:6.4vw;font-size:1.3vh;font-weight:800;letter-spacing:.08em;
+    color:var(--warn);background:var(--warn-soft);border:1px solid #fcd34d;border-radius:999px;padding:.5vh .9vw}
+  .title-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2vh}
+  .title-wrap h1{font-size:5.5vh;max-width:78%}
+  .title-wrap .line{width:12vw;height:5px;background:var(--accent);border-radius:99px}
+  .meta{display:flex;gap:3vw;font-size:1.6vh;color:var(--muted);margin-top:2vh}
+  .two-col{display:grid;grid-template-columns:1.05fr .95fr;gap:2.4vw;flex:1;min-height:0}
+  .list{display:flex;flex-direction:column;gap:1.15vh}
+  .list li{list-style:none;display:grid;grid-template-columns:2.1vh 1fr;gap:.8vw;font-size:1.72vh}
+  .dot{width:2.1vh;height:2.1vh;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-size:1.3vh;font-weight:800}
+  .status{display:flex;gap:.6vw;flex-wrap:wrap}
+  .progress{position:fixed;top:0;left:0;height:3px;background:var(--accent);z-index:9;transition:width .2s}
+  .hint{position:fixed;right:1.1vw;bottom:1.1vh;font-size:1.1vh;color:#9ca3af;z-index:9}
+  .state{display:flex;gap:1vw;align-items:center;justify-content:center;flex-wrap:wrap}
+  .state .node{font-size:1.7vh;padding:1.3vh 1.2vw}
+  .state .node.terminal{border-color:#a7f3d0;background:var(--ok-soft)}
+  .state .node.reject{border-color:#fecaca;background:#fef2f2}
+  .formula{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:1.1vh .9vw;
+    font-size:1.45vh;line-height:1.7;color:#334155}
+  @media print{
+    html,body{background:#fff}
+    .slide{display:flex!important;position:relative;width:100vw;height:56.25vw;page-break-after:always;inset:auto;margin:0}
+    .progress,.hint{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="stage" id="stage">
+
+<!-- 1 封面 -->
+<section class="slide active">
+  <div class="kicker">本科毕业设计（论文）答辩</div>
+  <div class="title-wrap">
+    <h1>面向个人学习目标的结构化规划<br>与执行跟踪系统</h1>
+    <div class="line"></div>
+    <p class="sub" style="font-size:2.2vh">GoalRoute：把“计划变更”当作一次可审计事务</p>
+    <div class="meta">
+      <span>答辩人：（待填）</span><span>指导教师：（待填）</span><span>2026 年 11 月</span>
+    </div>
+  </div>
+  <div class="foot"><span>数据口径：仓库内真实证据；mock 与未验证项均已标注</span><span class="page"></span></div>
+</section>
+
+<!-- 2 背景与问题 -->
+<section class="slide">
+  <div class="kicker">02 · 背景与问题</div>
+  <h2>待办工具能列出任务，却回答不了这三个问题</h2>
+  <div class="grid3">
+    <div class="card">
+      <div class="chip warn">问题一</div>
+      <h3>计划从哪里来，能否落库</h3>
+      <p>自由文本计划结构松散，阶段与任务引用容易非法；模型输出“看着对”不等于可校验。</p>
+    </div>
+    <div class="card">
+      <div class="chip warn">问题二</div>
+      <h3>生成结果能否安全应用</h3>
+      <p>直接写库会带来重复应用、覆盖旧版本、越权修改；失败后无法说明数据是否原样。</p>
+    </div>
+    <div class="card">
+      <div class="chip warn">问题三</div>
+      <h3>执行偏差能否回流为进度</h3>
+      <p>任务表、执行记录、日历、统计各自维护，很容易出现第二份事实来源。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:2vh">
+    <b>本文的问题定义：</b>计划与执行之间缺少一条可验证的闭环——结构可校验、应用可回滚、变更可追溯、结果可复跑。
+  </div>
+  <div class="foot"><span>GoalRoute · 毕业设计答辩</span><span class="page"></span></div>
+</section>
+
+<!-- 3 目标与贡献 -->
+<section class="slide">
+  <div class="kicker">03 · 研究目标与贡献</div>
+  <h2>四件具体的事，而不是“做一个智能待办”</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>1. 结构化数据骨架</h3>
+      <p>目标—阶段—任务三层模型；规划尝试、待审方案、确认执行三类过程实体分离于正式数据。</p>
+      <h3 style="margin-top:1.4vh">2. 确认事务</h3>
+      <p>幂等键 + 来源版本 + 内容摘要 + 数据库互斥 + 租约 + 审计，六件套约束一次应用。</p>
+    </div>
+    <div class="card">
+      <h3>3. 执行闭环</h3>
+      <p>受控任务状态机、执行记录与 24 小时限时更正；统计与日历只读投影，不建第二份任务副本。</p>
+      <h3 style="margin-top:1.4vh">4. 可验证交付</h3>
+      <p>214 条后端测试、158 条前端用例、契约等值断言、并发与边界用例、备份恢复演练；未验证项显式单列。</p>
+    </div>
+  </div>
+  <div class="foot"><span>所有数字均可在仓库证据包中复跑</span><span class="page"></span></div>
+</section>
+
+<!-- 4 架构 -->
+<section class="slide">
+  <div class="kicker">04 · 系统架构</div>
+  <h2>模块化单体：把复杂度留在事务里，而不是网络里</h2>
+  <div class="arch">
+    <div class="tier">
+      <div class="box"><b>浏览器 / 前端</b><span>React 19 · TypeScript · Vite<br>Tailwind CSS 4 · Radix UI · motion · Magic UI · mock / api 双模式</span></div>
+      <div class="box"><b>业务服务</b><span>FastAPI · Pydantic v2<br>规划 / 方案校验 / 确认事务 / 任务状态 / 统计</span></div>
+    </div>
+    <div class="vline"></div>
+    <div class="tier">
+      <div class="box store" style="min-width:30vw"><b>PostgreSQL 16</b><span>单一业务库 · Alembic 0001–0009 · 16 张表（含版本表）</span></div>
+      <div class="box side"><b>可观测</b><span>Prometheus · Grafana · Loki<br>4 条告警规则 · 单机自建（非生产 SLO）</span></div>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.4vh">
+    <b>边界：</b>生产与共享环境未定义（缺主机、域名、TLS、密钥管理），相关操作保持 <b>BLOCK</b>；mock 数据源只用于界面演示。
+  </div>
+  <div class="foot"><span>图 4-1 总体架构（详见论文）</span><span class="page"></span></div>
+</section>
+
+<!-- 5 数据模型 -->
+<section class="slide">
+  <div class="kicker">05 · 数据模型</div>
+  <h2>正式状态与过程数据分离，审计只追加</h2>
+  <div class="two-col">
+    <div class="list">
+      <li><span class="dot">1</span><span><b>正式数据：</b>goals（revision 乐观锁）、stages、tasks（状态机）</span></li>
+      <li><span class="dot">2</span><span><b>生成过程：</b>planning_attempts（client_request_id 幂等）</span></li>
+      <li><span class="dot">3</span><span><b>待审方案：</b>proposals（PENDING / APPLIED / REJECTED + source_version）</span></li>
+      <li><span class="dot">4</span><span><b>确认过程：</b>confirmation_executions（幂等键、摘要、租约、落态）</span></li>
+      <li><span class="dot">5</span><span><b>执行与审计：</b>execution_logs（24h 更正窗口）、goal_audits（append-only）</span></li>
+    </div>
+    <div class="card">
+      <h3>关键不变量</h3>
+      <p>① 阶段/任务/执行记录不得跨目标或跨阶段引用（数据库约束 + 负例测试）</p>
+      <p>② 父任务必须与所属阶段一致</p>
+      <p>③ 方案终态不可变；同一幂等键同体返回原结果、异体拒绝</p>
+      <p>④ 确认时来源版本必须等于目标当前 revision</p>
+      <p>⑤ 每次正式变更在同一事务内推进版本并写审计</p>
+    </div>
+  </div>
+  <div class="foot"><span>迁移 head：0009 · 业务表 15 张</span><span class="page"></span></div>
+</section>
+
+<!-- 6 确认事务 -->
+<section class="slide">
+  <div class="kicker">06 · 关键机制 ①</div>
+  <h2>确认事务：六道约束，一次应用</h2>
+  <div class="flow" style="margin-bottom:1.6vh">
+    <span class="node">CSRF 校验</span><span class="arrow">→</span>
+    <span class="node">归属校验</span><span class="arrow">→</span>
+    <span class="node">幂等键查重</span><span class="arrow">→</span>
+    <span class="node">来源版本比对</span><span class="arrow">→</span>
+    <span class="node">内容摘要比对</span><span class="arrow">→</span>
+    <span class="node">单事务应用</span>
+  </div>
+  <div class="grid2" style="flex:1">
+    <div class="card">
+      <h3>互斥与恢复</h3>
+      <p>事务级 advisory lock + 60 秒租约且不续租。进程正常结束时提交或回滚；异常终止时锁随连接释放，后续读取把结果收敛为明确落态，而不是伪装成功。</p>
+      <div class="status">
+        <span class="chip ok">APPLIED</span><span class="chip">FAILED_ROLLED_BACK</span>
+        <span class="chip warn">INTERRUPTED_UNCERTAIN</span><span class="chip">202 PENDING</span>
+      </div>
+    </div>
+    <div class="card">
+      <h3>幂等的两层</h3>
+      <p><b>请求层：</b>相同幂等键 + 相同请求体 → 返回原结果，标记 replayed=true。</p>
+      <p><b>数据层：</b>唯一约束阻止并发插入重复确认。</p>
+      <p><b>拒绝：</b>同键不同体 → 409 IDEMPOTENCY_KEY_REUSED；内容漂移 → 409 CONFIRMATION_CONTENT_MISMATCH。</p>
+    </div>
+  </div>
+  <div class="foot"><span>失败整体回滚；提交后回读校验</span><span class="page"></span></div>
+</section>
+
+<!-- 7 并发与乐观锁 -->
+<section class="slide">
+  <div class="kicker">07 · 关键机制 ②</div>
+  <h2>并发控制：版本乐观锁必须配“锁后刷新”</h2>
+  <div class="two-col">
+    <div class="list">
+      <li><span class="dot">A</span><span><b>读取：</b>接口返回 goals.revision，作为 sourceVersion</span></li>
+      <li><span class="dot">B</span><span><b>写入：</b>事务内锁定目标行并重新读取版本</span></li>
+      <li><span class="dot">C</span><span><b>冲突：</b>版本不一致 → 409 SOURCE_VERSION_CONFLICT</span></li>
+      <li><span class="dot">D</span><span><b>取舍：</b>数据库锁覆盖多实例与崩溃；乐观版本让读取不阻塞</span></li>
+    </div>
+    <div class="card" style="border-color:#fcd34d;background:var(--warn-soft)">
+      <div class="chip warn">真实缺陷与修复</div>
+      <h3>现象</h3>
+      <p>归属校验先装载 Goal 到 ORM identity map；随后 <span class="mono">SELECT … FOR UPDATE</span> 命中同一实例却不刷新属性。锁等待结束后 revision 仍是旧值，同一版本令牌被接受两次。</p>
+      <h3>修复</h3>
+      <p>锁定查询加 <span class="mono">populate_existing=True</span>，强制从数据库刷新；由并发用例复现，修复后回归通过。</p>
+    </div>
+  </div>
+  <div class="foot"><span>验证范围：单进程、10 并发以内；多实例与更高并发未验证</span><span class="page"></span></div>
+</section>
+
+<!-- 8 生命周期 -->
+<section class="slide">
+  <div class="kicker">08 · 关键机制 ③</div>
+  <h2>Proposal 生命周期：终态守卫，过期只读</h2>
+  <div class="state" style="margin:2.4vh 0 2vh">
+    <span class="node">生成</span><span class="arrow">→</span>
+    <span class="node">PENDING_REVIEW</span><span class="arrow">→</span>
+    <span class="node terminal">APPLIED</span>
+    <span class="arrow" style="margin-left:1vw">或</span>
+    <span class="node reject">REJECTED</span>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>可编辑</h3><p>编辑一次 proposalRevision + 1；差异重新计算并展示。</p></div>
+    <div class="card"><h3>终态不可变</h3><p>APPLIED / REJECTED 拒绝再次编辑、拒绝与确认。</p></div>
+    <div class="card"><h3>过期不删</h3><p>读取仍返回差异并标记 isStale=true；确认时以版本冲突拒绝，不做物理删除。</p></div>
+  </div>
+  <div class="note" style="margin-top:1.8vh">过期方案的保留期与清理策略仍待定；当前选择对应“不删数据”的工程约束。</div>
+  <div class="foot"><span>方案是过程实体，不是正式任务状态</span><span class="page"></span></div>
+</section>
+
+<!-- 9 统计与日历 -->
+<section class="slide">
+  <div class="kicker">09 · 关键机制 ④</div>
+  <h2>统计与日历：只读投影，口径写死</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>四个口径</h3>
+      <div class="formula">完成率 = 已完成任务数 / 已确认任务总数<br>分母为 0 → 返回 null，而不是 0%</div>
+      <div class="formula">投入差 = Σ actualMinutes − Σ plannedMinutes<br>仅统计有执行记录的部分</div>
+      <div class="formula">周计划分钟 = 该周内到期未完成任务的 plannedMinutes 之和<br>周一为周起点；容量 = 每周可投入分钟</div>
+      <div class="formula">负载率 = 周计划分钟 / 容量<br>仅容量 &gt; 0 时计算</div>
+    </div>
+    <div class="card">
+      <h3>边界验证（真实通过）</h3>
+      <p>春季 DST：两周 150/0.5、120/0.4<br>秋季 DST：60/0.2、210/0.7<br>闰日 2028-02-29：270/0.9<br>跨年：150/0.5、120/0.4</p>
+      <h3 style="margin-top:1vh">规模</h3>
+      <p>单目标 315 任务：315 事件、0 未排期；stats 与 calendar 响应无数量级放大。</p>
+      <p class="sub">周归属按 due_date 的日历日期计算，不叠加 UTC 偏移。</p>
+    </div>
+  </div>
+  <div class="foot"><span>所有投影共享同一批已确认任务，不建第二份副本</span><span class="page"></span></div>
+</section>
+
+<!-- 10 实测数据 -->
+<section class="slide">
+  <div class="kicker">10 · 实测数据</div>
+  <h2>本机 Docker + 真实 PostgreSQL 16</h2>
+  <div class="kpis" style="margin-bottom:2vh">
+    <div class="kpi"><div class="big">214<small>passed</small></div><p>后端测试 · CI 全量回归</p></div>
+    <div class="kpi"><div class="big">94<small>%</small></div><p>语句覆盖率 · 2836 条语句</p></div>
+    <div class="kpi"><div class="big">30<small>/36</small></div><p>OpenAPI 路径 / 操作</p></div>
+    <div class="kpi"><div class="big">158<small>条</small></div><p>前端用例 · 25 个文件</p></div>
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <h3>p95 延迟（串行、单用户、小数据量）</h3>
+      <div class="bars">
+        <div class="row"><span>日历</span><div class="track"><div class="fill" style="width:11.6%"></div></div><span class="v">8.50 ms</span></div>
+        <div class="row"><span>统计</span><div class="track"><div class="fill" style="width:15%"></div></div><span class="v">10.94 ms</span></div>
+        <div class="row"><span>创建目标</span><div class="track"><div class="fill" style="width:14.4%"></div></div><span class="v">10.56 ms</span></div>
+        <div class="row"><span>任务状态</span><div class="track"><div class="fill" style="width:24.4%"></div></div><span class="v">17.87 ms</span></div>
+        <div class="row"><span>执行记录</span><div class="track"><div class="fill" style="width:25.8%"></div></div><span class="v">18.87 ms</span></div>
+        <div class="row"><span>生成方案</span><div class="track"><div class="fill" style="width:27.4%"></div></div><span class="v">20.07 ms</span></div>
+        <div class="row"><span>确认</span><div class="track"><div class="fill" style="width:48%"></div></div><span class="v">35.15 ms</span></div>
+        <div class="row"><span>登录</span><div class="track"><div class="fill warn" style="width:100%"></div></div><span class="v">73.18 ms</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>并发（修复后）</h3>
+      <p>同任务 8 线程 → 1×200 + 7×409，最终 sv-3</p>
+      <p>同方案同幂等键 8 线程 → 1 APPLIED + 6 replayed + 1×202，任务数仍为 3</p>
+      <p>跨目标并发 → 每目标 1×200 + 3×409</p>
+      <p>租约接管 → 读取 FAILED_ROLLED_BACK，新键确认 APPLIED</p>
+      <p class="sub">无 5xx、无死锁、无重复应用；3 轮均为 8 passed。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:.8vh;padding:.8vh 1vw">
+    <b>构建：</b>主包约 800 kB、样式包约 102 kB；日历页与统计页已拆为按需加载，主包仍超 500 kB 告警线。
+  </div>
+  <div class="foot"><span>登录由 Argon2 主导，属保留的安全成本；不代表生产容量</span><span class="page"></span></div>
+</section>
+
+<!-- 11 工程证据 -->
+<section class="slide">
+  <div class="kicker">11 · 工程证据</div>
+  <h2>“能跑”之外，还要“能证明”</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>静态质量与 CI</h3>
+      <p>ruff：0 问题<br>mypy：46 文件 0 错误<br>CI：后端迁移 + pytest + ruff + mypy；前端 npm test + build</p>
+      <span class="chip ok">多次运行 success</span>
+    </div>
+    <div class="card">
+      <h3>安全负向</h3>
+      <p>9 条写路径缺/错 CSRF → 403<br>篡改或登出后令牌 → 401<br>跨账号 19 条带 ID 路由 → 404<br>运行时依赖 0 漏洞；开发与生产依赖均 0 告警（vitest 4.1.12）</p>
+    </div>
+    <div class="card">
+      <h3>备份与恢复</h3>
+      <p>每日 02:30 计划任务 · 保留 7 份<br>恢复演练 RTO 3.79 s（2026-11-04）<br>备份 67691 字节 / 124 项；演练时点 11 表、0004</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.8vh">
+    <b>契约：</b>33 路径 / 40 操作与设计文档做等值断言；新增或删除路由必须同步文档与测试。
+  </div>
+  <div class="foot"><span>证据位置：docs/testing/evidence/2026-11-03-gates/</span><span class="page"></span></div>
+</section>
+
+<!-- 12 局限与未验证 -->
+<section class="slide">
+  <div class="stamp">Not Verified / BLOCK</div>
+  <div class="kicker">12 · 局限与未验证</div>
+  <h2>哪些测过、哪些没测——必须说清楚</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>未验证</h3>
+      <p><b>真实模型：</b>已接入 DeepSeek 并实际走真实端点（本机已配 key）；<b>质量/延迟未做系统评测</b>，可复现结论仍基于确定性 mock。</p>
+      <p><b>浏览器端到端主链路：</b>容器无外网、共享库写入被策略拒绝；完整链路未跑通。</p>
+      <p><b>可访问性：</b>axe-core 4.14.0 扫十页双主题，违例合计 268 → 0（深 98、浅 170）；十页 Tab 无焦点陷阱、弹窗焦点不逃逸。<b>读屏（NVDA/VoiceOver）未实测</b>，axe 只覆盖机器可判定子集。</p>
+      <p><b>多实例与高并发：</b>仅单进程、10 并发以内；无 P99、无长稳。</p>
+    </div>
+    <div class="card">
+      <h3>边界与不承诺</h3>
+      <p><b>生产/共享环境：</b>BLOCK，未部署；论文不写“已完成生产部署”。</p>
+      <p><b>备份：</b>每日 02:30 计划任务、保留 7 份；恢复演练 RTO 3.79 s。<b>无异地副本、无增量</b>。</p>
+      <p><b>审计：</b>可追溯，但无回放与撤销工具。</p>
+      <p><b>结论：</b>工程链路可运行、可测试、可复现；模型质量与生产可用性不在结论内。</p>
+    </div>
+  </div>
+  <div class="foot"><span>未验证项不参与“通过”结论，不以截图或局部步骤替代验收</span><span class="page"></span></div>
+</section>
+
+<!-- 13 结论 -->
+<section class="slide">
+  <div class="kicker">13 · 结论与展望</div>
+  <h2>把“智能规划”收束为可验证的工程问题</h2>
+  <div class="grid3" style="align-content:center">
+    <div class="card"><h3>已经做到</h3><p>结构化闭环、确认事务、执行与统计同源；证据可复跑。</p></div>
+    <div class="card"><h3>尚未做到</h3><p>真实模型评测、浏览器 E2E、人工可用性、生产部署。</p></div>
+    <div class="card"><h3>下一步</h3><p>真实 key 对比评测；多实例与故障注入；审计回放；可用性点检；生产化监控与回滚演练。</p></div>
+  </div>
+  <div style="margin-top:3vh">
+    <p style="font-size:2.3vh"><b>一句话总结：</b>系统把“计划变更”当作一次可审计事务，用幂等、版本与审计换取可解释性；并对未验证部分保持诚实。</p>
+  </div>
+  <div class="foot"><span>谢谢，请提问</span><span class="page"></span></div>
+</section>
+
+<!-- 附 1 三个真实安全缺陷 -->
+<section class="slide">
+  <div class="kicker">附 · 安全缺陷复盘</div>
+  <h2>三个真实缺陷：怎么发现、怎么修、怎么回归</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>F-1 CSRF 非 ASCII 令牌 500</h3>
+      <p><b>发现：</b>安全审查用非 ASCII 的 <span class="mono">X-XSRF-TOKEN</span> 打写接口。</p>
+      <p><b>影响：</b><span class="mono">hmac.compare_digest</span> 抛 TypeError，被全局处理成 500，恶意输入可制造错误噪音。</p>
+      <p><b>修复：</b>比较前统一 UTF-8 编码，回归为普通不匹配。</p>
+      <p><b>验证：</b>新增用例：非 ASCII 令牌 → 403，不再 500。</p>
+    </div>
+    <div class="card">
+      <h3>F-2 登录时序账号枚举</h3>
+      <p><b>发现：</b>对比“未知邮箱”和“密码错误”两条失败路径的耗时。</p>
+      <p><b>影响：</b>未知邮箱跳过 Argon2，响应更快，可被用来枚举账号。</p>
+      <p><b>修复：</b>未知账号也跑一次固定 dummy 哈希；两条路径同一 401。</p>
+      <p><b>验证：</b>新增用例断言未知邮箱仍调用一次 Argon2 校验。</p>
+    </div>
+    <div class="card">
+      <h3>F-3 load_proposal 越权纵深</h3>
+      <p><b>发现：</b>归属审计逐行核对 Proposal → 目标加载链。</p>
+      <p><b>影响：</b>只校验方案 user_id，未复校验目标归属；正常流程不可达，数据损坏/迁移可能跨账号暴露。</p>
+      <p><b>修复：</b>目标查询同时过滤 <span class="mono">Goal.id + Goal.user_id</span>，不匹配即 404。</p>
+      <p><b>验证：</b>跨账号 19/19 → 404；安全用例全绿。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.4vh"><b>审计口径：</b>62 项检查；npm 开发与生产依赖均 0 告警（vitest 4.1.12），剩余未关闭项为基础镜像 <span class="mono">pip 25.0.1</span>，已在局限页如实标注。</div>
+  <div class="foot"><span>证据：docs/testing/04-安全审查报告.md、backend/tests/security/</span><span class="page"></span></div>
+</section>
+
+<!-- 附 2 新能力与前端改造 -->
+<section class="slide">
+  <div class="kicker">附 · 新增能力与前端改造</div>
+  <h2>哪些能现场点，哪些只能讲接口与测试</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>已落地：有页面可点</h3>
+      <p><b>任务看板：</b><span class="mono">/goals/:id/board</span> 四列；改状态复用 PATCH + sourceVersion，不存第二份任务。</p>
+      <p><b>仪表盘：</b><span class="mono">/dashboard</span> 接 stats 七字段：完成率、状态分布、逾期、计划/实际分钟差。</p>
+      <p><b>模型配置：</b><span class="mono">/settings/model</span> 改 provider / 地址 / 模型名 / 密钥 / 超时；保存后下一次生成立即生效，密钥只写不读。</p>
+      <p><b>前端改造：</b>目标详情时间脊柱、方案差异左右对照（#124）、目标/仪表盘/方案预览去卡片外壳、Token 主题体系（含暗色）。</p>
+      <p><b>R12 会话：</b><span class="mono">/goals/:goalId/sessions</span>（#178）读正文 + 追加消息，跨账号 404。</p>
+      <p><b>方案列表：</b><span class="mono">/goals/:goalId/proposals</span>（#178，只读）可查版本与拒绝记录。</p>
+    </div>
+    <div class="card">
+      <h3>仍只有接口与测试</h3>
+      <p><b>R5 轨迹：</b><span class="mono">GET .../planning-attempts/{id}/trace</span> 只读六步流水线；生成仍零写入，前端不做页面。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.4vh"><b>边界：</b>#124 只有 jsdom 用例；A11–A13 已用真实浏览器 CDP 在 1440 宽实测九页并截图，三项与五项专项通过，证据见 <span class="mono">docs/testing/evidence/2026-11-08/redesign/acceptance/</span>；axe-core 4.14.0 已扫十页双主题、违例 268 → 0（深 98 → 0、浅 170 → 0），读屏仍未实测。</div>
+  <div class="foot"><span>原则：接口已落地 ≠ 页面已上线；结论按证据范围写</span><span class="page"></span></div>
+</section>
+
+<!-- 附 3 深色主题与语义色 -->
+<section class="slide">
+  <div class="kicker">附 · 主题与语义色</div>
+  <h2>深色不是反色：先定对比度档位，再反推取值</h2>
+  <div class="grid2">
+    <div class="card" style="padding:1.2vh 1vw;justify-content:center">
+      <img src="../testing/evidence/2026-11-14/round5-dark/dashboard-1440-dark.png" alt="深色主题下的统计页（1440×900）" style="width:100%;height:auto;border:1px solid var(--line);border-radius:8px">
+      <p style="font-size:1.35vh">深色 1440：统计页（同一组件结构，只换 token 取值）</p>
+    </div>
+    <div class="card">
+      <h3>双层 token，页面不写裸色值</h3>
+      <p><b>第一层：</b>shadcn 语义变量（背景/前景/卡片/浮层/边框/主色）；<b>第二层：</b><span class="mono">--gr-*</span> 业务别名。深色只在 <span class="mono">.dark</span> 覆盖需单独校准的档位，浅色取值本轮未改。</p>
+      <h3>先定档位，再选颜色</h3>
+      <p>正文 ≥7:1（实测 17.66/14.80）；次要与主色 ≥4.5:1（7.08/5.99）；四组语义文字对语义底 ≥4.5:1（6.61–8.36）；轮廓描边 ≥3:1（3.17–3.79）；纯装饰行线 ≥1.5:1。</p>
+      <h3>语义色成对，层级靠明度</h3>
+      <p>逾期/临期/受阻/完成均为「文字 + 15–16% 底色 + 边框」；画布 <span class="mono">#0b0d10</span> &lt; 列 <span class="mono">#12151a</span> &lt; 卡片 <span class="mono">#1c2029</span> &lt; 浮层 <span class="mono">#262b35</span>，阴影不背层级。</p>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.4vh"><b>证据：</b>26 组对比度组合实测全部通过（<span class="mono">contrast.mjs</span>），23 张深/浅截图与量测见 <span class="mono">docs/testing/evidence/2026-11-14/round5-dark/</span>；浅色以 2026-11-08 九页为回归基线。</div>
+  <div class="foot"><span>原则：颜色按职责定档位，不按观感调</span><span class="page"></span></div>
+</section>
+
+</div>
+<div class="hint">← → 翻页 · F 全屏 · P 打印/导出 PDF</div>
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const progress = document.getElementById('progress');
+  let idx = 0;
+  function show(i){
+    idx = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, k) => s.classList.toggle('active', k === idx));
+    document.querySelectorAll('.page').forEach(el => {
+      const p = el.closest('.slide');
+      el.textContent = `${slides.indexOf(p) + 1} / ${slides.length}`;
+    });
+    progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
+    history.replaceState(null, '', `#${idx + 1}`);
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); show(idx + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+    if (e.key.toLowerCase() === 'f') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+    if (e.key.toLowerCase() === 'p') window.print();
+  });
+  document.addEventListener('click', e => {
+    if (e.target.closest('a,button')) return;
+    show(e.clientX < window.innerWidth / 2 ? idx - 1 : idx + 1);
+  });
+  const start = parseInt(location.hash.replace('#', ''), 10);
+  show(Number.isFinite(start) ? start - 1 : 0);
+</script>
+</body>
+</html>

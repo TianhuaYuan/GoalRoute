@@ -1,0 +1,9 @@
+---
+description: GoalRoute mandatory Agentic Engineering OS SOP and pre-flight / stop-gate rules
+alwaysApply: true
+---
+
+MANDATORY: Before modifying any file in this repository, read `AGENTS.md` at the repository root and strictly execute its Section 0 (Pre-Flight + Hard Stop Gate), 5 Hard Invariants, and `docs/ai/01-协作SOP与执行模式.md`.
+- Touching `backend/` -> also read `backend/AGENTS.md`.
+- Touching `frontend/` -> also read `frontend/AGENTS.md`.
+- Never claim done before running `make check` (`scripts/harness_check.py` + `scripts/scan_secrets.py`).

@@ -1,6 +1,6 @@
 """Auth routes: register, login, logout, current user, CSRF bootstrap.
 
-These paths follow docs/design/api-skeleton.md §5.2 (local development,
+These paths follow docs/design/14-接口契约总表.md §5.2 (local development,
 2026-11-03). They are not part of the frozen Contract. Every unsafe method
 (including register/login/logout) passes the double-submit CSRF dependency.
 """

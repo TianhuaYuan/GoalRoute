@@ -1,41 +1,45 @@
-# GoalRoute — Agent 上下文内核
+# GoalRoute — Agent 上下文内核与强制 SOP
 
-> 本文件是所有 AI 编程助手（Antigravity / Codex / Claude Code / Cursor）的唯一根入口，严格控制在 80 行内。**禁止在本文硬编码易过期数字**，实时状态运行 `python3 scripts/repo_facts.py`。
+> 本文件是所有 AI 编程助手（Antigravity / Codex / Claude Code / Cursor / Copilot）的**唯一最高约束入口**（受 CI 硬限 ≤ 100 行）。**严禁硬编码易过期数字**，实时状态运行 `python3 scripts/repo_facts.py`。
+
+## 0. 强制执行协议（每个 Agent 必须 100% 遵守）
+
+- **开工前（Pre-Flight，动任何文件前必做）**：
+  1. 运行 `python3 scripts/repo_facts.py` 核对分支、HEAD、迁移头与脏文件状态。
+  2. 按 [`docs/ai/01-协作SOP与执行模式.md`](docs/ai/01-协作SOP与执行模式.md) 声明模式（`Mode 0 / 1 / 2 / 3`）与修改边界；`Mode 1/2` 须先用 `make new-task SLUG=<slug>` 创建分支独占计划。
+  3. 改动 `backend/` 或 `frontend/` 前，必须先阅读对应子目录的 `AGENTS.md`。
+- **完工前（Hard Stop Gate，未通过禁止宣告完成）**：
+  1. 必须运行 `make check`（9 项机械门禁 + 密钥扫描）及受影响模块的真实测试；未跑项一律标 `Not Verified`，严禁口头宣称通过。
+  2. 提交说明严格遵循 `<type>(<scope>): <中文摘要>`（由 `.githooks/commit-msg` 与 CI 强制拦截）；合入 `main` 前必须清理 `docs/active/` 下的临时计划或 `HANDOFF.json`。
+  3. 触碰鉴权隔离、Confirm Apply、数据库迁移、规划引擎等高风险改动时，必须通过 `make review-pack` 打包并执行一次 `Mode 3` 干净上下文红队审查。
 
 ## 1. 不可逾越的 5 条红线
 
-1. **用户归属强隔离**：所有涉及用户数据的接口与查询必须校验当前会话用户归属权，越权一律返回 `404`（不泄露存在性）。
-2. **Proposal 先审后写**：产品智能体只能只读查询状态并生成结构化待审方案；未确认、校验失败或工具失败时**严禁修改业务表**；确认后须经后端重校验、幂等锁与单事务原子落库并回读核对。
-3. **技术栈与反模式锁定**：后端固定 Python 3.12 / FastAPI / Pydantic v2 / SQLAlchemy 2 / Alembic / PostgreSQL 16（禁 `SQLModel`）；前端固定 React 19 / TS / Vite 7 / Tailwind 4 / Radix / FullCalendar 7 / ECharts 6（禁 `antd` / `@ant-design/*` / Umi）。
-4. **验证诚实与安全底线**：仅汇报实际执行过的命令与结果，未执行项一律标 `Not Verified`；禁止提交密钥、`.env`、宿主机绝对路径或测试脏数据；生产与共享环境部署保持 `BLOCK`（需用户书面解除）。
-5. **学术资产只读隔离**：`docs/thesis/`、`docs/demo/` 及 `docs/thesis/PROTECTED_MANIFEST.txt` 列出的受保护证据属毕业论文冻结资产，日常工程改动不得误删或破坏其引用。
+1. **用户归属强隔离**：所有用户数据查询与写接口必须校验当前会话归属权，越权一律 `404`。
+2. **Proposal 先审后写**：产品智能体仅只读状态并产出待审方案；未确认/校验失败/工具失败时严禁改业务表；确认后经后端重校验、幂等锁与单事务落库并回读核对。
+3. **技术栈锁定**：后端 Python 3.12 / FastAPI / Pydantic v2 / SQLAlchemy 2 / Alembic / PostgreSQL 16（禁 `SQLModel`）；前端 React 19 / TS / Vite 7 / Tailwind 4 / Radix / FullCalendar 7 / ECharts 6（禁 `antd` / `@ant-design/*` / Umi）。
+4. **安全与环境底线**：严禁提交密钥、`.env`、宿主机绝对路径或脏数据；生产与共享部署保持 `BLOCK`。
+5. **学术资产保护**：`docs/thesis/`、`docs/demo/` 及 `docs/thesis/PROTECTED_MANIFEST.txt` 所列 183 个证据文件受 CI 锁定，严禁误删或破坏引用。
 
 ## 2. 常用命令（macOS / Linux / CI）
 
 ```bash
 make hooks                          # 首次克隆启用 .githooks（pre-commit + commit-msg）
-python3 scripts/repo_facts.py       # 查看实时迁移头、测试与路由快照
-python3 scripts/harness_check.py    # 运行 7 项机械治理与文档卫生门禁
-python3 scripts/scan_secrets.py     # 明文密钥扫描
-make up / make test-be / make test-fe / make lint-be   # Docker 容器化启停与验证
+make check                          # 一键运行 9 项机械门禁 + 密钥扫描 + 实时真相源
+make new-task SLUG=<slug>           # 生成 docs/active/<slug>.md 分支独占任务单
+make review-pack                    # 生成 Mode 3 干净上下文跨模型红队审查包
+make up / make lint-be / make test-be / make test-fe / make build-fe
 ```
 
-> Windows 环境等效脚本收纳在 `scripts/windows/*.ps1`。
+> Windows 演示机等效脚本收纳在 `scripts/windows/*.ps1`。
 
 ## 3. 按需阅读路由（Just-in-Time）
 
-| 任务场景 | 必读文件 |
+| 任务场景 | 必读文档 |
 | --- | --- |
-| 改动后端代码 / API / 迁移 | [`backend/AGENTS.md`](backend/AGENTS.md)、[`docs/design/api-skeleton.md`](docs/design/api-skeleton.md)、[`docs/design/02-data-model.md`](docs/design/02-data-model.md) |
-| 改动前端页面 / 样式 / 状态 | [`frontend/AGENTS.md`](frontend/AGENTS.md)、[`PRODUCT.md`](PRODUCT.md)、[`docs/design/05-visual-direction-and-tokens.md`](docs/design/05-visual-direction-and-tokens.md) |
-| 改动规划引擎 / Proposal / 确认流 | [`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md)、[`docs/design/03-agent-runtime.md`](docs/design/03-agent-runtime.md) |
-| 多 Agent / 跨模型协作与交接 | [`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)、[`docs/active/README.md`](docs/active/README.md) |
-| 分支、提交、Hook 与编码规范 | [`docs/dev/contributing.md`](docs/dev/contributing.md)（Conventional Commits + 中文摘要） |
-| 了解当前阶段与阻塞项 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)、[`docs/architecture.md`](docs/architecture.md)、[`docs/requirements.md`](docs/requirements.md) |
-| 架构历史决策（ADR） | [`docs/decisions/`](docs/decisions/)（新增决策一律写 `NNNN-*.md`） |
-
-## 4. 协作原则速览（详规范见 `docs/ai/WORKFLOW.md`）
-
-- **废除虚拟岗位扮演**：不按 PM/架构/前后端/QA 拆分串联交接；按耦合度选择 **Mode 0（直出补丁）/ Mode 1（只读侦察 → 单线写入）/ Mode 2（契约锁定 + 正交 Worktree）/ Mode 3（干净上下文对抗式验收）**。
-- **零冲突临时态**：复杂任务计划写入分支独占的 `docs/active/<task-slug>.md`，PR 合入 `main` 时**随 PR 删除**；暂停跨会话交接仅写单一 `docs/active/HANDOFF.json`，接手完成后删除。
-- **不维护手工流水账**：Git 提交历史是唯一执行记录，禁止新增全局追加式台账或日记。
+| 改动后端代码 / API / 迁移 | [`backend/AGENTS.md`](backend/AGENTS.md)、[`docs/design/14-接口契约总表.md`](docs/design/14-接口契约总表.md)、[`docs/design/02-数据模型设计.md`](docs/design/02-数据模型设计.md) |
+| 改动前端页面 / 样式 / 状态 | [`frontend/AGENTS.md`](frontend/AGENTS.md)、[`PRODUCT.md`](PRODUCT.md)、[`docs/design/05-视觉方向与设计令牌.md`](docs/design/05-视觉方向与设计令牌.md) |
+| 改动规划引擎 / Proposal / 确认流 | [`docs/design/01-方案与应用冻结契约.md`](docs/design/01-方案与应用冻结契约.md)、[`docs/design/03-智能体运行时设计.md`](docs/design/03-智能体运行时设计.md) |
+| 多 Agent 协作 / 红队审查 / 交接 | [`docs/ai/01-协作SOP与执行模式.md`](docs/ai/01-协作SOP与执行模式.md)、[`docs/ai/02-红队审查剧本.md`](docs/ai/02-红队审查剧本.md)、[`docs/active/README.md`](docs/active/README.md) |
+| 分支、提交、Hook 与编码规范 | [`docs/dev/01-开发与提交规范.md`](docs/dev/01-开发与提交规范.md) |
+| 现状、架构、需求与决策（ADR） | [`docs/01-项目现状.md`](docs/01-项目现状.md)、[`docs/03-系统架构.md`](docs/03-系统架构.md)、[`docs/02-需求基线.md`](docs/02-需求基线.md)、[`docs/decisions/`](docs/decisions/) |

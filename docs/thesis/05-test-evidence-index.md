@@ -1,7 +1,7 @@
 # 测试与验证证据索引
 
 > 素材草稿，待校方模板校准。事实来源：仓库测试文件与已合并 PR 的真实输出。
-> 运行方式：Docker 容器内 pytest；命令见 [`docs/dev/docker.md`](../dev/docker.md)。
+> 运行方式：Docker 容器内 pytest；命令见 [`docs/dev/02-本地Docker开发指南.md`](../dev/02-本地Docker开发指南.md)。
 
 ## 1. 测试分层
 
@@ -19,7 +19,7 @@
 | 评测 harness 契约 | `backend/tests/test_evaluate_planner.py` | mock 基线可复现（六断言全量）、逐例计数与质量指标、`_quality_metrics` 单元 | `4 passed` |
 | 评测集 | `backend/tests/evals/plan_cases.json` | 生成用例 10 例（空目标×3、既有计划、已完成任务、受阻任务、小容量、模糊目标、长周期、大快照、父子链） | 已入库，可复跑 |
 
-全量：`224 passed`（2026-11-16 容器实测，真实 PostgreSQL 16，`28` 个测试文件；2026-11-14 为 `214 passed`、2026-11-13 为 `201 passed`）。覆盖率基线 `3192 statements / 180 missed / 94%`（[覆盖率基线](../testing/coverage-baseline.md)，2026-11-16 口径，不设门槛）。前端：`30 files / 195 passed`（2026-11-16 本机与 CI 实测；此前 2026-11-15 为 `26 files / 163 passed`、2026-11-14 为 `25 files / 158 passed`）。
+全量：`224 passed`（2026-11-16 容器实测，真实 PostgreSQL 16，`28` 个测试文件；2026-11-14 为 `214 passed`、2026-11-13 为 `201 passed`）。覆盖率基线 `3192 statements / 180 missed / 94%`（[覆盖率基线](../testing/05-覆盖率基线.md)，2026-11-16 口径，不设门槛）。前端：`30 files / 195 passed`（2026-11-16 本机与 CI 实测；此前 2026-11-15 为 `26 files / 163 passed`、2026-11-14 为 `25 files / 158 passed`）。
 
 ## 2. 关键验证点与证据位置
 
@@ -41,7 +41,7 @@
 | 迁移升降级可逆 | scratch 库 `0004 → base → 0004`（`base` 仅 `alembic_version`，`head` 11 表） |
 | 前端构建 | 	sc -b && vite build 通过（2026-11-14 复跑）：主包约 800 kB、样式包约 102 kB；日历页约 250 kB、统计页约 18 kB 按需加载；本机构建耗时约 10 s 量级；主包超 500 kB 有告警（2026-11-08 复跑为 777 / 94 kB、20 s 量级，属历史时点） |
 | 最小 CI | 2026-11-15：Actions `43623828202`（main `d8ecb4e`）与 `43623612377`（PR #229）均 `success`；早期基线 `41675690318`（PR）与 `41675718580`（main） |
-| api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42）；2026-11-04 演示复跑见[端到端演示](../demo/end-to-end-demo.md) |
+| api 模式端到端 HTTP | `201 → 200 → 409 → 200`（PR #41）；写入 `200/201/200/409/400/422`（PR #42）；2026-11-04 演示复跑见[端到端演示](../demo/07-端到端复现演示手册.md) |
 | 真实模型评测（v2） | 10 例 × 3 轮 = 30 次调用：30/30 结构合法、30/30 过全部断言、0 回退、平均 2.80 s；证据 [`real-provider/eval-set-v2.md`](../testing/evidence/2026-11-13/real-provider/eval-set-v2.md) |
 | 真实模型评测（v2.1，质量口径 v1） | 30/30 过全部断言（含容量/粒度/依赖顺序质量断言）；1 次真实回退（no-op UPDATE）由确定性 planner 兜底后仍通过；证据 `eval-set-v2.md` §8 |
 | 评测集 v3 十轮分布（断言全量） | v2.1 提示词 100 次调用 88/100 行、失败全为容量断言、Q2/Q3 零违规、回退 1/100；证据 `eval-set-v2.md` §9、`eval-v3-run1..10.json` |

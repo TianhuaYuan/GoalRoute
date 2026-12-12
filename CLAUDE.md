@@ -1,3 +1,3 @@
 # CLAUDE.md
 
-All agent instructions, invariants, and task routing live in [`AGENTS.md`](AGENTS.md). Read `AGENTS.md` first before making any changes.
+MANDATORY: Before reading code or making any edit, read [`AGENTS.md`](AGENTS.md) and execute its Section 0 Pre-Flight and Hard Stop Gate verbatim. Do not skip `make check` or bypass `.githooks/`.

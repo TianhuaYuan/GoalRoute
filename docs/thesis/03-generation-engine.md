@@ -1,6 +1,6 @@
 # 关键设计：生成引擎
 
-> 素材草稿，待校方模板校准。事实来源：`backend/app/services/planning.py`、`providers.py`、`docs/design/01-proposal-and-apply-contract.md`、PR #36 / #46。
+> 素材草稿，待校方模板校准。事实来源：`backend/app/services/planning.py`、`providers.py`、`docs/design/01-方案与应用冻结契约.md`、PR #36 / #46。
 
 ## 1. 设计原则
 
@@ -43,7 +43,7 @@ POST /api/v1/proposals/{proposalId}/confirm → 校验 sourceVersion / proposalR
 | `deterministic` | provider 失败后回退 | 基于目标字段与快照生成可执行任务；保证演示与测试可复现 |
 | `openai` | `MODEL_PROVIDER=openai` 且配置完整 | 任意 OpenAI 兼容 `/chat/completions`；超时 `MODEL_TIMEOUT_SECONDS` |
 
-回退摘要示例：`provider=deterministic(fallback=missing_api_key)`。接入说明见 [`docs/ai/MODEL_PROVIDER_SETUP.md`](../ai/MODEL_PROVIDER_SETUP.md)。
+回退摘要示例：`provider=deterministic(fallback=missing_api_key)`。接入说明见 [`docs/ai/03-模型接入配置.md`](../ai/03-模型接入配置.md)。
 
 ## 5. 生命周期状态（实现现状）
 

@@ -1,22 +1,22 @@
 # 测试与质量验证索引
 
 > 实时测试数量与迁移头请运行 `python3 scripts/repo_facts.py`；历史阶段快照见 [`../archive/README.md`](../archive/README.md)。
-> 当前环境闸门与阻塞边界见 [`../PROJECT_STATUS.md`](../PROJECT_STATUS.md)。
+> 当前环境闸门与阻塞边界见 [`../PROJECT_STATUS.md`](../01-项目现状.md)。
 
 ## 策略、标准与专项报告
 
 | 文件 | 用途 |
 | --- | --- |
-| [`STRATEGY.md`](STRATEGY.md) | 测试策略、分层结构、四大不变量与验证口径 |
-| [`ACCEPTANCE_CHECKLIST.md`](ACCEPTANCE_CHECKLIST.md) | 验收检查清单（未确认不改数、归属隔离、写入与审计同事务等） |
-| [`acceptance-criteria.md`](acceptance-criteria.md) | 可观测验收准则明细（由 `backend/tests/api/test_requirement_gaps.py` 对应锁定） |
-| [`security-report.md`](security-report.md) | 安全基线审查与负向测试报告（CSRF、会话、跨账号隔离等） |
-| [`coverage-baseline.md`](coverage-baseline.md) | 后端覆盖率复测基线记录 |
-| [`migration-reversibility.md`](migration-reversibility.md) | Alembic 迁移可逆性（upgrade / downgrade）复查记录 |
-| [`planner-eval-2026-11-04.md`](planner-eval-2026-11-04.md) | 规划器评测脚本基线报告 |
-| [`perf/2026-11-defense-baseline.md`](perf/2026-11-defense-baseline.md) | 1k 规模性能与容量基线报告（原始数据位于 `perf/raw/`） |
-| [`cases/R-core.md`](cases/R-core.md) | R1–R12 核心业务测试用例明细 |
-| [`cases/prototype-11-13.md`](cases/prototype-11-13.md) | 2026-11-13 原型阶段历史走查脚本 |
+| [`STRATEGY.md`](01-测试策略.md) | 测试策略、分层结构、四大不变量与验证口径 |
+| [`ACCEPTANCE_CHECKLIST.md`](02-验收检查清单.md) | 验收检查清单（未确认不改数、归属隔离、写入与审计同事务等） |
+| [`acceptance-criteria.md`](03-可观测验收准则.md) | 可观测验收准则明细（由 `backend/tests/api/test_requirement_gaps.py` 对应锁定） |
+| [`security-report.md`](04-安全审查报告.md) | 安全基线审查与负向测试报告（CSRF、会话、跨账号隔离等） |
+| [`coverage-baseline.md`](05-覆盖率基线.md) | 后端覆盖率复测基线记录 |
+| [`migration-reversibility.md`](06-迁移可逆性验证.md) | Alembic 迁移可逆性（upgrade / downgrade）复查记录 |
+| [`planner-eval-2026-11-04.md`](07-规划器评测基线.md) | 规划器评测脚本基线报告 |
+| [`perf/2026-11-defense-baseline.md`](perf/2026-11-答辩性能基线.md) | 1k 规模性能与容量基线报告（原始数据位于 `perf/raw/`） |
+| [`cases/R-core.md`](cases/01-核心需求测试用例.md) | R1–R12 核心业务测试用例明细 |
+| [`cases/prototype-11-13.md`](cases/02-原型走查用例-2026-11-13.md) | 2026-11-13 原型阶段历史走查脚本 |
 
 ## 受论文/答辩保护的证据目录（`PROTECTED_MANIFEST.txt` 锁定）
 

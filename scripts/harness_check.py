@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Mechanical governance and repository hygiene gates for GoalRoute.
+"""Mechanical governance, SOP compliance, and repository hygiene gates for GoalRoute.
 
-Enforces 7 deterministic invariants in < 2 seconds using Python stdlib only
+Enforces 9 deterministic invariants in < 2 seconds using Python stdlib only
 (compatible with Python 3.9+ on macOS/Linux and Python 3.12 in Docker/CI):
-  1. Context-Budget Gate        (keeps AGENTS.md / WORKFLOW / PROJECT_STATUS lean)
-  2. Zero-Broken-Links Gate     (validates relative markdown links across docs)
-  3. Architecture-Stack Gate    (blocks forbidden dependencies: antd, sqlmodel, umi)
-  4. Single-Alembic-Head Gate   (verifies migration DAG has exactly 1 head)
-  5. Active-Docs Hygiene Gate   (blocks leaked host paths & dead Notion refs)
-  6. Ephemeral-State Gate       (validates HANDOFF.json schema & main cleanliness)
-  7. Thesis-Vault Gate          (verifies all 183 PROTECTED_MANIFEST.txt files exist)
+  1. Context-Budget Gate          (keeps AGENTS.md / SOP / status lean)
+  2. Zero-Broken-Links Gate       (validates relative markdown links across docs)
+  3. Architecture-Stack Gate      (blocks forbidden deps: antd, sqlmodel, umi)
+  4. Single-Alembic-Head Gate     (verifies migration DAG has exactly 1 head)
+  5. Active-Docs Hygiene Gate     (blocks host leaks, dead Notion, legacy .ps1 paths)
+  6. Ephemeral-State Gate         (validates HANDOFF.json schema & main cleanliness)
+  7. Thesis-Vault Protection Gate (verifies all 183 PROTECTED_MANIFEST.txt files)
+  8. Scripts & Hooks Gate         (py_compile scripts/*.py + executable .githooks)
+  9. Multi-Tool SOP Sync Gate     (verifies AGENTS/CLAUDE/Cursor/Copilot adapters)
 """
 
 from __future__ import annotations
 
 import json
 import os
+import py_compile
 import re
 import sys
 from pathlib import Path
@@ -32,10 +35,13 @@ LINE_BUDGETS: dict[str, int] = {
     "CLAUDE.md": 10,
     "backend/AGENTS.md": 60,
     "frontend/AGENTS.md": 60,
-    "docs/PROJECT_STATUS.md": 80,
-    "docs/ai/WORKFLOW.md": 150,
-    "docs/dev/contributing.md": 120,
+    "docs/01-项目现状.md": 80,
+    "docs/ai/01-协作SOP与执行模式.md": 150,
+    "docs/ai/02-红队审查剧本.md": 60,
+    "docs/dev/01-开发与提交规范.md": 120,
 }
+
+ACTIVE_ALLOWED_STATIC = {"README.md", "任务单模板.md"}
 
 HANDOFF_REQUIRED_KEYS = {
     "task_id",
@@ -72,7 +78,15 @@ def check_broken_links() -> list[str]:
     link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 
     md_targets: list[Path] = []
-    for top in ("README.md", "AGENTS.md", "CLAUDE.md", "PRODUCT.md", "backend/AGENTS.md", "frontend/AGENTS.md"):
+    for top in (
+        "README.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "PRODUCT.md",
+        "backend/AGENTS.md",
+        "frontend/AGENTS.md",
+        ".github/copilot-instructions.md",
+    ):
         p = REPO_ROOT / top
         if p.exists():
             md_targets.append(p)
@@ -80,7 +94,6 @@ def check_broken_links() -> list[str]:
     docs_root = REPO_ROOT / "docs"
     for p in sorted(docs_root.rglob("*.md")):
         rel = p.relative_to(REPO_ROOT).as_posix()
-        # Raw historical evidence snapshots are checked via PROTECTED_MANIFEST, not live links.
         if rel.startswith("docs/testing/evidence/"):
             continue
         md_targets.append(p)
@@ -132,9 +145,10 @@ def check_active_docs_hygiene() -> list[str]:
         REPO_ROOT / "README.md",
         REPO_ROOT / "backend" / "AGENTS.md",
         REPO_ROOT / "frontend" / "AGENTS.md",
-        REPO_ROOT / "docs" / "PROJECT_STATUS.md",
-        REPO_ROOT / "docs" / "ai" / "WORKFLOW.md",
-        REPO_ROOT / "docs" / "dev" / "contributing.md",
+        REPO_ROOT / "docs" / "01-项目现状.md",
+        REPO_ROOT / "docs" / "ai" / "01-协作SOP与执行模式.md",
+        REPO_ROOT / "docs" / "ai" / "02-红队审查剧本.md",
+        REPO_ROOT / "docs" / "dev" / "01-开发与提交规范.md",
     ]
     active_dir = REPO_ROOT / "docs" / "active"
     if active_dir.exists():
@@ -154,6 +168,15 @@ def check_active_docs_hygiene() -> list[str]:
         for pat, desc in forbidden_patterns:
             if pat.search(text):
                 errors.append(f"{rel}: contains {desc} ({pat.pattern})")
+
+    # Guard against stale scripts/<name>.ps1 (moved to scripts/windows/) in active docs/dev/
+    stale_ps1_re = re.compile(r"scripts/[a-z0-9-]+\.ps1")
+    for fp in sorted((REPO_ROOT / "docs" / "dev").glob("*.md")):
+        txt = fp.read_text(encoding="utf-8", errors="ignore")
+        hits = stale_ps1_re.findall(txt)
+        if hits:
+            rel = fp.relative_to(REPO_ROOT).as_posix()
+            errors.append(f"{rel}: stale .ps1 path(s) (should use scripts/windows/): {sorted(set(hits))}")
     return errors
 
 
@@ -187,7 +210,7 @@ def check_ephemeral_state(strict_main: bool) -> list[str]:
                     errors.append("docs/active/HANDOFF.json 'verification' must be a list")
 
     if strict_main:
-        leftovers = sorted(p.name for p in active_dir.iterdir() if p.is_file() and p.name != "README.md")
+        leftovers = sorted(p.name for p in active_dir.iterdir() if p.is_file() and p.name not in ACTIVE_ALLOWED_STATIC)
         if leftovers:
             errors.append(f"docs/active/ must not retain ephemeral files on main: {leftovers}")
     return errors
@@ -213,6 +236,45 @@ def check_thesis_vault() -> list[str]:
     return errors
 
 
+def check_scripts_and_hooks() -> list[str]:
+    errors: list[str] = []
+    for py_file in sorted((REPO_ROOT / "scripts").glob("*.py")):
+        try:
+            py_compile.compile(str(py_file), doraise=True)
+        except py_compile.PyCompileError as exc:
+            errors.append(f"Syntax error in {py_file.relative_to(REPO_ROOT).as_posix()}: {exc}")
+
+    for hook_name in ("pre-commit", "commit-msg"):
+        hook_path = REPO_ROOT / ".githooks" / hook_name
+        if not hook_path.exists():
+            errors.append(f"Missing required git hook: .githooks/{hook_name}")
+        elif os.name != "nt" and not os.access(hook_path, os.X_OK):
+            errors.append(f"Git hook is not executable: .githooks/{hook_name} (run chmod +x)")
+    return errors
+
+
+def check_multi_tool_sop_sync() -> list[str]:
+    errors: list[str] = []
+    adapters = (
+        "CLAUDE.md",
+        ".github/copilot-instructions.md",
+        ".cursor/rules/00-goalroute-sop.mdc",
+    )
+    if not (REPO_ROOT / "AGENTS.md").exists():
+        errors.append("Missing canonical root AGENTS.md")
+        return errors
+
+    for rel in adapters:
+        fp = REPO_ROOT / rel
+        if not fp.exists():
+            errors.append(f"Missing multi-tool SOP adapter: {rel}")
+            continue
+        txt = fp.read_text(encoding="utf-8", errors="ignore")
+        if "AGENTS.md" not in txt:
+            errors.append(f"Multi-tool SOP adapter {rel} must explicitly point to AGENTS.md")
+    return errors
+
+
 def main(argv: list[str]) -> int:
     strict_main = "--strict-main" in argv or os.environ.get("GITHUB_REF") == "refs/heads/main"
 
@@ -224,6 +286,8 @@ def main(argv: list[str]) -> int:
         ("5. Active-Docs Hygiene Gate", check_active_docs_hygiene),
         ("6. Ephemeral-State Gate", lambda: check_ephemeral_state(strict_main)),
         ("7. Thesis-Vault Protection Gate", check_thesis_vault),
+        ("8. Scripts & Git-Hooks Integrity Gate", check_scripts_and_hooks),
+        ("9. Multi-Tool SOP Adapter Sync Gate", check_multi_tool_sop_sync),
     ]
 
     total_errors = 0
@@ -241,7 +305,7 @@ def main(argv: list[str]) -> int:
         print(f"\nHarness check FAILED with {total_errors} issue(s).")
         return 1
 
-    print("\nAll 7 mechanical harness gates PASSED.")
+    print("\nAll 9 mechanical harness gates PASSED.")
     return 0
 
 
