@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Clock, MessageSquare, Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { TaskStatus } from '../../types';
 import type { V2ExecutionLogItem, V2GoalSummary, V2TaskItem } from '../workspace/v2DemoData';
 
@@ -45,31 +45,31 @@ export function TaskExecutionDrawer({
 
   return (
     <aside
-      aria-label="任务详情与快速记执行抽屉"
+      aria-label="任务详情与记录投入"
       className="flex h-full flex-col bg-[var(--v2-bg-surface)] text-[var(--v2-text-primary)]"
     >
-      <header className="flex items-start justify-between gap-3 border-b border-[var(--v2-border)] px-5 py-4">
+      <header className="flex items-start justify-between gap-4 border-b border-[var(--v2-border)] px-6 py-4">
         <div className="min-w-0">
-          <p className="truncate text-xs text-[var(--v2-text-secondary)]">
+          <p className="truncate text-xs text-[var(--v2-text-muted)]">
             {goal?.title ?? '目标'} · {task.stageTitle}
           </p>
-          <h2 className="mt-1 text-[15px] font-semibold leading-snug">{task.title}</h2>
+          <h2 className="mt-1 text-[16px] font-semibold leading-snug">{task.title}</h2>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="关闭任务抽屉"
-          className="rounded-lg p-1.5 text-[var(--v2-text-secondary)] transition-colors hover:bg-[var(--v2-bg-subtle)] hover:text-[var(--v2-text-primary)]"
+          className="rounded-md p-1 text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-subtle)] hover:text-[var(--v2-text-primary)]"
         >
           <X className="h-4 w-4" />
         </button>
       </header>
 
-      <div className="gr-v2-scroll flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        {/* Status segmented selector */}
-        <div>
-          <span className="text-xs font-medium text-[var(--v2-text-secondary)]">当前状态</span>
-          <div className="mt-2 grid grid-cols-4 gap-1.5 rounded-xl bg-[var(--v2-bg-subtle)] p-1">
+      {/* Continuous sheet separated by hairline dividers */}
+      <div className="gr-v2-scroll flex-1 divide-y divide-[var(--v2-border)] overflow-y-auto px-6">
+        {/* Status & Metadata */}
+        <section className="py-5">
+          <div className="flex items-center gap-1 border-b border-[var(--v2-border)] pb-2">
             {STATUS_OPTIONS.map((opt) => {
               const active = task.status === opt.value;
               return (
@@ -77,11 +77,10 @@ export function TaskExecutionDrawer({
                   key={opt.value}
                   type="button"
                   onClick={() => onStatusChange(task.id, opt.value)}
-                  className="rounded-lg py-1.5 text-xs font-medium transition-colors"
+                  className="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
                   style={{
-                    backgroundColor: active ? 'var(--v2-bg-surface)' : 'transparent',
-                    color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-secondary)',
-                    boxShadow: active ? 'var(--v2-shadow-card)' : 'none',
+                    backgroundColor: active ? 'var(--v2-bg-subtle)' : 'transparent',
+                    color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-muted)',
                   }}
                 >
                   {opt.label}
@@ -89,39 +88,35 @@ export function TaskExecutionDrawer({
               );
             })}
           </div>
-        </div>
 
-        {/* Metadata & Criteria */}
-        <div className="rounded-xl border border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] p-3.5 text-xs">
-          <div className="flex items-center justify-between text-[var(--v2-text-secondary)]">
-            <span className="gr-v2-nums">截止日期：{task.dueDate}</span>
-            <span className="gr-v2-nums">
-              已投入 {task.actualMinutes} / 预计 {task.plannedMinutes} 分钟
-            </span>
-          </div>
-          <p className="mt-2.5 leading-relaxed text-[var(--v2-text-primary)]">
-            <span className="font-medium text-[var(--v2-text-secondary)]">完成标准：</span>
-            {task.completionCriteria}
-          </p>
-        </div>
+          <dl className="mt-4 space-y-2 text-xs">
+            <div className="flex gap-4">
+              <dt className="w-16 shrink-0 text-[var(--v2-text-muted)]">期限投入</dt>
+              <dd className="gr-v2-nums text-[var(--v2-text-primary)]">
+                截止 {task.dueDate} · 已投 {task.actualMinutes} / 预计 {task.plannedMinutes} 分钟
+              </dd>
+            </div>
+            <div className="flex gap-4">
+              <dt className="w-16 shrink-0 text-[var(--v2-text-muted)]">完成标准</dt>
+              <dd className="leading-relaxed text-[var(--v2-text-secondary)]">{task.completionCriteria}</dd>
+            </div>
+          </dl>
+        </section>
 
-        {/* 3-Second Quick Execution Log Form */}
-        <form onSubmit={handleSubmit} className="space-y-3 rounded-xl border border-[var(--v2-border)] p-4">
+        {/* Quiet inline log form */}
+        <form onSubmit={handleSubmit} className="space-y-3 py-5">
           <div className="flex items-center justify-between">
-            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold">
-              <Clock className="h-3.5 w-3.5 text-[var(--v2-accent)]" />
-              3 秒记一笔投入
-            </h3>
-            <div className="flex gap-1">
+            <h3 className="text-[13px] font-semibold">记录投入</h3>
+            <div className="flex items-center gap-2 text-xs">
               {(['完成内容', '受阻原因'] as const).map((kind) => (
                 <button
                   key={kind}
                   type="button"
                   onClick={() => setOutcome(kind)}
-                  className="rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors"
+                  className="transition-colors"
                   style={{
-                    backgroundColor: outcome === kind ? 'var(--v2-accent-soft)' : 'var(--v2-bg-subtle)',
-                    color: outcome === kind ? 'var(--v2-accent)' : 'var(--v2-text-secondary)',
+                    color: outcome === kind ? 'var(--v2-accent)' : 'var(--v2-text-muted)',
+                    fontWeight: outcome === kind ? 500 : 400,
                   }}
                 >
                   {kind}
@@ -136,11 +131,11 @@ export function TaskExecutionDrawer({
                 key={preset}
                 type="button"
                 onClick={() => setMinutes(preset)}
-                className="gr-v2-nums rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors"
+                className="gr-v2-nums rounded-md px-2.5 py-1 text-xs transition-colors"
                 style={{
-                  borderColor: minutes === preset ? 'var(--v2-accent)' : 'var(--v2-border)',
-                  backgroundColor: minutes === preset ? 'var(--v2-accent-soft)' : 'transparent',
-                  color: minutes === preset ? 'var(--v2-accent)' : 'var(--v2-text-secondary)',
+                  backgroundColor: minutes === preset ? 'var(--v2-bg-subtle)' : 'transparent',
+                  color: minutes === preset ? 'var(--v2-text-primary)' : 'var(--v2-text-muted)',
+                  fontWeight: minutes === preset ? 500 : 400,
                 }}
               >
                 {preset} 分
@@ -153,7 +148,7 @@ export function TaskExecutionDrawer({
               aria-label="自定义分钟数"
               value={minutes}
               onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 0))}
-              className="gr-v2-nums w-20 rounded-lg border border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] px-2.5 py-1 text-xs text-[var(--v2-text-primary)] outline-none focus:border-[var(--v2-accent)]"
+              className="gr-v2-nums w-16 rounded-md border border-[var(--v2-border)] bg-transparent px-2 py-1 text-xs text-[var(--v2-text-primary)] outline-none focus:border-[var(--v2-border-strong)]"
             />
           </div>
 
@@ -161,57 +156,51 @@ export function TaskExecutionDrawer({
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={outcome === '完成内容' ? '记下刚推进的具体产出（以本人记录为准）…' : '记下当前卡点，方便带去问助手调整计划…'}
-            className="w-full resize-none rounded-xl border border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] px-3 py-2 text-[13px] text-[var(--v2-text-primary)] placeholder:text-[var(--v2-text-muted)] outline-none focus:border-[var(--v2-accent)]"
+            placeholder={outcome === '完成内容' ? '记下本次具体产出…' : '记下当前受阻点…'}
+            className="w-full resize-none rounded-lg border border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] px-3 py-2 text-[13.5px] text-[var(--v2-text-primary)] placeholder:text-[var(--v2-text-muted)] outline-none focus:border-[var(--v2-border-strong)]"
           />
 
-          <button
-            type="submit"
-            disabled={!note.trim()}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--v2-accent)] px-3.5 py-2 text-[13px] font-medium text-[var(--v2-accent-fg)] transition-colors hover:bg-[var(--v2-accent-hover)] disabled:opacity-45"
-          >
-            <Plus className="h-4 w-4" />
-            记录本次投入（{minutes} 分钟）
-          </button>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={!note.trim()}
+              className="rounded-lg bg-[var(--v2-accent)] px-3.5 py-1.5 text-xs font-medium text-[var(--v2-accent-fg)] transition-colors hover:bg-[var(--v2-accent-hover)] disabled:opacity-45"
+            >
+              保存记录（{minutes} 分钟）
+            </button>
+          </div>
         </form>
 
-        {/* Execution History */}
-        <div className="space-y-2.5">
-          <h3 className="text-xs font-semibold text-[var(--v2-text-secondary)]">
-            历史执行记录（{logs.length} 条）
-          </h3>
+        {/* Flat execution history */}
+        <section className="py-5">
+          <h3 className="text-xs text-[var(--v2-text-muted)]">执行历史（{logs.length}）</h3>
           {logs.length === 0 ? (
-            <p className="text-xs text-[var(--v2-text-muted)]">还没有执行记录，完成推进后可直接在此记一笔。</p>
+            <p className="mt-2 text-xs text-[var(--v2-text-muted)]">暂无执行记录。</p>
           ) : (
-            logs.map((log) => (
-              <div
-                key={log.id}
-                className="rounded-xl border border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] px-3.5 py-2.5 text-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className="font-medium"
-                    style={{ color: log.outcome === '受阻原因' ? 'var(--v2-danger)' : 'var(--v2-success)' }}
-                  >
-                    {log.outcome} · <span className="gr-v2-nums">{log.actualMinutes} 分钟</span>
-                  </span>
-                  <span className="text-[11px] text-[var(--v2-text-muted)]">{log.recordedAt}</span>
-                </div>
-                <p className="mt-1 leading-relaxed text-[var(--v2-text-primary)]">{log.note}</p>
-              </div>
-            ))
+            <ul className="mt-3 divide-y divide-[var(--v2-border)]">
+              {logs.map((log) => (
+                <li key={log.id} className="py-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span style={{ color: log.outcome === '受阻原因' ? 'var(--v2-danger)' : 'var(--v2-text-secondary)' }}>
+                      {log.outcome} · <span className="gr-v2-nums">{log.actualMinutes} 分钟</span>
+                    </span>
+                    <span className="text-[11px] text-[var(--v2-text-muted)]">{log.recordedAt}</span>
+                  </div>
+                  <p className="mt-1 leading-relaxed text-[var(--v2-text-primary)]">{log.note}</p>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </section>
       </div>
 
-      <footer className="border-t border-[var(--v2-border)] px-5 py-3">
+      <footer className="border-t border-[var(--v2-border)] px-6 py-3">
         <button
           type="button"
           onClick={() => onAskAssistant(task)}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--v2-border-strong)] px-3.5 py-2 text-[13px] font-medium text-[var(--v2-text-primary)] transition-colors hover:bg-[var(--v2-bg-subtle)]"
+          className="text-xs font-medium text-[var(--v2-text-secondary)] transition-colors hover:text-[var(--v2-accent)]"
         >
-          <MessageSquare className="h-4 w-4 text-[var(--v2-accent)]" />
-          带这条任务去问助手
+          在对话中讨论此任务 →
         </button>
       </footer>
     </aside>

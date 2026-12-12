@@ -1,36 +1,31 @@
-/* GoalRoute v2 — Claude Classic Warm Paper Editorial Design System (<= 180 lines)
- * Scoped under `.gr-v2` during incremental migration so legacy CSS cannot bleed in.
- * After Slice 5 removes legacy stylesheets, these tokens promote to `:root`.
+/* GoalRoute v2 — Claude Classic Warm Paper Editorial Design System (<= 140 lines)
+ * Document-first, zero box-in-box clutter, typography + whitespace driven.
  */
 
 .gr-v2 {
   --v2-bg-canvas: #faf9f5;
-  --v2-bg-sidebar: #f3f1ea;
+  --v2-bg-sidebar: #f4f2eb;
   --v2-bg-surface: #ffffff;
-  --v2-bg-subtle: #efece4;
-  --v2-bg-hover: #e8e4da;
-  --v2-border: #e6e2d8;
-  --v2-border-strong: #d5d0c4;
+  --v2-bg-subtle: #f0ede5;
+  --v2-bg-hover: #eae6dc;
+  --v2-border: #e9e5dc;
+  --v2-border-strong: #d8d3c7;
 
-  --v2-text-primary: #1f1e1c;
-  --v2-text-secondary: #636058;
-  --v2-text-muted: #8b867c;
+  --v2-text-primary: #1c1b19;
+  --v2-text-secondary: #68645c;
+  --v2-text-muted: #948f85;
 
   --v2-accent: #c96442;
-  --v2-accent-hover: #b35435;
-  --v2-accent-soft: rgba(201, 100, 66, 0.11);
+  --v2-accent-hover: #b55536;
+  --v2-accent-soft: rgba(201, 100, 66, 0.09);
   --v2-accent-fg: #ffffff;
 
-  --v2-success: #2f7a52;
-  --v2-success-soft: rgba(47, 122, 82, 0.11);
-  --v2-warning: #a86416;
-  --v2-warning-soft: rgba(168, 100, 22, 0.11);
-  --v2-danger: #b83b3b;
-  --v2-danger-soft: rgba(184, 59, 59, 0.11);
+  --v2-success: #2e764e;
+  --v2-warning: #9e621c;
+  --v2-danger: #b53f3f;
 
-  --v2-shadow-composer: 0 2px 12px rgba(31, 30, 28, 0.06), 0 1px 2px rgba(31, 30, 28, 0.04);
-  --v2-shadow-card: 0 1px 3px rgba(31, 30, 28, 0.04);
-  --v2-shadow-sheet: -8px 0 28px rgba(31, 30, 28, 0.08);
+  --v2-shadow-composer: 0 2px 14px rgba(28, 27, 25, 0.05), 0 0 0 1px var(--v2-border-strong);
+  --v2-shadow-popover: 0 8px 28px rgba(28, 27, 25, 0.09), 0 0 0 1px var(--v2-border);
 
   --v2-font-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
   --v2-font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
@@ -43,33 +38,29 @@
 }
 
 .gr-v2[data-v2-theme="dark"] {
-  --v2-bg-canvas: #1a1917;
+  --v2-bg-canvas: #191816;
   --v2-bg-sidebar: #141311;
-  --v2-bg-surface: #23221f;
-  --v2-bg-subtle: #2c2a26;
-  --v2-bg-hover: #35332e;
-  --v2-border: #33312c;
-  --v2-border-strong: #46433c;
+  --v2-bg-surface: #201f1c;
+  --v2-bg-subtle: #282622;
+  --v2-bg-hover: #302e29;
+  --v2-border: #2c2a26;
+  --v2-border-strong: #3d3a34;
 
-  --v2-text-primary: #eceae4;
-  --v2-text-secondary: #a5a096;
-  --v2-text-muted: #7b766d;
+  --v2-text-primary: #ebe8e1;
+  --v2-text-secondary: #9f9a90;
+  --v2-text-muted: #706c63;
 
-  --v2-accent: #da7756;
-  --v2-accent-hover: #e58869;
-  --v2-accent-soft: rgba(218, 119, 86, 0.16);
+  --v2-accent: #d97757;
+  --v2-accent-hover: #e48668;
+  --v2-accent-soft: rgba(217, 119, 87, 0.14);
   --v2-accent-fg: #ffffff;
 
-  --v2-success: #52b788;
-  --v2-success-soft: rgba(82, 183, 136, 0.14);
-  --v2-warning: #e09f3e;
-  --v2-warning-soft: rgba(224, 159, 62, 0.14);
-  --v2-danger: #e06c6c;
-  --v2-danger-soft: rgba(224, 108, 108, 0.15);
+  --v2-success: #5ab584;
+  --v2-warning: #d99b43;
+  --v2-danger: #d96b6b;
 
-  --v2-shadow-composer: 0 4px 18px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
-  --v2-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.24);
-  --v2-shadow-sheet: -10px 0 32px rgba(0, 0, 0, 0.45);
+  --v2-shadow-composer: 0 6px 24px rgba(0, 0, 0, 0.34), 0 0 0 1px var(--v2-border-strong);
+  --v2-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--v2-border-strong);
 
   color-scheme: dark;
 }
@@ -88,8 +79,8 @@
 }
 
 .gr-v2-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 .gr-v2-scroll::-webkit-scrollbar-thumb {

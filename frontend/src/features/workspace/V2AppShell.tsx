@@ -6,8 +6,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
+  PanelLeft,
   Plus,
   Settings,
   Sun,
@@ -33,17 +32,18 @@ import {
 } from './v2DemoData';
 
 const NAV_ITEMS: Array<{ id: V2NavSection; label: string; icon: typeof MessageSquare }> = [
-  { id: 'chat', label: '助手对话', icon: MessageSquare },
-  { id: 'today', label: '今日焦点', icon: CalendarCheck2 },
-  { id: 'goals', label: '目标空间', icon: Compass },
-  { id: 'settings', label: '模型与设置', icon: Settings },
+  { id: 'chat', label: '对话', icon: MessageSquare },
+  { id: 'today', label: '今天', icon: CalendarCheck2 },
+  { id: 'goals', label: '目标', icon: Compass },
+  { id: 'settings', label: '设置', icon: Settings },
 ];
 
 export function V2WorkspacePreview() {
   const queryClient = useMemo(() => createAppQueryClient(), []);
   const [dark, setDark] = useState(false);
   const [nav, setNav] = useState<V2NavSection>('chat');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Auto-collapse sidebar to a whisper-quiet rail when right artifact canvas is open (Claude.ai breathing pattern)
+  const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [goals, setGoals] = useState(INITIAL_V2_GOALS);
@@ -58,15 +58,14 @@ export function V2WorkspacePreview() {
     proposalId: INITIAL_V2_PROPOSAL.id,
   });
 
+  const canvasOpen = artifact.kind !== 'none';
+  const sidebarCollapsed = sidebarOverride ?? canvasOpen;
   const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
-  const overdueOrBlockedCount = tasks.filter((t) => t.status === 'BLOCKED' || t.dueBadge === 'overdue').length;
+  const attentionCount = tasks.filter((t) => t.status === 'BLOCKED' || t.dueBadge === 'overdue').length;
 
   const handleNewChat = () => {
     const id = `sess-${Date.now()}`;
-    setSessions((prev) => [
-      { id, title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] },
-      ...prev,
-    ]);
+    setSessions((prev) => [{ id, title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] }, ...prev]);
     setActiveSessionId(id);
     setNav('chat');
     setMobileMenuOpen(false);
@@ -81,19 +80,14 @@ export function V2WorkspacePreview() {
     const replyMsg = {
       id: `a-${Date.now() + 1}`,
       role: 'assistant' as const,
-      content:
-        '已收到你的最新说明，并只读核对了当前目标快照。若涉及计划增删改，我会把结构化变更整理到右侧方案画布供你确认后再落库。',
+      content: '已结合当前计划核对你的说明。涉及排期或任务增删时，我会在右侧画布生成待审变更供你确认后再落库。',
       timestamp: '刚刚',
-      toolTrace: ['读取当前计划', '容量边界校验'],
+      toolTrace: ['当前计划', '周容量校验'],
     };
     setSessions((prev) =>
       prev.map((s) =>
         s.id === activeSession.id
-          ? {
-              ...s,
-              title: s.title === '新对话' ? content.slice(0, 18) : s.title,
-              messages: [...s.messages, userMsg, replyMsg],
-            }
+          ? { ...s, title: s.title === '新对话' ? content.slice(0, 18) : s.title, messages: [...s.messages, userMsg, replyMsg] }
           : s,
       ),
     );
@@ -122,25 +116,22 @@ export function V2WorkspacePreview() {
           taskId: card.targetId,
           actualMinutes: 45,
           outcome: '完成内容',
-          note: '补齐乐观锁 409 冲突用例与回读断言（经对话确认卡片写入）',
+          note: '补齐乐观锁 409 冲突用例与回读断言',
           recordedAt: '刚刚',
           editableWithin24h: true,
         },
         ...prev,
       ]);
-      setTasks((prev) =>
-        prev.map((t) => (t.id === card.targetId ? { ...t, actualMinutes: t.actualMinutes + 45 } : t)),
-      );
+      setTasks((prev) => prev.map((t) => (t.id === card.targetId ? { ...t, actualMinutes: t.actualMinutes + 45 } : t)));
     }
   };
 
   const handleRemoveDiff = (diffId: string) => {
     setProposal((prev) => {
       const target = prev.diffs.find((d) => d.id === diffId);
-      const nextDiffs = prev.diffs.filter((d) => d.id !== diffId);
       return {
         ...prev,
-        diffs: nextDiffs,
+        diffs: prev.diffs.filter((d) => d.id !== diffId),
         weeklyPlannedMinutes: Math.max(0, prev.weeklyPlannedMinutes - (target?.plannedMinutes ?? 0)),
       };
     });
@@ -168,193 +159,170 @@ export function V2WorkspacePreview() {
 
   const activeTask = artifact.kind === 'task' ? tasks.find((t) => t.id === artifact.taskId) ?? null : null;
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-[var(--v2-bg-sidebar)] text-[var(--v2-text-primary)]">
-      {/* Brand header */}
-      <div className="flex h-[52px] items-center justify-between px-3.5">
-        {!sidebarCollapsed && (
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--v2-accent)] text-xs font-bold text-[var(--v2-accent-fg)]">
-              G
-            </span>
-            <span className="gr-v2-serif text-[16px] font-semibold tracking-tight">GoalRoute</span>
+  const renderSidebar = (forceExpanded: boolean) => {
+    const collapsed = forceExpanded ? false : sidebarCollapsed;
+    return (
+      <div className="flex h-full flex-col bg-[var(--v2-bg-sidebar)] text-[var(--v2-text-primary)]">
+        {/* Clean wordmark + rail toggle (NO logo badge box) */}
+        <div className={`flex h-[50px] items-center ${collapsed ? 'justify-center' : 'justify-between px-4'}`}>
+          {!collapsed && <span className="gr-v2-serif text-[17px] font-semibold tracking-tight">GoalRoute</span>}
+          {!forceExpanded ? (
+            <button
+              type="button"
+              onClick={() => setSidebarOverride(!collapsed)}
+              aria-label={collapsed ? '展开侧栏' : '折叠侧栏'}
+              className="rounded-md p-1.5 text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-hover)] hover:text-[var(--v2-text-primary)]"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="关闭移动导航"
+              className="rounded-md p-1.5 text-[var(--v2-text-muted)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Quiet New Chat item blending into sidebar (NO clunky white box) */}
+        <div className="px-2 pb-2">
+          <button
+            type="button"
+            onClick={handleNewChat}
+            title="新对话"
+            className={`flex w-full items-center rounded-lg py-2 text-[13.5px] font-medium text-[var(--v2-accent)] transition-colors hover:bg-[var(--v2-bg-hover)] ${
+              collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
+            }`}
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>新对话</span>}
+          </button>
+        </div>
+
+        {/* 4 Core Nav Entries */}
+        <nav aria-label="主导航" className="space-y-0.5 px-2">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = nav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={item.label}
+                onClick={() => {
+                  setNav(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex w-full items-center rounded-lg py-2 text-[13.5px] transition-colors ${
+                  collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
+                }`}
+                style={{
+                  backgroundColor: active ? 'var(--v2-bg-hover)' : 'transparent',
+                  color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-secondary)',
+                  fontWeight: active ? 500 : 400,
+                }}
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!collapsed && <span>{item.label}</span>}
+                </span>
+                {!collapsed && item.id === 'today' && attentionCount > 0 && (
+                  <span className="gr-v2-nums text-xs text-[var(--v2-text-muted)]">{attentionCount}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Recent Conversations */}
+        {!collapsed && (
+          <div className="gr-v2-scroll mt-6 flex-1 overflow-x-hidden overflow-y-auto px-2">
+            <p className="px-2.5 pb-1.5 text-[11px] text-[var(--v2-text-muted)]">近期对话</p>
+            <div className="space-y-0.5">
+              {sessions.map((s) => {
+                const active = nav === 'chat' && s.id === activeSession.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveSessionId(s.id);
+                      setNav('chat');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--v2-bg-hover)]"
+                    style={{
+                      backgroundColor: active ? 'var(--v2-bg-hover)' : 'transparent',
+                      color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-secondary)',
+                    }}
+                  >
+                    {s.title}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => setSidebarCollapsed((v) => !v)}
-          aria-label={sidebarCollapsed ? '展开侧栏' : '折叠侧栏'}
-          className="hidden rounded-lg p-1.5 text-[var(--v2-text-secondary)] hover:bg-[var(--v2-bg-hover)] hover:text-[var(--v2-text-primary)] lg:inline-flex"
-        >
-          {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-label="关闭移动导航"
-          className="rounded-lg p-1.5 text-[var(--v2-text-secondary)] lg:hidden"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
 
-      {/* Primary New Chat CTA */}
-      <div className="px-3 pb-3">
-        <button
-          type="button"
-          onClick={handleNewChat}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--v2-border-strong)] bg-[var(--v2-bg-surface)] px-3 py-2 text-[13px] font-medium text-[var(--v2-text-primary)] transition-colors hover:bg-[var(--v2-bg-hover)]"
-        >
-          <Plus className="h-4 w-4 text-[var(--v2-accent)]" />
-          {!sidebarCollapsed && <span>新对话</span>}
-        </button>
-      </div>
-
-      {/* 4 Core Nav Entries */}
-      <nav aria-label="主导航" className="space-y-0.5 px-2.5">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = nav === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setNav(item.id);
-                setMobileMenuOpen(false);
-              }}
-              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-[13.5px] font-medium transition-colors"
-              style={{
-                backgroundColor: active ? 'var(--v2-bg-hover)' : 'transparent',
-                color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-secondary)',
-              }}
-            >
-              <span className="flex items-center gap-2.5 truncate">
-                <Icon className="h-4 w-4 shrink-0" style={{ color: active ? 'var(--v2-accent)' : undefined }} />
-                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-              </span>
-              {!sidebarCollapsed && item.id === 'today' && overdueOrBlockedCount > 0 && (
-                <span className="gr-v2-nums rounded-full bg-[var(--v2-accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--v2-accent)]">
-                  {overdueOrBlockedCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Recent Conversations (zero horizontal overflow) */}
-      {!sidebarCollapsed && (
-        <div className="gr-v2-scroll mt-5 flex-1 overflow-x-hidden overflow-y-auto px-2.5">
-          <p className="px-2.5 pb-1.5 text-[11px] font-semibold tracking-wide text-[var(--v2-text-muted)]">最近对话</p>
-          <div className="space-y-0.5">
-            {sessions.map((s) => {
-              const active = nav === 'chat' && s.id === activeSession.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveSessionId(s.id);
-                    setNav('chat');
-                    setMobileMenuOpen(false);
-                  }}
-                  className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-[13px] transition-colors"
-                  style={{
-                    backgroundColor: active ? 'var(--v2-bg-hover)' : 'transparent',
-                    color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-secondary)',
-                  }}
-                >
-                  {s.title}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Footer Theme & Account */}
-      <div className="mt-auto border-t border-[var(--v2-border)] p-3">
-        <div className="flex items-center justify-between gap-2">
-          {!sidebarCollapsed && (
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-[var(--v2-text-primary)]">Tianhua</p>
-              <p className="truncate text-[11px] text-[var(--v2-text-muted)]">v2 暖纸样板</p>
-            </div>
-          )}
+        {/* Quiet Footer */}
+        <div className={`mt-auto flex items-center py-3 ${collapsed ? 'justify-center' : 'justify-between px-4'}`}>
+          {!collapsed && <span className="truncate text-xs text-[var(--v2-text-secondary)]">Tianhua</span>}
           <button
             type="button"
             onClick={() => setDark((d) => !d)}
             aria-label={dark ? '切换浅色模式' : '切换深色模式'}
-            className="rounded-lg p-1.5 text-[var(--v2-text-secondary)] hover:bg-[var(--v2-bg-hover)] hover:text-[var(--v2-text-primary)]"
+            className="rounded-md p-1.5 text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-hover)] hover:text-[var(--v2-text-primary)]"
           >
-            {dark ? <Sun className="h-4 w-4 text-[var(--v2-accent)]" /> : <Moon className="h-4 w-4" />}
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div
-        className="gr-v2 flex h-screen w-full overflow-hidden"
-        data-v2-theme={dark ? 'dark' : 'light'}
-      >
-        {/* Desktop Sidebar */}
+      <div className="gr-v2 flex h-screen w-full overflow-hidden" data-v2-theme={dark ? 'dark' : 'light'}>
+        {/* Desktop Sidebar (auto-collapses to 56px rail when Right Canvas opens) */}
         <aside
           className={`hidden shrink-0 border-r border-[var(--v2-border)] transition-all duration-200 lg:block ${
-            sidebarCollapsed ? 'w-[64px]' : 'w-[252px]'
+            sidebarCollapsed ? 'w-[56px]' : 'w-[236px]'
           }`}
         >
-          {sidebarContent}
+          {renderSidebar(false)}
         </aside>
 
-        {/* Mobile Drawer Overlay */}
+        {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 flex lg:hidden">
-            <div className="w-[268px] max-w-[82vw] border-r border-[var(--v2-border)] shadow-xl">{sidebarContent}</div>
-            <button
-              type="button"
-              aria-label="关闭遮罩"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex-1 bg-black/35"
-            />
+            <div className="w-[260px] max-w-[80vw] border-r border-[var(--v2-border)]">{renderSidebar(true)}</div>
+            <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-black/30" />
           </div>
         )}
 
-        {/* Main Center + Right Artifact Canvas */}
+        {/* Center + Right Artifact Canvas */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Mobile Top Bar */}
-          <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--v2-border)] bg-[var(--v2-bg-sidebar)] px-3 lg:hidden">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="打开导航菜单"
-              className="rounded-lg p-1.5 text-[var(--v2-text-primary)]"
-            >
+          <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] px-3 lg:hidden">
+            <button type="button" onClick={() => setMobileMenuOpen(true)} aria-label="打开导航菜单" className="p-1.5">
               <Menu className="h-5 w-5" />
             </button>
-            <span className="gr-v2-serif text-[15px] font-semibold">GoalRoute</span>
-            <button
-              type="button"
-              onClick={() => setDark((d) => !d)}
-              aria-label="切换主题"
-              className="rounded-lg p-1.5 text-[var(--v2-text-secondary)]"
-            >
-              {dark ? <Sun className="h-4 w-4 text-[var(--v2-accent)]" /> : <Moon className="h-4 w-4" />}
+            <span className="gr-v2-serif text-[16px] font-semibold">GoalRoute</span>
+            <button type="button" onClick={() => setDark((d) => !d)} aria-label="切换主题" className="p-1.5 text-[var(--v2-text-muted)]">
+              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
           </header>
 
           <div className="relative flex min-h-0 flex-1 overflow-hidden">
-            {/* Primary Workspace */}
             <main className="min-w-0 flex-1 overflow-hidden">
               {nav === 'chat' && (
                 <AssistantChatWorkspace
                   session={activeSession}
                   goals={goals}
                   attachedTask={attachedTask}
-                  canvasOpen={artifact.kind !== 'none'}
+                  canvasOpen={canvasOpen}
                   onClearAttachedTask={() => setAttachedTask(null)}
                   onBindGoal={handleBindGoal}
                   onSendMessage={handleSendMessage}
@@ -392,12 +360,8 @@ export function V2WorkspacePreview() {
               {nav === 'settings' && <SettingsV2View dark={dark} onToggleDark={() => setDark((d) => !d)} />}
             </main>
 
-            {/* Right Artifact Canvas (Split Pane on >=1120px, Slide-Over Sheet on smaller) */}
-            {artifact.kind !== 'none' && (
-              <div
-                className="fixed inset-y-0 right-0 z-30 w-full max-w-[440px] border-l border-[var(--v2-border)] xl:static xl:z-auto xl:w-[440px] xl:shrink-0"
-                style={{ boxShadow: 'var(--v2-shadow-sheet)' }}
-              >
+            {canvasOpen && (
+              <div className="fixed inset-y-0 right-0 z-30 w-full max-w-[460px] border-l border-[var(--v2-border)] xl:static xl:z-auto xl:w-[460px] xl:shrink-0">
                 {artifact.kind === 'proposal' && (
                   <ProposalCanvas
                     proposal={proposal}
@@ -427,10 +391,9 @@ export function V2WorkspacePreview() {
             )}
           </div>
 
-          {/* Mobile 4-Tab Bottom Bar */}
           <nav
             aria-label="移动端底栏导航"
-            className="grid h-14 shrink-0 grid-cols-4 border-t border-[var(--v2-border)] bg-[var(--v2-bg-sidebar)] lg:hidden"
+            className="grid h-13 shrink-0 grid-cols-4 border-t border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] lg:hidden"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -440,8 +403,8 @@ export function V2WorkspacePreview() {
                   key={item.id}
                   type="button"
                   onClick={() => setNav(item.id)}
-                  className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
-                  style={{ color: active ? 'var(--v2-accent)' : 'var(--v2-text-secondary)' }}
+                  className="flex flex-col items-center justify-center gap-0.5 text-[11px]"
+                  style={{ color: active ? 'var(--v2-accent)' : 'var(--v2-text-muted)' }}
                 >
                   <Icon className="h-4 w-4" />
                   <span>{item.label}</span>

@@ -1,17 +1,7 @@
 import { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import {
-  ArrowUp,
-  Check,
-  CheckCircle2,
-  ChevronRight,
-  FileDiff,
-  PanelRightOpen,
-  Sparkles,
-  Target,
-  X,
-} from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronRight, PanelRight, X } from 'lucide-react';
 import type {
   V2ChatSession,
   V2GoalSummary,
@@ -32,12 +22,6 @@ interface AssistantChatWorkspaceProps {
   onToggleCanvas: () => void;
 }
 
-const QUICK_PROMPTS = [
-  '帮我看看本周哪些任务有逾期风险？',
-  '把今天完成的 45 分钟进展记一笔',
-  '重新安排这周剩余任务，别超 300 分钟',
-];
-
 export function AssistantChatWorkspace({
   session,
   goals,
@@ -51,6 +35,8 @@ export function AssistantChatWorkspace({
   onToggleCanvas,
 }: AssistantChatWorkspaceProps) {
   const [draft, setDraft] = useState('');
+  const [goalMenuOpen, setGoalMenuOpen] = useState(false);
+  const [expandedTraces, setExpandedTraces] = useState<Record<string, boolean>>({});
   const boundGoal = goals.find((g) => g.id === session.goalId) ?? null;
 
   const submit = () => {
@@ -62,173 +48,192 @@ export function AssistantChatWorkspace({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--v2-bg-canvas)]">
-      {/* Slim editorial top context bar */}
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-[var(--v2-border)] px-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2">
-          <Target className="h-4 w-4 shrink-0 text-[var(--v2-accent)]" />
-          <label htmlFor="v2-goal-scope" className="sr-only">
-            当前对话关联目标
-          </label>
-          <select
-            id="v2-goal-scope"
-            value={session.goalId ?? ''}
-            onChange={(e) => onBindGoal(e.target.value || null)}
-            className="max-w-[240px] truncate rounded-lg bg-transparent py-1 pr-2 text-[13px] font-medium text-[var(--v2-text-primary)] outline-none hover:bg-[var(--v2-bg-subtle)] sm:max-w-[360px]"
+      {/* Whisper-quiet borderless header */}
+      <div className="relative flex h-[50px] shrink-0 items-center justify-between gap-3 px-4 sm:px-7">
+        <div className="relative min-w-0">
+          <button
+            type="button"
+            onClick={() => setGoalMenuOpen((v) => !v)}
+            className="inline-flex max-w-[260px] items-center gap-1.5 rounded-lg px-2 py-1 text-[13.5px] font-medium text-[var(--v2-text-primary)] transition-colors hover:bg-[var(--v2-bg-subtle)] sm:max-w-[380px]"
           >
-            <option value="">通用助手（跨目标只读观察）</option>
-            {goals.map((goal) => (
-              <option key={goal.id} value={goal.id}>
-                {goal.title}
-              </option>
-            ))}
-          </select>
-          {boundGoal && (
-            <span className="gr-v2-nums hidden rounded-md bg-[var(--v2-bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--v2-text-secondary)] sm:inline">
-              {boundGoal.sourceVersion}
-            </span>
+            <span className="truncate">{boundGoal ? boundGoal.title : '全部目标'}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--v2-text-muted)]" />
+          </button>
+
+          {goalMenuOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="关闭目标切换菜单"
+                onClick={() => setGoalMenuOpen(false)}
+                className="fixed inset-0 z-20 cursor-default"
+              />
+              <div
+                className="absolute left-0 top-10 z-30 w-72 rounded-xl bg-[var(--v2-bg-surface)] p-1.5"
+                style={{ boxShadow: 'var(--v2-shadow-popover)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    onBindGoal(null);
+                    setGoalMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--v2-bg-subtle)]"
+                  style={{ color: session.goalId === null ? 'var(--v2-accent)' : 'var(--v2-text-primary)' }}
+                >
+                  <span>全部目标（跨目标只读观察）</span>
+                </button>
+                {goals.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => {
+                      onBindGoal(g.id);
+                      setGoalMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--v2-bg-subtle)]"
+                    style={{ color: session.goalId === g.id ? 'var(--v2-accent)' : 'var(--v2-text-primary)' }}
+                  >
+                    <span className="truncate">{g.title}</span>
+                    <span className="gr-v2-nums shrink-0 text-[11px] text-[var(--v2-text-muted)]">{g.sourceVersion}</span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </div>
 
         <button
           type="button"
           onClick={onToggleCanvas}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--v2-border)] bg-[var(--v2-bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--v2-text-secondary)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-primary)]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-[var(--v2-text-secondary)] transition-colors hover:bg-[var(--v2-bg-subtle)] hover:text-[var(--v2-text-primary)]"
         >
-          <PanelRightOpen className="h-3.5 w-3.5 text-[var(--v2-accent)]" />
-          <span>{canvasOpen ? '收起画布' : '打开方案画布'}</span>
+          <PanelRight className="h-3.5 w-3.5" />
+          <span>{canvasOpen ? '隐藏画布' : '方案画布'}</span>
         </button>
       </div>
 
-      {/* Centered Claude-style reading stream */}
-      <div className="gr-v2-scroll flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-        <div className="mx-auto max-w-[740px] space-y-6">
+      {/* Centered Claude Editorial Reading Column */}
+      <div className="gr-v2-scroll flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-8">
+        <div className="mx-auto max-w-[680px] space-y-7">
           {session.messages.length === 0 ? (
-            <div className="py-16 text-center">
-              <h1 className="gr-v2-serif text-3xl font-normal tracking-tight text-[var(--v2-text-primary)]">
-                今天想推进哪个目标？
+            <div className="py-20 text-center">
+              <h1 className="gr-v2-serif text-[30px] font-normal tracking-tight text-[var(--v2-text-primary)]">
+                今天准备推进什么？
               </h1>
-              <p className="mt-2.5 text-sm text-[var(--v2-text-secondary)]">
-                我会基于你的真实计划与执行记录给出可核对的建议；所有修改都经你确认后再写入。
+              <p className="mt-2.5 text-[14px] text-[var(--v2-text-secondary)]">
+                聊聊当前进度或受阻点，需要调整计划时会在右侧打开可核对方案。
               </p>
             </div>
           ) : (
-            session.messages.map((msg) => (
-              <article key={msg.id} className={msg.role === 'user' ? 'flex justify-end' : 'space-y-3'}>
-                {msg.role === 'user' ? (
-                  <div className="max-w-[85%] rounded-2xl bg-[var(--v2-bg-subtle)] px-4 py-3 text-[14.5px] leading-relaxed text-[var(--v2-text-primary)]">
-                    {msg.content}
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {/* Subtle tool-trace chips */}
-                    {msg.toolTrace && msg.toolTrace.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-[var(--v2-text-muted)]">
-                        <Sparkles className="h-3.5 w-3.5 text-[var(--v2-accent)]" />
-                        <span>已调用只读工具：</span>
-                        {msg.toolTrace.map((tool) => (
-                          <span
-                            key={tool}
-                            className="rounded-md bg-[var(--v2-bg-subtle)] px-2 py-0.5 text-[var(--v2-text-secondary)]"
-                          >
-                            {tool}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Assistant prose rendered via Markdown directly on warm paper */}
-                    <div className="space-y-2.5 text-[15px] leading-[1.72] text-[var(--v2-text-primary)] [&_code]:rounded [&_code]:bg-[var(--v2-bg-subtle)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[13px] [&_ol]:list-decimal [&_ol]:space-y-1 [&_ol]:pl-5 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
+            session.messages.map((msg) => {
+              const traceExpanded = !!expandedTraces[msg.id];
+              return (
+                <article key={msg.id} className={msg.role === 'user' ? 'flex justify-end' : 'space-y-3.5'}>
+                  {msg.role === 'user' ? (
+                    <div className="max-w-[82%] rounded-2xl bg-[var(--v2-bg-subtle)] px-4 py-3 text-[15px] leading-[1.65] text-[var(--v2-text-primary)]">
+                      {msg.content}
                     </div>
-
-                    {/* Inline Structured Confirmation / Plan Review Card */}
-                    {msg.actionCard && (
-                      <div
-                        className="rounded-2xl border border-[var(--v2-border)] bg-[var(--v2-bg-surface)] p-4"
-                        style={{ boxShadow: 'var(--v2-shadow-card)' }}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              {msg.actionCard.kind === 'plan_review' ? (
-                                <FileDiff className="h-4 w-4 text-[var(--v2-accent)]" />
-                              ) : (
-                                <CheckCircle2 className="h-4 w-4 text-[var(--v2-accent)]" />
-                              )}
-                              <h3 className="text-[14px] font-semibold text-[var(--v2-text-primary)]">
-                                {msg.actionCard.title}
-                              </h3>
-                            </div>
-                            <p className="mt-1 text-xs text-[var(--v2-text-secondary)]">{msg.actionCard.subtitle}</p>
-                          </div>
-                          {msg.actionCard.applied && (
-                            <span className="gr-v2-nums inline-flex items-center gap-1 rounded-full bg-[var(--v2-success-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--v2-success)]">
-                              <Check className="h-3 w-3" />
-                              已写入 {msg.actionCard.appliedVersion ?? ''}
-                            </span>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {/* Whisper-quiet collapsible reference trace (NO sparkles, NO pill soup) */}
+                      {msg.toolTrace && msg.toolTrace.length > 0 && (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedTraces((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))
+                            }
+                            className="inline-flex items-center gap-1 text-xs text-[var(--v2-text-muted)] transition-colors hover:text-[var(--v2-text-secondary)]"
+                          >
+                            <span>已参考当前计划与近期记录</span>
+                            <ChevronRight
+                              className={`h-3 w-3 transition-transform ${traceExpanded ? 'rotate-90' : ''}`}
+                            />
+                          </button>
+                          {traceExpanded && (
+                            <p className="mt-1 text-xs text-[var(--v2-text-muted)]">
+                              {msg.toolTrace.join(' · ')}
+                            </p>
                           )}
                         </div>
+                      )}
 
-                        <dl className="mt-3 space-y-1.5 border-t border-[var(--v2-border)] pt-3 text-xs">
-                          {msg.actionCard.fields.map((field) => (
-                            <div key={field.label} className="flex flex-wrap items-baseline gap-2">
-                              <dt className="w-16 shrink-0 text-[var(--v2-text-muted)]">{field.label}</dt>
-                              <dd className="flex flex-wrap items-center gap-1.5 text-[var(--v2-text-primary)]">
-                                {field.before && (
-                                  <span className="text-[var(--v2-text-muted)] line-through">{field.before}</span>
-                                )}
-                                <span className="font-medium">{field.after}</span>
-                              </dd>
+                      {/* Editorial Markdown prose directly on warm paper */}
+                      <div className="space-y-3 text-[15.5px] leading-[1.75] text-[var(--v2-text-primary)] [&_code]:rounded [&_code]:bg-[var(--v2-bg-subtle)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[13px] [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
+                      </div>
+
+                      {/* Quiet Inline Action Row — never competes with the Right Canvas primary CTA */}
+                      {msg.actionCard && (
+                        <div className="rounded-xl border border-[var(--v2-border)] bg-[var(--v2-bg-surface)] px-4 py-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-[13.5px] font-medium text-[var(--v2-text-primary)]">
+                                {msg.actionCard.title}
+                              </p>
+                              <p className="mt-0.5 text-xs text-[var(--v2-text-secondary)]">
+                                {msg.actionCard.subtitle}
+                              </p>
                             </div>
-                          ))}
-                        </dl>
-
-                        {!msg.actionCard.applied && (
-                          <div className="mt-3.5 flex items-center justify-end gap-2">
-                            {msg.actionCard.kind === 'plan_review' ? (
+                            {msg.actionCard.applied ? (
+                              <span className="gr-v2-nums text-xs font-medium text-[var(--v2-success)]">
+                                已写入 {msg.actionCard.appliedVersion ?? ''}
+                              </span>
+                            ) : msg.actionCard.kind === 'plan_review' ? (
                               <button
                                 type="button"
                                 onClick={() => onOpenProposalCanvas(msg.actionCard!.targetId)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--v2-accent)] px-3.5 py-2 text-xs font-medium text-[var(--v2-accent-fg)] transition-colors hover:bg-[var(--v2-accent-hover)]"
+                                className="rounded-lg border border-[var(--v2-border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--v2-text-primary)] transition-colors hover:bg-[var(--v2-bg-subtle)]"
                               >
-                                在右侧画布审阅方案
-                                <ChevronRight className="h-3.5 w-3.5" />
+                                查看方案 →
                               </button>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => onConfirmInlineAction(msg.id, msg.actionCard!)}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--v2-accent)] px-3.5 py-2 text-xs font-medium text-[var(--v2-accent-fg)] transition-colors hover:bg-[var(--v2-accent-hover)]"
+                                className="rounded-lg border border-[var(--v2-border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--v2-text-primary)] transition-colors hover:bg-[var(--v2-bg-subtle)]"
                               >
-                                <Check className="h-3.5 w-3.5" />
-                                确认并保存记录
+                                确认保存
                               </button>
                             )}
                           </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </article>
-            ))
+
+                          <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-[var(--v2-border)] pt-2.5 text-xs text-[var(--v2-text-secondary)]">
+                            {msg.actionCard.fields.map((field) => (
+                              <span key={field.label}>
+                                <span className="text-[var(--v2-text-muted)]">{field.label}：</span>
+                                {field.before && (
+                                  <span className="mr-1.5 text-[var(--v2-text-muted)] line-through">{field.before}</span>
+                                )}
+                                <span className="text-[var(--v2-text-primary)]">{field.after}</span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })
           )}
         </div>
       </div>
 
-      {/* Bottom Floating Warm Paper Composer */}
-      <div className="shrink-0 px-4 pb-4 pt-2 sm:px-6">
-        <div className="mx-auto max-w-[740px]">
+      {/* Minimal Floating Composer — zero marketing disclaimers or chip walls */}
+      <div className="shrink-0 px-4 pb-5 pt-2 sm:px-8">
+        <div className="mx-auto max-w-[680px]">
           {attachedTask && (
-            <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--v2-border)] bg-[var(--v2-bg-subtle)] px-3 py-1.5 text-xs">
-              <span className="truncate text-[var(--v2-text-secondary)]">
+            <div className="mb-2 flex items-center justify-between gap-2 px-1 text-xs text-[var(--v2-text-secondary)]">
+              <span className="truncate">
                 关联任务：<strong className="font-medium text-[var(--v2-text-primary)]">{attachedTask.title}</strong>
               </span>
               <button
                 type="button"
                 onClick={onClearAttachedTask}
                 aria-label="取消关联任务"
-                className="rounded p-0.5 text-[var(--v2-text-muted)] hover:text-[var(--v2-text-primary)]"
+                className="text-[var(--v2-text-muted)] hover:text-[var(--v2-text-primary)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -236,7 +241,7 @@ export function AssistantChatWorkspace({
           )}
 
           <div
-            className="rounded-2xl border border-[var(--v2-border-strong)] bg-[var(--v2-bg-surface)] p-3 transition-colors focus-within:border-[var(--v2-accent)]"
+            className="flex items-end gap-2 rounded-2xl bg-[var(--v2-bg-surface)] px-4 py-3"
             style={{ boxShadow: 'var(--v2-shadow-composer)' }}
           >
             <textarea
@@ -249,39 +254,19 @@ export function AssistantChatWorkspace({
                   submit();
                 }
               }}
-              placeholder="说说当前进展、受阻点，或让我起草一份阶段调整方案…（Enter 发送，Shift+Enter 换行）"
+              placeholder="说说进展、卡点，或让助手起草一份调整方案…"
               className="w-full resize-none bg-transparent text-[14.5px] leading-relaxed text-[var(--v2-text-primary)] placeholder:text-[var(--v2-text-muted)] outline-none"
             />
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <div className="hidden flex-wrap gap-1.5 sm:flex">
-                {QUICK_PROMPTS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => setDraft(q)}
-                    className="rounded-lg bg-[var(--v2-bg-subtle)] px-2.5 py-1 text-[11.5px] text-[var(--v2-text-secondary)] transition-colors hover:bg-[var(--v2-bg-hover)] hover:text-[var(--v2-text-primary)]"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-              <span className="text-[11px] text-[var(--v2-text-muted)] sm:hidden">
-                Enter 发送 · 确认后落库
-              </span>
-              <button
-                type="button"
-                onClick={submit}
-                disabled={!draft.trim()}
-                aria-label="发送消息"
-                className="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--v2-accent)] text-[var(--v2-accent-fg)] transition-colors hover:bg-[var(--v2-accent-hover)] disabled:opacity-45"
-              >
-                <ArrowUp className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!draft.trim()}
+              aria-label="发送消息"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--v2-accent)] text-[var(--v2-accent-fg)] transition-colors hover:bg-[var(--v2-accent-hover)] disabled:opacity-35"
+            >
+              <ArrowUp className="h-4 w-4" />
+            </button>
           </div>
-          <p className="mt-2 text-center text-[11px] text-[var(--v2-text-muted)]">
-            智能体仅只读业务状态并提出待审方案，所有写入均需经你确认并由后端校验落库。
-          </p>
         </div>
       </div>
     </div>

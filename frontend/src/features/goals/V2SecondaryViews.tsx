@@ -1,16 +1,5 @@
 import { useState } from 'react';
-import {
-  AlertCircle,
-  Calendar,
-  CheckCircle2,
-  Circle,
-  Clock,
-  FileDiff,
-  LayoutList,
-  MessageSquare,
-  Moon,
-  Sun,
-} from 'lucide-react';
+import { CheckCircle2, Circle, Moon, Sun } from 'lucide-react';
 import type { TaskStatus } from '../../types';
 import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
 
@@ -41,86 +30,82 @@ export function TodayFocusView({
   const activeTasks = tasks.filter((t) => t.status !== 'COMPLETED' && !attentionTasks.includes(t));
 
   return (
-    <div className="gr-v2-scroll h-full overflow-y-auto px-4 py-8 sm:px-8">
-      <div className="mx-auto max-w-[780px] space-y-8">
+    <div className="gr-v2-scroll h-full overflow-y-auto px-6 py-10 sm:px-10">
+      <div className="mx-auto max-w-[680px] space-y-9">
         <header>
-          <p className="text-xs font-medium text-[var(--v2-text-muted)]">2026 年 12 月 12 日 · 今日焦点</p>
-          <h1 className="gr-v2-serif mt-1.5 text-3xl font-normal tracking-tight">下午好，把最关键的一步先推进</h1>
-          <p className="gr-v2-nums mt-2 text-[14px] text-[var(--v2-text-secondary)]">
-            {attentionTasks.length} 项需优先处理 · {activeTasks.length} 项进行中/待办 ·{' '}
-            {proposal.status === 'PENDING_REVIEW' ? '1 份待审方案' : '当前无待审方案'}
-          </p>
+          <p className="gr-v2-nums text-xs text-[var(--v2-text-muted)]">2026 年 12 月 12 日 · 周六</p>
+          <h1 className="gr-v2-serif mt-1.5 text-[30px] font-normal tracking-tight">今天</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-[var(--v2-text-secondary)]">
+            <span className="gr-v2-nums">
+              {attentionTasks.length} 项需处理 · {activeTasks.length} 项推进中
+            </span>
+            {proposal.status === 'PENDING_REVIEW' && (
+              <>
+                <span className="text-[var(--v2-text-muted)]">·</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenProposal(proposal.id)}
+                  className="font-medium text-[var(--v2-accent)] hover:underline"
+                >
+                  1 份待审排期方案 →
+                </button>
+              </>
+            )}
+          </div>
         </header>
 
-        {proposal.status === 'PENDING_REVIEW' && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--v2-accent)]/30 bg-[var(--v2-accent-soft)] px-4 py-3">
-            <div className="flex items-center gap-2.5 text-[13px]">
-              <FileDiff className="h-4 w-4 shrink-0 text-[var(--v2-accent)]" />
-              <span>
-                有 1 份待审排期调整方案（<span className="gr-v2-nums">{proposal.diffs.length}</span> 项变更）尚未确认
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenProposal(proposal.id)}
-              className="rounded-xl bg-[var(--v2-accent)] px-3 py-1.5 text-xs font-medium text-[var(--v2-accent-fg)] hover:bg-[var(--v2-accent-hover)]"
-            >
-              打开右侧审阅
-            </button>
-          </div>
-        )}
-
-        <section className="space-y-2">
-          <h2 className="flex items-center gap-1.5 text-xs font-semibold text-[var(--v2-danger)]">
-            <AlertCircle className="h-3.5 w-3.5" />
-            优先处理（逾期或受阻）
-          </h2>
-          <div className="divide-y divide-[var(--v2-border)] rounded-2xl border border-[var(--v2-border)] bg-[var(--v2-bg-surface)]">
+        {/* Borderless Things-3 style open paper list */}
+        <section>
+          <h2 className="pb-2 text-xs font-medium text-[var(--v2-danger)]">逾期或受阻</h2>
+          <div className="divide-y divide-[var(--v2-border)] border-t border-[var(--v2-border)]">
             {attentionTasks.map((task) => (
               <button
                 key={task.id}
                 type="button"
                 onClick={() => onSelectTask(task.id)}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--v2-bg-canvas)]"
+                className="-mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between gap-4 rounded-lg px-3 py-3.5 text-left transition-colors hover:bg-[var(--v2-bg-subtle)]"
               >
-                <div className="min-w-0">
-                  <p className="truncate text-[14px] font-medium text-[var(--v2-text-primary)]">{task.title}</p>
-                  <p className="mt-0.5 truncate text-xs text-[var(--v2-text-secondary)]">
-                    {goalMap.get(task.goalId)?.title} · 截止 {task.dueDate}
-                  </p>
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="mt-[7px] h-2 w-2 shrink-0 rounded-full bg-[var(--v2-danger)]" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[14.5px] font-medium text-[var(--v2-text-primary)]">{task.title}</p>
+                    <p className="mt-0.5 truncate text-xs text-[var(--v2-text-secondary)]">
+                      {goalMap.get(task.goalId)?.title}
+                    </p>
+                  </div>
                 </div>
-                <span className="gr-v2-nums shrink-0 rounded-md bg-[var(--v2-danger-soft)] px-2 py-0.5 text-xs font-medium text-[var(--v2-danger)]">
-                  {STATUS_META[task.status].label}
+                <span className="gr-v2-nums shrink-0 text-xs text-[var(--v2-danger)]">
+                  {STATUS_META[task.status].label} · {task.dueDate.slice(5)}
                 </span>
               </button>
             ))}
           </div>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="text-xs font-semibold text-[var(--v2-text-secondary)]">今日与近期推进（点击任意任务右侧 3 秒打卡）</h2>
-          <div className="divide-y divide-[var(--v2-border)] rounded-2xl border border-[var(--v2-border)] bg-[var(--v2-bg-surface)]">
+        <section>
+          <h2 className="pb-2 text-xs font-medium text-[var(--v2-text-muted)]">待推进</h2>
+          <div className="divide-y divide-[var(--v2-border)] border-t border-[var(--v2-border)]">
             {activeTasks.map((task) => (
               <button
                 key={task.id}
                 type="button"
                 onClick={() => onSelectTask(task.id)}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[var(--v2-bg-canvas)]"
+                className="-mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between gap-4 rounded-lg px-3 py-3.5 text-left transition-colors hover:bg-[var(--v2-bg-subtle)]"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 items-start gap-3">
                   {task.status === 'COMPLETED' ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--v2-success)]" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--v2-success)]" />
                   ) : (
-                    <Circle className="h-4 w-4 shrink-0" style={{ color: STATUS_META[task.status].color }} />
+                    <Circle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: STATUS_META[task.status].color }} />
                   )}
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium text-[var(--v2-text-primary)]">{task.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-[var(--v2-text-secondary)]">
+                    <p className="truncate text-[14.5px] text-[var(--v2-text-primary)]">{task.title}</p>
+                    <p className="gr-v2-nums mt-0.5 truncate text-xs text-[var(--v2-text-muted)]">
                       {goalMap.get(task.goalId)?.title} · 预计 {task.plannedMinutes} 分钟
                     </p>
                   </div>
                 </div>
-                <span className="gr-v2-nums shrink-0 text-xs text-[var(--v2-text-secondary)]">{task.dueDate}</span>
+                <span className="gr-v2-nums shrink-0 text-xs text-[var(--v2-text-muted)]">{task.dueDate.slice(5)}</span>
               </button>
             ))}
           </div>
@@ -154,66 +139,61 @@ export function GoalsSpaceView({
   const goalTasks = tasks.filter((t) => t.goalId === goal?.id);
 
   return (
-    <div className="gr-v2-scroll h-full overflow-y-auto px-4 py-7 sm:px-8">
-      <div className="mx-auto max-w-[880px] space-y-6">
-        {/* Goal selector pills */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            {goals.map((g) => {
-              const active = g.id === goal?.id;
-              return (
+    <div className="gr-v2-scroll h-full overflow-y-auto px-6 py-9 sm:px-10">
+      <div className="mx-auto max-w-[760px] space-y-7">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-4 text-xs">
+              {goals.map((g) => (
                 <button
                   key={g.id}
                   type="button"
                   onClick={() => setSelectedGoalId(g.id)}
-                  className="rounded-xl border px-3.5 py-2 text-[13px] font-medium transition-colors"
+                  className="transition-colors"
                   style={{
-                    borderColor: active ? 'var(--v2-accent)' : 'var(--v2-border)',
-                    backgroundColor: active ? 'var(--v2-bg-surface)' : 'transparent',
-                    color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-secondary)',
+                    color: g.id === goal?.id ? 'var(--v2-accent)' : 'var(--v2-text-muted)',
+                    fontWeight: g.id === goal?.id ? 500 : 400,
                   }}
                 >
                   {g.title}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <h1 className="gr-v2-serif text-[26px] font-normal tracking-tight">{goal?.title}</h1>
           </div>
           {goal && (
             <button
               type="button"
               onClick={() => onDiscussGoal(goal.id)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--v2-accent)] px-3.5 py-2 text-xs font-medium text-[var(--v2-accent-fg)] hover:bg-[var(--v2-accent-hover)]"
+              className="text-xs font-medium text-[var(--v2-accent)] hover:underline"
             >
-              <MessageSquare className="h-3.5 w-3.5" />
-              讨论此目标
+              讨论此目标 →
             </button>
           )}
-        </div>
+        </header>
 
-        {/* Focused 4-Tab Bar (replaces legacy 8-tab sprawl) */}
-        <div className="flex flex-wrap items-center gap-1 border-b border-[var(--v2-border)] pb-2">
+        <div className="flex items-center gap-5 border-b border-[var(--v2-border)] text-[13px]">
           {(
             [
-              { id: 'list', label: '清单 / 看板', icon: LayoutList },
-              { id: 'calendar', label: '周日历', icon: Calendar },
-              { id: 'stats', label: '复盘进度', icon: Clock },
-              { id: 'proposals', label: '方案记录', icon: FileDiff },
+              { id: 'list', label: '清单' },
+              { id: 'calendar', label: '日历' },
+              { id: 'stats', label: '复盘' },
+              { id: 'proposals', label: '方案记录' },
             ] as const
           ).map((tab) => {
-            const Icon = tab.icon;
             const active = viewTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setViewTab(tab.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors"
+                className="border-b-2 pb-2.5 transition-colors"
                 style={{
-                  backgroundColor: active ? 'var(--v2-bg-subtle)' : 'transparent',
-                  color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-secondary)',
+                  borderColor: active ? 'var(--v2-text-primary)' : 'transparent',
+                  color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-muted)',
+                  fontWeight: active ? 500 : 400,
                 }}
               >
-                <Icon className="h-3.5 w-3.5" />
                 {tab.label}
               </button>
             );
@@ -221,22 +201,22 @@ export function GoalsSpaceView({
         </div>
 
         {viewTab === 'list' && (
-          <div className="divide-y divide-[var(--v2-border)] rounded-2xl border border-[var(--v2-border)] bg-[var(--v2-bg-surface)]">
+          <div className="divide-y divide-[var(--v2-border)]">
             {goalTasks.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => onSelectTask(t.id)}
-                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-[var(--v2-bg-canvas)]"
+                className="-mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between gap-4 rounded-lg px-3 py-3.5 text-left hover:bg-[var(--v2-bg-subtle)]"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-[14px] font-medium">{t.title}</p>
-                  <p className="mt-0.5 text-xs text-[var(--v2-text-secondary)]">
-                    {t.stageTitle} · 已投 {t.actualMinutes} / 预计 {t.plannedMinutes} 分
+                  <p className="truncate text-[14.5px] text-[var(--v2-text-primary)]">{t.title}</p>
+                  <p className="gr-v2-nums mt-0.5 text-xs text-[var(--v2-text-muted)]">
+                    {t.stageTitle} · {t.actualMinutes}/{t.plannedMinutes} 分钟
                   </p>
                 </div>
-                <span className="gr-v2-nums shrink-0 text-xs font-medium" style={{ color: STATUS_META[t.status].color }}>
-                  {STATUS_META[t.status].label} · {t.dueDate}
+                <span className="gr-v2-nums shrink-0 text-xs" style={{ color: STATUS_META[t.status].color }}>
+                  {STATUS_META[t.status].label} · {t.dueDate.slice(5)}
                 </span>
               </button>
             ))}
@@ -244,27 +224,25 @@ export function GoalsSpaceView({
         )}
 
         {viewTab === 'proposals' && (
-          <div className="rounded-2xl border border-[var(--v2-border)] bg-[var(--v2-bg-surface)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-[14px] font-semibold">rev {proposal.revision} · 第 2 周排期调整方案</p>
-                <p className="mt-1 text-xs text-[var(--v2-text-secondary)]">{proposal.summary}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onOpenProposal(proposal.id)}
-                className="rounded-xl bg-[var(--v2-accent)] px-3.5 py-2 text-xs font-medium text-[var(--v2-accent-fg)]"
-              >
-                在右侧画布查看
-              </button>
+          <div className="flex items-center justify-between gap-4 border-b border-[var(--v2-border)] py-4">
+            <div>
+              <p className="text-[14px] font-medium">rev {proposal.revision} · 第 2 周排期调整</p>
+              <p className="mt-0.5 text-xs text-[var(--v2-text-secondary)]">{proposal.summary}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => onOpenProposal(proposal.id)}
+              className="shrink-0 text-xs font-medium text-[var(--v2-accent)] hover:underline"
+            >
+              打开审阅 →
+            </button>
           </div>
         )}
 
         {(viewTab === 'calendar' || viewTab === 'stats') && (
-          <div className="rounded-2xl border border-dashed border-[var(--v2-border-strong)] bg-[var(--v2-bg-surface)] p-8 text-center text-sm text-[var(--v2-text-secondary)]">
-            Slice 4 将在此视图内原生接入 {viewTab === 'calendar' ? 'FullCalendar 7 周负载投影' : 'ECharts 6 计划与实际复盘图表'}，复用同一份 TanStack Query 缓存。
-          </div>
+          <p className="py-12 text-center text-sm text-[var(--v2-text-muted)]">
+            将在 Slice 4 接入 {viewTab === 'calendar' ? 'FullCalendar 7 周负载日历' : 'ECharts 6 计划与实际统计'}。
+          </p>
         )}
       </div>
     </div>
@@ -278,29 +256,23 @@ interface SettingsV2ViewProps {
 
 export function SettingsV2View({ dark, onToggleDark }: SettingsV2ViewProps) {
   return (
-    <div className="gr-v2-scroll h-full overflow-y-auto px-4 py-8 sm:px-8">
-      <div className="mx-auto max-w-[640px] space-y-6">
-        <header>
-          <h1 className="gr-v2-serif text-2xl font-normal">模型与界面偏好</h1>
-          <p className="mt-1 text-xs text-[var(--v2-text-secondary)]">
-            Slice 5 接入真实 `/api/v1/settings/model` 与 `/api/v1/assistant/preferences`。
-          </p>
-        </header>
-
-        <div className="flex items-center justify-between rounded-2xl border border-[var(--v2-border)] bg-[var(--v2-bg-surface)] p-4">
+    <div className="gr-v2-scroll h-full overflow-y-auto px-6 py-10 sm:px-10">
+      <div className="mx-auto max-w-[600px] space-y-6">
+        <h1 className="gr-v2-serif text-[28px] font-normal">设置</h1>
+        <div className="flex items-center justify-between border-y border-[var(--v2-border)] py-4">
           <div>
-            <p className="text-[14px] font-medium">暖纸深浅色主题</p>
-            <p className="text-xs text-[var(--v2-text-secondary)]">
-              当前：{dark ? '暖炭深色（#1A1917）' : 'Claude 经典暖纸浅色（#FAF9F5）'}
+            <p className="text-[14px] font-medium">外观主题</p>
+            <p className="mt-0.5 text-xs text-[var(--v2-text-secondary)]">
+              {dark ? '深色暖炭（#191816）' : '浅色暖纸（#FAF9F5）'}
             </p>
           </div>
           <button
             type="button"
             onClick={onToggleDark}
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--v2-border-strong)] px-3.5 py-2 text-xs font-medium hover:bg-[var(--v2-bg-subtle)]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--v2-border-strong)] px-3 py-1.5 text-xs hover:bg-[var(--v2-bg-subtle)]"
           >
-            {dark ? <Sun className="h-4 w-4 text-[var(--v2-accent)]" /> : <Moon className="h-4 w-4 text-[var(--v2-accent)]" />}
-            切换为{dark ? '浅色' : '深色'}
+            {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            切换
           </button>
         </div>
       </div>
