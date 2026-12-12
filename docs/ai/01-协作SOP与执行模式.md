@@ -37,4 +37,4 @@ COMPOSE_PROJECT_NAME=goalroute-wt1 POSTGRES_HOST_PORT=5433 BACKEND_HOST_PORT=800
 1. **全平台入口一致**：`AGENTS.md`、`CLAUDE.md`、`.cursor/rules/00-goalroute-sop.mdc`、`.github/copilot-instructions.md` 统一指向根 `AGENTS.md` 的 Pre-Flight 与 Hard Stop Gate。
 2. **分支与提交**：Mode 0 允许直提 `main`，Mode 1/2 须开短分支走 Squash PR；提交与 PR 标题均遵循 Conventional Commits + 中文摘要（如 `feat(chat): 支持草稿恢复`），由 `.githooks/commit-msg` 与 CI 自动拦截。
 3. **本地极速 Hook**（`make hooks` 启用）：每次 `git commit` 自动跑 9 项 `harness_check.py` + `scan_secrets.py`（< 2 秒，不写 `.pyc` 缓存）。
-4. **模块验证与红队审查**：推送/PR 前按影响面跑 `make lint-be`、`make test-be`、`make test-fe`、`make build-fe`；高风险改动必经 `make review-pack` + Mode 3 验收。
+4. **模块验证、清扫与红队审查**：推送/PR 前按影响面跑 `make lint-be`、`make test-be`、`make test-fe`、`make build-fe`；每次完工前必跑 `make clean` 清除临时残留并核对保留文件命名整齐；高风险改动必经 `make review-pack` + Mode 3 验收。

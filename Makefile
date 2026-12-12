@@ -1,7 +1,7 @@
 # GoalRoute cross-platform developer entrypoints (macOS / Linux / WSL / Docker).
 # Windows PowerShell equivalents live in scripts/windows/*.ps1.
 
-.PHONY: help hooks facts harness secret-scan new-task review-pack up down migrate test-be lint-be test-fe build-fe check
+.PHONY: help hooks clean facts harness secret-scan new-task review-pack up down migrate test-be lint-be test-fe build-fe check
 
 PYTHON ?= python3 -B
 COMPOSE ?= docker compose
@@ -9,6 +9,7 @@ COMPOSE ?= docker compose
 help:
 	@echo "GoalRoute targets:"
 	@echo "  make hooks        Enable repo-managed .githooks (pre-commit + commit-msg)"
+	@echo "  make clean        Remove transient residue (.DS_Store, __pycache__, frontend/dist, /tmp packs)"
 	@echo "  make facts        Print live repository facts (Git, Alembic, routes, tests)"
 	@echo "  make harness      Run all 9 mechanical governance & SOP hygiene gates"
 	@echo "  make secret-scan  Run plaintext secret scan on tracked files"
@@ -26,6 +27,13 @@ help:
 hooks:
 	git config core.hooksPath .githooks
 	@echo "Enabled git hooks at .githooks/ (pre-commit + commit-msg)."
+
+clean:
+	@find . -name ".DS_Store" -not -path "./.git/*" -not -path "./frontend/node_modules/*" -delete
+	@find . -name "__pycache__" -type d -not -path "./.git/*" -not -path "./frontend/node_modules/*" -exec rm -rf {} +
+	@rm -rf frontend/dist
+	@rm -f /tmp/goalroute-review-pack.md /tmp/ego-browser-skill.md
+	@echo "Cleaned transient workspace residue (.DS_Store, __pycache__, frontend/dist, temp packs)."
 
 new-task:
 	@test -n "$(SLUG)" || (echo "Usage: make new-task SLUG=<short-slug>" >&2; exit 2)
