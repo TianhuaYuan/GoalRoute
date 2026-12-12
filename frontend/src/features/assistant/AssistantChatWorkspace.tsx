@@ -129,7 +129,7 @@ export function AssistantChatWorkspace({
                     </div>
 
                     {msg.actionCard && (
-                      <div className="rounded-3xl bg-[var(--m3-surface-low)] p-4">
+                      <div className="gr-v2-card rounded-3xl p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <p className="text-[14px] font-medium">{msg.actionCard.title}</p>
@@ -182,7 +182,10 @@ export function AssistantChatWorkspace({
               </button>
             </div>
           )}
-          <div className="flex items-center gap-2 rounded-[28px] bg-[var(--m3-surface-low)] px-5 py-2.5 transition-colors focus-within:bg-[var(--m3-surface-container)]">
+          <div
+            className="flex items-center gap-2 rounded-full bg-[var(--m3-card)] py-2 pl-5 pr-2 transition-shadow focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/25"
+            style={{ border: '1px solid var(--m3-hairline)', boxShadow: 'var(--m3-shadow-float)' }}
+          >
             <input
               type="text"
               value={draft}

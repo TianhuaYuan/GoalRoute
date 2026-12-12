@@ -1,12 +1,18 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import type { TaskStatus } from '../../types';
-import type { V2ExecutionLogItem, V2GoalSummary, V2TaskItem } from '../workspace/v2DemoData';
+import type {
+  V2ExecutionLogItem,
+  V2GoalSummary,
+  V2ProposalDiffItem,
+  V2TaskItem,
+} from '../workspace/v2DemoData';
 
 interface TaskExecutionDrawerProps {
   task: V2TaskItem;
   goal: V2GoalSummary | undefined;
   logs: V2ExecutionLogItem[];
+  pendingDiff?: V2ProposalDiffItem | null;
   onClose: () => void;
   onStatusChange: (taskId: string, status: TaskStatus) => void;
   onAddLog: (taskId: string, minutes: number, outcome: '完成内容' | '受阻原因', note: string) => void;
@@ -46,6 +52,7 @@ export function TaskExecutionDrawer({
   task,
   goal,
   logs,
+  pendingDiff,
   onClose,
   onStatusChange,
   onAddLog,
@@ -66,20 +73,21 @@ export function TaskExecutionDrawer({
   return (
     <aside
       aria-label="站点详情与执行记录"
-      className="flex h-full flex-col bg-[var(--m3-surface-low)] text-[var(--m3-on-surface)]"
+      className="flex h-full flex-col bg-[var(--m3-card)] text-[var(--m3-on-surface)]"
+      style={{ borderLeft: '1px solid var(--m3-hairline)' }}
     >
-      <header className="flex items-start justify-between gap-3 px-6 pb-4 pt-5">
+      <header className="flex items-start justify-between gap-3 px-6 pb-4 pt-6">
         <div className="min-w-0">
-          <p className="truncate text-xs text-[var(--m3-on-surface-variant)]">
-            {goal?.title ?? '目标'} · {task.stageTitle}
+          <p className="truncate text-[12px] font-medium text-[var(--m3-on-surface-muted)]" title={goal?.title}>
+            {task.stageTitle}
           </p>
-          <h2 className="mt-1 text-[17px] font-medium leading-snug">{task.title}</h2>
+          <h2 className="mt-1 text-[18px] font-semibold leading-snug tracking-[-0.02em]">{task.title}</h2>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="关闭站点面板"
-          className="rounded-full p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+          className="rounded-full p-1.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)]"
         >
           <X className="h-4 w-4" />
         </button>
@@ -97,7 +105,7 @@ export function TaskExecutionDrawer({
                 onClick={() => onStatusChange(task.id, opt.value)}
                 className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
                 style={{
-                  backgroundColor: active ? opt.activeBg : 'var(--m3-bg)',
+                  backgroundColor: active ? opt.activeBg : 'var(--m3-surface-low)',
                   color: active ? opt.activeColor : 'var(--m3-on-surface-variant)',
                 }}
               >
@@ -107,22 +115,48 @@ export function TaskExecutionDrawer({
           })}
         </div>
 
-        {/* Clean Metadata Tonal Card (ZERO harsh borders) */}
-        <div className="space-y-2 rounded-2xl bg-[var(--m3-bg)] p-4 text-xs">
-          <div className="flex items-center justify-between text-[var(--m3-on-surface-variant)]">
+        {/* AI Pending Adjustment Rationale Card (Moved here from main route to keep route ultra-clean!) */}
+        {pendingDiff && (
+          <div
+            className="relative space-y-1.5 overflow-hidden rounded-2xl p-4 text-xs"
+            style={{ backgroundColor: 'var(--m3-ghost-bg)', border: '1px solid var(--m3-ghost-border)' }}
+          >
+            <span
+              aria-hidden="true"
+              className="absolute bottom-3 left-0 top-3 w-[3px] rounded-r-full"
+              style={{ background: 'var(--m3-gemini-rail)' }}
+            />
+            <div className="gr-v2-nums flex items-center gap-1.5 font-semibold text-[var(--m3-on-primary-container)]">
+              <span>AI 建议调整</span>
+              <span className="opacity-65 line-through">{task.dueDate.slice(5)}</span>
+              <ArrowRight className="h-3 w-3" />
+              <span>{pendingDiff.newDueDate?.slice(5) ?? '顺延'}</span>
+              <span>· 预计 {pendingDiff.plannedMinutes} 分</span>
+            </div>
+            <p className="leading-relaxed text-[var(--m3-on-surface-variant)]">{pendingDiff.reason}</p>
+          </div>
+        )}
+
+        {/* Clean Metadata Surface */}
+        <div className="space-y-2 rounded-2xl bg-[var(--m3-bg)] p-4 text-xs" style={{ border: '1px solid var(--m3-hairline)' }}>
+          <div className="flex items-center justify-between text-[var(--m3-on-surface-muted)]">
             <span className="gr-v2-nums">截止 {task.dueDate}</span>
-            <span className="gr-v2-nums font-medium text-[var(--m3-on-surface)]">
+            <span className="gr-v2-nums font-semibold text-[var(--m3-on-surface)]">
               已投 {task.actualMinutes} / {task.plannedMinutes} 分钟
             </span>
           </div>
           <p className="leading-relaxed text-[var(--m3-on-surface-variant)]">
-            <span className="font-medium text-[var(--m3-on-surface)]">完成标准：</span>
+            <span className="font-semibold text-[var(--m3-on-surface)]">完成标准：</span>
             {task.completionCriteria}
           </p>
         </div>
 
-        {/* Quick Log Form on Elevated White/Dark Surface */}
-        <form onSubmit={handleSubmit} className="space-y-3 rounded-2xl bg-[var(--m3-bg)] p-4">
+        {/* Quick Log Form */}
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-3 rounded-2xl bg-[var(--m3-bg)] p-4"
+          style={{ border: '1px solid var(--m3-hairline)' }}
+        >
           <div className="flex items-center justify-between">
             <h3 className="text-[13px] font-medium">记录本次投入</h3>
             <div className="inline-flex rounded-full bg-[var(--m3-surface-low)] p-0.5 text-xs">
@@ -193,12 +227,16 @@ export function TaskExecutionDrawer({
 
         {/* Execution History */}
         <div className="space-y-2">
-          <h3 className="px-1 text-xs font-medium text-[var(--m3-on-surface-variant)]">执行历史（{logs.length}）</h3>
+          <h3 className="px-1 text-xs font-semibold text-[var(--m3-on-surface-muted)]">执行历史（{logs.length}）</h3>
           {logs.length === 0 ? (
             <p className="px-1 text-xs text-[var(--m3-on-surface-muted)]">暂无记录。</p>
           ) : (
             logs.map((log) => (
-              <div key={log.id} className="rounded-2xl bg-[var(--m3-bg)] px-4 py-3 text-xs">
+              <div
+                key={log.id}
+                className="rounded-2xl bg-[var(--m3-bg)] px-4 py-3 text-xs"
+                style={{ border: '1px solid var(--m3-hairline)' }}
+              >
                 <div className="flex items-center justify-between">
                   <span
                     className="font-medium"
@@ -215,11 +253,11 @@ export function TaskExecutionDrawer({
         </div>
       </div>
 
-      <footer className="px-6 py-3.5">
+      <footer className="px-6 py-4" style={{ borderTop: '1px solid var(--m3-hairline)' }}>
         <button
           type="button"
           onClick={() => onAskAssistant(task)}
-          className="w-full rounded-full bg-[var(--m3-surface-container)] py-2 text-xs font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-high)]"
+          className="w-full rounded-full bg-[var(--m3-surface-low)] py-2.5 text-xs font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)]"
         >
           带这条站点进入深度对话
         </button>

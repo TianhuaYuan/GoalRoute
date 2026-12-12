@@ -84,9 +84,9 @@ export function TodayFocusView({
                     key={task.id}
                     type="button"
                     onClick={() => onSelectTask(task.id)}
-                    className="flex w-full items-center justify-between gap-4 rounded-2xl px-4 py-3.5 text-left transition-colors hover:brightness-[0.98]"
+                    className="gr-v2-card flex w-full items-center justify-between gap-4 rounded-[18px] px-5 py-4 text-left"
                     style={{
-                      backgroundColor: isSelected ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
+                      borderColor: isSelected ? 'var(--m3-primary)' : undefined,
                     }}
                   >
                     <div className="flex min-w-0 items-center gap-3">
@@ -126,9 +126,9 @@ export function TodayFocusView({
                   key={task.id}
                   type="button"
                   onClick={() => onSelectTask(task.id)}
-                  className="flex w-full items-center justify-between gap-4 rounded-2xl px-4 py-3.5 text-left transition-colors hover:brightness-[0.98]"
+                  className="gr-v2-card flex w-full items-center justify-between gap-4 rounded-[18px] px-5 py-4 text-left"
                   style={{
-                    backgroundColor: isSelected ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
+                    borderColor: isSelected ? 'var(--m3-primary)' : undefined,
                   }}
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -176,11 +176,11 @@ export function SettingsV2View({ dark, onToggleDark }: SettingsV2ViewProps) {
           </p>
         </header>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[var(--m3-surface-low)] px-5 py-4">
+        <div className="gr-v2-card flex flex-wrap items-center justify-between gap-4 rounded-3xl px-6 py-5">
           <div>
-            <p className="text-[14.5px] font-medium">深浅色外观</p>
-            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-variant)]">
-              {dark ? 'Google Gemini 深色（#131314）' : 'Google Material 3 浅色（#FFFFFF / #F0F4F9）'}
+            <p className="text-[15px] font-medium">深浅色外观</p>
+            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
+              {dark ? 'Google Gemini 深邃夜色（#15171A）' : 'Google M3 瓷雾浅色（#F8FAFD / #FFFFFF）'}
             </p>
           </div>
           <button
@@ -193,25 +193,25 @@ export function SettingsV2View({ dark, onToggleDark }: SettingsV2ViewProps) {
           </button>
         </div>
 
-        <div className="space-y-3 rounded-3xl bg-[var(--m3-surface-low)] px-5 py-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-medium">
+        <div className="gr-v2-card space-y-3 rounded-3xl px-6 py-5">
+          <div className="flex items-center gap-2 text-[15px] font-medium">
             <SlidersHorizontal className="h-4 w-4 text-[var(--m3-primary)]" />
             <span>默认路线容量与临期窗口</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl bg-[var(--m3-bg)] px-4 py-3">
-              <p className="text-xs text-[var(--m3-on-surface-variant)]">每周默认可用上限</p>
-              <p className="gr-v2-nums mt-1 text-[15px] font-medium">300 分钟 / 周</p>
+            <div className="rounded-2xl bg-[var(--m3-bg)] px-4 py-3" style={{ border: '1px solid var(--m3-hairline)' }}>
+              <p className="text-xs text-[var(--m3-on-surface-muted)]">每周默认可用上限</p>
+              <p className="gr-v2-nums mt-1 text-[15px] font-semibold">300 分钟 / 周</p>
             </div>
-            <div className="rounded-2xl bg-[var(--m3-bg)] px-4 py-3">
-              <p className="text-xs text-[var(--m3-on-surface-variant)]">临期提醒窗口</p>
-              <p className="gr-v2-nums mt-1 text-[15px] font-medium">提前 3 天提醒</p>
+            <div className="rounded-2xl bg-[var(--m3-bg)] px-4 py-3" style={{ border: '1px solid var(--m3-hairline)' }}>
+              <p className="text-xs text-[var(--m3-on-surface-muted)]">临期提醒窗口</p>
+              <p className="gr-v2-nums mt-1 text-[15px] font-semibold">提前 3 天提醒</p>
             </div>
           </div>
         </div>
 
-        <div className="space-y-2 rounded-3xl bg-[var(--m3-surface-low)] px-5 py-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-medium">
+        <div className="gr-v2-card space-y-2 rounded-3xl px-6 py-5">
+          <div className="flex items-center gap-2 text-[15px] font-medium">
             <ShieldCheck className="h-4 w-4 text-[var(--m3-success)]" />
             <span>AI 路线写入护栏（强约束）</span>
           </div>

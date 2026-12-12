@@ -171,21 +171,33 @@ export function V2WorkspacePreview() {
   const renderSidebar = (forceExpanded: boolean) => {
     const expanded = forceExpanded ? true : sidebarOpen;
     return (
-      <div className="flex h-full flex-col bg-[var(--m3-surface-low)] text-[var(--m3-on-surface)]">
-        {/* Gemini-style Hamburger + Wordmark (ZERO vertical border!) */}
-        <div className={`flex h-14 items-center ${expanded ? 'gap-2 px-3.5' : 'justify-center'}`}>
+      <div
+        className="flex h-full flex-col bg-[var(--m3-sidebar)] text-[var(--m3-on-surface)]"
+        style={{ borderRight: '1px solid var(--m3-hairline)' }}
+      >
+        {/* Gemini-style Hamburger + Refined Wordmark */}
+        <div className={`flex h-15 items-center ${expanded ? 'gap-2.5 px-3.5' : 'justify-center'}`}>
           <button
             type="button"
             onClick={() => (forceExpanded ? setMobileMenuOpen(false) : setSidebarOpen((v) => !v))}
             aria-label={expanded ? '收起导航栏' : '展开导航栏'}
-            className="rounded-full p-2.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+            className="rounded-full p-2 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
           >
             {forceExpanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
-          {expanded && <span className="text-[18px] font-medium tracking-[-0.02em]">GoalRoute</span>}
+          {expanded && (
+            <span className="inline-flex items-center gap-2 text-[17px] font-semibold tracking-[-0.03em]">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ background: 'var(--m3-gemini-rail)' }}
+              />
+              GoalRoute
+            </span>
+          )}
         </div>
 
-        {/* Gemini Signature Tonal New-Plan Pill Button */}
+        {/* Elevated White New-Plan Pill Button */}
         <div className={`px-3 pb-4 pt-1 ${expanded ? '' : 'flex justify-center'}`}>
           <button
             type="button"
@@ -197,7 +209,7 @@ export function V2WorkspacePreview() {
               setMobileMenuOpen(false);
             }}
             title="新建规划对话"
-            className={`inline-flex items-center rounded-full bg-[var(--m3-surface-container)] text-[13.5px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-high)] ${
+            className={`gr-v2-card inline-flex items-center rounded-full text-[13.5px] font-medium text-[var(--m3-on-surface)] ${
               expanded ? 'gap-2.5 px-4 py-2.5' : 'h-10 w-10 justify-center'
             }`}
           >
@@ -397,6 +409,15 @@ export function V2WorkspacePreview() {
                     task={selectedTask}
                     goal={goals.find((g) => g.id === selectedTask.goalId)}
                     logs={logs.filter((l) => l.taskId === selectedTask.id)}
+                    pendingDiff={
+                      proposal.status === 'PENDING_REVIEW'
+                        ? proposal.diffs.find(
+                            (d) =>
+                              d.operation === 'UPDATE' &&
+                              (d.targetTaskId === selectedTask.id || d.title === selectedTask.title),
+                          ) ?? null
+                        : null
+                    }
                     onClose={() => setSelectedTaskId(null)}
                     onStatusChange={handleStatusChange}
                     onAddLog={handleAddLog}
