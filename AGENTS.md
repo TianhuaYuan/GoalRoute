@@ -13,10 +13,11 @@
 ## 2. 常用命令（macOS / Linux / CI）
 
 ```bash
+make hooks                          # 首次克隆启用 .githooks（pre-commit + commit-msg）
 python3 scripts/repo_facts.py       # 查看实时迁移头、测试与路由快照
 python3 scripts/harness_check.py    # 运行 7 项机械治理与文档卫生门禁
 python3 scripts/scan_secrets.py     # 明文密钥扫描
-make up / make test-be / make test-fe / make lint   # Docker 容器化启停与验证
+make up / make test-be / make test-fe / make lint-be   # Docker 容器化启停与验证
 ```
 
 > Windows 环境等效脚本收纳在 `scripts/windows/*.ps1`。
@@ -29,6 +30,7 @@ make up / make test-be / make test-fe / make lint   # Docker 容器化启停与�
 | 改动前端页面 / 样式 / 状态 | [`frontend/AGENTS.md`](frontend/AGENTS.md)、[`PRODUCT.md`](PRODUCT.md)、[`docs/design/05-visual-direction-and-tokens.md`](docs/design/05-visual-direction-and-tokens.md) |
 | 改动规划引擎 / Proposal / 确认流 | [`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md)、[`docs/design/03-agent-runtime.md`](docs/design/03-agent-runtime.md) |
 | 多 Agent / 跨模型协作与交接 | [`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)、[`docs/active/README.md`](docs/active/README.md) |
+| 分支、提交、Hook 与编码规范 | [`docs/dev/contributing.md`](docs/dev/contributing.md)（Conventional Commits + 中文摘要） |
 | 了解当前阶段与阻塞项 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)、[`docs/architecture.md`](docs/architecture.md)、[`docs/requirements.md`](docs/requirements.md) |
 | 架构历史决策（ADR） | [`docs/decisions/`](docs/decisions/)（新增决策一律写 `NNNN-*.md`） |
 

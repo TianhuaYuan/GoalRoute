@@ -34,6 +34,7 @@ LINE_BUDGETS: dict[str, int] = {
     "frontend/AGENTS.md": 60,
     "docs/PROJECT_STATUS.md": 80,
     "docs/ai/WORKFLOW.md": 150,
+    "docs/dev/contributing.md": 120,
 }
 
 HANDOFF_REQUIRED_KEYS = {
@@ -133,6 +134,7 @@ def check_active_docs_hygiene() -> list[str]:
         REPO_ROOT / "frontend" / "AGENTS.md",
         REPO_ROOT / "docs" / "PROJECT_STATUS.md",
         REPO_ROOT / "docs" / "ai" / "WORKFLOW.md",
+        REPO_ROOT / "docs" / "dev" / "contributing.md",
     ]
     active_dir = REPO_ROOT / "docs" / "active"
     if active_dir.exists():

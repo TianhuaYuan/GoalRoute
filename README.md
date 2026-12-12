@@ -33,6 +33,7 @@ python3 scripts/scan_secrets.py     # 明文密钥扫描（支持 --history 扫�
 
 ```bash
 cp .env.example .env                # 至少修改 POSTGRES_PASSWORD
+make hooks                          # 启用本地极速 Git Hook（harness + 密钥扫描 + 提交格式）
 make up                             # 启动 db + backend + 自动迁移 + frontend-app (:8080)
 make down                           # 停止容器（保留数据卷）
 make lint-be                        # 容器内运行 ruff + mypy
@@ -114,7 +115,7 @@ GoalRoute/
 
 ## 阅读入口
 
-1. **Agent 协作与工程门禁**：[`AGENTS.md`](AGENTS.md) · [`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md) · [`docs/decisions/0013-agentic-harness-os.md`](docs/decisions/0013-agentic-harness-os.md)
+1. **Agent 协作与开发规范**：[`AGENTS.md`](AGENTS.md) · [`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md) · [`docs/dev/contributing.md`](docs/dev/contributing.md) · [`docs/decisions/0013-agentic-harness-os.md`](docs/decisions/0013-agentic-harness-os.md)
 2. **现状与架构基线**：[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) · [`docs/architecture.md`](docs/architecture.md) · [`docs/requirements.md`](docs/requirements.md)
 3. **契约与数据模型**：[`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md) · [`docs/design/02-data-model.md`](docs/design/02-data-model.md) · [`docs/design/api-skeleton.md`](docs/design/api-skeleton.md)
 4. **运行与运维**：[`docs/dev/docker.md`](docs/dev/docker.md) · [`docs/dev/operations.md`](docs/dev/operations.md) · [`docs/ai/MODEL_PROVIDER_SETUP.md`](docs/ai/MODEL_PROVIDER_SETUP.md)

@@ -1,13 +1,14 @@
 # GoalRoute cross-platform developer entrypoints (macOS / Linux / WSL / Docker).
 # Windows PowerShell equivalents live in scripts/windows/*.ps1.
 
-.PHONY: help facts harness secret-scan up down migrate test-be lint-be test-fe build-fe check
+.PHONY: help hooks facts harness secret-scan up down migrate test-be lint-be test-fe build-fe check
 
 PYTHON ?= python3
 COMPOSE ?= docker compose
 
 help:
 	@echo "GoalRoute targets:"
+	@echo "  make hooks        Enable repo-managed .githooks (pre-commit + commit-msg)"
 	@echo "  make facts        Print live repository facts (Git, Alembic, routes, tests)"
 	@echo "  make harness      Run all 7 mechanical governance & doc hygiene gates"
 	@echo "  make secret-scan  Run plaintext secret scan on tracked files"
@@ -19,6 +20,10 @@ help:
 	@echo "  make test-fe      Run frontend Vitest suite inside frontend container"
 	@echo "  make build-fe     Run frontend tsc -b && vite build (VITE_DATA_SOURCE=api)"
 	@echo "  make check        Run local host checks (harness + secret-scan + facts)"
+
+hooks:
+	git config core.hooksPath .githooks
+	@echo "Enabled git hooks at .githooks/ (pre-commit + commit-msg)."
 
 facts:
 	$(PYTHON) scripts/repo_facts.py

@@ -105,6 +105,9 @@ jobs:
       - name: Run mechanical governance and repository hygiene gates
         run: python scripts/harness_check.py
 
+      - name: Validate HEAD commit message format
+        run: python scripts/check_commit_msg.py --git-head
+
       - name: Print live repository facts
         run: python scripts/repo_facts.py
 

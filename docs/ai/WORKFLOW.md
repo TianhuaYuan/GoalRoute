@@ -30,11 +30,11 @@ COMPOSE_PROJECT_NAME=goalroute-wt1 POSTGRES_HOST_PORT=5433 BACKEND_HOST_PORT=800
 - **跨会话交接**：仅当任务中途暂停需切换会话/模型时，写入 `docs/active/HANDOFF.json`（7 字段规范见 [`docs/active/README.md`](../active/README.md)）；恢复并合入前删除。
 - **长期决策沉淀**：若改动改变架构、契约或长期约定，写入 `docs/decisions/NNNN-topic.md`（ADR）；禁止在其他文档重复抄写动态测试数或迁移号。
 
-## 4. 提交前机械门禁（Merge Gate）
+## 4. 提交与合入机械门禁（详规则见 [`../dev/contributing.md`](../dev/contributing.md)）
 
-每次合入 `main` 前必须执行并如实汇报（未跑项标 `Not Verified`）：
+每次提交与合入必须满足（未执行项标 `Not Verified`）：
 
-1. `python3 scripts/harness_check.py`（文档行数预算、零死链、禁库、单 Alembic head、防宿主机路径泄露、论文清单完整性）。
-2. `python3 scripts/scan_secrets.py`（明文密钥扫描）。
-3. 受影响模块的真实自动化检查（`ruff` / `mypy` / `pytest` / `tsc -b` / `vitest`）。
-4. 若触碰高风险路径，附带一次 Mode 3 对抗式审查结论。
+1. **分支与提交**：Mode 0 允许直提 `main`，Mode 1/2 须开短分支走 Squash PR；提交信息遵循 Conventional Commits + 中文摘要（如 `feat(chat): 支持草稿恢复`），由 `.githooks/commit-msg` 与 CI 自动校验。
+2. **本地极速 Hook**（`make hooks` 启用）：每次 `git commit` 自动跑 `harness_check.py` + `scan_secrets.py`（< 2 秒）。
+3. **模块自动化验证**：推送/PR 前按影响面跑 `make lint-be`、`make test-be`、`make test-fe`、`make build-fe`。
+4. **对抗式审查**：触碰高风险路径时，附带一次 Mode 3 干净上下文审查结论。
