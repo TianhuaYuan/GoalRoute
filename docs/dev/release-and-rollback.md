@@ -75,7 +75,7 @@ Invoke-WebRequest http://127.0.0.1:8000/api/v1/ready -UseBasicParsing  # {"statu
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/diagnostics/metrics
 ```
 
-`docker compose build backend` 走默认 `dev` target；`scripts/build-runtime.ps1` 走 `--target runtime`，把当前 HEAD 的完整 SHA 与 7 位短 SHA 作为标签并做导入冒烟。两者都只构建，不部署、不推仓库；证据见 [`2026-11-20-image-tag`](../testing/evidence/2026-11-20-image-tag/README.md)。
+`docker compose build backend` 走默认 `dev` target；`scripts/windows/build-runtime.ps1` 走 `--target runtime`，把当前 HEAD 的完整 SHA 与 7 位短 SHA 作为标签并做导入冒烟。两者都只构建，不部署、不推仓库；证据见 [`2026-11-20-image-tag`](../archive/README.md)。
 
 发布后至少观察：`/health`、`/api/v1/ready` 返回 `ok`，`docker compose logs --tail 50 backend` 无未捕获异常，`diagnostics/metrics` 里 5xx 计数未增长。
 

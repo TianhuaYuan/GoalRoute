@@ -1,5 +1,5 @@
-# Minimal CI: tests and build only. No deployment, no paid services.
-# Authorization: docs/ai/DECISIONS.md D-2026-11-04-06 (user-authorized, revocable).
+# Minimal CI: tests, mechanical harness, secret scan, and build only. No deployment, no paid services.
+# Authorization: docs/archive/2026-11-governance-summary.md (D-2026-11-04-06) & docs/decisions/0013-agentic-harness-os.md.
 #
 # Backend: real PostgreSQL 16 service container, apply migrations, run pytest.
 # Frontend: Node 22, npm ci, production build.
@@ -91,6 +91,22 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  harness-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run mechanical governance and repository hygiene gates
+        run: python scripts/harness_check.py
+
+      - name: Print live repository facts
+        run: python scripts/repo_facts.py
 
   secret-scan:
     runs-on: ubuntu-latest

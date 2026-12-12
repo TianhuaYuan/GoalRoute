@@ -97,7 +97,7 @@ docker compose --profile frontend-dev up -d frontend-dev   # http://localhost:51
 | 方案/拒绝历史 | 独立历史页已提供 | `GET /goals/{goalId}/proposals`；前端 `/goals/:goalId/proposals`（#178，只读）；目标详情仍有审计时间线「变更历史」 |
 | 前端改造（时间脊柱 / 去卡片 / Token） | 已实现 | 目标详情时间脊柱（PR #123）、目标/仪表盘/方案预览去卡片（#116/#117/#121）、Token 主题体系（PR #108） |
 | 方案差异左右对照 | 已实现 | PR #124（`dfa17a5`）左右对照、删除线与理由短句；jsdom 用例 + 九页截图中的方案预览/差异页；交互细节仍以用例为准 |
-| 三个安全缺陷修复 | 已验证 | CSRF 非 ASCII 500、登录时序枚举、`load_proposal` 越权纵深；`docs/security/security-report.md`、`backend/tests/security/` |
+| 三个安全缺陷修复 | 已验证 | CSRF 非 ASCII 500、登录时序枚举、`load_proposal` 越权纵深；`docs/testing/security-report.md`、`backend/tests/security/` |
 | 真实模型 provider | 已接入（质量未系统评测） | `MODEL_PROVIDER=openai`、`MODEL_BASE_URL=https://api.deepseek.com`、`MODEL_NAME=deepseek-flash`、`MODEL_API_KEY` 已配置；运行时诊断 `effective=openai`、`fallback=false`；也可在 `/settings/model` 页面改；无 key 时仍回退 mock/确定性 |
 | 模型配置页（运行期热更新） | 已上线（#194） | `/settings/model`：provider / Base URL / 模型名 / 密钥 / 超时；逐字段「数据库非空值 > `.env` > 默认」，显式 `mock` 可覆盖 `.env`；密钥 Fernet 加密、只回显末四位，解不开标记 `undecryptable` 并回落确定性 planner；变更写 `model_settings_audits`；保存后下一次生成生效，无需重启或重建容器 |
 | 规划器评测（可复跑） | 已完成（基线为 mock） | `backend/scripts/evaluate_planner.py`；[评测报告](../testing/planner-eval-2026-11-04.md)；真实端点采样见 `docs/testing/evidence/2026-11-13/real-provider/` |

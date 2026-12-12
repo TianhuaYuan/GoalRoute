@@ -368,7 +368,7 @@ GoalRoute 把「AI 生成的计划」处理为需要显式确认的结构化方�
 | 生成提示词版本 | [`../ai/prompts/planner-v2.md`](../ai/prompts/planner-v2.md)（v2.3 现行；v1 已废弃留档） |
 | 备份/恢复与发布回滚 | [`../dev/release-and-rollback.md`](../dev/release-and-rollback.md)、`scripts/backup.ps1`、`scripts/restore.ps1` |
 | 性能基线脚本 | [`../../backend/scripts/measure_latency.py`](../../backend/scripts/measure_latency.py) |
-| 决策记录 | [`../ai/DECISIONS.md`](../ai/DECISIONS.md) |
-| 任务台账 | [`../ai/TASK_LEDGER.md`](../ai/TASK_LEDGER.md) |
+| 决策记录 | [`../archive/2026-11-governance-summary.md`](../archive/2026-11-governance-summary.md) |
+| 任务台账 | [`../archive/2026-11-governance-summary.md`](../archive/2026-11-governance-summary.md) |
 | 演示与交付 | [`../demo/end-to-end-demo.md`](../demo/end-to-end-demo.md)、[`../demo/delivery-checklist.md`](../demo/delivery-checklist.md) |
 | 架构图源码 | [`06-diagrams.md`](06-diagrams.md) |

@@ -1,0 +1,58 @@
+# GoalRoute cross-platform developer entrypoints (macOS / Linux / WSL / Docker).
+# Windows PowerShell equivalents live in scripts/windows/*.ps1.
+
+.PHONY: help facts harness secret-scan up down migrate test-be lint-be test-fe build-fe check
+
+PYTHON ?= python3
+COMPOSE ?= docker compose
+
+help:
+	@echo "GoalRoute targets:"
+	@echo "  make facts        Print live repository facts (Git, Alembic, routes, tests)"
+	@echo "  make harness      Run all 7 mechanical governance & doc hygiene gates"
+	@echo "  make secret-scan  Run plaintext secret scan on tracked files"
+	@echo "  make up           Start core Docker stack (db + backend + frontend-app) and migrate"
+	@echo "  make down         Stop Docker stack (preserves database volume)"
+	@echo "  make migrate      Apply Alembic migrations to head"
+	@echo "  make lint-be      Run ruff + mypy inside backend container"
+	@echo "  make test-be      Run isolated PostgreSQL backend test suite via compose test profile"
+	@echo "  make test-fe      Run frontend Vitest suite inside frontend container"
+	@echo "  make build-fe     Run frontend tsc -b && vite build (VITE_DATA_SOURCE=api)"
+	@echo "  make check        Run local host checks (harness + secret-scan + facts)"
+
+facts:
+	$(PYTHON) scripts/repo_facts.py
+
+harness:
+	$(PYTHON) scripts/harness_check.py
+
+secret-scan:
+	$(PYTHON) scripts/scan_secrets.py
+
+up:
+	$(COMPOSE) up -d db backend
+	$(COMPOSE) exec -T backend alembic upgrade head
+	$(COMPOSE) up -d frontend-app
+
+down:
+	$(COMPOSE) down
+
+migrate:
+	$(COMPOSE) exec -T backend alembic upgrade head
+	$(COMPOSE) exec -T backend alembic current
+
+lint-be:
+	$(COMPOSE) exec -T backend ruff check .
+	$(COMPOSE) exec -T backend mypy
+
+test-be:
+	$(COMPOSE) --profile test up --abort-on-container-exit --exit-code-from backend-test backend-test
+	$(COMPOSE) --profile test rm -f -s -v db-test backend-test
+
+test-fe:
+	$(COMPOSE) --profile frontend run --rm frontend npm test
+
+build-fe:
+	$(COMPOSE) --profile frontend run --rm -e VITE_DATA_SOURCE=api frontend npm run build
+
+check: harness secret-scan facts

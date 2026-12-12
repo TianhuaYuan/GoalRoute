@@ -4,7 +4,7 @@
 >
 > **全部业务用例当前都不可标 Pass。** 已执行的仅限工程健康检查（后端 pytest 5 passed、前端 build 通过），不是本文件任何用例。下表「当前状态」是编写时的状态。执行人只有在前置满足且证据符合 `../STRATEGY.md` §10 时，才可以在给程序总负责人的回报里改为 Pass 或 Fail。不要只改本文件的状态来表示通过。
 >
-> 【最新状态 2026-11-04 校对】本机开发环境的业务 API、`0001`→`0004` 迁移、Proposal 持久化与 Confirm Apply 已落地，后端 `pytest -q` 实测 `110 passed`；下表各用例的自动化对应关系与未覆盖项见 [`../../EDITORIAL_REPORT.md`](../../EDITORIAL_REPORT.md) §4。人工 UI 点检与生产/共享环境仍为 **Pending / BLOCK**，不得据此把本表整体标 Pass。
+> 【最新状态 2026-11-04 校对】本机开发环境的业务 API、`0001`→`0004` 迁移、Proposal 持久化与 Confirm Apply 已落地，后端 `pytest -q` 实测 `110 passed`；下表各用例的自动化对应关系与未覆盖项见 [`../../archive/README.md`](../../archive/README.md) §4。人工 UI 点检与生产/共享环境仍为 **Pending / BLOCK**，不得据此把本表整体标 Pass。
 
 ## 1. 怎么执行一条用例
 

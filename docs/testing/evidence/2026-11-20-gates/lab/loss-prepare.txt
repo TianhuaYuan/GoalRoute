@@ -1,1 +1,0 @@
-[PREPARE2] {"cookie_keys": ["XSRF-TOKEN", "goalroute_session"], "goalId": "01M7VNW982NQ0JN30B5K21HA1R", "proposalId": "01M7VNW99AB30X2TWDSJ5NA4XR"}

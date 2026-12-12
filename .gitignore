@@ -42,13 +42,15 @@ Desktop.ini
 *.key
 credentials.json
 secrets/
-# Generated single-host infrastructure secrets (scripts/gen-infra-secrets.ps1)
+# Generated single-host infrastructure secrets (scripts/windows/gen-infra-secrets.ps1)
 infra/nginx/certs/
 infra/garage/garage.toml
 infra/backup/out/
 backups/
 .codex/
 .cursor/
+.claude/
+AGENTS.local.md
 
 # Logs / temp
 *.log

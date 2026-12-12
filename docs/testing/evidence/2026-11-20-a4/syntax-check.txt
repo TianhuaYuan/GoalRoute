@@ -1,2 +1,0 @@
-﻿D:\Project\graduation project\GoalRoute-backend\scripts\dev-up.ps1 : syntax ok
-D:\Project\graduation project\GoalRoute-backend\scripts\dev-down.ps1 : syntax ok

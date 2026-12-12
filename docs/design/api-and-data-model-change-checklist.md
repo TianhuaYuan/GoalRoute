@@ -20,7 +20,7 @@
 
 ## 1. 何时使用
 
-在以下任一情况，**开 PR 前**走完本清单，并附上填写后的 [`docs/templates/api-change.md`](../templates/api-change.md)：
+在以下任一情况，**开 PR 前**走完本清单，并附上填写后的 [`docs/design/api-change-template.md`](api-change-template.md)：
 
 1. 新增/修改 `/api/v1` 路径、DTO、错误码、认证行为  
 2. 新增/修改 SQLAlchemy 模型字段、约束、索引或 Alembic 脚本（正式迁移仍 BLOCK）  

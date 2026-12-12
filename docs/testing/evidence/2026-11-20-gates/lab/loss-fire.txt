@@ -1,5 +1,0 @@
-[COOKIE_DIAG] {"cookie_keys": ["XSRF-TOKEN", "goalroute_session"], "csrf_present": true}
-[CLIENT_EXCEPTION] {"msg": "Server disconnected without sending a response.", "type": "RemoteProtocolError"}
-[PROXY] listening 8098 -> 8099 drop=1
-[PROXY] upstream responded bytes=1864 drop=1
-[PROXY] response dropped after upstream commit

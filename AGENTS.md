@@ -1,86 +1,39 @@
-# GoalRoute Agent 协作指南
+# GoalRoute — Agent 上下文内核
 
-本文件同时约束产品设计和代码协作，先区分两类角色：
+> 本文件是所有 AI 编程助手（Antigravity / Codex / Claude Code / Cursor）的唯一根入口，严格控制在 80 行内。**禁止在本文硬编码易过期数字**，实时状态运行 `python3 scripts/repo_facts.py`。
 
-- **产品智能体**：GoalRoute 中面向终端用户、读取业务数据并提出计划或调整建议的运行时智能体。涉及“智能体”业务规则时，默认指它。
-- **开发 Agent**：参与需求分析、编码、审查和文档维护的 AI 协作者。开发 Agent 可以按用户任务修改代码、测试和文档，但必须遵守本文件中的协作、Git、安全和基线规则。
+## 1. 不可逾越的 5 条红线
 
-## 项目目标
+1. **用户归属强隔离**：所有涉及用户数据的接口与查询必须校验当前会话用户归属权，越权一律返回 `404`（不泄露存在性）。
+2. **Proposal 先审后写**：产品智能体只能只读查询状态并生成结构化待审方案；未确认、校验失败或工具失败时**严禁修改业务表**；确认后须经后端重校验、幂等锁与单事务原子落库并回读核对。
+3. **技术栈与反模式锁定**：后端固定 Python 3.12 / FastAPI / Pydantic v2 / SQLAlchemy 2 / Alembic / PostgreSQL 16（禁 `SQLModel`）；前端固定 React 19 / TS / Vite 7 / Tailwind 4 / Radix / FullCalendar 7 / ECharts 6（禁 `antd` / `@ant-design/*` / Umi）。
+4. **验证诚实与安全底线**：仅汇报实际执行过的命令与结果，未执行项一律标 `Not Verified`；禁止提交密钥、`.env`、宿主机绝对路径或测试脏数据；生产与共享环境部署保持 `BLOCK`（需用户书面解除）。
+5. **学术资产只读隔离**：`docs/thesis/`、`docs/demo/` 及 `docs/thesis/PROTECTED_MANIFEST.txt` 列出的受保护证据属毕业论文冻结资产，日常工程改动不得误删或破坏其引用。
 
-GoalRoute 是一个面向个人学习目标和个人项目的目标规划与执行管理系统。用户设置目标、期限、每周可投入时间和完成标准；系统管理阶段任务、执行记录、进度、提醒、统计与变更历史；智能体读取真实业务状态，提出可审阅的计划或调整方案。
+## 2. 常用命令（macOS / Linux / CI）
 
-项目的核心流程是：读取最新业务数据 → 调用只读查询或排期检查工具 → 生成结构化变更建议 → 展示变更前后差异 → 后端重新校验 → 用户明确确认 → 在事务中写入并重新查询核对。智能体不得绕过后端直接修改业务数据。
+```bash
+python3 scripts/repo_facts.py       # 查看实时迁移头、测试与路由快照
+python3 scripts/harness_check.py    # 运行 7 项机械治理与文档卫生门禁
+python3 scripts/scan_secrets.py     # 明文密钥扫描
+make up / make test-be / make test-fe / make lint   # Docker 容器化启停与验证
+```
 
-## 事实来源与决策顺序
+> Windows 环境等效脚本收纳在 `scripts/windows/*.ps1`。
 
-- `docs/毕业设计选题报告_v7.docx` 和 `docs/毕业设计选题答辩提纲_v7.docx` 是当前课题范围、验收重点和技术栈的基线。若后续决定变更，应先由用户确认，并更新相应项目文档。
-- 站立规则、角色、文档集与闸门见 `docs/ai/GOVERNANCE.md`、`docs/ai/AGENT_ROLES.md`、`docs/ai/DOC_SET.md`。它们约束协作，不新增课题范围。
-- `docs/GitHub参考项目清单_v7.md` 是按功能查找设计思路的参考目录，不是必须引入的代码、服务或依赖清单。借鉴前先确认当前问题确实需要，并检查许可证、版本和适配成本。当前 `main` 基线未包含该文件；已提交的借鉴笔记见 `docs/research/github-evaluation.md` 与 `docs/research/reference-projects-2026-11.md`。不要按文件名补写一份猜测稿。
-- 不要根据文件名推断文档内容。若上述文件缺失、无法读取或版本标记不一致，先检查仓库中其他现有说明；没有足够依据时，把相关要求标为待确认，并向用户说明影响，不要自行恢复或猜测旧版本内容。
-- 用户在当前任务中的明确要求优先。若文档之间冲突或需求未定，列出冲突和影响，请用户决定；不要把推测写成既定需求。
-- 代码、数据库迁移和已记录的架构决策反映当前实现。发现实现偏离现行基线时，指出差异后，可以按用户当前明确要求修正实现，并同步相关实现文档；如果任务需要改变选题范围、技术基线或其他既定项目约定，先取得用户确认，再修改基线文档及实现。
+## 3. 按需阅读路由（Just-in-Time）
 
-## 当前技术基线
+| 任务场景 | 必读文件 |
+| --- | --- |
+| 改动后端代码 / API / 迁移 | [`backend/AGENTS.md`](backend/AGENTS.md)、[`docs/design/api-skeleton.md`](docs/design/api-skeleton.md)、[`docs/design/02-data-model.md`](docs/design/02-data-model.md) |
+| 改动前端页面 / 样式 / 状态 | [`frontend/AGENTS.md`](frontend/AGENTS.md)、[`PRODUCT.md`](PRODUCT.md)、[`docs/design/05-visual-direction-and-tokens.md`](docs/design/05-visual-direction-and-tokens.md) |
+| 改动规划引擎 / Proposal / 确认流 | [`docs/design/01-proposal-and-apply-contract.md`](docs/design/01-proposal-and-apply-contract.md)、[`docs/design/03-agent-runtime.md`](docs/design/03-agent-runtime.md) |
+| 多 Agent / 跨模型协作与交接 | [`docs/ai/WORKFLOW.md`](docs/ai/WORKFLOW.md)、[`docs/active/README.md`](docs/active/README.md) |
+| 了解当前阶段与阻塞项 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)、[`docs/architecture.md`](docs/architecture.md)、[`docs/requirements.md`](docs/requirements.md) |
+| 架构历史决策（ADR） | [`docs/decisions/`](docs/decisions/)（新增决策一律写 `NNNN-*.md`） |
 
-- 前端：React 19、TypeScript、Vite 7、Tailwind CSS 4、Radix（shadcn 组件层）；FullCalendar 7 用于日历视图，ECharts 6 用于统计图表。主题令牌用 `--gr-*` 与 Tailwind，字号阶梯为 12 / 13 / 16 / 20 / 24 / 28。不引入 antd、`@ant-design/*`、`ConfigProvider` 或 Umi。ADR-0001 D2 原文写的 Ant Design 6 已不是现行前端栈。
-- 后端：Python 3.12、FastAPI、Pydantic v2、SQLAlchemy 2.0、Alembic；**PostgreSQL 16** 保存业务数据（`D-2026-11-03-10`）。不使用 SQLModel（ADR-0001 D1）。正式 Alembic 迁移已在本机开发环境签关闭（`D-2026-11-03-16`）；生产/共享环境仍 BLOCK。
-- 部署：Docker Compose。
-- 测试：后端关键流程使用 pytest；测试具体命令以仓库实际配置为准。
-- 智能体接入支持结构化输出与工具调用的大模型接口。框架方向已接受为 Pydantic AI（ADR-0001，优先 slim 与所选 provider 扩展）；模型供应商、地址和模型名仍不固定，先比较当前需求和集成代价。
+## 4. 协作原则速览（详规范见 `docs/ai/WORKFLOW.md`）
 
-## 业务约束
-
-- 用户数据必须按用户归属隔离。每个涉及用户数据的接口都要校验当前用户对目标、任务、执行记录及会话的访问权。
-- 目标由阶段和任务承载；任务至少要能表达状态、期限、优先级、预计投入和完成条件。用户记录实际投入、完成内容或受阻原因。
-- 目标进度、任务列表、看板、日历、提醒和统计应基于同一份持久化业务数据，并在任务或执行记录变更后保持一致。不得为不同视图维护互相矛盾的任务副本。
-- 重新规划应保留已完成任务和原有执行记录。所有新增、保留、修改的任务及关键字段变化都应清楚可见并可追溯。
-- 工具失败、校验失败、方案被拒绝或尚未确认时，不得改变原任务状态。用户确认后，后端仍须校验用户归属、任务状态、期限、每周可投入时间及方案有效性；相关写入应原子完成，随后重新读取并核对结果。
-- 学习成果等无法由系统客观验证的事项，以用户确认和记录时间为准；不得声称系统自动验证了现实中的完成情况。
-- 提醒基于任务期限和状态计算。若要新增后台定时提醒或自动活动采集，先确认需求，不要从参考项目推导出该范围。
-
-## 协作与实施规则
-
-- 开始前检查 `git status`、目录结构、相关代码、迁移和文档；保留与当前任务无关的用户改动。
-- 先拆清一个可审查的任务及其验收条件，再实现。优先沿用现有模块边界和依赖；不做无关重构，不因参考项目而复制大型架构。
-- 多个 Agent 或会话协作时，先约定任务边界、文件所有权、输入和交付物。避免并行编辑同一文件；交接时说明已完成内容、未决问题、验证结果和后续步骤。
-- 有多个协作者时，由程序总负责人汇总用户需求、验收条件和当前有效基线，并分配互不冲突的任务边界。每位协作者交付时说明负责范围、改动文件、验证命令与结果、未决事项及风险；程序总负责人在整合或合并前检查跨模块接口、数据模型、状态流转和文档是否一致。
-- 新的产品、架构或数据模型决策应记录在 `docs/decisions/`（目录建立后）或相关设计文档中，并说明选择原因及影响。不要只把关键决定留在会话记录里。
-- 新依赖应能对应到明确需求；检查维护状态、许可证和兼容性，并说明引入理由。不得将参考仓库的技术栈误当作 GoalRoute 的技术基线。
-- 不将密钥、令牌、个人凭据或真实用户数据提交到仓库；使用本地环境配置时提供不含秘密的示例配置。
-
-## Development Workflow
-
-所有 AI Agent 应遵循 `docs/ai/WORKFLOW.md` 中定义的开发、验证、交接与恢复流程。开始任务前应阅读相关规则。
-
-当任务需要跨 Agent 继续时，使用 `docs/handoffs/TEMPLATE.md` 生成交接记录。
-
-## Agent Collaboration
-
-本项目采用多 AI Agent 协作模式。角色稳定，承担某一角色的具体 AI 工具或实例可以随时更换。程序总负责人对结果负责：统筹产品文档、后端、前端与测试；代审并合入非关键文档与工程脚手架；关键决策升级给用户 Tianhua。
-
-派工、交接和仓库文档只使用角色标题。不写入聊天 Agent id 或显示名。新到任的程序总负责人按 `docs/ai/AGENT_ROLES.md` 与 `docs/ai/GOVERNANCE.md` 按角色重新分派专项工作。
-
-- 站立规则：`docs/ai/GOVERNANCE.md`
-- 角色、RACI 与文件所有权：`docs/ai/AGENT_ROLES.md`（完整权威版）
-- 企业级阶段流程：`docs/ai/ENGINEERING_FLOW.md`
-- 标准开发与交接：`docs/ai/WORKFLOW.md`
-- 必要文档集：`docs/ai/DOC_SET.md`
-- 当前状态：`docs/PROJECT_STATUS.md`
-
-不同 AI 工具可以承担相同角色。切换工具不意味着重新开始开发。
-
-Agent 必须在开始任务时确认自身角色、当前任务范围及允许执行的操作。不得并行编辑同一文件。未经审批不得实现 Confirm Apply 正式写入或正式 Alembic / 业务 ORM 迁移。
-
-## Git 约定
-
-- 保持 `main` 可理解、可运行；按任务大小采用短分支或直接小步提交，以仓库已形成的工作流为准。
-- 提交应聚焦单一目的，提交说明写清变更内容。不要擅自重写、丢弃或覆盖已有历史与工作区改动。
-- CI：已由用户授权建立最小 GitHub Actions（`.github/workflows/ci.yml`，仅测试与构建，不部署；`D-2026-11-04-06`）。新增部署、发布或付费服务仍需用户明确授权。
-- 专项角色与云端 Agent 经程序总负责人授权，可开设文档与工程脚手架 PR；非关键文档与脚手架由程序总负责人代审合入。关键决策（选题范围、技术基线、冻结契约语义、解除生产/共享 BLOCK）仍升级给用户 Tianhua。Confirm Apply、正式 Alembic、Proposal 持久化已按 `D-2026-11-03-16` 在本机开发环境实现并关闭；生产/共享环境保持 BLOCK，不得据此推断可上线。
-
-## 验证与交付
-
-- 先查看仓库已有的 `package.json`、Python 项目配置、Docker Compose 文件及 README，再使用其中真实存在的安装、运行、构建和测试命令；脚手架建立前不要假设命令已配置。
-- 涉及数据写入、身份隔离、智能体工具或跨视图联动的改动，应覆盖相应成功与失败路径。尤其核验未确认或工具失败时数据不变、确认后任务和相关视图一致。
-- 完成后汇报改动文件、关键实现、实际执行的验证及其结果；未执行的验证明确标出，不要声称通过。
-- 实现与文档不一致时，在同一任务中更新对应说明；不要留下过时的运行方法、数据字段或架构描述。
+- **废除虚拟岗位扮演**：不按 PM/架构/前后端/QA 拆分串联交接；按耦合度选择 **Mode 0（直出补丁）/ Mode 1（只读侦察 → 单线写入）/ Mode 2（契约锁定 + 正交 Worktree）/ Mode 3（干净上下文对抗式验收）**。
+- **零冲突临时态**：复杂任务计划写入分支独占的 `docs/active/<task-slug>.md`，PR 合入 `main` 时**随 PR 删除**；暂停跨会话交接仅写单一 `docs/active/HANDOFF.json`，接手完成后删除。
+- **不维护手工流水账**：Git 提交历史是唯一执行记录，禁止新增全局追加式台账或日记。

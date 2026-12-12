@@ -126,7 +126,7 @@
 
 审查共 62 项检查；npm 侧已随 `vitest` 升至 `4.1.12` 清零，开发依赖与生产依赖均为 0 告警；未关闭项只剩基础镜像 `pip 25.0.1`。材料按工具分别标注，没有说成「安全已清零」。
 
-**证据**：`docs/security/security-report.md` §2.4/§3.3/§6；`backend/tests/security/`。
+**证据**：`docs/testing/security-report.md` §2.4/§3.3/§6；`backend/tests/security/`。
 **不要说**：不要说「没有漏洞」——npm 侧已 0 告警，但基础镜像 `pip 25.0.1` 仍有告警，要按工具分别说。
 
 ## Q17. 演示时页面上那些数据是真的吗？
@@ -139,7 +139,7 @@
 
 ## Q19. 前端为什么去掉了 antd，改成自建组件层？
 
-**回答**：为了视觉一致性能自己控制：重型组件库会把布局和交互锁死，改造成本反而更高。项目现采用 Tailwind CSS 4 + Radix UI（shadcn 组件层）的现成方案，动效用 `motion`（npm 依赖），视觉组件按 Magic UI（MIT）源码复用；已移除 antd 与 `@ant-design/pro-components`。字号、行高、间距、语义色、动效时长仍在 CSS 变量层统一，页面不各自写死。动效与视觉是有出处的：`docs/design/12-visual-and-motion-references.md` 逐个记录了 Geist、Linear、Stripe、Primer、Carbon、Radix、shadcn、Magic UI、motion 等来源的许可证与可复用边界，避免“抄了但说不清来源”；源码级来源清单见 `docs/borrowed-sources.md`。
+**回答**：为了视觉一致性能自己控制：重型组件库会把布局和交互锁死，改造成本反而更高。项目现采用 Tailwind CSS 4 + Radix UI（shadcn 组件层）的现成方案，动效用 `motion`（npm 依赖），视觉组件按 Magic UI（MIT）源码复用；已移除 antd 与 `@ant-design/pro-components`。字号、行高、间距、语义色、动效时长仍在 CSS 变量层统一，页面不各自写死。动效与视觉是有出处的：`docs/design/12-visual-and-motion-references.md` 逐个记录了 Geist、Linear、Stripe、Primer、Carbon、Radix、shadcn、Magic UI、motion 等来源的许可证与可复用边界，避免“抄了但说不清来源”；源码级来源清单见 `docs/research/borrowed-sources.md`。
 
 ## Q20. 你的测试数据前后报的不一样？
 

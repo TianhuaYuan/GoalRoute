@@ -9,7 +9,7 @@
 ## 1. 依据与边界
 
 - 技术基线：React、TypeScript、Vite、Ant Design 6、FullCalendar 7、ECharts 6（`docs/00-project-brief.md` §5，ADR-0001 D2，`docs/architecture.md` §7）。评估 T5 已验证的组合是 Vite 7 + React 19 + TypeScript + antd 6 + `@fullcalendar/react` 7 + echarts 6。脚手架时再按当时 registry 锁定补丁版本，本稿不改版本基线。
-- 页面模式：先对照 [ant-design-pro](https://github.com/ant-design/ant-design-pro) 的后台布局（侧栏、顶栏、内容区、列表页、表单页），再用 Ant Design 6 基础组件实现。下文若写 PageContainer、ProTable、ProForm、ProLayout，只是在指这些页面结构，不是安装目标。整仓 fork ant-design-pro、引入 Umi，都不在范围内。依据：[`docs/ai/GOVERNANCE.md`](../ai/GOVERNANCE.md) §5、ADR-0001 D2。
+- 页面模式：先对照 [ant-design-pro](https://github.com/ant-design/ant-design-pro) 的后台布局（侧栏、顶栏、内容区、列表页、表单页），再用 Ant Design 6 基础组件实现。下文若写 PageContainer、ProTable、ProForm、ProLayout，只是在指这些页面结构，不是安装目标。整仓 fork ant-design-pro、引入 Umi，都不在范围内。依据：[`AGENTS.md`](../../AGENTS.md) §5、ADR-0001 D2。
 - **已批准的前端依赖只有 Ant Design 6 基础组件、FullCalendar 7、ECharts 6。** `@ant-design/pro-components` 不是已批准依赖。脚手架不安装该包，也不为了该包把 antd 降到 5。组件清单的「来源」列不写这个包名。
 - 会话气泡可以参考 ProChat 的消息排列，用 antd 列表薄封装。不安装 `@ant-design/pro-chat`。聊天区只展示生成过程与说明文字，不承担确认应用，也不把模型原文当成正式任务。
 - 方案预览、差异和确认条遵循冻结契约 [`01-proposal-and-apply-contract.md`](01-proposal-and-apply-contract.md) §7，以及 [`frontend-ia.md`](frontend-ia.md) 的 Mock 约定。

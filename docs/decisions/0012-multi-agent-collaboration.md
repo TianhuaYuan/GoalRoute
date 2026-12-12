@@ -1,6 +1,6 @@
 # ADR-0012：多 Agent 并行协作的边界与合入门禁
 
-- 状态：Accepted（流程已执行）
+- 状态：Superseded by [ADR-0013](0013-agentic-harness-os.md)（2026-12-12 起切换至 Agentic Engineering OS）
 - 日期：2026-11-04
 - 决策者：架构师（依 `docs/ai/GOVERNANCE.md` 与用户授权）
 

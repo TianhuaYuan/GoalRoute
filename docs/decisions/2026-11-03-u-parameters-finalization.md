@@ -1,6 +1,6 @@
 # U-04 / U-06 / U-12 / U-13 实施参数定稿
 
-> 状态：**用户 2026-11-03 授权定稿，可推翻**。依据见 [`docs/ai/DECISIONS.md`](../ai/DECISIONS.md) `D-2026-11-03-11` 与 [`detailed-design-decision-log.md`](detailed-design-decision-log.md) §3.1。
+> 状态：**用户 2026-11-03 授权定稿，可推翻**。依据见 [`2026-11 治理归档摘要`](../archive/2026-11-governance-summary.md) `D-2026-11-03-11` 与 [`detailed-design-decision-log.md`](detailed-design-decision-log.md) §3.1。
 > 本文件只给**取值与规则**，不改变 Contract v0.1、Accepted ADR 或已冻结 DTO 语义；也不把「定稿」写成「验证通过」。
 
 ## 0. 编号口径说明

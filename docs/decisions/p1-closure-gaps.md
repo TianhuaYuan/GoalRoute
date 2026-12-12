@@ -74,7 +74,7 @@
 | I-08 | 无 `savedError.message` 持久化或可重建规则；无重放测试 | **不具备关闭证据** |
 | I-09 | 无已登记新键退出 `PROCESSING` 的路径；无重放验证 | **不具备关闭证据** |
 | 统一门槛 1 | `docs/design/02-data-model.md`、`03-agent-runtime.md` 均不存在 | **不满足** |
-| 统一门槛 4 | 2026-11-20 已由独立复核代理在本机开发环境与设计基线内重跑并给出「条件 READY」（[`2026-11-20-integration-review`](../testing/evidence/2026-11-20-integration-review/README.md)）；对外签字与生产/共享解除仍待 | **本机条件满足；对外不满足** |
+| 统一门槛 4 | 2026-11-20 已由独立复核代理在本机开发环境与设计基线内重跑并给出「条件 READY」（[`archive/pre-harness-2026-12: 2026-11-20-integration-review`](../archive/README.md)）；对外签字与生产/共享解除仍待 | **本机条件满足；对外不满足** |
 
 **结论：P1 不具备关闭条件，保持 `NOT READY`。** 待设计正文入库、I-01～I-09 逐项有可指认证据、U-04/U-06 有可复现实验后，再提交关闭结论并由用户裁定。
 
@@ -136,4 +136,4 @@
 
 **汇总**：I-01/I-02/I-04/I-05/I-06/I-08/I-09 在本机开发/设计基线内已关闭；I-03 已按 `D-2026-11-20-01` 裁定不新造公共错误码、不发起契约变更，I-07 随 U-10 签关闭；U-04/U-06/U-12/U-13 已有实验或测试证据，但 U-12 跨时区人工复核与 U-13 之外的 `security-report.md` §7 残余风险仍未关闭。**整体 P1 对外仍不是验收结论**：2026-11-20 独立集成审查已在本机重跑并给出条件 READY，但不等于外部 READY、不写「P1 全部关闭」，生产/共享仍 BLOCK。
 
-同步签字：`DECISIONS.md` `D-2026-11-03-16`；闸门状态见 [`../ai/GATE_CLOSURE_ROADMAP.md`](../ai/GATE_CLOSURE_ROADMAP.md)。
+同步签字：`DECISIONS.md` `D-2026-11-03-16`；闸门状态见 [`../archive/2026-11-governance-summary.md`](../archive/2026-11-governance-summary.md)。

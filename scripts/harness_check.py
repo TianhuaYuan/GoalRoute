@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Mechanical governance and repository hygiene gates for GoalRoute.
+
+Enforces 7 deterministic invariants in < 2 seconds using Python stdlib only
+(compatible with Python 3.9+ on macOS/Linux and Python 3.12 in Docker/CI):
+  1. Context-Budget Gate        (keeps AGENTS.md / WORKFLOW / PROJECT_STATUS lean)
+  2. Zero-Broken-Links Gate     (validates relative markdown links across docs)
+  3. Architecture-Stack Gate    (blocks forbidden dependencies: antd, sqlmodel, umi)
+  4. Single-Alembic-Head Gate   (verifies migration DAG has exactly 1 head)
+  5. Active-Docs Hygiene Gate   (blocks leaked host paths & dead Notion refs)
+  6. Ephemeral-State Gate       (validates HANDOFF.json schema & main cleanliness)
+  7. Thesis-Vault Gate          (verifies all 183 PROTECTED_MANIFEST.txt files exist)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from typing import Callable
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from repo_facts import REPO_ROOT, inspect_alembic_dag  # noqa: E402
+
+LINE_BUDGETS: dict[str, int] = {
+    "AGENTS.md": 100,
+    "CLAUDE.md": 10,
+    "backend/AGENTS.md": 60,
+    "frontend/AGENTS.md": 60,
+    "docs/PROJECT_STATUS.md": 80,
+    "docs/ai/WORKFLOW.md": 150,
+}
+
+HANDOFF_REQUIRED_KEYS = {
+    "task_id",
+    "base_sha",
+    "write_scope",
+    "hard_invariants",
+    "completed_deltas",
+    "verification",
+    "next_exact_action",
+}
+
+VALID_VERIFY_STATUSES = {"PASS", "FAIL", "NOT_VERIFIED"}
+
+
+def check_context_budgets() -> list[str]:
+    errors: list[str] = []
+    for rel, max_lines in LINE_BUDGETS.items():
+        fp = REPO_ROOT / rel
+        if not fp.exists():
+            errors.append(f"Missing required context file: {rel}")
+            continue
+        count = len(fp.read_text(encoding="utf-8").splitlines())
+        if count > max_lines:
+            errors.append(f"{rel} has {count} lines (budget: <= {max_lines})")
+    return errors
+
+
+def _strip_fenced_code(text: str) -> str:
+    return re.sub(r"```[\s\S]*?```", "", text)
+
+
+def check_broken_links() -> list[str]:
+    errors: list[str] = []
+    link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+
+    md_targets: list[Path] = []
+    for top in ("README.md", "AGENTS.md", "CLAUDE.md", "PRODUCT.md", "backend/AGENTS.md", "frontend/AGENTS.md"):
+        p = REPO_ROOT / top
+        if p.exists():
+            md_targets.append(p)
+
+    docs_root = REPO_ROOT / "docs"
+    for p in sorted(docs_root.rglob("*.md")):
+        rel = p.relative_to(REPO_ROOT).as_posix()
+        # Raw historical evidence snapshots are checked via PROTECTED_MANIFEST, not live links.
+        if rel.startswith("docs/testing/evidence/"):
+            continue
+        md_targets.append(p)
+
+    for fp in md_targets:
+        text = _strip_fenced_code(fp.read_text(encoding="utf-8", errors="ignore"))
+        for m in link_re.finditer(text):
+            raw_target = m.group(1).strip()
+            if not raw_target or raw_target.startswith(("http://", "https://", "mailto:", "#", "data:", "file://")):
+                continue
+            path_part = raw_target.split("#", 1)[0].split(" ", 1)[0].strip()
+            if not path_part:
+                continue
+            resolved = (fp.parent / path_part).resolve()
+            if not resolved.exists():
+                rel_src = fp.relative_to(REPO_ROOT).as_posix()
+                errors.append(f"Broken link in {rel_src}: ({raw_target})")
+    return errors
+
+
+def check_architecture_stack() -> list[str]:
+    errors: list[str] = []
+    pkg_path = REPO_ROOT / "frontend" / "package.json"
+    pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
+    all_fe_deps = set(pkg.get("dependencies", {}).keys()) | set(pkg.get("devDependencies", {}).keys())
+    for dep in sorted(all_fe_deps):
+        if dep == "antd" or dep.startswith("@ant-design/") or dep == "umi" or dep.startswith("@umijs/"):
+            errors.append(f"Forbidden frontend dependency detected in frontend/package.json: {dep}")
+
+    py_path = REPO_ROOT / "backend" / "pyproject.toml"
+    py_text = py_path.read_text(encoding="utf-8").lower()
+    if re.search(r'["\']sqlmodel\b', py_text):
+        errors.append("Forbidden backend dependency detected in backend/pyproject.toml: sqlmodel")
+    return errors
+
+
+def check_single_alembic_head() -> list[str]:
+    dag = inspect_alembic_dag(REPO_ROOT / "backend" / "alembic" / "versions")
+    if not dag["single_head"]:
+        return [f"Expected exactly 1 Alembic head, found {len(dag['heads'])}: {dag['heads']}"]
+    return []
+
+
+def check_active_docs_hygiene() -> list[str]:
+    errors: list[str] = []
+    active_files = [
+        REPO_ROOT / "AGENTS.md",
+        REPO_ROOT / "CLAUDE.md",
+        REPO_ROOT / "README.md",
+        REPO_ROOT / "backend" / "AGENTS.md",
+        REPO_ROOT / "frontend" / "AGENTS.md",
+        REPO_ROOT / "docs" / "PROJECT_STATUS.md",
+        REPO_ROOT / "docs" / "ai" / "WORKFLOW.md",
+    ]
+    active_dir = REPO_ROOT / "docs" / "active"
+    if active_dir.exists():
+        active_files.extend(sorted(active_dir.glob("*.md")))
+
+    forbidden_patterns = [
+        (re.compile(r"D:\\Project|C:\\Users\\|/Users/[A-Za-z0-9_.-]+/"), "host-specific absolute path leak"),
+        (re.compile(r"temp_202611"), "temporary worktree artifact leak"),
+        (re.compile(r"\bNotion\b"), "obsolete Notion reference in active governance doc"),
+    ]
+
+    for fp in active_files:
+        if not fp.exists():
+            continue
+        text = fp.read_text(encoding="utf-8", errors="ignore")
+        rel = fp.relative_to(REPO_ROOT).as_posix()
+        for pat, desc in forbidden_patterns:
+            if pat.search(text):
+                errors.append(f"{rel}: contains {desc} ({pat.pattern})")
+    return errors
+
+
+def check_ephemeral_state(strict_main: bool) -> list[str]:
+    errors: list[str] = []
+    active_dir = REPO_ROOT / "docs" / "active"
+    if not active_dir.exists():
+        return ["Missing docs/active/ directory"]
+
+    handoff = active_dir / "HANDOFF.json"
+    if handoff.exists():
+        try:
+            data = json.loads(handoff.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"docs/active/HANDOFF.json is invalid JSON: {exc}")
+        else:
+            if not isinstance(data, dict):
+                errors.append("docs/active/HANDOFF.json must be a JSON object")
+            else:
+                missing = sorted(HANDOFF_REQUIRED_KEYS - set(data.keys()))
+                if missing:
+                    errors.append(f"docs/active/HANDOFF.json missing required keys: {missing}")
+                ver = data.get("verification")
+                if isinstance(ver, list):
+                    for idx, item in enumerate(ver):
+                        if not isinstance(item, dict) or item.get("status") not in VALID_VERIFY_STATUSES:
+                            errors.append(
+                                f"docs/active/HANDOFF.json verification[{idx}] must have status in {sorted(VALID_VERIFY_STATUSES)}"
+                            )
+                else:
+                    errors.append("docs/active/HANDOFF.json 'verification' must be a list")
+
+    if strict_main:
+        leftovers = sorted(p.name for p in active_dir.iterdir() if p.is_file() and p.name != "README.md")
+        if leftovers:
+            errors.append(f"docs/active/ must not retain ephemeral files on main: {leftovers}")
+    return errors
+
+
+def check_thesis_vault() -> list[str]:
+    errors: list[str] = []
+    manifest = REPO_ROOT / "docs" / "thesis" / "PROTECTED_MANIFEST.txt"
+    if not manifest.exists():
+        return ["Missing docs/thesis/PROTECTED_MANIFEST.txt"]
+
+    paths = [
+        ln.strip()
+        for ln in manifest.read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
+    if not paths:
+        return ["docs/thesis/PROTECTED_MANIFEST.txt is empty"]
+
+    missing = [rel for rel in paths if not (REPO_ROOT / rel).exists()]
+    if missing:
+        errors.append(f"{len(missing)} protected thesis evidence file(s) missing, e.g.: {missing[:5]}")
+    return errors
+
+
+def main(argv: list[str]) -> int:
+    strict_main = "--strict-main" in argv or os.environ.get("GITHUB_REF") == "refs/heads/main"
+
+    gates: list[tuple[str, Callable[[], list[str]]]] = [
+        ("1. Context-Budget Gate", check_context_budgets),
+        ("2. Zero-Broken-Links Gate", check_broken_links),
+        ("3. Architecture-Stack Gate", check_architecture_stack),
+        ("4. Single-Alembic-Head Gate", check_single_alembic_head),
+        ("5. Active-Docs Hygiene Gate", check_active_docs_hygiene),
+        ("6. Ephemeral-State Gate", lambda: check_ephemeral_state(strict_main)),
+        ("7. Thesis-Vault Protection Gate", check_thesis_vault),
+    ]
+
+    total_errors = 0
+    for name, fn in gates:
+        errs = fn()
+        if errs:
+            total_errors += len(errs)
+            print(f"[FAIL] {name} ({len(errs)} issue(s))")
+            for err in errs:
+                print(f"       - {err}")
+        else:
+            print(f"[PASS] {name}")
+
+    if total_errors:
+        print(f"\nHarness check FAILED with {total_errors} issue(s).")
+        return 1
+
+    print("\nAll 7 mechanical harness gates PASSED.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

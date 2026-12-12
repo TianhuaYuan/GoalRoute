@@ -12,7 +12,7 @@
 # Secrets come from the gitignored .env file. This file never contains one.
 # Commands: docs/dev/docker.md, docs/dev/operations.md
 
-name: goalroute
+name: ${COMPOSE_PROJECT_NAME:-goalroute}
 
 x-logging: &default-logging
   driver: json-file
@@ -38,7 +38,7 @@ services:
   db:
     <<: *default-restart
     image: postgres:16
-    container_name: goalroute-db
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-db
     environment:
       POSTGRES_DB: goalroute_dev
       POSTGRES_USER: postgres
@@ -61,7 +61,7 @@ services:
     <<: *default-restart
     build:
       context: ./backend
-    container_name: goalroute-backend
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-backend
     working_dir: /app
     volumes:
       # Bind mount so host edits are visible without rebuilding the image.
@@ -103,7 +103,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "${BACKEND_HOST_PORT:-8000}:8000"
     # Single worker by design (D-2026-11-04-45): one process keeps in-process
     # metrics exact; each process keeps a pool of 2 connections.
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
@@ -122,7 +122,7 @@ services:
   # running core tier. `backend-test` exits after migrations + pytest.
   db-test:
     image: postgres:16
-    container_name: goalroute-db-test
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-db-test
     restart: "no"
     environment:
       POSTGRES_DB: goalroute_test
@@ -144,7 +144,7 @@ services:
     build:
       context: ./backend
     image: goalroute-backend:latest
-    container_name: goalroute-backend-test
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-backend-test
     restart: "no"
     working_dir: /app
     volumes:
@@ -177,13 +177,13 @@ services:
   frontend-app:
     <<: *default-restart
     image: nginx:1.27-alpine
-    container_name: goalroute-frontend
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-frontend
     # VITE_DATA_SOURCE is a build-time switch (see vite.config.ts); the static
     # bundle is built by the one-shot `frontend` service below. Default for the
     # demo is `api` so the page talks to the real backend; set it to `mock`
     # explicitly for offline demos or UI-only work.
     ports:
-      - "8080:80"
+      - "${FRONTEND_HOST_PORT:-8080}:80"
     # Static proxying still works if backend is briefly unavailable, but
     # starting frontend-app only after backend is healthy avoids serving an
     # API-less demo page on a cold start.
@@ -226,7 +226,7 @@ services:
       VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://backend:8000}
     profiles: ["frontend-dev"]
     ports:
-      - "5173:5173"
+      - "${FRONTEND_DEV_HOST_PORT:-5173}:5173"
     command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
     logging: *default-logging
 
@@ -234,7 +234,7 @@ services:
   redis:
     <<: *default-restart
     image: redis:7-alpine
-    container_name: goalroute-redis
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-redis
     profiles: ["cache"]
     command:
       - redis-server
@@ -245,7 +245,7 @@ services:
       - --maxmemory-policy
       - allkeys-lru
     ports:
-      - "6379:6379"
+      - "${REDIS_HOST_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -260,7 +260,7 @@ services:
   edge:
     <<: *default-restart
     image: nginx:1.27-alpine
-    container_name: goalroute-edge
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-edge
     profiles: ["edge"]
     depends_on:
       backend:
@@ -287,7 +287,7 @@ services:
   prometheus:
     <<: *default-restart
     image: prom/prometheus:v2.54.1
-    container_name: goalroute-prometheus
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-prometheus
     profiles: ["observability"]
     environment:
       <<: *no-proxy
@@ -319,7 +319,7 @@ services:
   grafana:
     <<: *default-restart
     image: grafana/grafana:11.2.0
-    container_name: goalroute-grafana
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-grafana
     profiles: ["observability"]
     environment:
       <<: *no-proxy
@@ -344,7 +344,7 @@ services:
   loki:
     <<: *default-restart
     image: grafana/loki:2.9.10
-    container_name: goalroute-loki
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-loki
     profiles: ["observability"]
     environment:
       <<: *no-proxy
@@ -366,7 +366,7 @@ services:
   promtail:
     <<: *default-restart
     image: grafana/promtail:2.9.10
-    container_name: goalroute-promtail
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-promtail
     profiles: ["observability"]
     environment:
       <<: *no-proxy
@@ -385,7 +385,7 @@ services:
   backend-metrics:
     <<: *default-restart
     image: python:3.12-slim
-    container_name: goalroute-backend-metrics
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-backend-metrics
     profiles: ["observability"]
     depends_on:
       backend:
@@ -411,7 +411,7 @@ services:
   postgres-exporter:
     <<: *default-restart
     image: prometheuscommunity/postgres-exporter:v0.15.0
-    container_name: goalroute-postgres-exporter
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-postgres-exporter
     profiles: ["observability"]
     environment:
       <<: *no-proxy
@@ -429,7 +429,7 @@ services:
   redis-exporter:
     <<: *default-restart
     image: oliver006/redis_exporter:v1.62.0
-    container_name: goalroute-redis-exporter
+    container_name: ${COMPOSE_PROJECT_NAME:-goalroute}-redis-exporter
     profiles: ["observability"]
     environment:
       <<: *no-proxy

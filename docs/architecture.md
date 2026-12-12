@@ -8,7 +8,7 @@
 
 ## 1. 依据、范围与证据状态
 
-本稿依据 [AGENTS.md](../AGENTS.md)、[开发流程](ai/WORKFLOW.md)、[R1–R12 需求归档](requirements.md)、[项目简述](00-project-brief.md)、[v7 选题报告](毕业设计选题报告_v7.docx)、[v7 答辩提纲](毕业设计选题答辩提纲_v7.docx)、[GitHub 候选项目评估](research/github-evaluation.md)和已接受的 [ADR-0001](decisions/0001-stack-and-reuse-decisions.md)、[ADR-0002](decisions/0002-request-and-agent-execution-proposal.md)、[ADR-0003](decisions/0003-modular-monolith-and-single-database.md)、[ADR-0004](decisions/0004-persisted-proposals-and-confirmation.md)、[ADR-0005](decisions/0005-source-of-truth-and-readback.md)。需求归档沿用 v7 与已确认项目简述的范围；未细化规则和未完成技术验证仍按其状态处理，不擅自扩展需求。
+本稿依据 [AGENTS.md](../AGENTS.md)、[开发流程](ai/WORKFLOW.md)、[R1–R12 需求归档](requirements.md)、[项目简述](00-project-brief.md)、[v7 选题报告](thesis/proposal/毕业设计选题报告_v7.docx)、[v7 答辩提纲](thesis/proposal/毕业设计选题答辩提纲_v7.docx)、[GitHub 候选项目评估](research/github-evaluation.md)和已接受的 [ADR-0001](decisions/0001-stack-and-reuse-decisions.md)、[ADR-0002](decisions/0002-request-and-agent-execution-proposal.md)、[ADR-0003](decisions/0003-modular-monolith-and-single-database.md)、[ADR-0004](decisions/0004-persisted-proposals-and-confirmation.md)、[ADR-0005](decisions/0005-source-of-truth-and-readback.md)。需求归档沿用 v7 与已确认项目简述的范围；未细化规则和未完成技术验证仍按其状态处理，不擅自扩展需求。
 
 标记说明：**【基线】**为已确认需求或已接受 ADR 的架构选择；**【待细化】**为不改变已批准边界、需在数据模型/API/智能体规格中定稿的规则；**【待验证】**为尚未通过真实环境试验的技术假设。此文只设计完整系统的形态；阶段交付仍按项目简述的 2026-11-13 原型、2026-12-18 一期、2027-01-17 完整系统执行。
 

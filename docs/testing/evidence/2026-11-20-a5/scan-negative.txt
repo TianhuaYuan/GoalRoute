@@ -1,5 +1,0 @@
-[secret-scan] .env is not tracked: ok
-[secret-scan] tracked files: 1468
-[secret-scan] rules: 4; allowlisted matches: 66; findings: 1
-[secret-scan] finding .a5-negative.txt:1 rule=R2_PROVIDER_TOKEN (value withheld)
-[secret-scan] FAIL
