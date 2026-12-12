@@ -1,0 +1,102 @@
+/* GoalRoute v2 — Claude Classic Warm Paper Editorial Design System (<= 180 lines)
+ * Scoped under `.gr-v2` during incremental migration so legacy CSS cannot bleed in.
+ * After Slice 5 removes legacy stylesheets, these tokens promote to `:root`.
+ */
+
+.gr-v2 {
+  --v2-bg-canvas: #faf9f5;
+  --v2-bg-sidebar: #f3f1ea;
+  --v2-bg-surface: #ffffff;
+  --v2-bg-subtle: #efece4;
+  --v2-bg-hover: #e8e4da;
+  --v2-border: #e6e2d8;
+  --v2-border-strong: #d5d0c4;
+
+  --v2-text-primary: #1f1e1c;
+  --v2-text-secondary: #636058;
+  --v2-text-muted: #8b867c;
+
+  --v2-accent: #c96442;
+  --v2-accent-hover: #b35435;
+  --v2-accent-soft: rgba(201, 100, 66, 0.11);
+  --v2-accent-fg: #ffffff;
+
+  --v2-success: #2f7a52;
+  --v2-success-soft: rgba(47, 122, 82, 0.11);
+  --v2-warning: #a86416;
+  --v2-warning-soft: rgba(168, 100, 22, 0.11);
+  --v2-danger: #b83b3b;
+  --v2-danger-soft: rgba(184, 59, 59, 0.11);
+
+  --v2-shadow-composer: 0 2px 12px rgba(31, 30, 28, 0.06), 0 1px 2px rgba(31, 30, 28, 0.04);
+  --v2-shadow-card: 0 1px 3px rgba(31, 30, 28, 0.04);
+  --v2-shadow-sheet: -8px 0 28px rgba(31, 30, 28, 0.08);
+
+  --v2-font-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
+  --v2-font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
+
+  background-color: var(--v2-bg-canvas);
+  color: var(--v2-text-primary);
+  font-family: var(--v2-font-sans);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+
+.gr-v2[data-v2-theme="dark"] {
+  --v2-bg-canvas: #1a1917;
+  --v2-bg-sidebar: #141311;
+  --v2-bg-surface: #23221f;
+  --v2-bg-subtle: #2c2a26;
+  --v2-bg-hover: #35332e;
+  --v2-border: #33312c;
+  --v2-border-strong: #46433c;
+
+  --v2-text-primary: #eceae4;
+  --v2-text-secondary: #a5a096;
+  --v2-text-muted: #7b766d;
+
+  --v2-accent: #da7756;
+  --v2-accent-hover: #e58869;
+  --v2-accent-soft: rgba(218, 119, 86, 0.16);
+  --v2-accent-fg: #ffffff;
+
+  --v2-success: #52b788;
+  --v2-success-soft: rgba(82, 183, 136, 0.14);
+  --v2-warning: #e09f3e;
+  --v2-warning-soft: rgba(224, 159, 62, 0.14);
+  --v2-danger: #e06c6c;
+  --v2-danger-soft: rgba(224, 108, 108, 0.15);
+
+  --v2-shadow-composer: 0 4px 18px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --v2-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.24);
+  --v2-shadow-sheet: -10px 0 32px rgba(0, 0, 0, 0.45);
+
+  color-scheme: dark;
+}
+
+.gr-v2-serif {
+  font-family: var(--v2-font-serif);
+}
+
+.gr-v2-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-v2-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--v2-border-strong) transparent;
+}
+
+.gr-v2-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.gr-v2-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--v2-border-strong);
+  border-radius: 9999px;
+}
+
+.gr-v2-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}

@@ -32,6 +32,9 @@ const StyleGuidePage = lazy(() =>
 const ModelSettingsPage = lazy(() =>
   import('./pages/ModelSettingsPage').then((module) => ({ default: module.ModelSettingsPage })),
 );
+const V2WorkspacePreview = lazy(() =>
+  import('./features/workspace/V2AppShell').then((module) => ({ default: module.V2WorkspacePreview })),
+);
 
 /** 样张页只在开发构建或显式 ?dev=1 时挂载，生产默认不可见 */
 const showStyleGuide = import.meta.env.DEV || new URLSearchParams(window.location.search).get('dev') === '1';
@@ -72,6 +75,14 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/v2"
+        element={
+          <Suspense fallback={<LoadingBlock label="正在打开 v2 暖纸工作台" />}>
+            <V2WorkspacePreview />
+          </Suspense>
+        }
+      />
       <Route element={<RequireSession />}>
         <Route path="/assistant" element={<LaterPage><AssistantHomePage /></LaterPage>} />
         <Route path="/assistant/chat" element={<LaterPage><GeneralSessionsPage /></LaterPage>} />

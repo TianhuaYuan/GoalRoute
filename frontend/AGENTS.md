@@ -1,24 +1,24 @@
 # Frontend Agent 局部约束（`frontend/`）
 
-> 仅在改动 `frontend/` 时加载。全局红线见根目录 [`AGENTS.md`](../AGENTS.md)。
+> 仅在改动 `frontend/` 时加载。全局红线见根目录 [`AGENTS.md`](../AGENTS.md)；v2 架构决策见 [`ADR-0014`](../docs/decisions/0014-前端v2架构与暖纸设计系统.md)。
 
 ## 1. 视觉与技术栈红线
 
-- **技术栈**：React 19 · TypeScript · Vite 7 · Tailwind CSS 4 · Radix UI（shadcn）· `motion` · FullCalendar 7 · ECharts 6 · Vitest。
-- **禁用库**：严禁引入 `antd`、`@ant-design/*`、`ConfigProvider` 或 Umi（CI `harness_check.py` 会直接拦截）。
-- **设计语言**：严格遵循 [`PRODUCT.md`](../PRODUCT.md) 与 `--gr-*` CSS 令牌（字号阶梯 `12/13/16/20/24/28`）；禁止营销口号、紫色渐变装饰、大数字指标卡与无业务含义的胶囊标签。
+- **技术栈**：React 19 · TypeScript · Vite 7 · Tailwind CSS 4 · Radix UI（shadcn）· `@tanstack/react-query` · `motion` · FullCalendar 7 · ECharts 6 · Vitest。
+- **禁用库**：严禁引入 `antd`、`@ant-design/*`、`ConfigProvider` 或 Umi（CI `harness_check.py` 直接拦截）。
+- **设计语言（Claude 经典暖纸极简）**：遵循 [`PRODUCT.md`](../PRODUCT.md) 与 `src/shared/styles/tokens-v2.css`（≤ 180 行：浅色 `#FAF9F5` / `#C96442`，深色 `#1A1917` / `#DA7756`）；严禁新增旧式手写大块 CSS 或紫色渐变装饰。
 
-## 2. 双数据源与交互约束
+## 2. 架构与反盲写约束
 
-- **双模式一致性**：支持 `VITE_DATA_SOURCE=api`（答辩/联调默认）与 `mock`（离线兜底）。新增或变更业务字段时须同步维护 `src/types.ts`、`src/api/` 与 `src/mock/`，防止某一方静默漂移。
-- **日期与时区**：跨天测试与日历计算**禁止硬编码绝对日期**（曾导致跨日单测漂移）；手动日期输入统一使用 `YYYY-MM-DD`。
-- **响应与无障碍**：需同时兼顾桌面 `1440px`、窄屏 `390px` 与深/浅色主题；状态不可仅靠颜色区分；正文对比度 ≥ 4.5:1。
+- **Feature-First 模块化**：新代码统一落入 `src/shared/` 与 `src/features/{auth,workspace,assistant,goals,planning,execution,settings}/`；禁止继续往旧 `src/pages/` 或 `src/mock/` 堆砌新功能。
+- **日期与时区**：跨天单测与日历计算**禁止硬编码绝对日期**；手写日期统一 `YYYY-MM-DD`，数字对齐强制 `tabular-nums`。
+- **真机视觉闭环（严禁盲写）**：改动 UI 后除 `tsc -b` 与 `vitest` 外，必须用真实浏览器检查 `1440px` 浅/深色与 `390px` 窄屏渲染、交互与 0 Console Error。
 
 ## 3. 验证命令（改动前端后必跑）
 
 ```bash
-make test-fe        # vitest run
+make test-fe        # vitest run（本机 Node 环境可直接 cd frontend && npm test）
 make build-fe       # tsc -b && vite build
 ```
 
-核心参考：[`PRODUCT.md`](../PRODUCT.md) · [`docs/design/05-视觉方向与设计令牌.md`](../docs/design/05-视觉方向与设计令牌.md) · [`docs/design/22-前端界面刷新记录.md`](../docs/design/22-前端界面刷新记录.md)
+核心参考：[`PRODUCT.md`](../PRODUCT.md) · [`docs/decisions/0014-前端v2架构与暖纸设计系统.md`](../docs/decisions/0014-前端v2架构与暖纸设计系统.md) · [`docs/design/14-接口契约总表.md`](../docs/design/14-接口契约总表.md)
