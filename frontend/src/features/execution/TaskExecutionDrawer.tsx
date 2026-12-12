@@ -45,78 +45,76 @@ export function TaskExecutionDrawer({
 
   return (
     <aside
-      aria-label="任务详情与记录投入"
-      className="flex h-full flex-col bg-[var(--v2-bg-surface)] text-[var(--v2-text-primary)]"
+      aria-label="站点详情与执行记录"
+      className="flex h-full flex-col bg-[var(--m3-surface-low)] text-[var(--m3-on-surface)]"
     >
-      <header className="flex items-start justify-between gap-4 border-b border-[var(--v2-border)] px-6 py-4">
+      <header className="flex items-start justify-between gap-3 px-6 pb-4 pt-5">
         <div className="min-w-0">
-          <p className="truncate text-xs text-[var(--v2-text-muted)]">
+          <p className="truncate text-xs text-[var(--m3-on-surface-variant)]">
             {goal?.title ?? '目标'} · {task.stageTitle}
           </p>
-          <h2 className="mt-1 text-[16px] font-semibold leading-snug">{task.title}</h2>
+          <h2 className="mt-1 text-[17px] font-medium leading-snug">{task.title}</h2>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="关闭任务抽屉"
-          className="rounded-md p-1 text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-bg-subtle)] hover:text-[var(--v2-text-primary)]"
+          aria-label="关闭站点面板"
+          className="rounded-full p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
         >
           <X className="h-4 w-4" />
         </button>
       </header>
 
-      {/* Continuous sheet separated by hairline dividers */}
-      <div className="gr-v2-scroll flex-1 divide-y divide-[var(--v2-border)] overflow-y-auto px-6">
-        {/* Status & Metadata */}
-        <section className="py-5">
-          <div className="flex items-center gap-1 border-b border-[var(--v2-border)] pb-2">
-            {STATUS_OPTIONS.map((opt) => {
-              const active = task.status === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => onStatusChange(task.id, opt.value)}
-                  className="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
-                  style={{
-                    backgroundColor: active ? 'var(--v2-bg-subtle)' : 'transparent',
-                    color: active ? 'var(--v2-text-primary)' : 'var(--v2-text-muted)',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+      <div className="gr-v2-scroll flex-1 space-y-5 overflow-y-auto px-6 pb-6">
+        {/* M3 Pill Status Selector */}
+        <div className="flex flex-wrap gap-1.5">
+          {STATUS_OPTIONS.map((opt) => {
+            const active = task.status === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => onStatusChange(task.id, opt.value)}
+                className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--m3-primary-container)' : 'var(--m3-bg)',
+                  color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Clean Metadata Tonal Card (ZERO harsh borders) */}
+        <div className="space-y-2 rounded-2xl bg-[var(--m3-bg)] p-4 text-xs">
+          <div className="flex items-center justify-between text-[var(--m3-on-surface-variant)]">
+            <span className="gr-v2-nums">截止 {task.dueDate}</span>
+            <span className="gr-v2-nums font-medium text-[var(--m3-on-surface)]">
+              已投 {task.actualMinutes} / {task.plannedMinutes} 分钟
+            </span>
           </div>
+          <p className="leading-relaxed text-[var(--m3-on-surface-variant)]">
+            <span className="font-medium text-[var(--m3-on-surface)]">完成标准：</span>
+            {task.completionCriteria}
+          </p>
+        </div>
 
-          <dl className="mt-4 space-y-2 text-xs">
-            <div className="flex gap-4">
-              <dt className="w-16 shrink-0 text-[var(--v2-text-muted)]">期限投入</dt>
-              <dd className="gr-v2-nums text-[var(--v2-text-primary)]">
-                截止 {task.dueDate} · 已投 {task.actualMinutes} / 预计 {task.plannedMinutes} 分钟
-              </dd>
-            </div>
-            <div className="flex gap-4">
-              <dt className="w-16 shrink-0 text-[var(--v2-text-muted)]">完成标准</dt>
-              <dd className="leading-relaxed text-[var(--v2-text-secondary)]">{task.completionCriteria}</dd>
-            </div>
-          </dl>
-        </section>
-
-        {/* Quiet inline log form */}
-        <form onSubmit={handleSubmit} className="space-y-3 py-5">
+        {/* Quick Log Form on Elevated White/Dark Surface */}
+        <form onSubmit={handleSubmit} className="space-y-3 rounded-2xl bg-[var(--m3-bg)] p-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-[13px] font-semibold">记录投入</h3>
-            <div className="flex items-center gap-2 text-xs">
+            <h3 className="text-[13px] font-medium">记录本次投入</h3>
+            <div className="inline-flex rounded-full bg-[var(--m3-surface-low)] p-0.5 text-[11.5px]">
               {(['完成内容', '受阻原因'] as const).map((kind) => (
                 <button
                   key={kind}
                   type="button"
                   onClick={() => setOutcome(kind)}
-                  className="transition-colors"
+                  className="rounded-full px-2.5 py-1 font-medium transition-colors"
                   style={{
-                    color: outcome === kind ? 'var(--v2-accent)' : 'var(--v2-text-muted)',
-                    fontWeight: outcome === kind ? 500 : 400,
+                    backgroundColor: outcome === kind ? 'var(--m3-primary-container)' : 'transparent',
+                    color: outcome === kind ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
                   }}
                 >
                   {kind}
@@ -125,17 +123,16 @@ export function TaskExecutionDrawer({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
             {QUICK_MINUTES.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => setMinutes(preset)}
-                className="gr-v2-nums rounded-md px-2.5 py-1 text-xs transition-colors"
+                className="gr-v2-nums whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium transition-colors"
                 style={{
-                  backgroundColor: minutes === preset ? 'var(--v2-bg-subtle)' : 'transparent',
-                  color: minutes === preset ? 'var(--v2-text-primary)' : 'var(--v2-text-muted)',
-                  fontWeight: minutes === preset ? 500 : 400,
+                  backgroundColor: minutes === preset ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
+                  color: minutes === preset ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
                 }}
               >
                 {preset} 分
@@ -148,7 +145,7 @@ export function TaskExecutionDrawer({
               aria-label="自定义分钟数"
               value={minutes}
               onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 0))}
-              className="gr-v2-nums w-16 rounded-md border border-[var(--v2-border)] bg-transparent px-2 py-1 text-xs text-[var(--v2-text-primary)] outline-none focus:border-[var(--v2-border-strong)]"
+              className="gr-v2-nums ml-auto w-14 rounded-full bg-[var(--m3-surface-low)] px-2.5 py-1 text-center text-xs text-[var(--m3-on-surface)] outline-none"
             />
           </div>
 
@@ -156,51 +153,52 @@ export function TaskExecutionDrawer({
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={outcome === '完成内容' ? '记下本次具体产出…' : '记下当前受阻点…'}
-            className="w-full resize-none rounded-lg border border-[var(--v2-border)] bg-[var(--v2-bg-canvas)] px-3 py-2 text-[13.5px] text-[var(--v2-text-primary)] placeholder:text-[var(--v2-text-muted)] outline-none focus:border-[var(--v2-border-strong)]"
+            placeholder={outcome === '完成内容' ? '记下本次具体进展…' : '记下受阻原因…'}
+            className="w-full resize-none rounded-2xl bg-[var(--m3-surface-low)] px-3.5 py-2.5 text-[13.5px] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-muted)] outline-none"
           />
 
           <div className="flex justify-end">
             <button
               type="submit"
               disabled={!note.trim()}
-              className="rounded-lg bg-[var(--v2-accent)] px-3.5 py-1.5 text-xs font-medium text-[var(--v2-accent-fg)] transition-colors hover:bg-[var(--v2-accent-hover)] disabled:opacity-45"
+              className="rounded-full bg-[var(--m3-primary)] px-4 py-1.5 text-xs font-medium text-[var(--m3-on-primary)] transition-colors hover:bg-[var(--m3-primary-hover)] disabled:opacity-40"
             >
-              保存记录（{minutes} 分钟）
+              保存记录（{minutes} 分）
             </button>
           </div>
         </form>
 
-        {/* Flat execution history */}
-        <section className="py-5">
-          <h3 className="text-xs text-[var(--v2-text-muted)]">执行历史（{logs.length}）</h3>
+        {/* Execution History */}
+        <div className="space-y-2">
+          <h3 className="px-1 text-xs font-medium text-[var(--m3-on-surface-variant)]">执行历史（{logs.length}）</h3>
           {logs.length === 0 ? (
-            <p className="mt-2 text-xs text-[var(--v2-text-muted)]">暂无执行记录。</p>
+            <p className="px-1 text-xs text-[var(--m3-on-surface-muted)]">暂无记录。</p>
           ) : (
-            <ul className="mt-3 divide-y divide-[var(--v2-border)]">
-              {logs.map((log) => (
-                <li key={log.id} className="py-2.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span style={{ color: log.outcome === '受阻原因' ? 'var(--v2-danger)' : 'var(--v2-text-secondary)' }}>
-                      {log.outcome} · <span className="gr-v2-nums">{log.actualMinutes} 分钟</span>
-                    </span>
-                    <span className="text-[11px] text-[var(--v2-text-muted)]">{log.recordedAt}</span>
-                  </div>
-                  <p className="mt-1 leading-relaxed text-[var(--v2-text-primary)]">{log.note}</p>
-                </li>
-              ))}
-            </ul>
+            logs.map((log) => (
+              <div key={log.id} className="rounded-2xl bg-[var(--m3-bg)] px-4 py-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span
+                    className="font-medium"
+                    style={{ color: log.outcome === '受阻原因' ? 'var(--m3-danger)' : 'var(--m3-success)' }}
+                  >
+                    {log.outcome} · <span className="gr-v2-nums">{log.actualMinutes} 分钟</span>
+                  </span>
+                  <span className="text-[11px] text-[var(--m3-on-surface-muted)]">{log.recordedAt}</span>
+                </div>
+                <p className="mt-1 leading-relaxed text-[var(--m3-on-surface)]">{log.note}</p>
+              </div>
+            ))
           )}
-        </section>
+        </div>
       </div>
 
-      <footer className="border-t border-[var(--v2-border)] px-6 py-3">
+      <footer className="px-6 py-3.5">
         <button
           type="button"
           onClick={() => onAskAssistant(task)}
-          className="text-xs font-medium text-[var(--v2-text-secondary)] transition-colors hover:text-[var(--v2-accent)]"
+          className="w-full rounded-full bg-[var(--m3-surface-container)] py-2 text-xs font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-high)]"
         >
-          在对话中讨论此任务 →
+          带这条站点进入深度对话
         </button>
       </footer>
     </aside>

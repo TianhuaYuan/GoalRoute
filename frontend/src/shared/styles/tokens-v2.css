@@ -1,72 +1,73 @@
-/* GoalRoute v2 — Claude Classic Warm Paper Editorial Design System (<= 140 lines)
- * Document-first, zero box-in-box clutter, typography + whitespace driven.
+/* GoalRoute v2 — Google Material Design 3 / Gemini Tonal Design System (<= 130 lines)
+ * Depth via tonal surface elevation instead of 1px border clutter.
  */
 
 .gr-v2 {
-  --v2-bg-canvas: #faf9f5;
-  --v2-bg-sidebar: #f4f2eb;
-  --v2-bg-surface: #ffffff;
-  --v2-bg-subtle: #f0ede5;
-  --v2-bg-hover: #eae6dc;
-  --v2-border: #e9e5dc;
-  --v2-border-strong: #d8d3c7;
+  --m3-bg: #ffffff;
+  --m3-surface-low: #f0f4f9;
+  --m3-surface-container: #e9eef6;
+  --m3-surface-high: #dde3ea;
+  --m3-outline-variant: #e1e3e1;
 
-  --v2-text-primary: #1c1b19;
-  --v2-text-secondary: #68645c;
-  --v2-text-muted: #948f85;
+  --m3-on-surface: #1f1f1f;
+  --m3-on-surface-variant: #444746;
+  --m3-on-surface-muted: #747775;
 
-  --v2-accent: #c96442;
-  --v2-accent-hover: #b55536;
-  --v2-accent-soft: rgba(201, 100, 66, 0.09);
-  --v2-accent-fg: #ffffff;
+  --m3-primary: #0b57d0;
+  --m3-primary-hover: #0842a0;
+  --m3-on-primary: #ffffff;
+  --m3-primary-container: #d3e3fd;
+  --m3-on-primary-container: #041e49;
 
-  --v2-success: #2e764e;
-  --v2-warning: #9e621c;
-  --v2-danger: #b53f3f;
+  --m3-success: #146c2e;
+  --m3-success-container: #c4eed0;
+  --m3-warning: #8f4a00;
+  --m3-warning-container: #ffefca;
+  --m3-danger: #b3261e;
+  --m3-danger-container: #f9dedc;
 
-  --v2-shadow-composer: 0 2px 14px rgba(28, 27, 25, 0.05), 0 0 0 1px var(--v2-border-strong);
-  --v2-shadow-popover: 0 8px 28px rgba(28, 27, 25, 0.09), 0 0 0 1px var(--v2-border);
+  --m3-ghost-bg: #edf4ff;
+  --m3-ghost-border: #7cacf8;
 
-  --v2-font-serif: "Songti SC", "STSong", "Noto Serif SC", Georgia, "Times New Roman", serif;
-  --v2-font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
+  --m3-shadow-float: 0 2px 10px rgba(31, 31, 31, 0.08), 0 1px 3px rgba(31, 31, 31, 0.06);
+  --m3-font-sans: "Google Sans", "Product Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Inter", system-ui, sans-serif;
 
-  background-color: var(--v2-bg-canvas);
-  color: var(--v2-text-primary);
-  font-family: var(--v2-font-sans);
+  background-color: var(--m3-bg);
+  color: var(--m3-on-surface);
+  font-family: var(--m3-font-sans);
   -webkit-font-smoothing: antialiased;
   color-scheme: light;
 }
 
 .gr-v2[data-v2-theme="dark"] {
-  --v2-bg-canvas: #191816;
-  --v2-bg-sidebar: #141311;
-  --v2-bg-surface: #201f1c;
-  --v2-bg-subtle: #282622;
-  --v2-bg-hover: #302e29;
-  --v2-border: #2c2a26;
-  --v2-border-strong: #3d3a34;
+  --m3-bg: #131314;
+  --m3-surface-low: #1e1f20;
+  --m3-surface-container: #282a2c;
+  --m3-surface-high: #333537;
+  --m3-outline-variant: #37393b;
 
-  --v2-text-primary: #ebe8e1;
-  --v2-text-secondary: #9f9a90;
-  --v2-text-muted: #706c63;
+  --m3-on-surface: #e3e3e3;
+  --m3-on-surface-variant: #c4c7c5;
+  --m3-on-surface-muted: #8e918f;
 
-  --v2-accent: #d97757;
-  --v2-accent-hover: #e48668;
-  --v2-accent-soft: rgba(217, 119, 87, 0.14);
-  --v2-accent-fg: #ffffff;
+  --m3-primary: #a8c7fa;
+  --m3-primary-hover: #d3e3fd;
+  --m3-on-primary: #062e6f;
+  --m3-primary-container: #004a77;
+  --m3-on-primary-container: #c2e7ff;
 
-  --v2-success: #5ab584;
-  --v2-warning: #d99b43;
-  --v2-danger: #d96b6b;
+  --m3-success: #6dd58c;
+  --m3-success-container: #123821;
+  --m3-warning: #ffb951;
+  --m3-warning-container: #422905;
+  --m3-danger: #f2b8b5;
+  --m3-danger-container: #521814;
 
-  --v2-shadow-composer: 0 6px 24px rgba(0, 0, 0, 0.34), 0 0 0 1px var(--v2-border-strong);
-  --v2-shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--v2-border-strong);
+  --m3-ghost-bg: #182638;
+  --m3-ghost-border: #669df6;
 
+  --m3-shadow-float: 0 4px 16px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
-}
-
-.gr-v2-serif {
-  font-family: var(--v2-font-serif);
 }
 
 .gr-v2-nums {
@@ -75,16 +76,16 @@
 
 .gr-v2-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--v2-border-strong) transparent;
+  scrollbar-color: var(--m3-surface-high) transparent;
 }
 
 .gr-v2-scroll::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 .gr-v2-scroll::-webkit-scrollbar-thumb {
-  background-color: var(--v2-border-strong);
+  background-color: var(--m3-surface-high);
   border-radius: 9999px;
 }
 
