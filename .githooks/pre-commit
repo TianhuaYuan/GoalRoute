@@ -13,9 +13,9 @@ fi
 
 BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 if [ "$BRANCH" = "main" ]; then
-  "$PYTHON_BIN" scripts/harness_check.py --strict-main
+  "$PYTHON_BIN" -B scripts/harness_check.py --strict-main
 else
-  "$PYTHON_BIN" scripts/harness_check.py
+  "$PYTHON_BIN" -B scripts/harness_check.py
 fi
 
-"$PYTHON_BIN" scripts/scan_secrets.py
+"$PYTHON_BIN" -B scripts/scan_secrets.py

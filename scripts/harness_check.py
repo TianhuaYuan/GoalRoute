@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import os
-import py_compile
 import re
 import sys
 from pathlib import Path
@@ -83,7 +82,9 @@ def check_broken_links() -> list[str]:
         "AGENTS.md",
         "CLAUDE.md",
         "PRODUCT.md",
+        "backend/README.md",
         "backend/AGENTS.md",
+        "frontend/README.md",
         "frontend/AGENTS.md",
         ".github/copilot-instructions.md",
     ):
@@ -240,8 +241,9 @@ def check_scripts_and_hooks() -> list[str]:
     errors: list[str] = []
     for py_file in sorted((REPO_ROOT / "scripts").glob("*.py")):
         try:
-            py_compile.compile(str(py_file), doraise=True)
-        except py_compile.PyCompileError as exc:
+            # In-memory syntax compile: avoids writing __pycache__/*.pyc junk to disk.
+            compile(py_file.read_text(encoding="utf-8"), str(py_file), "exec")
+        except SyntaxError as exc:
             errors.append(f"Syntax error in {py_file.relative_to(REPO_ROOT).as_posix()}: {exc}")
 
     for hook_name in ("pre-commit", "commit-msg"):

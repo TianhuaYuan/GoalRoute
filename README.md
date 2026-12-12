@@ -4,6 +4,12 @@
 
 通用对话与目标内对话均支持接入已配置的 OpenAI 兼容模型讨论目标与执行进展；对话不会绕过后端直接修改业务表，写入统一经确认卡片或方案审阅页触发。详见 [`docs/decisions/2026-11-28-目标内对话验证.md`](docs/decisions/2026-11-28-目标内对话验证.md)。
 
+## 当前项目进度
+
+- **产品主干（已合入 `main`）**：账号会话与数据强隔离、助手对话主入口（通用 + 目标内对话）、目标/阶段/任务持久化、Proposal 生成/编辑/拒绝/确认原子写入、任务列表/看板/日历（FullCalendar 7）/统计（ECharts 6）/执行记录（24h 纠错与审计）、到期提醒、运行期模型配置热更新、深浅色与窄屏适配。
+- **工程治理与 AI 协作底座（2026-12-12 完成重构）**：采用 **Agentic Engineering OS**（[ADR-0013](docs/decisions/0013-Agent工程操作系统重构.md)）——分层 `AGENTS.md` + 全平台 SOP 自动加载入口（Claude Code / Cursor / Copilot）、4 模式执行路由、一键任务单与 Mode 3 红队审查打包、9 项机械 CI 门禁、本地极速 `.githooks/`、多 Worktree 容器隔离与统一中文编号文档体系。
+- **环境闸门与未验证边界**：本机 Docker 开发闭环已落地；**生产 / 共享 / 公网部署保持 `BLOCK`**（须用户书面解除）；详细阶段与闸门见 [`docs/01-项目现状.md`](docs/01-项目现状.md)。
+
 ## 技术栈
 
 | 层 | 选型 |
@@ -12,7 +18,7 @@
 | 后端 | Python 3.12 · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic · `pydantic-ai-slim[openai]` |
 | 数据库 | PostgreSQL 16 |
 | 运行 | Docker Compose（`db` / `backend` / `frontend-app` + 可选 `test`/`cache`/`edge`/`observability`） |
-| 门禁与 CI | GitHub Actions：后端 `ruff`/`mypy`/`pytest` + 前端 `vitest`/`vite build` + `harness-check` + `secret-scan` + `image-build` |
+| 门禁与 CI | GitHub Actions：后端 `ruff`/`mypy`/`pytest` + 前端 `vitest`/`vite build` + 9 项 `harness-check` + PR/提交格式校验 + `secret-scan` + `image-build` |
 | 模型接入 | 可插拔 `PlanProvider`：`mock` / `deterministic` / OpenAI 兼容端点（支持 `/settings/model` 运行期热更新） |
 
 ## 实时快照与机械门禁
@@ -20,9 +26,9 @@
 本项目**不在文档中硬编码易过期的迁移号与测试数**，实时状态直接通过脚本查询：
 
 ```bash
-python3 scripts/repo_facts.py       # 实时查看 Git、Alembic 迁移头、路由与测试统计
-python3 scripts/harness_check.py    # 9 项机械治理、SOP 与文档卫生门禁
-python3 scripts/scan_secrets.py     # 明文密钥扫描（支持 --history 扫全历史）
+python3 -B scripts/repo_facts.py       # 实时查看 Git、Alembic 迁移头、路由与测试统计
+python3 -B scripts/harness_check.py    # 9 项机械治理、SOP 与文档卫生门禁
+python3 -B scripts/scan_secrets.py     # 明文密钥扫描（支持 --history 扫全历史）
 ```
 
 ## 快速开始（本机 Docker）
@@ -33,14 +39,16 @@ python3 scripts/scan_secrets.py     # 明文密钥扫描（支持 --history 扫�
 
 ```bash
 cp .env.example .env                # 至少修改 POSTGRES_PASSWORD
-make hooks                          # 启用本地极速 Git Hook（harness + 密钥扫描 + 提交格式）
+make hooks                          # 启用本地极速 Git Hook（9 项门禁 + 密钥扫描 + 提交格式）
+make check                          # 一键运行本机机械门禁 + 密钥扫描 + 实时真相源
+make new-task SLUG=<slug>           # 生成分支独占任务单 docs/active/<slug>.md
+make review-pack                    # 生成 Mode 3 干净上下文跨模型红队审查包
 make up                             # 启动 db + backend + 自动迁移 + frontend-app (:8080)
 make down                           # 停止容器（保留数据卷）
 make lint-be                        # 容器内运行 ruff + mypy
 make test-be                        # 隔离 tmpfs PostgreSQL 运行全量 pytest
 make test-fe                        # 容器内运行前端 Vitest
 make build-fe                       # 容器内构建生产静态包 (VITE_DATA_SOURCE=api)
-make check                          # 本机运行 harness + secret-scan + repo_facts
 ```
 
 > **并行 Worktree 隔离**：`docker-compose.yml` 已支持按 `COMPOSE_PROJECT_NAME` 与宿主机端口参数隔离，不同工作树可独立运行而互不抢占容器：
@@ -89,12 +97,15 @@ GoalRoute/
 ├── AGENTS.md                 # AI 编程助手全局上下文内核（强制 SOP 入口）
 ├── CLAUDE.md                 # Claude Code 自动加载指针 -> AGENTS.md
 ├── .cursor/rules/            # Cursor alwaysApply SOP 自动加载规则
+├── .githooks/                # 本地极速 pre-commit + commit-msg 钩子
 ├── .github/                  # CI 工作流、密钥白名单与 Copilot SOP 指针
+├── .editorconfig             # 跨平台统一缩进与 UTF-8 LF 编码规范
+├── .gitattributes            # Git 行尾规则（源码 LF，Windows .ps1 CRLF）
 ├── PRODUCT.md                # 产品定位与视觉反模式约束
 ├── Makefile                  # macOS / Linux / Docker 统一开发入口
 ├── docker-compose.yml        # 多工作树可隔离的本地容器编排
-├── backend/                  # FastAPI + SQLAlchemy 2 + Alembic + pytest（含 backend/AGENTS.md）
-├── frontend/                 # React 19 + Vite 7 + Tailwind 4 + Vitest（含 frontend/AGENTS.md）
+├── backend/                  # FastAPI + SQLAlchemy 2 + Alembic + pytest（含 README & AGENTS.md）
+├── frontend/                 # React 19 + Vite 7 + Tailwind 4 + Vitest（含 README & AGENTS.md）
 ├── infra/                    # Nginx / Prometheus / Grafana / Loki / Garage 配置
 ├── scripts/                  # repo_facts / harness_check / review_pack / check_commit_msg / scan_secrets / seed / windows/*.ps1
 └── docs/
@@ -117,8 +128,8 @@ GoalRoute/
 
 ## 阅读入口
 
-1. **Agent 协作与开发规范**：[`AGENTS.md`](AGENTS.md) · [`docs/ai/01-协作SOP与执行模式.md`](docs/ai/01-协作SOP与执行模式.md) · [`docs/dev/01-开发与提交规范.md`](docs/dev/01-开发与提交规范.md) · [`docs/decisions/0013-Agent工程操作系统重构.md`](docs/decisions/0013-Agent工程操作系统重构.md)
-2. **现状与架构基线**：[`docs/01-项目现状.md`](docs/01-项目现状.md) · [`docs/03-系统架构.md`](docs/03-系统架构.md) · [`docs/02-需求基线.md`](docs/02-需求基线.md)
+1. **Agent 协作与开发规范**：[`AGENTS.md`](AGENTS.md) · [`docs/ai/01-协作SOP与执行模式.md`](docs/ai/01-协作SOP与执行模式.md) · [`docs/ai/02-红队审查剧本.md`](docs/ai/02-红队审查剧本.md) · [`docs/dev/01-开发与提交规范.md`](docs/dev/01-开发与提交规范.md) · [`docs/decisions/0013-Agent工程操作系统重构.md`](docs/decisions/0013-Agent工程操作系统重构.md)
+2. **现状与架构基线**：[`docs/01-项目现状.md`](docs/01-项目现状.md) · [`docs/03-系统架构.md`](docs/03-系统架构.md) · [`docs/02-需求基线.md`](docs/02-需求基线.md) · [`backend/README.md`](backend/README.md) · [`frontend/README.md`](frontend/README.md)
 3. **契约与数据模型**：[`docs/design/01-方案与应用冻结契约.md`](docs/design/01-方案与应用冻结契约.md) · [`docs/design/02-数据模型设计.md`](docs/design/02-数据模型设计.md) · [`docs/design/14-接口契约总表.md`](docs/design/14-接口契约总表.md)
 4. **运行与运维**：[`docs/dev/02-本地Docker开发指南.md`](docs/dev/02-本地Docker开发指南.md) · [`docs/dev/03-运维手册.md`](docs/dev/03-运维手册.md) · [`docs/ai/03-模型接入配置.md`](docs/ai/03-模型接入配置.md)
 5. **测试、论文与答辩**：[`docs/testing/README.md`](docs/testing/README.md) · [`docs/thesis/README.md`](docs/thesis/README.md) · [`docs/demo/README.md`](docs/demo/README.md)

@@ -3,7 +3,7 @@
 
 .PHONY: help hooks facts harness secret-scan new-task review-pack up down migrate test-be lint-be test-fe build-fe check
 
-PYTHON ?= python3
+PYTHON ?= python3 -B
 COMPOSE ?= docker compose
 
 help:

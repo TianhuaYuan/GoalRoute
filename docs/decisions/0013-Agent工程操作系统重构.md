@@ -17,13 +17,13 @@ ADR-0012 及早期 `docs/ai/` 采用“虚拟公司角色扮演”（程序总�
 
 废除拟人化岗位角色扮演，升级为 4 层 **Agentic Engineering OS**：
 
-1. **分层上下文内核（Layer 0）**：根 `AGENTS.md`（≤ 80 行）+ 局部 `backend/AGENTS.md` / `frontend/AGENTS.md`（各 ≤ 50 行）+ `CLAUDE.md` 跨工具指针；严禁工程文档硬编码动态数字，实时快照统一由 `scripts/repo_facts.py` 计算。
-2. **四模式执行路由（Layer 1）**：取消岗位拆分，按耦合度与风险选择 `Mode 0（直出补丁）`、`Mode 1（只读侦察 → 单线写入）`、`Mode 2（契约锁定 + 正交 Worktree）` 与 `Mode 3（干净上下文跨模型对抗式验收）`（详见 [`../ai/WORKFLOW.md`](../ai/01-协作SOP与执行模式.md)）。
-3. **零冲突临时执行态（Layer 2）**：废弃全局追加式台账与流水账；分支计划独占 `docs/active/<task-slug>.md` 并在 PR 合入时删除；暂停交接统一使用 7 字段 `docs/active/HANDOFF.json`。
-4. **机械强制与垃圾回收（Layer 3）**：落地 `scripts/harness_check.py` 接入 CI，强制检查文档行数预算、零死链、禁库、单 Alembic head、宿主机路径防泄露、临时态卫生以及 `docs/thesis/PROTECTED_MANIFEST.txt`（183 个受论文引用证据文件）；历史冗余资产在打标签 `archive/pre-harness-2026-12` 后清理。
-5. **物理运行时隔离**：参数化 `docker-compose.yml` 容器名（`${COMPOSE_PROJECT_NAME:-goalroute}-*`）与宿主机端口，保持默认单工作树 100% 向后兼容的同时支持多 worktree 并行；新增根 `Makefile` 统一 macOS/Linux 命令入口，原 `.ps1` 归类至 `scripts/windows/`。
+1. **分层上下文内核与全平台 SOP 自动加载（Layer 0）**：根 `AGENTS.md`（含 Pre-Flight 与 Hard Stop Gate，≤ 100 行）+ 局部 `backend/AGENTS.md` / `frontend/AGENTS.md`（各 ≤ 60 行）+ `CLAUDE.md` / `.cursor/rules/00-goalroute-sop.mdc` / `.github/copilot-instructions.md` 全平台指针；严禁工程文档硬编码动态数字，实时快照统一由 `scripts/repo_facts.py` 计算。
+2. **四模式执行路由与一键红队打包（Layer 1）**：取消岗位拆分，按耦合度与风险选择 `Mode 0（直出补丁）`、`Mode 1（只读侦察 → 单线写入）`、`Mode 2（契约锁定 + 正交 Worktree）` 与 `Mode 3（干净上下文跨模型对抗式验收）`（详见 [`01-协作SOP与执行模式.md`](../ai/01-协作SOP与执行模式.md) 与 [`02-红队审查剧本.md`](../ai/02-红队审查剧本.md)，配套 `make review-pack`）。
+3. **零冲突临时执行态（Layer 2）**：废弃全局追加式台账与流水账；分支计划通过 `make new-task SLUG=<slug>` 独占 `docs/active/<slug>.md` 并在 PR 合入时删除；暂停交接统一使用 7 字段 `docs/active/HANDOFF.json`。
+4. **9 项机械强制门禁、本地 Hook 与文档统一治理（Layer 3）**：落地 `scripts/harness_check.py`（9 项门禁）、`scripts/check_commit_msg.py`、`.githooks/`（`make hooks` 启用）与 `.editorconfig`/`.gitattributes`，并接入 `.github/workflows/ci.yml`（同时校验 Push 提交与 Squash PR 标题）；全仓 `docs/` 收口为 10 大分区并统一整齐中文编号命名，锁定 `docs/thesis/PROTECTED_MANIFEST.txt`（183 个受论文引用证据文件）；历史冗余资产在打标签 `archive/pre-harness-2026-12` 后清理。
+5. **物理运行时隔离**：参数化 `docker-compose.yml` 容器名（`${COMPOSE_PROJECT_NAME:-goalroute}-*`）与宿主机端口，保持默认单工作树 100% 向后兼容的同时支持多 worktree 并行；新增根 `Makefile` 统一 macOS/Linux 命令入口，原 11 份 `.ps1` 归类至 `scripts/windows/`。
 
 ## 后果
 
-- **正面**：治理文档体积下降约 98%，并行分支治理文档冲突降至 0%，文档与代码漂移由 CI 机械拦截，学术论文引用链得到清单级强保护。
-- **约束**：新增或修改工程文档时必须通过 `python3 scripts/harness_check.py`；任何长期决策统一以 `docs/decisions/NNNN-*.md` 形式记录。
+- **正面**：治理文档体积下降约 96%，`docs/` 总体积从 58.91 MB 降至 ~11 MB，并行分支治理文档冲突降至 0%，全平台 Agent SOP、提交格式、死链与论文引用链全部由本地 Hook 与 CI 机械守护。
+- **约束**：所有改动必须遵守 [`01-开发与提交规范.md`](../dev/01-开发与提交规范.md) 并通过 `make check`；新增长期决策统一以 `docs/decisions/NNNN-中文主题.md` 形式沉淀。
