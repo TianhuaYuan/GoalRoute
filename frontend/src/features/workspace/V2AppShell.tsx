@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
+import { toast, Toaster } from 'sonner';
 import {
   CalendarCheck2,
   FolderKanban,
@@ -8,6 +10,7 @@ import {
   Moon,
   Plus,
   Settings,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -16,8 +19,9 @@ import '../../shared/styles/tokens-v2.css';
 import type { TaskStatus } from '../../types';
 import { AssistantChatWorkspace } from '../assistant/AssistantChatWorkspace';
 import { TaskExecutionDrawer } from '../execution/TaskExecutionDrawer';
-import { LivingRouteView } from '../goals/LivingRouteView';
+import { LivingRouteView, type GoalSubTab } from '../goals/LivingRouteView';
 import { SettingsV2View, TodayFocusView } from '../goals/V2SecondaryViews';
+import { CommandPaletteV2 } from './CommandPaletteV2';
 import {
   INITIAL_V2_GOALS,
   INITIAL_V2_LOGS,
@@ -43,10 +47,13 @@ function shiftIsoDate(iso: string, deltaDays: number): string {
 
 export function V2WorkspacePreview() {
   const queryClient = useMemo(() => createAppQueryClient(), []);
-  const [dark, setDark] = useState(false);
+  // Showcase defaults to Deep Luminous Space Dark Mode (1-click toggle to Crystalline Light)
+  const [dark, setDark] = useState(true);
   const [nav, setNav] = useState<M3Nav>('goal');
+  const [goalSubTab, setGoalSubTab] = useState<GoalSubTab>('graph');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const [addingGoal, setAddingGoal] = useState(false);
   const [newGoalTitle, setNewGoalTitle] = useState('');
 
@@ -67,16 +74,20 @@ export function V2WorkspacePreview() {
   const [attachedTask, setAttachedTask] = useState<V2TaskItem | null>(null);
   const [copilotReply, setCopilotReply] = useState<string | null>(null);
 
-  // Global Escape key closes right inspector panel cleanly
+  // Global Keyboard Shortcuts: Cmd/Ctrl+K opens Command Palette, Esc closes Drawer / Palette
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && selectedTaskId) {
-        setSelectedTaskId(null);
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        if (cmdOpen) setCmdOpen(false);
+        else if (selectedTaskId) setSelectedTaskId(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedTaskId]);
+  }, [cmdOpen, selectedTaskId]);
 
   const activeGoal = goals.find((g) => g.id === activeGoalId) ?? goals[0];
   const activeGoalTasks = tasks.filter((t) => t.goalId === activeGoal.id);
@@ -108,6 +119,7 @@ export function V2WorkspacePreview() {
     setNewGoalTitle('');
     setAddingGoal(false);
     setMobileMenuOpen(false);
+    toast.success(`已创建目标「${clean}」`);
   };
 
   const handleNewChat = () => {
@@ -118,8 +130,23 @@ export function V2WorkspacePreview() {
     setMobileMenuOpen(false);
   };
 
+  const handleUndoProposal = (snapshotOverride?: {
+    tasks: V2TaskItem[];
+    goals: V2GoalSummary[];
+    proposal: V2ProposalItem;
+  }) => {
+    const snap = snapshotOverride ?? preApplySnapshot;
+    if (!snap) return;
+    setTasks(snap.tasks);
+    setGoals(snap.goals);
+    setProposal(snap.proposal);
+    setPreApplySnapshot(null);
+    toast('已撤销本次排期调整');
+  };
+
   const handleConfirmProposal = () => {
-    setPreApplySnapshot({ tasks, goals, proposal });
+    const snapshot = { tasks, goals, proposal };
+    setPreApplySnapshot(snapshot);
 
     const updateById = new Map(
       proposal.diffs.filter((d) => d.operation === 'UPDATE' && d.targetTaskId).map((d) => [d.targetTaskId!, d]),
@@ -162,14 +189,13 @@ export function V2WorkspacePreview() {
       const existingIds = new Set(updated.map((t) => t.id));
       return [...updated, ...createdTasks.filter((ct) => !existingIds.has(ct.id))];
     });
-  };
 
-  const handleUndoProposal = () => {
-    if (!preApplySnapshot) return;
-    setTasks(preApplySnapshot.tasks);
-    setGoals(preApplySnapshot.goals);
-    setProposal(preApplySnapshot.proposal);
-    setPreApplySnapshot(null);
+    toast.success('已应用排期调整，已完成任务保持锁定', {
+      action: {
+        label: '撤销',
+        onClick: () => handleUndoProposal(snapshot),
+      },
+    });
   };
 
   const handleRemoveGhostDiff = (diffId: string) => {
@@ -181,6 +207,7 @@ export function V2WorkspacePreview() {
         weeklyPlannedMinutes: Math.max(0, prev.weeklyPlannedMinutes - (target?.plannedMinutes ?? 0)),
       };
     });
+    toast('已从本次预览中移除该新增建议');
   };
 
   const handleStatusChange = (taskId: string, status: TaskStatus) => {
@@ -215,6 +242,7 @@ export function V2WorkspacePreview() {
       completionCriteria: '按计划完成并记录执行结果',
     };
     setTasks((prev) => [...prev, newTask]);
+    toast.success(`已添加任务「${title}」`);
   };
 
   const handleAddLog = (taskId: string, minutes: number, outcome: '完成内容' | '受阻原因', note: string) => {
@@ -223,11 +251,12 @@ export function V2WorkspacePreview() {
       ...prev,
     ]);
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, actualMinutes: t.actualMinutes + minutes } : t)));
+    toast.success(`已记录 ${minutes} 分钟投入`);
   };
 
   const handleSendRoutePrompt = (text: string) => {
     setCopilotReply(
-      `已收到「${text}」。助手会在不改动已完成任务的前提下生成新的排期建议，由你确认后才会生效。`,
+      `已收到「${text}」。助手将在不改动已完成任务的前提下重新推演路线星图，确认后才会生效。`,
     );
   };
 
@@ -236,7 +265,7 @@ export function V2WorkspacePreview() {
     const replyMsg = {
       id: `a-${Date.now() + 1}`,
       role: 'assistant' as const,
-      content: '已读取当前目标排期。所有调整都会先在时间轴上生成变更预览，由你确认后再生效。',
+      content: '已读取当前目标路线。所有排期变更都会先在路线星图上生成动态预览分支，由你确认后再生效。',
       timestamp: '刚刚',
     };
     setSessions((prev) =>
@@ -269,12 +298,11 @@ export function V2WorkspacePreview() {
     const expanded = forceExpanded ? true : sidebarOpen;
     return (
       <div
-        className="flex h-full flex-col bg-[var(--m3-sidebar)] text-[var(--m3-on-surface)]"
+        className="flex h-full flex-col bg-[var(--m3-sidebar)] text-[var(--m3-on-surface)] backdrop-blur-2xl"
         style={{ borderRight: '1px solid var(--m3-hairline)' }}
       >
-        {/* Clean Brand Header */}
-        <div className={`flex h-13 items-center ${expanded ? 'justify-between px-3' : 'justify-center'}`}>
-          <div className="flex items-center gap-2">
+        <div className={`flex h-14 items-center ${expanded ? 'justify-between px-3.5' : 'justify-center'}`}>
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => (forceExpanded ? setMobileMenuOpen(false) : setSidebarOpen((v) => !v))}
@@ -284,14 +312,19 @@ export function V2WorkspacePreview() {
               {forceExpanded ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
             {expanded && (
-              <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--m3-on-surface)]">
+              <span className="inline-flex items-center gap-2 text-[15.5px] font-bold tracking-[-0.03em]">
+                <span
+                  className="flex h-6 w-6 items-center justify-center rounded-lg text-white"
+                  style={{ background: 'var(--m3-gemini-rail)' }}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
                 GoalRoute
               </span>
             )}
           </div>
         </div>
 
-        {/* Clean Workspace Navigation (Zero redundant "+ 新规划" vs "规划助手" clash!) */}
         <nav aria-label="主导航" className="mt-1 space-y-0.5 px-2.5">
           <button
             type="button"
@@ -300,7 +333,7 @@ export function V2WorkspacePreview() {
               setNav('today');
               setMobileMenuOpen(false);
             }}
-            className={`flex w-full items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
+            className={`flex w-full items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
               expanded ? 'justify-between px-3' : 'justify-center px-0'
             }`}
             style={{
@@ -327,7 +360,7 @@ export function V2WorkspacePreview() {
                 setNav('chat');
                 setMobileMenuOpen(false);
               }}
-              className={`flex min-w-0 flex-1 items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
+              className={`flex min-w-0 flex-1 items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
                 expanded ? 'gap-2.5 px-3' : 'justify-center px-0'
               }`}
               style={{
@@ -358,7 +391,7 @@ export function V2WorkspacePreview() {
               setNav('settings');
               setMobileMenuOpen(false);
             }}
-            className={`flex w-full items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
+            className={`flex w-full items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
               expanded ? 'gap-2.5 px-3' : 'justify-center px-0'
             }`}
             style={{
@@ -371,7 +404,6 @@ export function V2WorkspacePreview() {
           </button>
         </nav>
 
-        {/* Goals Section with real inline "+ 新建目标" trigger */}
         <div className="gr-v2-scroll mt-6 flex-1 overflow-y-auto px-2.5">
           {expanded && (
             <div className="flex items-center justify-between px-3 pb-1.5">
@@ -424,13 +456,13 @@ export function V2WorkspacePreview() {
                     setNav('goal');
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex w-full items-start rounded-lg py-2 text-left text-[12.5px] transition-colors ${
+                  className={`flex w-full items-start rounded-xl py-2 text-left text-[12.5px] transition-colors ${
                     expanded ? 'justify-between gap-2 px-3' : 'justify-center px-0'
                   }`}
                   style={{
                     backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
                     color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
-                    fontWeight: active ? 500 : 400,
+                    fontWeight: active ? 600 : 400,
                   }}
                 >
                   {expanded ? (
@@ -461,7 +493,6 @@ export function V2WorkspacePreview() {
           </div>
         </div>
 
-        {/* Quiet Footer */}
         <div
           className={`mt-auto flex items-center py-3 ${expanded ? 'justify-between px-4' : 'justify-center'}`}
           style={{ borderTop: '1px solid var(--m3-hairline)' }}
@@ -483,28 +514,26 @@ export function V2WorkspacePreview() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="gr-v2 flex h-screen w-full overflow-hidden" data-v2-theme={dark ? 'dark' : 'light'}>
-        {/* Desktop Sidebar */}
+        <Toaster position="bottom-right" theme={dark ? 'dark' : 'light'} richColors />
+
         <aside
           className={`hidden shrink-0 transition-all duration-200 lg:block ${
-            sidebarOpen ? 'w-[244px]' : 'w-[58px]'
+            sidebarOpen ? 'w-[248px]' : 'w-[58px]'
           }`}
         >
           {renderSidebar(false)}
         </aside>
 
-        {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 flex lg:hidden">
             <div className="w-[272px] max-w-[82vw]">{renderSidebar(true)}</div>
-            <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-black/35" />
+            <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-black/45" />
           </div>
         )}
 
-        {/* Main Workspace Canvas (Never squished when right inspector opens!) */}
         <div className="relative flex min-w-0 flex-1 flex-col">
-          {/* Mobile Top Bar */}
           <header
-            className="flex h-12 shrink-0 items-center justify-between bg-[var(--m3-bg)] px-3 lg:hidden"
+            className="flex h-12 shrink-0 items-center justify-between bg-[var(--m3-sidebar)] px-3 backdrop-blur-xl lg:hidden"
             style={{ borderBottom: '1px solid var(--m3-hairline)' }}
           >
             <button
@@ -515,7 +544,7 @@ export function V2WorkspacePreview() {
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="text-[15px] font-semibold tracking-[-0.02em]">GoalRoute</span>
+            <span className="text-[15px] font-bold tracking-[-0.02em]">GoalRoute</span>
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
@@ -533,17 +562,21 @@ export function V2WorkspacePreview() {
                 tasks={activeGoalTasks}
                 logs={activeGoalLogs}
                 proposal={proposal}
+                dark={dark}
+                subTab={goalSubTab}
+                onChangeSubTab={setGoalSubTab}
                 selectedTaskId={selectedTaskId}
                 canUndoApply={Boolean(preApplySnapshot)}
                 copilotReply={copilotReply}
                 onDismissCopilotReply={() => setCopilotReply(null)}
+                onOpenCommandPalette={() => setCmdOpen(true)}
                 onSelectTask={(taskId) => setSelectedTaskId((prev) => (prev === taskId ? null : taskId))}
                 onToggleComplete={handleQuickToggleComplete}
                 onShiftTaskDate={handleShiftTaskDate}
                 onAddTask={handleAddTask}
                 onRemoveGhostDiff={handleRemoveGhostDiff}
                 onConfirmProposal={handleConfirmProposal}
-                onUndoProposal={handleUndoProposal}
+                onUndoProposal={() => handleUndoProposal()}
                 onRejectProposal={() => setProposal((prev) => ({ ...prev, status: 'REJECTED' }))}
                 onSendRoutePrompt={handleSendRoutePrompt}
               />
@@ -575,54 +608,84 @@ export function V2WorkspacePreview() {
             {nav === 'settings' && <SettingsV2View dark={dark} onToggleDark={() => setDark((d) => !d)} />}
           </main>
 
-          {/* Elevated Floating Inspector Sheet (Google Calendar / Linear pattern — NEVER squishes the timeline!) */}
-          {selectedTask && (
-            <>
-              <button
-                type="button"
-                aria-label="点击遮罩关闭任务面板"
-                onClick={() => setSelectedTaskId(null)}
-                className="fixed inset-0 z-30 bg-black/20 backdrop-blur-[1px]"
-              />
-              <div
-                className="fixed inset-y-0 right-0 z-40 w-full max-w-[400px] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-2xl"
-                style={{ boxShadow: 'var(--m3-shadow-float)' }}
-              >
-                <TaskExecutionDrawer
-                  key={selectedTask.id}
-                  task={selectedTask}
-                  goal={goals.find((g) => g.id === selectedTask.goalId)}
-                  logs={logs.filter((l) => l.taskId === selectedTask.id)}
-                  pendingDiff={
-                    proposal.status === 'PENDING_REVIEW'
-                      ? proposal.diffs.find(
-                          (d) =>
-                            d.operation === 'UPDATE' &&
-                            (d.targetTaskId === selectedTask.id || d.title === selectedTask.title),
-                        ) ?? null
-                      : null
-                  }
-                  onClose={() => setSelectedTaskId(null)}
-                  onStatusChange={handleStatusChange}
-                  onAddLog={handleAddLog}
-                  onAskAssistant={(task) => {
-                    setAttachedTask(task);
-                    setSelectedTaskId(null);
-                    setNav('chat');
-                  }}
+          {/* Framer Motion Spring Floating Glass Inspector Sheet */}
+          <AnimatePresence>
+            {selectedTask && (
+              <>
+                <motion.button
+                  key="drawer-backdrop"
+                  type="button"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  aria-label="点击遮罩关闭任务面板"
+                  onClick={() => setSelectedTaskId(null)}
+                  className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[2px]"
                 />
-              </div>
-            </>
-          )}
+                <motion.div
+                  key="drawer-panel"
+                  initial={{ x: 420, opacity: 0.6 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={{ x: 420, opacity: 0 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+                  className="fixed inset-y-0 right-0 z-40 w-full max-w-[404px] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-2xl"
+                  style={{ boxShadow: 'var(--m3-shadow-float)' }}
+                >
+                  <TaskExecutionDrawer
+                    key={selectedTask.id}
+                    task={selectedTask}
+                    goal={goals.find((g) => g.id === selectedTask.goalId)}
+                    logs={logs.filter((l) => l.taskId === selectedTask.id)}
+                    pendingDiff={
+                      proposal.status === 'PENDING_REVIEW'
+                        ? proposal.diffs.find(
+                            (d) =>
+                              d.operation === 'UPDATE' &&
+                              (d.targetTaskId === selectedTask.id || d.title === selectedTask.title),
+                          ) ?? null
+                        : null
+                    }
+                    onClose={() => setSelectedTaskId(null)}
+                    onStatusChange={handleStatusChange}
+                    onAddLog={handleAddLog}
+                    onAskAssistant={(task) => {
+                      setAttachedTask(task);
+                      setSelectedTaskId(null);
+                      setNav('chat');
+                    }}
+                  />
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
 
-          {/* Mobile Bottom Navigation */}
+          {/* Raycast / Vercel cmdk Command Palette (⌘K) */}
+          <CommandPaletteV2
+            open={cmdOpen}
+            dark={dark}
+            goals={goals}
+            hasPendingProposal={proposal.status === 'PENDING_REVIEW'}
+            onClose={() => setCmdOpen(false)}
+            onSelectGoal={(id) => {
+              setActiveGoalId(id);
+              setNav('goal');
+            }}
+            onSwitchSubTab={(tab) => {
+              setNav('goal');
+              setGoalSubTab(tab);
+            }}
+            onToggleDark={() => setDark((d) => !d)}
+            onApplyProposal={handleConfirmProposal}
+            onNewChat={handleNewChat}
+          />
+
           <nav
             aria-label="移动端底栏导航"
-            className="grid h-15 shrink-0 grid-cols-4 bg-[var(--m3-sidebar)] lg:hidden"
+            className="grid h-15 shrink-0 grid-cols-4 bg-[var(--m3-sidebar)] backdrop-blur-xl lg:hidden"
             style={{ borderTop: '1px solid var(--m3-hairline)' }}
           >
             {[
-              { id: 'goal' as const, label: '目标', icon: FolderKanban },
+              { id: 'goal' as const, label: '星图', icon: FolderKanban },
               { id: 'today' as const, label: '今天', icon: CalendarCheck2 },
               { id: 'chat' as const, label: '规划助手', icon: MessageSquare },
               { id: 'settings' as const, label: '设置', icon: Settings },
