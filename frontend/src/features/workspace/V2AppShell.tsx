@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   CalendarCheck2,
+  FolderKanban,
   Menu,
   MessageSquare,
   Moon,
   Plus,
-  Route as RouteIcon,
   Settings,
   Sun,
   X,
@@ -24,31 +24,38 @@ import {
   INITIAL_V2_PROPOSAL,
   INITIAL_V2_SESSIONS,
   INITIAL_V2_TASKS,
+  type V2GoalSummary,
   type V2InlineActionCard,
+  type V2ProposalItem,
   type V2TaskItem,
 } from './v2DemoData';
 
-type M3Nav = 'route' | 'today' | 'chat' | 'settings';
+type M3Nav = 'goal' | 'today' | 'chat' | 'settings';
 
-const NAV_ITEMS: Array<{ id: M3Nav; label: string; icon: typeof RouteIcon }> = [
-  { id: 'route', label: '目标路线', icon: RouteIcon },
+const TOP_NAV: Array<{ id: Exclude<M3Nav, 'goal'>; label: string; icon: typeof CalendarCheck2 }> = [
   { id: 'today', label: '今天', icon: CalendarCheck2 },
-  { id: 'chat', label: '深度对话', icon: MessageSquare },
+  { id: 'chat', label: '规划助手', icon: MessageSquare },
   { id: 'settings', label: '设置', icon: Settings },
 ];
 
 export function V2WorkspacePreview() {
   const queryClient = useMemo(() => createAppQueryClient(), []);
   const [dark, setDark] = useState(false);
-  const [nav, setNav] = useState<M3Nav>('route');
+  const [nav, setNav] = useState<M3Nav>('goal');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [goals, setGoals] = useState(INITIAL_V2_GOALS);
+  const [goals, setGoals] = useState<V2GoalSummary[]>(INITIAL_V2_GOALS);
   const [activeGoalId, setActiveGoalId] = useState(INITIAL_V2_GOALS[0].id);
-  const [tasks, setTasks] = useState(INITIAL_V2_TASKS);
+  const [tasks, setTasks] = useState<V2TaskItem[]>(INITIAL_V2_TASKS);
   const [logs, setLogs] = useState(INITIAL_V2_LOGS);
-  const [proposal, setProposal] = useState(INITIAL_V2_PROPOSAL);
+  const [proposal, setProposal] = useState<V2ProposalItem>(INITIAL_V2_PROPOSAL);
+  const [preApplySnapshot, setPreApplySnapshot] = useState<{
+    tasks: V2TaskItem[];
+    goals: V2GoalSummary[];
+    proposal: V2ProposalItem;
+  } | null>(null);
+
   const [sessions, setSessions] = useState(INITIAL_V2_SESSIONS);
   const [activeSessionId, setActiveSessionId] = useState(INITIAL_V2_SESSIONS[0].id);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -62,6 +69,8 @@ export function V2WorkspacePreview() {
   const attentionCount = tasks.filter((t) => t.status === 'BLOCKED' || t.dueBadge === 'overdue').length;
 
   const handleConfirmProposal = () => {
+    setPreApplySnapshot({ tasks, goals, proposal });
+
     const updateById = new Map(
       proposal.diffs.filter((d) => d.operation === 'UPDATE' && d.targetTaskId).map((d) => [d.targetTaskId!, d]),
     );
@@ -105,6 +114,14 @@ export function V2WorkspacePreview() {
     });
   };
 
+  const handleUndoProposal = () => {
+    if (!preApplySnapshot) return;
+    setTasks(preApplySnapshot.tasks);
+    setGoals(preApplySnapshot.goals);
+    setProposal(preApplySnapshot.proposal);
+    setPreApplySnapshot(null);
+  };
+
   const handleRemoveGhostDiff = (diffId: string) => {
     setProposal((prev) => {
       const target = prev.diffs.find((d) => d.id === diffId);
@@ -120,6 +137,30 @@ export function V2WorkspacePreview() {
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
   };
 
+  const handleQuickToggleComplete = (taskId: string) => {
+    setTasks((prev) =>
+      prev.map((t) =>
+        t.id === taskId ? { ...t, status: t.status === 'COMPLETED' ? 'TODO' : 'COMPLETED' } : t,
+      ),
+    );
+  };
+
+  const handleAddTask = (title: string, dueDate: string, plannedMinutes: number) => {
+    const newTask: V2TaskItem = {
+      id: `task-manual-${Date.now()}`,
+      goalId: activeGoal.id,
+      stageTitle: activeGoalTasks[0]?.stageTitle ?? '阶段一 · 推进任务',
+      title,
+      status: 'TODO',
+      dueDate,
+      dueBadge: 'soon',
+      plannedMinutes,
+      actualMinutes: 0,
+      completionCriteria: '按计划完成并记录执行结果',
+    };
+    setTasks((prev) => [...prev, newTask]);
+  };
+
   const handleAddLog = (taskId: string, minutes: number, outcome: '完成内容' | '受阻原因', note: string) => {
     setLogs((prev) => [
       { id: `log-${Date.now()}`, taskId, actualMinutes: minutes, outcome, note, recordedAt: '刚刚', editableWithin24h: true },
@@ -130,7 +171,7 @@ export function V2WorkspacePreview() {
 
   const handleSendRoutePrompt = (text: string) => {
     setCopilotReply(
-      `已收到「${text}」并核对当前路线（${activeGoal.sourceVersion}）。若需要新增或重排站点，将在路线上生成虚线预览供你确认后原子写入。`,
+      `已收到「${text}」。助手将在不改动已完成任务的前提下生成新的排期预览，确认后才会生效。`,
     );
   };
 
@@ -139,7 +180,7 @@ export function V2WorkspacePreview() {
     const replyMsg = {
       id: `a-${Date.now() + 1}`,
       role: 'assistant' as const,
-      content: '已读取当前目标路线快照。所有排期变更都会先投影到路线图上做差异预览，经你确认后才会写入。',
+      content: '已读取当前目标排期。所有调整都会先在时间轴上生成变更预览，由你确认后再生效。',
       timestamp: '刚刚',
     };
     setSessions((prev) =>
@@ -156,7 +197,7 @@ export function V2WorkspacePreview() {
               ...s,
               messages: s.messages.map((m) =>
                 m.id === messageId && m.actionCard
-                  ? { ...m, actionCard: { ...m.actionCard, applied: true, appliedVersion: 'sv-8' } }
+                  ? { ...m, actionCard: { ...m.actionCard, applied: true, appliedVersion: '已保存' } }
                   : m,
               ),
             }
@@ -175,25 +216,25 @@ export function V2WorkspacePreview() {
         className="flex h-full flex-col bg-[var(--m3-sidebar)] text-[var(--m3-on-surface)]"
         style={{ borderRight: '1px solid var(--m3-hairline)' }}
       >
-        {/* Gemini-style Hamburger + Refined Wordmark */}
-        <div className={`flex h-15 items-center ${expanded ? 'gap-2.5 px-3.5' : 'justify-center'}`}>
+        {/* Clean Brand Header */}
+        <div className={`flex h-14 items-center ${expanded ? 'gap-2 px-3' : 'justify-center'}`}>
           <button
             type="button"
             onClick={() => (forceExpanded ? setMobileMenuOpen(false) : setSidebarOpen((v) => !v))}
             aria-label={expanded ? '收起导航栏' : '展开导航栏'}
-            className="rounded-full p-2 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+            className="rounded-lg p-2 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
           >
-            {forceExpanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {forceExpanded ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
           {expanded && (
-            <span className="text-[16px] font-semibold tracking-[-0.025em] text-[var(--m3-on-surface)]">
+            <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--m3-on-surface)]">
               GoalRoute
             </span>
           )}
         </div>
 
-        {/* Elevated White New-Plan Pill Button */}
-        <div className={`px-3 pb-4 pt-1 ${expanded ? '' : 'flex justify-center'}`}>
+        {/* Primary Action: New Plan Conversation */}
+        <div className={`px-3 pb-3 pt-1 ${expanded ? '' : 'flex justify-center'}`}>
           <button
             type="button"
             onClick={() => {
@@ -204,18 +245,19 @@ export function V2WorkspacePreview() {
               setMobileMenuOpen(false);
             }}
             title="新建规划对话"
-            className={`gr-v2-card inline-flex items-center rounded-full text-[13.5px] font-medium text-[var(--m3-on-surface)] ${
-              expanded ? 'gap-2.5 px-4 py-2.5' : 'h-10 w-10 justify-center'
+            className={`inline-flex items-center rounded-xl bg-[var(--m3-card)] text-[13px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)] ${
+              expanded ? 'w-full gap-2 px-3 py-2' : 'h-9 w-9 justify-center'
             }`}
+            style={{ border: '1px solid var(--m3-hairline)', boxShadow: 'var(--m3-shadow-card)' }}
           >
             <Plus className="h-4 w-4 text-[var(--m3-primary)]" />
             {expanded && <span>新规划</span>}
           </button>
         </div>
 
-        {/* M3 Full-Pill Navigation */}
-        <nav aria-label="主导航" className="space-y-1 px-2.5">
-          {NAV_ITEMS.map((item) => {
+        {/* Workspace Navigation (Zero redundant 目标路线 double-highlighting!) */}
+        <nav aria-label="主导航" className="space-y-0.5 px-2.5">
+          {TOP_NAV.map((item) => {
             const Icon = item.icon;
             const active = nav === item.id;
             return (
@@ -227,71 +269,101 @@ export function V2WorkspacePreview() {
                   setNav(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`flex w-full items-center rounded-full py-2.5 text-[13.5px] font-medium transition-colors ${
-                  expanded ? 'justify-between px-4' : 'justify-center px-0'
+                className={`flex w-full items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
+                  expanded ? 'justify-between px-3' : 'justify-center px-0'
                 }`}
                 style={{
                   backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
                   color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
                 }}
               >
-                <span className="flex items-center gap-3 truncate">
-                  <Icon className="h-[18px] w-[18px] shrink-0" />
+                <span className="flex items-center gap-2.5 truncate">
+                  <Icon className="h-4 w-4 shrink-0" />
                   {expanded && <span>{item.label}</span>}
                 </span>
                 {expanded && item.id === 'today' && attentionCount > 0 && (
-                  <span className="gr-v2-nums text-xs">{attentionCount}</span>
+                  <span className="gr-v2-nums rounded-full bg-[var(--m3-danger-container)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--m3-danger)]">
+                    {attentionCount}
+                  </span>
                 )}
               </button>
             );
           })}
         </nav>
 
-        {/* Active Goals list directly inside sidebar */}
-        {expanded && (
-          <div className="gr-v2-scroll mt-6 flex-1 overflow-y-auto px-3">
-            <p className="px-3 pb-2 text-[11.5px] font-medium text-[var(--m3-on-surface-muted)]">我的路线</p>
-            <div className="space-y-0.5">
-              {goals.map((g) => {
-                const active = nav === 'route' && g.id === activeGoal.id;
-                const gTasks = tasks.filter((t) => t.goalId === g.id);
-                const doneCount = gTasks.filter((t) => t.status === 'COMPLETED').length;
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    title={g.title}
-                    onClick={() => {
-                      setActiveGoalId(g.id);
-                      setNav('route');
-                      setMobileMenuOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-2 rounded-full px-3.5 py-2 text-left text-[13px] transition-colors hover:bg-[var(--m3-surface-container)]"
-                    style={{
-                      backgroundColor: active ? 'var(--m3-surface-container)' : 'transparent',
-                      color: active ? 'var(--m3-on-surface)' : 'var(--m3-on-surface-variant)',
-                      fontWeight: active ? 500 : 400,
-                    }}
-                  >
-                    <span className="truncate">{g.title}</span>
-                    <span className="gr-v2-nums shrink-0 text-[11px] text-[var(--m3-on-surface-muted)]">
-                      {doneCount}/{gTasks.length}
-                    </span>
-                  </button>
-                );
-              })}
+        {/* Goals Section — Direct 1st-Class Workspace Entry (Linear / Notion pattern) */}
+        <div className="gr-v2-scroll mt-5 flex-1 overflow-y-auto px-2.5">
+          {expanded ? (
+            <div className="flex items-center justify-between px-3 pb-1.5">
+              <span className="text-[11.5px] font-medium text-[var(--m3-on-surface-muted)]">我的目标</span>
+              <span className="gr-v2-nums text-[11px] text-[var(--m3-on-surface-muted)]">{goals.length}</span>
             </div>
-          </div>
-        )}
+          ) : null}
 
-        {/* Quiet Google-style Footer */}
-        <div className={`mt-auto flex items-center py-3.5 ${expanded ? 'justify-between px-4' : 'justify-center'}`}>
+          <div className="space-y-0.5">
+            {goals.map((g) => {
+              const active = nav === 'goal' && g.id === activeGoal.id;
+              const gTasks = tasks.filter((t) => t.goalId === g.id);
+              const doneCount = gTasks.filter((t) => t.status === 'COMPLETED').length;
+              const hasPending = proposal.status === 'PENDING_REVIEW' && proposal.goalId === g.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  title={g.title}
+                  onClick={() => {
+                    setActiveGoalId(g.id);
+                    setNav('goal');
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center rounded-lg py-2 text-left text-[13px] transition-colors ${
+                    expanded ? 'justify-between gap-2 px-3' : 'justify-center px-0'
+                  }`}
+                  style={{
+                    backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
+                    color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                    fontWeight: active ? 500 : 400,
+                  }}
+                >
+                  {expanded ? (
+                    <>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: hasPending
+                              ? 'var(--m3-primary)'
+                              : active
+                                ? 'var(--m3-on-primary-container)'
+                                : 'var(--m3-on-surface-muted)',
+                          }}
+                        />
+                        <span className="truncate">{g.title}</span>
+                      </span>
+                      <span className="gr-v2-nums shrink-0 text-[11px] opacity-75">
+                        {doneCount}/{gTasks.length}
+                      </span>
+                    </>
+                  ) : (
+                    <FolderKanban className="h-4 w-4" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Quiet Footer */}
+        <div
+          className={`mt-auto flex items-center py-3 ${expanded ? 'justify-between px-4' : 'justify-center'}`}
+          style={{ borderTop: '1px solid var(--m3-hairline)' }}
+        >
           {expanded && <span className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Tianhua</span>}
           <button
             type="button"
             onClick={() => setDark((d) => !d)}
             aria-label={dark ? '切换浅色模式' : '切换深色模式'}
-            className="rounded-full p-2 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+            className="rounded-lg p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -303,10 +375,10 @@ export function V2WorkspacePreview() {
   return (
     <QueryClientProvider client={queryClient}>
       <div className="gr-v2 flex h-screen w-full overflow-hidden" data-v2-theme={dark ? 'dark' : 'light'}>
-        {/* Desktop Gemini-style Tonal Sidebar */}
+        {/* Desktop Sidebar */}
         <aside
           className={`hidden shrink-0 transition-all duration-200 lg:block ${
-            sidebarOpen ? 'w-[264px]' : 'w-[68px]'
+            sidebarOpen ? 'w-[248px]' : 'w-[60px]'
           }`}
         >
           {renderSidebar(false)}
@@ -315,29 +387,32 @@ export function V2WorkspacePreview() {
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 flex lg:hidden">
-            <div className="w-[280px] max-w-[82vw]">{renderSidebar(true)}</div>
+            <div className="w-[272px] max-w-[82vw]">{renderSidebar(true)}</div>
             <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-black/35" />
           </div>
         )}
 
-        {/* Center + Optional Tonal Side Sheet */}
+        {/* Center + Optional Right Task Sheet */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile Top Bar */}
-          <header className="flex h-13 shrink-0 items-center justify-between bg-[var(--m3-bg)] px-3 lg:hidden">
+          <header
+            className="flex h-12 shrink-0 items-center justify-between bg-[var(--m3-bg)] px-3 lg:hidden"
+            style={{ borderBottom: '1px solid var(--m3-hairline)' }}
+          >
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="打开导航菜单"
-              className="rounded-full p-2 text-[var(--m3-on-surface)]"
+              className="rounded-lg p-2 text-[var(--m3-on-surface)]"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4 w-4" />
             </button>
-            <span className="text-[17px] font-medium tracking-[-0.02em]">GoalRoute</span>
+            <span className="text-[15px] font-semibold tracking-[-0.02em]">GoalRoute</span>
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
               aria-label="切换主题"
-              className="rounded-full p-2 text-[var(--m3-on-surface-variant)]"
+              className="rounded-lg p-2 text-[var(--m3-on-surface-variant)]"
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -345,17 +420,21 @@ export function V2WorkspacePreview() {
 
           <div className="relative flex min-h-0 flex-1 overflow-hidden">
             <main className="min-w-0 flex-1 overflow-hidden">
-              {nav === 'route' && (
+              {nav === 'goal' && (
                 <LivingRouteView
                   goal={activeGoal}
                   tasks={activeGoalTasks}
                   proposal={proposal}
                   selectedTaskId={selectedTaskId}
+                  canUndoApply={Boolean(preApplySnapshot)}
                   copilotReply={copilotReply}
                   onDismissCopilotReply={() => setCopilotReply(null)}
                   onSelectTask={(taskId) => setSelectedTaskId((prev) => (prev === taskId ? null : taskId))}
+                  onToggleComplete={handleQuickToggleComplete}
+                  onAddTask={handleAddTask}
                   onRemoveGhostDiff={handleRemoveGhostDiff}
                   onConfirmProposal={handleConfirmProposal}
+                  onUndoProposal={handleUndoProposal}
                   onRejectProposal={() => setProposal((prev) => ({ ...prev, status: 'REJECTED' }))}
                   onSendRoutePrompt={handleSendRoutePrompt}
                 />
@@ -367,7 +446,7 @@ export function V2WorkspacePreview() {
                   proposal={proposal}
                   selectedTaskId={selectedTaskId}
                   onSelectTask={(taskId) => setSelectedTaskId(taskId)}
-                  onOpenRouteProposal={() => setNav('route')}
+                  onOpenRouteProposal={() => setNav('goal')}
                 />
               )}
               {nav === 'chat' && (
@@ -380,23 +459,23 @@ export function V2WorkspacePreview() {
                   onClearAttachedTask={() => setAttachedTask(null)}
                   onSendMessage={handleSendChat}
                   onConfirmInlineAction={handleConfirmInlineAction}
-                  onOpenRoutePreview={() => setNav('route')}
+                  onOpenRoutePreview={() => setNav('goal')}
                 />
               )}
               {nav === 'settings' && <SettingsV2View dark={dark} onToggleDark={() => setDark((d) => !d)} />}
             </main>
 
-            {/* Optional Tonal Task Execution Sheet (with backdrop on non-xl screens + key reset on task switch) */}
+            {/* Right Task Detail & Execution Sheet */}
             {selectedTask && (
               <>
                 <button
                   type="button"
-                  aria-label="点击遮罩关闭站点面板"
+                  aria-label="点击遮罩关闭任务面板"
                   onClick={() => setSelectedTaskId(null)}
                   className="fixed inset-0 z-20 bg-black/30 xl:hidden"
                 />
                 <div
-                  className="fixed inset-y-0 right-0 z-30 w-full max-w-[388px] xl:static xl:z-auto xl:w-[388px] xl:shrink-0"
+                  className="fixed inset-y-0 right-0 z-30 w-full max-w-[380px] xl:static xl:z-auto xl:w-[372px] xl:shrink-0"
                   style={{ boxShadow: 'var(--m3-shadow-float)' }}
                 >
                   <TaskExecutionDrawer
@@ -427,12 +506,16 @@ export function V2WorkspacePreview() {
             )}
           </div>
 
-          {/* Google M3 Bottom Navigation Bar with Sky-Blue Active Pill Indicator */}
+          {/* Mobile Bottom Navigation */}
           <nav
             aria-label="移动端底栏导航"
-            className="grid h-16 shrink-0 grid-cols-4 bg-[var(--m3-surface-low)] lg:hidden"
+            className="grid h-15 shrink-0 grid-cols-4 bg-[var(--m3-sidebar)] lg:hidden"
+            style={{ borderTop: '1px solid var(--m3-hairline)' }}
           >
-            {NAV_ITEMS.map((item) => {
+            {[
+              { id: 'goal' as const, label: '目标', icon: FolderKanban },
+              ...TOP_NAV,
+            ].map((item) => {
               const Icon = item.icon;
               const active = nav === item.id;
               return (
@@ -440,18 +523,10 @@ export function V2WorkspacePreview() {
                   key={item.id}
                   type="button"
                   onClick={() => setNav(item.id)}
-                  className="flex flex-col items-center justify-center gap-1 text-[11px] font-medium"
-                  style={{ color: active ? 'var(--m3-on-surface)' : 'var(--m3-on-surface-variant)' }}
+                  className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+                  style={{ color: active ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)' }}
                 >
-                  <span
-                    className="flex h-7 w-14 items-center justify-center rounded-full transition-colors"
-                    style={{
-                      backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
-                      color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
-                    }}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </span>
+                  <Icon className="h-4 w-4" />
                   <span>{item.label}</span>
                 </button>
               );

@@ -64,15 +64,15 @@ export function TaskExecutionDrawer({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    const clean = note.trim();
-    if (!clean || minutes <= 0) return;
+    if (minutes <= 0) return;
+    const clean = note.trim() || (outcome === '完成内容' ? `推进 ${minutes} 分钟` : '记录任务受阻情况');
     onAddLog(task.id, minutes, outcome, clean);
     setNote('');
   };
 
   return (
     <aside
-      aria-label="站点详情与执行记录"
+      aria-label="任务详情与执行记录"
       className="flex h-full flex-col bg-[var(--m3-card)] text-[var(--m3-on-surface)]"
       style={{ borderLeft: '1px solid var(--m3-hairline)' }}
     >
@@ -81,12 +81,12 @@ export function TaskExecutionDrawer({
           <p className="truncate text-[12px] font-medium text-[var(--m3-on-surface-muted)]" title={goal?.title}>
             {task.stageTitle}
           </p>
-          <h2 className="mt-1 text-[18px] font-semibold leading-snug tracking-[-0.02em]">{task.title}</h2>
+          <h2 className="mt-1 text-[17px] font-semibold leading-snug tracking-[-0.02em]">{task.title}</h2>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="关闭站点面板"
+          aria-label="关闭任务面板"
           className="rounded-full p-1.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)]"
         >
           <X className="h-4 w-4" />
@@ -127,11 +127,11 @@ export function TaskExecutionDrawer({
               style={{ background: 'var(--m3-gemini-rail)' }}
             />
             <div className="gr-v2-nums flex items-center gap-1.5 font-semibold text-[var(--m3-on-primary-container)]">
-              <span>AI 建议调整</span>
+              <span>建议调整</span>
               <span className="opacity-65 line-through">{task.dueDate.slice(5)}</span>
               <ArrowRight className="h-3 w-3" />
               <span>{pendingDiff.newDueDate?.slice(5) ?? '顺延'}</span>
-              <span>· 预计 {pendingDiff.plannedMinutes} 分</span>
+              <span>· 预计 {pendingDiff.plannedMinutes} 分钟</span>
             </div>
             <p className="leading-relaxed text-[var(--m3-on-surface-variant)]">{pendingDiff.reason}</p>
           </div>
@@ -210,17 +210,16 @@ export function TaskExecutionDrawer({
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder={outcome === '完成内容' ? '记下本次具体进展…' : '记下受阻原因…'}
-            className="w-full resize-none rounded-2xl bg-[var(--m3-surface-low)] px-3.5 py-2.5 text-[13.5px] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-muted)] outline-none"
+            placeholder={outcome === '完成内容' ? '可选：补充本次进展备注…' : '可选：补充受阻原因…'}
+            className="w-full resize-none rounded-xl bg-[var(--m3-surface-low)] px-3.5 py-2.5 text-[13px] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-muted)] outline-none"
           />
 
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={!note.trim()}
-              className="rounded-full bg-[var(--m3-primary)] px-4 py-1.5 text-xs font-medium text-[var(--m3-on-primary)] transition-colors hover:bg-[var(--m3-primary-hover)] disabled:opacity-40"
+              className="rounded-lg bg-[var(--m3-primary)] px-4 py-1.5 text-xs font-medium text-[var(--m3-on-primary)] transition-colors hover:bg-[var(--m3-primary-hover)]"
             >
-              保存记录（{minutes} 分）
+              记录 {minutes} 分钟
             </button>
           </div>
         </form>
@@ -257,9 +256,9 @@ export function TaskExecutionDrawer({
         <button
           type="button"
           onClick={() => onAskAssistant(task)}
-          className="w-full rounded-full bg-[var(--m3-surface-low)] py-2.5 text-xs font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)]"
+          className="w-full rounded-xl bg-[var(--m3-surface-low)] py-2.5 text-xs font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)]"
         >
-          带这条站点进入深度对话
+          带此任务进入规划助手
         </button>
       </footer>
     </aside>

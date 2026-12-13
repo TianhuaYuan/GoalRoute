@@ -211,11 +211,11 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
   revision: 2,
   sourceVersion: 'sv-7',
   status: 'PENDING_REVIEW',
-  summary: '解除第 2 周受阻任务并顺延排期，同时将本周计划总量控制在 270 / 300 分钟以内。',
-  weekLabel: '第 2 周（12/14 – 12/20）',
+  summary: '顺延受阻任务并错峰重排，本周计划控制在 270 / 300 分钟以内。',
+  weekLabel: '第 2 周（12/13 – 12/20）',
   weeklyPlannedMinutes: 270,
   weeklyCapacityMinutes: 300,
-  providerLabel: 'DeepSeek · 真实模型',
+  providerLabel: 'DeepSeek',
   diffs: [
     {
       id: 'diff-1',

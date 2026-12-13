@@ -116,7 +116,7 @@ export function TodayFocusView({
         )}
 
         <section className="space-y-2.5">
-          <h2 className="px-1 text-xs font-medium text-[var(--m3-on-surface-variant)]">今日与近期站点</h2>
+          <h2 className="px-1 text-xs font-medium text-[var(--m3-on-surface-variant)]">今日与近期任务</h2>
           <div className="space-y-2">
             {activeTasks.map((task) => {
               const st = STATUS_META[task.status];
