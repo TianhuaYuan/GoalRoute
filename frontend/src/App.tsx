@@ -78,7 +78,7 @@ export function AppRoutes() {
       <Route
         path="/v2"
         element={
-          <Suspense fallback={<LoadingBlock label="正在打开 v2 暖纸工作台" />}>
+          <Suspense fallback={<LoadingBlock label="正在打开 v2 空间星图工作台" />}>
             <V2WorkspacePreview />
           </Suspense>
         }

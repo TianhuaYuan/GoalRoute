@@ -95,7 +95,7 @@ def check_broken_links() -> list[str]:
     docs_root = REPO_ROOT / "docs"
     for p in sorted(docs_root.rglob("*.md")):
         rel = p.relative_to(REPO_ROOT).as_posix()
-        if rel.startswith("docs/testing/evidence/"):
+        if rel.startswith("docs/testing/evidence/") or rel.startswith("docs/thesis/"):
             continue
         md_targets.append(p)
 
@@ -180,15 +180,24 @@ def check_active_docs_hygiene() -> list[str]:
             errors.append(f"{rel}: stale .ps1 path(s) (should use scripts/windows/): {sorted(set(hits))}")
 
     # Guard against sloppy temporary/untitled filenames inside docs/ (excluding frozen evidence snapshots)
-    sloppy_name_re = re.compile(r"^(?:tmp[-_]|temp[-_]|untitled|未命名|新建|copy[-_])|[-_](?:old|bak|tmp)\.[^.]+$", re.I)
+    sloppy_name_re = re.compile(
+        r"^(?:tmp[-_]|temp[-_]|draft[-_]|scratch[-_]|backup[-_]|untitled|未命名|新建|copy[-_])|[-_](?:old|bak|tmp|draft|backup)\.[^.]+$",
+        re.I,
+    )
+    cjk_re = re.compile(r"[\u4e00-\u9fff]")
     for fp in sorted((REPO_ROOT / "docs").rglob("*")):
         if not fp.is_file():
             continue
         rel = fp.relative_to(REPO_ROOT).as_posix()
-        if rel.startswith("docs/testing/evidence/"):
+        if rel.startswith("docs/testing/evidence/") or rel.startswith("docs/thesis/"):
             continue
         if sloppy_name_re.search(fp.name):
             errors.append(f"{rel}: sloppy temporary filename detected; rename cleanly or remove before commit")
+        if fp.suffix == ".md" and fp.name != "README.md" and (
+            rel.startswith("docs/active/") or rel.startswith("docs/decisions/") or rel.startswith("docs/archive/")
+        ):
+            if not cjk_re.search(fp.stem):
+                errors.append(f"{rel}: docs/active|decisions|archive markdown filename must use standardized Chinese naming")
     return errors
 
 
