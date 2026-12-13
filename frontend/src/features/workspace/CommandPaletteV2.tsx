@@ -1,29 +1,36 @@
 import { Command } from 'cmdk';
-import { CalendarDays, GitBranch, LineChart, Moon, Plus, Search, Sparkles, Sun } from 'lucide-react';
+import { CalendarDays, GitBranch, LineChart, Palette, Plus, Search, Sparkles } from 'lucide-react';
 import type { V2GoalSummary } from './v2DemoData';
+
+export type V2SkinId = 'aurora' | 'cyber' | 'blueprint' | 'frost';
 
 interface CommandPaletteV2Props {
   open: boolean;
-  dark: boolean;
   goals: V2GoalSummary[];
   hasPendingProposal: boolean;
   onClose: () => void;
   onSelectGoal: (goalId: string) => void;
   onSwitchSubTab: (tab: 'graph' | 'timeline' | 'review') => void;
-  onToggleDark: () => void;
+  onSelectSkin: (skin: V2SkinId) => void;
   onApplyProposal: () => void;
   onNewChat: () => void;
 }
 
+const PALETTE_SKINS: Array<{ id: V2SkinId; label: string; dot: string }> = [
+  { id: 'aurora', label: '深空极光', dot: '#3b82f6' },
+  { id: 'cyber', label: '赛博量子', dot: '#a855f7' },
+  { id: 'blueprint', label: '工程蓝图', dot: '#38bdf8' },
+  { id: 'frost', label: '晶透极昼', dot: '#e2e8f0' },
+];
+
 export function CommandPaletteV2({
   open,
-  dark,
   goals,
   hasPendingProposal,
   onClose,
   onSelectGoal,
   onSwitchSubTab,
-  onToggleDark,
+  onSelectSkin,
   onApplyProposal,
   onNewChat,
 }: CommandPaletteV2Props) {
@@ -84,13 +91,19 @@ export function CommandPaletteV2({
               <Plus className="h-4 w-4 text-[var(--m3-primary)]" />
               <span>新建 AI 规划对话</span>
             </Command.Item>
-            <Command.Item
-              onSelect={() => run(onToggleDark)}
-              className="mt-1 flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[var(--m3-on-surface)] aria-selected:bg-[var(--m3-primary-container)] aria-selected:text-[var(--m3-on-primary-container)]"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              <span>{dark ? '切换至浅色极光外观' : '切换至深空玻璃外观'}</span>
-            </Command.Item>
+            {PALETTE_SKINS.map((s) => (
+              <Command.Item
+                key={s.id}
+                onSelect={() => run(() => onSelectSkin(s.id))}
+                className="mt-1 flex cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-[var(--m3-on-surface)] aria-selected:bg-[var(--m3-primary-container)] aria-selected:text-[var(--m3-on-primary-container)]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Palette className="h-4 w-4 text-[var(--m3-primary)]" />
+                  <span>切换皮肤：{s.label}</span>
+                </span>
+                <span className="h-3 w-3 rounded-full" style={{ backgroundColor: s.dot }} />
+              </Command.Item>
+            ))}
           </Command.Group>
 
           <Command.Group heading="切换工作台视图" className="mt-2 px-2 py-1 text-[11px] font-medium text-[var(--m3-on-surface-muted)]">

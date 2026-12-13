@@ -518,7 +518,9 @@ export function V2WorkspacePreview() {
         >
           {expanded && (
             <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[11px] font-medium text-[var(--m3-on-surface-muted)]">皮肤</span>
+              <span className="text-[11px] font-medium text-[var(--m3-on-surface-muted)]">
+                {SKIN_LIST.find((s) => s.id === skin)?.label}
+              </span>
               <div className="flex items-center gap-1.5">
                 {SKIN_LIST.map((item) => {
                   const active = skin === item.id;
@@ -655,7 +657,7 @@ export function V2WorkspacePreview() {
                 onOpenRoutePreview={() => setNav('goal')}
               />
             )}
-            {nav === 'settings' && <SettingsV2View dark={dark} onToggleDark={() => setDark((d) => !d)} />}
+            {nav === 'settings' && <SettingsV2View skin={skin} onSelectSkin={setSkin} />}
           </main>
 
           {/* Framer Motion Spring Floating Glass Inspector Sheet */}
@@ -712,7 +714,6 @@ export function V2WorkspacePreview() {
           {/* Raycast / Vercel cmdk Command Palette (⌘K) */}
           <CommandPaletteV2
             open={cmdOpen}
-            dark={dark}
             goals={goals}
             hasPendingProposal={proposal.status === 'PENDING_REVIEW'}
             onClose={() => setCmdOpen(false)}
@@ -724,7 +725,7 @@ export function V2WorkspacePreview() {
               setNav('goal');
               setGoalSubTab(tab);
             }}
-            onToggleDark={() => setDark((d) => !d)}
+            onSelectSkin={(nextSkin) => setSkin(nextSkin)}
             onApplyProposal={handleConfirmProposal}
             onNewChat={handleNewChat}
           />

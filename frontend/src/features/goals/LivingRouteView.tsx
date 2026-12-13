@@ -269,7 +269,7 @@ export function LivingRouteView({
                   submitPrompt();
                 }
               }}
-              placeholder="向 GoalRoute 规划助手下达指令，例如：本周只剩 200 分钟，帮我动态重排…"
+              placeholder="输入指令调整排期，例如：本周只剩 200 分钟…"
               className="w-full bg-transparent py-1 text-[13.5px] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-muted)] outline-none"
             />
             <div className="hidden shrink-0 items-center gap-1 md:flex">

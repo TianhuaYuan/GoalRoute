@@ -1,4 +1,4 @@
-import { Check, Moon, ShieldCheck, SlidersHorizontal, Sun } from 'lucide-react';
+import { Check, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import type { TaskStatus } from '../../types';
 import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
 
@@ -150,34 +150,61 @@ export function TodayFocusView({
 }
 
 interface SettingsV2ViewProps {
-  dark: boolean;
-  onToggleDark: () => void;
+  skin: 'aurora' | 'cyber' | 'blueprint' | 'frost';
+  onSelectSkin: (skin: 'aurora' | 'cyber' | 'blueprint' | 'frost') => void;
 }
 
-export function SettingsV2View({ dark, onToggleDark }: SettingsV2ViewProps) {
+const SETTINGS_SKINS: Array<{
+  id: 'aurora' | 'cyber' | 'blueprint' | 'frost';
+  label: string;
+  desc: string;
+  dot: string;
+}> = [
+  { id: 'aurora', label: '深空极光', desc: '深蓝极光玻璃态', dot: '#3b82f6' },
+  { id: 'cyber', label: '赛博量子', desc: '紫粉霓虹空间光感', dot: '#a855f7' },
+  { id: 'blueprint', label: '工程蓝图', desc: 'CAD 精密网格制图', dot: '#38bdf8' },
+  { id: 'frost', label: '晶透极昼', desc: '高透亮色玻璃', dot: '#e2e8f0' },
+];
+
+export function SettingsV2View({ skin, onSelectSkin }: SettingsV2ViewProps) {
   return (
     <div className="gr-v2-scroll h-full overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-[680px] space-y-5">
         <header className="space-y-1">
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">设置</h1>
-          <p className="text-xs text-[var(--m3-on-surface-muted)]">管理外观主题、每周时间预算与规划保护规则。</p>
+          <p className="text-xs text-[var(--m3-on-surface-muted)]">管理视觉皮肤主题、每周时间预算与规划保护规则。</p>
         </header>
 
-        <div className="gr-v2-card flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4">
+        <div className="gr-v2-card space-y-3 rounded-2xl px-5 py-4">
           <div>
-            <p className="text-[14.5px] font-medium">深浅色外观</p>
+            <p className="text-[14.5px] font-medium">视觉皮肤引擎（4 套预设）</p>
             <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
-              {dark ? '当前为深色模式' : '当前为浅色模式'}
+              当前皮肤：{SETTINGS_SKINS.find((s) => s.id === skin)?.label ?? '深空极光'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onToggleDark}
-            className="inline-flex items-center gap-2 rounded-lg bg-[var(--m3-primary-container)] px-3.5 py-2 text-xs font-medium text-[var(--m3-on-primary-container)] transition-colors hover:brightness-[0.97]"
-          >
-            {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            切换主题
-          </button>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {SETTINGS_SKINS.map((item) => {
+              const active = skin === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectSkin(item.id)}
+                  className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition-all"
+                  style={{
+                    backgroundColor: active ? 'var(--m3-primary-container)' : 'var(--m3-sidebar)',
+                    border: active ? '1px solid var(--m3-primary)' : '1px solid var(--m3-hairline)',
+                  }}
+                >
+                  <span className="h-4 w-4 shrink-0 rounded-full" style={{ backgroundColor: item.dot }} />
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-[var(--m3-on-surface)]">{item.label}</p>
+                    <p className="text-[11px] text-[var(--m3-on-surface-muted)]">{item.desc}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="gr-v2-card space-y-3 rounded-2xl px-5 py-4">

@@ -251,11 +251,24 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
             </div>
             <div className="flex items-center gap-4">
               <div ref={donutRef} className="h-[150px] w-[150px] shrink-0" />
-              <div className="gr-v2-nums space-y-1.5 text-xs text-[var(--m3-on-surface-variant)]">
-                <p>已完成：{completedCount}</p>
-                <p>进行中：{inProgressCount}</p>
-                <p>受阻：{blockedCount}</p>
-                <p>待推进：{todoCount}</p>
+              <div className="gr-v2-nums space-y-2 text-xs text-[var(--m3-on-surface-variant)]">
+                {[
+                  { label: '已完成', count: completedCount, color: '#34d399' },
+                  { label: '进行中', count: inProgressCount, color: '#60a5fa' },
+                  { label: '受阻', count: blockedCount, color: '#fb7185' },
+                  { label: '待推进', count: todoCount, color: dark ? '#475569' : '#cbd5e1' },
+                ].map((item) => (
+                  <p key={item.label} className="flex items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span>
+                      {item.label}：{item.count}
+                    </span>
+                  </p>
+                ))}
               </div>
             </div>
           </div>

@@ -94,20 +94,21 @@ type StageGroupData = {
 function StageGroupNode({ data }: NodeProps<Node<StageGroupData>>) {
   return (
     <div
-      className="pointer-events-none relative rounded-3xl backdrop-blur-[2px]"
+      className="pointer-events-none relative rounded-3xl"
       style={{
         width: data.width,
         height: data.height,
-        backgroundColor: 'var(--m3-surface-low)',
-        opacity: 0.55,
+        backgroundColor: 'rgba(148, 163, 184, 0.045)',
         border: `1px dashed ${data.accent ?? 'var(--m3-hairline-strong)'}`,
       }}
     >
       <div className="flex items-center justify-between px-4 py-2.5">
-        <span className="text-[11.5px] font-semibold tracking-wide text-[var(--m3-on-surface)]">
+        <span className="text-[12px] font-semibold tracking-wide text-[var(--m3-on-surface-variant)]">
           {data.label}
         </span>
-        <span className="gr-v2-mono text-[10.5px] text-[var(--m3-on-surface-muted)]">{data.subtitle}</span>
+        <span className="gr-v2-mono text-[10.5px] font-medium text-[var(--m3-on-surface-muted)]">
+          {data.subtitle}
+        </span>
       </div>
     </div>
   );
@@ -136,20 +137,25 @@ function GoalRootNode({ data }: NodeProps<Node<RootNodeData>>) {
         <span className="rounded-full bg-[var(--m3-primary-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--m3-on-primary-container)]">
           目标起点 · {data.category}
         </span>
-        <svg className="h-10 w-10 -rotate-90 shrink-0" viewBox="0 0 42 42" aria-hidden="true">
-          <circle cx="21" cy="21" r={r} fill="none" stroke="var(--m3-surface-container)" strokeWidth="3.5" />
-          <circle
-            cx="21"
-            cy="21"
-            r={r}
-            fill="none"
-            stroke="var(--m3-primary)"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeDasharray={c}
-            strokeDashoffset={c * (1 - pct / 100)}
-          />
-        </svg>
+        <div className="relative h-11 w-11 shrink-0">
+          <svg className="h-11 w-11 -rotate-90" viewBox="0 0 42 42" aria-hidden="true">
+            <circle cx="21" cy="21" r={r} fill="none" stroke="var(--m3-surface-container)" strokeWidth="3.5" />
+            <circle
+              cx="21"
+              cy="21"
+              r={r}
+              fill="none"
+              stroke="var(--m3-primary)"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={c}
+              strokeDashoffset={c * (1 - pct / 100)}
+            />
+          </svg>
+          <span className="gr-v2-mono absolute inset-0 flex items-center justify-center text-[10px] font-bold text-[var(--m3-on-surface)]">
+            {pct}%
+          </span>
+        </div>
       </div>
       <p className="mt-2 text-[14px] font-semibold leading-snug text-[var(--m3-on-surface)]">{data.title}</p>
       <div className="gr-v2-nums mt-3 flex items-center justify-between text-[11.5px] text-[var(--m3-on-surface-muted)]">
@@ -461,7 +467,7 @@ export function GoalRouteFlowCanvas({
           zIndex: -1,
           data: {
             label: '阶段一 · 契约与基础路由',
-            subtitle: 'LOCKED MILESTONE',
+            subtitle: '已锁定里程碑',
             width: 316,
             height: 220,
             accent: 'rgba(52, 211, 153, 0.35)',
@@ -476,8 +482,8 @@ export function GoalRouteFlowCanvas({
           zIndex: -1,
           data: {
             label: '阶段二 · 数据持久化与 AI 改道推演区',
-            subtitle: 'ACTIVE DETOUR ZONE',
-            width: 1090,
+            subtitle: '动态改道区',
+            width: 1125,
             height: 446,
             accent: 'rgba(96, 165, 250, 0.38)',
           },
@@ -504,9 +510,9 @@ export function GoalRouteFlowCanvas({
     const colPositions = [
       { x: 345, y: 162 },
       { x: 700, y: 162 },
-      { x: 1085, y: 54 },
-      { x: 1455, y: 162 },
-      { x: 1085, y: 274 },
+      { x: 1118, y: 54 },
+      { x: 1495, y: 162 },
+      { x: 1118, y: 274 },
     ];
 
     orderedTasks.forEach((task, idx) => {
@@ -601,7 +607,7 @@ export function GoalRouteFlowCanvas({
         builtNodes.push({
           id: ghostId,
           type: 'ghostCreate',
-          position: { x: 1085, y: 274 + gIdx * 160 },
+          position: { x: 1118, y: 274 + gIdx * 160 },
           draggable: true,
           data: { diff, onRemove: onRemoveGhostDiff },
         });
@@ -634,7 +640,7 @@ export function GoalRouteFlowCanvas({
     }
 
     const lastTask = orderedTasks[3] ?? orderedTasks[orderedTasks.length - 1];
-    const destX = orderedTasks.length >= 4 ? 1815 : 365 + orderedTasks.length * 355;
+    const destX = orderedTasks.length >= 4 ? 1850 : 365 + orderedTasks.length * 355;
     builtNodes.push({
       id: 'goal-destination',
       type: 'destination',
@@ -888,14 +894,23 @@ export function GoalRouteFlowCanvas({
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={onConfirmProposal}
-                className="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-white"
-                style={{ background: 'var(--m3-gemini-rail)' }}
-              >
-                应用变更
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={onRejectProposal}
+                  className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--m3-on-surface-variant)]"
+                >
+                  放弃
+                </button>
+                <button
+                  type="button"
+                  onClick={onConfirmProposal}
+                  className="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-white"
+                  style={{ background: 'var(--m3-gemini-rail)' }}
+                >
+                  应用变更
+                </button>
+              </div>
             </div>
           </div>
         )}
