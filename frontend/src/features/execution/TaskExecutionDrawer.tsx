@@ -59,8 +59,11 @@ export function TaskExecutionDrawer({
   onAskAssistant,
 }: TaskExecutionDrawerProps) {
   const [minutes, setMinutes] = useState(30);
+  const [customMinutes, setCustomMinutes] = useState('');
   const [outcome, setOutcome] = useState<'完成内容' | '受阻原因'>('完成内容');
   const [note, setNote] = useState('');
+
+  const formatShortDate = (iso: string) => iso.slice(5).replace('-', '/');
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -128,9 +131,9 @@ export function TaskExecutionDrawer({
             />
             <div className="gr-v2-nums flex items-center gap-1.5 font-semibold text-[var(--m3-on-primary-container)]">
               <span>建议调整</span>
-              <span className="opacity-65 line-through">{task.dueDate.slice(5)}</span>
+              <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
               <ArrowRight className="h-3 w-3" />
-              <span>{pendingDiff.newDueDate?.slice(5) ?? '顺延'}</span>
+              <span>{pendingDiff.newDueDate ? formatShortDate(pendingDiff.newDueDate) : '顺延'}</span>
               <span>· 预计 {pendingDiff.plannedMinutes} 分钟</span>
             </div>
             <p className="leading-relaxed text-[var(--m3-on-surface-variant)]">{pendingDiff.reason}</p>
@@ -140,9 +143,9 @@ export function TaskExecutionDrawer({
         {/* Clean Metadata Surface */}
         <div className="space-y-2 rounded-2xl bg-[var(--m3-bg)] p-4 text-xs" style={{ border: '1px solid var(--m3-hairline)' }}>
           <div className="flex items-center justify-between text-[var(--m3-on-surface-muted)]">
-            <span className="gr-v2-nums">截止 {task.dueDate}</span>
+            <span className="gr-v2-nums">截止 {formatShortDate(task.dueDate)}</span>
             <span className="gr-v2-nums font-semibold text-[var(--m3-on-surface)]">
-              已投 {task.actualMinutes} / {task.plannedMinutes} 分钟
+              已投入 {task.actualMinutes} / {task.plannedMinutes} 分钟
             </span>
           </div>
           <p className="leading-relaxed text-[var(--m3-on-surface-variant)]">
@@ -177,33 +180,41 @@ export function TaskExecutionDrawer({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {QUICK_MINUTES.map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setMinutes(preset)}
-                className="gr-v2-nums whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors"
-                style={{
-                  backgroundColor: minutes === preset ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
-                  color: minutes === preset ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
-                }}
-              >
-                {preset} 分
-              </button>
-            ))}
-            <label className="ml-auto inline-flex items-center rounded-full bg-[var(--m3-surface-low)] px-2.5 py-1 text-xs text-[var(--m3-on-surface-variant)]">
-              <input
-                type="number"
-                min={1}
-                max={600}
-                aria-label="自定义分钟数"
-                value={minutes}
-                onChange={(e) => setMinutes(Math.max(1, Number(e.target.value) || 0))}
-                className="gr-v2-nums w-8 bg-transparent text-center text-xs text-[var(--m3-on-surface)] outline-none"
-              />
-              <span>分</span>
-            </label>
+          <div className="grid grid-cols-5 gap-1.5">
+            {QUICK_MINUTES.map((preset) => {
+              const selected = !customMinutes && minutes === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setMinutes(preset);
+                    setCustomMinutes('');
+                  }}
+                  className="gr-v2-nums whitespace-nowrap rounded-lg py-1.5 text-center text-[11.5px] font-medium transition-colors"
+                  style={{
+                    backgroundColor: selected ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
+                    color: selected ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                  }}
+                >
+                  {preset}分钟
+                </button>
+              );
+            })}
+            <input
+              type="number"
+              min={1}
+              max={600}
+              aria-label="自定义分钟数"
+              placeholder="自定义"
+              value={customMinutes}
+              onChange={(e) => {
+                setCustomMinutes(e.target.value);
+                const parsed = Number(e.target.value);
+                if (parsed > 0) setMinutes(parsed);
+              }}
+              className="gr-v2-nums w-full min-w-0 rounded-lg bg-[var(--m3-surface-low)] px-1.5 py-1.5 text-center text-[11.5px] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-muted)] outline-none"
+            />
           </div>
 
           <textarea

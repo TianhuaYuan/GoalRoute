@@ -23,7 +23,7 @@ interface AssistantChatWorkspaceProps {
 
 const EMPTY_STARTERS = [
   '帮我从零规划一条 3 个月技术学习路线',
-  '本周只能投入 200 分钟，帮我重排受阻站点',
+  '本周只能投入 200 分钟，帮我重排受阻任务',
   '复盘最近两周的执行偏差并给出调整建议',
 ];
 
@@ -175,9 +175,9 @@ export function AssistantChatWorkspace({
           {attachedTask && (
             <div className="mb-2 flex items-center justify-between rounded-full bg-[var(--m3-surface-low)] px-4 py-1.5 text-xs">
               <span className="truncate text-[var(--m3-on-surface-variant)]">
-                关联站点：<strong className="font-medium text-[var(--m3-on-surface)]">{attachedTask.title}</strong>
+                关联任务：<strong className="font-medium text-[var(--m3-on-surface)]">{attachedTask.title}</strong>
               </span>
-              <button type="button" onClick={onClearAttachedTask} aria-label="取消关联站点">
+              <button type="button" onClick={onClearAttachedTask} aria-label="取消关联任务">
                 <X className="h-3.5 w-3.5 text-[var(--m3-on-surface-muted)]" />
               </button>
             </div>

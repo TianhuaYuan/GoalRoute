@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
   CalendarCheck2,
@@ -32,11 +32,14 @@ import {
 
 type M3Nav = 'goal' | 'today' | 'chat' | 'settings';
 
-const TOP_NAV: Array<{ id: Exclude<M3Nav, 'goal'>; label: string; icon: typeof CalendarCheck2 }> = [
-  { id: 'today', label: '今天', icon: CalendarCheck2 },
-  { id: 'chat', label: '规划助手', icon: MessageSquare },
-  { id: 'settings', label: '设置', icon: Settings },
-];
+function shiftIsoDate(iso: string, deltaDays: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, (m || 12) - 1, (d || 12) + deltaDays));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
 
 export function V2WorkspacePreview() {
   const queryClient = useMemo(() => createAppQueryClient(), []);
@@ -44,6 +47,8 @@ export function V2WorkspacePreview() {
   const [nav, setNav] = useState<M3Nav>('goal');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [addingGoal, setAddingGoal] = useState(false);
+  const [newGoalTitle, setNewGoalTitle] = useState('');
 
   const [goals, setGoals] = useState<V2GoalSummary[]>(INITIAL_V2_GOALS);
   const [activeGoalId, setActiveGoalId] = useState(INITIAL_V2_GOALS[0].id);
@@ -62,11 +67,56 @@ export function V2WorkspacePreview() {
   const [attachedTask, setAttachedTask] = useState<V2TaskItem | null>(null);
   const [copilotReply, setCopilotReply] = useState<string | null>(null);
 
+  // Global Escape key closes right inspector panel cleanly
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedTaskId) {
+        setSelectedTaskId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedTaskId]);
+
   const activeGoal = goals.find((g) => g.id === activeGoalId) ?? goals[0];
   const activeGoalTasks = tasks.filter((t) => t.goalId === activeGoal.id);
+  const activeGoalLogs = logs.filter((l) => activeGoalTasks.some((t) => t.id === l.taskId));
   const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
   const selectedTask = selectedTaskId ? tasks.find((t) => t.id === selectedTaskId) ?? null : null;
   const attentionCount = tasks.filter((t) => t.status === 'BLOCKED' || t.dueBadge === 'overdue').length;
+
+  const handleCreateGoal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newGoalTitle.trim();
+    if (!clean) return;
+    const id = `goal-${Date.now()}`;
+    setGoals((prev) => [
+      ...prev,
+      {
+        id,
+        title: clean,
+        category: '个人目标',
+        dueDate: '2027-03-31',
+        weeklyCapacityMinutes: 240,
+        sourceVersion: 'sv-1',
+        completedTasks: 0,
+        totalTasks: 0,
+      },
+    ]);
+    setActiveGoalId(id);
+    setNav('goal');
+    setNewGoalTitle('');
+    setAddingGoal(false);
+    setMobileMenuOpen(false);
+  };
+
+  const handleNewChat = () => {
+    const id = `sess-${Date.now()}`;
+    setSessions((prev) => [{ id, title: '新目标规划', goalId: null, updatedLabel: '刚刚', messages: [] }, ...prev]);
+    setActiveSessionId(id);
+    setNav('chat');
+    setMobileMenuOpen(false);
+  };
 
   const handleConfirmProposal = () => {
     setPreApplySnapshot({ tasks, goals, proposal });
@@ -145,11 +195,17 @@ export function V2WorkspacePreview() {
     );
   };
 
+  const handleShiftTaskDate = (taskId: string, deltaDays: number) => {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, dueDate: shiftIsoDate(t.dueDate, deltaDays) } : t)),
+    );
+  };
+
   const handleAddTask = (title: string, dueDate: string, plannedMinutes: number) => {
     const newTask: V2TaskItem = {
       id: `task-manual-${Date.now()}`,
       goalId: activeGoal.id,
-      stageTitle: activeGoalTasks[0]?.stageTitle ?? '阶段一 · 推进任务',
+      stageTitle: activeGoalTasks[activeGoalTasks.length - 1]?.stageTitle ?? '阶段一 · 推进任务',
       title,
       status: 'TODO',
       dueDate,
@@ -171,7 +227,7 @@ export function V2WorkspacePreview() {
 
   const handleSendRoutePrompt = (text: string) => {
     setCopilotReply(
-      `已收到「${text}」。助手将在不改动已完成任务的前提下生成新的排期预览，确认后才会生效。`,
+      `已收到「${text}」。助手会在不改动已完成任务的前提下生成新的排期建议，由你确认后才会生效。`,
     );
   };
 
@@ -217,90 +273,142 @@ export function V2WorkspacePreview() {
         style={{ borderRight: '1px solid var(--m3-hairline)' }}
       >
         {/* Clean Brand Header */}
-        <div className={`flex h-14 items-center ${expanded ? 'gap-2 px-3' : 'justify-center'}`}>
-          <button
-            type="button"
-            onClick={() => (forceExpanded ? setMobileMenuOpen(false) : setSidebarOpen((v) => !v))}
-            aria-label={expanded ? '收起导航栏' : '展开导航栏'}
-            className="rounded-lg p-2 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
-          >
-            {forceExpanded ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
-          {expanded && (
-            <span className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--m3-on-surface)]">
-              GoalRoute
-            </span>
-          )}
+        <div className={`flex h-13 items-center ${expanded ? 'justify-between px-3' : 'justify-center'}`}>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => (forceExpanded ? setMobileMenuOpen(false) : setSidebarOpen((v) => !v))}
+              aria-label={expanded ? '收起导航栏' : '展开导航栏'}
+              className="rounded-lg p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+            >
+              {forceExpanded ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+            {expanded && (
+              <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--m3-on-surface)]">
+                GoalRoute
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Primary Action: New Plan Conversation */}
-        <div className={`px-3 pb-3 pt-1 ${expanded ? '' : 'flex justify-center'}`}>
+        {/* Clean Workspace Navigation (Zero redundant "+ 新规划" vs "规划助手" clash!) */}
+        <nav aria-label="主导航" className="mt-1 space-y-0.5 px-2.5">
           <button
             type="button"
+            title="今天"
             onClick={() => {
-              const id = `sess-${Date.now()}`;
-              setSessions((prev) => [{ id, title: '新目标规划', goalId: null, updatedLabel: '刚刚', messages: [] }, ...prev]);
-              setActiveSessionId(id);
-              setNav('chat');
+              setNav('today');
               setMobileMenuOpen(false);
             }}
-            title="新建规划对话"
-            className={`inline-flex items-center rounded-xl bg-[var(--m3-card)] text-[13px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)] ${
-              expanded ? 'w-full gap-2 px-3 py-2' : 'h-9 w-9 justify-center'
+            className={`flex w-full items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
+              expanded ? 'justify-between px-3' : 'justify-center px-0'
             }`}
-            style={{ border: '1px solid var(--m3-hairline)', boxShadow: 'var(--m3-shadow-card)' }}
+            style={{
+              backgroundColor: nav === 'today' ? 'var(--m3-primary-container)' : 'transparent',
+              color: nav === 'today' ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+            }}
           >
-            <Plus className="h-4 w-4 text-[var(--m3-primary)]" />
-            {expanded && <span>新规划</span>}
+            <span className="flex items-center gap-2.5 truncate">
+              <CalendarCheck2 className="h-4 w-4 shrink-0" />
+              {expanded && <span>今天</span>}
+            </span>
+            {expanded && attentionCount > 0 && (
+              <span className="gr-v2-nums rounded-full bg-[var(--m3-danger-container)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--m3-danger)]">
+                {attentionCount}
+              </span>
+            )}
           </button>
-        </div>
 
-        {/* Workspace Navigation (Zero redundant 目标路线 double-highlighting!) */}
-        <nav aria-label="主导航" className="space-y-0.5 px-2.5">
-          {TOP_NAV.map((item) => {
-            const Icon = item.icon;
-            const active = nav === item.id;
-            return (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              title="规划助手"
+              onClick={() => {
+                setNav('chat');
+                setMobileMenuOpen(false);
+              }}
+              className={`flex min-w-0 flex-1 items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
+                expanded ? 'gap-2.5 px-3' : 'justify-center px-0'
+              }`}
+              style={{
+                backgroundColor: nav === 'chat' ? 'var(--m3-primary-container)' : 'transparent',
+                color: nav === 'chat' ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+              }}
+            >
+              <MessageSquare className="h-4 w-4 shrink-0" />
+              {expanded && <span className="truncate">规划助手</span>}
+            </button>
+            {expanded && (
               <button
-                key={item.id}
                 type="button"
-                title={item.label}
-                onClick={() => {
-                  setNav(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`flex w-full items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
-                  expanded ? 'justify-between px-3' : 'justify-center px-0'
-                }`}
-                style={{
-                  backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
-                  color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
-                }}
+                onClick={handleNewChat}
+                aria-label="新建规划对话"
+                title="新建规划对话"
+                className="rounded-lg p-1.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
               >
-                <span className="flex items-center gap-2.5 truncate">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {expanded && <span>{item.label}</span>}
-                </span>
-                {expanded && item.id === 'today' && attentionCount > 0 && (
-                  <span className="gr-v2-nums rounded-full bg-[var(--m3-danger-container)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--m3-danger)]">
-                    {attentionCount}
-                  </span>
-                )}
+                <Plus className="h-3.5 w-3.5" />
               </button>
-            );
-          })}
+            )}
+          </div>
+
+          <button
+            type="button"
+            title="设置"
+            onClick={() => {
+              setNav('settings');
+              setMobileMenuOpen(false);
+            }}
+            className={`flex w-full items-center rounded-lg py-2 text-[13px] font-medium transition-colors ${
+              expanded ? 'gap-2.5 px-3' : 'justify-center px-0'
+            }`}
+            style={{
+              backgroundColor: nav === 'settings' ? 'var(--m3-primary-container)' : 'transparent',
+              color: nav === 'settings' ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+            }}
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            {expanded && <span>设置</span>}
+          </button>
         </nav>
 
-        {/* Goals Section — Direct 1st-Class Workspace Entry (Linear / Notion pattern) */}
-        <div className="gr-v2-scroll mt-5 flex-1 overflow-y-auto px-2.5">
-          {expanded ? (
+        {/* Goals Section with real inline "+ 新建目标" trigger */}
+        <div className="gr-v2-scroll mt-6 flex-1 overflow-y-auto px-2.5">
+          {expanded && (
             <div className="flex items-center justify-between px-3 pb-1.5">
               <span className="text-[11.5px] font-medium text-[var(--m3-on-surface-muted)]">我的目标</span>
-              <span className="gr-v2-nums text-[11px] text-[var(--m3-on-surface-muted)]">{goals.length}</span>
+              <button
+                type="button"
+                onClick={() => setAddingGoal((v) => !v)}
+                aria-label="新建目标"
+                title="新建目标"
+                className="rounded-md p-0.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
             </div>
-          ) : null}
+          )}
 
-          <div className="space-y-0.5">
+          {expanded && addingGoal && (
+            <form onSubmit={handleCreateGoal} className="mb-2 px-1">
+              <input
+                type="text"
+                autoFocus
+                value={newGoalTitle}
+                onChange={(e) => setNewGoalTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setAddingGoal(false);
+                    setNewGoalTitle('');
+                  }
+                }}
+                placeholder="输入新目标名称后回车…"
+                className="w-full rounded-lg bg-[var(--m3-card)] px-2.5 py-1.5 text-[12.5px] text-[var(--m3-on-surface)] outline-none"
+                style={{ border: '1px solid var(--m3-primary)' }}
+              />
+            </form>
+          )}
+
+          <div className="space-y-1">
             {goals.map((g) => {
               const active = nav === 'goal' && g.id === activeGoal.id;
               const gTasks = tasks.filter((t) => t.goalId === g.id);
@@ -316,7 +424,7 @@ export function V2WorkspacePreview() {
                     setNav('goal');
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex w-full items-center rounded-lg py-2 text-left text-[13px] transition-colors ${
+                  className={`flex w-full items-start rounded-lg py-2 text-left text-[12.5px] transition-colors ${
                     expanded ? 'justify-between gap-2 px-3' : 'justify-center px-0'
                   }`}
                   style={{
@@ -327,9 +435,9 @@ export function V2WorkspacePreview() {
                 >
                   {expanded ? (
                     <>
-                      <span className="flex min-w-0 items-center gap-2">
+                      <span className="flex min-w-0 items-start gap-2">
                         <span
-                          className="h-1.5 w-1.5 shrink-0 rounded-full"
+                          className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
                           style={{
                             backgroundColor: hasPending
                               ? 'var(--m3-primary)'
@@ -338,9 +446,9 @@ export function V2WorkspacePreview() {
                                 : 'var(--m3-on-surface-muted)',
                           }}
                         />
-                        <span className="truncate">{g.title}</span>
+                        <span className="line-clamp-2 leading-snug">{g.title}</span>
                       </span>
-                      <span className="gr-v2-nums shrink-0 text-[11px] opacity-75">
+                      <span className="gr-v2-nums mt-0.5 shrink-0 text-[11px] opacity-70">
                         {doneCount}/{gTasks.length}
                       </span>
                     </>
@@ -378,7 +486,7 @@ export function V2WorkspacePreview() {
         {/* Desktop Sidebar */}
         <aside
           className={`hidden shrink-0 transition-all duration-200 lg:block ${
-            sidebarOpen ? 'w-[248px]' : 'w-[60px]'
+            sidebarOpen ? 'w-[244px]' : 'w-[58px]'
           }`}
         >
           {renderSidebar(false)}
@@ -392,8 +500,8 @@ export function V2WorkspacePreview() {
           </div>
         )}
 
-        {/* Center + Optional Right Task Sheet */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        {/* Main Workspace Canvas (Never squished when right inspector opens!) */}
+        <div className="relative flex min-w-0 flex-1 flex-col">
           {/* Mobile Top Bar */}
           <header
             className="flex h-12 shrink-0 items-center justify-between bg-[var(--m3-bg)] px-3 lg:hidden"
@@ -418,93 +526,94 @@ export function V2WorkspacePreview() {
             </button>
           </header>
 
-          <div className="relative flex min-h-0 flex-1 overflow-hidden">
-            <main className="min-w-0 flex-1 overflow-hidden">
-              {nav === 'goal' && (
-                <LivingRouteView
-                  goal={activeGoal}
-                  tasks={activeGoalTasks}
-                  proposal={proposal}
-                  selectedTaskId={selectedTaskId}
-                  canUndoApply={Boolean(preApplySnapshot)}
-                  copilotReply={copilotReply}
-                  onDismissCopilotReply={() => setCopilotReply(null)}
-                  onSelectTask={(taskId) => setSelectedTaskId((prev) => (prev === taskId ? null : taskId))}
-                  onToggleComplete={handleQuickToggleComplete}
-                  onAddTask={handleAddTask}
-                  onRemoveGhostDiff={handleRemoveGhostDiff}
-                  onConfirmProposal={handleConfirmProposal}
-                  onUndoProposal={handleUndoProposal}
-                  onRejectProposal={() => setProposal((prev) => ({ ...prev, status: 'REJECTED' }))}
-                  onSendRoutePrompt={handleSendRoutePrompt}
-                />
-              )}
-              {nav === 'today' && (
-                <TodayFocusView
-                  tasks={tasks}
-                  goals={goals}
-                  proposal={proposal}
-                  selectedTaskId={selectedTaskId}
-                  onSelectTask={(taskId) => setSelectedTaskId(taskId)}
-                  onOpenRouteProposal={() => setNav('goal')}
-                />
-              )}
-              {nav === 'chat' && (
-                <AssistantChatWorkspace
-                  session={activeSession}
-                  sessions={sessions}
-                  goals={goals}
-                  attachedTask={attachedTask}
-                  onSelectSession={(id) => setActiveSessionId(id)}
-                  onClearAttachedTask={() => setAttachedTask(null)}
-                  onSendMessage={handleSendChat}
-                  onConfirmInlineAction={handleConfirmInlineAction}
-                  onOpenRoutePreview={() => setNav('goal')}
-                />
-              )}
-              {nav === 'settings' && <SettingsV2View dark={dark} onToggleDark={() => setDark((d) => !d)} />}
-            </main>
-
-            {/* Right Task Detail & Execution Sheet */}
-            {selectedTask && (
-              <>
-                <button
-                  type="button"
-                  aria-label="点击遮罩关闭任务面板"
-                  onClick={() => setSelectedTaskId(null)}
-                  className="fixed inset-0 z-20 bg-black/30 xl:hidden"
-                />
-                <div
-                  className="fixed inset-y-0 right-0 z-30 w-full max-w-[380px] xl:static xl:z-auto xl:w-[372px] xl:shrink-0"
-                  style={{ boxShadow: 'var(--m3-shadow-float)' }}
-                >
-                  <TaskExecutionDrawer
-                    key={selectedTask.id}
-                    task={selectedTask}
-                    goal={goals.find((g) => g.id === selectedTask.goalId)}
-                    logs={logs.filter((l) => l.taskId === selectedTask.id)}
-                    pendingDiff={
-                      proposal.status === 'PENDING_REVIEW'
-                        ? proposal.diffs.find(
-                            (d) =>
-                              d.operation === 'UPDATE' &&
-                              (d.targetTaskId === selectedTask.id || d.title === selectedTask.title),
-                          ) ?? null
-                        : null
-                    }
-                    onClose={() => setSelectedTaskId(null)}
-                    onStatusChange={handleStatusChange}
-                    onAddLog={handleAddLog}
-                    onAskAssistant={(task) => {
-                      setAttachedTask(task);
-                      setSelectedTaskId(null);
-                      setNav('chat');
-                    }}
-                  />
-                </div>
-              </>
+          <main className="min-h-0 flex-1 overflow-hidden">
+            {nav === 'goal' && (
+              <LivingRouteView
+                goal={activeGoal}
+                tasks={activeGoalTasks}
+                logs={activeGoalLogs}
+                proposal={proposal}
+                selectedTaskId={selectedTaskId}
+                canUndoApply={Boolean(preApplySnapshot)}
+                copilotReply={copilotReply}
+                onDismissCopilotReply={() => setCopilotReply(null)}
+                onSelectTask={(taskId) => setSelectedTaskId((prev) => (prev === taskId ? null : taskId))}
+                onToggleComplete={handleQuickToggleComplete}
+                onShiftTaskDate={handleShiftTaskDate}
+                onAddTask={handleAddTask}
+                onRemoveGhostDiff={handleRemoveGhostDiff}
+                onConfirmProposal={handleConfirmProposal}
+                onUndoProposal={handleUndoProposal}
+                onRejectProposal={() => setProposal((prev) => ({ ...prev, status: 'REJECTED' }))}
+                onSendRoutePrompt={handleSendRoutePrompt}
+              />
             )}
-          </div>
+            {nav === 'today' && (
+              <TodayFocusView
+                tasks={tasks}
+                goals={goals}
+                proposal={proposal}
+                selectedTaskId={selectedTaskId}
+                onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+                onToggleComplete={handleQuickToggleComplete}
+                onOpenRouteProposal={() => setNav('goal')}
+              />
+            )}
+            {nav === 'chat' && (
+              <AssistantChatWorkspace
+                session={activeSession}
+                sessions={sessions}
+                goals={goals}
+                attachedTask={attachedTask}
+                onSelectSession={(id) => setActiveSessionId(id)}
+                onClearAttachedTask={() => setAttachedTask(null)}
+                onSendMessage={handleSendChat}
+                onConfirmInlineAction={handleConfirmInlineAction}
+                onOpenRoutePreview={() => setNav('goal')}
+              />
+            )}
+            {nav === 'settings' && <SettingsV2View dark={dark} onToggleDark={() => setDark((d) => !d)} />}
+          </main>
+
+          {/* Elevated Floating Inspector Sheet (Google Calendar / Linear pattern — NEVER squishes the timeline!) */}
+          {selectedTask && (
+            <>
+              <button
+                type="button"
+                aria-label="点击遮罩关闭任务面板"
+                onClick={() => setSelectedTaskId(null)}
+                className="fixed inset-0 z-30 bg-black/20 backdrop-blur-[1px]"
+              />
+              <div
+                className="fixed inset-y-0 right-0 z-40 w-full max-w-[400px] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-2xl"
+                style={{ boxShadow: 'var(--m3-shadow-float)' }}
+              >
+                <TaskExecutionDrawer
+                  key={selectedTask.id}
+                  task={selectedTask}
+                  goal={goals.find((g) => g.id === selectedTask.goalId)}
+                  logs={logs.filter((l) => l.taskId === selectedTask.id)}
+                  pendingDiff={
+                    proposal.status === 'PENDING_REVIEW'
+                      ? proposal.diffs.find(
+                          (d) =>
+                            d.operation === 'UPDATE' &&
+                            (d.targetTaskId === selectedTask.id || d.title === selectedTask.title),
+                        ) ?? null
+                      : null
+                  }
+                  onClose={() => setSelectedTaskId(null)}
+                  onStatusChange={handleStatusChange}
+                  onAddLog={handleAddLog}
+                  onAskAssistant={(task) => {
+                    setAttachedTask(task);
+                    setSelectedTaskId(null);
+                    setNav('chat');
+                  }}
+                />
+              </div>
+            </>
+          )}
 
           {/* Mobile Bottom Navigation */}
           <nav
@@ -514,7 +623,9 @@ export function V2WorkspacePreview() {
           >
             {[
               { id: 'goal' as const, label: '目标', icon: FolderKanban },
-              ...TOP_NAV,
+              { id: 'today' as const, label: '今天', icon: CalendarCheck2 },
+              { id: 'chat' as const, label: '规划助手', icon: MessageSquare },
+              { id: 'settings' as const, label: '设置', icon: Settings },
             ].map((item) => {
               const Icon = item.icon;
               const active = nav === item.id;
