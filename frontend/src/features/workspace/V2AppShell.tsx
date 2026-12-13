@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
+import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast, Toaster } from 'sonner';
 import {
@@ -35,6 +36,14 @@ import {
 } from './v2DemoData';
 
 type M3Nav = 'goal' | 'today' | 'chat' | 'settings';
+type V2Skin = 'aurora' | 'cyber' | 'blueprint' | 'frost';
+
+const SKIN_LIST: Array<{ id: V2Skin; label: string; dot: string }> = [
+  { id: 'aurora', label: '深空极光', dot: '#3b82f6' },
+  { id: 'cyber', label: '赛博量子', dot: '#a855f7' },
+  { id: 'blueprint', label: '工程蓝图', dot: '#38bdf8' },
+  { id: 'frost', label: '晶透极昼', dot: '#ffffff' },
+];
 
 function shiftIsoDate(iso: string, deltaDays: number): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -47,8 +56,15 @@ function shiftIsoDate(iso: string, deltaDays: number): string {
 
 export function V2WorkspacePreview() {
   const queryClient = useMemo(() => createAppQueryClient(), []);
-  // Showcase defaults to Deep Luminous Space Dark Mode (1-click toggle to Crystalline Light)
-  const [dark, setDark] = useState(true);
+  // Multica-inspired 4-skin Theme Studio (defaults to Deep Space Aurora)
+  const [skin, setSkin] = useState<V2Skin>('aurora');
+  const dark = skin !== 'frost';
+  const setDark = (updater: boolean | ((prev: boolean) => boolean)) => {
+    setSkin((prev) => {
+      const nextDark = typeof updater === 'function' ? updater(prev !== 'frost') : updater;
+      return nextDark ? 'aurora' : 'frost';
+    });
+  };
   const [nav, setNav] = useState<M3Nav>('goal');
   const [goalSubTab, setGoalSubTab] = useState<GoalSubTab>('graph');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -190,6 +206,9 @@ export function V2WorkspacePreview() {
       return [...updated, ...createdTasks.filter((ct) => !existingIds.has(ct.id))];
     });
 
+    if (typeof window !== 'undefined' && !navigator.userAgent.includes('jsdom')) {
+      confetti({ particleCount: 70, spread: 68, origin: { y: 0.25 } });
+    }
     toast.success('已应用排期调整，已完成任务保持锁定', {
       action: {
         label: '撤销',
@@ -494,18 +513,45 @@ export function V2WorkspacePreview() {
         </div>
 
         <div
-          className={`mt-auto flex items-center py-3 ${expanded ? 'justify-between px-4' : 'justify-center'}`}
+          className={`mt-auto py-3 ${expanded ? 'space-y-2.5 px-3.5' : 'flex justify-center'}`}
           style={{ borderTop: '1px solid var(--m3-hairline)' }}
         >
-          {expanded && <span className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Tianhua</span>}
-          <button
-            type="button"
-            onClick={() => setDark((d) => !d)}
-            aria-label={dark ? '切换浅色模式' : '切换深色模式'}
-            className="rounded-lg p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
-          >
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
+          {expanded && (
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-[var(--m3-on-surface-muted)]">皮肤</span>
+              <div className="flex items-center gap-1.5">
+                {SKIN_LIST.map((item) => {
+                  const active = skin === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSkin(item.id)}
+                      title={item.label}
+                      aria-label={`切换至${item.label}皮肤`}
+                      className="h-4 w-4 rounded-full transition-transform hover:scale-110"
+                      style={{
+                        backgroundColor: item.dot,
+                        border: active ? '2px solid var(--m3-primary)' : '1px solid var(--m3-hairline-strong)',
+                        boxShadow: active ? '0 0 8px var(--m3-primary)' : 'none',
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className={`flex items-center ${expanded ? 'justify-between' : 'justify-center'}`}>
+            {expanded && <span className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Tianhua</span>}
+            <button
+              type="button"
+              onClick={() => setDark((d) => !d)}
+              aria-label={dark ? '切换浅色模式' : '切换深色模式'}
+              className="rounded-lg p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+            >
+              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -513,7 +559,11 @@ export function V2WorkspacePreview() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="gr-v2 flex h-screen w-full overflow-hidden" data-v2-theme={dark ? 'dark' : 'light'}>
+      <div
+        className="gr-v2 flex h-screen w-full overflow-hidden"
+        data-v2-theme={dark ? 'dark' : 'light'}
+        data-v2-skin={skin}
+      >
         <Toaster position="bottom-right" theme={dark ? 'dark' : 'light'} richColors />
 
         <aside

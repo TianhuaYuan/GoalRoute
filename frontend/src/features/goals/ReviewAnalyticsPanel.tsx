@@ -11,6 +11,8 @@ interface ReviewAnalyticsPanelProps {
 
 export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalyticsPanelProps) {
   const trendRef = useRef<HTMLDivElement | null>(null);
+  const radarRef = useRef<HTMLDivElement | null>(null);
+  const activityRef = useRef<HTMLDivElement | null>(null);
   const donutRef = useRef<HTMLDivElement | null>(null);
 
   const completedCount = tasks.filter((t) => t.status === 'COMPLETED').length;
@@ -23,25 +25,22 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
 
   useEffect(() => {
     const trendEl = trendRef.current;
+    const radarEl = radarRef.current;
+    const activityEl = activityRef.current;
     const donutEl = donutRef.current;
-    if (!trendEl || !donutEl || typeof window === 'undefined') return;
-    // Guard jsdom environment where canvas context is absent
+    if (!trendEl || !radarEl || !activityEl || !donutEl || typeof window === 'undefined') return;
     if (navigator.userAgent.includes('jsdom')) return;
 
     const textColor = dark ? '#94a3b8' : '#475569';
-    const gridColor = dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.08)';
+    const gridColor = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
 
     const trendChart = echarts.init(trendEl);
     trendChart.setOption({
       animationDuration: 350,
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis' },
-      legend: {
-        top: 0,
-        right: 0,
-        textStyle: { color: textColor, fontSize: 11 },
-      },
-      grid: { left: 36, right: 16, top: 34, bottom: 26 },
+      legend: { top: 0, right: 0, textStyle: { color: textColor, fontSize: 11 } },
+      grid: { left: 36, right: 16, top: 32, bottom: 24 },
       xAxis: {
         type: 'category',
         boundaryGap: false,
@@ -51,8 +50,6 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
       },
       yAxis: {
         type: 'value',
-        name: '分钟',
-        nameTextStyle: { color: textColor, fontSize: 10 },
         splitLine: { lineStyle: { color: gridColor, type: 'dashed' } },
         axisLabel: { color: textColor, fontSize: 11 },
       },
@@ -61,15 +58,14 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
           name: '计划投入',
           type: 'line',
           smooth: true,
-          symbol: 'circle',
           symbolSize: 7,
           data: [240, 270, 260, 220],
-          lineStyle: { width: 2.5, color: '#3b82f6' },
-          itemStyle: { color: '#3b82f6' },
+          lineStyle: { width: 2.5, color: '#60a5fa' },
+          itemStyle: { color: '#60a5fa' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(59,130,246,0.32)' },
-              { offset: 1, color: 'rgba(59,130,246,0.01)' },
+              { offset: 0, color: 'rgba(96,165,250,0.36)' },
+              { offset: 1, color: 'rgba(96,165,250,0.01)' },
             ]),
           },
         },
@@ -77,15 +73,82 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
           name: '实际投入',
           type: 'line',
           smooth: true,
-          symbol: 'circle',
           symbolSize: 7,
           data: [225, totalActual, null, null],
-          lineStyle: { width: 2.5, color: '#10b981' },
-          itemStyle: { color: '#10b981' },
+          lineStyle: { width: 2.5, color: '#34d399' },
+          itemStyle: { color: '#34d399' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(16,185,129,0.28)' },
-              { offset: 1, color: 'rgba(16,185,129,0.01)' },
+              { offset: 0, color: 'rgba(52,211,153,0.32)' },
+              { offset: 1, color: 'rgba(52,211,153,0.01)' },
+            ]),
+          },
+        },
+      ],
+    });
+
+    const radarChart = echarts.init(radarEl);
+    radarChart.setOption({
+      animationDuration: 350,
+      backgroundColor: 'transparent',
+      radar: {
+        radius: '64%',
+        indicator: [
+          { name: '进度达成', max: 100 },
+          { name: '专注投入', max: 100 },
+          { name: '抗阻恢复', max: 100 },
+          { name: '预算契合', max: 100 },
+          { name: '节奏稳定', max: 100 },
+        ],
+        axisName: { color: textColor, fontSize: 11 },
+        splitArea: { areaStyle: { color: ['transparent', dark ? 'rgba(148,163,184,0.04)' : 'rgba(37,99,235,0.03)'] } },
+        splitLine: { lineStyle: { color: gridColor } },
+        axisLine: { lineStyle: { color: gridColor } },
+      },
+      series: [
+        {
+          type: 'radar',
+          data: [
+            {
+              value: [Math.max(55, completionPct + 40), 78, blockedCount > 0 ? 64 : 92, 90, 84],
+              name: '目标健康度',
+              symbolSize: 6,
+              lineStyle: { width: 2, color: '#8b5cf6' },
+              itemStyle: { color: '#8b5cf6' },
+              areaStyle: { color: 'rgba(139,92,246,0.28)' },
+            },
+          ],
+        },
+      ],
+    });
+
+    const activityChart = echarts.init(activityEl);
+    activityChart.setOption({
+      animationDuration: 350,
+      backgroundColor: 'transparent',
+      tooltip: { trigger: 'axis' },
+      grid: { left: 32, right: 12, top: 14, bottom: 22 },
+      xAxis: {
+        type: 'category',
+        data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+        axisLine: { lineStyle: { color: gridColor } },
+        axisLabel: { color: textColor, fontSize: 11 },
+      },
+      yAxis: {
+        type: 'value',
+        splitLine: { lineStyle: { color: gridColor, type: 'dashed' } },
+        axisLabel: { color: textColor, fontSize: 10 },
+      },
+      series: [
+        {
+          type: 'bar',
+          barWidth: '46%',
+          data: [45, 60, 30, 0, 30, 45, 0],
+          itemStyle: {
+            borderRadius: [6, 6, 0, 0],
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: '#38bdf8' },
+              { offset: 1, color: '#3b82f6' },
             ]),
           },
         },
@@ -94,18 +157,18 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
 
     const donutChart = echarts.init(donutEl);
     donutChart.setOption({
+      animationDuration: 350,
       backgroundColor: 'transparent',
       tooltip: { trigger: 'item' },
       series: [
         {
           type: 'pie',
-          radius: ['58%', '80%'],
-          avoidLabelOverlap: true,
+          radius: ['58%', '82%'],
           label: { show: false },
           data: [
-            { value: completedCount, name: '已完成', itemStyle: { color: '#10b981' } },
-            { value: inProgressCount, name: '进行中', itemStyle: { color: '#3b82f6' } },
-            { value: blockedCount, name: '受阻', itemStyle: { color: '#f43f5e' } },
+            { value: completedCount, name: '已完成', itemStyle: { color: '#34d399' } },
+            { value: inProgressCount, name: '进行中', itemStyle: { color: '#60a5fa' } },
+            { value: blockedCount, name: '受阻', itemStyle: { color: '#fb7185' } },
             { value: todoCount, name: '待推进', itemStyle: { color: dark ? '#334155' : '#cbd5e1' } },
           ],
         },
@@ -114,26 +177,28 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
 
     const handleResize = () => {
       trendChart.resize();
+      radarChart.resize();
+      activityChart.resize();
       donutChart.resize();
     };
     window.addEventListener('resize', handleResize);
     return () => {
       window.removeEventListener('resize', handleResize);
       trendChart.dispose();
+      radarChart.dispose();
+      activityChart.dispose();
       donutChart.dispose();
     };
-  }, [blockedCount, completedCount, dark, inProgressCount, todoCount, totalActual]);
+  }, [blockedCount, completedCount, completionPct, dark, inProgressCount, todoCount, totalActual]);
 
   return (
     <div className="gr-v2-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8">
-      <div className="mx-auto max-w-[1060px] space-y-5">
+      <div className="mx-auto max-w-[1120px] space-y-5">
         {/* Bento KPI Strip */}
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="gr-v2-card rounded-2xl p-5">
             <p className="text-xs text-[var(--m3-on-surface-muted)]">路线达成进度</p>
-            <p className="gr-v2-nums gr-v2-gradient-text mt-1.5 text-[28px] font-bold">
-              {completionPct}%
-            </p>
+            <p className="gr-v2-nums gr-v2-gradient-text mt-1.5 text-[28px] font-bold">{completionPct}%</p>
             <p className="gr-v2-nums mt-1 text-xs text-[var(--m3-on-surface-variant)]">
               已完成 {completedCount} / {tasks.length} 项任务
             </p>
@@ -157,36 +222,47 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
           </div>
         </div>
 
-        {/* Real Apache ECharts 6 Visual Analytics Grid */}
+        {/* 4-Chart Apache ECharts 6 Analytics Cockpit */}
         <div className="grid gap-5 lg:grid-cols-12">
-          <div className="gr-v2-card rounded-2xl p-5 lg:col-span-8">
+          <div className="gr-v2-card rounded-2xl p-5 lg:col-span-7">
             <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">每周计划与实际投入趋势</h2>
             <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
               实时对比各周计划排期与真实执行投入（Apache ECharts 6）
             </p>
-            <div ref={trendRef} className="mt-3 h-[220px] w-full" />
+            <div ref={trendRef} className="mt-2 h-[200px] w-full" />
           </div>
 
-          <div className="gr-v2-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-4">
+          <div className="gr-v2-card rounded-2xl p-5 lg:col-span-5">
+            <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">目标推进五维评估雷达</h2>
+            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">综合进度、专注、抗阻、预算与节奏</p>
+            <div ref={radarRef} className="mt-2 h-[200px] w-full" />
+          </div>
+
+          <div className="gr-v2-card rounded-2xl p-5 lg:col-span-7">
+            <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">本周每日执行投入分布</h2>
+            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">单位：分钟 · 真实记录按日聚合</p>
+            <div ref={activityRef} className="mt-2 h-[175px] w-full" />
+          </div>
+
+          <div className="gr-v2-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
             <div>
               <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">任务状态分布</h2>
-              <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">实时统计当前目标全阶段健康度</p>
+              <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">当前目标全阶段健康度</p>
             </div>
-            <div ref={donutRef} className="h-[175px] w-full" />
-            <div className="gr-v2-nums grid grid-cols-2 gap-2 text-xs text-[var(--m3-on-surface-variant)]">
-              <span>已完成：{completedCount}</span>
-              <span>进行中：{inProgressCount}</span>
-              <span>受阻：{blockedCount}</span>
-              <span>待推进：{todoCount}</span>
+            <div className="flex items-center gap-4">
+              <div ref={donutRef} className="h-[150px] w-[150px] shrink-0" />
+              <div className="gr-v2-nums space-y-1.5 text-xs text-[var(--m3-on-surface-variant)]">
+                <p>已完成：{completedCount}</p>
+                <p>进行中：{inProgressCount}</p>
+                <p>受阻：{blockedCount}</p>
+                <p>待推进：{todoCount}</p>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Execution & Blocker Log Feed */}
-        <section
-          aria-label="近期执行复盘记录"
-          className="gr-v2-card overflow-hidden rounded-2xl"
-        >
+        {/* Execution Log Feed */}
+        <section aria-label="近期执行复盘记录" className="gr-v2-card overflow-hidden rounded-2xl">
           <div
             className="flex items-center justify-between px-5 py-3 text-[13px] font-semibold"
             style={{ borderBottom: '1px solid var(--m3-hairline)' }}
@@ -197,36 +273,30 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
             </span>
           </div>
           <div className="divide-y divide-[var(--m3-hairline)]">
-            {logs.length === 0 ? (
-              <p className="px-5 py-8 text-center text-xs text-[var(--m3-on-surface-muted)]">
-                暂无执行记录，点击路线节点即可快速记录投入时长。
-              </p>
-            ) : (
-              logs.map((log) => {
-                const task = tasks.find((t) => t.id === log.taskId);
-                return (
-                  <div key={log.id} className="flex flex-wrap items-start justify-between gap-2 px-5 py-3.5 text-xs">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className="rounded-full px-2.5 py-0.5 font-medium"
-                          style={{
-                            backgroundColor:
-                              log.outcome === '受阻原因' ? 'var(--m3-danger-container)' : 'var(--m3-success-container)',
-                            color: log.outcome === '受阻原因' ? 'var(--m3-danger)' : 'var(--m3-success)',
-                          }}
-                        >
-                          {log.outcome} · {log.actualMinutes} 分钟
-                        </span>
-                        <span className="font-medium text-[var(--m3-on-surface)]">{task?.title ?? '任务'}</span>
-                      </div>
-                      <p className="text-[var(--m3-on-surface-variant)]">{log.note}</p>
+            {logs.map((log) => {
+              const task = tasks.find((t) => t.id === log.taskId);
+              return (
+                <div key={log.id} className="flex flex-wrap items-start justify-between gap-2 px-5 py-3.5 text-xs">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="rounded-full px-2.5 py-0.5 font-medium"
+                        style={{
+                          backgroundColor:
+                            log.outcome === '受阻原因' ? 'var(--m3-danger-container)' : 'var(--m3-success-container)',
+                          color: log.outcome === '受阻原因' ? 'var(--m3-danger)' : 'var(--m3-success)',
+                        }}
+                      >
+                        {log.outcome} · {log.actualMinutes} 分钟
+                      </span>
+                      <span className="font-medium text-[var(--m3-on-surface)]">{task?.title ?? '任务'}</span>
                     </div>
-                    <span className="shrink-0 text-[11px] text-[var(--m3-on-surface-muted)]">{log.recordedAt}</span>
+                    <p className="text-[var(--m3-on-surface-variant)]">{log.note}</p>
                   </div>
-                );
-              })
-            )}
+                  <span className="shrink-0 text-[11px] text-[var(--m3-on-surface-muted)]">{log.recordedAt}</span>
+                </div>
+              );
+            })}
           </div>
         </section>
       </div>
