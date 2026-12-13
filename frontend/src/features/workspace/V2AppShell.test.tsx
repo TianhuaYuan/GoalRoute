@@ -36,9 +36,28 @@ describe('V2WorkspacePreview (Google M3 / Gemini Living Route)', () => {
     expect(textarea.value).toBe('临时草稿内容');
 
     // Switch to another station — draft must reset cleanly
-    fireEvent.click(screen.getByText('完成 SQLAlchemy 2.0 异步会话与乐观锁单元测试'));
+    fireEvent.click(screen.getAllByText('完成 SQLAlchemy 2.0 异步会话与乐观锁单元测试')[0]);
     const nextTextarea = screen.getByPlaceholderText('记下本次具体进展…') as HTMLTextAreaElement;
     expect(nextTextarea.value).toBe('');
+  });
+
+  it('supports interactive parallel-future split curtain, pace dial, and focus clock', () => {
+    render(<V2WorkspacePreview />);
+
+    // Split curtain slider exists and snaps between modes
+    const curtain = screen.getByRole('slider', { name: '拖动对比原计划与 AI 改道方案' });
+    expect(curtain.getAttribute('aria-valuenow')).toBe('44');
+    fireEvent.click(screen.getByText('AI 改道'));
+    expect(curtain.getAttribute('aria-valuenow')).toBe('14');
+
+    // Pace dial reacts live when compressed below planned load
+    const dial = screen.getByLabelText('调节本周可用时间预算') as HTMLInputElement;
+    fireEvent.change(dial, { target: { value: '210' } });
+    expect(screen.getByText(/超出预算 60 分/)).toBeTruthy();
+
+    // Focus clock toggles cleanly
+    fireEvent.click(screen.getByText('开始专注'));
+    expect(screen.getByText('暂停')).toBeTruthy();
   });
 
   it('supports creating a new plan chat with starters and switching back to prior sessions', () => {

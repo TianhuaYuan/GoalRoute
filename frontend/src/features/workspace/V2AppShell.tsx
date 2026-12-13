@@ -186,12 +186,17 @@ export function V2WorkspacePreview() {
             {forceExpanded ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
           {expanded && (
-            <span className="inline-flex items-center gap-2 text-[17px] font-semibold tracking-[-0.03em]">
-              <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ background: 'var(--m3-gemini-rail)' }}
-              />
+            <span className="inline-flex items-center gap-2 text-[16.5px] font-bold tracking-[-0.03em]">
+              <svg className="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="4.5" cy="15.5" r="2.5" fill="var(--m3-success)" />
+                <circle cx="15.5" cy="4.5" r="2.5" fill="var(--m3-signal)" />
+                <path
+                  d="M6.5 14C9.5 12 10.5 8 13.5 6"
+                  stroke="var(--m3-primary)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
               GoalRoute
             </span>
           )}

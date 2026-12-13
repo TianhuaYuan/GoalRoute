@@ -180,7 +180,7 @@ export function SettingsV2View({ dark, onToggleDark }: SettingsV2ViewProps) {
           <div>
             <p className="text-[15px] font-medium">深浅色外观</p>
             <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
-              {dark ? 'Google Gemini 深邃夜色（#15171A）' : 'Google M3 瓷雾浅色（#F8FAFD / #FFFFFF）'}
+              {dark ? '夜间领航舱黑（#0C0D10 / 信号橙 × 测绘蓝）' : '瑞士美术馆象牙纸（#F3F1EB / 碳墨黑 × 信号橙）'}
             </p>
           </div>
           <button
