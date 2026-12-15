@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { PageLoadBoundary } from './components/PageLoadBoundary';
 import { LoginPage } from './pages/LoginPage';
 import { useDemoSession } from './session';
+import { IS_API } from './data/source';
 
 const BoardPage = lazy(() => import('./pages/BoardPage').then(module => ({ default: module.BoardPage })));
 const GoalShell = lazy(() => import('./components/GoalShell').then(module => ({ default: module.GoalShell })));
@@ -31,6 +32,9 @@ const StyleGuidePage = lazy(() =>
 );
 const ModelSettingsPage = lazy(() =>
   import('./pages/ModelSettingsPage').then((module) => ({ default: module.ModelSettingsPage })),
+);
+const V2WorkspacePreview = lazy(() =>
+  import('./features/workspace/V2AppShell').then((module) => ({ default: module.V2WorkspacePreview })),
 );
 
 /** 样张页只在开发构建或显式 ?dev=1 时挂载，生产默认不可见 */
@@ -61,6 +65,20 @@ function RequireSession() {
   return <AppShell />;
 }
 
+/** 接口构建下 `/v2` 需要登录会话；未登录先去登录页，登录后回到 `/v2`。 */
+function V2Route() {
+  const { entered, checking } = useDemoSession();
+  if (checking) return <LoadingBlock label="正在检查会话" />;
+  if (IS_API && !entered) {
+    return <Navigate to="/login" replace state={{ from: { pathname: '/v2' } }} />;
+  }
+  return (
+    <Suspense fallback={<LoadingBlock label="正在打开 v2 空间星图工作台" />}>
+      <V2WorkspacePreview />
+    </Suspense>
+  );
+}
+
 function LaterPage({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { mode } = useDemoSession();
@@ -72,6 +90,10 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/v2"
+        element={<V2Route />}
+      />
       <Route element={<RequireSession />}>
         <Route path="/assistant" element={<LaterPage><AssistantHomePage /></LaterPage>} />
         <Route path="/assistant/chat" element={<LaterPage><GeneralSessionsPage /></LaterPage>} />

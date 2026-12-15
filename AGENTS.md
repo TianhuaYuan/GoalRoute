@@ -9,9 +9,10 @@
   2. 按 [`docs/ai/01-协作SOP与执行模式.md`](docs/ai/01-协作SOP与执行模式.md) 声明模式（`Mode 0 / 1 / 2 / 3`）与修改边界；`Mode 1/2` 须先用 `make new-task SLUG=<slug>` 创建分支独占计划。
   3. 改动 `backend/` 或 `frontend/` 前，必须先阅读对应子目录的 `AGENTS.md`。
 - **完工前（Hard Stop Gate，未通过禁止宣告完成）**：
-  1. 必须运行 `make check`（9 项机械门禁 + 密钥扫描）及受影响模块的真实测试；未跑项一律标 `Not Verified`，严禁口头宣称通过。
+  1. 必须运行 `make clean && make check`（清理无关临时残留 + 9 项机械门禁 + 密钥扫描）及受影响模块的真实测试；未跑项一律标 `Not Verified`，严禁口头宣称通过。
   2. 提交说明严格遵循 `<type>(<scope>): <中文摘要>`（由 `.githooks/commit-msg` 与 CI 强制拦截）；合入 `main` 前必须清理 `docs/active/` 下的临时计划或 `HANDOFF.json`。
-  3. 触碰鉴权隔离、Confirm Apply、数据库迁移、规划引擎等高风险改动时，必须通过 `make review-pack` 打包并执行一次 `Mode 3` 干净上下文红队审查。
+  3. 保留文件必须规范命名：`docs/` 统一采用编号或日期中文命名（如 `NN-中文主题.md` / `YYYY-MM-DD-中文主题.md`），源码按 Feature-First 语义英文命名，严禁留存临时草稿、散乱命名、`dist/` 或无关缓存。
+  4. 触碰鉴权隔离、Confirm Apply、数据库迁移、规划引擎等高风险改动时，必须通过 `make review-pack` 打包并执行一次 `Mode 3` 干净上下文红队审查。
 
 ## 1. 不可逾越的 5 条红线
 
@@ -25,8 +26,8 @@
 
 ```bash
 make hooks                          # 首次克隆启用 .githooks（pre-commit + commit-msg）
-make check                          # 一键运行 9 项机械门禁 + 密钥扫描 + 实时真相源
-make new-task SLUG=<slug>           # 生成 docs/active/<slug>.md 分支独占任务单
+make clean && make check             # 清理无关残留 + 运行 9 项机械门禁 + 密钥扫描
+make new-task SLUG=<NN-中文主题>      # 生成 docs/active/<NN-中文主题>.md 分支独占任务单
 make review-pack                    # 生成 Mode 3 干净上下文跨模型红队审查包
 make up / make lint-be / make test-be / make test-fe / make build-fe
 ```
