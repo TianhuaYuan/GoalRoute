@@ -4,6 +4,7 @@ import { ArrowUp, CalendarDays, CheckCircle2, GitBranch, LineChart, Plus, Rotate
 import type { V2ExecutionLogItem, V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
 import { GoalRouteFlowCanvas } from './GoalRouteFlowCanvas';
 import { ReviewAnalyticsPanel } from './ReviewAnalyticsPanel';
+import type { V2Analytics } from '../workspace/v2Store';
 import { RoadmapTimelineCanvas } from './RoadmapTimelineCanvas';
 
 export type GoalSubTab = 'graph' | 'timeline' | 'review';
@@ -25,6 +26,17 @@ interface LivingRouteViewProps {
   onToggleComplete: (taskId: string) => void;
   onShiftTaskDate: (taskId: string, deltaDays: number) => void;
   onAddTask: (title: string, dueDate: string, plannedMinutes: number) => void;
+  onAskAssistant: () => void;
+  /** 当前数据源是否支持直接添加任务；不支持时隐藏入口 */
+  canAddTask: boolean;
+  /** 是否显示「推演演示」动画（演示叙事） */
+  showSimulation?: boolean;
+  /** 阶段分组名与是否准点是否取自真实数据 */
+  labelsFromData?: boolean;
+  /** 是否提供效能复盘页签 */
+  showReview?: boolean;
+  /** 效能复盘的真实数据序列；缺省时使用演示序列 */
+  analytics?: V2Analytics | null;
   onRemoveGhostDiff: (diffId: string) => void;
   onConfirmProposal: () => void;
   onUndoProposal: () => void;
@@ -55,6 +67,12 @@ export function LivingRouteView({
   onToggleComplete,
   onShiftTaskDate,
   onAddTask,
+  onAskAssistant,
+  canAddTask,
+  showSimulation,
+  labelsFromData,
+  showReview = true,
+  analytics = null,
   onRemoveGhostDiff,
   onConfirmProposal,
   onUndoProposal,
@@ -66,6 +84,10 @@ export function LivingRouteView({
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const completedCount = tasks.filter((t) => t.status === 'COMPLETED').length;
+  const startAddingTask = () => {
+    onChangeSubTab('timeline');
+    setAddingTask(true);
+  };
 
   const submitPrompt = (override?: string) => {
     const clean = (override ?? prompt).trim();
@@ -103,7 +125,7 @@ export function LivingRouteView({
             className="inline-flex rounded-xl bg-[var(--m3-surface-low)] p-1"
             style={{ border: '1px solid var(--m3-hairline)' }}
           >
-            {SUB_TABS.map((tab) => {
+            {SUB_TABS.filter((tab) => tab.id !== 'review' || showReview).map((tab) => {
               const Icon = tab.icon;
               const active = subTab === tab.id;
               return (
@@ -131,18 +153,17 @@ export function LivingRouteView({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              onChangeSubTab('timeline');
-              setAddingTask(true);
-            }}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--m3-card)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)]"
-            style={{ border: '1px solid var(--m3-hairline)' }}
-          >
-            <Plus className="h-3.5 w-3.5 text-[var(--m3-primary)]" />
-            添加任务
-          </button>
+          {canAddTask && (
+            <button
+              type="button"
+              onClick={startAddingTask}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--m3-card)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)]"
+              style={{ border: '1px solid var(--m3-hairline)' }}
+            >
+              <Plus className="h-3.5 w-3.5 text-[var(--m3-primary)]" />
+              添加任务
+            </button>
+          )}
 
           <button
             type="button"
@@ -158,7 +179,7 @@ export function LivingRouteView({
       </header>
 
       {/* Apply / Reject Status Strip with 1-Click Undo */}
-      {proposal.status === 'APPLIED' && !bannerDismissed && (
+      {proposal.status === 'APPLIED' && proposal.goalId === goal.id && !bannerDismissed && (
         <div
           role="status"
           className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-[var(--m3-success-container)] px-5 py-2 text-[13px] text-[var(--m3-success)] backdrop-blur-md sm:px-7"
@@ -202,6 +223,10 @@ export function LivingRouteView({
           selectedTaskId={selectedTaskId}
           onSelectTask={onSelectTask}
           onToggleComplete={onToggleComplete}
+          onAddFirstTask={canAddTask ? startAddingTask : undefined}
+          onAskAssistant={onAskAssistant}
+          showSimulation={showSimulation}
+          labelsFromData={labelsFromData}
           onRemoveGhostDiff={onRemoveGhostDiff}
           onConfirmProposal={onConfirmProposal}
           onRejectProposal={onRejectProposal}
@@ -229,7 +254,7 @@ export function LivingRouteView({
 
       {/* VIEW 3: Real Apache ECharts 6 Analytics & Execution Review */}
       {subTab === 'review' && (
-        <ReviewAnalyticsPanel goal={goal} tasks={tasks} logs={logs} dark={dark} />
+        <ReviewAnalyticsPanel goal={goal} tasks={tasks} logs={logs} dark={dark} analytics={analytics} />
       )}
 
       {/* Frosted Bottom AI Command Dock */}

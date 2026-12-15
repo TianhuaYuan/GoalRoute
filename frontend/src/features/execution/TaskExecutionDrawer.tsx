@@ -16,7 +16,8 @@ interface TaskExecutionDrawerProps {
   onClose: () => void;
   onStatusChange: (taskId: string, status: TaskStatus) => void;
   onAddLog: (taskId: string, minutes: number, outcome: '完成内容' | '受阻原因', note: string) => void;
-  onAskAssistant: (task: V2TaskItem) => void;
+  /** 提供时显示「带此任务进入规划助手」 */
+  onAskAssistant?: (task: V2TaskItem) => void;
 }
 
 const STATUS_OPTIONS: Array<{ value: TaskStatus; label: string; activeBg: string; activeColor: string }> = [
@@ -263,15 +264,17 @@ export function TaskExecutionDrawer({
         </div>
       </div>
 
-      <footer className="px-6 py-4" style={{ borderTop: '1px solid var(--m3-hairline)' }}>
-        <button
-          type="button"
-          onClick={() => onAskAssistant(task)}
-          className="w-full rounded-xl bg-[var(--m3-surface-low)] py-2.5 text-xs font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)]"
-        >
-          带此任务进入规划助手
-        </button>
-      </footer>
+      {onAskAssistant && (
+        <footer className="px-6 py-4" style={{ borderTop: '1px solid var(--m3-hairline)' }}>
+          <button
+            type="button"
+            onClick={() => onAskAssistant(task)}
+            className="w-full rounded-xl bg-[var(--m3-surface-low)] py-2.5 text-xs font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)]"
+          >
+            带此任务进入规划助手
+          </button>
+        </footer>
+      )}
     </aside>
   );
 }

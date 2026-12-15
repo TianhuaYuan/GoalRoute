@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -9,6 +9,7 @@ import {
   Panel,
   Position,
   ReactFlow,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
@@ -19,8 +20,11 @@ import {
   Check,
   Cpu,
   Flag,
+  GitBranch,
   Lock,
+  MessageSquare,
   Play,
+  Plus,
   ShieldCheck,
   Sparkles,
   X,
@@ -34,6 +38,13 @@ interface GoalRouteFlowCanvasProps {
   proposal: V2ProposalItem;
   dark: boolean;
   selectedTaskId: string | null;
+  /** 提供时显示「添加第一个任务」；接口构建的任务只能经方案确认写入，故不提供 */
+  onAddFirstTask?: () => void;
+  onAskAssistant?: () => void;
+  /** 是否显示「推演演示」。它只是演示叙事，不对应真实计算 */
+  showSimulation?: boolean;
+  /** 阶段分组名与是否准点是否取自真实数据；演示构建使用预设叙事文案 */
+  labelsFromData?: boolean;
   onSelectTask: (taskId: string) => void;
   onToggleComplete: (taskId: string) => void;
   onRemoveGhostDiff: (diffId: string) => void;
@@ -42,6 +53,16 @@ interface GoalRouteFlowCanvasProps {
 }
 
 type FlowDiffMode = 'before' | 'compare' | 'after';
+
+/**
+ * 视口适配留白。@xyflow/react v13 把数字 padding 当作像素值（0.12 会被取整成 0），
+ * 必须写成带单位的字符串或逐边对象，否则首尾节点会贴死画布边缘。
+ */
+const FIT_VIEW_OPTIONS = { padding: { top: 24, right: 32, bottom: 32, left: 32 }, maxZoom: 1.05 };
+/** 分支列：第 5 个及之后的任务与 AI 新增支线共用同一列，按行向下堆叠，避免节点相互遮挡 */
+const BRANCH_COLUMN_X = 1118;
+const BRANCH_ROW_START_Y = 274;
+const BRANCH_ROW_GAP = 150;
 
 const SIMULATION_STEPS = [
   '1/4 读取计划快照与历史执行日志…',
@@ -264,8 +285,13 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
           style={{ backgroundColor: 'var(--m3-primary-container)', color: 'var(--m3-on-primary-container)' }}
         >
           <span className="inline-flex items-center gap-1">
-            <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
-            <ArrowRight className="h-3 w-3" />
+            {/* 「改道对比」同时展示原截止日与新截止日；「新路线」只保留调整后的结果 */}
+            {mode === 'compare' && (
+              <>
+                <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
+                <ArrowRight className="h-3 w-3" />
+              </>
+            )}
             <span>{formatShortDate(ghostUpdate.newDueDate ?? task.dueDate)}</span>
           </span>
           <span>{ghostUpdate.plannedMinutes} 分钟</span>
@@ -354,6 +380,8 @@ function GhostCreateFlowNode({ data }: NodeProps<Node<GhostNodeData>>) {
 type DestinationNodeData = {
   dueDate: string;
   onTrack: boolean;
+  /** 存在风险时展示的日期；缺省时沿用演示文案 */
+  riskDate?: string;
 };
 
 function DestinationNode({ data }: NodeProps<Node<DestinationNodeData>>) {
@@ -385,7 +413,11 @@ function DestinationNode({ data }: NodeProps<Node<DestinationNodeData>>) {
         className="gr-v2-mono mt-0.5 text-[11.5px] font-semibold"
         style={{ color: data.onTrack ? 'var(--m3-success)' : 'var(--m3-danger)' }}
       >
-        {data.onTrack ? data.dueDate.replace(/-/g, '/') : '2027/03/04 (+4天)'}
+        {data.onTrack
+          ? data.dueDate.replace(/-/g, '/')
+          : data.riskDate
+            ? data.riskDate.replace(/-/g, '/')
+            : '2027/03/04 (+4天)'}
       </p>
     </div>
   );
@@ -399,12 +431,97 @@ const NODE_TYPES = {
   destination: DestinationNode,
 };
 
+/**
+ * 切换目标后按新节点范围重新适配视口。
+ * v13 的 fitView 会排队到节点测量完成再执行；这里延后一帧调用，
+ * 保证新目标的节点已写入 store，不会按上一个目标的范围计算。
+ */
+function FitViewOnGoalChange({ goalId }: { goalId: string }) {
+  const { fitView } = useReactFlow();
+  const fittedGoalId = useRef(goalId);
+
+  useEffect(() => {
+    // 首次适配由 <ReactFlow fitView> 完成；窄屏（md 以下）不显示桌面画布，无需适配
+    // 测试环境（jsdom）没有 matchMedia，按桌面画布处理
+    const desktopCanvasVisible = window.matchMedia?.('(min-width: 768px)')?.matches ?? true;
+    if (fittedGoalId.current === goalId || !desktopCanvasVisible) {
+      return undefined;
+    }
+    fittedGoalId.current = goalId;
+    const frame = window.requestAnimationFrame(() => {
+      void fitView({ ...FIT_VIEW_OPTIONS, duration: 420 });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [fitView, goalId]);
+
+  return null;
+}
+
+/** 目标下还没有任何任务时的空状态：给出下一步，而不是展示「路线已锁定」 */
+function EmptyRouteState({
+  onAddFirstTask,
+  onAskAssistant,
+}: {
+  onAddFirstTask?: () => void;
+  onAskAssistant?: () => void;
+}) {
+  return (
+    <div className="gr-v2-scroll flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-8">
+      <div className="gr-v2-card w-full max-w-[420px] rounded-2xl p-6 text-center sm:p-8">
+        <div
+          className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl"
+          style={{
+            backgroundColor: 'var(--m3-primary-container)',
+            color: 'var(--m3-on-primary-container)',
+          }}
+        >
+          <GitBranch className="h-5 w-5" />
+        </div>
+        <h2 className="mt-4 text-[16px] font-semibold text-[var(--m3-on-surface)]">这个目标还没有排期任务</h2>
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--m3-on-surface-variant)]">
+          {onAddFirstTask
+            ? '先添加一个任务，或把可用时间告诉规划助手。助手生成的排期方案会先交给你确认，确认前不会改动计划。'
+            : '让规划助手起草一份排期方案。方案会先交给你确认，确认前不会改动计划。'}
+        </p>
+        <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+          {onAddFirstTask && (
+            <button
+              type="button"
+              onClick={onAddFirstTask}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+              style={{ background: 'var(--m3-gemini-rail)' }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              添加第一个任务
+            </button>
+          )}
+          {onAskAssistant && (
+            <button
+              type="button"
+              onClick={onAskAssistant}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)]"
+              style={{ border: '1px solid var(--m3-hairline)' }}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              请规划助手排期
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function GoalRouteFlowCanvas({
   goal,
   tasks,
   proposal,
   dark,
   selectedTaskId,
+  onAddFirstTask,
+  onAskAssistant,
+  showSimulation,
+  labelsFromData,
   onSelectTask,
   onToggleComplete,
   onRemoveGhostDiff,
@@ -413,6 +530,8 @@ export function GoalRouteFlowCanvas({
 }: GoalRouteFlowCanvasProps) {
   const [mode, setMode] = useState<FlowDiffMode>('compare');
   const [simStep, setSimStep] = useState<number | null>(null);
+  const simulationEnabled = showSimulation ?? true;
+  const dataLabels = labelsFromData ?? false;
 
   useEffect(() => {
     if (simStep === null) return undefined;
@@ -430,7 +549,8 @@ export function GoalRouteFlowCanvas({
     setSimStep(0);
   };
 
-  const showPendingGhost = proposal.status === 'PENDING_REVIEW' && proposal.goalId === goal.id;
+  const proposalOwnsGoal = proposal.goalId === goal.id;
+  const showPendingGhost = proposal.status === 'PENDING_REVIEW' && proposalOwnsGoal;
   const ghostCreates = showPendingGhost ? proposal.diffs.filter((d) => d.operation === 'CREATE') : [];
   const updateMap = useMemo(
     () =>
@@ -450,13 +570,23 @@ export function GoalRouteFlowCanvas({
   );
 
   const completedCount = tasks.filter((t) => t.status === 'COMPLETED').length;
-  const loadPct = Math.min(100, Math.round((proposal.weeklyPlannedMinutes / goal.weeklyCapacityMinutes) * 100));
+  const extraTaskCount = Math.max(0, orderedTasks.length - 4);
+  // 周负荷只取当前目标的口径：方案属于本目标时用方案值，否则按本目标任务的计划投入汇总
+  const weeklyPlannedMinutes = proposalOwnsGoal
+    ? proposal.weeklyPlannedMinutes
+    : tasks.reduce((sum, task) => sum + task.plannedMinutes, 0);
+  const loadPct =
+    goal.weeklyCapacityMinutes > 0
+      ? Math.min(100, Math.round((weeklyPlannedMinutes / goal.weeklyCapacityMinutes) * 100))
+      : 0;
 
   const { nodes, edges } = useMemo(() => {
     const builtNodes: Node[] = [];
 
     // Architectural Stage Subflow Containers (Give the canvas rich spatial framing!)
     if (orderedTasks.length >= 4) {
+      const lead = orderedTasks[0];
+      const restStages = Array.from(new Set(orderedTasks.slice(1).map((task) => task.stageTitle)));
       builtNodes.push(
         {
           id: 'group-stage-1',
@@ -466,8 +596,8 @@ export function GoalRouteFlowCanvas({
           selectable: false,
           zIndex: -1,
           data: {
-            label: '阶段一 · 契约与基础路由',
-            subtitle: '已锁定里程碑',
+            label: dataLabels ? (lead?.stageTitle ?? '任务') : '阶段一 · 契约与基础路由',
+            subtitle: dataLabels && lead ? STATUS_STYLE[lead.status].label : dataLabels ? '' : '已锁定里程碑',
             width: 316,
             height: 220,
             accent: 'rgba(52, 211, 153, 0.35)',
@@ -481,10 +611,14 @@ export function GoalRouteFlowCanvas({
           selectable: false,
           zIndex: -1,
           data: {
-            label: '阶段二 · 数据持久化与 AI 改道推演区',
-            subtitle: '动态改道区',
+            label: dataLabels
+              ? restStages.length > 0
+                ? restStages.join(' · ')
+                : '后续任务'
+              : '阶段二 · 数据持久化与 AI 改道推演区',
+            subtitle: dataLabels ? `共 ${Math.max(0, orderedTasks.length - 1)} 项任务` : '动态改道区',
             width: 1125,
-            height: 446,
+            height: Math.max(446, BRANCH_ROW_START_Y + (extraTaskCount + ghostCreates.length) * BRANCH_ROW_GAP),
             accent: 'rgba(96, 165, 250, 0.38)',
           },
         },
@@ -501,12 +635,64 @@ export function GoalRouteFlowCanvas({
         category: goal.category,
         completed: completedCount,
         total: tasks.length,
-        weeklyPlanned: proposal.weeklyPlannedMinutes,
+        weeklyPlanned: weeklyPlannedMinutes,
         weeklyCap: goal.weeklyCapacityMinutes,
       },
     });
 
     const builtEdges: Edge[] = [];
+    if (orderedTasks.length === 0) {
+      // 全新目标：待审的初始方案就是全部内容，新增任务直接连在起点与终点之间
+      const shown = showPendingGhost && mode !== 'before' ? ghostCreates : [];
+      const top = Math.max(0, 140 - ((shown.length - 1) * BRANCH_ROW_GAP) / 2);
+      shown.forEach((diff, gIdx) => {
+        const ghostId = `ghost-${diff.id}`;
+        builtNodes.push({
+          id: ghostId,
+          type: 'ghostCreate',
+          position: { x: 345, y: top + gIdx * BRANCH_ROW_GAP },
+          draggable: true,
+          data: { diff, onRemove: onRemoveGhostDiff },
+        });
+        builtEdges.push(
+          {
+            id: `e-root-${ghostId}`,
+            source: 'goal-root',
+            target: ghostId,
+            animated: true,
+            label: 'AI 新增支线',
+            labelStyle: { fill: '#8b5cf6', fontSize: 11, fontWeight: 600 },
+            labelBgStyle: { fill: dark ? '#0f172a' : '#ffffff', fillOpacity: 0.92 },
+            labelBgPadding: [8, 4],
+            labelBgBorderRadius: 99,
+            style: { stroke: '#8b5cf6', strokeWidth: 2.25, strokeDasharray: '6 4' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6' },
+          },
+          {
+            id: `e-ghost-dest-${ghostId}`,
+            source: ghostId,
+            target: 'goal-destination',
+            animated: true,
+            style: { stroke: '#10b981', strokeWidth: 2.25 },
+            markerEnd: { type: MarkerType.ArrowClosed, color: '#10b981' },
+          },
+        );
+      });
+      const middle = shown.length > 0 ? top + 60 + ((shown.length - 1) * BRANCH_ROW_GAP) / 2 : 200;
+      builtNodes.push({
+        id: 'goal-destination',
+        type: 'destination',
+        position: { x: 760, y: middle - 36 },
+        draggable: true,
+        data: {
+          dueDate: goal.dueDate,
+          // 还没有任务，不存在逾期或受阻
+          onTrack: true,
+          riskDate: dataLabels ? goal.dueDate : undefined,
+        },
+      });
+      return { nodes: builtNodes, edges: builtEdges };
+    }
     const colPositions = [
       { x: 345, y: 162 },
       { x: 700, y: 162 },
@@ -516,7 +702,10 @@ export function GoalRouteFlowCanvas({
     ];
 
     orderedTasks.forEach((task, idx) => {
-      const pos = colPositions[idx] ?? { x: 1085 + (idx - 4) * 290, y: 274 };
+      const pos = colPositions[idx] ?? {
+        x: BRANCH_COLUMN_X,
+        y: BRANCH_ROW_START_Y + (idx - 4) * BRANCH_ROW_GAP,
+      };
       const ghostUpdate = updateMap.get(task.title);
       builtNodes.push({
         id: task.id,
@@ -607,7 +796,11 @@ export function GoalRouteFlowCanvas({
         builtNodes.push({
           id: ghostId,
           type: 'ghostCreate',
-          position: { x: 1118, y: 274 + gIdx * 160 },
+          // 新增支线排在分支列所有已有任务之后，不与第 5 个及之后的任务同行
+          position: {
+            x: BRANCH_COLUMN_X,
+            y: BRANCH_ROW_START_Y + (extraTaskCount + gIdx) * BRANCH_ROW_GAP,
+          },
           draggable: true,
           data: { diff, onRemove: onRemoveGhostDiff },
         });
@@ -648,7 +841,11 @@ export function GoalRouteFlowCanvas({
       draggable: true,
       data: {
         dueDate: goal.dueDate,
-        onTrack: !showPendingGhost || mode !== 'before',
+        // 接口构建按真实任务判断：存在受阻或逾期任务即提示风险
+        onTrack: dataLabels
+          ? !orderedTasks.some((task) => task.status === 'BLOCKED' || task.dueBadge === 'overdue')
+          : !showPendingGhost || mode !== 'before',
+        riskDate: dataLabels ? goal.dueDate : undefined,
       },
     });
     if (lastTask) {
@@ -668,6 +865,7 @@ export function GoalRouteFlowCanvas({
     completedCount,
     dark,
     ghostCreates,
+    dataLabels,
     goal.category,
     goal.dueDate,
     goal.title,
@@ -677,12 +875,16 @@ export function GoalRouteFlowCanvas({
     onSelectTask,
     onToggleComplete,
     orderedTasks,
-    proposal.weeklyPlannedMinutes,
+    weeklyPlannedMinutes,
     selectedTaskId,
     showPendingGhost,
     tasks.length,
     updateMap,
   ]);
+
+  if (orderedTasks.length === 0 && !showPendingGhost) {
+    return <EmptyRouteState onAddFirstTask={onAddFirstTask} onAskAssistant={onAskAssistant} />;
+  }
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -694,11 +896,12 @@ export function GoalRouteFlowCanvas({
           nodeTypes={NODE_TYPES}
           style={{ background: 'transparent' }}
           fitView
-          fitViewOptions={{ padding: 0.12, maxZoom: 1.05 }}
+          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.38}
           maxZoom={1.6}
           proOptions={{ hideAttribution: true }}
         >
+          <FitViewOnGoalChange goalId={goal.id} />
           <Background
             variant={BackgroundVariant.Dots}
             bgColor="transparent"
@@ -747,6 +950,7 @@ export function GoalRouteFlowCanvas({
                   <span className="font-semibold text-[var(--m3-on-surface)]">
                     AI 路线调优预览 · {proposal.diffs.length} 项变更 · 周负荷 {proposal.weeklyPlannedMinutes}/
                     {goal.weeklyCapacityMinutes} 分钟
+                    {proposal.isStale ? ' · 目标已在生成后改动，请重新生成' : ''}
                   </span>
                 ) : (
                   <span className="font-semibold text-[var(--m3-success)]">
@@ -758,16 +962,18 @@ export function GoalRouteFlowCanvas({
               <div className="flex items-center gap-2">
                 {showPendingGhost && (
                   <>
-                    <button
-                      type="button"
-                      onClick={startSimulation}
-                      disabled={simStep !== null}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[var(--m3-surface-low)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)] disabled:opacity-50"
-                      style={{ border: '1px solid var(--m3-hairline)' }}
-                    >
-                      <Play className="h-3 w-3 text-[var(--m3-primary)]" />
-                      推演演示
-                    </button>
+                    {simulationEnabled && (
+                      <button
+                        type="button"
+                        onClick={startSimulation}
+                        disabled={simStep !== null}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[var(--m3-surface-low)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)] disabled:opacity-50"
+                        style={{ border: '1px solid var(--m3-hairline)' }}
+                      >
+                        <Play className="h-3 w-3 text-[var(--m3-primary)]" />
+                        推演演示
+                      </button>
+                    )}
 
                     <div
                       className="inline-flex rounded-xl bg-[var(--m3-surface-low)] p-0.5 text-[12px] font-medium"
@@ -956,8 +1162,12 @@ export function GoalRouteFlowCanvas({
                 </div>
                 {showDiff && ghostUpdate ? (
                   <p className="gr-v2-nums mt-2 inline-flex items-center gap-1 rounded-lg bg-[var(--m3-primary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--m3-on-primary-container)]">
-                    <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
-                    <ArrowRight className="h-3 w-3" />
+                    {mode === 'compare' && (
+                      <>
+                        <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </>
+                    )}
                     <span>
                       {formatShortDate(ghostUpdate.newDueDate ?? task.dueDate)} · {ghostUpdate.plannedMinutes} 分钟
                     </span>

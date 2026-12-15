@@ -95,7 +95,8 @@ export function RoadmapTimelineCanvas({
   const [newDue, setNewDue] = useState('2026-12-16');
   const [newMinutes, setNewMinutes] = useState(60);
 
-  const showPendingGhost = proposal.status === 'PENDING_REVIEW' && proposal.goalId === goal.id;
+  const proposalOwnsGoal = proposal.goalId === goal.id;
+  const showPendingGhost = proposal.status === 'PENDING_REVIEW' && proposalOwnsGoal;
   const ghostCreates = showPendingGhost ? proposal.diffs.filter((d) => d.operation === 'CREATE') : [];
   const updateMap = new Map<string, V2ProposalDiffItem>(
     showPendingGhost ? proposal.diffs.filter((d) => d.operation === 'UPDATE').map((d) => [d.title, d]) : [],
@@ -114,7 +115,14 @@ export function RoadmapTimelineCanvas({
   const startDay = BASE_START_DAY + dayOffset;
   const todayColIdx = days.findIndex((d) => d.isToday);
   const todayLinePct = todayColIdx >= 0 ? ((todayColIdx + 0.5) / TOTAL_DAYS) * 100 : null;
-  const loadPct = Math.min(100, Math.round((proposal.weeklyPlannedMinutes / goal.weeklyCapacityMinutes) * 100));
+  // 周负荷只取当前目标的口径：方案属于本目标时用方案值，否则按本目标任务的计划投入汇总
+  const weeklyPlannedMinutes = proposalOwnsGoal
+    ? proposal.weeklyPlannedMinutes
+    : tasks.reduce((sum, task) => sum + task.plannedMinutes, 0);
+  const loadPct =
+    goal.weeklyCapacityMinutes > 0
+      ? Math.min(100, Math.round((weeklyPlannedMinutes / goal.weeklyCapacityMinutes) * 100))
+      : 0;
 
   const submitNewTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,7 +255,7 @@ export function RoadmapTimelineCanvas({
             />
           </div>
           <span className="gr-v2-nums font-medium text-[var(--m3-on-surface)]">
-            {proposal.weeklyPlannedMinutes} / {goal.weeklyCapacityMinutes} 分钟
+            {weeklyPlannedMinutes} / {goal.weeklyCapacityMinutes} 分钟
           </span>
         </div>
       </div>

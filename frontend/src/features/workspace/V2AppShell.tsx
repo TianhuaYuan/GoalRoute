@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
-import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'motion/react';
-import { toast, Toaster } from 'sonner';
+import { Toaster } from 'sonner';
 import {
   CalendarCheck2,
   FolderKanban,
@@ -16,24 +16,20 @@ import {
   X,
 } from 'lucide-react';
 import { createAppQueryClient } from '../../shared/api/queryClient';
+import { IS_API } from '../../data/source';
+import { useDemoSession } from '../../session';
 import '../../shared/styles/tokens-v2.css';
-import type { TaskStatus } from '../../types';
-import { AssistantChatWorkspace } from '../assistant/AssistantChatWorkspace';
 import { TaskExecutionDrawer } from '../execution/TaskExecutionDrawer';
+import { emptyProposalFor } from '../goals/v2Mappers';
+import { GoalCreateDialog } from '../goals/GoalCreateDialog';
 import { LivingRouteView, type GoalSubTab } from '../goals/LivingRouteView';
 import { SettingsV2View, TodayFocusView } from '../goals/V2SecondaryViews';
+import { AssistantChatWorkspace } from '../assistant/AssistantChatWorkspace';
 import { CommandPaletteV2 } from './CommandPaletteV2';
-import {
-  INITIAL_V2_GOALS,
-  INITIAL_V2_LOGS,
-  INITIAL_V2_PROPOSAL,
-  INITIAL_V2_SESSIONS,
-  INITIAL_V2_TASKS,
-  type V2GoalSummary,
-  type V2InlineActionCard,
-  type V2ProposalItem,
-  type V2TaskItem,
-} from './v2DemoData';
+import { useApiV2Store } from './useApiV2Store';
+import { useDemoV2Store } from './useDemoV2Store';
+import type { V2TaskItem } from './v2DemoData';
+import type { V2WorkspaceStore } from './v2Store';
 
 type M3Nav = 'goal' | 'today' | 'chat' | 'settings';
 type V2Skin = 'aurora' | 'cyber' | 'blueprint' | 'frost';
@@ -45,17 +41,94 @@ const SKIN_LIST: Array<{ id: V2Skin; label: string; dot: string }> = [
   { id: 'frost', label: '晶透极昼', dot: '#ffffff' },
 ];
 
-function shiftIsoDate(iso: string, deltaDays: number): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, (m || 12) - 1, (d || 12) + deltaDays));
-  const yy = dt.getUTCFullYear();
-  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(dt.getUTCDate()).padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
+const PRIMARY_ACTION_CLASS =
+  'rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90';
+
+/** 路由入口：构建期常量决定数据源。演示构建使用内存数据，接口构建访问真实后端。 */
+export function V2WorkspacePreview() {
+  return IS_API ? <ApiV2Workspace /> : <DemoV2Workspace />;
 }
 
-export function V2WorkspacePreview() {
+export function DemoV2Workspace() {
+  const store = useDemoV2Store();
+  return <V2WorkspaceShell store={store} />;
+}
+
+export function ApiV2Workspace() {
   const queryClient = useMemo(() => createAppQueryClient(), []);
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ApiV2WorkspaceInner />
+    </QueryClientProvider>
+  );
+}
+
+function ApiV2WorkspaceInner() {
+  const store = useApiV2Store();
+  return <V2WorkspaceShell store={store} />;
+}
+
+/** 数据源读取失败或还没有目标时的居中提示；下一步动作由调用方给出。 */
+function WorkspaceMessage({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex h-full items-center justify-center px-6 py-8">
+      <div className="gr-v2-card w-full max-w-[420px] rounded-2xl p-6 text-center sm:p-8" role="status">
+        <h2 className="text-[16px] font-semibold text-[var(--m3-on-surface)]">{title}</h2>
+        {description && (
+          <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--m3-on-surface-variant)]">{description}</p>
+        )}
+        {children && <div className="mt-5 flex justify-center">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
+  const { userLabel } = useDemoSession();
+  const {
+    goals,
+    allTasks,
+    activeGoalId,
+    logs,
+    sessions,
+    chatLoading,
+    chatSession,
+    canUndoApply,
+    loading,
+    loadError,
+    sessionExpired,
+    capabilities,
+    analytics,
+    replyingSessionId,
+    selectGoal: setActiveGoalId,
+    selectSession: setActiveSessionId,
+    createGoal,
+    newChat,
+    confirmProposal: handleConfirmProposal,
+    rejectProposal: handleRejectProposal,
+    undoProposal: handleUndoProposal,
+    removeProposalDiff: handleRemoveGhostDiff,
+    setTaskStatus: handleStatusChange,
+    toggleTaskComplete: handleQuickToggleComplete,
+    shiftTaskDate: handleShiftTaskDate,
+    addTask: handleAddTask,
+    addExecutionLog: handleAddLog,
+    sendRoutePrompt,
+    sendChat,
+    confirmInlineAction: handleConfirmInlineAction,
+    retryReply: handleRetryReply,
+    startPlanning,
+    retryLoad,
+  } = store;
+
   // Multica-inspired 4-skin Theme Studio (defaults to Deep Space Aurora)
   const [skin, setSkin] = useState<V2Skin>('aurora');
   const dark = skin !== 'frost';
@@ -71,24 +144,21 @@ export function V2WorkspacePreview() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [addingGoal, setAddingGoal] = useState(false);
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
   const [newGoalTitle, setNewGoalTitle] = useState('');
-
-  const [goals, setGoals] = useState<V2GoalSummary[]>(INITIAL_V2_GOALS);
-  const [activeGoalId, setActiveGoalId] = useState(INITIAL_V2_GOALS[0].id);
-  const [tasks, setTasks] = useState<V2TaskItem[]>(INITIAL_V2_TASKS);
-  const [logs, setLogs] = useState(INITIAL_V2_LOGS);
-  const [proposal, setProposal] = useState<V2ProposalItem>(INITIAL_V2_PROPOSAL);
-  const [preApplySnapshot, setPreApplySnapshot] = useState<{
-    tasks: V2TaskItem[];
-    goals: V2GoalSummary[];
-    proposal: V2ProposalItem;
-  } | null>(null);
-
-  const [sessions, setSessions] = useState(INITIAL_V2_SESSIONS);
-  const [activeSessionId, setActiveSessionId] = useState(INITIAL_V2_SESSIONS[0].id);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [attachedTask, setAttachedTask] = useState<V2TaskItem | null>(null);
   const [copilotReply, setCopilotReply] = useState<string | null>(null);
+  const [sendingPrompt, setSendingPrompt] = useState(false);
+
+  const tasks = allTasks;
+  const activeGoal = goals.find((g) => g.id === activeGoalId) ?? goals[0];
+  const activeGoalTasks = store.tasks;
+  const activeGoalLogs = logs;
+  const activeSession = chatSession;
+  const selectedTask = selectedTaskId ? tasks.find((t) => t.id === selectedTaskId) ?? null : null;
+  const attentionCount = tasks.filter((t) => t.status === 'BLOCKED' || t.dueBadge === 'overdue').length;
+  const proposal = store.proposal ?? emptyProposalFor(activeGoal?.id ?? '');
 
   // Global Keyboard Shortcuts: Cmd/Ctrl+K opens Command Palette, Esc closes Drawer / Palette
   useEffect(() => {
@@ -105,212 +175,48 @@ export function V2WorkspacePreview() {
     return () => window.removeEventListener('keydown', onKey);
   }, [cmdOpen, selectedTaskId]);
 
-  const activeGoal = goals.find((g) => g.id === activeGoalId) ?? goals[0];
-  const activeGoalTasks = tasks.filter((t) => t.goalId === activeGoal.id);
-  const activeGoalLogs = logs.filter((l) => activeGoalTasks.some((t) => t.id === l.taskId));
-  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
-  const selectedTask = selectedTaskId ? tasks.find((t) => t.id === selectedTaskId) ?? null : null;
-  const attentionCount = tasks.filter((t) => t.status === 'BLOCKED' || t.dueBadge === 'overdue').length;
-
-  const handleCreateGoal = (e: React.FormEvent) => {
+  const handleCreateGoal = async (e: FormEvent) => {
     e.preventDefault();
-    const clean = newGoalTitle.trim();
-    if (!clean) return;
-    const id = `goal-${Date.now()}`;
-    setGoals((prev) => [
-      ...prev,
-      {
-        id,
-        title: clean,
-        category: '个人目标',
-        dueDate: '2027-03-31',
-        weeklyCapacityMinutes: 240,
-        sourceVersion: 'sv-1',
-        completedTasks: 0,
-        totalTasks: 0,
-      },
-    ]);
-    setActiveGoalId(id);
-    setNav('goal');
+    if (!newGoalTitle.trim()) return;
+    const created = await createGoal({
+      title: newGoalTitle,
+      category: '个人目标',
+      priority: '中',
+      dueDate: '2027-03-31',
+      weeklyAvailableMinutes: 240,
+      completionCriteria: '',
+    });
+    if (!created) return;
     setNewGoalTitle('');
     setAddingGoal(false);
     setMobileMenuOpen(false);
-    toast.success(`已创建目标「${clean}」`);
+    setNav('goal');
   };
 
-  const handleNewChat = () => {
-    const id = `sess-${Date.now()}`;
-    setSessions((prev) => [{ id, title: '新目标规划', goalId: null, updatedLabel: '刚刚', messages: [] }, ...prev]);
-    setActiveSessionId(id);
+  const handleNewChat = async () => {
+    await newChat();
     setNav('chat');
     setMobileMenuOpen(false);
   };
 
-  const handleUndoProposal = (snapshotOverride?: {
-    tasks: V2TaskItem[];
-    goals: V2GoalSummary[];
-    proposal: V2ProposalItem;
-  }) => {
-    const snap = snapshotOverride ?? preApplySnapshot;
-    if (!snap) return;
-    setTasks(snap.tasks);
-    setGoals(snap.goals);
-    setProposal(snap.proposal);
-    setPreApplySnapshot(null);
-    toast('已撤销本次排期调整');
+  const handleSendChat = async (content: string) => {
+    const sent = await sendChat(content);
+    if (sent) setAttachedTask(null);
+    return sent;
   };
 
-  const handleConfirmProposal = () => {
-    const snapshot = { tasks, goals, proposal };
-    setPreApplySnapshot(snapshot);
-
-    const updateById = new Map(
-      proposal.diffs.filter((d) => d.operation === 'UPDATE' && d.targetTaskId).map((d) => [d.targetTaskId!, d]),
-    );
-    const createdTasks: V2TaskItem[] = proposal.diffs
-      .filter((d) => d.operation === 'CREATE')
-      .map((d) => ({
-        id: `task-created-${d.id}`,
-        goalId: proposal.goalId,
-        stageTitle: d.stageTitle ?? '阶段二 · 数据持久化与事务',
-        title: d.title,
-        status: 'TODO',
-        dueDate: d.newDueDate ?? '2026-12-17',
-        dueBadge: 'soon',
-        plannedMinutes: d.plannedMinutes,
-        actualMinutes: 0,
-        completionCriteria: d.reason,
-      }));
-
-    setProposal((prev) => ({ ...prev, status: 'APPLIED' }));
-    setGoals((prev) =>
-      prev.map((g) =>
-        g.id === proposal.goalId
-          ? { ...g, sourceVersion: 'sv-8', totalTasks: g.totalTasks + createdTasks.length }
-          : g,
-      ),
-    );
-    setTasks((prev) => {
-      const updated = prev.map((t) => {
-        const diff = updateById.get(t.id);
-        if (!diff) return t;
-        return {
-          ...t,
-          status: t.status === 'BLOCKED' ? 'TODO' : t.status,
-          dueDate: diff.newDueDate ?? t.dueDate,
-          dueBadge: 'soon' as const,
-          plannedMinutes: diff.plannedMinutes || t.plannedMinutes,
-        };
-      });
-      const existingIds = new Set(updated.map((t) => t.id));
-      return [...updated, ...createdTasks.filter((ct) => !existingIds.has(ct.id))];
-    });
-
-    if (typeof window !== 'undefined' && !navigator.userAgent.includes('jsdom')) {
-      confetti({ particleCount: 70, spread: 68, origin: { y: 0.25 } });
+  const handleSendRoutePrompt = async (text: string) => {
+    setSendingPrompt(true);
+    try {
+      setCopilotReply(await sendRoutePrompt(text));
+    } finally {
+      setSendingPrompt(false);
     }
-    toast.success('已应用排期调整，已完成任务保持锁定', {
-      action: {
-        label: '撤销',
-        onClick: () => handleUndoProposal(snapshot),
-      },
-    });
   };
 
-  const handleRemoveGhostDiff = (diffId: string) => {
-    setProposal((prev) => {
-      const target = prev.diffs.find((d) => d.id === diffId);
-      return {
-        ...prev,
-        diffs: prev.diffs.filter((d) => d.id !== diffId),
-        weeklyPlannedMinutes: Math.max(0, prev.weeklyPlannedMinutes - (target?.plannedMinutes ?? 0)),
-      };
-    });
-    toast('已从本次预览中移除该新增建议');
-  };
-
-  const handleStatusChange = (taskId: string, status: TaskStatus) => {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
-  };
-
-  const handleQuickToggleComplete = (taskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === taskId ? { ...t, status: t.status === 'COMPLETED' ? 'TODO' : 'COMPLETED' } : t,
-      ),
-    );
-  };
-
-  const handleShiftTaskDate = (taskId: string, deltaDays: number) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, dueDate: shiftIsoDate(t.dueDate, deltaDays) } : t)),
-    );
-  };
-
-  const handleAddTask = (title: string, dueDate: string, plannedMinutes: number) => {
-    const newTask: V2TaskItem = {
-      id: `task-manual-${Date.now()}`,
-      goalId: activeGoal.id,
-      stageTitle: activeGoalTasks[activeGoalTasks.length - 1]?.stageTitle ?? '阶段一 · 推进任务',
-      title,
-      status: 'TODO',
-      dueDate,
-      dueBadge: 'soon',
-      plannedMinutes,
-      actualMinutes: 0,
-      completionCriteria: '按计划完成并记录执行结果',
-    };
-    setTasks((prev) => [...prev, newTask]);
-    toast.success(`已添加任务「${title}」`);
-  };
-
-  const handleAddLog = (taskId: string, minutes: number, outcome: '完成内容' | '受阻原因', note: string) => {
-    setLogs((prev) => [
-      { id: `log-${Date.now()}`, taskId, actualMinutes: minutes, outcome, note, recordedAt: '刚刚', editableWithin24h: true },
-      ...prev,
-    ]);
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, actualMinutes: t.actualMinutes + minutes } : t)));
-    toast.success(`已记录 ${minutes} 分钟投入`);
-  };
-
-  const handleSendRoutePrompt = (text: string) => {
-    setCopilotReply(
-      `已收到「${text}」。助手将在不改动已完成任务的前提下重新推演路线星图，确认后才会生效。`,
-    );
-  };
-
-  const handleSendChat = (content: string) => {
-    const userMsg = { id: `u-${Date.now()}`, role: 'user' as const, content, timestamp: '刚刚' };
-    const replyMsg = {
-      id: `a-${Date.now() + 1}`,
-      role: 'assistant' as const,
-      content: '已读取当前目标路线。所有排期变更都会先在路线星图上生成动态预览分支，由你确认后再生效。',
-      timestamp: '刚刚',
-    };
-    setSessions((prev) =>
-      prev.map((s) => (s.id === activeSession.id ? { ...s, messages: [...s.messages, userMsg, replyMsg] } : s)),
-    );
-    setAttachedTask(null);
-  };
-
-  const handleConfirmInlineAction = (messageId: string, card: V2InlineActionCard) => {
-    setSessions((prev) =>
-      prev.map((s) =>
-        s.id === activeSession.id
-          ? {
-              ...s,
-              messages: s.messages.map((m) =>
-                m.id === messageId && m.actionCard
-                  ? { ...m, actionCard: { ...m.actionCard, applied: true, appliedVersion: '已保存' } }
-                  : m,
-              ),
-            }
-          : s,
-      ),
-    );
-    if (card.kind === 'execution_log') {
-      handleAddLog(card.targetId, 45, '完成内容', '补齐乐观锁 409 冲突用例与回读断言');
-    }
+  const openAssistant = () => {
+    setNav('chat');
+    setMobileMenuOpen(false);
   };
 
   const renderSidebar = (forceExpanded: boolean) => {
@@ -371,6 +277,7 @@ export function V2WorkspacePreview() {
             )}
           </button>
 
+          {capabilities.chat && (
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -390,10 +297,10 @@ export function V2WorkspacePreview() {
               <MessageSquare className="h-4 w-4 shrink-0" />
               {expanded && <span className="truncate">规划助手</span>}
             </button>
-            {expanded && (
+            {expanded && capabilities.chat && (
               <button
                 type="button"
-                onClick={handleNewChat}
+                onClick={() => void handleNewChat()}
                 aria-label="新建规划对话"
                 title="新建规划对话"
                 className="rounded-lg p-1.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
@@ -402,6 +309,7 @@ export function V2WorkspacePreview() {
               </button>
             )}
           </div>
+          )}
 
           <button
             type="button"
@@ -429,7 +337,9 @@ export function V2WorkspacePreview() {
               <span className="text-[11.5px] font-medium text-[var(--m3-on-surface-muted)]">我的目标</span>
               <button
                 type="button"
-                onClick={() => setAddingGoal((v) => !v)}
+                onClick={() =>
+                  capabilities.goalCreation === 'inline' ? setAddingGoal((v) => !v) : setGoalDialogOpen(true)
+                }
                 aria-label="新建目标"
                 title="新建目标"
                 className="rounded-md p-0.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
@@ -439,7 +349,7 @@ export function V2WorkspacePreview() {
             </div>
           )}
 
-          {expanded && addingGoal && (
+          {expanded && addingGoal && capabilities.goalCreation === 'inline' && (
             <form onSubmit={handleCreateGoal} className="mb-2 px-1">
               <input
                 type="text"
@@ -462,8 +372,8 @@ export function V2WorkspacePreview() {
           <div className="space-y-1">
             {goals.map((g) => {
               const active = nav === 'goal' && g.id === activeGoal.id;
-              const gTasks = tasks.filter((t) => t.goalId === g.id);
-              const doneCount = gTasks.filter((t) => t.status === 'COMPLETED').length;
+              const doneCount = g.completedTasks;
+              const gTaskCount = g.totalTasks;
               const hasPending = proposal.status === 'PENDING_REVIEW' && proposal.goalId === g.id;
               return (
                 <button
@@ -500,7 +410,7 @@ export function V2WorkspacePreview() {
                         <span className="line-clamp-2 leading-snug">{g.title}</span>
                       </span>
                       <span className="gr-v2-nums mt-0.5 shrink-0 text-[11px] opacity-70">
-                        {doneCount}/{gTasks.length}
+                        {doneCount}/{gTaskCount}
                       </span>
                     </>
                   ) : (
@@ -544,7 +454,11 @@ export function V2WorkspacePreview() {
             </div>
           )}
           <div className={`flex items-center ${expanded ? 'justify-between' : 'justify-center'}`}>
-            {expanded && <span className="text-xs font-medium text-[var(--m3-on-surface-variant)]">Tianhua</span>}
+            {expanded && (
+              <span className="truncate text-xs font-medium text-[var(--m3-on-surface-variant)]">
+                {IS_API ? userLabel.split(' <')[0] : 'Tianhua'}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setDark((d) => !d)}
@@ -560,205 +474,269 @@ export function V2WorkspacePreview() {
   };
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <div
-        className="gr-v2 flex h-screen w-full overflow-hidden"
-        data-v2-theme={dark ? 'dark' : 'light'}
-        data-v2-skin={skin}
+    <div
+      className="gr-v2 flex h-screen w-full overflow-hidden"
+      data-v2-theme={dark ? 'dark' : 'light'}
+      data-v2-skin={skin}
+    >
+      {/* /v2 下只挂这一个 Toaster（根入口在 /v2 不再挂载），提示浮在底部指令栏上方 */}
+      <Toaster
+        position="bottom-right"
+        theme={dark ? 'dark' : 'light'}
+        richColors
+        offset={{ bottom: 80 }}
+        mobileOffset={{ bottom: 136 }}
+      />
+
+      <aside
+        className={`hidden shrink-0 transition-all duration-200 lg:block ${
+          sidebarOpen ? 'w-[248px]' : 'w-[58px]'
+        }`}
       >
-        <Toaster position="bottom-right" theme={dark ? 'dark' : 'light'} richColors />
+        {renderSidebar(false)}
+      </aside>
 
-        <aside
-          className={`hidden shrink-0 transition-all duration-200 lg:block ${
-            sidebarOpen ? 'w-[248px]' : 'w-[58px]'
-          }`}
-        >
-          {renderSidebar(false)}
-        </aside>
-
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-40 flex lg:hidden">
-            <div className="w-[272px] max-w-[82vw]">{renderSidebar(true)}</div>
-            <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-black/45" />
-          </div>
-        )}
-
-        <div className="relative flex min-w-0 flex-1 flex-col">
-          <header
-            className="flex h-12 shrink-0 items-center justify-between bg-[var(--m3-sidebar)] px-3 backdrop-blur-xl lg:hidden"
-            style={{ borderBottom: '1px solid var(--m3-hairline)' }}
-          >
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="打开导航菜单"
-              className="rounded-lg p-2 text-[var(--m3-on-surface)]"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <span className="text-[15px] font-bold tracking-[-0.02em]">GoalRoute</span>
-            <button
-              type="button"
-              onClick={() => setDark((d) => !d)}
-              aria-label="切换主题"
-              className="rounded-lg p-2 text-[var(--m3-on-surface-variant)]"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </header>
-
-          <main className="min-h-0 flex-1 overflow-hidden">
-            {nav === 'goal' && (
-              <LivingRouteView
-                goal={activeGoal}
-                tasks={activeGoalTasks}
-                logs={activeGoalLogs}
-                proposal={proposal}
-                dark={dark}
-                subTab={goalSubTab}
-                onChangeSubTab={setGoalSubTab}
-                selectedTaskId={selectedTaskId}
-                canUndoApply={Boolean(preApplySnapshot)}
-                copilotReply={copilotReply}
-                onDismissCopilotReply={() => setCopilotReply(null)}
-                onOpenCommandPalette={() => setCmdOpen(true)}
-                onSelectTask={(taskId) => setSelectedTaskId((prev) => (prev === taskId ? null : taskId))}
-                onToggleComplete={handleQuickToggleComplete}
-                onShiftTaskDate={handleShiftTaskDate}
-                onAddTask={handleAddTask}
-                onRemoveGhostDiff={handleRemoveGhostDiff}
-                onConfirmProposal={handleConfirmProposal}
-                onUndoProposal={() => handleUndoProposal()}
-                onRejectProposal={() => setProposal((prev) => ({ ...prev, status: 'REJECTED' }))}
-                onSendRoutePrompt={handleSendRoutePrompt}
-              />
-            )}
-            {nav === 'today' && (
-              <TodayFocusView
-                tasks={tasks}
-                goals={goals}
-                proposal={proposal}
-                selectedTaskId={selectedTaskId}
-                onSelectTask={(taskId) => setSelectedTaskId(taskId)}
-                onToggleComplete={handleQuickToggleComplete}
-                onOpenRouteProposal={() => setNav('goal')}
-              />
-            )}
-            {nav === 'chat' && (
-              <AssistantChatWorkspace
-                session={activeSession}
-                sessions={sessions}
-                goals={goals}
-                attachedTask={attachedTask}
-                onSelectSession={(id) => setActiveSessionId(id)}
-                onClearAttachedTask={() => setAttachedTask(null)}
-                onSendMessage={handleSendChat}
-                onConfirmInlineAction={handleConfirmInlineAction}
-                onOpenRoutePreview={() => setNav('goal')}
-              />
-            )}
-            {nav === 'settings' && <SettingsV2View skin={skin} onSelectSkin={setSkin} />}
-          </main>
-
-          {/* Framer Motion Spring Floating Glass Inspector Sheet */}
-          <AnimatePresence>
-            {selectedTask && (
-              <>
-                <motion.button
-                  key="drawer-backdrop"
-                  type="button"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  aria-label="点击遮罩关闭任务面板"
-                  onClick={() => setSelectedTaskId(null)}
-                  className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[2px]"
-                />
-                <motion.div
-                  key="drawer-panel"
-                  initial={{ x: 420, opacity: 0.6 }}
-                  animate={{ x: 0, opacity: 1 }}
-                  exit={{ x: 420, opacity: 0 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-                  className="fixed inset-y-0 right-0 z-40 w-full max-w-[404px] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-2xl"
-                  style={{ boxShadow: 'var(--m3-shadow-float)' }}
-                >
-                  <TaskExecutionDrawer
-                    key={selectedTask.id}
-                    task={selectedTask}
-                    goal={goals.find((g) => g.id === selectedTask.goalId)}
-                    logs={logs.filter((l) => l.taskId === selectedTask.id)}
-                    pendingDiff={
-                      proposal.status === 'PENDING_REVIEW'
-                        ? proposal.diffs.find(
-                            (d) =>
-                              d.operation === 'UPDATE' &&
-                              (d.targetTaskId === selectedTask.id || d.title === selectedTask.title),
-                          ) ?? null
-                        : null
-                    }
-                    onClose={() => setSelectedTaskId(null)}
-                    onStatusChange={handleStatusChange}
-                    onAddLog={handleAddLog}
-                    onAskAssistant={(task) => {
-                      setAttachedTask(task);
-                      setSelectedTaskId(null);
-                      setNav('chat');
-                    }}
-                  />
-                </motion.div>
-              </>
-            )}
-          </AnimatePresence>
-
-          {/* Raycast / Vercel cmdk Command Palette (⌘K) */}
-          <CommandPaletteV2
-            open={cmdOpen}
-            goals={goals}
-            hasPendingProposal={proposal.status === 'PENDING_REVIEW'}
-            onClose={() => setCmdOpen(false)}
-            onSelectGoal={(id) => {
-              setActiveGoalId(id);
-              setNav('goal');
-            }}
-            onSwitchSubTab={(tab) => {
-              setNav('goal');
-              setGoalSubTab(tab);
-            }}
-            onSelectSkin={(nextSkin) => setSkin(nextSkin)}
-            onApplyProposal={handleConfirmProposal}
-            onNewChat={handleNewChat}
-          />
-
-          <nav
-            aria-label="移动端底栏导航"
-            className="grid h-15 shrink-0 grid-cols-4 bg-[var(--m3-sidebar)] backdrop-blur-xl lg:hidden"
-            style={{ borderTop: '1px solid var(--m3-hairline)' }}
-          >
-            {[
-              { id: 'goal' as const, label: '星图', icon: FolderKanban },
-              { id: 'today' as const, label: '今天', icon: CalendarCheck2 },
-              { id: 'chat' as const, label: '规划助手', icon: MessageSquare },
-              { id: 'settings' as const, label: '设置', icon: Settings },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = nav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setNav(item.id)}
-                  className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
-                  style={{ color: active ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)' }}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-40 flex lg:hidden">
+          <div className="w-[272px] max-w-[82vw]">{renderSidebar(true)}</div>
+          <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-black/45" />
         </div>
+      )}
+
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <header
+          className="flex h-12 shrink-0 items-center justify-between bg-[var(--m3-sidebar)] px-3 backdrop-blur-xl lg:hidden"
+          style={{ borderBottom: '1px solid var(--m3-hairline)' }}
+        >
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="打开导航菜单"
+            className="rounded-lg p-2 text-[var(--m3-on-surface)]"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+          <span className="text-[15px] font-bold tracking-[-0.02em]">GoalRoute</span>
+          <button
+            type="button"
+            onClick={() => setDark((d) => !d)}
+            aria-label="切换主题"
+            className="rounded-lg p-2 text-[var(--m3-on-surface-variant)]"
+          >
+            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </header>
+
+        <main className="min-h-0 flex-1 overflow-hidden">
+          {loadError && (
+            <WorkspaceMessage title={loadError}>
+              {sessionExpired ? (
+                <Link to="/login" className={PRIMARY_ACTION_CLASS} style={{ background: 'var(--m3-gemini-rail)' }}>
+                  重新登录
+                </Link>
+              ) : (
+                <button type="button" onClick={retryLoad} className={PRIMARY_ACTION_CLASS} style={{ background: 'var(--m3-gemini-rail)' }}>
+                  重试
+                </button>
+              )}
+            </WorkspaceMessage>
+          )}
+          {!loadError && loading && (
+            <div role="status" className="flex h-full items-center justify-center gap-2 text-[13px] text-[var(--m3-on-surface-variant)]">
+              <Sparkles className="h-4 w-4 animate-spin" />
+              正在读取目标与计划…
+            </div>
+          )}
+          {!loadError && !loading && nav === 'goal' && !activeGoal && (
+            <WorkspaceMessage title="还没有目标" description="先创建一个目标，再回到这里查看路线与排期。">
+              <button type="button" onClick={() => setGoalDialogOpen(true)} className={PRIMARY_ACTION_CLASS} style={{ background: 'var(--m3-gemini-rail)' }}>
+                新建第一个目标
+              </button>
+            </WorkspaceMessage>
+          )}
+          {!loadError && !loading && nav === 'goal' && activeGoal && (
+            <LivingRouteView
+              goal={activeGoal}
+              tasks={activeGoalTasks}
+              logs={activeGoalLogs}
+              proposal={proposal}
+              dark={dark}
+              subTab={goalSubTab}
+              onChangeSubTab={setGoalSubTab}
+              selectedTaskId={selectedTaskId}
+              canUndoApply={canUndoApply}
+              copilotReply={sendingPrompt ? '规划助手正在按指令起草调整方案…' : copilotReply}
+              onDismissCopilotReply={() => setCopilotReply(null)}
+              onOpenCommandPalette={() => setCmdOpen(true)}
+              onSelectTask={(taskId) => setSelectedTaskId((prev) => (prev === taskId ? null : taskId))}
+              onToggleComplete={handleQuickToggleComplete}
+              onShiftTaskDate={handleShiftTaskDate}
+              onAddTask={handleAddTask}
+              canAddTask={capabilities.quickAddTask}
+              onAskAssistant={capabilities.chat ? openAssistant : startPlanning}
+              showSimulation={capabilities.simulation}
+              labelsFromData={IS_API}
+                showReview={capabilities.review}
+                analytics={analytics}
+              onRemoveGhostDiff={handleRemoveGhostDiff}
+              onConfirmProposal={handleConfirmProposal}
+              onUndoProposal={() => handleUndoProposal()}
+              onRejectProposal={handleRejectProposal}
+              onSendRoutePrompt={handleSendRoutePrompt}
+            />
+          )}
+          {!loadError && !loading && nav === 'today' && (
+            <TodayFocusView
+              tasks={tasks}
+              goals={goals}
+              proposal={proposal}
+              selectedTaskId={selectedTaskId}
+              onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+              onToggleComplete={handleQuickToggleComplete}
+              onOpenRouteProposal={() => {
+                // 待确认方案属于哪个目标，就打开哪个目标的路线
+                setActiveGoalId(proposal.goalId);
+                setNav('goal');
+              }}
+            />
+          )}
+          {!loadError && !loading && nav === 'chat' && (
+            <AssistantChatWorkspace
+              session={activeSession}
+              sessions={sessions}
+              goals={goals}
+              attachedTask={attachedTask}
+              onSelectSession={setActiveSessionId}
+              onClearAttachedTask={() => setAttachedTask(null)}
+              onSendMessage={handleSendChat}
+              onConfirmInlineAction={handleConfirmInlineAction}
+              onNewSession={() => void handleNewChat()}
+              onRetryReply={handleRetryReply}
+              onOpenRoutePreview={() => setNav('goal')}
+              userLabel={IS_API ? userLabel.split(' <')[0] : 'Tianhua'}
+              loading={chatLoading}
+              replying={replyingSessionId !== null}
+            />
+          )}
+          {nav === 'settings' && <SettingsV2View skin={skin} onSelectSkin={setSkin} />}
+        </main>
+
+        {/* Framer Motion Spring Floating Glass Inspector Sheet */}
+        <AnimatePresence>
+          {selectedTask && (
+            <>
+              <motion.button
+                key="drawer-backdrop"
+                type="button"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                aria-label="点击遮罩关闭任务面板"
+                onClick={() => setSelectedTaskId(null)}
+                className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[2px]"
+              />
+              <motion.div
+                key="drawer-panel"
+                initial={{ x: 420, opacity: 0.6 }}
+                animate={{ x: 0, opacity: 1 }}
+                exit={{ x: 420, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+                className="fixed inset-y-0 right-0 z-40 w-full max-w-[404px] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-2xl"
+                style={{ boxShadow: 'var(--m3-shadow-float)' }}
+              >
+                <TaskExecutionDrawer
+                  key={selectedTask.id}
+                  task={selectedTask}
+                  goal={goals.find((g) => g.id === selectedTask.goalId)}
+                  logs={logs.filter((l) => l.taskId === selectedTask.id)}
+                  pendingDiff={
+                    proposal.status === 'PENDING_REVIEW'
+                      ? proposal.diffs.find(
+                          (d) =>
+                            d.operation === 'UPDATE' &&
+                            (d.targetTaskId === selectedTask.id || d.title === selectedTask.title),
+                        ) ?? null
+                      : null
+                  }
+                  onClose={() => setSelectedTaskId(null)}
+                  onStatusChange={handleStatusChange}
+                  onAddLog={handleAddLog}
+                  onAskAssistant={
+                    capabilities.chat
+                      ? (task) => {
+                          setAttachedTask(task);
+                          setSelectedTaskId(null);
+                          setNav('chat');
+                        }
+                      : undefined
+                  }
+                />
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* Raycast / Vercel cmdk Command Palette (⌘K) */}
+        <GoalCreateDialog
+          open={goalDialogOpen}
+          onClose={() => setGoalDialogOpen(false)}
+          onCreate={async (input) => {
+    const saved = await createGoal(input);
+    if (saved) setGoalSubTab('graph');
+    return saved;
+  }}
+        />
+
+        <CommandPaletteV2
+          open={cmdOpen}
+          showChatActions={capabilities.chat}
+            showReview={capabilities.review}
+          goals={goals}
+          hasPendingProposal={proposal.status === 'PENDING_REVIEW'}
+          onClose={() => setCmdOpen(false)}
+          onSelectGoal={(id) => {
+            setActiveGoalId(id);
+            setNav('goal');
+          }}
+          onSwitchSubTab={(tab) => {
+            setNav('goal');
+            setGoalSubTab(tab);
+          }}
+          onSelectSkin={(nextSkin) => setSkin(nextSkin)}
+          onApplyProposal={handleConfirmProposal}
+          onNewChat={() => void handleNewChat()}
+        />
+
+        <nav
+          aria-label="移动端底栏导航"
+          className="grid h-15 shrink-0 auto-cols-fr grid-flow-col bg-[var(--m3-sidebar)] backdrop-blur-xl lg:hidden"
+          style={{ borderTop: '1px solid var(--m3-hairline)' }}
+        >
+          {[
+            { id: 'goal' as const, label: '星图', icon: FolderKanban },
+            { id: 'today' as const, label: '今天', icon: CalendarCheck2 },
+            { id: 'chat' as const, label: '规划助手', icon: MessageSquare },
+            { id: 'settings' as const, label: '设置', icon: Settings },
+          ]
+            .filter((item) => item.id !== 'chat' || capabilities.chat)
+            .map((item) => {
+            const Icon = item.icon;
+            const active = nav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setNav(item.id)}
+                className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+                style={{ color: active ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)' }}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
-    </QueryClientProvider>
+    </div>
   );
 }

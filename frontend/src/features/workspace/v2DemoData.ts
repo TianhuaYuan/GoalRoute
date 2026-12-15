@@ -38,6 +38,8 @@ export interface V2ExecutionLogItem {
   outcome: '完成内容' | '受阻原因';
   note: string;
   recordedAt: string;
+  /** 真实接口：服务端记录时间的原始值（带时区的 ISO 串），用于按周、按日汇总 */
+  recordedAtIso?: string;
   editableWithin24h: boolean;
 }
 
@@ -68,6 +70,8 @@ export interface V2ProposalItem {
   weeklyCapacityMinutes: number;
   providerLabel: string;
   diffs: V2ProposalDiffItem[];
+  /** 真实接口：方案生成后目标已被改动，确认会被拒绝，需要重新生成 */
+  isStale?: boolean;
 }
 
 export interface V2InlineActionCard {

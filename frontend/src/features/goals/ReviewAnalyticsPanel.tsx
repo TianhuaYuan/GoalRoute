@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts';
 import type { V2ExecutionLogItem, V2GoalSummary, V2TaskItem } from '../workspace/v2DemoData';
+import type { V2Analytics } from '../workspace/v2Store';
 
 interface ReviewAnalyticsPanelProps {
   goal: V2GoalSummary;
   tasks: V2TaskItem[];
   logs: V2ExecutionLogItem[];
   dark: boolean;
+  /** 真实数据序列；缺省时沿用演示序列 */
+  analytics?: V2Analytics | null;
 }
 
-export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalyticsPanelProps) {
+export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null }: ReviewAnalyticsPanelProps) {
   const trendRef = useRef<HTMLDivElement | null>(null);
   const radarRef = useRef<HTMLDivElement | null>(null);
   const activityRef = useRef<HTMLDivElement | null>(null);
@@ -28,11 +31,21 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
     const radarEl = radarRef.current;
     const activityEl = activityRef.current;
     const donutEl = donutRef.current;
-    if (!trendEl || !radarEl || !activityEl || !donutEl || typeof window === 'undefined') return;
-    if (navigator.userAgent.includes('jsdom')) return;
+      if (!trendEl || !activityEl || !donutEl || typeof window === 'undefined') return;
+      if (navigator.userAgent.includes('jsdom')) return;
 
-    const textColor = dark ? '#94a3b8' : '#475569';
-    const gridColor = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      const textColor = dark ? '#94a3b8' : '#475569';
+      const gridColor = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      const plannedSeries = analytics
+        ? analytics.weeks.map((week) => week.plannedMinutes)
+        : [240, 270, 260, 220];
+      const actualSeries = analytics
+        ? analytics.weeks.map((week) => week.actualMinutes)
+        : [225, totalActual, null, null];
+      const weekLabels = analytics
+        ? analytics.weeks.map((week) => week.label)
+        : ['第1周', '第2周', '第3周(预测)', '第4周(预测)'];
+      const dailySeries = analytics ? analytics.dailyMinutes : [45, 60, 30, 0, 30, 45, 0];
 
     const trendChart = echarts.init(trendEl);
     trendChart.setOption({
@@ -44,7 +57,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
       xAxis: {
         type: 'category',
         boundaryGap: false,
-        data: ['第1周', '第2周', '第3周(预测)', '第4周(预测)'],
+        data: weekLabels,
         axisLine: { lineStyle: { color: gridColor } },
         axisLabel: { color: textColor, fontSize: 11 },
       },
@@ -59,7 +72,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
           type: 'line',
           smooth: true,
           symbolSize: 7,
-          data: [240, 270, 260, 220],
+          data: plannedSeries,
           lineStyle: { width: 2.5, color: '#60a5fa' },
           itemStyle: { color: '#60a5fa' },
           areaStyle: {
@@ -74,7 +87,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
           type: 'line',
           smooth: true,
           symbolSize: 7,
-          data: [225, totalActual, null, null],
+          data: actualSeries,
           lineStyle: { width: 2.5, color: '#34d399' },
           itemStyle: { color: '#34d399' },
           areaStyle: {
@@ -87,8 +100,9 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
       ],
     });
 
-    const radarChart = echarts.init(radarEl);
-    radarChart.setOption({
+    // 雷达图没有真实数据来源，仅在演示序列下展示
+    const radarChart = radarEl ? echarts.init(radarEl) : null;
+    radarChart?.setOption({
       animationDuration: 350,
       backgroundColor: 'transparent',
       radar: {
@@ -143,7 +157,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
         {
           type: 'bar',
           barWidth: '46%',
-          data: [45, 60, 30, 0, 30, 45, 0],
+          data: dailySeries,
           itemStyle: {
             borderRadius: [6, 6, 0, 0],
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -177,7 +191,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
 
     const handleResize = () => {
       trendChart.resize();
-      radarChart.resize();
+      radarChart?.resize();
       activityChart.resize();
       donutChart.resize();
     };
@@ -185,11 +199,11 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
     return () => {
       window.removeEventListener('resize', handleResize);
       trendChart.dispose();
-      radarChart.dispose();
+      radarChart?.dispose();
       activityChart.dispose();
       donutChart.dispose();
     };
-  }, [blockedCount, completedCount, completionPct, dark, inProgressCount, todoCount, totalActual]);
+  }, [analytics, blockedCount, completedCount, completionPct, dark, inProgressCount, todoCount, totalActual]);
 
   return (
     <div className="gr-v2-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-8">
@@ -218,29 +232,53 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
           <div className="gr-v2-card rounded-2xl p-5">
             <p className="text-xs text-[var(--m3-on-surface-muted)]">每周可用上限</p>
             <p className="gr-v2-nums mt-1.5 text-[28px] font-bold">{goal.weeklyCapacityMinutes} 分钟</p>
-            <p className="mt-1 text-xs text-[var(--m3-success)]">当前排期处于健康安全区内</p>
+            <p
+              className="mt-1 text-xs"
+              style={{
+                color:
+                  analytics && analytics.weekWithinCapacity === false
+                    ? 'var(--m3-danger)'
+                    : 'var(--m3-success)',
+              }}
+            >
+              {!analytics
+                ? '当前排期处于健康安全区内'
+                : analytics.weekWithinCapacity === null
+                  ? '本周没有排期数据'
+                  : analytics.weekWithinCapacity
+                    ? '本周计划在可用时间内'
+                    : '本周计划超出可用时间'}
+            </p>
           </div>
         </div>
 
         {/* 4-Chart Apache ECharts 6 Analytics Cockpit */}
         <div className="grid gap-5 lg:grid-cols-12">
-          <div className="gr-v2-card rounded-2xl p-5 lg:col-span-7">
+          <div className={`gr-v2-card rounded-2xl p-5 ${analytics ? 'lg:col-span-12' : 'lg:col-span-7'}`}>
             <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">每周计划与实际投入趋势</h2>
             <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
-              实时对比各周计划排期与真实执行投入（Apache ECharts 6）
+              {analytics
+                ? `各周计划取自排期，实际投入按执行记录归周，合计 ${actualTotalOf(analytics)} 分钟`
+                : '实时对比各周计划排期与真实执行投入（Apache ECharts 6）'}
             </p>
             <div ref={trendRef} className="mt-2 h-[200px] w-full" />
           </div>
 
+          {!analytics && (
           <div className="gr-v2-card rounded-2xl p-5 lg:col-span-5">
             <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">目标推进五维评估雷达</h2>
             <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">综合进度、专注、抗阻、预算与节奏</p>
             <div ref={radarRef} className="mt-2 h-[200px] w-full" />
           </div>
+          )}
 
           <div className="gr-v2-card rounded-2xl p-5 lg:col-span-7">
             <h2 className="text-[14px] font-semibold text-[var(--m3-on-surface)]">本周每日执行投入分布</h2>
-            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">单位：分钟 · 真实记录按日聚合</p>
+            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
+              {analytics
+                ? `单位：分钟 · 本周执行记录合计 ${analytics.dailyMinutes.reduce((sum, value) => sum + value, 0)} 分钟`
+                : '单位：分钟 · 真实记录按日聚合'}
+            </p>
             <div ref={activityRef} className="mt-2 h-[175px] w-full" />
           </div>
 
@@ -315,4 +353,8 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark }: ReviewAnalytic
       </div>
     </div>
   );
+}
+
+function actualTotalOf(analytics: V2Analytics): number {
+  return analytics.weeks.reduce((sum, week) => sum + (week.actualMinutes ?? 0), 0);
 }

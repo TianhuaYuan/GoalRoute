@@ -14,6 +14,10 @@ interface CommandPaletteV2Props {
   onSelectSkin: (skin: V2SkinId) => void;
   onApplyProposal: () => void;
   onNewChat: () => void;
+  /** 是否显示与规划助手对话相关的命令 */
+  showChatActions?: boolean;
+  /** 是否显示效能复盘命令 */
+  showReview?: boolean;
 }
 
 const PALETTE_SKINS: Array<{ id: V2SkinId; label: string; dot: string }> = [
@@ -33,6 +37,8 @@ export function CommandPaletteV2({
   onSelectSkin,
   onApplyProposal,
   onNewChat,
+  showChatActions = true,
+  showReview = true,
 }: CommandPaletteV2Props) {
   if (!open) return null;
 
@@ -84,13 +90,15 @@ export function CommandPaletteV2({
                 <span>应用当前 AI 路线调整建议</span>
               </Command.Item>
             )}
-            <Command.Item
-              onSelect={() => run(onNewChat)}
-              className="mt-1 flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[var(--m3-on-surface)] aria-selected:bg-[var(--m3-primary-container)] aria-selected:text-[var(--m3-on-primary-container)]"
-            >
-              <Plus className="h-4 w-4 text-[var(--m3-primary)]" />
-              <span>新建 AI 规划对话</span>
-            </Command.Item>
+            {showChatActions && (
+              <Command.Item
+                onSelect={() => run(onNewChat)}
+                className="mt-1 flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[var(--m3-on-surface)] aria-selected:bg-[var(--m3-primary-container)] aria-selected:text-[var(--m3-on-primary-container)]"
+              >
+                <Plus className="h-4 w-4 text-[var(--m3-primary)]" />
+                <span>新建 AI 规划对话</span>
+              </Command.Item>
+            )}
             {PALETTE_SKINS.map((s) => (
               <Command.Item
                 key={s.id}
@@ -121,13 +129,15 @@ export function CommandPaletteV2({
               <CalendarDays className="h-4 w-4 text-[var(--m3-primary)]" />
               <span>排期时间轴</span>
             </Command.Item>
-            <Command.Item
-              onSelect={() => run(() => onSwitchSubTab('review'))}
-              className="mt-1 flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[var(--m3-on-surface)] aria-selected:bg-[var(--m3-primary-container)]"
-            >
-              <LineChart className="h-4 w-4 text-[var(--m3-primary)]" />
-              <span>效能复盘（ECharts 6）</span>
-            </Command.Item>
+            {showReview && (
+              <Command.Item
+                onSelect={() => run(() => onSwitchSubTab('review'))}
+                className="mt-1 flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-[var(--m3-on-surface)] aria-selected:bg-[var(--m3-primary-container)]"
+              >
+                <LineChart className="h-4 w-4 text-[var(--m3-primary)]" />
+                <span>效能复盘（ECharts 6）</span>
+              </Command.Item>
+            )}
           </Command.Group>
 
           <Command.Group heading="切换目标" className="mt-2 px-2 py-1 text-[11px] font-medium text-[var(--m3-on-surface-muted)]">
