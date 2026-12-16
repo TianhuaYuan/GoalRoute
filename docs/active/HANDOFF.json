@@ -8,7 +8,13 @@
     "backend/tests/**",
     "backend/pyproject.toml",
     "frontend/src/features/assistant/**",
-    "docs/active/03-对话测试模型与流式审批.md"
+    "docs/active/03-对话测试模型与流式审批.md",
+    "backend/app/api/router.py",
+    "backend/app/services/ag_ui/**",
+    "frontend/src/shared/agent-ui/**",
+    "frontend/vite.config.ts",
+    "frontend/package.json",
+    "infra/frontend/nginx.conf"
   ],
   "hard_invariants": [
     "对话卡片只信任服务端保存的动作数据；任何写入仍经后端重校验，测试模型不得绕过",
@@ -18,7 +24,11 @@
   ],
   "completed_deltas": [
     "前端 v2 工作台重构已合入 main（PR #271，squash 提交 1b5fd86）：演示与接口双数据源、路线星图、方案确认、新建目标、效能复盘真实数据、规划助手会话与确认卡片",
-    "docs/01-项目现状.md 已同步到 2026-12-16，记录 v2 已完成项、未验证项与下一步"
+    "docs/01-项目现状.md 已同步到 2026-12-16，记录 v2 已完成项、未验证项与下一步",
+    "调研笔记入库为 docs/research/08-开源项目直接复制清单.md（含逐文件复制路径），01-项目现状 与任务单 03 已改为引用该文件",
+    "任务单第 1 步完成：chat.py 新增 FunctionModel 脚本化测试模型（未配置模型时启用，回复标注模拟），payload 增加 simulated 标记；浏览器实测对话→卡片→确认写入闭环",
+    "任务单第 2 步完成：复制 AG-UI/chanx 套件到 backend/app/services/ag_ui，新增 GoalRouteAgUiTopic 与 WS /api/v1/agent-sessions/{id}/ws（Cookie 鉴权、归属校验、仅最新消息、目标版本守卫、完成后按 HTTP 同样规则落库），前端 chat-state.ts / ws-client.ts / Cards.tsx / ChatStreamView",
+    "任务单第 3 步完成：openaffectui 16 个组件 + 5 个依赖 + 样式复制到 frontend/src/shared/agent-ui，中文文案、.aui 作用域令牌映射 --m3-*；尚未接入 AssistantChatWorkspace 发送路径"
   ],
   "verification": [
     {
@@ -55,7 +65,42 @@
       "cmd": "make lint-be / make test-be（容器）",
       "status": "NOT_VERIFIED",
       "summary": "本机无 Docker；本轮未改动后端代码"
+    },
+    {
+      "cmd": "本机等价命令：ruff check . && mypy && pytest（/tmp/goalroute-run venv + 内嵌 PostgreSQL 独立库 goalroute_test）",
+      "status": "PASS",
+      "summary": "ruff 通过；mypy 56 files 无错误；pytest 329 passed / 1 failed，该失败在干净工作树同样复现（test_error_inventory 墙钟回退用例），与本次改动无关"
+    },
+    {
+      "cmd": "npx vitest run（frontend）",
+      "status": "PASS",
+      "summary": "46 个测试文件、412 个用例通过（本轮未改前端）"
+    },
+    {
+      "cmd": "真实浏览器 /v2：发送消息 → 脚本回复 → 确认卡片 → 确认保存 → 服务端 execution-logs 回读",
+      "status": "PASS",
+      "summary": "卡片显示「已生效」并 toast「执行记录已保存」；GET /execution-logs 当日 count=1、actualMinutes=30"
+    },
+    {
+      "cmd": "pytest tests/api/test_agent_ws.py + 全量 pytest（本机 venv，uvicorn[standard] 已装）",
+      "status": "PASS",
+      "summary": "WS 5 例通过；全量 334 passed / 1 failed（预存墙钟用例）"
+    },
+    {
+      "cmd": "tsc -b && vitest run && vite build（frontend）",
+      "status": "PASS",
+      "summary": "tsc 无错误；47 文件 / 419 用例通过；生产构建成功"
+    },
+    {
+      "cmd": "真实浏览器经 Vite 代理的 WS 流式（ego-browser，/v2 登录态）",
+      "status": "PASS",
+      "summary": "subscribed → MESSAGES_SNAPSHOT → RUN_STARTED → TOOL_CALL_* → TEXT_MESSAGE_CONTENT×N → RUN_FINISHED"
+    },
+    {
+      "cmd": "make review-pack + Mode 3 红队审查",
+      "status": "NOT_VERIFIED",
+      "summary": "合入前仍需执行"
     }
   ],
-  "next_exact_action": "第一步只做测试模型：参照 pydantic-ai-ws-agent 的 server/tests/e2e_app.py（MIT），在 backend/app/services/chat.py 中当 MODEL_PROVIDER 非 openai 时改用 pydantic_ai.models.function.FunctionModel 提供脚本化回复，并在回复文本中标明为模拟；补 pytest 用例，重启本机后端后在 /v2 规划助手里验证回复渲染、卡片明细与确认写入"
+  "next_exact_action": "把 AssistantChatWorkspace / useApiChatStore 的发送路径切到 WS 流式：先用 HTTP 追加用户消息，再用 useAgentSocket(sessionId).runAgent({ messages: [该消息], forwardedProps: { messageId } }) 驱动 ChatStreamView；RUN_FINISHED 后刷新会话详情以拿到持久化 payload，确认卡片仍走 v2ChatActions 解析；随后 make review-pack 做 Mode 3 审查"
 }

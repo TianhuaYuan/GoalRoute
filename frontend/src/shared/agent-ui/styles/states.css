@@ -1,0 +1,20 @@
+/* skeleton stack: layout only, the shimmer itself is in shimmer.css */
+.skel-stack { display: flex; flex-direction: column; gap: var(--s2); }
+
+/* empty + notice */
+.empty { display: flex; flex-direction: column; align-items: center; gap: var(--s2); text-align: center; padding: var(--s6) var(--s4); background: var(--soft); border-radius: var(--radius-panel); }
+.empty-ic { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; background: var(--soft-2); color: var(--muted); margin-block-end: var(--s1); }
+.empty-ic.bad { color: var(--bad); }
+.empty-title { font-weight: 500; }
+.empty .btn:not(.btn-primary):not(.btn-ghost) { background: var(--soft-2); }
+
+@media (prefers-reduced-motion: reduce) {
+}
+
+/* callout: a quiet tinted box with a sentence and an optional action (no border) */
+.callout { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); border-radius: var(--radius-card); background: var(--soft); line-height: 1.9; }
+.callout[data-tone='bad'] { background: color-mix(in srgb, var(--bad) 13%, var(--soft)); }
+.callout[data-tone='bad'] .callout-t { color: var(--bad); }
+.callout-t { margin: 0; font-weight: 600; }
+.callout-act { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.callout .btn:not(.btn-primary):not(.btn-ghost) { background: var(--soft-2); }

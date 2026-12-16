@@ -5,6 +5,7 @@ execution logs are mounted (D-2026-11-03-10, D-2026-11-03-13).
 """
 
 from fastapi import FastAPI
+from starlette.routing import WebSocketRoute
 
 from app.api.routes.agent_sessions import router as agent_sessions_router
 from app.api.routes.assistant import router as assistant_router
@@ -19,9 +20,11 @@ from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.proposals import router as proposals_router
 from app.api.routes.tasks import router as tasks_router
+from app.services.ag_ui import build_consumer, setup_layers
 
 
 def register_routes(app: FastAPI) -> None:
+    setup_layers()
     app.include_router(root_router)
     app.include_router(v1_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
@@ -36,3 +39,5 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(diagnostics_router, prefix="/api/v1")
     app.include_router(model_settings_router, prefix="/api/v1")
     app.include_router(demo_router, prefix="/api/v1")
+    # AG-UI over WebSocket: one agent session per connection (ADR-0014 follow-up).
+    app.router.routes.append(WebSocketRoute("/api/v1/agent-sessions/{thread_id}/ws", build_consumer().as_asgi(), name="agent-session-ws"))

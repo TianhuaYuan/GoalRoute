@@ -148,7 +148,8 @@ def test_openapi_lists_auth_and_goals_but_no_confirm(client: TestClient) -> None
         assert set(schema["paths"][path]) == methods
 
     mounted = _mounted_paths(client.app.routes)
-    assert mounted == ALLOWED_OPENAPI_PATHS
+    # WebSocket routes are mounted but never appear in the OpenAPI schema.
+    assert mounted == ALLOWED_OPENAPI_PATHS | {"/api/v1/agent-sessions/{thread_id}/ws"}
 
 
 def test_business_write_routes_are_not_registered(client: TestClient) -> None:

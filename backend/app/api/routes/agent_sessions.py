@@ -48,7 +48,7 @@ from app.schemas.agent_sessions import (
     AgentSessionRenameRequest,
     MessageRole,
 )
-from app.services.chat import reply
+from app.services.chat import is_simulated, reply
 from app.services.model_settings import runtime_settings
 from app.services.observations import due_soon_window, goal_observations, goal_overview
 from app.services.planning import capture_source
@@ -465,6 +465,40 @@ def _replay(message: AgentMessage, row: AgentSession) -> JSONResponse:
     )
 
 
+def build_chat_context(session, user: User, goal: Goal | None, default_due_soon_days: int) -> dict:
+    """The authorized snapshot a chat reply reads: clock, preferences, goal, plan and recent logs."""
+    logs = session.execute(select(ExecutionLog, Task).join(
+        Task, (Task.id == ExecutionLog.task_id) & (Task.goal_id == ExecutionLog.goal_id)
+    ).where(
+        ExecutionLog.goal_id == goal.id, ExecutionLog.user_id == user.id,
+    ).order_by(ExecutionLog.recorded_at.desc(), ExecutionLog.id.desc()).limit(10)).all() if goal else []
+    try:
+        zone = ZoneInfo(user.timezone) if user.timezone else USER_TIMEZONE
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = USER_TIMEZONE
+    observed_at = datetime.now(UTC)
+    today = observed_at.astimezone(zone).date()
+    due_soon_days = due_soon_window(user, default_due_soon_days)
+    context = {"today": today.isoformat(), "timezone": str(zone),
+               "assistantPreferences": {"dueSoonDays": user.assistant_due_soon_days,
+                                        "defaultDueSoonDays": default_due_soon_days},
+               "goalOverview": {"generatedAt": observed_at.isoformat(), "items": goal_overview(session, user.id)},
+               "goalObservations": {"generatedAt": observed_at.isoformat(), "today": today.isoformat(),
+                                    "timezone": str(zone), "dueSoonDays": due_soon_days,
+                                    "items": goal_observations(session, user.id, today, due_soon_days)},
+               "goal": {"goalId": goal.public_id, "title": goal.title, "description": goal.description,
+                        "category": goal.category, "priority": goal.priority,
+                        "dueDate": goal.due_date.isoformat() if goal.due_date else None,
+                        "weeklyAvailableMinutes": goal.weekly_available_minutes,
+                        "completionCriteria": goal.completion_criteria} if goal else {},
+               "plan": capture_source(session, goal) if goal else {},
+               "recentExecutionLogs": [{"taskId": task.public_id, "taskTitle": task.title,
+                                         "content": x.content, "blockedReason": x.blocked_reason,
+                                         "actualMinutes": x.actual_minutes,
+                                         "recordedAt": x.recorded_at.isoformat()} for x, task in logs]}
+    return context
+
+
 @router.post("/{sessionId}/messages/{messageId}/reply", response_model=AgentMessageCreateResponse)
 def reply_to_message(
     sessionId: str, messageId: str, request: Request,
@@ -497,35 +531,7 @@ def reply_to_message(
             raise ApiError(409, "MESSAGE_NOT_LATEST", "Only the latest user message can be answered.")
         history = [{"role": m.role.lower(), "content": m.content} for m in reversed(messages)
                    if m.role == "USER" or (m.role == "ASSISTANT" and (m.payload or {}).get("generatedByServer"))]
-        logs = session.execute(select(ExecutionLog, Task).join(
-            Task, (Task.id == ExecutionLog.task_id) & (Task.goal_id == ExecutionLog.goal_id)
-        ).where(
-            ExecutionLog.goal_id == goal.id, ExecutionLog.user_id == user.id,
-        ).order_by(ExecutionLog.recorded_at.desc(), ExecutionLog.id.desc()).limit(10)).all() if goal else []
-        try:
-            zone = ZoneInfo(user.timezone) if user.timezone else USER_TIMEZONE
-        except (ZoneInfoNotFoundError, ValueError):
-            zone = USER_TIMEZONE
-        observed_at = datetime.now(UTC)
-        today = observed_at.astimezone(zone).date()
-        due_soon_days = due_soon_window(user, request.app.state.settings.due_soon_days)
-        context = {"today": today.isoformat(), "timezone": str(zone),
-                   "assistantPreferences": {"dueSoonDays": user.assistant_due_soon_days,
-                                            "defaultDueSoonDays": request.app.state.settings.due_soon_days},
-                   "goalOverview": {"generatedAt": observed_at.isoformat(), "items": goal_overview(session, user.id)},
-                   "goalObservations": {"generatedAt": observed_at.isoformat(), "today": today.isoformat(),
-                                        "timezone": str(zone), "dueSoonDays": due_soon_days,
-                                        "items": goal_observations(session, user.id, today, due_soon_days)},
-                   "goal": {"goalId": goal.public_id, "title": goal.title, "description": goal.description,
-                            "category": goal.category, "priority": goal.priority,
-                            "dueDate": goal.due_date.isoformat() if goal.due_date else None,
-                            "weeklyAvailableMinutes": goal.weekly_available_minutes,
-                            "completionCriteria": goal.completion_criteria} if goal else {},
-                   "plan": capture_source(session, goal) if goal else {},
-                   "recentExecutionLogs": [{"taskId": task.public_id, "taskTitle": task.title,
-                                             "content": x.content, "blockedReason": x.blocked_reason,
-                                             "actualMinutes": x.actual_minutes,
-                                             "recordedAt": x.recorded_at.isoformat()} for x, task in logs]}
+        context = build_chat_context(session, user, goal, request.app.state.settings.due_soon_days)
         config = runtime_settings(request.app.state.settings, session)
     try:
         content, used_tools, action = reply(config, context, history)
@@ -559,6 +565,8 @@ def reply_to_message(
             if latest_goal.revision != source_revision:
                 raise ApiError(409, "CHAT_CONTEXT_CHANGED", "目标数据已变化，请重试以读取最新状态。")
         payload = {"generatedByServer": True, "usedTools": used_tools, "action": action}
+        if is_simulated(config):
+            payload["simulated"] = True
         if "get_goal_observations" in used_tools:
             payload["goalObservations"] = context["goalObservations"]
         if "get_goals_overview" in used_tools:

@@ -1,0 +1,24 @@
+/* Copied from DragonCuds/openaffectui (MIT), site/src/styles/landing.css (.lp-esc* rules). */
+/* EscalationFlow: quiet "if -> these -> then" sentence. One column by default, one row from 960px. No boxes. */
+.lp-esc { --esc-ink: var(--primary); --esc-line: color-mix(in srgb, var(--muted) 45%, transparent); display: flex; flex-direction: column; align-items: center; gap: 0; max-inline-size: 1120px; margin-inline: auto; padding: var(--s4); }
+.lp-esc-part { display: flex; flex-direction: column; align-items: center; }
+.lp-esc-arrow { position: relative; display: block; inline-size: 10px; block-size: 40px; margin-block: var(--s2); }
+.lp-esc-arrow::before { content: ''; position: absolute; inset-inline-start: 4px; inset-block: 0 6px; inline-size: 1.5px; background: var(--esc-line); }
+.lp-esc-arrow::after { content: ''; position: absolute; inset-inline-start: 0; inset-block-end: 0; inline-size: 10px; block-size: 7px; background: var(--esc-line); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.lp-esc-word { font-weight: 800; line-height: 1.3; text-align: center; }
+.lp-esc-word[data-tone='accent'] { font-size: clamp(2.25rem, 5vw, 3.25rem); color: var(--esc-ink); }
+.lp-esc-word[data-tone='muted'] { font-size: var(--fs-lg); font-weight: 600; color: var(--muted); }
+.lp-esc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.lp-esc-list li { display: flex; align-items: center; gap: var(--s2); font-size: var(--fs-lg); font-weight: 600; line-height: 1.5; color: var(--text); white-space: nowrap; }
+.lp-esc-ic { display: inline-grid; place-items: center; color: var(--esc-ink); }
+.lp-esc-ic svg { inline-size: 20px; block-size: 20px; }
+.lp-esc-num { flex: none; display: grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 50%; background: var(--soft); color: var(--text); font-size: var(--fs-md); font-weight: 700; }
+.lp-esc-end { display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); border-radius: 999px; background: color-mix(in srgb, var(--bad) 12%, var(--panel)); color: var(--bad); font-size: var(--fs-lg); font-weight: 800; white-space: nowrap; }
+.lp-esc-end-ic { display: inline-grid; place-items: center; }
+.lp-esc-end-ic svg { inline-size: 22px; block-size: 22px; }
+.lp-esc { flex-direction: row; justify-content: center; }
+.lp-esc-part { flex-direction: row; }
+.lp-esc-arrow { inline-size: 56px; block-size: 10px; margin-block: 0; margin-inline: var(--s3); }
+.lp-esc-arrow::before { inset-inline: 0 6px; inset-block: 4px auto; inline-size: auto; block-size: 1.5px; }
+.lp-esc-arrow::after { inset-inline: auto 0; inset-block: 0; inline-size: 7px; block-size: 10px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.lp-esc-arrow:dir(rtl)::after { clip-path: polygon(100% 0, 0 50%, 100% 100%); }

@@ -5,7 +5,7 @@ import pytest
 from pydantic_ai import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from app.services.chat import agent, reply
+from app.services.chat import SIMULATED_NOTE, agent, reply
 from app.services.providers import ProviderError
 
 
@@ -412,9 +412,78 @@ def test_goal_field_clear_requires_nullable_field_and_existing_value(settings, f
 def test_missing_provider_and_history(settings):
     with pytest.raises(ProviderError):
         reply(settings, {}, [{"role": "assistant", "content": "你好"}])
-    settings.model_provider = "mock"
-    with pytest.raises(ProviderError):
+    settings.model_api_key = ""
+    with pytest.raises(ProviderError, match="模型配置"):
         reply(settings, {}, [{"role": "user", "content": "你好"}])
+
+
+def test_unconfigured_provider_uses_scripted_model_and_labels_output(settings):
+    settings.model_provider = "mock"
+    output, used, action = reply(settings, {}, [{"role": "user", "content": "你好"}])
+    assert output.startswith(SIMULATED_NOTE) and "模拟" in output
+    assert used == [] and action is None
+    with pytest.raises(ProviderError):
+        reply(settings, {}, [{"role": "assistant", "content": "你好"}])
+
+
+PLAN = {"goal": {"goalId": "g1", "title": "学习", "weeklyAvailableMinutes": 300}, "plan": {"revision": 7, "tasks": [
+    {"taskId": "t1", "title": "练习", "status": "TODO", "plannedMinutes": 30, "priority": "NORMAL"}]}}
+
+
+def test_scripted_task_status_prepares_card_without_writing(settings):
+    settings.model_provider = "mock"
+    text, used, action = reply(settings, PLAN, [{"role": "user", "content": "开始练习"}])
+    assert text.startswith(SIMULATED_NOTE) and "确认卡片" in text
+    assert used == ["get_current_plan", "prepare_task_status"]
+    assert action == {"type": "task_status", "taskId": "t1", "title": "练习", "before": "TODO",
+                      "after": "IN_PROGRESS", "sourceVersion": "sv-7"}
+    assert PLAN["plan"]["tasks"][0]["status"] == "TODO"
+
+
+def test_scripted_model_keeps_tool_validation(settings):
+    settings.model_provider = "mock"
+    text, used, action = reply(settings, PLAN, [{"role": "user", "content": "完成练习"}])
+    assert action is None and used == ["get_current_plan"]
+    assert "无法准备" in text and "进行中" in text
+
+
+def test_scripted_execution_log_and_task_edit_use_real_task_ids(settings):
+    settings.model_provider = "mock"
+    _, used, action = reply(settings, PLAN, [{"role": "user", "content": "练习记录 1 小时"}])
+    assert action == {"type": "execution_log", "taskId": "t1", "title": "练习", "actualMinutes": 60,
+                      "content": "练习记录 1 小时", "blockedReason": None}
+    _, used, action = reply(settings, PLAN, [{"role": "user", "content": "把练习的期限改为 2026-12-31"}])
+    assert action == {"type": "task_edit", "taskId": "t1", "title": "练习", "field": "dueDate",
+                      "before": None, "after": "2026-12-31", "sourceVersion": "sv-7"}
+
+
+def test_scripted_goal_overview_and_plan_review(settings):
+    settings.model_provider = "mock"
+    context = {**PLAN, "goalOverview": {"items": [{"goalId": "g1", "goalTitle": "学习", "taskCount": 3, "completedCount": 1},
+                                               {"goalId": "g2", "goalTitle": "新目标", "taskCount": 0, "completedCount": 0}]}}
+    text, used, _ = reply(settings, context, [{"role": "user", "content": "我有哪些目标？"}])
+    assert used == ["get_goals_overview"] and "学习：已完成 1/3" in text and "新目标：还没有任务" in text
+    _, used, action = reply(settings, context, [{"role": "user", "content": "帮我重新调整计划"}])
+    assert used == ["prepare_plan_review"] and action == {"type": "plan_review", "intent": "帮我重新调整计划"}
+
+
+def test_scripted_goal_creation_and_reminder_window(settings):
+    settings.model_provider = "mock"
+    _, used, action = reply(settings, {}, [{"role": "user", "content": "新建目标 学习绘画，每周两小时"}])
+    assert "prepare_goal_creation" in used
+    assert action["type"] == "goal_creation" and action["draft"]["title"] == "学习绘画"
+    context = {"assistantPreferences": {"dueSoonDays": 7, "defaultDueSoonDays": 3}}
+    _, _, action = reply(settings, context, [{"role": "user", "content": "提醒改为 3 天"}])
+    assert action == {"type": "reminder_window", "before": 7, "after": 3, "defaultDays": 3}
+
+
+def test_scripted_goal_edit_targets_current_goal_only(settings):
+    settings.model_provider = "mock"
+    _, used, action = reply(settings, PLAN, [{"role": "user", "content": "把目标每周投入改为 120 分钟"}])
+    assert used == ["get_current_plan", "prepare_goal_edit"]
+    assert action == {"type": "goal_edit", "goalId": "g1", "field": "weeklyAvailableMinutes",
+                      "before": 300, "after": 120, "sourceVersion": "sv-7"}
+    assert PLAN["goal"]["weeklyAvailableMinutes"] == 300
 
 
 def test_provider_failure_does_not_expose_details(settings):

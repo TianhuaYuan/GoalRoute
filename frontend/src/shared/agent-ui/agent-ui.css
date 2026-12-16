@@ -1,0 +1,64 @@
+/* Copied from DragonCuds/openaffectui (MIT): component styles under ./styles, design tokens
+   from site/src/styles/tokens.css. GoalRoute adaptation: tokens are scoped to .aui and mapped
+   onto the app's --m3-* variables, dark mode follows the app's .dark class. */
+
+.aui {
+  --bg: var(--m3-bg);
+  --panel: var(--m3-card);
+  --soft: var(--m3-surface-container);
+  --soft-2: var(--m3-hairline-strong);
+  --text: var(--m3-on-surface);
+  --muted: var(--m3-on-surface-muted);
+  --primary: var(--m3-primary);
+  --on-primary: var(--m3-on-primary);
+  --ok: var(--m3-success);
+  --busy: var(--m3-warning);
+  --bad: var(--m3-danger);
+  --info: var(--m3-primary);
+  --accent: var(--m3-primary);
+  --ring: color-mix(in srgb, var(--text) 50%, transparent);
+  --shadow-sm: var(--m3-shadow-card);
+  --radius-card: var(--radius, 12px);
+  --radius-panel: 16px;
+  --font: inherit;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --fs-sm: 12.5px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 22px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.aui h1, .aui h2, .aui h3, .aui p { margin: 0; }
+.aui button, .aui input { font: inherit; color: inherit; }
+.aui button { cursor: pointer; }
+.aui :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.aui :focus:not(:focus-visible) { outline: none; }
+
+@import './styles/ui.css';
+@import './styles/states.css';
+@import './styles/shimmer.css';
+@import './styles/approval.css';
+@import './styles/toolcall.css';
+@import './styles/diff.css';
+@import './styles/change.css';
+@import './styles/confirm.css';
+@import './styles/decision.css';
+@import './styles/ledger.css';
+@import './styles/dial.css';
+@import './styles/livesteps.css';
+@import './styles/thinking.css';
+@import './styles/chat.css';
+@import './styles/composer.css';
+@import './styles/message-actions.css';
+@import './styles/recap.css';
+@import './styles/escalation.css';

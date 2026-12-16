@@ -13,11 +13,14 @@ dependencies = [
     "psycopg[binary]>=3.2,<4",
     "alembic>=1.16,<2",
     "cryptography>=50.0.2,<50.1",
-    "uvicorn>=0.54.0,<0.55",
+    "uvicorn[standard]>=0.54.0,<0.55",
     "argon2-cffi>=25.1,<26",
     "email-validator>=2.3,<3",
     "tenacity>=9.0,<10",
-    "pydantic-ai-slim[openai]>=2.77.0,<2.78",
+    "pydantic-ai-slim[openai,ag-ui]>=2.77.0,<2.78",
+    # AG-UI streaming over WebSocket (copied kit, see docs/research/08-开源项目直接复制清单.md).
+    "ag-ui-protocol>=0.1.19",
+    "chanx[fast-channels]>=2.10.2,<3",
 ]
 
 [project.optional-dependencies]
