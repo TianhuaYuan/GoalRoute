@@ -48,6 +48,7 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("POST", "/api/v1/tasks/{taskId}/execution-logs"),
     ("PATCH", "/api/v1/tasks/{taskId}/execution-logs/{logId}"),
     ("GET", "/api/v1/execution-logs"),
+    ("POST", "/api/v1/webhooks/ingest"),
     # Local-only diagnostics (D-2026-11-04-13/-15)
     ("GET", "/api/v1/diagnostics/errors"),
     ("GET", "/api/v1/diagnostics/metrics"),

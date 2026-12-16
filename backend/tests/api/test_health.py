@@ -49,6 +49,7 @@ ALLOWED_OPENAPI_PATHS = {
     "/api/v1/assistant/observations",
     "/api/v1/assistant/goal-draft",
     "/api/v1/assistant/preferences",
+    "/api/v1/webhooks/ingest",
     "/api/v1/model-settings",
     "/api/v1/model-settings/test-connection",
 }
@@ -176,6 +177,7 @@ def test_route_modules_follow_the_allow_list() -> None:
         "planning.py",
         "proposals.py",
         "tasks.py",
+        "webhooks.py",
     ]
 
 

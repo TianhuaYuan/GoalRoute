@@ -21,6 +21,8 @@ dependencies = [
     # AG-UI streaming over WebSocket (copied kit, see docs/research/08-开源项目直接复制清单.md).
     "ag-ui-protocol>=0.1.19",
     "chanx[fast-channels]>=2.10.2,<3",
+    # CP-SAT 排期求解（复制自 IBM/chuk-mcp-solver，见 docs/research/09-借鉴落地-排期算法.md）。
+    "ortools>=9.15,<10",
 ]
 
 [project.optional-dependencies]
