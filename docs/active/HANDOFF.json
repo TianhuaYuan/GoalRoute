@@ -1,0 +1,61 @@
+{
+  "task_id": "03-对话测试模型与流式审批",
+  "base_sha": "1b5fd86",
+  "write_scope": [
+    "backend/app/services/chat.py",
+    "backend/app/services/providers.py",
+    "backend/app/api/routes/agent_sessions.py",
+    "backend/tests/**",
+    "backend/pyproject.toml",
+    "frontend/src/features/assistant/**",
+    "docs/active/03-对话测试模型与流式审批.md"
+  ],
+  "hard_invariants": [
+    "对话卡片只信任服务端保存的动作数据；任何写入仍经后端重校验，测试模型不得绕过",
+    "真实用户路径保持 API-Only；测试模型只在未配置模型时启用，并在回复中标明为模拟",
+    "所有写接口保持会话与 CSRF 校验、幂等键校验与单事务提交后回读核对",
+    "改动数据库需保持单一 Alembic head 且支持可逆 downgrade"
+  ],
+  "completed_deltas": [
+    "前端 v2 工作台重构已合入 main（PR #271，squash 提交 1b5fd86）：演示与接口双数据源、路线星图、方案确认、新建目标、效能复盘真实数据、规划助手会话与确认卡片",
+    "docs/01-项目现状.md 已同步到 2026-12-16，记录 v2 已完成项、未验证项与下一步"
+  ],
+  "verification": [
+    {
+      "cmd": "git diff --stat origin/main origin/feat/frontend-v2（删除前）",
+      "status": "PASS",
+      "summary": "分支与 main 文件树一致（e40a2fc），feat/frontend-v2 已在远程与本地删除"
+    },
+    {
+      "cmd": "python scripts/harness_check.py --strict-main（合并后 main）",
+      "status": "PASS",
+      "summary": "9 项机械门禁通过，docs/active 下无临时文件残留"
+    },
+    {
+      "cmd": "GitHub Actions（PR #271 与 main 提交 1b5fd86）",
+      "status": "PASS",
+      "summary": "backend、frontend、harness-check、secret-scan、image-build 全部成功"
+    },
+    {
+      "cmd": "npx tsc -b && npx vitest run（main）",
+      "status": "PASS",
+      "summary": "类型检查无错误；46 个测试文件、412 个用例通过"
+    },
+    {
+      "cmd": "真实浏览器：助手回复与卡片确认",
+      "status": "NOT_VERIFIED",
+      "summary": "本机后端未配置模型，对话只支持 OpenAI 兼容的真实模型；已验证的仅发送、会话创建与回复失败后的重试"
+    },
+    {
+      "cmd": "make review-pack + Mode 3 红队审查（确认流程编排）",
+      "status": "NOT_VERIFIED",
+      "summary": "v2 合入 main 前未执行，建议补做"
+    },
+    {
+      "cmd": "make lint-be / make test-be（容器）",
+      "status": "NOT_VERIFIED",
+      "summary": "本机无 Docker；本轮未改动后端代码"
+    }
+  ],
+  "next_exact_action": "第一步只做测试模型：参照 pydantic-ai-ws-agent 的 server/tests/e2e_app.py（MIT），在 backend/app/services/chat.py 中当 MODEL_PROVIDER 非 openai 时改用 pydantic_ai.models.function.FunctionModel 提供脚本化回复，并在回复文本中标明为模拟；补 pytest 用例，重启本机后端后在 /v2 规划助手里验证回复渲染、卡片明细与确认写入"
+}
