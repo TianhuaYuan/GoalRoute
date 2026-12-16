@@ -87,6 +87,7 @@ export function useDemoV2Store(): V2WorkspaceStore {
     chatSession: sessions.find((s) => s.id === activeSessionId) ?? sessions[0] ?? null,
     chatLoading: false,
     replyingSessionId: null,
+    streamingText: null,
     canUndoApply: Boolean(preApplySnapshot),
     loading: false,
     loadError: null,

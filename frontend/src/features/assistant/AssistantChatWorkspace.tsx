@@ -20,6 +20,8 @@ interface AssistantChatWorkspaceProps {
   loading: boolean;
   /** 正在等待助手回复；此时输入框可用但发送按钮暂不可点 */
   replying: boolean;
+  /** 流式回复中的实时文本；为空时不显示 */
+  streamingText?: string | null;
   onSelectSession: (sessionId: string) => void;
   onNewSession: () => void;
   onClearAttachedTask: () => void;
@@ -44,6 +46,7 @@ export function AssistantChatWorkspace({
   userLabel,
   loading,
   replying,
+  streamingText = null,
   onSelectSession,
   onNewSession,
   onClearAttachedTask,
@@ -255,6 +258,14 @@ export function AssistantChatWorkspace({
             ))
           )}
 
+            {streamingText !== null && (
+              <article className="space-y-3" aria-live="polite" data-streaming="true">
+                <div className="text-[15px] leading-[1.75] text-[var(--m3-on-surface)]">
+                  {streamingText}
+                  <span aria-hidden className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-[var(--m3-primary)] align-[-2px]" />
+                </div>
+              </article>
+            )}
           {replying && (
             <div role="status" className="flex items-center gap-2 text-[13px] text-[var(--m3-on-surface-variant)]">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--m3-primary)]" />

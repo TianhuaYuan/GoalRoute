@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import * as api from '../../api/client';
 import { queryKeys } from '../../shared/api/queryKeys';
 import { parseV2Action, toV2ChatMessages } from './v2ChatActions';
+import { streamReply } from './agui/streamReply';
 import type { V2ChatSession, V2InlineActionCard } from '../workspace/v2DemoData';
 
 /**
@@ -28,6 +29,8 @@ export interface ApiChatStore {
   activeSessionId: string | null;
   chatLoading: boolean;
   replyingSessionId: string | null;
+  /** 流式回复中的实时文本；null 表示当前没有在流式输出 */
+  streamingText: string | null;
   activeSession: V2ChatSession | null;
   selectSession: (sessionId: string) => void;
   newChat: () => Promise<V2ChatSession | null>;
@@ -41,6 +44,7 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
   const queryClient = useQueryClient();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [replyingSessionId, setReplyingSessionId] = useState<string | null>(null);
+  const [streamingText, setStreamingText] = useState<string | null>(null);
 
   const listQuery = useQuery({
     queryKey: queryKeys.agentSessions(),
@@ -67,11 +71,23 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
       }
     : null;
 
-  /** 请求回复：追加助手消息后重取详情，卡片的「已生效」状态以服务端回填为准。 */
-  const requestReply = async (sessionId: string, messageId: string) => {
+  /**
+   * 请求回复：优先走 AG-UI WebSocket 流式（边生成边显示），流失败则回退到 HTTP 回复路由；
+   * 完成后重取详情，卡片的「已生效」状态以服务端回填为准。
+   */
+  const requestReply = async (sessionId: string, messageId: string, content: string) => {
     setReplyingSessionId(sessionId);
     try {
-      await api.replyToAgentMessage(sessionId, messageId);
+      let streamed = '';
+      // 单元测试环境没有真实的 WebSocket 服务，直接走 HTTP 路径
+      const ok = import.meta.env.MODE === 'test'
+        ? false
+        : await streamReply(sessionId, messageId, content, { onDelta: (delta) => {
+            streamed += delta;
+            setStreamingText(streamed);
+          } });
+      setStreamingText(null);
+      if (!ok) await api.replyToAgentMessage(sessionId, messageId);
       await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessionDetail(sessionId) });
       await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessions() });
     } catch (caught) {
@@ -80,6 +96,7 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
       const retryable = error?.status === 502 || error?.code === 'CHAT_PROVIDER_FAILED';
       toast.error(`${api.messageOf(caught)}${retryable ? '，可点击重试再次请求回复' : ''}`);
     } finally {
+      setStreamingText(null);
       setReplyingSessionId(null);
     }
   };
@@ -103,6 +120,7 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
     activeSessionId,
     chatLoading: listQuery.isPending || detailQuery.isFetching,
     replyingSessionId,
+    streamingText,
     activeSession,
     selectSession: setSelectedSessionId,
     newChat: async () => {
@@ -129,7 +147,7 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
           api.newIdempotencyKey(),
         );
         await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessionDetail(sessionId) });
-        await requestReply(sessionId, appended.message.messageId);
+        await requestReply(sessionId, appended.message.messageId, appended.message.content);
         // 用户消息已经保存，即使回复失败也算发送成功
         return true;
       } catch (caught) {
@@ -142,7 +160,7 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
       if (!activeSessionId || !detail) return;
       const lastUser = [...detail.messages].reverse().find((message) => message.role === 'USER');
       if (!lastUser) return;
-      await requestReply(activeSessionId, lastUser.messageId);
+      await requestReply(activeSessionId, lastUser.messageId, lastUser.content);
     },
     confirmInlineAction: async (messageId: string, card: V2InlineActionCard) => {
       const detail = detailQuery.data;

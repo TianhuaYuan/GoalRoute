@@ -108,6 +108,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
     capabilities,
     analytics,
     replyingSessionId,
+    streamingText,
     selectGoal: setActiveGoalId,
     selectSession: setActiveSessionId,
     createGoal,
@@ -616,6 +617,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
               userLabel={IS_API ? userLabel.split(' <')[0] : 'Tianhua'}
               loading={chatLoading}
               replying={replyingSessionId !== null}
+              streamingText={streamingText ?? null}
             />
           )}
           {nav === 'settings' && <SettingsV2View skin={skin} onSelectSkin={setSkin} />}

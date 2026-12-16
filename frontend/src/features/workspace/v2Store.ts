@@ -67,6 +67,8 @@ export interface V2WorkspaceStore {
   chatLoading: boolean;
   /** 正在等待助手回复的会话 id */
   replyingSessionId: string | null;
+  /** 流式回复中的实时文本 */
+  streamingText: string | null;
   canUndoApply: boolean;
   /** 首次加载目标列表与当前目标详情 */
   loading: boolean;
