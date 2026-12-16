@@ -49,6 +49,10 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("PATCH", "/api/v1/tasks/{taskId}/execution-logs/{logId}"),
     ("GET", "/api/v1/execution-logs"),
     ("POST", "/api/v1/webhooks/ingest"),
+    # Planning quality (copied OKR rules; read-only evaluation)
+    ("GET", "/api/v1/planning-quality/tools"),
+    ("GET", "/api/v1/planning-quality/infer"),
+    ("POST", "/api/v1/planning-quality/okr/check"),
     # Local-only diagnostics (D-2026-11-04-13/-15)
     ("GET", "/api/v1/diagnostics/errors"),
     ("GET", "/api/v1/diagnostics/metrics"),

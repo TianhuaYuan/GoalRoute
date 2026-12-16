@@ -492,3 +492,29 @@ def test_provider_failure_does_not_expose_details(settings):
     with agent.override(model=FunctionModel(model)), pytest.raises(ProviderError) as error:
         reply(settings, {}, [{"role": "user", "content": "你好"}])
     assert "secret" not in str(error.value)
+
+
+def test_goal_creation_carries_advisory_quality_flags(settings):
+    settings.model_provider = "mock"
+    _, used, action = reply(settings, {}, [{"role": "user", "content": "新建目标 学习绘画"}])
+    assert "prepare_goal_creation" in used and action["type"] == "goal_creation"
+    quality = action["quality"]
+    assert isinstance(quality["score"], (int, float)) and 0 <= quality["score"] <= 100
+    assert isinstance(quality["flags"], list) and isinstance(quality["blockingFlags"], list)
+    # Advisory only: a draft without a due date still produces a reviewable card.
+    assert action["draft"]["title"] == "学习绘画"
+
+
+def test_goal_creation_quality_reflects_provided_criteria():
+    from datetime import date
+
+    from app.services.chat import _draft_quality
+    from app.services.goal_draft import GoalDraft
+
+    with_plan = _draft_quality(GoalDraft(title="学习绘画", dueDate=date(2027, 6, 30), completionCriteria="完成 10 幅临摹作品"))
+    bare = _draft_quality(GoalDraft(title="学习绘画"))
+    assert with_plan["score"] is not None and 0 <= with_plan["score"] <= 100
+    assert isinstance(with_plan["flags"], list) and isinstance(with_plan["blockingFlags"], list)
+    assert bare["score"] is not None and 0 <= bare["score"] <= 100
+    # 给出期限与完成标准后，质量判定不应变差
+    assert (bare["score"] or 0) <= (with_plan["score"] or 0)

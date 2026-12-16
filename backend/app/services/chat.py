@@ -35,6 +35,11 @@ from pydantic_ai.usage import UsageLimits
 
 from app.core.config import Settings
 from app.services.goal_draft import GoalDraft
+from app.services.planning_quality.openokr_quality import (
+    KeyResultInput,
+    ObjectiveInput,
+    evaluate_goal,
+)
 from app.services.providers import ProviderError
 from app.services.task_status import ALLOWED_TRANSITIONS
 
@@ -133,6 +138,20 @@ def prepare_goal_handoff(ctx: RunContext[ChatSnapshot], goal_id: str,
     return {'status': 'available', 'message': '已准备目标对话入口；要求可由用户检查后带入，尚未发送或修改。'}
 
 
+def _draft_quality(draft: GoalDraft) -> dict[str, Any]:
+    """Advisory OKR quality for a goal draft (rules copied from open-okr; read-only, never blocks)."""
+    objective = ObjectiveInput(
+        title=draft.title or "未命名目标",
+        has_cycle=draft.dueDate is not None, has_timeframe=draft.dueDate is not None,
+        champion_id=None, reviewer_id=None, objectives_in_unit=1, level="individual",
+    )
+    key_results = [KeyResultInput(
+        text=draft.completionCriteria, due_on=draft.dueDate.isoformat() if draft.dueDate else None,
+    )] if draft.completionCriteria else []
+    quality = evaluate_goal(objective, key_results)
+    return {"score": quality.score, "flags": quality.flags, "blockingFlags": quality.blocking_flags}
+
+
 @agent.tool(sequential=True)
 def prepare_goal_creation(ctx: RunContext[ChatSnapshot], draft: GoalDraft,
                           intent: Annotated[str, Field(min_length=1, max_length=4000)]) -> dict[str, str]:
@@ -142,9 +161,14 @@ def prepare_goal_creation(ctx: RunContext[ChatSnapshot], draft: GoalDraft,
         return {"status": "invalid", "message": "新目标要求不明确，请先询问用户。"}
     if ctx.deps.action is not None:
         return {"status": "invalid", "message": "一次只能准备一项操作。"}
-    ctx.deps.action = {"type": "goal_creation", "draft": draft.model_dump(mode="json"), "intent": clean}
+    quality = _draft_quality(draft)
+    ctx.deps.action = {"type": "goal_creation", "draft": draft.model_dump(mode="json"), "intent": clean,
+                       "quality": quality}
     ctx.deps.record("prepare_goal_creation")
-    return {"status": "draft", "message": "新目标草稿已准备，尚未创建；请用户检查并补充后自行确认创建。"}
+    message = "新目标草稿已准备，尚未创建；请用户检查并补充后自行确认创建。"
+    if quality["flags"]:
+        message += f"质量检查提示（仅供参考）：{'、'.join(quality['flags'][:6])}。"
+    return {"status": "draft", "message": message}
 
 
 @agent.tool(sequential=True)

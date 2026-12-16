@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowUp, CalendarDays, CheckCircle2, GitBranch, LineChart, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { ArrowUp, BookOpen, CalendarDays, CheckCircle2, GitBranch, LineChart, Plus, RotateCcw, Search, X } from 'lucide-react';
 import type { V2ExecutionLogItem, V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
 import { GoalRouteFlowCanvas } from './GoalRouteFlowCanvas';
 import { ReviewAnalyticsPanel } from './ReviewAnalyticsPanel';
 import type { V2Analytics } from '../workspace/v2Store';
 import { RoadmapTimelineCanvas } from './RoadmapTimelineCanvas';
+import { LearningRoutePanel } from './LearningRoutePanel';
 
-export type GoalSubTab = 'graph' | 'timeline' | 'review';
+export type GoalSubTab = 'graph' | 'timeline' | 'review' | 'learning';
 
 interface LivingRouteViewProps {
   goal: V2GoalSummary;
@@ -48,6 +49,7 @@ const SUB_TABS: Array<{ id: GoalSubTab; label: string; icon: typeof GitBranch }>
   { id: 'graph', label: '路线星图', icon: GitBranch },
   { id: 'timeline', label: '排期时间轴', icon: CalendarDays },
   { id: 'review', label: '效能复盘', icon: LineChart },
+  { id: 'learning', label: '学习路线', icon: BookOpen },
 ];
 
 export function LivingRouteView({
@@ -255,6 +257,11 @@ export function LivingRouteView({
       {/* VIEW 3: Real Apache ECharts 6 Analytics & Execution Review */}
       {subTab === 'review' && (
         <ReviewAnalyticsPanel goal={goal} tasks={tasks} logs={logs} dark={dark} analytics={analytics} />
+      )}
+
+      {/* VIEW 4: roadmap-ai canvas mounted on the goal's stages and tasks */}
+      {subTab === 'learning' && (
+        <LearningRoutePanel goal={goal} tasks={tasks} dark={dark} />
       )}
 
       {/* Frosted Bottom AI Command Dock */}
