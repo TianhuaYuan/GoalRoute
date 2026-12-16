@@ -8,6 +8,7 @@
 
 - **产品主干（已合入 `main`）**：账号会话与数据强隔离、助手对话主入口（通用 + 目标内对话）、目标/阶段/任务持久化、Proposal 生成/编辑/拒绝/确认原子写入、任务列表/看板/日历（FullCalendar 7）/统计（ECharts 6）/执行记录（24h 纠错与审计）、到期提醒、运行期模型配置热更新、深浅色与窄屏适配。
 - **工程治理与 AI 协作底座（2026-12-12 完成重构）**：采用 **Agentic Engineering OS**（[ADR-0013](docs/decisions/0013-Agent工程操作系统重构.md)）——分层 `AGENTS.md` + 全平台 SOP 自动加载入口（Claude Code / Cursor / Copilot）、4 模式执行路由、一键任务单与 Mode 3 红队审查打包、9 项机械 CI 门禁、本地极速 `.githooks/`、多 Worktree 容器隔离与统一中文编号文档体系。
+- **开源模块直接复用（2026-12-16，[ADR-0015](docs/decisions/0015-开源模块直接复用与AG-UI流式对话.md)）**：复制 pydantic-ai-ws-agent 的 AG-UI 流式套件与 openaffectui 组件库；另复制排期（CP-SAT）、规划质量（OKR 检查）、多端接入、记忆、自动打卡（Webhook）与生成式界面模块，逐文件清单见 [`docs/research/07-源码借鉴清单.md`](docs/research/07-源码借鉴清单.md)。`/v2` 助手已走流式回复与「学习路线」页签。
 - **环境闸门与未验证边界**：本机 Docker 开发闭环已落地；**生产 / 共享 / 公网部署保持 `BLOCK`**（须用户书面解除）；详细阶段与闸门见 [`docs/01-项目现状.md`](docs/01-项目现状.md)。
 
 ## 技术栈

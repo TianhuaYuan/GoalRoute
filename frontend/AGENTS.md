@@ -10,7 +10,7 @@
 
 ## 2. 架构、反盲写与零残留约束
 
-- **Feature-First 与命名**：新代码统一落入 `src/shared/` 与 `src/features/{auth,workspace,assistant,goals,planning,execution,settings}/`；禁止继续往旧 `src/pages/` 或 `src/mock/` 堆砌新功能，严禁残留未引用组件、临时文件或 `tmp-*`/`*-old` 命名。
+- **Feature-First 与命名**：新代码统一落入 `src/shared/` 与 `src/features/{auth,workspace,assistant,goals,planning,execution,learning,settings}/`；禁止继续往旧 `src/pages/` 或 `src/mock/` 堆砌新功能，严禁残留未引用组件、临时文件或 `tmp-*`/`*-old` 命名。
 - **日期与时区**：跨天单测与日历计算**禁止硬编码绝对日期**；手写日期统一 `YYYY-MM-DD`，数字对齐强制 `tabular-nums`。
 - **真机视觉闭环（严禁盲写）**：改动 UI 后除 `tsc -b` 与 `vitest` 外，必须用真实浏览器检查 `1440px` 多皮肤桌面端与 `390px` 窄屏渲染、交互与 0 Console Error。
 - **完工清扫**：每次完成前端任务后必须在仓库根目录执行 `make clean`（清理 `.DS_Store`、构建产物、临时截图/脚本与无关残留）。
