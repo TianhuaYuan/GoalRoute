@@ -110,6 +110,16 @@ def _strip_fenced_code(text: str) -> str:
     return re.sub(r"```[\s\S]*?```", "", text)
 
 
+def _git_is_shallow() -> bool:
+    res = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "rev-parse", "--is-shallow-repository"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return res.returncode == 0 and res.stdout.strip().lower() == "true"
+
+
 def _git_is_ancestor(rev: str) -> bool:
     res = subprocess.run(
         ["git", "-C", str(REPO_ROOT), "merge-base", "--is-ancestor", rev, "HEAD"],
@@ -362,7 +372,7 @@ def check_caliber() -> list[str]:
             errors.append(f"memory/STATE.md protected thesis evidence count out of sync (live: {count})")
 
     sha_match = re.search(r"（`([0-9a-f]{7,40})`）", state_text)
-    if sha_match and not _git_is_ancestor(sha_match.group(1)):
+    if sha_match and not _git_is_shallow() and not _git_is_ancestor(sha_match.group(1)):
         errors.append(f"memory/STATE.md recorded base SHA is not an ancestor of HEAD: {sha_match.group(1)}")
 
     # Verify AGENTS.md references to memory/ and plans/ exist.

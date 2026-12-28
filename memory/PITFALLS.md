@@ -72,3 +72,7 @@
 **P-工程-02：Windows 新环境默认未启用 `.githooks/` 与 PowerShell 5.1 语法差异（2026-12-28）**
 - *现象/证据*：2026-12-28 实测本机 `git config --get core.hooksPath` 为空，本地提交不会自动触发 Hook；PowerShell 5.1 不支持 `&&` / `||`。
 - *解法*：启用 `git config core.hooksPath .githooks`（或 `make hooks`）；未启用时提交前手动跑 `harness_check.py`、`memory_check.py`、`scan_secrets.py` 与 `check_commit_msg.py`。
+
+**P-工程-03：CI 默认浅克隆导致 `memory_check.py` 祖先校验误报（2026-12-28）**
+- *现象/证据*：PR #272 首次 `harness-check` 因 `actions/checkout@v4` 默认 `fetch-depth: 1`，无法解析 `STATE.md` 记录的基线 `d6f51a9` 而失败。
+- *解法*：`ci.yml` 的 `harness-check` 改为 `fetch-depth: 0` 真实校验；`scripts/memory_check.py` 在浅克隆下跳过祖先校验防误报。
