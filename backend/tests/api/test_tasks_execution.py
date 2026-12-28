@@ -145,7 +145,7 @@ def _confirmed_goal(client: TestClient) -> tuple[str, list[dict]]:
             "description": "Local development goal.",
             "category": "learning",
             "priority": "NORMAL",
-            "dueDate": "2026-12-31",
+            "dueDate": (datetime.now(UTC).date() + timedelta(days=60)).isoformat(),
             "weeklyAvailableMinutes": 600,
             "completionCriteria": "Ship it.",
         },

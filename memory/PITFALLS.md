@@ -76,3 +76,7 @@
 **P-工程-03：CI 默认浅克隆导致 `memory_check.py` 祖先校验误报（2026-12-28）**
 - *现象/证据*：PR #272 首次 `harness-check` 因 `actions/checkout@v4` 默认 `fetch-depth: 1`，无法解析 `STATE.md` 记录的基线 `d6f51a9` 而失败。
 - *解法*：`ci.yml` 的 `harness-check` 改为 `fetch-depth: 0` 真实校验；`scripts/memory_check.py` 在浅克隆下跳过祖先校验防误报。
+
+**P-工程-04：测试夹具硬编码绝对 `dueDate` 触发跨周容量超限（2026-12-28）**
+- *现象/证据*：PR #272 `backend` CI 在 `2026-12-28` 失败 2 例（`test_confirm.py`），因 `_goal_and_proposal` 硬编码 `"2026-12-31"`，首轮 600 分钟占满唯一剩余周，二轮 `ADJUSTMENT` 排入 1200 分钟被 Q1 拒绝返 `502`。
+- *解法*：所有调用 `planning-attempts` 且不断言字面日期的测试夹具改为相对未来日期（`today + 60d`），并显式断言 `201` 避免 `KeyError`。

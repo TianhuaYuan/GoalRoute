@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -127,7 +128,7 @@ def _goal_body() -> dict[str, object]:
         "description": "Local development goal.",
         "category": "learning",
         "priority": "NORMAL",
-        "dueDate": "2026-12-31",
+        "dueDate": (datetime.now(UTC).date() + timedelta(days=60)).isoformat(),
         "weeklyAvailableMinutes": 600,
         "completionCriteria": "Ship it.",
     }
