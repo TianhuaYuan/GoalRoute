@@ -105,6 +105,9 @@ jobs:
       - name: Run mechanical governance and repository hygiene gates
         run: python scripts/harness_check.py
 
+      - name: Run read-only project memory and plan board health check
+        run: python scripts/memory_check.py
+
       - name: Validate PR title (Squash PR Conventional Commit format)
         if: github.event_name == 'pull_request'
         env:

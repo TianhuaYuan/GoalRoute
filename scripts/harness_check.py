@@ -32,6 +32,7 @@ from repo_facts import REPO_ROOT, inspect_alembic_dag  # noqa: E402
 LINE_BUDGETS: dict[str, int] = {
     "AGENTS.md": 100,
     "CLAUDE.md": 10,
+    "GEMINI.md": 10,
     "backend/AGENTS.md": 60,
     "frontend/AGENTS.md": 60,
     "docs/01-项目现状.md": 80,
@@ -81,6 +82,7 @@ def check_broken_links() -> list[str]:
         "README.md",
         "AGENTS.md",
         "CLAUDE.md",
+        "GEMINI.md",
         "PRODUCT.md",
         "backend/README.md",
         "backend/AGENTS.md",
@@ -279,6 +281,7 @@ def check_multi_tool_sop_sync() -> list[str]:
     errors: list[str] = []
     adapters = (
         "CLAUDE.md",
+        "GEMINI.md",
         ".github/copilot-instructions.md",
         ".cursor/rules/00-goalroute-sop.mdc",
     )
