@@ -127,17 +127,19 @@ def _goal_and_proposal(client: TestClient) -> tuple[dict, dict]:
             "description": "Local development goal.",
             "category": "learning",
             "priority": "NORMAL",
-            "dueDate": "2026-12-31",
+            "dueDate": (datetime.now(UTC).date() + timedelta(days=60)).isoformat(),
             "weeklyAvailableMinutes": 600,
             "completionCriteria": "Explain it without notes.",
         },
         headers=_headers(client),
     ).json()
-    attempt = client.post(
+    attempt_resp = client.post(
         f"/api/v1/goals/{goal['goalId']}/planning-attempts",
         json={"clientRequestId": str(uuid.uuid4()), "mode": "INITIAL"},
         headers=_headers(client),
-    ).json()
+    )
+    assert attempt_resp.status_code == 201, attempt_resp.text
+    attempt = attempt_resp.json()
     proposal = client.get(
         f"/api/v1/proposals/{attempt['proposalId']}", headers=_headers(client)
     ).json()
@@ -360,11 +362,13 @@ def test_no_effective_change_is_rejected(
     assert plain.status_code == 200
     applied = client.get(f"/api/v1/proposals/{proposal['proposalId']}", headers=_headers(client)).json()
 
-    second_attempt = client.post(
+    second_attempt_resp = client.post(
         f"/api/v1/goals/{goal['goalId']}/planning-attempts",
         json={"clientRequestId": str(uuid.uuid4()), "mode": "ADJUSTMENT"},
         headers=_headers(client),
-    ).json()
+    )
+    assert second_attempt_resp.status_code == 201, second_attempt_resp.text
+    second_attempt = second_attempt_resp.json()
     second = client.get(
         f"/api/v1/proposals/{second_attempt['proposalId']}", headers=_headers(client)
     ).json()
@@ -760,11 +764,13 @@ def test_confirm_applies_update_commands(
     goal, proposal = _goal_and_proposal(client)
     assert _confirm(client, proposal, str(uuid.uuid4())).status_code == 200
 
-    attempt = client.post(
+    attempt_resp = client.post(
         f"/api/v1/goals/{goal['goalId']}/planning-attempts",
         json={"clientRequestId": str(uuid.uuid4()), "mode": "ADJUSTMENT"},
         headers=_headers(client),
-    ).json()
+    )
+    assert attempt_resp.status_code == 201, attempt_resp.text
+    attempt = attempt_resp.json()
     second = client.get(
         f"/api/v1/proposals/{attempt['proposalId']}", headers=_headers(client)
     ).json()
