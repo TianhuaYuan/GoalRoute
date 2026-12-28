@@ -114,7 +114,7 @@
   border-radius: 8px;
   padding: 12px 14px;
   background: var(--background);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 120ms var(--gr-ease-breath), background-color 120ms var(--gr-ease-breath);
 }
 
 .atlas-routes li a:hover {
@@ -131,7 +131,7 @@
   font-size: var(--gr-text-md);
   font-weight: 600;
   overflow-wrap: anywhere;
-  transition: color 120ms ease;
+  transition: color 120ms var(--gr-ease-breath);
 }
 
 .atlas-routes li span:not(.atlas-route__type) {

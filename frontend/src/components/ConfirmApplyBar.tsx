@@ -1,7 +1,6 @@
 import { useId } from 'react';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
-import { ShimmerButton } from './ui/shimmer-button';
 import {
   API_CONFIRM_DESCRIPTION,
   API_CONFIRM_TITLE,
@@ -52,14 +51,14 @@ export function ConfirmApplyBar({
       </div>
       <div className="review-actions">
         <Button variant="ghost" disabled={rejectDisabled} onClick={onReject}>放弃方案</Button>
-        <ShimmerButton
+        <Button
           disabled={confirmDisabled}
           aria-disabled={confirmDisabled}
           aria-describedby={disabledReason ? `${contextId} ${reasonId}` : contextId}
           onClick={onConfirm}
         >
           确认应用
-        </ShimmerButton>
+        </Button>
       </div>
     </section>
   );

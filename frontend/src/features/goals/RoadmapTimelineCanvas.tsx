@@ -377,13 +377,13 @@ export function RoadmapTimelineCanvas({
                             aria-label={isCompleted ? `标记「${task.title}」为未完成` : `标记「${task.title}」为已完成`}
                             className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
                             style={{
-                              backgroundColor: isCompleted ? 'var(--m3-success)' : 'transparent',
+                              backgroundColor: isCompleted ? 'var(--gr-success)' : 'transparent',
                               border: isCompleted
-                                ? '1.5px solid var(--m3-success)'
+                                ? '1.5px solid var(--gr-success)'
                                 : isBlocked
-                                  ? '1.5px solid var(--m3-danger)'
-                                  : '1.5px solid var(--m3-on-surface-muted)',
-                              color: '#ffffff',
+                                  ? '1.5px solid var(--gr-danger)'
+                                  : '1.5px solid var(--gr-text-muted)',
+                              color: 'var(--gr-on-accent)',
                             }}
                           >
                             {isCompleted && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -530,7 +530,7 @@ export function RoadmapTimelineCanvas({
                       key={d.day}
                       style={{
                         borderLeft:
-                          d.day === 13 ? '1px solid var(--m3-hairline)' : '1px solid rgba(128,128,128,0.045)',
+                          d.day === 13 ? '1px solid var(--gr-border)' : '1px solid var(--gr-row-hover)',
                       }}
                     />
                   ))}
@@ -558,7 +558,7 @@ export function RoadmapTimelineCanvas({
                       onClick={() =>
                         setCollapsedStages((prev) => ({ ...prev, [stage.title]: !prev[stage.title] }))
                       }
-                      className="flex w-full items-center justify-between bg-[var(--m3-sidebar)]/80 px-6 py-2 text-left text-[12px] font-medium text-[var(--m3-on-surface-variant)] backdrop-blur-xs transition-colors hover:bg-[var(--m3-surface-low)]"
+                      className="flex w-full items-center justify-between bg-[var(--gr-surface-subtle)] px-6 py-2 text-left text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)]"
                       style={{ borderBottom: isCollapsed ? 'none' : '1px solid var(--m3-hairline)' }}
                     >
                       <span className="inline-flex items-center gap-1.5">
@@ -633,15 +633,15 @@ export function RoadmapTimelineCanvas({
                                   aria-label={isCompleted ? `标记「${task.title}」为未完成` : `标记「${task.title}」为已完成`}
                                   className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
                                   style={{
-                                    backgroundColor: isCompleted ? 'var(--m3-success)' : 'transparent',
+                                    backgroundColor: isCompleted ? 'var(--gr-success)' : 'transparent',
                                     border: isCompleted
-                                      ? '1.5px solid var(--m3-success)'
+                                      ? '1.5px solid var(--gr-success)'
                                       : isBlocked
-                                        ? '1.5px solid var(--m3-danger)'
+                                        ? '1.5px solid var(--gr-danger)'
                                         : task.status === 'IN_PROGRESS'
-                                          ? '1.5px solid var(--m3-primary)'
-                                          : '1.5px solid var(--m3-on-surface-muted)',
-                                    color: '#ffffff',
+                                          ? '1.5px solid var(--gr-accent)'
+                                          : '1.5px solid var(--gr-text-muted)',
+                                    color: 'var(--gr-on-accent)',
                                   }}
                                 >
                                   {isCompleted && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -695,10 +695,10 @@ export function RoadmapTimelineCanvas({
                                         ghostUpdate && mode === 'compare'
                                           ? '1px dashed var(--m3-hairline-strong)'
                                           : isBlocked
-                                            ? '1px solid rgba(220, 38, 38, 0.25)'
+                                            ? '1px solid var(--gr-danger-border)'
                                             : isCompleted
-                                              ? '1px solid rgba(21, 128, 61, 0.22)'
-                                              : '1px solid var(--m3-hairline)',
+                                              ? '1px solid var(--gr-success-border)'
+                                              : '1px solid var(--gr-border)',
                                     }}
                                   >
                                     {!isCompleted && !(ghostUpdate && mode === 'compare') && (
@@ -762,7 +762,7 @@ export function RoadmapTimelineCanvas({
 
                                 {showNextBar && ghostUpdate && (
                                   <div
-                                    title={ghostUpdate.reason}
+                                    aria-label={ghostUpdate.reason}
                                     className="absolute z-20 flex h-8 items-center rounded-lg px-2.5 text-[11.5px] font-medium transition-all duration-200"
                                     style={{
                                       ...spanStyle(nextSpan.startIdx, nextSpan.endIdx),

@@ -630,14 +630,14 @@ function SessionBrowser({ goal, goals, tasks, getCalendar, refresh }: { goal: Go
         </form>
         <div className="sf-chat-prompts" aria-label="开始对话的建议">
           {(goal ? STARTER_PROMPTS : GENERAL_PROMPTS).map(prompt => <button key={prompt} type="button" disabled={busy || !!firstDraft.trim()}
-            title={firstDraft.trim() ? '请先处理当前草稿' : undefined} onClick={() => useFirstSuggestion(prompt)}>
+            onClick={() => useFirstSuggestion(prompt)}>
             <span>{prompt}</span><ArrowUpRight aria-hidden="true" />
           </button>)}
         </div>
         {!goal && <GeneralAttention revision={calendarRevision} />}
         {(emptyCalendar || emptyCalendarError) && !emptyStale && emptyReasons.length > 0 && <div className="sf-welcome-attention">
           <p><strong>目标动态：</strong>{emptyReasons.join(' · ')}</p>
-          <button type="button" disabled={busy || !!firstDraft.trim()} title={firstDraft.trim() ? '请先处理当前草稿' : undefined}
+          <button type="button" disabled={busy || !!firstDraft.trim()}
             onClick={() => useFirstSuggestion('请结合当前任务的受阻、逾期和到期情况，帮我安排下一步。')}>梳理这些任务 <ArrowUpRight aria-hidden="true" /></button>
         </div>}
         {emptyStale && <p role="status" className="sf-calendar-warning">目标数据已变化，刷新后查看最新动态。<button type="button" onClick={() => void refresh()}>刷新</button></p>}
@@ -988,7 +988,6 @@ function SessionDetail({ sessionId, goalTitle, goals, draft, onDraft, onTitle, o
       {!closed && (calendarVersion || calendarError) && !observationsStale && detail.goalId && observations.length > 0 && <section className="sf-observations" aria-label="目标动态">
         <div><strong>目标动态</strong><span>根据当前任务状态和期限</span></div>
         {observations.map(item => <button key={item.label} type="button" disabled={sending || !!pending || !!draft.trim() || !!replyTarget}
-          title={draft.trim() ? '清空输入后可使用建议' : undefined}
           onClick={() => { onDraft(item.prompt); messageInput.current?.focus(); }}>
           <span>{item.label}</span><span>一起看看 <ArrowUpRight aria-hidden="true" /></span>
         </button>)}

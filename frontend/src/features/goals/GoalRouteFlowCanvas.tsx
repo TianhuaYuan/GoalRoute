@@ -75,30 +75,32 @@ function formatShortDate(iso: string) {
   return iso.slice(5).replace('-', '/');
 }
 
+import { readCssToken } from '../../shared/styles/themeTokens';
+
 const STATUS_STYLE: Record<TaskStatus, { label: string; color: string; bg: string; border: string }> = {
   COMPLETED: {
     label: '已完成',
-    color: 'var(--m3-success)',
-    bg: 'var(--m3-success-container)',
-    border: 'rgba(52, 211, 153, 0.42)',
+    color: 'var(--gr-success)',
+    bg: 'var(--gr-success-soft)',
+    border: 'var(--gr-success-border)',
   },
   IN_PROGRESS: {
     label: '进行中',
-    color: 'var(--m3-primary)',
-    bg: 'var(--m3-primary-container)',
-    border: 'rgba(96, 165, 250, 0.48)',
+    color: 'var(--gr-accent)',
+    bg: 'var(--gr-accent-soft)',
+    border: 'var(--gr-info-border)',
   },
   BLOCKED: {
     label: '受阻逾期',
-    color: 'var(--m3-danger)',
-    bg: 'var(--m3-danger-container)',
-    border: 'rgba(251, 113, 133, 0.52)',
+    color: 'var(--gr-danger)',
+    bg: 'var(--gr-danger-soft)',
+    border: 'var(--gr-danger-border)',
   },
   TODO: {
     label: '待推进',
-    color: 'var(--m3-on-surface-variant)',
-    bg: 'var(--m3-surface-low)',
-    border: 'var(--m3-hairline)',
+    color: 'var(--gr-text-secondary)',
+    bg: 'var(--gr-surface-subtle)',
+    border: 'var(--gr-border)',
   },
 };
 
@@ -119,8 +121,8 @@ function StageGroupNode({ data }: NodeProps<Node<StageGroupData>>) {
       style={{
         width: data.width,
         height: data.height,
-        backgroundColor: 'rgba(148, 163, 184, 0.045)',
-        border: `1px dashed ${data.accent ?? 'var(--m3-hairline-strong)'}`,
+        backgroundColor: 'var(--gr-surface-subtle)',
+        border: `1px dashed ${data.accent ?? 'var(--gr-border-strong)'}`,
       }}
     >
       <div className="flex items-center justify-between px-4 py-2.5">
@@ -153,7 +155,7 @@ function GoalRootNode({ data }: NodeProps<Node<RootNodeData>>) {
       className="gr-v2-card relative w-[240px] overflow-hidden rounded-2xl p-4"
       style={{ borderColor: 'var(--m3-hairline-strong)' }}
     >
-      <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: 'var(--m3-gemini-rail)' }} />
+      <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: 'var(--gr-accent)' }} />
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-[var(--m3-primary-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--m3-on-primary-container)]">
           目标起点 · {data.category}
@@ -236,7 +238,7 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
       }}
     >
       {showDiff && (
-        <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: 'var(--m3-gemini-rail)' }} />
+        <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: 'var(--gr-accent)' }} />
       )}
 
       <Handle
@@ -256,9 +258,9 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
             aria-label={isCompleted ? `标记「${task.title}」为未完成` : `标记「${task.title}」为已完成`}
             className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
             style={{
-              backgroundColor: isCompleted ? 'var(--m3-success)' : 'transparent',
+              backgroundColor: isCompleted ? 'var(--gr-success)' : 'transparent',
               border: `1.5px solid ${st.color}`,
-              color: '#ffffff',
+              color: 'var(--gr-on-accent)',
             }}
           >
             {isCompleted && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -334,10 +336,10 @@ function GhostCreateFlowNode({ data }: NodeProps<Node<GhostNodeData>>) {
   const { diff, onRemove } = data;
   return (
     <div
-      className="gr-v2-glow-pulse relative w-[256px] overflow-hidden rounded-2xl p-3.5 backdrop-blur-xl"
+      className="relative w-[256px] overflow-hidden rounded-[var(--gr-r-lg)] p-3.5"
       style={{
-        backgroundColor: 'var(--m3-ghost-bg)',
-        border: '1.5px dashed var(--m3-primary)',
+        backgroundColor: 'var(--gr-accent-soft)',
+        border: '1.5px dashed var(--gr-accent)',
       }}
     >
       <Handle
@@ -348,7 +350,7 @@ function GhostCreateFlowNode({ data }: NodeProps<Node<GhostNodeData>>) {
       <div className="flex items-center justify-between gap-2">
         <span
           className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold text-white"
-          style={{ background: 'var(--m3-gemini-rail)' }}
+          style={{ background: 'var(--gr-accent)' }}
         >
           <Sparkles className="h-2.5 w-2.5" />
           AI 新增支线
@@ -387,9 +389,9 @@ type DestinationNodeData = {
 function DestinationNode({ data }: NodeProps<Node<DestinationNodeData>>) {
   return (
     <div
-      className="gr-v2-card w-[184px] rounded-2xl p-4 text-center"
+      className="gr-v2-card w-[184px] rounded-[var(--gr-r-lg)] p-4 text-center"
       style={{
-        borderColor: data.onTrack ? 'rgba(52, 211, 153, 0.45)' : 'rgba(251, 113, 133, 0.5)',
+        borderColor: data.onTrack ? 'var(--gr-success-border)' : 'var(--gr-danger-border)',
       }}
     >
       <Handle
@@ -489,7 +491,7 @@ function EmptyRouteState({
               type="button"
               onClick={onAddFirstTask}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-              style={{ background: 'var(--m3-gemini-rail)' }}
+              style={{ background: 'var(--gr-accent)' }}
             >
               <Plus className="h-3.5 w-3.5" />
               添加第一个任务
@@ -600,7 +602,7 @@ export function GoalRouteFlowCanvas({
             subtitle: dataLabels && lead ? STATUS_STYLE[lead.status].label : dataLabels ? '' : '已锁定里程碑',
             width: 316,
             height: 220,
-            accent: 'rgba(52, 211, 153, 0.35)',
+            accent: 'var(--gr-success-border)',
           },
         },
         {
@@ -619,7 +621,7 @@ export function GoalRouteFlowCanvas({
             subtitle: dataLabels ? `共 ${Math.max(0, orderedTasks.length - 1)} 项任务` : '动态改道区',
             width: 1125,
             height: Math.max(446, BRANCH_ROW_START_Y + (extraTaskCount + ghostCreates.length) * BRANCH_ROW_GAP),
-            accent: 'rgba(96, 165, 250, 0.38)',
+            accent: 'var(--gr-info-border)',
           },
         },
       );
@@ -639,6 +641,12 @@ export function GoalRouteFlowCanvas({
         weeklyCap: goal.weeklyCapacityMinutes,
       },
     });
+
+    const edgeSuccess = readCssToken('--gr-success');
+    const edgeAccent = readCssToken('--gr-accent');
+    const edgeViolet = readCssToken('--gr-violet');
+    const edgeDanger = readCssToken('--gr-danger');
+    const edgeLabelBg = readCssToken('--gr-surface');
 
     const builtEdges: Edge[] = [];
     if (orderedTasks.length === 0) {
@@ -661,20 +669,20 @@ export function GoalRouteFlowCanvas({
             target: ghostId,
             animated: true,
             label: 'AI 新增支线',
-            labelStyle: { fill: '#8b5cf6', fontSize: 11, fontWeight: 600 },
-            labelBgStyle: { fill: dark ? '#0f172a' : '#ffffff', fillOpacity: 0.92 },
+            labelStyle: { fill: edgeViolet, fontSize: 11, fontWeight: 600 },
+            labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.94 },
             labelBgPadding: [8, 4],
-            labelBgBorderRadius: 99,
-            style: { stroke: '#8b5cf6', strokeWidth: 2.25, strokeDasharray: '6 4' },
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6' },
+            labelBgBorderRadius: 6,
+            style: { stroke: edgeViolet, strokeWidth: 2.25, strokeDasharray: '6 4' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: edgeViolet },
           },
           {
             id: `e-ghost-dest-${ghostId}`,
             source: ghostId,
             target: 'goal-destination',
             animated: true,
-            style: { stroke: '#10b981', strokeWidth: 2.25 },
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#10b981' },
+            style: { stroke: edgeSuccess, strokeWidth: 2.25 },
+            markerEnd: { type: MarkerType.ArrowClosed, color: edgeSuccess },
           },
         );
       });
@@ -729,8 +737,8 @@ export function GoalRouteFlowCanvas({
         id: `e-root-${orderedTasks[0].id}`,
         source: 'goal-root',
         target: orderedTasks[0].id,
-        style: { stroke: '#10b981', strokeWidth: 2.5 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#10b981' },
+        style: { stroke: edgeSuccess, strokeWidth: 2.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: edgeSuccess },
       });
     }
     if (orderedTasks.length > 1) {
@@ -739,13 +747,13 @@ export function GoalRouteFlowCanvas({
         source: orderedTasks[0].id,
         target: orderedTasks[1].id,
         animated: true,
-        style: { stroke: '#3b82f6', strokeWidth: 2.5 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6' },
+        style: { stroke: edgeAccent, strokeWidth: 2.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: edgeAccent },
       });
     }
     if (orderedTasks.length > 2) {
       const isDetour = showPendingGhost && mode !== 'before';
-      const edgeColor = isDetour ? '#8b5cf6' : orderedTasks[2].status === 'BLOCKED' ? '#f43f5e' : '#3b82f6';
+      const edgeColor = isDetour ? edgeViolet : orderedTasks[2].status === 'BLOCKED' ? edgeDanger : edgeAccent;
       builtEdges.push({
         id: 'e-1-2',
         source: orderedTasks[1].id,
@@ -753,9 +761,9 @@ export function GoalRouteFlowCanvas({
         animated: true,
         label: isDetour ? 'AI 顺延排障' : orderedTasks[2].status === 'BLOCKED' ? '当前受阻' : undefined,
         labelStyle: { fill: edgeColor, fontSize: 11, fontWeight: 600 },
-        labelBgStyle: { fill: dark ? '#0f172a' : '#ffffff', fillOpacity: 0.92 },
+        labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.94 },
         labelBgPadding: [8, 4],
-        labelBgBorderRadius: 99,
+        labelBgBorderRadius: 6,
         style: { stroke: edgeColor, strokeWidth: 2.5, strokeDasharray: isDetour ? undefined : '5 4' },
         markerEnd: { type: MarkerType.ArrowClosed, color: edgeColor },
       });
@@ -766,8 +774,8 @@ export function GoalRouteFlowCanvas({
         source: orderedTasks[2].id,
         target: orderedTasks[3].id,
         animated: showPendingGhost && mode !== 'before',
-        style: { stroke: '#3b82f6', strokeWidth: 2.25 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6' },
+        style: { stroke: edgeAccent, strokeWidth: 2.25 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: edgeAccent },
       });
     }
 
@@ -777,15 +785,15 @@ export function GoalRouteFlowCanvas({
         source: orderedTasks[1]?.id ?? orderedTasks[0].id,
         target: orderedTasks[i].id,
         animated: true,
-        style: { stroke: '#3b82f6', strokeWidth: 2 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6' },
+        style: { stroke: edgeAccent, strokeWidth: 2 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: edgeAccent },
       });
       if (orderedTasks[3]) {
         builtEdges.push({
           id: `e-extra-merge-${i}`,
           source: orderedTasks[i].id,
           target: orderedTasks[3].id,
-          style: { stroke: '#3b82f6', strokeWidth: 1.75, opacity: 0.7 },
+          style: { stroke: edgeAccent, strokeWidth: 1.75, opacity: 0.7 },
         });
       }
     }
@@ -811,12 +819,12 @@ export function GoalRouteFlowCanvas({
             target: ghostId,
             animated: true,
             label: 'AI 新增支线',
-            labelStyle: { fill: '#8b5cf6', fontSize: 11, fontWeight: 600 },
-            labelBgStyle: { fill: dark ? '#0f172a' : '#ffffff', fillOpacity: 0.92 },
+            labelStyle: { fill: edgeViolet, fontSize: 11, fontWeight: 600 },
+            labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.94 },
             labelBgPadding: [8, 4],
-            labelBgBorderRadius: 99,
-            style: { stroke: '#8b5cf6', strokeWidth: 2.25, strokeDasharray: '6 4' },
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6' },
+            labelBgBorderRadius: 6,
+            style: { stroke: edgeViolet, strokeWidth: 2.25, strokeDasharray: '6 4' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: edgeViolet },
           });
         }
         if (orderedTasks[3]) {
@@ -825,8 +833,8 @@ export function GoalRouteFlowCanvas({
             source: ghostId,
             target: orderedTasks[3].id,
             animated: true,
-            style: { stroke: '#8b5cf6', strokeWidth: 2, strokeDasharray: '6 4' },
-            markerEnd: { type: MarkerType.ArrowClosed, color: '#8b5cf6' },
+            style: { stroke: edgeViolet, strokeWidth: 2, strokeDasharray: '6 4' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: edgeViolet },
           });
         }
       });
@@ -855,8 +863,8 @@ export function GoalRouteFlowCanvas({
         source: lastTask.id,
         target: 'goal-destination',
         animated: ok,
-        style: { stroke: ok ? '#10b981' : '#f43f5e', strokeWidth: 2.5 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: ok ? '#10b981' : '#f43f5e' },
+        style: { stroke: ok ? edgeSuccess : edgeDanger, strokeWidth: 2.5 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: ok ? edgeSuccess : edgeDanger },
       });
     }
 
@@ -907,7 +915,7 @@ export function GoalRouteFlowCanvas({
             bgColor="transparent"
             gap={22}
             size={1.4}
-            color={dark ? 'rgba(148, 163, 184, 0.24)' : 'rgba(37, 99, 235, 0.22)'}
+            color="var(--gr-border)"
           />
           <Controls showInteractive={false} />
           <MiniMap
@@ -917,28 +925,28 @@ export function GoalRouteFlowCanvas({
               n.type === 'stageGroup'
                 ? 'transparent'
                 : n.type === 'ghostCreate'
-                  ? '#8b5cf6'
+                  ? 'var(--gr-violet)'
                   : n.type === 'destination'
-                    ? '#10b981'
-                    : '#3b82f6'
+                    ? 'var(--gr-success)'
+                    : 'var(--gr-accent)'
             }
-            maskColor={dark ? 'rgba(5, 8, 20, 0.72)' : 'rgba(238, 244, 252, 0.72)'}
+            maskColor="var(--gr-overlay)"
           />
 
           {/* Top-Center AI Simulation & Proposal Control Dock */}
           <Panel position="top-center" className="w-full max-w-[900px] px-4 pt-2">
             <div
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5 backdrop-blur-xl"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--gr-r-lg)] px-4 py-2.5"
               style={{
-                backgroundColor: 'var(--m3-card)',
-                border: '1px solid var(--m3-ghost-border)',
-                boxShadow: 'var(--m3-shadow-float)',
+                backgroundColor: 'var(--gr-surface)',
+                border: '1px solid var(--gr-border-strong)',
+                boxShadow: 'var(--gr-shadow-popover)',
               }}
             >
               <div className="flex min-w-0 items-center gap-2.5 text-[12.5px]">
                 <span
                   className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
-                  style={{ background: 'var(--m3-gemini-rail)' }}
+                  style={{ background: 'var(--gr-accent)' }}
                 >
                   {simStep !== null ? <Cpu className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                 </span>
@@ -1017,7 +1025,7 @@ export function GoalRouteFlowCanvas({
                       type="button"
                       onClick={onConfirmProposal}
                       className="rounded-xl px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
-                      style={{ background: 'var(--m3-gemini-rail)' }}
+                      style={{ background: 'var(--gr-accent)' }}
                     >
                       应用变更
                     </button>
@@ -1027,52 +1035,49 @@ export function GoalRouteFlowCanvas({
             </div>
           </Panel>
 
-          {/* Bottom-Left Live Spatial Telemetry HUD (Eliminates empty canvas feel!) */}
-          <Panel position="bottom-left" className="mb-3 ml-14 hidden lg:block">
+          {/* Bottom-Center Live Spatial Telemetry HUD */}
+          <Panel position="bottom-center" className="mb-3 hidden lg:block">
             <div
-              className="flex items-center gap-4 rounded-2xl px-4 py-2.5 text-[11.5px] backdrop-blur-xl"
+              className="flex items-center gap-4 rounded-[var(--gr-r-lg)] px-4 py-2.5 text-[11.5px]"
               style={{
-                backgroundColor: 'var(--m3-card)',
-                border: '1px solid var(--m3-hairline)',
-                boxShadow: 'var(--m3-shadow-card)',
+                backgroundColor: 'var(--gr-surface)',
+                border: '1px solid var(--gr-border)',
+                boxShadow: 'var(--gr-shadow-card)',
               }}
             >
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[var(--m3-success)]" />
-                <span className="font-medium text-[var(--m3-on-surface)]">已完成节点锁定</span>
+                <ShieldCheck className="h-4 w-4 text-[var(--gr-success)]" />
+                <span className="font-medium text-[var(--gr-text)]">已完成节点锁定</span>
               </div>
-              <span aria-hidden="true" className="h-3.5 w-[1px] bg-[var(--m3-hairline)]" />
+              <span aria-hidden="true" className="h-3.5 w-[1px] bg-[var(--gr-border)]" />
               <div className="flex items-center gap-2">
-                <span className="text-[var(--m3-on-surface-muted)]">周预算负荷</span>
-                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--m3-surface-container)]">
+                <span className="text-[var(--gr-text-muted)]">周预算负荷</span>
+                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
                   <div
-                    className="h-full rounded-full"
-                    style={{ width: `${loadPct}%`, background: 'var(--m3-gemini-rail)' }}
+                    className="h-full rounded-full bg-[var(--gr-accent)]"
+                    style={{ width: `${loadPct}%` }}
                   />
                 </div>
-                <span className="gr-v2-mono font-semibold text-[var(--m3-on-surface)]">{loadPct}%</span>
+                <span className="gr-v2-mono font-semibold text-[var(--gr-text)]">{loadPct}%</span>
               </div>
             </div>
           </Panel>
         </ReactFlow>
       </div>
 
-      {/* Mobile (< md): Crystalline Glassmorphic Vertical Route Flow */}
+      {/* Mobile (< md): Vertical Route Flow */}
       <div className="gr-v2-scroll flex-1 overflow-y-auto px-4 py-4 md:hidden">
         {showPendingGhost && (
           <div
-            className="mb-4 space-y-2.5 rounded-2xl p-3.5 backdrop-blur-xl"
+            className="mb-4 space-y-2.5 rounded-[var(--gr-r-lg)] p-3.5"
             style={{
-              backgroundColor: 'var(--m3-card)',
-              border: '1px solid var(--m3-ghost-border)',
-              boxShadow: 'var(--m3-shadow-card)',
+              backgroundColor: 'var(--gr-surface)',
+              border: '1px solid var(--gr-border-strong)',
+              boxShadow: 'var(--gr-shadow-card)',
             }}
           >
             <div className="flex items-center gap-2 text-[13px] font-semibold">
-              <span
-                className="flex h-5 w-5 items-center justify-center rounded-md text-white"
-                style={{ background: 'var(--m3-gemini-rail)' }}
-              >
+              <span className="flex h-5 w-5 items-center justify-center rounded-[var(--gr-r-xs)] bg-[var(--gr-accent)] text-[var(--gr-on-accent)]">
                 <Sparkles className="h-3 w-3" />
               </span>
               <span>AI 路线调优预览 · {proposal.diffs.length} 项变更</span>
@@ -1112,7 +1117,7 @@ export function GoalRouteFlowCanvas({
                   type="button"
                   onClick={onConfirmProposal}
                   className="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-white"
-                  style={{ background: 'var(--m3-gemini-rail)' }}
+                  style={{ background: 'var(--gr-accent)' }}
                 >
                   应用变更
                 </button>
@@ -1125,7 +1130,7 @@ export function GoalRouteFlowCanvas({
           <div
             aria-hidden="true"
             className="absolute bottom-5 left-[7px] top-5 w-[2px] rounded-full"
-            style={{ background: 'var(--m3-gemini-rail)', opacity: 0.4 }}
+            style={{ background: 'var(--gr-accent)', opacity: 0.4 }}
           />
           {orderedTasks.map((task) => {
             const st = STATUS_STYLE[task.status];
@@ -1186,8 +1191,8 @@ export function GoalRouteFlowCanvas({
             ghostCreates.map((diff) => (
               <div
                 key={diff.id}
-                className="relative flex items-start justify-between gap-2 rounded-2xl p-3.5 backdrop-blur-xl"
-                style={{ backgroundColor: 'var(--m3-ghost-bg)', border: '1.5px dashed var(--m3-primary)' }}
+                className="relative flex items-start justify-between gap-2 rounded-[var(--gr-r-lg)] p-3.5"
+                style={{ backgroundColor: 'var(--gr-accent-soft)', border: '1.5px dashed var(--gr-accent)' }}
               >
                 <span
                   aria-hidden="true"

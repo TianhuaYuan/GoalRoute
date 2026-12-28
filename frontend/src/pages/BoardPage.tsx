@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import { Select } from '../components/ui/select';
 import { InlineTitleEditor } from '../components/InlineTitleEditor';
 import { TaskStatusSelect } from '../components/StatusTag';
 import { DelayedSkeleton } from '../components/DelayedSkeleton';
@@ -192,12 +193,20 @@ export function BoardPage() {
     <div className="studio-exec studio-board">
       {tasks.length > 0 && <header className="studio-head">
         <div><h2>任务看板</h2><p>{visibleTasks.length} 项任务 · {byStatus.IN_PROGRESS.length} 项进行中 · {byStatus.BLOCKED.length} 项受阻</p></div>
-        <label className="studio-filter">阶段
-          <select value={stageFilter} onChange={event => setSelectedStage(event.target.value)}>
-            <option value="">全部阶段</option>
-            {stages.map(stage => <option key={stage.stageId} value={stage.stageId}>{stage.title}</option>)}
-          </select>
-        </label>
+        <div className="studio-filter">
+          <span>阶段</span>
+          <Select
+            ariaLabel="阶段"
+            size="sm"
+            className="min-w-[156px]"
+            value={stageFilter}
+            options={[
+              { value: '', label: '全部阶段' },
+              ...stages.map((stage) => ({ value: stage.stageId, label: stage.title })),
+            ]}
+            onChange={(value) => setSelectedStage(value)}
+          />
+        </div>
       </header>}
       {failure ? (
         <div className="board-failure">
@@ -292,7 +301,6 @@ export function BoardPage() {
                   {columnTasks.length === 0 ? (
                     <div
                       className="board__empty"
-                      title="拖到这一列"
                     >
                       <EmptyState
                         size="compact"
@@ -306,7 +314,6 @@ export function BoardPage() {
                         /* 已完成的任务不再用逾期/临期色提醒，也不显示「逾期」字样 */
                         const relative = boardRelative(task.dueDate, statusOf(task) === 'COMPLETED');
                         const duration = formatMinutes(task.plannedMinutes);
-                        const meta = `${relative} · ${duration}`;
                         const dueTone =
                           relative.startsWith('逾期')
                             ? 'board__meta-overdue'
@@ -371,7 +378,7 @@ export function BoardPage() {
                                   return result;
                                 }}
                               />
-                              <p className="board__meta" title={meta}>
+                              <p className="board__meta">
                                 <span className={dueTone || undefined}>{relative}</span> ·{' '}
                                 <span className="whitespace-nowrap">{duration}</span>
                               </p>

@@ -115,7 +115,7 @@ describe('V2WorkspacePreview (React Flow + ECharts + Motion + cmdk Flagship)', (
     fireEvent.click(screen.getAllByText('应用变更')[0]);
     expect(screen.getByText('已应用排期调整，已完成任务保持不变')).toBeTruthy();
 
-    fireEvent.click(screen.getByTitle('完成毕业设计论文定稿与答辩演练'));
+    fireEvent.click(screen.getByRole('button', { name: /完成毕业设计论文定稿与答辩演练/ }));
     expect(screen.queryByText('已应用排期调整，已完成任务保持不变')).toBeNull();
     expect(screen.getByText('负荷 60/240 分钟')).toBeTruthy();
     expect(screen.queryByText('负荷 270/240 分钟')).toBeNull();

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts';
+import { getChartPalette, readCssToken } from '../../shared/styles/themeTokens';
 import type { V2ExecutionLogItem, V2GoalSummary, V2TaskItem } from '../workspace/v2DemoData';
 import type { V2Analytics } from '../workspace/v2Store';
 
@@ -34,8 +35,9 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
       if (!trendEl || !activityEl || !donutEl || typeof window === 'undefined') return;
       if (navigator.userAgent.includes('jsdom')) return;
 
-      const textColor = dark ? '#94a3b8' : '#475569';
-      const gridColor = dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)';
+      const palette = getChartPalette();
+      const textColor = palette.axis;
+      const gridColor = palette.grid;
       const plannedSeries = analytics
         ? analytics.weeks.map((week) => week.plannedMinutes)
         : [240, 270, 260, 220];
@@ -49,7 +51,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
 
     const trendChart = echarts.init(trendEl);
     trendChart.setOption({
-      animationDuration: 350,
+      animationDuration: 200,
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis' },
       legend: { top: 0, right: 0, textStyle: { color: textColor, fontSize: 11 } },
@@ -73,14 +75,9 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
           smooth: true,
           symbolSize: 7,
           data: plannedSeries,
-          lineStyle: { width: 2.5, color: '#60a5fa' },
-          itemStyle: { color: '#60a5fa' },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(96,165,250,0.36)' },
-              { offset: 1, color: 'rgba(96,165,250,0.01)' },
-            ]),
-          },
+          lineStyle: { width: 2.5, color: palette.accent },
+          itemStyle: { color: palette.accent },
+          areaStyle: { color: readCssToken('--gr-accent-soft') },
         },
         {
           name: '实际投入',
@@ -88,14 +85,9 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
           smooth: true,
           symbolSize: 7,
           data: actualSeries,
-          lineStyle: { width: 2.5, color: '#34d399' },
-          itemStyle: { color: '#34d399' },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(52,211,153,0.32)' },
-              { offset: 1, color: 'rgba(52,211,153,0.01)' },
-            ]),
-          },
+          lineStyle: { width: 2.5, color: palette.success },
+          itemStyle: { color: palette.success },
+          areaStyle: { color: readCssToken('--gr-success-soft') },
         },
       ],
     });
@@ -103,7 +95,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
     // 雷达图没有真实数据来源，仅在演示序列下展示
     const radarChart = radarEl ? echarts.init(radarEl) : null;
     radarChart?.setOption({
-      animationDuration: 350,
+      animationDuration: 200,
       backgroundColor: 'transparent',
       radar: {
         radius: '64%',
@@ -115,7 +107,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
           { name: '节奏稳定', max: 100 },
         ],
         axisName: { color: textColor, fontSize: 11 },
-        splitArea: { areaStyle: { color: ['transparent', dark ? 'rgba(148,163,184,0.04)' : 'rgba(37,99,235,0.03)'] } },
+        splitArea: { areaStyle: { color: ['transparent', readCssToken('--gr-surface-subtle')] } },
         splitLine: { lineStyle: { color: gridColor } },
         axisLine: { lineStyle: { color: gridColor } },
       },
@@ -127,9 +119,9 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
               value: [Math.max(55, completionPct + 40), 78, blockedCount > 0 ? 64 : 92, 90, 84],
               name: '目标健康度',
               symbolSize: 6,
-              lineStyle: { width: 2, color: '#8b5cf6' },
-              itemStyle: { color: '#8b5cf6' },
-              areaStyle: { color: 'rgba(139,92,246,0.28)' },
+              lineStyle: { width: 2, color: palette.violet },
+              itemStyle: { color: palette.violet },
+              areaStyle: { color: readCssToken('--gr-violet-soft') },
             },
           ],
         },
@@ -138,7 +130,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
 
     const activityChart = echarts.init(activityEl);
     activityChart.setOption({
-      animationDuration: 350,
+      animationDuration: 200,
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis' },
       grid: { left: 32, right: 12, top: 14, bottom: 22 },
@@ -160,10 +152,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
           data: dailySeries,
           itemStyle: {
             borderRadius: [6, 6, 0, 0],
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#38bdf8' },
-              { offset: 1, color: '#3b82f6' },
-            ]),
+            color: palette.accent,
           },
         },
       ],
@@ -171,7 +160,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
 
     const donutChart = echarts.init(donutEl);
     donutChart.setOption({
-      animationDuration: 350,
+      animationDuration: 200,
       backgroundColor: 'transparent',
       tooltip: { trigger: 'item' },
       series: [
@@ -180,10 +169,10 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
           radius: ['58%', '82%'],
           label: { show: false },
           data: [
-            { value: completedCount, name: '已完成', itemStyle: { color: '#34d399' } },
-            { value: inProgressCount, name: '进行中', itemStyle: { color: '#60a5fa' } },
-            { value: blockedCount, name: '受阻', itemStyle: { color: '#fb7185' } },
-            { value: todoCount, name: '待推进', itemStyle: { color: dark ? '#334155' : '#cbd5e1' } },
+            { value: completedCount, name: '已完成', itemStyle: { color: palette.success } },
+            { value: inProgressCount, name: '进行中', itemStyle: { color: palette.accent } },
+            { value: blockedCount, name: '受阻', itemStyle: { color: palette.danger } },
+            { value: todoCount, name: '待推进', itemStyle: { color: readCssToken('--gr-border-strong') } },
           ],
         },
       ],
@@ -212,7 +201,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="gr-v2-card rounded-2xl p-5">
             <p className="text-xs text-[var(--m3-on-surface-muted)]">路线达成进度</p>
-            <p className="gr-v2-nums gr-v2-gradient-text mt-1.5 text-[28px] font-bold">{completionPct}%</p>
+            <p className="gr-v2-nums mt-1.5 text-[28px] font-semibold text-[var(--gr-accent)]">{completionPct}%</p>
             <p className="gr-v2-nums mt-1 text-xs text-[var(--m3-on-surface-variant)]">
               已完成 {completedCount} / {tasks.length} 项任务
             </p>
@@ -291,10 +280,10 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
               <div ref={donutRef} className="h-[150px] w-[150px] shrink-0" />
               <div className="gr-v2-nums space-y-2 text-xs text-[var(--m3-on-surface-variant)]">
                 {[
-                  { label: '已完成', count: completedCount, color: '#34d399' },
-                  { label: '进行中', count: inProgressCount, color: '#60a5fa' },
-                  { label: '受阻', count: blockedCount, color: '#fb7185' },
-                  { label: '待推进', count: todoCount, color: dark ? '#475569' : '#cbd5e1' },
+                  { label: '已完成', count: completedCount, color: 'var(--gr-success)' },
+                  { label: '进行中', count: inProgressCount, color: 'var(--gr-accent)' },
+                  { label: '受阻', count: blockedCount, color: 'var(--gr-danger)' },
+                  { label: '待推进', count: todoCount, color: 'var(--gr-border-strong)' },
                 ].map((item) => (
                   <p key={item.label} className="flex items-center gap-2">
                     <span
@@ -331,7 +320,7 @@ export function ReviewAnalyticsPanel({ goal, tasks, logs, dark, analytics = null
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className="rounded-full px-2.5 py-0.5 font-medium"
+                        className="rounded-[var(--gr-r-xs)] px-2 py-0.5 font-medium"
                         style={{
                           backgroundColor:
                             log.outcome === '受阻原因' ? 'var(--m3-danger-container)' : 'var(--m3-success-container)',

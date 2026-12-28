@@ -7,6 +7,7 @@ import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { InlineTitleEditor } from '../components/InlineTitleEditor';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import { Checkbox } from '../components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -102,7 +103,7 @@ function InlineDueDate({
 function CriteriaCell({ text }: { text: string }) {
   return (
     // overflow-wrap:anywhere 兜住无空格长串（token / 哈希）：不加时它会被 line-clamp 横向裁掉，只露一行。
-    <span className="line-clamp-2 font-normal text-[var(--gr-slate)] [overflow-wrap:anywhere]" title={text}>
+    <span className="line-clamp-2 font-normal text-[var(--gr-slate)] [overflow-wrap:anywhere]">
       {text}
     </span>
   );
@@ -471,16 +472,23 @@ export function TasksPage() {
             <h2>任务清单</h2>
             <p>{stages.length} 个阶段 · {tasks.length} 项任务</p>
           </div>
-          <label className="studio-filter">
-            筛选状态
-            <select value={statusFilter} onChange={event => {
-              setStatusFilter(event.target.value);
-              setSelected([]);
-            }}>
-              <option value="">全部状态</option>
-              {STATUS_OPTIONS.map(value => <option key={value} value={value}>{TASK_STATUS_LABEL[value]}</option>)}
-            </select>
-          </label>
+          <div className="studio-filter">
+            <span>筛选状态</span>
+            <Select
+              ariaLabel="筛选状态"
+              size="sm"
+              className="min-w-[156px]"
+              value={statusFilter}
+              options={[
+                { value: '', label: '全部状态' },
+                ...STATUS_OPTIONS.map((value) => ({ value, label: TASK_STATUS_LABEL[value] })),
+              ]}
+              onChange={(value) => {
+                setStatusFilter(value);
+                setSelected([]);
+              }}
+            />
+          </div>
         </header>
       )}
       {tasks.length > 0 && calendar && overdueCount + dueSoonCount + blockedCount > 0 ? (
@@ -563,12 +571,20 @@ export function TasksPage() {
                   <li key={task.taskId} className="studio-task-card" data-testid="task-card">
                     <div className="flex items-start justify-between gap-2">
                       {selecting && (
-                        <label className="studio-pick-task">
-                          <input type="checkbox" aria-label={`选择${task.title}`}
-                            checked={selected.includes(task.taskId)} disabled={bulkBusy}
-                            onChange={e => setSelected(e.target.checked
-                              ? [...selected, task.taskId] : selected.filter(id => id !== task.taskId))} />
-                        </label>
+                        <div className="studio-pick-task">
+                          <Checkbox
+                            aria-label={`选择${task.title}`}
+                            checked={selected.includes(task.taskId)}
+                            disabled={bulkBusy}
+                            onCheckedChange={(checked) =>
+                              setSelected(
+                                checked === true
+                                  ? [...selected, task.taskId]
+                                  : selected.filter((id) => id !== task.taskId),
+                              )
+                            }
+                          />
+                        </div>
                       )}
                       <div className="min-w-0 flex-1">{renderTitle(task)}</div>
                       <div className="flex shrink-0 items-center gap-0.5">

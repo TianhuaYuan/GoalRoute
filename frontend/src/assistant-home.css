@@ -17,7 +17,7 @@
 .assistant-home__attention svg { width: 16px; height: 16px; }
 .assistant-home__goals ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--gr-studio-rule); border-radius: 14px; background: var(--card); }
 .assistant-home__goals li + li { border-top: 1px solid var(--gr-hairline); }
-.assistant-home__goals li a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 10px 14px; border-radius: 8px; transition: background-color 150ms ease; }
+.assistant-home__goals li a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 10px 14px; border-radius: 8px; transition: background-color 150ms var(--gr-ease-breath); }
 .assistant-home__goals li a:hover { background: var(--gr-primary-bg); }
 .assistant-home__goals li strong, .assistant-home__goals li small { display: block; overflow-wrap: anywhere; }
 .assistant-home__goals li small { color: var(--gr-muted); margin-top: 4px; }

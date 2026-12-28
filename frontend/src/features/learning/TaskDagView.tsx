@@ -135,7 +135,7 @@ interface TaskDagViewProps {
   dark: boolean;
 }
 
-export function TaskDagView({ tasks, selectedTaskId, onSelectTask, hoveredTaskId, onHoverTask, onFocusTask, dark }: TaskDagViewProps) {
+export function TaskDagView({ tasks, selectedTaskId, onSelectTask, hoveredTaskId, onHoverTask, onFocusTask, dark: _dark }: TaskDagViewProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<CustomTaskNodeData>>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([] as Edge[]);
   const [layoutDirection, setLayoutDirection] = useState<LayoutDirection>('TB');
@@ -195,9 +195,9 @@ export function TaskDagView({ tasks, selectedTaskId, onSelectTask, hoveredTaskId
         panOnDrag={[1, 2]}
         onNodeClick={(_, node) => onSelectTask(node.id)}
       >
-        <MiniMap nodeStrokeWidth={3} zoomable pannable nodeColor={() => 'var(--m3-primary)'} maskColor={dark ? 'rgba(5, 8, 20, 0.72)' : 'rgba(238, 244, 252, 0.72)'} />
+        <MiniMap nodeStrokeWidth={3} zoomable pannable nodeColor={() => 'var(--gr-accent)'} maskColor="var(--gr-overlay)" />
         <Controls showInteractive={false} />
-        <Background variant={BackgroundVariant.Dots} gap={12} size={1} color={dark ? 'rgba(148, 163, 184, 0.24)' : 'rgba(37, 99, 235, 0.22)'} />
+        <Background variant={BackgroundVariant.Dots} gap={12} size={1} color="var(--gr-border)" />
         <Panel position="top-right" className="gr-v2-card rounded-md p-2 shadow-lg">
           <h3 className="mb-2 text-sm font-semibold text-[var(--m3-on-surface)]">布局方向</h3>
           <div className="flex gap-2">

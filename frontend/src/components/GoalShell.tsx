@@ -98,16 +98,26 @@ function GoalTabNav({
   return (
     <>
       <div className="studio-goal-picker">
-        <label>
-          <span>当前视图</span>
-          <select value={pathname.replace(/\/$/, '')} onChange={(event) => navigate(event.target.value)}>
-            <option value={base}>概览</option>
-            <optgroup label="阶段任务">{TASK_VIEWS.map((view) =>
-              <option key={view.leaf} value={`${base}/${view.leaf}`}>任务{view.label}</option>)}</optgroup>
-            {TABS.filter((tab) => tab.key !== 'overview' && tab.key !== 'tasks').map((tab) =>
-              <option key={tab.key} value={tab.key === 'sessions' ? goalChatPath(base.slice('/goals/'.length)) : `${base}/${tab.to}`}>{tab.label}{tab.key === 'planning' && pending ? ' · 待确认' : ''}</option>)}
-          </select>
-        </label>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 text-xs font-medium text-muted-foreground">当前视图</span>
+          <Select
+            ariaLabel="当前视图"
+            size="sm"
+            value={pathname.replace(/\/$/, '')}
+            options={[
+              { value: base, label: '概览' },
+              ...TASK_VIEWS.map((view) => ({
+                value: `${base}/${view.leaf}`,
+                label: `任务${view.label}`,
+              })),
+              ...TABS.filter((tab) => tab.key !== 'overview' && tab.key !== 'tasks').map((tab) => ({
+                value: tab.key === 'sessions' ? goalChatPath(base.slice('/goals/'.length)) : `${base}/${tab.to}`,
+                label: `${tab.label}${tab.key === 'planning' && pending ? ' · 待确认' : ''}`,
+              })),
+            ]}
+            onChange={(value) => navigate(value)}
+          />
+        </div>
         <Link to={goalChatPath(base.slice('/goals/'.length))} className="studio-backlink shrink-0">
             <MessagesSquare size={15} aria-hidden="true" />打开目标对话
         </Link>
@@ -297,7 +307,7 @@ export function GoalShell() {
     <div className="w-full min-w-0">
       {leaf === 'sessions' ? <header className="studio-chat-goal-head">
         <Link to={base} className="studio-backlink"><ChevronLeft size={14} aria-hidden="true" />目标概览</Link>
-        <h1 title={goal.title}>{goal.title}</h1>
+        <h1>{goal.title}</h1>
         <div className="studio-chat-goal-actions">
           {pending && <Button asChild variant="outline" size="sm"><Link to={`${base}/planning`}>方案待确认</Link></Button>}
           <DropdownMenu>
@@ -321,7 +331,6 @@ export function GoalShell() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h1
             className="m-0 min-w-0 break-words text-2xl font-semibold tracking-[-0.02em] text-foreground max-md:text-lg"
-            title={goal.title}
           >
             {goal.title}
           </h1>

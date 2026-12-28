@@ -15,8 +15,8 @@ export const DAG_NODE_HEIGHT = 120;
 export const DAG_NODE_SEP = 50;
 export const DAG_RANK_SEP = 100;
 
-export const PARENT_EDGE_COLOR = '#6b7280';
-export const DEP_EDGE_COLOR = '#a3a3a3';
+export const PARENT_EDGE_COLOR = 'var(--gr-text-secondary)';
+export const DEP_EDGE_COLOR = 'var(--gr-text-muted)';
 
 /** 把任务列表转成边：父子上限用虚线，deps 用实线；两端任一不在列表内的边丢弃（与上游一致）。 */
 export function buildTaskDagEdges(tasks: TaskDagTask[]): Edge[] {

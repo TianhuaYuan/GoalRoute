@@ -35,9 +35,10 @@ function Probe() {
 }
 
 describe('theme tokens', () => {
-  it('品牌常量保持墨绿主色，深浅主题只切换 data-theme', () => {
-    expect(BRAND.accent).toBe('#0E6B5C');
-    expect(BRAND.accentDark).toBe('#5FC9B3');
+  it('品牌常量对齐 tokens.css 单一主强调色与统一字体，深浅主题切换 data-theme', () => {
+    expect(BRAND.accent).toBe('#0071E3');
+    expect(BRAND.accentDark).toBe('#2997FF');
+    expect(BRAND.fontFamily).toContain('Inter');
     expect(BRAND.fontFamily).toContain('PingFang SC');
   });
 });

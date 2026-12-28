@@ -219,7 +219,8 @@ describe('TasksPage 到期提醒', () => {
       renderPage(makeStore(async () => fullCalendar, {
         goals: [goal], stages: [stage], tasks, logs: [], proposals: [],
       }, { setTaskStatus }));
-      fireEvent.change(await screen.findByLabelText('筛选状态'), { target: { value: 'BLOCKED' } });
+      fireEvent.click(await screen.findByRole('combobox', { name: '筛选状态' }));
+      fireEvent.click(await screen.findByRole('option', { name: '受阻' }));
       expect(screen.getAllByTestId('task-card')).toHaveLength(1);
       fireEvent.change(screen.getByLabelText('搜索任务'), { target: { value: '不存在' } });
       fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));

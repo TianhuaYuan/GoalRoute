@@ -98,20 +98,18 @@ export interface MiniChartProps {
   showLegend?: boolean;
 }
 
-/** Fallback hues when CSS vars are unavailable; readable on light + dark surfaces.（LeAgent 原文） */
-const SERIES_FALLBACK = ['#0ea5e9', '#22c55e', '#7c3aed', '#f59e0b', '#f43f5e'];
+import { getChartPalette, readCssToken } from '../../../shared/styles/themeTokens';
 
-/** LeAgent `useChartCss` 的 GoalRoute 版：从皮肤令牌读取图表配色，读不到就用回退值。 */
 function useChartCss() {
   return useMemo(() => {
-    const style = getComputedStyle(document.documentElement);
-    const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+    const palette = getChartPalette();
     return {
-      text: read('--m3-on-surface', '#0f172a'),
-      textMuted: read('--m3-on-surface-muted', '#5b5b61'),
-      border: read('--m3-hairline-strong', '#cbd5e1'),
-      surface: read('--m3-card', '#ffffff'),
-      primary: read('--m3-primary', SERIES_FALLBACK[0]),
+      text: palette.text,
+      textMuted: palette.axis,
+      border: readCssToken('--gr-border-strong'),
+      surface: palette.bg,
+      primary: palette.accent,
+      series: palette.series,
     };
   }, []);
 }
@@ -165,7 +163,7 @@ export function MiniChart({ title, categories, series, kind = 'line', height = 2
       type: kind === 'bar' ? ('bar' as const) : ('line' as const),
       data: rows.map((row) => row[`s${index}`]),
       smooth: true,
-      itemStyle: { color: index === 0 ? css.primary : SERIES_FALLBACK[index % SERIES_FALLBACK.length] },
+      itemStyle: { color: index === 0 ? css.primary : css.series[index % css.series.length] },
       areaStyle: kind === 'area' ? { opacity: 0.22 } : undefined,
     }));
     return {

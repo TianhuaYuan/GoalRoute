@@ -181,10 +181,12 @@ describe('BoardPage', () => {
     const other = { ...stage, stageId: 's2', title: '复盘', order: 2 };
     renderPage(makeStore({ ...state, stages: [stage, other], tasks: [tasks[0], { ...tasks[1], stageId: 's2' }] }, { setTaskStatus }));
     const filter = await screen.findByRole('combobox', { name: '阶段' });
-    fireEvent.change(filter, { target: { value: 's2' } });
+    fireEvent.click(filter);
+    fireEvent.click(await screen.findByRole('option', { name: '复盘' }));
     expect(screen.queryByText('待办任务')).toBeNull();
     expect(screen.getByLabelText('受阻列，共 1 项')).toBeTruthy();
-    fireEvent.change(filter, { target: { value: '' } });
+    fireEvent.click(filter);
+    fireEvent.click(await screen.findByRole('option', { name: '全部阶段' }));
     expect(screen.getByLabelText('待办列，共 1 项')).toBeTruthy();
     expect(setTaskStatus).not.toHaveBeenCalled();
   });
@@ -281,12 +283,12 @@ describe('BoardPage', () => {
     await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
   });
 
-  it('空列只说一句没有任务，拖拽说明收进 title', async () => {
+  it('空列只说一句没有任务，且不渲染原生 title 属性', async () => {
     renderPage(makeStore(state));
 
     const empties = await screen.findAllByText(/^没有.+任务$/);
     expect(empties.length).toBe(2);
-    expect(empties[0].closest('[title]')?.getAttribute('title')).toContain('拖到这一列');
+    expect(empties[0].closest('[title]')).toBeNull();
   });
 
   it('点卡片标题进入编辑，失焦保存走同一个字段更新', async () => {

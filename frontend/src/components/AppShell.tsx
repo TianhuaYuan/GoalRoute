@@ -317,14 +317,14 @@ export function AppShell() {
               <FolderOpen size={15} aria-hidden="true" />
               <span>{goal.title}</span>
               {hasPending ? (
-                <span className="studio-goal-dot" title="有待确认方案" aria-hidden="true" />
+                <span className="studio-goal-dot" aria-hidden="true" />
               ) : ownTasks.length > 0 ? (
                 <span className="studio-goal-badge" aria-hidden="true">{doneCount}/{ownTasks.length}</span>
               ) : null}
             </Link>
             {mode === 'api' && (
               <Link className="studio-goal-overview" to={overviewPath}
-                aria-label={`查看目标概览：${goal.title}`} title="查看目标概览">
+                aria-label={`查看目标概览：${goal.title}`}>
                 <FileText size={15} aria-hidden="true" />
               </Link>
             )}

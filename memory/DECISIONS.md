@@ -71,6 +71,7 @@
 - **影响范围**：全仓治理入口、`.githooks/`、`scripts/harness_check.py` 与 `.github/workflows/ci.yml`。
 
 ### D14 · 前端 v2 多皮肤空间星图与 API-Only 架构（2026-12-12）
+- **状态**：Superseded in part by D17（保留 Feature-First、TanStack Query、API-Only 与真机验收；视觉语言与 4 皮肤由 D17 取代）
 - **决策**：重构为 Feature-First + 4 皮肤 `tokens-v2.css` + `@xyflow/react` + ECharts 6 + TanStack Query，真实路径严格 API-Only，改动须过桌面/移动真机验证。
 - **依据**：[`../docs/decisions/0014-前端v2架构与多皮肤空间星图设计.md`](../docs/decisions/0014-前端v2架构与多皮肤空间星图设计.md)
 - **影响范围**：`frontend/src/features/`、`frontend/src/shared/` 与浏览器验收流程。
@@ -84,3 +85,8 @@
 - **决策**：在 `D13` 之上新增 `memory/`（五件套 + `archive/`）、`plans/`（唯一现行看板 + 交付与三类历史归档）、`GEMINI.md` 入口别名与只读 `scripts/memory_check.py`；与 `docs/active/`（分支临时态，合入前删）物理分层，互不冲突。
 - **依据**：[`../docs/decisions/0016-项目记忆与计划看板体系.md`](../docs/decisions/0016-项目记忆与计划看板体系.md)
 - **影响范围**：`AGENTS.md`、`GEMINI.md`、`memory/`、`plans/`、`scripts/memory_check.py`、`Makefile` 与 CI。
+
+### D17 · 全站前端按 `porter-frontend-aesthetics` 全面重构（2026-12-28）
+- **决策**：部分取代 `D14`；废除 4 皮肤暗黑极光与毛玻璃，收口至单一令牌源 `tokens.css`（默认浅色 + 暗色达标）、清零 `agent-ui/` 与裸原生控件，并设立 `frontend_aesthetics_check.py` 零命中门禁，先预览确认再推送。
+- **依据**：[`../docs/decisions/0017-前端审美体系与工作台全面重构.md`](../docs/decisions/0017-前端审美体系与工作台全面重构.md)
+- **影响范围**：`frontend/src/` 全量样式与页面、`scripts/frontend_aesthetics_check.py` 与前端门禁单测。
