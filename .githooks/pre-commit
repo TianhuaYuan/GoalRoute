@@ -18,4 +18,5 @@ else
   "$PYTHON_BIN" -B scripts/harness_check.py
 fi
 
+"$PYTHON_BIN" -B scripts/memory_check.py
 "$PYTHON_BIN" -B scripts/scan_secrets.py
