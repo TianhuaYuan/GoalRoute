@@ -1,5 +1,5 @@
 import { MotionConfig } from 'motion/react';
-import { lazy, Suspense } from 'react';
+import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { IS_API } from './data/source';
 import { LoginPage } from './features/auth/LoginPage';
@@ -40,15 +40,54 @@ function WorkspaceRoute() {
   );
 }
 
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || '界面渲染出现异常' };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // 兜底捕获子视图渲染异常，防止整页黑屏
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--gr-bg,#09090b)] p-6 text-[var(--gr-text,#f4f4f5)]">
+        <div className="w-full max-w-[420px] rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center">
+          <h2 className="text-[16px] font-semibold">当前视图遇到了一点小问题</h2>
+          <p className="mt-2 text-[13px] text-zinc-400">{this.state.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false, message: '' });
+              window.location.href = '/';
+            }}
+            className="mt-5 inline-flex h-9 items-center justify-center rounded-lg bg-[#ededed] px-4 text-[13px] font-medium text-[#111215] hover:bg-white"
+          >
+            恢复工作台
+          </button>
+        </div>
+      </div>
+    );
+  }
+}
+
 export function AppRoutes() {
   return (
-    <MotionConfig reducedMotion="user" transition={GR_SPRINGS.snappy}>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<WorkspaceRoute />} />
-        <Route path="/v2" element={<Navigate to="/" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </MotionConfig>
+    <AppErrorBoundary>
+      <MotionConfig reducedMotion="user" transition={GR_SPRINGS.snappy}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<WorkspaceRoute />} />
+          <Route path="/v2" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </MotionConfig>
+    </AppErrorBoundary>
   );
 }

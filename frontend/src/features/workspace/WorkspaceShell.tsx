@@ -160,6 +160,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     analytics,
     replyingSessionId,
     streamingText,
+    chatWhiteboxEvents,
+    chatStreamState,
     selectGoal: setActiveGoalId,
     selectSession: setActiveSessionId,
     createGoal,
@@ -208,6 +210,13 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   const handleWhiteboxEvent = useCallback((event: GoalRouteWhiteboxEvent) => {
     setWhiteboxEvents((prev) => [...prev.slice(-59), event as unknown as GoalRouteCustomEvent]);
   }, []);
+
+  const mergedWhiteboxEvents = useMemo<GoalRouteCustomEvent[]>(() => {
+    const live = (chatWhiteboxEvents ?? []) as unknown as GoalRouteCustomEvent[];
+    if (live.length === 0) return whiteboxEvents;
+    if (whiteboxEvents.length === 0) return live;
+    return [...live, ...whiteboxEvents].slice(-60);
+  }, [chatWhiteboxEvents, whiteboxEvents]);
   const [patrolAlerts, setPatrolAlerts] = useState<PatrolAlertDto[]>([]);
   const [cognitiveProfile, setCognitiveProfile] = useState<CognitiveProfileDto | null>(null);
 
@@ -1241,7 +1250,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                       proposal={proposal}
                       dark={dark}
                       initialView={studioView}
-                      whiteboxEvents={whiteboxEvents}
+                      whiteboxEvents={mergedWhiteboxEvents}
                       onOpenTask={(taskId) => setSelectedTaskId(taskId)}
                       onProposalCreated={retryLoad}
                     />
@@ -1344,7 +1353,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                           : null
                       }
                       compact
-                      whiteboxEvents={whiteboxEvents as unknown as GoalRouteWhiteboxEvent[]}
+                      whiteboxEvents={mergedWhiteboxEvents as unknown as GoalRouteWhiteboxEvent[]}
+                      streamState={chatStreamState}
                       onWhiteboxEvent={handleWhiteboxEvent}
                       onGenUiAction={({ cardType, data }) => {
                         if (cardType === 'pareto_compare' || cardType === 'capacity_tune') {

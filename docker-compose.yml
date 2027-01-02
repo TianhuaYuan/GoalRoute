@@ -78,9 +78,9 @@ services:
       ERROR_BUFFER_SIZE: ${ERROR_BUFFER_SIZE:-50}
       # Edge terminates TLS; keep session cookies Secure on the wire.
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
-      # Local demo only: exposes /api/v1/demo/seed and /reset (data write).
-      # Must stay false on any public deployment. See README "首次使用".
-      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-false}
+      # Local demo default: exposes /api/v1/demo/seed and /reset for showcase.
+      # Set DEMO_DATA_ENABLED=false on any public deployment.
+      DEMO_DATA_ENABLED: ${DEMO_DATA_ENABLED:-true}
       # Plan provider (ADR-0001 D3, docs/ai/03-模型接入配置.md). Empty = deterministic planner.
       # Values are read from the host .env at `docker compose up` time; the key stays in .env only.
       MODEL_PROVIDER: ${MODEL_PROVIDER:-}

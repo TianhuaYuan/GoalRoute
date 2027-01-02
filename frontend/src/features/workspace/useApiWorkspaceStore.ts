@@ -214,6 +214,8 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
     chatLoading: chat.chatLoading,
     replyingSessionId: chat.replyingSessionId,
     streamingText: chat.streamingText,
+    chatWhiteboxEvents: chat.whiteboxEvents,
+    chatStreamState: chat.streamState,
     canUndoApply: false,
     loading,
     loadError,

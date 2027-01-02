@@ -290,3 +290,35 @@
 - **`POST /api/v1/learning/review-cards/{cardId}/grade`**
   - 请求体：`{ "quality": 0 | 1 | 2 | 3 | 4 | 5 }`（复用 `services/memory/sm2.py` 算法更新 `easinessFactor`、`intervalDays`、`repetitions`、`dueDate`）
   - 响应：`{ "cardId": "...", "easinessFactor": 2.6, "intervalDays": 6, "repetitions": 2, "nextDueDate": "2027-01-08" }`
+
+---
+
+## 6. Round 3 终极闭环扩展契约（2026 Q4–2027 Q1 四大前沿特性）
+
+### 6.1 可验证推理深度与约束证明（B1 & F2，零新表）
+- `POST /api/v1/goals/{goalId}/simulate-pareto` 请求体新增可选字段 `"reasoningDepth": "fast" | "balanced" | "deep"`（默认 `"balanced"`，对应 1 / 3 / 5 轮对抗验证）；
+- 响应体可选新增只读 `verificationTrace` 对象：
+  ```json
+  {
+    "depth": "deep",
+    "roundsRun": 3,
+    "scoreProgression": [68, 82, 91],
+    "challengerFindings": [{ "round": 1, "scenario": "周三容量尖峰", "issue": "...", "fix": "..." }],
+    "constraintProofs": [{ "rule": "COMPLETED_IMMUTABLE", "status": "verified", "checkedCount": 3 }],
+    "musSteps": ["初始硬约束 12 条", "二分删减至 5 条", "收敛最小冲突核 3 条"]
+  }
+  ```
+
+### 6.2 夜间复盘整理（Sleep-Time Compute）与个人方法卡（B2 独占迁移 `0014_personal_skills_and_dream` & F3）
+- 新增表 `personal_skills`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `slug`, `title`, `trigger_condition`, `strategy`, `markdown_body`, `enabled (bool, default true)`, `confidence (float)`, `source_log_count (int)`, `created_at`, `updated_at`。
+- **`POST /api/v1/assistant/dream-consolidate`**（一键触发夜间深度整理）：扫描真实 `execution_logs`/`tasks`/`goal_audits`，压缩更新 `user_memory_items` 并提炼/更新 `personal_skills`，返回：
+  `{ "durationMs": 42, "optimismRatio": 1.36, "consolidatedMemories": 3, "supersededMemories": 1, "morningBrief": "...", "distilledSkills": [PersonalSkillDto] }`
+- **`GET /api/v1/assistant/skills`** → `{ "items": [PersonalSkillDto] }`（每项含 `skillId, slug, title, triggerCondition, strategy, markdownBody, enabled, confidence, sourceLogCount, updatedAt`）
+- **`PATCH /api/v1/assistant/skills/{skillId}`**（开关 `enabled` 或编辑 `title/triggerCondition/strategy`）→ `PersonalSkillDto`
+- **`DELETE /api/v1/assistant/skills/{skillId}`** → `204 No Content`（跨用户 `404`）
+
+### 6.3 原生对外双协议：MCP Server + A2A Agent Card + 主动心跳推微信（B3 & F3，零新表）
+- **`GET /.well-known/agent.json`**（公开只读 A2A Agent Discovery Card，不含任何用户敏感数据）：返回标准 `{ "name": "GoalRoute Personal Execution OS", "version": "3.0.0", "protocol": "a2a/1.0", "mcpEndpoint": "/mcp", "capabilities": [...], "skills": [...] }`。
+- **`POST /mcp`**（标准 JSON-RPC 2.0 MCP Server 端点，支持 `initialize`、`tools/list`、`tools/call`，支持会话 Cookie 或 `X-MCP-Token` 鉴权；暴露只读查询工具 `get_today_focus` / `get_cognitive_profile` / `list_patrol_alerts` 与受控提案工具 `simulate_replan` / `create_friction_break_proposal`，写操作一律只建待审 Proposal 绝不绕过 Confirm Apply）。
+- **`GET /api/v1/integrations/mcp/manifest`**（登录后可查）：返回已注册工具清单、协议状态及面向 Cursor / Claude Desktop / OpenClaw 的一键可复制配置片段 `clientSnippets`。
+- **`POST /api/v1/channels/heartbeat/dispatch`**（触发一次真实主动巡检并推送至微信模拟器消息流）：返回 `{ "dispatched": true, "alertCount": 2, "wechatMessage": WeChatMessageDto, "brief": "..." }`。

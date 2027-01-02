@@ -1,6 +1,8 @@
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 import type { GoalInput, LogOutcome, TaskStatus } from '../../types';
+import type { ChatState } from '../assistant/agui/chatState';
+import type { GoalRouteWhiteboxEvent } from '../assistant/agui/wsClient';
 import type { V2WeekPoint } from '../goals/goalMappers';
 import type {
   V2ChatSession,
@@ -69,6 +71,10 @@ export interface V2WorkspaceStore {
   replyingSessionId: string | null;
   /** 流式回复中的实时文本 */
   streamingText: string | null;
+  /** 实时 AG-UI WS 白盒事件流（真实后端模式由 useApiChatStore 产出） */
+  chatWhiteboxEvents?: GoalRouteWhiteboxEvent[];
+  /** 实时 AG-UI WS 归约后的会话流状态 */
+  chatStreamState?: ChatState;
   canUndoApply: boolean;
   /** 首次加载目标列表与当前目标详情 */
   loading: boolean;
