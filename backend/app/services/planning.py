@@ -1,4 +1,4 @@
-"""Source snapshots, command normalisation, server-side diffs and the dev planner.
+"""Source snapshots, command normalisation, server-side diffs and local deterministic planner.
 
 Contract references: §3.3 (Proposal), §3.4 (commands + diffs), §5.1.3 (re-check).
 This module never writes formal goal/stage/task rows.
@@ -19,6 +19,7 @@ a proposal may keep or reduce an existing overload but never add to it.
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -30,6 +31,12 @@ from app.core.errors import ApiError
 from app.core.timezone import USER_TIMEZONE
 from app.models.entities import ExecutionLog, Goal, Stage, Task
 from app.schemas.proposals import StageDraft, TaskDraft
+from app.services.goal_draft import (
+    ParsedTaskItem,
+    extract_tasks_from_text,
+    parse_chinese_date,
+    parse_chinese_duration,
+)
 
 STAGE_FIELDS = ("title", "order")
 TASK_FIELDS = (
@@ -554,19 +561,150 @@ def _validate_weekly_capacity(
     return violations
 
 
-def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
-    """Deterministic local planner — NOT a model call.
+_GENERIC_PLAN_REQUEST_RE = re.compile(
+    r"^(?:请)?(?:帮我)?(?:重新)?(?:生成|制定|调整|优化|规划|排一下|安排一下|整理一下)?(?:一份|一个|这周|本周|下周)?(?:学习|工作|执行|详细)?(?:计划|方案|排期|日程)[。！!？?]*$"
+)
 
-    It keeps every existing stage/task untouched and adds a fixed set of new
-    tasks. It exists only to exercise persistence, diffing and confirm while
-    the model provider stays unimplemented (ADR-0001 D3).
 
-    Since D-2026-11-13-08 the three new tasks are placed capacity-aware: a new
-    task never lands in a calendar week that is already saturated by existing
-    non-COMPLETED tasks when a week with headroom exists between today and
-    the goal deadline (forward scan first, then backward). This keeps the
-    fallback satisfying quality criterion Q1 by construction, which the eval
-    set asserts for every case since version 3.
+def _clean_goal_subject(title: str | None) -> str:
+    raw = (title or "").strip()
+    if raw.startswith("演示 · "):
+        raw = raw[len("演示 · ") :].strip()
+    return (raw[:28] or "当前目标").strip()
+
+
+def _build_topic_tasks(goal: Goal) -> tuple[tuple[str, float, str], ...]:
+    """Build 3 concrete topic-anchored tasks tailored to the user's real goal."""
+    subject = _clean_goal_subject(goal.title)
+    category = (goal.category or "").strip().lower()
+    combined = f"{subject} {goal.description or ''} {goal.completion_criteria or ''}"
+
+    if category in {"健康", "health", "fitness"} or any(
+        k in combined for k in ("跑步", "健身", "体能", "锻炼", "耐力", "减肥", "作息", "睡眠")
+    ):
+        return (
+            (
+                f"建立「{subject}」基础节律与首周适应训练",
+                0.25,
+                f"完成「{subject}」首周基础训练并记录体感与耗时。",
+            ),
+            (
+                f"推进「{subject}」核心强度训练与状态打卡",
+                0.6,
+                f"按节奏完成「{subject}」主体训练并留存达标数据。",
+            ),
+            (
+                f"评估「{subject}」阶段体能表现并调整后续配速",
+                0.95,
+                goal.completion_criteria or f"汇总「{subject}」阶段数据并确定下阶段节奏。",
+            ),
+        )
+
+    if category in {"项目", "工程", "project", "work", "工作"} or any(
+        k in combined for k in ("系统", "接口", "开发", "论文", "答辩", "毕设", "毕业设计", "压测", "部署", "架构", "项目")
+    ):
+        return (
+            (
+                f"明确「{subject}」核心交付范围与关键里程碑",
+                0.25,
+                f"输出「{subject}」可检查的任务拆解清单与验收口径。",
+            ),
+            (
+                f"完成「{subject}」主体功能实现与关键路径验证",
+                0.6,
+                f"跑通「{subject}」核心交付物并验证关键场景无阻塞。",
+            ),
+            (
+                f"开展「{subject}」全链路自检与成果交付总结",
+                0.95,
+                goal.completion_criteria or f"完成「{subject}」最终验收并归档复盘结论。",
+            ),
+        )
+
+    if category in {"学习", "learning", "study"} or any(
+        k in combined for k in ("学习", "备考", "考试", "考研", "雅思", "刷题", "算法", "课程", "语法", "Python", "python", "Rust", "SQL")
+    ):
+        return (
+            (
+                f"梳理「{subject}」核心知识脉络与重点清单",
+                0.25,
+                f"整理出「{subject}」结构化学习要点与首周练习范围。",
+            ),
+            (
+                f"完成「{subject}」核心专题实操与进阶练习",
+                0.6,
+                f"独立完成「{subject}」重点题型或实战案例并记录难点。",
+            ),
+            (
+                f"针对「{subject}」薄弱项查漏补缺并验收成果",
+                0.95,
+                goal.completion_criteria or f"完成「{subject}」综合自测并归档错题与心得。",
+            ),
+        )
+
+    return (
+        (
+            f"拆解「{subject}」起步行动清单与首周交付点",
+            0.25,
+            f"明确「{subject}」首阶段可执行步骤并完成起步产出。",
+        ),
+        (
+            f"推进「{subject}」核心执行环节与阶段成果沉淀",
+            0.6,
+            f"交付「{subject}」主体阶段产出并记录关键进展。",
+        ),
+        (
+            f"检验「{subject}」最终达成度并整理后续改进项",
+            0.95,
+            goal.completion_criteria or f"核对「{subject}」达成情况并完成阶段总结。",
+        ),
+    )
+
+
+def _extract_concrete_intent_tasks(
+    goal: Goal,
+    today: date,
+    intent: str | None,
+) -> list[ParsedTaskItem]:
+    """Extract real user-specified tasks from ``intent`` (or rich multi-task ``goal.description``)."""
+    if intent and intent.strip():
+        cleaned_intent = intent.strip()
+        if not _GENERIC_PLAN_REQUEST_RE.fullmatch(cleaned_intent):
+            extracted = extract_tasks_from_text(cleaned_intent, today)
+            if extracted:
+                has_concrete_signal = len(extracted) >= 2 or any(
+                    item.due_date is not None
+                    or item.planned_minutes is not None
+                    or len(item.title) >= 4
+                    for item in extracted
+                )
+                if has_concrete_signal:
+                    return extracted
+
+    desc = (goal.description or "").strip()
+    if desc and "演示数据" not in desc:
+        desc_tasks = extract_tasks_from_text(desc, today)
+        if len(desc_tasks) >= 2 and any(
+            item.due_date is not None or item.planned_minutes is not None
+            for item in desc_tasks
+        ):
+            return desc_tasks
+
+    return []
+
+
+def design_plan(
+    goal: Goal,
+    snapshot: dict[str, Any],
+    intent: str | None = None,
+) -> list[dict[str, Any]]:
+    """Deterministic capacity-aware local planner with real Chinese task extraction.
+
+    Keeps every existing stage/task untouched (including ``COMPLETED -> KEEP``)
+    and either converts user-specified tasks extracted from ``intent`` /
+    ``goal.description`` directly into scheduled commands (preserving task
+    titles, parsed due dates, and durations) or generates 3 topic-anchored
+    tasks tailored to the goal's real subject.
     """
 
     # 「今天」必须与 stats/calendar 用同一口径（用户时区），否则服务器 UTC 已跨天、
@@ -582,7 +720,7 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
                 "targetId": stage["stageId"],
                 "localRef": None,
                 "after": None,
-                "reason": "Dev planner keeps existing stages.",
+                "reason": "保留现有阶段结构，不破坏既有安排。",
             }
         )
     for task in snapshot["tasks"]:
@@ -593,10 +731,11 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
                 "targetId": task["taskId"],
                 "localRef": None,
                 "after": None,
-                "reason": "Dev planner keeps existing tasks.",
+                "reason": "保留现有任务及其当前进度状态。",
             }
         )
 
+    subject = _clean_goal_subject(goal.title)
     if not stages:
         commands.append(
             {
@@ -604,22 +743,21 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
                 "entityType": "STAGE",
                 "targetId": None,
                 "localRef": "new-stage-1",
-                "after": {"title": "起步阶段", "order": 1},
-                "reason": "First stage for an empty goal.",
+                "after": {"title": f"{subject} · 核心执行阶段"[:200], "order": 1},
+                "reason": "为目标建立初始执行阶段。",
             }
         )
         stage_ref = "new-stage-1"
     else:
         stage_ref = stages[-1]["stageId"]
 
-    minutes = max(int((goal.weekly_available_minutes or 180) / 3), 15)
+    weekly = goal.weekly_available_minutes
     start = goal.due_date or (today + timedelta(days=21))
     span = max((start - today).days, 0)
-    weekly = goal.weekly_available_minutes
 
     # Weekly load (Monday-start ISO weeks, same basis as criterion Q1) of the
-    # kept non-COMPLETED tasks with a due date; the new tasks are placed
-    # against this map so no week is pushed past `weeklyAvailableMinutes`.
+    # kept non-COMPLETED tasks with a due date; new tasks are placed against
+    # this map so no week is pushed past `weeklyAvailableMinutes`.
     loads: dict[date, int] = {}
     if weekly:
         for task in snapshot["tasks"]:
@@ -632,31 +770,78 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     def _week_start(day: date) -> date:
         return day - timedelta(days=day.weekday())
 
-    def _place(due: date) -> date:
-        """Return `due` unchanged when its week has headroom, else the first
-        week (forward, bounded by the goal deadline; then backward, bounded
-        by today) that still fits `minutes`. If nothing fits, keep `due` —
-        a documented limitation that the eval set never reaches."""
-        if not weekly:
+    def _place(due: date, task_minutes: int, *, allow_beyond_start: bool = False) -> date:
+        """Return ``due`` unchanged when its week has headroom, else scan for a fitting week."""
+        if not weekly or weekly <= 0:
             return due
+        upper = max(start, due) if allow_beyond_start else start
         forward = due
-        while forward <= start:
+        while forward <= upper:
             week = _week_start(forward)
-            if loads.get(week, 0) + minutes <= weekly:
+            if loads.get(week, 0) + task_minutes <= weekly:
                 return forward
             forward = week + timedelta(days=7)
         backward = _week_start(due) - timedelta(days=7)
         while backward >= _week_start(today):
-            if loads.get(backward, 0) + minutes <= weekly:
+            if loads.get(backward, 0) + task_minutes <= weekly:
                 return max(backward, today)
             backward -= timedelta(days=7)
+        if allow_beyond_start:
+            # Scan up to 8 extra weeks forward if user explicitly supplied many tasks
+            extra = _week_start(upper) + timedelta(days=7)
+            for _ in range(8):
+                if loads.get(extra, 0) + task_minutes <= weekly:
+                    return extra
+                extra += timedelta(days=7)
         return due
 
-    steps = (("定义目标与资料", 0.25), ("主体练习与产出", 0.6), ("复盘与巩固", 0.95))
-    for offset, (title, ratio) in enumerate(steps, start=1):
+    extracted_items = _extract_concrete_intent_tasks(goal, today, intent)
+    if extracted_items:
+        total_items = len(extracted_items)
+        fallback_minutes = max(
+            15,
+            min(int((weekly or 180) / max(total_items, 3)), 90),
+        )
+        for offset, item in enumerate(extracted_items, start=1):
+            task_minutes = item.planned_minutes if item.planned_minutes is not None else fallback_minutes
+            if weekly and weekly > 0 and task_minutes > weekly:
+                task_minutes = weekly
+            if item.due_date is not None:
+                due = _place(item.due_date, task_minutes, allow_beyond_start=True)
+            else:
+                ratio = offset / float(total_items + 1)
+                default_due = today + timedelta(days=int(span * ratio)) if span else today
+                due = _place(default_due, task_minutes, allow_beyond_start=True)
+            if weekly and weekly > 0:
+                wk = _week_start(due)
+                loads[wk] = loads.get(wk, 0) + task_minutes
+            commands.append(
+                {
+                    "operation": "CREATE",
+                    "entityType": "TASK",
+                    "targetId": None,
+                    "localRef": f"new-task-{offset}",
+                    "after": {
+                        "title": item.title,
+                        "stageRef": stage_ref,
+                        "parentTaskRef": None,
+                        "status": "TODO",
+                        "dueDate": due.isoformat(),
+                        "priority": item.priority or goal.priority,
+                        "plannedMinutes": task_minutes,
+                        "completionCriteria": f"按时完成「{item.title}」并核对产出结果。",
+                    },
+                    "reason": "根据用户描述精准抽取的具体任务与排期安排。",
+                }
+            )
+        return commands
+
+    minutes = max(int((weekly or 180) / 3), 15)
+    topic_steps = _build_topic_tasks(goal)
+    for offset, (title, ratio, criteria) in enumerate(topic_steps, start=1):
         due = today + timedelta(days=int(span * ratio)) if span else today
-        due = _place(due)
-        if weekly:
+        due = _place(due, minutes)
+        if weekly and weekly > 0:
             week = _week_start(due)
             loads[week] = loads.get(week, 0) + minutes
         commands.append(
@@ -673,10 +858,26 @@ def design_plan(goal: Goal, snapshot: dict[str, Any]) -> list[dict[str, Any]]:
                     "dueDate": due.isoformat(),
                     "priority": goal.priority,
                     "plannedMinutes": minutes,
-                    "completionCriteria": goal.completion_criteria
-                    or "完成该项产出并记录结果。",
+                    "completionCriteria": criteria,
                 },
-                "reason": "Deterministic dev planner (not a model).",
+                "reason": "结合目标主题与每周可用时间预算生成的阶段执行任务。",
             }
         )
     return commands
+
+
+__all__ = [
+    "ParsedTaskItem",
+    "STAGE_FIELDS",
+    "TASK_FIELDS",
+    "capture_recent_execution_logs",
+    "capture_source",
+    "design_plan",
+    "evaluate_commands",
+    "extract_tasks_from_text",
+    "has_effective_change",
+    "invalid_proposal",
+    "normalize_commands",
+    "parse_chinese_date",
+    "parse_chinese_duration",
+]

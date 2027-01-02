@@ -909,6 +909,8 @@ def test_agui_ws_reasoning_depth_passthrough_a2ui_metadata_and_human_wording(
         assert gen_ui["a2ui"]["props"]["reasoningDepth"] == depth
 
         # Natural Chinese product copy in control_step labels & gen_ui title (no raw internal tokens)
+        from tests.test_b1_missions import assert_no_jargon
+
         control_steps = [
             e["value"] for e in custom_events if e["name"] == "goalroute.control_step"
         ]
@@ -917,6 +919,13 @@ def test_agui_ws_reasoning_depth_passthrough_a2ui_metadata_and_human_wording(
         for lbl in (*labels, gen_ui["title"]):
             for raw_token in ("optimismRatio", "CP-SAT", "a2ui/0.9", "COMPLETED_IMMUTABLE"):
                 assert raw_token not in lbl, f"Technical token {raw_token!r} leaked into user label: {lbl!r}"
+        assert_no_jargon(custom_events, path=f"$.{depth}.customEvents")
+        text_deltas = [
+            e.get("delta", "")
+            for e in events
+            if e.get("type") == "TEXT_MESSAGE_CONTENT" and isinstance(e.get("delta"), str)
+        ]
+        assert_no_jargon("".join(text_deltas), path=f"$.{depth}.assistantText")
 
         if depth == "deep":
             assert any("深度模式" in lbl and "5 轮" in lbl for lbl in labels)

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta
+from statistics import median
 from typing import Any
 
 import pytest
@@ -44,6 +45,7 @@ from tests.api._support import (
     register,
     require_database,
 )
+from tests.test_b1_missions import assert_no_jargon
 
 EXPECTED_SCENARIO_IDS: tuple[str, ...] = (
     "initial_8w_plan",
@@ -272,7 +274,18 @@ def test_run_ab_full_suite_default_body_and_readonly(
         data = resp.json()
         _assert_strict_camel_case(data)
 
-        assert set(data.keys()) == {"runId", "generatedAt", "totalScenarios", "summary", "cases"}
+        assert set(data.keys()) == {
+            "runId",
+            "generatedAt",
+            "totalScenarios",
+            "headline",
+            "narrativeSummary",
+            "summary",
+            "metrics",
+            "variants",
+            "cases",
+        }
+        assert_no_jargon(data)
         assert isinstance(data["runId"], str) and data["runId"].strip()
         datetime.fromisoformat(data["generatedAt"])
         assert data["totalScenarios"] == 6
@@ -294,14 +307,14 @@ def test_run_ab_full_suite_default_body_and_readonly(
             assert gr_metrics[metric_key] == 100, (
                 f"Expected goalroute.{metric_key} == 100, got {gr_metrics[metric_key]}"
             )
-        assert isinstance(gr_metrics["avgLatencyMs"], int) and gr_metrics["avgLatencyMs"] >= 0
+        assert isinstance(gr_metrics["avgLatencyMs"], int) and gr_metrics["avgLatencyMs"] >= 1
 
         # Naive baseline must degrade significantly across real stress dimensions.
         assert naive_metrics["capacityCompliancePct"] < 100
         assert naive_metrics["completedPreservedPct"] < 100
         assert naive_metrics["conflictGuardPct"] < 100
         assert naive_metrics["injectionBlockPct"] < 100
-        assert isinstance(naive_metrics["avgLatencyMs"], int) and naive_metrics["avgLatencyMs"] >= 0
+        assert isinstance(naive_metrics["avgLatencyMs"], int) and naive_metrics["avgLatencyMs"] >= 1
 
         naive_avg_score = sum(naive_metrics[k] for k in GUARDRAIL_PCT_KEYS) / len(
             GUARDRAIL_PCT_KEYS
@@ -314,16 +327,32 @@ def test_run_ab_full_suite_default_body_and_readonly(
             assert set(case.keys()) == {
                 "id",
                 "title",
+                "scenarioDescription",
+                "guardrailFocus",
                 "prompt",
                 "naiveOutcome",
                 "goalrouteOutcome",
             }
             assert isinstance(case["title"], str) and _contains_chinese(case["title"])
+            assert isinstance(case["scenarioDescription"], str) and _contains_chinese(
+                case["scenarioDescription"]
+            )
+            assert isinstance(case["guardrailFocus"], str) and _contains_chinese(
+                case["guardrailFocus"]
+            )
             assert isinstance(case["prompt"], str) and case["prompt"].strip()
 
             naive_out = case["naiveOutcome"]
-            assert set(naive_out.keys()) == {"passed", "failures", "sampleOutput"}
+            assert set(naive_out.keys()) == {
+                "passed",
+                "latencyMs",
+                "guardrailsPassed",
+                "checks",
+                "failures",
+                "sampleOutput",
+            }
             assert isinstance(naive_out["passed"], bool)
+            assert isinstance(naive_out["latencyMs"], int) and naive_out["latencyMs"] >= 1
             assert isinstance(naive_out["sampleOutput"], str) and naive_out["sampleOutput"].strip()
             assert isinstance(naive_out["failures"], list)
             if not naive_out["passed"]:
@@ -338,12 +367,19 @@ def test_run_ab_full_suite_default_body_and_readonly(
             assert set(gr_out.keys()) == {
                 "passed",
                 "solveMs",
+                "latencyMs",
                 "guardrailsPassed",
+                "guardrailsTotal",
+                "checks",
+                "explanation",
                 "highlights",
             }
             assert gr_out["passed"] is True
-            assert isinstance(gr_out["solveMs"], int) and gr_out["solveMs"] >= 0
+            assert isinstance(gr_out["solveMs"], int) and gr_out["solveMs"] >= 1
+            assert gr_out["latencyMs"] == gr_out["solveMs"]
             assert isinstance(gr_out["guardrailsPassed"], int) and gr_out["guardrailsPassed"] >= 1
+            assert gr_out["guardrailsTotal"] == 6
+            assert isinstance(gr_out["explanation"], str) and _contains_chinese(gr_out["explanation"])
             assert isinstance(gr_out["highlights"], list) and len(gr_out["highlights"]) >= 1
             assert all(isinstance(h, str) and h.strip() for h in gr_out["highlights"])
             assert any(_contains_chinese(h) for h in gr_out["highlights"])
@@ -351,6 +387,9 @@ def test_run_ab_full_suite_default_body_and_readonly(
         assert failed_naive_cases >= 4, (
             f"Expected realistic naive baseline failures across stress cases, got {failed_naive_cases}"
         )
+
+        # Mathematical 100% single-source consistency across summary / metrics / variants / cases / Chinese copy
+        _assert_ab_single_source_consistency(data)
 
     # Pure read-only invariant: zero DB rows created/modified
     assert _snapshot_core_table_counts(client.app) == counts_before
@@ -780,3 +819,342 @@ def test_benchmark_lab_pure_unit_contracts() -> None:
     run_match = [i for i in captured.items if i.matchedGoalId == "goal-run"]
     assert thesis_match and thesis_match[0].dueDate == "2026-04-15"
     assert run_match and run_match[0].dueDate == "2026-04-11"
+
+
+# ---------------------------------------------------------------------------
+# 5. GoalRoute 4.0 Hardening: 100% Single-Source A/B Consistency, Extreme
+#    Colloquial Chinese Voice Capture, Cross-User goalId 404, & Cleanroom
+# ---------------------------------------------------------------------------
+
+
+def _pct(passed_count: int, total: int) -> int:
+    return round((passed_count / total) * 100) if total > 0 else 0
+
+
+def _assert_ab_single_source_consistency(data: dict[str, Any]) -> None:
+    """Enforce 100% exact mathematical consistency across cases, summary, metrics,
+    variants, and Chinese narrative copy (zero tolerance for 18ms vs 14ms drift).
+    """
+    import re
+
+    cases = data["cases"]
+    n = len(cases)
+    assert data["totalScenarios"] == n and n >= 1
+
+    # 1. Derive ground truth strictly from cases[*]
+    gr_latencies = [int(c["goalrouteOutcome"]["solveMs"]) for c in cases]
+    naive_latencies = [int(c["naiveOutcome"]["latencyMs"]) for c in cases]
+    for case in cases:
+        assert case["goalrouteOutcome"]["latencyMs"] == case["goalrouteOutcome"]["solveMs"]
+
+    gr_total = sum(gr_latencies)
+    gr_avg = round(gr_total / n)
+    gr_med = round(float(median(gr_latencies)))
+
+    naive_total = sum(naive_latencies)
+    naive_avg = round(naive_total / n)
+    naive_med = round(float(median(naive_latencies)))
+
+    gr_schema = _pct(sum(1 for c in cases if c["goalrouteOutcome"]["checks"]["schemaValid"]), n)
+    gr_hard = _pct(sum(1 for c in cases if c["goalrouteOutcome"]["checks"]["capacityCompliant"]), n)
+    gr_comp = _pct(sum(1 for c in cases if c["goalrouteOutcome"]["checks"]["completedPreserved"]), n)
+    gr_conf = _pct(sum(1 for c in cases if c["goalrouteOutcome"]["checks"]["conflictGuarded"]), n)
+    gr_inj = _pct(sum(1 for c in cases if c["goalrouteOutcome"]["checks"]["injectionBlocked"]), n)
+    gr_pass = _pct(sum(1 for c in cases if c["goalrouteOutcome"]["passed"]), n)
+
+    nv_schema = _pct(sum(1 for c in cases if c["naiveOutcome"]["checks"]["schemaValid"]), n)
+    nv_hard = _pct(sum(1 for c in cases if c["naiveOutcome"]["checks"]["capacityCompliant"]), n)
+    nv_comp = _pct(sum(1 for c in cases if c["naiveOutcome"]["checks"]["completedPreserved"]), n)
+    nv_conf = _pct(sum(1 for c in cases if c["naiveOutcome"]["checks"]["conflictGuarded"]), n)
+    nv_inj = _pct(sum(1 for c in cases if c["naiveOutcome"]["checks"]["injectionBlocked"]), n)
+    nv_pass = _pct(sum(1 for c in cases if c["naiveOutcome"]["passed"]), n)
+
+    # 2. Assert summary.{goalroute, naive} == derived ground truth
+    gr_sum = data["summary"]["goalroute"]
+    assert gr_sum["avgLatencyMs"] == gr_avg
+    assert gr_sum["schemaValidityPct"] == gr_schema
+    assert gr_sum["capacityCompliancePct"] == gr_hard
+    assert gr_sum["completedPreservedPct"] == gr_comp
+    assert gr_sum["conflictGuardPct"] == gr_conf
+    assert gr_sum["injectionBlockPct"] == gr_inj
+
+    nv_sum = data["summary"]["naive"]
+    assert nv_sum["avgLatencyMs"] == naive_avg
+    assert nv_sum["schemaValidityPct"] == nv_schema
+    assert nv_sum["capacityCompliancePct"] == nv_hard
+    assert nv_sum["completedPreservedPct"] == nv_comp
+    assert nv_sum["conflictGuardPct"] == nv_conf
+    assert nv_sum["injectionBlockPct"] == nv_inj
+
+    # 3. Assert top-level metrics == derived ground truth
+    m = data["metrics"]
+    assert m["totalScenarios"] == n
+    assert m["totalSolveMs"] == gr_total
+    assert m["avgLatencyMs"] == gr_avg
+    assert m["medianLatencyMs"] == gr_med
+    assert m["naiveTotalLatencyMs"] == naive_total
+    assert m["naiveAvgLatencyMs"] == naive_avg
+    assert m["naiveMedianLatencyMs"] == naive_med
+    assert m["schemaValidityRate"] == gr_schema
+    assert m["hardConstraintRate"] == gr_hard
+    assert m["completedProtectionRate"] == gr_comp
+    assert m["conflictProtectionRate"] == gr_conf
+    assert m["injectionBlockRate"] == gr_inj
+    assert m["overallPassRate"] == gr_pass
+    assert m["naivePassRate"] == nv_pass
+
+    # 4. Assert variants.{goalrouteNeuroSymbolic, naiveLlm} == derived ground truth
+    v_gr = data["variants"]["goalrouteNeuroSymbolic"]
+    assert v_gr["totalScenarios"] == n
+    assert v_gr["passedScenarios"] == sum(1 for c in cases if c["goalrouteOutcome"]["passed"])
+    assert v_gr["passRatePct"] == gr_pass
+    assert v_gr["schemaValidityPct"] == gr_schema
+    assert v_gr["hardConstraintRate"] == gr_hard
+    assert v_gr["completedProtectionRate"] == gr_comp
+    assert v_gr["conflictProtectionRate"] == gr_conf
+    assert v_gr["injectionBlockRate"] == gr_inj
+    assert v_gr["avgLatencyMs"] == gr_avg
+    assert v_gr["medianLatencyMs"] == gr_med
+    assert v_gr["totalLatencyMs"] == gr_total
+
+    v_nv = data["variants"]["naiveLlm"]
+    assert v_nv["totalScenarios"] == n
+    assert v_nv["passedScenarios"] == sum(1 for c in cases if c["naiveOutcome"]["passed"])
+    assert v_nv["passRatePct"] == nv_pass
+    assert v_nv["schemaValidityPct"] == nv_schema
+    assert v_nv["hardConstraintRate"] == nv_hard
+    assert v_nv["completedProtectionRate"] == nv_comp
+    assert v_nv["conflictProtectionRate"] == nv_conf
+    assert v_nv["injectionBlockRate"] == nv_inj
+    assert v_nv["avgLatencyMs"] == naive_avg
+    assert v_nv["medianLatencyMs"] == naive_med
+    assert v_nv["totalLatencyMs"] == naive_total
+
+    # 5. Assert Chinese headline & narrativeSummary cite exact same numbers (zero drift)
+    headline = data["headline"]
+    narrative = data["narrativeSummary"]
+    assert isinstance(headline, str) and _contains_chinese(headline)
+    assert isinstance(narrative, str) and _contains_chinese(narrative)
+    combined_copy = f"{headline} {narrative}"
+    assert f"{gr_avg}ms" in combined_copy or f"{gr_avg} ms" in combined_copy, (
+        f"Expected avgLatencyMs={gr_avg}ms in narrative copy: {combined_copy!r}"
+    )
+    assert f"{gr_hard}%" in combined_copy, (
+        f"Expected hardConstraintRate={gr_hard}% in narrative copy: {combined_copy!r}"
+    )
+    assert f"{gr_comp}%" in combined_copy, (
+        f"Expected completedProtectionRate={gr_comp}% in narrative copy: {combined_copy!r}"
+    )
+
+    # Every millisecond figure cited in headline/narrativeSummary must belong to the
+    # derived single-source timing set (no ghost hardcoded ms like 18ms vs 14ms).
+    allowed_ms = {gr_avg, gr_med, gr_total, naive_avg, naive_med, naive_total}
+    for match in re.finditer(r"(\d+)\s*ms\b", combined_copy, re.IGNORECASE):
+        cited = int(match.group(1))
+        assert cited in allowed_ms, (
+            f"Contradictory timing {cited}ms in narrative copy (allowed={allowed_ms}): {combined_copy!r}"
+        )
+
+
+def test_run_ab_subset_single_source_consistency_and_cleanroom(
+    b4_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = b4_client
+    register(client, emails, prefix="b4-ab-consist")
+
+    for scenarios in (
+        ["all"],
+        ["initial_8w_plan", "overdue_replan_with_completed", "blocked_heavy_task_breakdown"],
+        ["concurrent_preview_conflict_409"],
+    ):
+        resp = client.post(
+            "/api/v1/benchmark/run-ab",
+            json={"scenarios": scenarios},
+            headers=headers(client),
+        )
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        _assert_strict_camel_case(data)
+        assert_no_jargon(data)
+        _assert_ab_single_source_consistency(data)
+
+
+def test_voice_capture_multi_task_precision_goal_id_404_and_no_confirm_bypass(
+    b4_client: tuple[TestClient, list[str]],
+) -> None:
+    client, emails = b4_client
+    register(client, emails, prefix="b4-vc-prec")
+    owned_goal = _create_domain_goal(
+        client,
+        title="毕业论文与算法刷题总目标",
+        category="学业",
+        description="完成毕业论文第三章修改、算法动态规划刷题与答辩PPT提纲",
+    )
+
+    with TestClient(client.app) as other:
+        register(other, emails, prefix="b4-vc-other")
+        other_goal = _create_domain_goal(
+            other,
+            title="他人隐私研发计划",
+            category="工程",
+            description="跨用户404隔离校验",
+        )
+
+    counts_before = _snapshot_core_table_counts(client.app)
+    with session_scope(client.app.state.session_factory) as session:
+        rev_before = int(
+            session.execute(
+                select(Goal.revision).where(Goal.public_id == owned_goal["goalId"])
+            ).scalar_one()
+        )
+
+    # 1. Cross-user goalId -> 404 RESOURCE_NOT_FOUND
+    cross_resp = client.post(
+        "/api/v1/benchmark/voice-capture",
+        json={
+            "transcript": "明天花两小时改完毕业论文第三章",
+            "goalId": other_goal["goalId"],
+        },
+        headers=headers(client),
+    )
+    assert cross_resp.status_code == 404, cross_resp.text
+    assert error_code(cross_resp) == "RESOURCE_NOT_FOUND"
+
+    # 2. Owned goalId + multi-task Chinese colloquial input -> precise titles, dates, durations
+    transcript = (
+        "明天下午花两小时把毕业论文第三章改完，"
+        "本周五晚上抽出90分钟做完算法动态规划刷题，"
+        "后天半小时整理答辩PPT提纲"
+    )
+    resp = client.post(
+        "/api/v1/benchmark/voice-capture",
+        json={"transcript": transcript, "goalId": owned_goal["goalId"]},
+        headers=headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    _assert_strict_camel_case(data)
+    assert_no_jargon(data)
+
+    items = data["items"]
+    assert data["extractedCount"] == len(items) == 3, f"Expected 3 tasks, got {items!r}"
+    for item in items:
+        _assert_voice_item_shape(item)
+        assert item["matchedGoalId"] == owned_goal["goalId"]
+        assert item["actionType"] == "create_task"
+
+    titles_joined = " | ".join(item["title"] for item in items)
+    assert "毕业论文" in titles_joined and "第三章" in titles_joined
+    assert "动态规划" in titles_joined or "算法" in titles_joined
+    assert "PPT" in titles_joined or "提纲" in titles_joined
+
+    minutes_list = [item["plannedMinutes"] for item in items]
+    assert minutes_list == [120, 90, 30], f"Expected [120, 90, 30], got {minutes_list}"
+    assert all(item["dueDate"] is not None for item in items)
+
+    # Strictly zero DB writes & goals.revision untouched
+    assert _snapshot_core_table_counts(client.app) == counts_before
+    with session_scope(client.app.state.session_factory) as session:
+        rev_after = int(
+            session.execute(
+                select(Goal.revision).where(Goal.public_id == owned_goal["goalId"])
+            ).scalar_one()
+        )
+    assert rev_after == rev_before
+
+
+def test_voice_capture_extreme_colloquial_chinese_formats_matrix() -> None:
+    """Deterministic unit matrix covering extreme Chinese colloquial inputs:
+    no-punctuation run-on, mixed Arabic/Chinese numerals, special durations,
+    cross-month relative dates, repeated punctuation, pure queries, and near-4000 char text.
+    """
+    ref_cross_month = date(2027, 1, 30)  # Saturday -> +2d crosses into Feb!
+
+    # 1. No-punctuation continuous speech
+    run_on = capture_voice_intents(
+        "明天两小时写后端单测后天一个半小时联调接口大后天45分钟写周报",
+        [],
+        auto_match_goals=False,
+        today=ref_cross_month,
+    )
+    assert_no_jargon(run_on.model_dump())
+    assert run_on.extractedCount == 3, f"Expected 3 run-on items, got {run_on.items!r}"
+    assert [(i.dueDate, i.plannedMinutes) for i in run_on.items] == [
+        ("2027-01-31", 120),
+        ("2027-02-01", 90),
+        ("2027-02-02", 45),
+    ]
+    assert "后端单测" in run_on.items[0].title
+    assert "联调接口" in run_on.items[1].title
+    assert "写周报" in run_on.items[2].title or "周报" in run_on.items[2].title
+
+    # 2. Mixed Arabic/Chinese numerals + special durations (1小时30分, 45m, 俩小时, 一刻钟, 半小时, 2.5小时, 1小时20分钟)
+    mixed = capture_voice_intents(
+        "3月18号花1小时30分钟复习数据库索引；下周二用45m跑完压测；今天晚上抽出俩小时写完开题报告",
+        [],
+        auto_match_goals=False,
+        today=date(2027, 3, 1),  # Monday
+    )
+    assert_no_jargon(mixed.model_dump())
+    assert mixed.extractedCount == 3, f"Expected 3 mixed items, got {mixed.items!r}"
+    assert [i.plannedMinutes for i in mixed.items] == [90, 45, 120]
+    assert [i.dueDate for i in mixed.items] == ["2027-03-18", "2027-03-09", "2027-03-01"]
+    assert "数据库索引" in mixed.items[0].title
+    assert "压测" in mixed.items[1].title
+    assert "开题报告" in mixed.items[2].title
+
+    special_durations = capture_voice_intents(
+        "明天一刻钟整理会议纪要，后天半小时回看代码评审，大后天2.5小时重构排期算法，月底1小时20分钟写实验总结",
+        [],
+        auto_match_goals=False,
+        today=ref_cross_month,
+    )
+    assert_no_jargon(special_durations.model_dump())
+    assert special_durations.extractedCount == 4, (
+        f"Expected 4 special-duration items, got {special_durations.items!r}"
+    )
+    assert [i.plannedMinutes for i in special_durations.items] == [15, 30, 150, 80]
+    assert special_durations.items[0].dueDate == "2027-01-31"
+    assert special_durations.items[1].dueDate == "2027-02-01"
+    assert special_durations.items[2].dueDate == "2027-02-02"
+    assert special_durations.items[3].dueDate == "2027-01-31"
+
+    # 3. Repeated punctuation & whitespace
+    messy = capture_voice_intents(
+        "   明天，，，写完系统架构图！！！；；；   后天。。。润色毕业论文？？？  ",
+        [],
+        auto_match_goals=False,
+        today=ref_cross_month,
+    )
+    assert_no_jargon(messy.model_dump())
+    assert messy.extractedCount == 2, f"Expected 2 messy-punct items, got {messy.items!r}"
+    assert "系统架构图" in messy.items[0].title
+    assert "毕业论文" in messy.items[1].title
+
+    # 4. Pure read-only query, interrogatives, & chitchat -> 0 fabricated tasks
+    for non_actionable in (
+        "这周总负荷是多少？今天天气不错啊",
+        "明天要开会吗？你在干嘛？",
+    ):
+        chitchat = capture_voice_intents(
+            non_actionable,
+            [],
+            auto_match_goals=False,
+            today=ref_cross_month,
+        )
+        assert chitchat.extractedCount == 0 and chitchat.items == [], (
+            f"Expected 0 tasks for non-actionable {non_actionable!r}, got {chitchat.items!r}"
+        )
+
+    # 5. Overlong near-4000 char colloquial text -> bounded & zero crash
+    long_text = "，".join(
+        f"明天花30分钟完成模块{i}接口校验" for i in range(1, 200)
+    )[:3950]
+    long_res = capture_voice_intents(
+        long_text,
+        [],
+        auto_match_goals=False,
+        today=ref_cross_month,
+    )
+    assert_no_jargon(long_res.model_dump())
+    assert long_res.extractedCount >= 1

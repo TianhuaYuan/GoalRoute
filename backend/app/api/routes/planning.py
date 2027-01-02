@@ -508,6 +508,29 @@ def create_attempt(
                 raise ApiError(504, "GENERATION_TIMED_OUT", "Generation timed out.")
             return _attempt_response(_attempt_out(session, fresh, goal), 200)
 
+        created_tasks = sum(
+            1
+            for cmd in commands
+            if cmd.get("operation") == "CREATE" and cmd.get("entityType") == "TASK"
+        )
+        updated_tasks = sum(
+            1
+            for cmd in commands
+            if cmd.get("operation") == "UPDATE" and cmd.get("entityType") == "TASK"
+        )
+        kept_tasks = sum(
+            1
+            for cmd in commands
+            if cmd.get("operation") == "KEEP" and cmd.get("entityType") == "TASK"
+        )
+        summary_parts: list[str] = []
+        if created_tasks:
+            summary_parts.append(f"新增 {created_tasks} 项任务")
+        if updated_tasks:
+            summary_parts.append(f"调整 {updated_tasks} 项任务")
+        if kept_tasks:
+            summary_parts.append(f"保留 {kept_tasks} 项既有任务")
+        change_desc = "、".join(summary_parts) or "整理阶段与任务安排"
         proposal = Proposal(
             user_id=user.id,
             goal_id=goal.id,
@@ -520,7 +543,7 @@ def create_attempt(
             source_snapshot=snapshot,
             commands=commands,
             diffs=diffs,
-            summary=f"Planner output via provider={provider_name}.",
+            summary=f"已围绕「{goal.title}」生成待审规划方案：{change_desc}，确认后将统一生效。",
         )
         persist_started = time.perf_counter()
         session.add(proposal)
