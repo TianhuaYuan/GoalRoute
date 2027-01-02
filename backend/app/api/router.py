@@ -9,6 +9,7 @@ from starlette.routing import WebSocketRoute
 
 from app.api.routes.agent_sessions import router as agent_sessions_router
 from app.api.routes.assistant import router as assistant_router
+from app.api.routes.audio_studio import audio_studio_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.benchmark import benchmark_router
 from app.api.routes.calendar_global import router as calendar_global_router
@@ -21,6 +22,7 @@ from app.api.routes.execution_logs import router as execution_logs_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
 from app.api.routes.learning_review import router as learning_review_router
+from app.api.routes.life_rpg import life_rpg_router
 from app.api.routes.mcp_a2a import root_router as mcp_a2a_root_router
 from app.api.routes.mcp_a2a import v1_router as mcp_a2a_v1_router
 from app.api.routes.memory import router as memory_router
@@ -77,3 +79,6 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(benchmark_router, prefix="/api/v1")
     # GoalRoute 3.0 B5: real GitHub connector pull, RFC 5545 .ics export, weekly brief.
     app.include_router(connectors_export_router, prefix="/api/v1")
+    # GoalRoute 4.0 W13: Life RPG growth chronicle and real audio/subtitle studio.
+    app.include_router(life_rpg_router, prefix="/api/v1")
+    app.include_router(audio_studio_router, prefix="/api/v1")
