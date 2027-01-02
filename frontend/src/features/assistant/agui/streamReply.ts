@@ -2,11 +2,19 @@
 // Distinguishes transport/handshake failure (safe for HTTP fallback) from a server-side
 // RUN_ERROR (do not re-run the real model a second time).
 import type { BaseEvent } from '@ag-ui/core';
-import { agentSocketUrl, createOrderer, frameToEvent } from './wsClient';
+import {
+  agentSocketUrl,
+  createOrderer,
+  frameToEvent,
+  parseWhiteboxEvent,
+  type GoalRouteWhiteboxEvent,
+} from './wsClient';
 
 export interface StreamReplyOptions {
   /** Called for every assistant text delta, in arrival order. */
   onDelta?: (text: string) => void;
+  /** Called for every parsed GoalRoute §4 whitebox event, in sequence order. */
+  onWhiteboxEvent?: (event: GoalRouteWhiteboxEvent) => void;
   /** Overall budget for the run; the HTTP route allows MODEL_TIMEOUT_SECONDS per model call. */
   timeoutMs?: number;
 }
@@ -47,6 +55,8 @@ export function streamReply(
     const onEvent = (event: BaseEvent) => {
       const eventRunId = (event as { runId?: string }).runId;
       if (eventRunId && eventRunId !== runId) return;
+      const whitebox = parseWhiteboxEvent(event);
+      if (whitebox) options.onWhiteboxEvent?.(whitebox);
       if (event.type === 'TEXT_MESSAGE_CONTENT') {
         const delta = (event as { delta?: string }).delta ?? '';
         if (delta) options.onDelta?.(delta);

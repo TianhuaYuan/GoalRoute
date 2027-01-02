@@ -1,5 +1,17 @@
-// Copied from huynguyengl99/pydantic-ai-ws-agent (MIT), web/src/lib/chat-state.ts. GoalRoute adaptation: none beyond the header.
+// Adapted from huynguyengl99/pydantic-ai-ws-agent (MIT), web/src/lib/chat-state.ts.
+// GoalRoute 2.0 extension: backward-compatible whitebox telemetry & generative UI card state
+// driven by AG-UI CUSTOM `goalroute.*` events (shared contract §4).
 import type { BaseEvent, Interrupt, Message } from "@ag-ui/core";
+import {
+  parseWhiteboxEvent,
+  type ControlStepPayload,
+  type CriticEvalPayload,
+  type GenUiCardType,
+  type GoalRouteWhiteboxEvent,
+  type GuardrailEvalPayload,
+  type MemoryRecallPayload,
+  type SolverTelemetryPayload,
+} from "./wsClient";
 
 export interface TaskItem {
   id: number;
@@ -29,7 +41,14 @@ export type ChatItem =
       interrupts: Interrupt[];
       resolved: "approved" | "denied" | "remote" | null;
     }
-  | { kind: "error"; id: string; detail: string };
+  | { kind: "error"; id: string; detail: string }
+  | {
+      kind: "gen_ui_card";
+      id: string;
+      cardType: GenUiCardType;
+      title: string;
+      data: Record<string, unknown>;
+    };
 
 export interface Toast {
   id: string;
@@ -43,6 +62,11 @@ export interface ChatState {
   toasts: Toast[];
   suggestions: string[];
   running: boolean;
+  controlSteps: ControlStepPayload[];
+  memoryRecalls: MemoryRecallPayload[];
+  latestCriticEval: CriticEvalPayload | null;
+  latestSolverTelemetry: SolverTelemetryPayload | null;
+  latestGuardrailEval: GuardrailEvalPayload | null;
 }
 
 export const initialState: ChatState = {
@@ -51,10 +75,16 @@ export const initialState: ChatState = {
   toasts: [],
   suggestions: [],
   running: false,
+  controlSteps: [],
+  memoryRecalls: [],
+  latestCriticEval: null,
+  latestSolverTelemetry: null,
+  latestGuardrailEval: null,
 };
 
 export type ChatAction =
   | { type: "event"; event: BaseEvent }
+  | { type: "whitebox_event"; event: GoalRouteWhiteboxEvent }
   | { type: "sent_prompt" }
   | { type: "resolved_approval"; id: string; approved: boolean }
   | { type: "dismiss_toast"; id: string }
@@ -94,6 +124,71 @@ function updateTool(
       ? { ...item, ...change }
       : item,
   );
+}
+
+function upsertControlStep(
+  steps: ControlStepPayload[],
+  next: ControlStepPayload,
+): ControlStepPayload[] {
+  const index = steps.findIndex((step) => step.stepKey === next.stepKey);
+  if (index === -1) return [...steps, next];
+  return [...steps.slice(0, index), next, ...steps.slice(index + 1)];
+}
+
+/** Apply a single parsed GoalRoute §4 whitebox event incrementally onto ChatState. */
+export function applyWhiteboxEvent(
+  state: ChatState,
+  whitebox: GoalRouteWhiteboxEvent,
+): ChatState {
+  switch (whitebox.name) {
+    case "goalroute.control_step":
+      return {
+        ...state,
+        controlSteps: upsertControlStep(state.controlSteps, whitebox.value),
+      };
+    case "goalroute.memory_recall":
+      return {
+        ...state,
+        memoryRecalls: [...state.memoryRecalls, whitebox.value],
+      };
+    case "goalroute.critic_eval":
+      return {
+        ...state,
+        latestCriticEval: whitebox.value,
+      };
+    case "goalroute.solver_telemetry":
+      return {
+        ...state,
+        latestSolverTelemetry: whitebox.value,
+      };
+    case "goalroute.guardrail_eval":
+      return {
+        ...state,
+        latestGuardrailEval: whitebox.value,
+      };
+    case "goalroute.gen_ui_card":
+      return {
+        ...state,
+        items: [
+          ...state.items,
+          {
+            kind: "gen_ui_card",
+            id: uid(),
+            cardType: whitebox.value.cardType,
+            title: whitebox.value.title,
+            data: whitebox.value.data,
+          },
+        ],
+      };
+  }
+}
+
+/** Fold an array of GoalRoute whitebox events onto an optional base ChatState. */
+export function reduceWhiteboxEvents(
+  events: GoalRouteWhiteboxEvent[],
+  base: ChatState = initialState,
+): ChatState {
+  return events.reduce(applyWhiteboxEvent, base);
 }
 
 /**
@@ -270,12 +365,18 @@ function applyEvent(state: ChatState, event: BaseEvent): ChatState {
         const value = field<{ prompts?: string[] }>(event, "value");
         return { ...state, suggestions: value?.prompts ?? [] };
       }
-      if (name !== "notification") return state;
-      const value = field<{ title: string; body: string }>(event, "value");
-      return {
-        ...state,
-        toasts: [...state.toasts, { id: uid(), ...value }],
-      };
+      if (name === "notification") {
+        const value = field<{ title: string; body: string }>(event, "value");
+        return {
+          ...state,
+          toasts: [...state.toasts, { id: uid(), ...value }],
+        };
+      }
+      const whitebox = parseWhiteboxEvent(event);
+      if (whitebox) {
+        return applyWhiteboxEvent(state, whitebox);
+      }
+      return state;
     }
 
     case "RUN_FINISHED": {
@@ -346,6 +447,8 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             : item,
         ),
       };
+    case "whitebox_event":
+      return applyWhiteboxEvent(state, action.event);
     case "event":
       return applyEvent(state, action.event);
   }

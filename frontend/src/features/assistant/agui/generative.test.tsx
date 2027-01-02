@@ -3,7 +3,18 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { approvalRunInput, decideInterrupts, filterStaleDecisions, toDeferredToolResults, toResumeEntries } from './approvalResume';
-import { InvestmentCompareChart, KpiBoard, MiniChart, POMODORO_MINUTES, PomodoroCard, toChartRows } from './GenerativeCards';
+import {
+  CapacityTuneCard,
+  FrictionBreakCard,
+  GenUiCardRenderer,
+  InlineApprovalDiffCard,
+  InvestmentCompareChart,
+  KpiBoard,
+  MiniChart,
+  POMODORO_MINUTES,
+  PomodoroCard,
+  toChartRows,
+} from './GenerativeCards';
 import { PlanCard, planProgress } from './PlanCard';
 import { DataStreamTranslator, SseParser, isDataStreamEvent, readSseStream } from './sseParser';
 
@@ -247,6 +258,171 @@ describe('GenerativeCards (LeAgent KpiBoard / MetricCard / Chart structure)', ()
       expect(screen.getByRole('timer').textContent).toBe('01:00');
       act(() => vi.advanceTimersByTime(120_000));
       expect(onComplete).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
+  it('CapacityTuneCard adjusts weekly capacity, toggles optimism calibration, and projects to roadmap', () => {
+    const onProject = vi.fn();
+    render(
+      <CapacityTuneCard
+        goalId="goal-1"
+        goalTitle="八周 Python 实战"
+        initialWeeklyMinutes={300}
+        optimismRatio={1.38}
+        onProjectToRoadmap={onProject}
+      />,
+    );
+    expect(screen.getByTestId('capacity-hours-readout').textContent).toBe('5.0h');
+    expect(screen.getByTestId('capacity-minutes-readout').textContent).toContain('300m');
+    expect(screen.getByRole('group', { name: '四周负荷水位' }).textContent).toContain('第 1 周');
+
+    const slider = screen.getByRole('slider', { name: '每周可用时长' });
+    fireEvent.change(slider, { target: { value: '480' } });
+    expect(screen.getByTestId('capacity-hours-readout').textContent).toBe('8.0h');
+    expect(screen.getByTestId('capacity-minutes-readout').textContent).toContain('480m');
+
+    const switchBtn = screen.getByRole('switch');
+    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(switchBtn);
+    expect(switchBtn.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: '投射到路线图试算' }));
+    expect(onProject).toHaveBeenCalledWith({
+      weeklyMinutes: 480,
+      effectiveMinutes: 480,
+      optimismRatio: 1.38,
+      calibrationApplied: false,
+      goalId: 'goal-1',
+    });
+  });
+
+  it('FrictionBreakCard toggles simulated micro-step checkboxes and triggers proposal creation', () => {
+    const onCreateProposal = vi.fn();
+    render(
+      <FrictionBreakCard
+        taskId="task-3"
+        goalId="goal-1"
+        taskTitle="函数闭包排查"
+        diagnosis="任务体量 180m 且已受阻，建议先拆出 5 分钟零阻力启动步"
+        microSteps={[
+          { title: '新建 closure_demo.py 写出 3 个空函数签名', plannedMinutes: 5, completionCriteria: '可被 python3 导入' },
+          { title: '补全最简计数器闭包并打印输出', plannedMinutes: 20, completionCriteria: '终端输出 1, 2, 3' },
+        ]}
+        onCreateProposal={onCreateProposal}
+      />,
+    );
+    expect(screen.getByText('5 分钟零阻力起步')).toBeTruthy();
+    expect(screen.getByText(/可被 python3 导入/)).toBeTruthy();
+
+    const step1Check = screen.getByRole('checkbox', { name: /标记微步 1/ });
+    expect(step1Check.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(step1Check);
+    expect(step1Check.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('progressbar', { name: '微步模拟进度' }).getAttribute('aria-valuenow')).toBe('50');
+
+    fireEvent.click(screen.getByRole('button', { name: '生成微步提案' }));
+    expect(onCreateProposal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskId: 'task-3',
+        goalId: 'goal-1',
+        checkedStepIndices: [0],
+      }),
+    );
+  });
+
+  it('InlineApprovalDiffCard shows guardrail badge, completed KEEP lock, and enforces L3 hard block', () => {
+    const onConfirm = vi.fn();
+    const onPreview = vi.fn();
+    const onDefer = vi.fn();
+    const { rerender } = render(
+      <InlineApprovalDiffCard
+        proposalId="prop-1"
+        sourceVersion="sv-5"
+        guardrailTier="L2"
+        guardrailStatus="warn"
+        lockedCompletedCount={2}
+        diffs={[
+          { label: '每周投入', before: '300m', after: '360m', operation: 'UPDATE' },
+          { label: '已完成里程碑', after: '强制保留', operation: 'KEEP', lockedKeep: true },
+        ]}
+        onConfirm={onConfirm}
+        onPreviewDiff={onPreview}
+        onDefer={onDefer}
+      />,
+    );
+    expect(screen.getByText('L2')).toBeTruthy();
+    expect(screen.getByText('需人工复核')).toBeTruthy();
+    expect(screen.getByText(/已锁定 2 项已完成任务/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '预览差异' }));
+    expect(onPreview).toHaveBeenCalledWith({ proposalId: 'prop-1', sourceVersion: 'sv-5' });
+
+    fireEvent.click(screen.getByRole('button', { name: '确认执行' }));
+    expect(onConfirm).toHaveBeenCalledWith({ proposalId: 'prop-1', sourceVersion: 'sv-5' });
+
+    rerender(
+      <InlineApprovalDiffCard
+        proposalId="prop-2"
+        guardrailTier="L3"
+        guardrailStatus="blocked"
+        diffs={[{ label: '敏感操作', after: '删除已完成任务', operation: 'UPDATE' }]}
+        onConfirm={onConfirm}
+      />,
+    );
+    const confirmBtn = screen.getByRole('button', { name: '确认执行' }) as HTMLButtonElement;
+    expect(confirmBtn.disabled).toBe(true);
+    expect(screen.getByText('硬拦截')).toBeTruthy();
+  });
+
+  it('GenUiCardRenderer dispatches pareto_compare and mus_xray compact preview cards', () => {
+    const onAction = vi.fn();
+    const { rerender } = render(
+      <GenUiCardRenderer
+        cardType="pareto_compare"
+        title="帕累托多方案"
+        data={{
+          solverStatus: 'OPTIMAL',
+          solveTimeMs: 36,
+          variants: [
+            { key: 'conservative', label: '稳健保底', estimatedFinishDate: '2027-02-14', peakWeeklyMinutes: 180 },
+            { key: 'sprint', label: '冲刺交付', estimatedFinishDate: '2027-02-05', peakWeeklyMinutes: 300 },
+          ],
+        }}
+        onAction={onAction}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /冲刺交付/ }));
+    fireEvent.click(screen.getByRole('button', { name: /选用「冲刺交付」试算/ }));
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cardType: 'pareto_compare',
+        action: 'select_pareto_variant',
+      }),
+    );
+
+    rerender(
+      <GenUiCardRenderer
+        cardType="mus_xray"
+        title="冲突诊断"
+        data={{
+          summary: '3 条硬约束无法同时成立',
+          coreSize: 3,
+          involves: [{ assumptionId: 'daily:1', descriptor: '当日上限 120m', relaxLabel: '扩容 +60m' }],
+          counterfactuals: [
+            { key: 'delay_secondary', label: '方案 A · 顺延次要任务 +3 天', relaxedAssumptions: ['task_window:t3'] },
+          ],
+        }}
+        onAction={onAction}
+      />,
+    );
+    expect(screen.getByText(/INFEASIBLE · 3 条冲突/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /方案 A · 顺延次要任务/ }));
+    expect(onAction).toHaveBeenCalledWith({
+      cardType: 'mus_xray',
+      action: 'apply_counterfactual',
+      data: { key: 'delay_secondary', relaxedAssumptions: ['task_window:t3'] },
     });
   });
 });
