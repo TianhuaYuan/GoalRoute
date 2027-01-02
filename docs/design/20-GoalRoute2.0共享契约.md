@@ -378,5 +378,90 @@
 - **`DELETE /api/v1/integrations/tokens/{tokenId}`** → `204 No Content`（吊销令牌）。
 - **`POST /mcp`** 扩展鉴权：支持 `Authorization: Bearer gr_pat_...` 或 `X-MCP-Token: gr_pat_...` 解析归属用户。
 - **`POST /api/v1/integrations/mobile/quick-capture`**（支持会话 Cookie+CSRF **或** `Authorization: Bearer gr_pat_...`，供 iOS Shortcuts / Android 手机一键语音/文字捕获）：请求体 `{ "text": "...", "source": "ios_shortcut" | "android" | "mobile_web", "goalId": null }` → 写入待确认收件箱 `pending_telemetry_records` 或解析草案，返回 `{ "captured": true, "recordId", "summary", "parsedTasks": [...] }`（绝不静默污染 `goals.revision`）。
-- **`GET /api/v1/export/calendar.ics?token=gr_pat_...&goalIds=`**（B5 扩展）：支持会话 Cookie **或** 有效 `token` 查询参数（`scope` 为 `calendar_ics` 或 `all`），默认导出全部活跃目标（支持逗号分隔 `goalIds` 多选过滤），供 Apple Calendar / Google Calendar 原生 `webcal://` 订阅自动刷新！
+- **`GET /api/v1/export/calendar.ics?token=gr_pat_...&goalIds=`**（B5 扩展）：支持会话 Cookie **或** 有效 `token` 查询参数（`scope` 为 `calendar_ics` 或 `all`；哈希算法固定为 `hashlib.sha256(plain_token.encode("utf-8")).hexdigest()`，与 `personal_access_tokens.token_hash` 字节对齐；独立单测期若表尚未迁移则安全降级不 500），默认导出全部活跃目标（支持逗号分隔 `goalIds` 多选过滤），供 Apple Calendar / Google Calendar 原生 `webcal://` 订阅自动刷新！
 - **`GET /api/v1/export/upcoming-schedule`**（B5 新增）：返回当前用户真实活跃目标与近期任务列表 `{ "goals": [...], "items": [...] }` 供前端连接器实时预览与勾选导出。
+
+---
+
+## 8. GoalRoute 4.0 个人执行与智能操作系统扩展契约（窗口 11–18 新增 + 全站 18 窗口边界）
+
+### 8.1 伴学与播客工作室（NotebookLM 范式：B6 窗口 13 & F8 窗口 14，零新表）
+- **`POST /api/v1/dojo/goals/{goalId}/synthesize`**
+  - 请求体：`{ "sourceText": "可选用户粘贴的课程讲义/文章/笔记", "focusTaskId": null, "style": "podcast_duo" | "feynman_coach" }`
+  - 行为：读取目标真实 `stages`/`tasks`/`execution_logs` + 可选 `sourceText`（跨用户返回 `404 RESOURCE_NOT_FOUND`），生成结构化知识伴学包：
+    ```json
+    {
+      "goalId": "goal_xxx",
+      "goalTitle": "...",
+      "generatedAt": "...",
+      "concepts": [
+        { "id": "c1", "label": "核心概念", "stageTitle": "...", "mastery": 0.72, "summary": "...", "sourceRef": "任务/讲义出处", "relatedIds": ["c2"] }
+      ],
+      "edges": [{ "source": "c1", "target": "c2", "label": "前置依赖" }],
+      "podcastScript": [
+        { "index": 0, "speaker": "host_a", "speakerName": "林深（主讲）", "text": "...", "durationSec": 14, "conceptId": "c1" },
+        { "index": 1, "speaker": "host_b", "speakerName": "苏澄（追问）", "text": "...", "durationSec": 12, "conceptId": "c1" }
+      ],
+      "quizItems": [
+        { "quizId": "q1", "question": "...", "options": ["A...", "B...", "C...", "D..."], "answerIndex": 1, "explanation": "...", "front": "...", "back": "..." }
+      ],
+      "studyBrief": "..."
+    }
+    ```
+- **`POST /api/v1/dojo/goals/{goalId}/ask`**
+  - 请求体：`{ "question": "...", "sourceText": "" }` → 基于目标任务/日志与用户贴入的资料给出零幻觉带引用回复 `{ "answer": "...", "citations": [{ "label": "...", "excerpt": "...", "type": "task" | "log" | "source" }], "suggestedFlashcard": { "front": "...", "back": "..." } }`。
+- **`POST /api/v1/dojo/quiz/save-sm2`**
+  - 请求体：`{ "goalId": "goal_xxx", "taskId": null, "cards": [{ "front": "...", "back": "..." }] }` → 写入当前用户真实 `review_cards` 表（幂等去重 front），返回 `{ "savedCount": 2, "cardIds": [...] }`。
+
+### 8.2 四专家圆桌智囊团（Karpathy LLM Council + MiroFish 范式：B7 窗口 15 & F9 窗口 16，零新表）
+- **`POST /api/v1/council/deliberate`**
+  - 请求体：`{ "topic": "这周多了答辩排练，到底先保核心代码还是先写论文？", "goalId": null, "mode": "balanced" | "debate" | "rescue", "weeklyBudgetMinutes": null }`
+  - 行为：读取用户全部活跃目标、真实周负荷与认知乐观系数，调度 4 位性格鲜明专家（`architect` 务实架构师 / `critic` 严苛评委 / `coach` 反内耗精力教练 / `actuary` 排期精算师）进行两轮交锋辩论，并输出量化立场雷达与可执行共识方案：
+    ```json
+    {
+      "sessionId": "cnc_xxx",
+      "topic": "...",
+      "goalId": "goal_xxx",
+      "durationMs": 48,
+      "experts": [
+        { "id": "architect", "name": "务实架构师", "role": "主干交付与范围收敛", "stance": "保主链路，砍枝节", "confidence": 0.91 }
+      ],
+      "rounds": [
+        { "round": 1, "speakerId": "architect", "speakerName": "务实架构师", "targetId": null, "claim": "...", "evidence": "...", "stanceTag": "收敛范围" },
+        { "round": 2, "speakerId": "coach", "speakerName": "反内耗精力教练", "targetId": "critic", "claim": "...", "evidence": "...", "stanceTag": "精力保护" }
+      ],
+      "radar": { "axes": ["交付稳健", "精力可持续", "硬约束达标", "创新亮点", "返工风险低"], "scores": [88, 84, 95, 86, 90] },
+      "consensus": {
+        "headline": "锁定 2 项核心交付 + 1 项次要任务顺延 3 天，预留每日低负荷窗口",
+        "rationale": "...",
+        "actionItems": [{ "title": "...", "actionType": "keep" | "defer" | "split_5min" | "focus_now", "taskId": null, "deltaDays": 0, "minutes": 45 }]
+      }
+    }
+    ```
+- **`POST /api/v1/council/to-proposal`**
+  - 请求体：`{ "goalId": "goal_xxx", "headline": "...", "actionItems": [...] }` → 经安全提案流水线生成标准 `ProposalDto(status="PENDING_REVIEW")`（强锁 `COMPLETED -> KEEP`），绝不绕过 Confirm Apply！
+
+### 8.3 中国原生爆款连接器与无痛投喂中枢（B8 窗口 17 & F10 窗口 18，零新表）
+- **`POST /api/v1/importers/bilibili/parse`**
+  - 请求体：`{ "urlOrBvid": "BV1xx411c7mD", "weeklyAvailableMinutes": 360, "applyCognitiveCalibration": true, "createGoal": false }`
+  - 行为：正则提取合法 `BV...`，真实请求 `https://api.bilibili.com/x/web-interface/view?bvid=...`（带 `User-Agent` + `Referer: https://www.bilibili.com`，5s 超时；离线或风控时平滑回退到高保真结构化解析并标明 `source: "bilibili_live" | "offline_fallback"`），按认知乐观系数自动计算每周真实所需时长，输出分阶段课程计划草案；若 `createGoal=true` 则真实落库为新目标（含阶段与任务）并返回 `goalId`。
+- **`POST /api/v1/importers/url-clip`**
+  - 请求体：`{ "url": "https://...", "rawText": "可选直贴正文", "mode": "goal_draft" | "flashcards", "goalId": null }`
+  - 行为：严格 SSRF 防护（拒绝内网/回环/元数据 IP，仅允许公网 `http/https`，5s 超时 + 100KB 上限；抓取失败或提供 `rawText` 时平稳降级），提取标题、摘要、关键行动点与 SM-2 复习卡草案；`mode="flashcards"` 且提供 `goalId` 时可直接批量保存至 `review_cards`。
+- **`POST /api/v1/connectors/leetcode-cn/pull`**
+  - 请求体：`{ "username": "...", "goalId": null }`
+  - 行为：真实调用 `POST https://leetcode.cn/graphql/`（`userProfileUserQuestionProgressV2`，带 `Referer: https://leetcode.cn/u/{username}/`，5s 超时；失败平滑降级并标注 `source: "leetcode_cn_live" | "offline_fallback"`），提取 Easy/Medium/Hard 通过数并幂等写入 `pending_telemetry_records(source="leetcode", status="PENDING")`（绝不绕过确认直接写 `execution_logs`）。
+- **`POST /api/v1/channels/push/test`**
+  - 请求体：`{ "channel": "bark" | "feishu" | "dingtalk", "endpointOrKey": "...", "title": "GoalRoute 个人助手提醒", "body": "..." }`
+  - 行为：严格 URL 白名单校验（Bark 仅允许 `https://api.day.app/...` 或裸设备 Key；飞书仅允许 `https://open.feishu.cn/open-apis/bot/v2/hook/...`；钉钉仅允许 `https://oapi.dingtalk.com/robot/send?...`），零硬编码密钥，实时发起真实 HTTP POST 推送到用户手机/群聊并返回 `{ "ok": true, "channel": "...", "latencyMs": 142, "httpStatus": 200, "message": "..." }`！
+- **`GET /api/v1/integrations/china-presets`**
+  - 返回中国环境开箱即用精选目录：`{ "mcpPresets": [...], "llmProviders": [...] }`（含魔搭 ModelScope 托管 MCP 模板，以及 DeepSeek / 通义千问 Qwen / Moonshot Kimi / 智谱 GLM / 硅基流动 SiliconFlow / 本地 Ollama 的标准 OpenAI-Compatible `baseUrl` 与推荐模型名）。
+
+### 8.4 全站 18 窗口终极并行分工（严格零重叠）
+- **后端 8 窗口**：`1:b1-engine`（Mission Runner + P0-5 修复） · `2:b2-agent-memory`（`0015` 定时例行 + 统一周负荷 + Dream 修复） · `3:b3-wechat-telemetry`（`0016` 自由外部 MCP + PAT + 微信去黑话） · `7:b4-showcase-bench`（A/B 评测与语音解析升级） · `9:b5-integrations-export`（多目标 PAT `.ics` + `upcoming-schedule` + 全目标桑基） · `13:b6-research-dojo`（伴学图谱 + 双人播客 + 费曼抽查） · `15:b7-multi-agent-council`（4 专家圆桌对抗 + 共识转提案） · `17:b8-china-connectors`（B站 BV 拆计划 + 网页剪藏 + 力扣中国 + Bark/飞书/钉钉真推送 + 国产预设）
+- **前端 10 窗口**：`4:f1-shell-design`（4 空间主壳 + P0-2/4/7 修复 + 国产模型一键预设 + `⇧X` 玻璃盖） · `5:f2-glassbox`（沙盘/拓扑/红线 MUS/确认单联通） · `6:f3-agent-hub`（副驾窄栏修复 + 开放 MCP/PAT + 例行任务 + 记忆去黑话） · `8:f4-showcase-kit`（修复 CSRF 403 + `/showcase` 旗舰品牌头） · `10:f5-immersive-focus`（清零假数据 + 专注舱 + 真 `.ics` + **小红书高清战报海报 PNG 导出**） · `11:f6-brand-login`（专属 `GoalRouteLogo` + `LivingEnergyOrb` 呼吸光核 + 旗舰分栏登录页） · `12:f7-agent-home`（**空间 1 个人助手首页** + Mission Runner 实时轨迹） · `14:f8-knowledge-studio`（**NotebookLM 伴学图谱 + 双人中文语音播客播放器 + 费曼测验**） · `16:f9-council-theater`（**4 专家圆桌辩论剧场 + 立场雷达 + 共识转提案**） · `18:f10-china-hub`（**B站网课导入 + 网页剪藏 + Bark/飞书手机真推送 + 力扣中国 + 魔搭 MCP 商店**）
+- **全局前端视觉与文案红线（全部 10 个前端窗口无条件遵守）**：
+  1. 零 AI 模板味：禁止全大写拉宽英文字眉（如 `AI COPILOT`）、禁止 Emoji 当界面图标（统一 16px 1.5px 线宽单色 Lucide）、禁止三层套娃圆角边框、禁止荧光青塑料按钮。
+  2. 正常视图 100% 说人话：禁止出现 `provider=mock`、`CAS`、`ULID`、`Confirm Apply`、`离线高保真模拟器`、`Alabaster/Obsidian` 等研发黑话（底层技术指标统一藏入 `⇧X` X-Ray 玻璃透视层）。
+  3. 全站写请求（`POST/PUT/PATCH/DELETE`）必须携带 `credentials: 'include'` 与 `X-XSRF-TOKEN`（从 `document.cookie` 提取 `gr_csrf`），变更成功后派发 `window.dispatchEvent(new CustomEvent('goalroute:data-mutated'))` 触发全站实时刷新。
+  4. 严格遵循双主题语义令牌（暗夜 `#09090B` + 暖白 `#FAFAF9`），所有数字使用 `tabular-nums`，所有按钮/文字在暗浅两套模式下对比度 `>= 4.5:1`。
