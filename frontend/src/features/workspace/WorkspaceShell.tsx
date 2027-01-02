@@ -14,6 +14,7 @@ import {
   ArrowUpRight,
   BrainCircuit,
   CalendarRange,
+  Clapperboard,
   Compass,
   FolderKanban,
   GitBranch,
@@ -29,7 +30,14 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { dismissPatrolAlert, getCognitiveProfile, getPatrolAlerts } from '../../api/client';
+import {
+  dismissPatrolAlert,
+  getCognitiveProfile,
+  getPatrolAlerts,
+  HttpError,
+  seedDemoData,
+} from '../../api/client';
+import { resetMock20State } from '../../api/mock20';
 import type { CognitiveProfileDto, PatrolAlertDto } from '../../api/types20';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
 import { IS_API } from '../../data/source';
@@ -50,6 +58,7 @@ import { LivingRouteView, type GoalSubTab } from '../goals/LivingRouteView';
 import { SettingsView } from '../goals/WorkspaceSecondaryViews';
 import { CommandPalette } from './CommandPalette';
 import type { V2TaskItem } from './demoData';
+import { DirectorBar, type DirectorNavigationTarget } from './DirectorBar';
 import {
   getSlotRegistry,
   subscribeSlotRegistry,
@@ -77,8 +86,7 @@ const SPACE_META: Record<WorkspaceSpace, { label: string; subtitle: string }> = 
 const PRIMARY_ACTION_CLASS =
   'rounded-[var(--gr-r-md)] bg-[var(--gr-accent)] px-4 py-2 text-[13px] font-medium text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)] hover:bg-[var(--gr-accent-hover)]';
 
-const KEYCAP_CLASS =
-  'gr-kbd gr-v2-mono inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-1 text-[10px] leading-none text-[var(--gr-text-secondary)]';
+const KEYCAP_CLASS = 'gr-kbd gr-v2-mono text-[10px]';
 
 /** 路由入口：构建期常量决定数据源。演示构建使用内存数据，接口构建访问真实后端。 */
 export function WorkspaceApp() {
@@ -182,6 +190,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   );
   const selectedTaskId = searchParams.get('task');
   const copilotOpen = capabilities.chat && searchParams.get('copilot') === '1';
+  const directorOpen = searchParams.get('director') === '1';
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -266,12 +275,106 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     [capabilities.chat, setSearchParams],
   );
 
+  const setDirectorOpen = useCallback(
+    (force?: boolean) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        const willOpen = force ?? prev.get('director') !== '1';
+        if (willOpen) next.set('director', '1');
+        else next.delete('director');
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
+
+  const handleDirectorNavigate = useCallback(
+    (target: DirectorNavigationTarget) => {
+      if (target.subTab) {
+        setGoalSubTabState(target.subTab);
+      }
+      if (target.studioView) {
+        setStudioView(target.studioView);
+      }
+      if (target.agentHubTab) {
+        setAgentHubTab(target.agentHubTab);
+      }
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (target.space === 'today') next.delete('space');
+        else next.set('space', target.space);
+        if (target.space === 'route' && target.subTab) {
+          next.set('tab', target.subTab);
+        }
+        if (target.openCopilot && capabilities.chat) {
+          next.set('copilot', '1');
+        } else if (target.openCopilot === false) {
+          next.delete('copilot');
+        }
+        return next;
+      });
+      setMobileMenuOpen(false);
+    },
+    [capabilities.chat, setSearchParams],
+  );
+
   // Sync subTab when ?tab changes via browser history
   useEffect(() => {
     if (rawTab && VALID_SUBTABS.has(rawTab) && rawTab !== goalSubTab) {
       setGoalSubTabState(rawTab);
     }
   }, [rawTab, goalSubTab]);
+
+  // Keep browser tab title synchronized with the active workspace space
+  useEffect(() => {
+    document.title = `${SPACE_META[activeSpace].label} · GoalRoute 2.0`;
+  }, [activeSpace]);
+
+  const refreshCognitiveAndPatrol = useCallback(async () => {
+    const [alertsResult, profileResult] = await Promise.allSettled([
+      getPatrolAlerts(true),
+      getCognitiveProfile(),
+    ]);
+    if (alertsResult.status === 'fulfilled') {
+      setPatrolAlerts(alertsResult.value.items);
+    }
+    if (profileResult.status === 'fulfilled') {
+      setCognitiveProfile(profileResult.value);
+    }
+  }, []);
+
+  const handleDataSeeded = useCallback(async () => {
+    retryLoad();
+    await refreshCognitiveAndPatrol();
+  }, [refreshCognitiveAndPatrol, retryLoad]);
+
+  const handleSeedDemoData = useCallback(async () => {
+    try {
+      if (IS_API) {
+        const result = await seedDemoData();
+        await handleDataSeeded();
+        const logPart = result.logCount > 0 ? `、${result.logCount} 条执行日志` : '';
+        toast.success(
+          `已载入 2.0 演示数据：${result.goalCount} 个目标、${result.taskCount} 项任务${logPart}`,
+          { position: 'top-right' },
+        );
+      } else {
+        resetMock20State();
+        await handleDataSeeded();
+        toast.success('已载入 2.0 演示数据', { position: 'top-right' });
+      }
+    } catch (error) {
+      if (error instanceof HttpError && (error.status === 401 || error.status === 403)) {
+        toast.error('载入演示数据失败：当前未登录或会话已过期，请登录后重试', {
+          position: 'top-right',
+        });
+      } else if (error instanceof Error) {
+        toast.error(`载入演示数据失败：${error.message}`, { position: 'top-right' });
+      } else {
+        toast.error('载入演示数据失败，请稍后重试', { position: 'top-right' });
+      }
+    }
+  }, [handleDataSeeded]);
 
   // Fetch patrol alerts + cognitive profile once for top bar pulse & Bento cockpit
   useEffect(() => {
@@ -613,6 +716,18 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
           )}
 
           <div className="space-y-0.5">
+            {expanded && goals.length === 0 && !addingGoal && (
+              <button
+                type="button"
+                onClick={() =>
+                  capabilities.goalCreation === 'inline' ? setAddingGoal(true) : setGoalDialogOpen(true)
+                }
+                className="flex w-full items-center gap-2 rounded-[var(--gr-r-md)] border border-dashed border-[var(--gr-border)] px-2.5 py-2 text-left text-[12px] text-[var(--gr-text-muted)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text-secondary)]"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">暂无目标，点击新建</span>
+              </button>
+            )}
             {goals.map((g) => {
               const active = activeSpace === 'route' && g.id === activeGoal?.id;
               const hasPending = proposal.status === 'PENDING_REVIEW' && proposal.goalId === g.id;
@@ -729,6 +844,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
       <div
         className="gr-v2 flex h-screen w-full overflow-hidden bg-[var(--bg-canvas,var(--gr-bg))] text-[var(--gr-text)]"
         data-v2-theme={dark ? 'dark' : 'light'}
+        data-director-open={directorOpen ? 'true' : undefined}
       >
         {/* Left Sidebar (Desktop: 244px <-> 60px Icon Rail) */}
         <aside
@@ -779,7 +895,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 type="button"
                 onClick={() => openAgentHubView('cognitive')}
                 aria-label={openAlerts.length > 0 ? `认知巡检：${openAlerts.length} 项待关注` : '认知巡检正常'}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-sm)] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-sm)] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
               >
                 <span className="relative flex h-2 w-2">
                   {openAlerts.length > 0 && (
@@ -802,7 +918,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 type="button"
                 onClick={() => openAgentHubView('cognitive')}
                 aria-label="打开 Agent Hub"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-sm)] border px-2.5 text-[12px] font-medium transition-colors"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-sm)] border px-2.5 text-[12px] font-medium transition-colors"
                 style={{
                   borderColor:
                     activeSpace === 'agent-hub' ? 'var(--gr-ai, var(--gr-violet))' : 'var(--gr-border)',
@@ -818,6 +934,42 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 <span className="hidden md:inline">Agent Hub</span>
               </button>
 
+              {/* Director Tour Micro-Capsule */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setDirectorOpen()}
+                    aria-label={directorOpen ? '关闭答辩导览' : '开启答辩导览'}
+                    aria-pressed={directorOpen}
+                    className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-sm)] border px-2.5 text-[12px] font-medium transition-colors"
+                    style={{
+                      borderColor: directorOpen
+                        ? 'var(--gr-cyan, var(--gr-accent))'
+                        : 'var(--gr-border)',
+                      backgroundColor: directorOpen
+                        ? 'var(--gr-accent-soft)'
+                        : 'var(--gr-surface)',
+                      color: directorOpen ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
+                      boxShadow: directorOpen
+                        ? '0 0 12px -4px var(--gr-cyan-glow, transparent)'
+                        : undefined,
+                    }}
+                  >
+                    <Clapperboard
+                      className="h-3.5 w-3.5 shrink-0"
+                      style={{
+                        color: directorOpen ? 'var(--gr-cyan, var(--gr-accent))' : undefined,
+                      }}
+                    />
+                    <span className="hidden sm:inline">导览</span>
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {directorOpen ? '收起答辩导览控制条' : '开启答辩导览模式（6 步演示）'}
+                </TooltipContent>
+              </Tooltip>
+
               {/* Right AI Copilot Split Toggle (⌘J / ⌘I) */}
               {capabilities.chat && (
                 <button
@@ -825,7 +977,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   onClick={() => setCopilotOpen()}
                   aria-label={copilotOpen ? '收起 AI 副驾分屏' : '展开 AI 副驾分屏'}
                   aria-pressed={copilotOpen}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-sm)] border px-2.5 text-[12px] font-medium transition-colors"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-sm)] border px-2.5 text-[12px] font-medium transition-colors"
                   style={{
                     borderColor: copilotOpen
                       ? 'var(--gr-cyan, var(--gr-accent))'
@@ -843,6 +995,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 </button>
               )}
 
+              <span className="hidden h-4 w-px bg-[var(--gr-border)] sm:block" aria-hidden="true" />
+
               {/* One-Click ThemeToggle (Obsidian Dark <-> Alabaster Light) */}
               <ThemeToggle compact />
 
@@ -851,7 +1005,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 type="button"
                 onClick={() => setCmdOpen(true)}
                 aria-label="打开 ⌘K 命令面板"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-sm)] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2 text-[12px] text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-sm)] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2 text-[12px] text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
               >
                 <Search className="h-3.5 w-3.5" />
                 <span className="hidden items-center gap-0.5 sm:inline-flex">
@@ -864,7 +1018,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
 
           {/* Split Body: Main Workspace Canvas + Collapsible 380px Right AI Copilot */}
           <div className="flex min-h-0 flex-1 overflow-hidden">
-            <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
               {loadError && (
                 <WorkspaceMessage heading={loadError}>
                   {sessionExpired ? (
@@ -917,6 +1071,12 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   onOpenStudio={openStudioView}
                   onOpenAgentHub={openAgentHubView}
                   onOpenFrictionBreaker={(task) => setSelectedTaskId(task.id)}
+                  onCreateGoal={() =>
+                    capabilities.goalCreation === 'inline'
+                      ? setAddingGoal(true)
+                      : setGoalDialogOpen(true)
+                  }
+                  onSeedDemoData={() => void handleSeedDemoData()}
                 />
               )}
 
@@ -974,7 +1134,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
 
               {/* Space 3: Multi-Goal Portfolio Overview + White-Box Studio Slot */}
               {!loadError && !loading && activeSpace === 'studio' && (
-                <div className="gr-v2-scroll h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
+                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
                   <div className="@container mx-auto max-w-[1180px] space-y-8">
                     {/* Multi-Goal Portfolio Overview */}
                     <section aria-label="多目标组合总览" className="space-y-4">
@@ -1091,7 +1251,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
 
               {/* Agent Hub Slot (F3) */}
               {!loadError && !loading && activeSpace === 'agent-hub' && (
-                <div className="gr-v2-scroll h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
+                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
                   <div className="@container mx-auto max-w-[1180px] space-y-6">
                     <AgentHubSlot
                       activeGoal={activeGoal ?? null}
@@ -1107,6 +1267,19 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
 
               {/* Settings */}
               {activeSpace === 'settings' && <SettingsView />}
+
+              {/* Floating Thesis-Defense Director Bar (centered strictly inside <main> stage) */}
+              <DirectorBar
+                open={directorOpen}
+                activeSpace={activeSpace}
+                activeSubTab={goalSubTab}
+                activeStudioView={studioView}
+                activeAgentHubTab={agentHubTab}
+                dark={dark}
+                onClose={() => setDirectorOpen(false)}
+                onNavigate={handleDirectorNavigate}
+                onDataSeeded={handleDataSeeded}
+              />
             </main>
 
             {/* Persistent Collapsible 380px Right AI Copilot Split Pane */}
@@ -1206,7 +1379,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   transition={GR_REDUCED_FADE}
                   aria-label="点击遮罩关闭任务面板"
                   onClick={() => setSelectedTaskId(null)}
-                  className="fixed inset-0 z-30 bg-[var(--gr-overlay)] lg:hidden"
+                  className="fixed inset-0 z-[44] bg-[var(--gr-overlay)] lg:hidden"
                 />
                 <motion.div
                   key="drawer-panel"
@@ -1214,8 +1387,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   animate={reduced ? { opacity: 1 } : { x: 0, opacity: 1 }}
                   exit={reduced ? { opacity: 0 } : { x: 420, opacity: 0 }}
                   transition={reduced ? GR_REDUCED_FADE : GR_SPRINGS.drawer}
-                  className="fixed inset-y-0 right-0 z-40 w-full max-w-[404px] border border-[var(--gr-border-strong)] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-[var(--gr-r-xl)]"
-                  style={{ boxShadow: 'var(--gr-specular-top), var(--gr-shadow-popover)' }}
+                  className="fixed inset-y-0 right-0 z-[45] w-full max-w-[404px] border border-[var(--gr-border-strong)] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-[var(--gr-r-xl)]"
+                  style={{ boxShadow: 'var(--gr-shadow-drawer)' }}
                 >
                   <TaskExecutionDrawer
                     key={selectedTask.id}
@@ -1286,6 +1459,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
             selectedTask={selectedTask}
             hasPendingProposal={proposal.status === 'PENDING_REVIEW'}
             copilotOpen={copilotOpen}
+            directorOpen={directorOpen}
             onClose={() => setCmdOpen(false)}
             onSelectGoal={(id) => {
               setActiveGoalId(id);
@@ -1306,6 +1480,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
             onOpenStudioView={(view) => openStudioView(view, activeGoal?.id)}
             onOpenAgentHubTab={openAgentHubView}
             onToggleCopilot={() => setCopilotOpen()}
+            onToggleDirector={() => setDirectorOpen()}
+            onSeedDemoData={() => void handleSeedDemoData()}
             onToggleTheme={toggleTheme}
             onApplyProposal={handleConfirmProposal}
             onNewChat={() => void handleNewChat()}

@@ -122,7 +122,7 @@ export function TodayFocusView({
   };
 
   return (
-    <div className="gr-v2-scroll h-full overflow-y-auto px-5 py-8 sm:px-10">
+    <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-[800px] space-y-7">
         <header className="space-y-1.5">
           <p className="gr-v2-nums text-xs text-[var(--m3-on-surface-muted)]">{formatTodayZh()}</p>
@@ -174,7 +174,7 @@ export function SettingsView() {
   const { preference, setPreference } = useThemeMode();
 
   return (
-    <div className="gr-v2-scroll h-full overflow-y-auto px-5 py-8 sm:px-10">
+    <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-[680px] space-y-5">
         <header className="space-y-1">
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">设置</h1>

@@ -182,8 +182,7 @@ export function TaskExecutionDrawer({
       style={{
         backgroundColor: 'var(--bg-surface, var(--m3-card))',
         borderLeft: '1px solid var(--gr-border-strong)',
-        boxShadow:
-          'var(--gr-specular-top, inset 0 1px 0 oklch(1 0 0 / 0.085)), -12px 0 36px -16px rgba(0, 0, 0, 0.32)',
+        boxShadow: 'var(--gr-shadow-drawer)',
       }}
     >
       {/* Top 1px subtle semantic highlight bar */}
@@ -205,7 +204,7 @@ export function TaskExecutionDrawer({
       >
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--gr-text-muted)]">
-            <Target className="h-3 w-3 shrink-0 text-[var(--gr-cyan, var(--gr-accent))]" />
+            <Target className="h-3 w-3 shrink-0 text-[var(--gr-cyan,var(--gr-accent))]" />
             <span className="truncate">
               {goal?.title ? `${goal.title} · ${task.stageTitle}` : task.stageTitle}
             </span>
@@ -235,7 +234,7 @@ export function TaskExecutionDrawer({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onStatusChange(task.id, opt.value)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium transition-all"
+                className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-medium transition-all"
                 style={{
                   backgroundColor: active
                     ? opt.activeBg
@@ -734,7 +733,7 @@ export function TaskExecutionDrawer({
               border: '1px solid var(--gr-border)',
             }}
           >
-            <MessageSquare className="h-3.5 w-3.5 text-[var(--gr-cyan, var(--gr-accent))]" />
+            <MessageSquare className="h-3.5 w-3.5 text-[var(--gr-cyan,var(--gr-accent))]" />
             带此任务进入规划助手
           </button>
         </footer>

@@ -1,209 +1,872 @@
-/* Login split canvas styles (migrated from legacy studio.css) */
-.gr-login {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr);
-  min-height: 100dvh;
-  background: var(--background);
-}
+/* GoalRoute 2.0 — Obsidian Precision & Alabaster Editorial Login Canvas (ADR-0018) */
 
-.gr-login-art {
+.gr-login-shell {
+  --gr-login-grid-line: oklch(1 0 0 / 0.04);
+  --gr-login-glow-cyan: var(--gr-ambient-glow);
+  --gr-login-glow-ai: var(--gr-ambient-glow-ai);
+  --gr-login-card-bg: color-mix(in oklab, var(--bg-surface) 84%, transparent);
+  --gr-login-card-shadow:
+    var(--gr-specular-top),
+    0 28px 64px -22px oklch(0 0 0 / 0.72),
+    0 4px 16px -4px oklch(0 0 0 / 0.42);
+  --gr-login-sheen: linear-gradient(
+    90deg,
+    transparent 6%,
+    oklch(1 0 0 / 0.22) 28%,
+    var(--gr-cyan-border) 50%,
+    var(--gr-ai-border) 70%,
+    transparent 94%
+  );
+  --gr-login-arch-bg: color-mix(in oklab, var(--bg-surface) 90%, transparent);
+  --gr-login-arch-head: color-mix(in oklab, var(--bg-elevated) 58%, transparent);
+  --gr-login-input-bg: oklch(0.148 0.01 262 / 0.88);
+  --gr-login-input-bg-hover: oklch(0.165 0.011 262 / 0.96);
+  --gr-login-mark-bg: linear-gradient(
+    145deg,
+    oklch(0.24 0.016 258),
+    oklch(0.175 0.012 262)
+  );
+  --gr-login-header-bg: color-mix(in oklab, var(--bg-canvas) 78%, transparent);
+  /* Restrained luminous teal-cyan primary CTA for dark Obsidian (no neon glare, WCAG AA > 5.4:1) */
+  --gr-login-cta-bg: linear-gradient(
+    180deg,
+    oklch(0.53 0.118 214) 0%,
+    oklch(0.46 0.122 218) 100%
+  );
+  --gr-login-cta-bg-hover: linear-gradient(
+    180deg,
+    oklch(0.57 0.122 212) 0%,
+    oklch(0.5 0.126 216) 100%
+  );
+  --gr-login-cta-border: oklch(0.76 0.13 206 / 0.44);
+  --gr-login-cta-fg: oklch(0.985 0.004 258);
+
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  padding: clamp(32px, 5vw, 68px);
-  background: var(--gr-focus-bg);
-  color: var(--gr-focus-ink);
-  border-right: 1px solid var(--gr-focus-rule);
-  overflow: hidden;
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--gr-text);
+  overflow-x: clip;
 }
 
-.gr-login-art::before {
+:where(.light, [data-theme='light']) .gr-login-shell {
+  --gr-login-grid-line: rgba(15, 23, 42, 0.045);
+  --gr-login-glow-cyan: var(--gr-ambient-glow);
+  --gr-login-glow-ai: var(--gr-ambient-glow-ai);
+  --gr-login-card-bg: color-mix(in oklab, var(--bg-surface) 92%, transparent);
+  --gr-login-card-shadow:
+    var(--gr-specular-top),
+    0 0 0 1px rgba(15, 23, 42, 0.045),
+    0 22px 50px -16px rgba(15, 23, 42, 0.13),
+    0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  --gr-login-sheen: linear-gradient(
+    90deg,
+    transparent 8%,
+    oklch(1 0 0 / 0.95) 28%,
+    var(--gr-cyan-border) 50%,
+    var(--gr-ai-border) 68%,
+    transparent 92%
+  );
+  --gr-login-arch-bg: color-mix(in oklab, var(--bg-surface) 95%, transparent);
+  --gr-login-arch-head: color-mix(in oklab, var(--bg-elevated) 84%, transparent);
+  --gr-login-input-bg: oklch(0.986 0.003 258);
+  --gr-login-input-bg-hover: oklch(1 0 0);
+  --gr-login-mark-bg: linear-gradient(
+    145deg,
+    oklch(1 0 0),
+    oklch(0.955 0.008 258)
+  );
+  --gr-login-header-bg: color-mix(in oklab, var(--bg-canvas) 82%, transparent);
+  --gr-login-cta-bg: linear-gradient(
+    180deg,
+    oklch(0.52 0.138 218) 0%,
+    oklch(0.45 0.142 220) 100%
+  );
+  --gr-login-cta-bg-hover: linear-gradient(
+    180deg,
+    oklch(0.48 0.144 218) 0%,
+    oklch(0.41 0.148 220) 100%
+  );
+  --gr-login-cta-border: oklch(0.43 0.14 220 / 0.55);
+  --gr-login-cta-fg: oklch(0.99 0 0);
+}
+
+/* Layer 1: Architectural precision micro-grid */
+.gr-login-shell::before {
   content: '';
-  position: absolute;
+  position: fixed;
   inset: 0;
   pointer-events: none;
+  z-index: 0;
   background-image:
-    linear-gradient(to right, var(--gr-focus-rule) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--gr-focus-rule) 1px, transparent 1px);
+    linear-gradient(to right, var(--gr-login-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gr-login-grid-line) 1px, transparent 1px);
   background-size: 40px 40px;
-  mask-image: radial-gradient(circle at 30% 45%, var(--gr-text) 0%, transparent 82%);
+  mask-image: radial-gradient(
+    ellipse 80% 70% at 48% 30%,
+    #000 0%,
+    rgba(0, 0, 0, 0.48) 54%,
+    transparent 92%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 80% 70% at 48% 30%,
+    #000 0%,
+    rgba(0, 0, 0, 0.48) 54%,
+    transparent 92%
+  );
 }
 
-.gr-login-art > * {
+/* Layer 2: Restrained zenith dual-semantic glow (electric cyan + AI violet) */
+.gr-login-shell::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(54% 40% at 24% -6%, var(--gr-login-glow-cyan), transparent 72%),
+    radial-gradient(46% 36% at 78% -8%, var(--gr-login-glow-ai), transparent 70%);
+  background-repeat: no-repeat;
+}
+
+.gr-login-shell > * {
   position: relative;
   z-index: 1;
 }
 
-.gr-wordmark {
+/* ==================== Minimalist Top Bar ==================== */
+
+.gr-login-header {
+  border-bottom: 1px solid var(--gr-border);
+  background: var(--gr-login-header-bg);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.gr-login-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 1180px;
+  height: 60px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 40px);
+}
+
+.gr-login-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--gr-focus-ink);
+  min-width: 0;
 }
 
-.gr-wordmark > span {
+.gr-login-mark {
   display: inline-grid;
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: var(--gr-accent);
-  color: var(--gr-on-accent);
+  flex: none;
+  border-radius: 9px;
+  background: var(--gr-login-mark-bg);
+  border: 1px solid var(--gr-border-strong);
+  box-shadow:
+    var(--gr-specular-top),
+    0 4px 12px -4px var(--gr-cyan-glow);
 }
 
-.gr-login-story {
-  width: min(100%, 440px);
-  margin: auto;
-  padding-block: 36px;
+.gr-login-wordmark {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--gr-text);
+  line-height: 1;
+}
+
+.gr-login-version {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--gr-cyan-border);
+  background: var(--gr-cyan-soft);
+  color: var(--gr-accent-ink);
+  font-family: var(--gr-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-login-brand-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--gr-border-strong);
+  margin-inline: 2px;
+}
+
+.gr-login-brand-sub {
+  font-size: 12px;
+  color: var(--gr-text-muted);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.gr-login-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: var(--gr-r-full);
+  border: 1px solid var(--gr-border);
+  background: var(--bg-surface);
+  box-shadow: var(--gr-specular-top);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--gr-text-secondary);
+  white-space: nowrap;
+}
+
+.gr-login-mode-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex: none;
+}
+
+/* ==================== Main Split Canvas ==================== */
+
+.gr-login-main {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(24px, 4.2vh, 48px) clamp(20px, 4vw, 40px);
+  grid-template-columns: minmax(0, 1.15fr) minmax(376px, 428px);
+  gap: clamp(32px, 5vw, 76px);
+}
+
+/* ==================== Left: Brand & Architecture Showcase ==================== */
+
+.gr-login-showcase {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .gr-login-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--gr-text-xs);
-  letter-spacing: 0.06em;
+  align-self: flex-start;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: var(--gr-r-full);
+  border: 1px solid var(--gr-border-strong);
+  background: var(--bg-surface);
+  box-shadow: var(--gr-specular-top);
+  font-family: var(--gr-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
-  color: var(--gr-accent);
-  margin-bottom: 14px;
+  color: var(--gr-text-secondary);
+  margin: 0;
 }
 
-.gr-login-story h2 {
-  font-size: var(--gr-text-xl);
-  line-height: 1.32;
+.gr-login-eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, var(--gr-cyan), var(--gr-ai));
+  box-shadow: 0 0 8px var(--gr-cyan-glow);
+}
+
+.gr-login-headline {
+  margin: 18px 0 14px;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.17;
   font-weight: 650;
-  letter-spacing: -0.03em;
-  margin: 0 0 12px;
+  letter-spacing: -0.034em;
+  color: var(--gr-text);
+  text-wrap: balance;
+}
+
+.gr-login-headline-accent {
+  color: var(--gr-accent-ink);
 }
 
 .gr-login-lead {
-  color: var(--gr-focus-muted);
-  font-size: var(--gr-text-sm);
-  line-height: 1.65;
-  margin: 0 0 28px;
+  margin: 0 0 26px;
+  max-width: 50ch;
+  font-size: 14.5px;
+  line-height: 1.68;
+  color: var(--gr-text-secondary);
 }
 
-.gr-login-sample {
-  background: color-mix(in oklab, var(--gr-focus-ink) 7%, transparent);
-  color: var(--gr-focus-ink);
-  border: 1px solid var(--gr-focus-rule);
-  border-radius: 12px;
-  padding: 20px 22px;
+/* 3-Node White-Box Deduction Miniature Preview Card */
+
+.gr-arch-card {
+  position: relative;
   margin: 0;
+  border-radius: 16px;
+  border: 1px solid var(--gr-border-strong);
+  background: var(--gr-login-arch-bg);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: var(--gr-shadow-card);
+  overflow: hidden;
 }
 
-.gr-login-sample figcaption {
+.gr-arch-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--gr-login-sheen);
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.gr-arch-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--gr-border);
+  background: var(--gr-login-arch-head);
+}
+
+.gr-arch-head-title {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  color: var(--gr-accent);
-  font-size: var(--gr-text-xs);
-  font-weight: 500;
-}
-
-.gr-login-sample > strong {
-  display: block;
-  font-size: var(--gr-text-md);
+  font-size: 12px;
   font-weight: 600;
-  margin-block: 8px 14px;
+  color: var(--gr-text);
+  letter-spacing: -0.01em;
 }
 
-.gr-login-sample ol {
+.gr-arch-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--gr-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--gr-text-secondary);
+}
+
+.gr-arch-list {
+  position: relative;
   margin: 0;
-  padding: 0;
+  padding: 6px 0;
   list-style: none;
 }
 
-.gr-login-sample li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--gr-focus-rule);
-  font-size: var(--gr-text-sm);
+/* Precision vertical trace rail connecting the 3 nodes */
+.gr-arch-list::before {
+  content: '';
+  position: absolute;
+  left: 33px;
+  top: 32px;
+  bottom: 32px;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    var(--gr-cyan-border) 0%,
+    var(--gr-ai-border) 50%,
+    var(--gr-emerald-border) 100%
+  );
+  pointer-events: none;
 }
 
-.gr-login-sample li > :first-child {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--gr-focus-rule);
-  border-radius: 50%;
+.gr-arch-node {
+  position: relative;
   display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 16px;
+  transition: background-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-arch-node:hover {
+  background-color: var(--gr-row-hover);
+}
+
+.gr-arch-node + .gr-arch-node::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 63px;
+  right: 16px;
+  height: 1px;
+  background: var(--gr-border);
+}
+
+.gr-arch-icon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
   place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--gr-border-strong);
+  background: var(--bg-surface);
+  box-shadow: var(--gr-specular-top);
 }
 
-.gr-login-sample li:first-child > :first-child {
-  border-color: var(--gr-accent);
-  background: var(--gr-accent-soft);
-  color: var(--gr-accent);
+.gr-arch-icon[data-tone='cyan'] {
+  border-color: var(--gr-cyan-border);
+  background: color-mix(in oklab, var(--gr-cyan-soft) 90%, var(--bg-surface));
+  color: var(--gr-accent-ink);
 }
 
-.gr-login-sample li:nth-child(2) > span {
-  border: 4px solid var(--gr-accent);
-  box-shadow: 0 0 0 3px var(--gr-accent-soft);
+.gr-arch-icon[data-tone='ai'] {
+  border-color: var(--gr-ai-border);
+  background: color-mix(in oklab, var(--gr-ai-soft) 90%, var(--bg-surface));
+  color: var(--gr-ai);
 }
 
-.gr-login-sample small {
-  display: block;
-  color: var(--gr-focus-muted);
-  font-size: var(--gr-text-xs);
-  margin-top: 1px;
+.gr-arch-icon[data-tone='emerald'] {
+  border-color: var(--gr-emerald-border);
+  background: color-mix(in oklab, var(--gr-emerald-soft) 90%, var(--bg-surface));
+  color: var(--gr-emerald);
+}
+
+.gr-arch-body {
+  min-width: 0;
+}
+
+.gr-arch-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.gr-arch-index {
+  font-family: var(--gr-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--gr-text-muted);
+}
+
+.gr-arch-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gr-text);
+  letter-spacing: -0.012em;
+}
+
+.gr-arch-desc {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--gr-text-secondary);
+}
+
+.gr-arch-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-family: var(--gr-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gr-arch-metric-value {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--gr-border);
+  background: var(--bg-elevated);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--gr-text);
+}
+
+.gr-arch-metric-sub {
+  font-size: 10.5px;
+  color: var(--gr-text-muted);
+}
+
+.gr-arch-foot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--gr-border);
+  background: var(--gr-login-arch-head);
+}
+
+.gr-arch-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+}
+
+.gr-arch-stat + .gr-arch-stat {
+  border-left: 1px solid var(--gr-border);
+}
+
+.gr-arch-stat-label {
+  font-size: 10.5px;
+  color: var(--gr-text-muted);
+}
+
+.gr-arch-stat-val {
+  font-family: var(--gr-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--gr-text);
 }
 
 .gr-login-pillars {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  margin-top: 20px;
+  gap: 10px 20px;
+  margin: 20px 0 0;
   padding: 0;
   list-style: none;
-  color: var(--gr-focus-muted);
-  font-size: var(--gr-text-xs);
 }
 
-.gr-login-form {
-  align-self: center;
-  justify-self: center;
-  width: min(calc(100% - 40px), 380px);
-  padding: 36px 28px;
-  background: var(--card);
-  color: var(--card-foreground);
-  border: 1px solid var(--border);
+.gr-login-pillars li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--gr-text-secondary);
+}
+
+/* ==================== Right: 1px Specular Glass Login Card ==================== */
+
+.gr-login-card-wrap {
+  width: 100%;
+}
+
+.gr-login-card {
+  position: relative;
+  width: 100%;
+  border-radius: var(--gr-r-xl);
+  border: 1px solid var(--gr-border-strong);
+  background: var(--gr-login-card-bg);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  box-shadow: var(--gr-login-card-shadow);
+  padding: 32px;
+  overflow: hidden;
+}
+
+.gr-login-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--gr-login-sheen);
+  pointer-events: none;
+}
+
+.gr-login-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--gr-border);
+  background: var(--bg-elevated);
+  font-family: var(--gr-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gr-text-secondary);
+  margin-bottom: 14px;
+}
+
+.gr-login-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.gr-login-field-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--gr-text-muted);
+  pointer-events: none;
+  transition: color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-login-field-wrap:focus-within .gr-login-field-icon {
+  color: var(--gr-accent-ink);
+}
+
+.gr-login-input {
+  height: 40px;
+  border-radius: var(--gr-r-md);
+  border-color: var(--gr-border-strong);
+  background: var(--gr-login-input-bg);
+  box-shadow: var(--gr-specular-top);
+  padding-left: 36px;
+  font-size: 13.5px;
+  transition:
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-login-input--with-toggle {
+  padding-right: 40px;
+}
+
+.gr-login-input:disabled {
+  background: var(--gr-disabled-bg);
+  color: var(--gr-disabled-fg);
+  border-color: var(--gr-disabled-border);
+  box-shadow: none;
+}
+
+.gr-login-input:hover:not(:disabled) {
+  border-color: var(--gr-cyan-border);
+  background: var(--gr-login-input-bg-hover);
+}
+
+.gr-login-input:focus-visible {
+  border-color: var(--gr-accent);
+  background: var(--gr-login-input-bg-hover);
+  box-shadow:
+    var(--gr-specular-top),
+    0 0 0 3px var(--gr-cyan-soft);
+}
+
+.gr-login-input[aria-invalid='true'] {
+  border-color: var(--gr-danger);
+  box-shadow: 0 0 0 3px var(--gr-danger-soft);
+}
+
+.gr-login-pw-toggle {
+  position: absolute;
+  right: 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--gr-text-muted);
+  cursor: pointer;
+  transition:
+    color var(--gr-duration-fast) var(--gr-ease-breath),
+    background-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-login-pw-toggle:hover {
+  color: var(--gr-text);
+  background: var(--gr-row-hover);
+}
+
+.gr-login-pw-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.gr-login-submit {
+  height: 40px;
+  border-radius: var(--gr-r-md);
+  border: 1px solid var(--gr-login-cta-border);
+  background: var(--gr-login-cta-bg);
+  color: var(--gr-login-cta-fg);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.22),
+    0 8px 22px -10px var(--gr-cyan-glow);
+}
+
+.gr-login-submit:hover:not(:disabled) {
+  background: var(--gr-login-cta-bg-hover);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.28),
+    0 10px 26px -8px var(--gr-cyan-glow);
+}
+
+.gr-login-submit:disabled,
+.gr-login-secondary:disabled {
+  background: var(--gr-disabled-bg);
+  color: var(--gr-disabled-fg);
+  border-color: var(--gr-disabled-border);
+  box-shadow: none;
+}
+
+.gr-login-secondary {
+  height: 40px;
+  border-radius: var(--gr-r-md);
+  border: 1px solid var(--gr-border-strong);
+  background: color-mix(in oklab, var(--bg-elevated) 68%, transparent);
+  color: var(--gr-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: var(--gr-specular-top);
+}
+
+.gr-login-secondary:hover:not(:disabled) {
+  background: var(--gr-surface-hover);
+  border-color: var(--gr-border-strong);
+}
+
+/* Mock Mode Info & Identity Surfaces */
+
+.gr-login-sandbox-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
   border-radius: 12px;
-  box-shadow: var(--gr-shadow-card);
+  border: 1px solid var(--gr-cyan-border);
+  background: color-mix(in oklab, var(--gr-cyan-soft) 68%, var(--bg-elevated));
 }
 
-@media (max-width: 768px) {
-  .gr-login {
-    display: flex;
-    flex-direction: column;
-    background: var(--background);
+.gr-login-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gr-border);
+  background: var(--bg-elevated);
+  box-shadow: var(--gr-specular-top);
+}
+
+.gr-login-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  border: 1px solid var(--gr-ai-border);
+  background: color-mix(in oklab, var(--gr-ai-soft) 85%, var(--bg-surface));
+  color: var(--gr-ai);
+}
+
+.gr-login-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gr-login-cap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--gr-r-full);
+  border: 1px solid var(--gr-border);
+  background: color-mix(in oklab, var(--bg-elevated) 72%, transparent);
+  font-size: 11.5px;
+  color: var(--gr-text-secondary);
+}
+
+.gr-login-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--gr-border);
+  font-size: 12px;
+  color: var(--gr-text-muted);
+}
+
+/* ==================== Bottom Precision Rail ==================== */
+
+.gr-login-footer {
+  border-top: 1px solid var(--gr-border);
+}
+
+.gr-login-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 13px clamp(20px, 4vw, 40px);
+  font-family: var(--gr-font-mono);
+  font-size: 11px;
+  color: var(--gr-text-muted);
+}
+
+/* ==================== Responsive Breakpoints ==================== */
+
+@media (max-width: 960px) {
+  .gr-login-main {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 540px;
+    gap: 28px;
+    align-content: start;
+    padding-block: 28px 36px;
   }
-  .gr-login-art {
-    padding: 24px 20px;
-    border-right: 0;
-    border-bottom: 1px solid var(--gr-focus-rule);
+
+  .gr-login-card-wrap {
+    order: -1;
   }
-  .gr-login-story {
-    width: 100%;
-    padding: 18px 0 0;
-  }
-  .gr-login-story h2 {
-    margin: 0;
-    font-size: var(--gr-text-h2);
-  }
-  .gr-login-sample,
-  .gr-login-pillars {
+}
+
+@media (max-width: 640px) {
+  .gr-login-brand-sep,
+  .gr-login-brand-sub,
+  .gr-login-mode-pill {
     display: none;
   }
-  .gr-login-form {
-    margin: 20px auto 32px;
-    padding: 24px 20px;
+
+  .gr-login-card {
+    padding: 22px 20px 20px;
+  }
+
+  .gr-arch-node {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .gr-arch-metric {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .gr-arch-foot {
+    grid-template-columns: 1fr;
+  }
+
+  .gr-arch-stat + .gr-arch-stat {
+    border-left: 0;
+    border-top: 1px solid var(--gr-border);
   }
 }

@@ -15,6 +15,7 @@ import {
   Flag,
   Flame,
   FolderKanban,
+  Plus,
   ShieldAlert,
   Sparkles,
   X,
@@ -292,10 +293,11 @@ export interface TodayBentoCockpitProps {
   onOpenStudio?: (view: GlassboxStudioView, goalId?: string) => void;
   onOpenAgentHub?: (tab: AgentHubTab) => void;
   onOpenFrictionBreaker?: (task: V2TaskItem) => void;
+  onCreateGoal?: () => void;
+  onSeedDemoData?: () => void;
 }
 
-const KEYCAP_CLASS =
-  'gr-kbd gr-v2-mono inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-1 text-[10px] leading-none text-[var(--gr-text-secondary)]';
+const KEYCAP_CLASS = 'gr-kbd gr-v2-mono text-[10px]';
 
 export function TodayBentoCockpit({
   goals,
@@ -315,6 +317,8 @@ export function TodayBentoCockpit({
   onOpenStudio,
   onOpenAgentHub,
   onOpenFrictionBreaker,
+  onCreateGoal,
+  onSeedDemoData,
 }: TodayBentoCockpitProps) {
   const { isImeEvent, onCompositionStart, onCompositionEnd } = useImeGuard();
   const [captureText, setCaptureText] = useState('');
@@ -552,7 +556,7 @@ export function TodayBentoCockpit({
   };
 
   return (
-    <div className="gr-v2-scroll h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
+    <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
       <div className="@container mx-auto max-w-[1180px] space-y-6">
         {/* Dynamic Today Header + Weekly Load Micro-Bar */}
         <header className="flex flex-col gap-4 @2xl:flex-row @2xl:items-end @2xl:justify-between">
@@ -572,7 +576,7 @@ export function TodayBentoCockpit({
               <button
                 type="button"
                 onClick={() => onOpenRouteProposal(proposal.goalId)}
-                className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-md)] border border-[var(--gr-accent)]/35 bg-[var(--gr-accent-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-accent)] hover:text-[var(--gr-on-accent)]"
+                className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-md)] border border-[var(--gr-cyan-border,var(--gr-border-strong))] bg-[var(--gr-accent-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-accent)] hover:text-[var(--gr-on-accent)]"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>有 1 份排期调整方案待审阅</span>
@@ -876,17 +880,66 @@ export function TodayBentoCockpit({
                 </div>
               </>
             ) : (
-              <div className="flex h-full flex-col items-start justify-center space-y-2 py-6">
+              <div className="flex h-full flex-col items-start justify-center space-y-2.5 py-6">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--gr-success)]">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   ALL CLEAR · 今日清空
                 </span>
                 <h2 className="text-[20px] font-semibold tracking-[-0.025em] text-[var(--gr-text)]">
-                  当前所有行动均已完成
+                  {goals.length === 0 ? '开启你的第一个目标路线' : '当前所有行动均已完成'}
                 </h2>
-                <p className="text-[13.5px] text-[var(--gr-text-secondary)]">
-                  可在上方速记栏写下新行动，或切至路线与日历规划下一阶段里程碑。
+                <p className="text-[13.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+                  {goals.length === 0
+                    ? '你可以新建个人目标，或一键载入 2.0 演示数据立即体验神经符号排期与白盒演播室。'
+                    : '可在上方速记栏写下新行动，或切至路线与日历规划下一阶段里程碑。'}
                 </p>
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  {goals.length > 0 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onSelectGoal(goals[0].id)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-md)] border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-3 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+                      >
+                        <span>查看路线与日历</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      {onOpenStudio && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenStudio('sandbox', goals[0].id)}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-md)] border border-[var(--gr-cyan-border,var(--gr-border-strong))] bg-[var(--gr-accent-soft)] px-3 text-[12px] font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-accent)] hover:text-[var(--gr-on-accent)]"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>打开白盒沙盘</span>
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {onCreateGoal && (
+                        <button
+                          type="button"
+                          onClick={onCreateGoal}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-md)] bg-[var(--gr-accent)] px-3.5 text-[12px] font-medium text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-colors hover:bg-[var(--gr-accent-hover)]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>新建目标</span>
+                        </button>
+                      )}
+                      {onSeedDemoData && (
+                        <ObsidianAiButton
+                          type="button"
+                          size="sm"
+                          onClick={onSeedDemoData}
+                          icon={<Sparkles className="h-3.5 w-3.5" />}
+                        >
+                          载入 2.0 演示数据
+                        </ObsidianAiButton>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </GlowCard>
@@ -901,7 +954,14 @@ export function TodayBentoCockpit({
                 <ShieldAlert className="h-4 w-4 text-[var(--gr-warning)]" />
                 <h2 className="text-[14.5px] font-semibold text-[var(--gr-text)]">认知巡检提醒</h2>
               </div>
-              <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
+              <span
+                className="gr-v2-mono rounded-[var(--gr-r-xs)] px-2 py-0.5 text-[11px] font-medium"
+                style={{
+                  backgroundColor:
+                    openAlerts.length > 0 ? 'var(--gr-warning-soft)' : 'var(--gr-success-soft)',
+                  color: openAlerts.length > 0 ? 'var(--gr-warning)' : 'var(--gr-success)',
+                }}
+              >
                 {openAlerts.length} 项活跃
               </span>
             </div>
@@ -999,7 +1059,42 @@ export function TodayBentoCockpit({
               </div>
 
               <div className="divide-y divide-[var(--gr-border)]">
-                {goals.map((goal, idx) => {
+                {goals.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center px-5 py-8 text-center">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] text-[var(--gr-cyan,var(--gr-accent))]">
+                      <FolderKanban className="h-4 w-4" />
+                    </span>
+                    <p className="mt-3 text-[13.5px] font-semibold text-[var(--gr-text)]">
+                      暂无活跃目标
+                    </p>
+                    <p className="mt-1 max-w-[260px] text-[12px] leading-relaxed text-[var(--gr-text-muted)]">
+                      创建你的第一个目标，或一键载入 2.0 演示数据查看跨目标进度环与周负荷分布。
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                      {onCreateGoal && (
+                        <button
+                          type="button"
+                          onClick={onCreateGoal}
+                          className="inline-flex h-8 items-center gap-1 rounded-[var(--gr-r-sm)] bg-[var(--gr-accent)] px-3 text-[12px] font-medium text-[var(--gr-on-accent)] transition-colors hover:bg-[var(--gr-accent-hover)]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>新建目标</span>
+                        </button>
+                      )}
+                      {onSeedDemoData && (
+                        <button
+                          type="button"
+                          onClick={onSeedDemoData}
+                          className="inline-flex h-8 items-center gap-1 rounded-[var(--gr-r-sm)] border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-3 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+                        >
+                          <Sparkles className="h-3.5 w-3.5 text-[var(--gr-cyan,var(--gr-accent))]" />
+                          <span>载入演示数据</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  goals.map((goal, idx) => {
                   const pct =
                     goal.totalTasks > 0
                       ? Math.round((goal.completedTasks / goal.totalTasks) * 100)
@@ -1059,7 +1154,8 @@ export function TodayBentoCockpit({
                       <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </button>
                   );
-                })}
+                })
+                )}
               </div>
             </div>
 
