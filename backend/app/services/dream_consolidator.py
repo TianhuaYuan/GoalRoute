@@ -44,7 +44,26 @@ from app.services.memory.pg_store import normalize_tags
 DEFAULT_GOAL_WEEKLY_CAPACITY = 240
 DEFAULT_PORTFOLIO_WEEKLY_CAPACITY = 600
 
-_GENERIC_CONSOLIDATION_TAGS = frozenset({"dream-consolidated", "dream"})
+_CONSOLIDATION_TAG = "夜间复盘"
+_CALIBRATION_TAGS: tuple[str, ...] = ("复盘校准", "校准", "时间节奏", _CONSOLIDATION_TAG)
+_INTERNAL_DEV_TAGS = frozenset(
+    {
+        "dream-calibration",
+        "#dream-calibration",
+        "dream-consolidated",
+        "#dream-consolidated",
+        "dream-consolidate",
+        "#dream-consolidate",
+        "dream",
+        "#dream",
+    }
+)
+_GENERIC_CONSOLIDATION_TAGS = frozenset(
+    {_CONSOLIDATION_TAG, "复盘整合", "dream-consolidated", "dream"}
+)
+_CALIBRATION_RECOGNITION_TAGS = frozenset(
+    {"复盘校准", "时间节奏", "dream-calibration", "#dream-calibration"}
+)
 
 _TOPIC_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -118,6 +137,23 @@ def _normalized_tag_set(tags: Sequence[str] | None) -> set[str]:
     if not tags:
         return set()
     return {t.strip().lower() for t in tags if isinstance(t, str) and t.strip()}
+
+
+def _clean_user_tags(tags: Sequence[str] | None) -> list[str]:
+    """Strip internal/English dev tags while keeping meaningful user & Chinese tags."""
+    if not tags:
+        return []
+    cleaned: list[str] = []
+    for raw in tags:
+        if not isinstance(raw, str):
+            continue
+        tag = raw.strip()
+        if not tag:
+            continue
+        if tag.lower() in _INTERNAL_DEV_TAGS:
+            continue
+        cleaned.append(tag)
+    return cleaned
 
 
 def _detect_topic(content: str, tags: Sequence[str] | None) -> str | None:
@@ -247,8 +283,8 @@ def _format_calibration_memory(
             f"黄金专注时段为 {windows_label}。"
         )
     return (
-        f"夜间复盘基线：当前估算系数按保守先验 {optimism_ratio:.2f}x 初始化，"
-        f"建议优先在黄金时段 {windows_label} 推进关键任务并补录真实耗时以持续校准。"
+        f"夜间复盘记录：目前按稳妥节奏 {optimism_ratio:.2f}x 作为时间估算参考，"
+        f"建议优先在黄金时段 {windows_label} 推进关键任务，并随手记录真实耗时让预估越来越准。"
     )
 
 
@@ -316,19 +352,19 @@ def _consolidate_memories(
             for item in cluster:
                 item.valid_to = eff_ts
                 superseded_ids.add(item.id)
-                cluster_tags.extend(item.tags or [])
+                cluster_tags.extend(_clean_user_tags(item.tags))
                 max_conf = max(max_conf, float(item.confidence))
 
             superseded_count += len(cluster)
 
             if is_global_calibration:
                 merged_content = calibration_text
-                cluster_tags.extend(["dream-calibration", "校准", "dream-consolidated"])
+                cluster_tags.extend(_CALIBRATION_TAGS)
                 merged_conf = max(cal_confidence, min(0.96, round(max_conf + 0.04, 2)))
                 calibration_handled = True
             else:
                 merged_content = _merge_cluster_content(cluster)
-                cluster_tags.append("dream-consolidated")
+                cluster_tags.append(_CONSOLIDATION_TAG)
                 merged_conf = min(0.96, round(max_conf + 0.04, 2))
 
             session.add(
@@ -357,7 +393,7 @@ def _consolidate_memories(
             and item.kind in ("HABIT", "FACT")
             and (
                 _detect_topic(item.content, item.tags) == "calibration"
-                or "dream-calibration" in _normalized_tag_set(item.tags)
+                or bool(_normalized_tag_set(item.tags) & _CALIBRATION_RECOGNITION_TAGS)
             )
         ]
 
@@ -365,6 +401,10 @@ def _consolidate_memories(
             already_current = (
                 len(remaining_global_cal) == 1
                 and remaining_global_cal[0].content.strip() == calibration_text
+                and not (
+                    _normalized_tag_set(remaining_global_cal[0].tags)
+                    & _INTERNAL_DEV_TAGS
+                )
             )
             if not already_current:
                 # Group by kind so every superseded row has a same-kind successor
@@ -381,12 +421,10 @@ def _consolidate_memories(
                     for item in outdated:
                         item.valid_to = eff_ts
                         superseded_ids.add(item.id)
-                        merged_tags_list.extend(item.tags or [])
+                        merged_tags_list.extend(_clean_user_tags(item.tags))
                     superseded_count += len(outdated)
 
-                    merged_tags_list.extend(
-                        ["dream-calibration", "校准", "dream-consolidated"]
-                    )
+                    merged_tags_list.extend(_CALIBRATION_TAGS)
                     session.add(
                         UserMemoryItem(
                             user_id=user_id,
@@ -409,7 +447,7 @@ def _consolidate_memories(
                     goal_id=None,
                     kind="HABIT",
                     content=calibration_text,
-                    tags=["dream-calibration", "校准", "dream-consolidated"],
+                    tags=list(_CALIBRATION_TAGS),
                     confidence=cal_confidence,
                     valid_from=now_utc,
                     valid_to=None,
@@ -590,11 +628,11 @@ def _distill_skill_specs(
         cal_conf = 0.65
         cal_trigger = "为新目标拆分首次周计划或估算超过 60 分钟任务时"
         cal_strategy = (
-            "在积累前 3 条完成日志前，统一按 1.20x 预留保守时间缓冲，"
-            "每次专注结束随手记录真实耗时以加速认知画像收敛。"
+            "在积累前 3 条完成记录前，统一按 1.20x 预留保守时间缓冲，"
+            "每次专注结束随手记录真实耗时，让时间估算越来越贴合你的节奏。"
         )
         cal_evidence = (
-            "冷启动默认先验策略：待积累 3 条以上执行日志后自动切换为个人 EWMA 倍率",
+            "初始参考策略：记录 3 次以上实际耗时后，系统会自动按你的真实节奏校准时间预估",
         )
 
     specs.append(
@@ -604,7 +642,7 @@ def _distill_skill_specs(
             trigger_condition=_truncate(cal_trigger, 1000),
             strategy=_truncate(cal_strategy, 2000),
             confidence=cal_conf,
-            source_log_count=max(total_logs, sample_count),
+            source_log_count=min(total_logs, sample_count) if sample_count > 0 else total_logs,
             evidence=cal_evidence,
         )
     )
@@ -615,8 +653,8 @@ def _distill_skill_specs(
     completed_with_ts = sum(
         1 for t in tasks if t.status == "COMPLETED" and t.completed_at is not None
     )
-    energy_logs = total_logs + completed_with_ts
-    window_conf = round(min(0.93, 0.68 + min(energy_logs, 12) * 0.02), 2)
+    energy_signals = total_logs + completed_with_ts
+    window_conf = round(min(0.93, 0.68 + min(energy_signals, 12) * 0.02), 2)
 
     priority_focus = next(
         (
@@ -640,10 +678,10 @@ def _distill_skill_specs(
                 2000,
             ),
             confidence=window_conf,
-            source_log_count=energy_logs,
+            source_log_count=total_logs,
             evidence=(
                 f"24 小时精力曲线识别黄金窗口：{windows_text}",
-                f"综合 {total_logs} 条执行日志与 {completed_with_ts} 次任务完成时间戳计算",
+                f"基于 {total_logs} 条执行记录与 {completed_with_ts} 次完成时刻整理",
             ),
         )
     )
@@ -667,11 +705,11 @@ def _distill_skill_specs(
             )
             f_evidence = (
                 f"高摩擦候选 {len(friction_candidates)} 项，首要信号：{sample_title}（{f_reason}）",
-                f"大任务（>90m）顺延率 {int(round(deferral_rate_90 * 100))}%，累计顺延审计 {total_deferrals} 次",
+                f"大任务（>90m）顺延率 {int(round(deferral_rate_90 * 100))}%，累计顺延 {total_deferrals} 次",
             )
         elif blocked_tasks:
             top_b = blocked_tasks[0]
-            f_trigger = f"任务处于 BLOCKED 受阻状态（如「{top_b.title}」）或卡顿超过 20 分钟时"
+            f_trigger = f"任务处于受阻状态（如「{top_b.title}」）或卡顿超过 20 分钟时"
             f_evidence = (
                 f"当前存在 {len(blocked_tasks)} 项受阻任务，建议优先通过微步破冰解除阻塞",
             )
@@ -703,7 +741,7 @@ def _distill_skill_specs(
                     2000,
                 ),
                 confidence=friction_conf,
-                source_log_count=max(total_logs, total_deferrals + len(blocked_tasks)),
+                source_log_count=total_logs,
                 evidence=f_evidence,
             )
         )
@@ -744,12 +782,23 @@ def _distill_skill_specs(
                     2000,
                 ),
                 confidence=load_conf,
-                source_log_count=max(total_logs, len(incomplete_tasks)),
+                source_log_count=total_logs,
                 evidence=load_evidence,
             )
         )
 
-    return specs[:4]
+    return [
+        _SkillSpec(
+            slug=s.slug,
+            title=s.title,
+            trigger_condition=s.trigger_condition,
+            strategy=s.strategy,
+            confidence=s.confidence,
+            source_log_count=min(max(0, s.source_log_count), total_logs),
+            evidence=s.evidence,
+        )
+        for s in specs[:4]
+    ]
 
 
 def _build_morning_brief(

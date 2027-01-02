@@ -109,8 +109,9 @@ def test_alembic_0014_upgrade_downgrade_reversibility() -> None:
 
     engine = create_engine(settings.database_url)
     try:
-        # 1) Upgrade to head -> verify personal_skills table, columns, and user_id index
+        # 1) Upgrade to head then pin to 0014 -> verify personal_skills table, columns, and user_id index
         command.upgrade(cfg, "head")
+        command.downgrade(cfg, "0014_personal_skills_and_dream")
         with engine.connect() as conn:
             inspector = inspect(conn)
             tables = set(inspector.get_table_names())
@@ -146,8 +147,8 @@ def test_alembic_0014_upgrade_downgrade_reversibility() -> None:
             rev_down = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
             assert rev_down == "0013_wechat_telemetry_sm2"
 
-        # 3) Upgrade back to head -> verify personal_skills table & user_id index restored
-        command.upgrade(cfg, "head")
+        # 3) Upgrade back to 0014 -> verify personal_skills table & user_id index restored (finally restores head)
+        command.upgrade(cfg, "0014_personal_skills_and_dream")
         with engine.connect() as conn:
             inspector = inspect(conn)
             tables_up = set(inspector.get_table_names())
@@ -371,17 +372,40 @@ def test_dream_consolidate_distills_skills_idempotently_and_emits_supersedes_edg
             for skill in distilled:
                 _assert_valid_skill_dto(skill)
                 assert skill["enabled"] is True
+                # Round 4 invariant: sourceLogCount strictly <= real execution_logs count (5)
+                assert skill["sourceLogCount"] <= 5
+                for forbidden in (
+                    "#dream-calibration",
+                    "dream-calibration",
+                    "dream-consolidated",
+                    "provider=mock",
+                    "ULID",
+                    "Confirm Apply",
+                ):
+                    assert forbidden not in skill["markdownBody"]
+                    assert forbidden not in skill["title"]
+                    assert forbidden not in skill["strategy"]
+                    assert forbidden not in dream["morningBrief"]
 
             first_slugs = [s["slug"] for s in distilled]
             assert len(first_slugs) == len(set(first_slugs))
             first_ids_by_slug = {s["slug"]: s["skillId"] for s in distilled}
 
-            # Verify GET /api/v1/memory/graph reflects supersedes edges
+            # Verify GET /api/v1/memory/graph reflects supersedes edges and zero English dev tags
             graph_resp = client.get("/api/v1/memory/graph")
             assert graph_resp.status_code == 200, graph_resp.text
             graph = graph_resp.json()
             supersedes_edges = [e for e in graph["edges"] if e["relation"] == "supersedes"]
             assert len(supersedes_edges) >= 1
+            for node in graph["nodes"]:
+                for tag in node.get("tags", []):
+                    assert tag.lower() not in {
+                        "#dream-calibration",
+                        "dream-calibration",
+                        "#dream-consolidated",
+                        "dream-consolidated",
+                    }, f"Forbidden dev tag leaked into memory node: {node}"
+                assert "#dream-calibration" not in node.get("content", "")
 
             # Toggle enabled=False on the first distilled skill
             toggled_skill = distilled[0]
@@ -439,7 +463,7 @@ def test_skills_crud_and_cross_user_404_isolation() -> None:
             assert client_a.get("/api/v1/assistant/skills").json() == {"items": []}
             assert client_b.get("/api/v1/assistant/skills").json() == {"items": []}
 
-            # Distill starter skills for User A
+            # Distill starter skills for User A (0 real execution_logs -> sourceLogCount MUST be 0)
             dream_a = client_a.post(
                 "/api/v1/assistant/dream-consolidate",
                 headers=headers(client_a),
@@ -449,6 +473,9 @@ def test_skills_crud_and_cross_user_404_isolation() -> None:
             assert len(skills_a) >= 2
             for skill in skills_a:
                 _assert_valid_skill_dto(skill)
+                assert skill["sourceLogCount"] == 0, (
+                    f"Cold-start user with 0 logs must have sourceLogCount == 0, got {skill}"
+                )
 
             # User B sees zero of User A's skills
             skills_b = client_b.get("/api/v1/assistant/skills")
