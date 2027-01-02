@@ -10,6 +10,7 @@ from starlette.routing import WebSocketRoute
 from app.api.routes.agent_sessions import router as agent_sessions_router
 from app.api.routes.assistant import router as assistant_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.benchmark import benchmark_router
 from app.api.routes.calendar_global import router as calendar_global_router
 from app.api.routes.cognitive import router as cognitive_router
 from app.api.routes.confirm import router as confirm_router
@@ -71,3 +72,5 @@ def register_routes(app: FastAPI) -> None:
     # GoalRoute 3.0 B3: native MCP JSON-RPC 2.0, A2A agent card, heartbeat -> WeChat.
     app.include_router(mcp_a2a_root_router)
     app.include_router(mcp_a2a_v1_router, prefix="/api/v1")
+    # GoalRoute 3.0 B4: A/B benchmark lab and multi-goal voice capture.
+    app.include_router(benchmark_router, prefix="/api/v1")
