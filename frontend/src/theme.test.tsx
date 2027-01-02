@@ -68,7 +68,7 @@ describe('theme tokens', () => {
 });
 
 describe('ThemeModeProvider', () => {
-  it('无 localStorage 时默认启用 Obsidian Precision 暗色模式', () => {
+  it('无 localStorage 时默认启用午夜深色模式', () => {
     render(
       <ThemeModeProvider>
         <Probe />
@@ -83,7 +83,7 @@ describe('ThemeModeProvider', () => {
     expect(document.documentElement.style.colorScheme).toBe('dark');
   });
 
-  it('一键 toggle 切换至 Alabaster 浅色并持久化到 localStorage 与 DOM', () => {
+  it('一键 toggle 切换至暖瓷浅色并持久化到 localStorage 与 DOM', () => {
     render(
       <ThemeModeProvider>
         <Probe />
@@ -106,7 +106,7 @@ describe('ThemeModeProvider', () => {
     expect(document.documentElement.classList.contains('light')).toBe(false);
   });
 
-  it('优先读取已保存的 Alabaster 浅色偏好', () => {
+  it('优先读取已保存的暖瓷浅色偏好', () => {
     window.localStorage.setItem('goalroute-theme', 'light');
     render(
       <ThemeModeProvider>
@@ -162,7 +162,7 @@ describe('ThemeModeProvider', () => {
 });
 
 describe('themeTokens & motionTokens', () => {
-  it('导出 Obsidian 4 层表面令牌、Goal 5 色映射与图表色板', () => {
+  it('导出 4 层表面令牌、Goal 5 色映射与图表色板', () => {
     const surfaces = getObsidianSurfaceTokens();
     expect(surfaces.canvas).toBeTruthy();
     expect(surfaces.surface).toBeTruthy();
@@ -248,16 +248,16 @@ describe('Motion Primitives', () => {
     expect(screen.getByTestId('glow-card').getAttribute('data-glow')).toBe('cyan');
   });
 
-  it('ThemeToggle 一键切换暗色与 Alabaster 浅色且零 title 属性', () => {
+  it('ThemeToggle 一键切换午夜深色与暖瓷浅色且零 title 属性', () => {
     render(
       <ThemeModeProvider>
         <ThemeToggle />
       </ThemeModeProvider>,
     );
-    const toggleBtn = screen.getByRole('button', { name: '切换至 Alabaster 浅色模式' });
+    const toggleBtn = screen.getByRole('button', { name: '切换至暖瓷浅色模式' });
     expect(toggleBtn.getAttribute('title')).toBeNull();
     fireEvent.click(toggleBtn);
-    expect(screen.getByRole('button', { name: '切换至 Obsidian 暗色模式' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '切换至午夜深色模式' })).toBeTruthy();
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 });

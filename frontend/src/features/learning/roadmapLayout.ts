@@ -6,7 +6,7 @@
  * 1. 从组件内抽成纯函数，便于单测；布局参数通过 `RoadmapLayoutConfig` 暴露。
  * 2. 节点类型使用 GoalRoute 的 `start` / `main` / `circle` / `annotation` 自定义节点，
  *    数据结构与 roadmap-ai 一致（label / duration / prerequisite / isRight / title / description）。
- * 3. 线色改为主题 token（`--m3-primary` / `--m3-success`），不再写死紫色与蓝色。
+ * 3. 线色改为主题 token（`--gr-accent` / `--gr-success`），不再写死紫色与蓝色。
  * 4. 对话导师上下文改为中文模板。
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
@@ -26,8 +26,8 @@ export const DEFAULT_ROADMAP_LAYOUT: RoadmapLayoutConfig = {
   startY: 0,
   mainNodeSpacingY: 0,
   mainNodeX: 0,
-  subtopicX: 600,
-  subtopicSpacingY: 150,
+  subtopicX: 340,
+  subtopicSpacingY: 148,
 };
 
 export interface RoadmapElements {
@@ -35,9 +35,9 @@ export interface RoadmapElements {
   edges: Edge[];
 }
 
-/** 主话题与子话题的边色：主链路用主题强调色，子步骤用主色 */
-const MAIN_EDGE_COLOR = 'var(--m3-primary)';
-const SUB_EDGE_COLOR = 'var(--m3-success)';
+/** 主话题与子话题的边色：主链路用主题强调色，子步骤用成功色 */
+const MAIN_EDGE_COLOR = 'var(--gr-accent)';
+const SUB_EDGE_COLOR = 'var(--gr-success)';
 
 /**
  * 把路线图数据铺成 React Flow 节点与边：

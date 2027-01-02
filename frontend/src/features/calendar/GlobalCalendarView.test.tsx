@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GlobalCalendarResponseDto } from '../../api/types20';
+import { emitDataMutated } from '../../shared/events/dataBus';
 import { addDays, todayISO } from '../../utils/due';
 import type { V2GoalSummary, V2TaskItem } from '../workspace/demoData';
 import { GlobalCalendarView } from './GlobalCalendarView';
@@ -188,5 +189,46 @@ describe('GlobalCalendarView', () => {
     const listTab = screen.getByRole('tab', { name: '清单' });
     fireEvent.click(listTab);
     expect(listTab.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('refreshes global calendar immediately on dataBus goalroute:data-mutated and prefers authoritative currentWeekSummary', async () => {
+    const authoritativePayload = {
+      ...makeRemotePayload(),
+      currentWeekSummary: {
+        weekStart: TODAY,
+        plannedMinutes: 405,
+        capacityMinutes: 540,
+        ratio: 0.75,
+        byGoal: { 'goal-1': 245, 'goal-2': 160 },
+      },
+    } as GlobalCalendarResponseDto;
+
+    mockGetGlobalCalendar.mockResolvedValue(makeRemotePayload());
+
+    render(
+      <GlobalCalendarView
+        goals={SAMPLE_GOALS}
+        tasks={SAMPLE_TASKS}
+        selectedTaskId={null}
+        dark
+        onSelectTask={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mockGetGlobalCalendar).toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: '本周负荷' }).textContent).toContain('85%');
+    });
+
+    const callsBeforeMutation = mockGetGlobalCalendar.mock.calls.length;
+    mockGetGlobalCalendar.mockResolvedValue(authoritativePayload);
+    emitDataMutated('test-mutation', 'goal-1');
+
+    await waitFor(() => {
+      expect(mockGetGlobalCalendar.mock.calls.length).toBeGreaterThan(callsBeforeMutation);
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '本周负荷' }).textContent).toContain('75%');
+    });
   });
 });

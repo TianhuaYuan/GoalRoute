@@ -48,10 +48,13 @@ import { DIRECTOR_STEPS, DirectorBar } from './DirectorBar';
 function createDefaultProps(overrides: Partial<DirectorBarProps> = {}): DirectorBarProps {
   return {
     open: true,
-    activeSpace: 'today',
+    activeSpace: 'home',
+    activePlanTab: 'route',
+    activeMemoryTab: 'cognitive',
+    activeConnectTab: 'wechat',
     activeSubTab: 'graph',
-    activeStudioView: 'topology',
-    activeAgentHubTab: 'memory',
+    activeStudioView: 'sandbox',
+    activeAgentHubTab: 'cognitive',
     dark: true,
     onClose: vi.fn(),
     onNavigate: vi.fn(),
@@ -60,7 +63,7 @@ function createDefaultProps(overrides: Partial<DirectorBarProps> = {}): Director
   };
 }
 
-describe('DirectorBar', () => {
+describe('DirectorBar (GoalRoute 4.0)', () => {
   beforeEach(() => {
     mockState.isApi = true;
     mockState.seedDemoData.mockReset();
@@ -79,21 +82,21 @@ describe('DirectorBar', () => {
     expect(screen.queryByLabelText('答辩导览控制条')).toBeNull();
   });
 
-  it('navigates across all 6 director steps with jargon-free Chinese copy', () => {
+  it('navigates across all 6 GoalRoute 4.0 steps covering all 4 core spaces with jargon-free Chinese copy', () => {
     const onNavigate = vi.fn();
     render(<DirectorBar {...createDefaultProps({ onNavigate })} />);
 
     expect(DIRECTOR_STEPS).toHaveLength(6);
     expect(screen.getByText('01/06')).toBeTruthy();
-    expect(screen.getByText(/自然语言一句话速记、此刻优先行动与主动巡检提醒/)).toBeTruthy();
+    expect(screen.getByText(/今日首要行动焦点、一句话自然语言速记与主动巡检提醒/)).toBeTruthy();
 
     const expectedTargets: DirectorNavigationTarget[] = [
-      { space: 'today' },
-      { space: 'route', subTab: 'graph' },
-      { space: 'studio', studioView: 'topology' },
-      { space: 'studio', studioView: 'sandbox' },
-      { space: 'studio', studioView: 'timeline' },
-      { space: 'agent-hub', agentHubTab: 'memory' },
+      { space: 'home' },
+      { space: 'plan', planTab: 'route', subTab: 'graph' },
+      { space: 'plan', planTab: 'simulate', studioView: 'sandbox' },
+      { space: 'plan', planTab: 'dojo' },
+      { space: 'memory', memoryTab: 'cognitive', agentHubTab: 'cognitive' },
+      { space: 'connect', connectTab: 'wechat', agentHubTab: 'wechat' },
     ];
 
     DIRECTOR_STEPS.forEach((step, idx) => {
@@ -103,12 +106,13 @@ describe('DirectorBar', () => {
     });
   });
 
-  it('auto-highlights active step and triggers same-screen sub-view capsules', () => {
+  it('auto-highlights active step and triggers same-screen sub-view capsules across all 4 spaces', () => {
     const onNavigate = vi.fn();
     const { rerender } = render(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'route',
+          activeSpace: 'plan',
+          activePlanTab: 'route',
           activeSubTab: 'graph',
           onNavigate,
         })}
@@ -117,19 +121,20 @@ describe('DirectorBar', () => {
 
     expect(screen.getByText('02/06')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: '02 路线星图与全局日程' }).getAttribute('aria-current'),
+      screen.getByRole('button', { name: '02 计划与执行 · 路线与日程' }).getAttribute('aria-current'),
     ).toBe('step');
 
     fireEvent.click(screen.getByRole('button', { name: '全局日程' }));
-    expect(onNavigate).toHaveBeenCalledWith({ space: 'route', subTab: 'calendar' });
+    expect(onNavigate).toHaveBeenCalledWith({ space: 'plan', planTab: 'route', subTab: 'calendar' });
 
     fireEvent.click(screen.getByRole('button', { name: '排期时间轴' }));
-    expect(onNavigate).toHaveBeenCalledWith({ space: 'route', subTab: 'timeline' });
+    expect(onNavigate).toHaveBeenCalledWith({ space: 'plan', planTab: 'route', subTab: 'timeline' });
 
     rerender(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'route',
+          activeSpace: 'plan',
+          activePlanTab: 'route',
           activeSubTab: 'calendar',
           onNavigate,
         })}
@@ -137,55 +142,86 @@ describe('DirectorBar', () => {
     );
     expect(screen.getByRole('button', { name: '全局日程' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: /返回主视角/ }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'route', subTab: 'graph' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'plan', planTab: 'route', subTab: 'graph' });
 
     rerender(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'studio',
+          activeSpace: 'plan',
+          activePlanTab: 'simulate',
           activeStudioView: 'mus',
           onNavigate,
         })}
       />,
     );
-    expect(screen.getByText('04/06')).toBeTruthy();
+    expect(screen.getByText('03/06')).toBeTruthy();
     expect(screen.getByRole('button', { name: '冲突诊断' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: '冲突诊断' }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'studio', studioView: 'mus' });
+    fireEvent.click(screen.getByRole('button', { name: '联动 AI 副驾' }));
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      space: 'plan',
+      planTab: 'simulate',
+      studioView: 'topology',
+      openCopilot: true,
+    });
 
     rerender(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'studio',
-          activeStudioView: 'timeline',
+          activeSpace: 'plan',
+          activePlanTab: 'dojo',
+          onNavigate,
+        })}
+      />,
+    );
+    expect(screen.getByText('04/06')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '专注与复盘' }));
+    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'plan', planTab: 'focus' });
+
+    rerender(
+      <DirectorBar
+        {...createDefaultProps({
+          activeSpace: 'memory',
+          activeMemoryTab: 'cognitive',
           onNavigate,
         })}
       />,
     );
     expect(screen.getByText('05/06')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '变更确认' }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'studio', studioView: 'diff' });
+    fireEvent.click(screen.getByRole('button', { name: '方法卡与例行' }));
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      space: 'memory',
+      memoryTab: 'skills',
+      agentHubTab: 'skills',
+    });
 
     rerender(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'agent-hub',
-          activeAgentHubTab: 'memory',
+          activeSpace: 'connect',
+          activeConnectTab: 'wechat',
           onNavigate,
         })}
       />,
     );
     expect(screen.getByText('06/06')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '微信助手' }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'agent-hub', agentHubTab: 'wechat' });
-    fireEvent.click(screen.getByRole('button', { name: '外部收件箱' }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'agent-hub', agentHubTab: 'telemetry' });
+    fireEvent.click(screen.getByRole('button', { name: '开放 MCP 与外部 AI' }));
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      space: 'connect',
+      connectTab: 'mcp',
+      agentHubTab: 'mcp',
+    });
+    fireEvent.click(screen.getByRole('button', { name: '导入与同步' }));
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      space: 'connect',
+      connectTab: 'import',
+      agentHubTab: 'telemetry',
+    });
   });
 
   it('supports previous / next step navigation with boundary guards', () => {
     const onNavigate = vi.fn();
     const { rerender } = render(
-      <DirectorBar {...createDefaultProps({ activeSpace: 'today', onNavigate })} />,
+      <DirectorBar {...createDefaultProps({ activeSpace: 'home', onNavigate })} />,
     );
 
     const prevBtn = screen.getByRole('button', { name: '上一步' }) as HTMLButtonElement;
@@ -194,27 +230,28 @@ describe('DirectorBar', () => {
     expect(nextBtn.disabled).toBe(false);
 
     fireEvent.click(nextBtn);
-    expect(onNavigate).toHaveBeenCalledWith({ space: 'route', subTab: 'graph' });
+    expect(onNavigate).toHaveBeenCalledWith({ space: 'plan', planTab: 'route', subTab: 'graph' });
 
     rerender(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'studio',
-          activeStudioView: 'topology',
+          activeSpace: 'plan',
+          activePlanTab: 'simulate',
+          activeStudioView: 'sandbox',
           onNavigate,
         })}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: '上一步' }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'route', subTab: 'graph' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'plan', planTab: 'route', subTab: 'graph' });
     fireEvent.click(screen.getByRole('button', { name: '下一步' }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'studio', studioView: 'sandbox' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'plan', planTab: 'dojo' });
 
     rerender(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'agent-hub',
-          activeAgentHubTab: 'memory',
+          activeSpace: 'connect',
+          activeConnectTab: 'wechat',
           onNavigate,
         })}
       />,
@@ -233,38 +270,18 @@ describe('DirectorBar', () => {
     expect(screen.getByText('--/06')).toBeTruthy();
     expect((screen.getByRole('button', { name: '上一步' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '下一步' }));
-    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'today' });
+    expect(onNavigate).toHaveBeenLastCalledWith({ space: 'home' });
   });
 
-  it('triggers copilot-linked sub-action on step 03 planning trace', () => {
-    const onNavigate = vi.fn();
-    render(
-      <DirectorBar
-        {...createDefaultProps({
-          activeSpace: 'studio',
-          activeStudioView: 'topology',
-          onNavigate,
-        })}
-      />,
-    );
-
-    expect(screen.getByText('03/06')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '联动 AI 副驾' }));
-    expect(onNavigate).toHaveBeenCalledWith({
-      space: 'studio',
-      studioView: 'topology',
-      openCopilot: true,
-    });
-  });
-
-  it('collapses into the compact floating pill, expands back, and triggers onClose', async () => {
+  it('collapses into the compact floating pill, supports embedded mode inside BottomDockStack, and triggers onClose', async () => {
     const onClose = vi.fn();
     const onNavigate = vi.fn();
     render(
       <DirectorBar
         {...createDefaultProps({
-          activeSpace: 'today',
+          activeSpace: 'home',
           dark: false,
+          embedded: true,
           onClose,
           onNavigate,
         })}
@@ -273,7 +290,7 @@ describe('DirectorBar', () => {
 
     const dock = screen.getByLabelText('答辩导览控制条');
     expect(dock.getAttribute('data-director-theme')).toBe('light');
-    expect(dock.className).toContain('absolute');
+    expect(dock.className).toContain('relative');
     expect(dock.className).not.toContain('fixed');
 
     fireEvent.click(screen.getByRole('button', { name: '收起为微型药丸' }));
@@ -282,7 +299,7 @@ describe('DirectorBar', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: '下一步' }));
-    expect(onNavigate).toHaveBeenCalledWith({ space: 'route', subTab: 'graph' });
+    expect(onNavigate).toHaveBeenCalledWith({ space: 'plan', planTab: 'route', subTab: 'graph' });
 
     fireEvent.click(screen.getByRole('button', { name: '展开答辩导览控制条' }));
     await waitFor(() => {

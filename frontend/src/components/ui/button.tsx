@@ -11,7 +11,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-[var(--gr-shadow-control)] hover:bg-[var(--gr-accent-hover)] active:opacity-90",
+        default: "bg-primary text-primary-foreground shadow-[var(--gr-shadow-control)] hover:bg-[var(--gr-cta-bg-hover)] active:opacity-90",
         destructive:
           "bg-destructive text-white shadow-[var(--gr-shadow-control)] hover:bg-destructive/90 active:opacity-90 dark:focus-visible:outline-[var(--gr-text)]!",
         outline:
@@ -23,8 +23,8 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-9 px-3.5 py-1.5 has-[>svg]:px-3",
-        xs: "h-7 gap-1 rounded-[var(--gr-r-sm)] px-2 py-1 text-[12px] has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        sm: "h-7 gap-1 rounded-[var(--gr-r-sm)] px-2.5 py-1 text-[12px] has-[>svg]:px-2",
+        xs: "h-7 gap-1 rounded-[var(--gr-r-sm)] px-2 py-1 text-[13px] has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-7 gap-1 rounded-[var(--gr-r-sm)] px-2.5 py-1 text-[13px] has-[>svg]:px-2",
         "icon-xs": "size-7 rounded-[var(--gr-r-sm)] [&_svg:not([class*='size-'])]:size-3.5",
         "icon-sm": "size-8 rounded-[var(--gr-r-sm)]",
         "icon-lg": "size-10 rounded-[var(--gr-r-md)]",

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { emitDataMutated } from '../../shared/events/dataBus';
 import type { GoalInput } from '../../types';
 
 interface GoalCreateDialogProps {
@@ -37,8 +38,7 @@ const PRIORITY_OPTIONS: Array<{ value: GoalInput['priority']; label: string }> =
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const INPUT_CLASS =
-  'mt-1 w-full rounded-xl bg-[var(--m3-surface-low)] px-3 py-2 text-[13.5px] text-[var(--m3-on-surface)] outline-none placeholder:text-[var(--m3-on-surface-muted)]';
-const INPUT_STYLE = { border: '1px solid var(--m3-hairline)' };
+  'mt-1.5 w-full rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[14.5px] text-[var(--gr-text)] outline-none placeholder:text-[var(--gr-text-muted)] transition-colors focus:border-[var(--gr-border-strong)]';
 
 function Field({
   label,
@@ -55,15 +55,15 @@ function Field({
   return (
     <div className="text-left">
       {htmlFor ? (
-        <label htmlFor={htmlFor} className="block text-xs font-medium text-[var(--m3-on-surface-variant)]">
+        <label htmlFor={htmlFor} className="block text-[13px] font-medium text-[var(--gr-text-secondary)]">
           {label}
         </label>
       ) : (
-        <span className="block text-xs font-medium text-[var(--m3-on-surface-variant)]">{label}</span>
+        <span className="block text-[13px] font-medium text-[var(--gr-text-secondary)]">{label}</span>
       )}
       {children}
       {error && (
-        <p role="alert" className="mt-1 text-xs text-[var(--m3-danger)]">
+        <p role="alert" className="mt-1 text-[13px] text-[var(--gr-danger)]">
           {error}
         </p>
       )}
@@ -122,6 +122,7 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
     });
     setSaving(false);
     if (!saved) return;
+    emitDataMutated('goal-create');
     setDraft(EMPTY_DRAFT);
     onClose();
   };
@@ -138,15 +139,15 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
         role="dialog"
         aria-modal="true"
         aria-labelledby="goal-create-title"
-        className="gr-v2-card relative z-10 w-full max-w-[520px] rounded-[var(--gr-r-2xl)] p-6"
+        className="gr-surface-card relative z-10 w-full max-w-[540px] rounded-[var(--gr-r-dialog)] p-6"
         style={{ borderColor: 'var(--gr-border-strong)', boxShadow: 'var(--gr-shadow-popover)' }}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id="goal-create-title" className="text-[16px] font-semibold text-[var(--m3-on-surface)]">
+            <h2 id="goal-create-title" className="text-[20px] font-[650] text-[var(--gr-text)]">
               新建目标
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
+            <p className="mt-1 text-[13.5px] text-[var(--gr-text-muted)]">
               目标创建后还没有任务，可以让规划助手起草第一份排期方案。
             </p>
           </div>
@@ -154,13 +155,13 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
             type="button"
             onClick={onClose}
             aria-label="关闭"
-            className="rounded-full p-1.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)]"
+            className="rounded-full p-1.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={submit} noValidate className="mt-4 space-y-4">
+        <form onSubmit={submit} noValidate className="mt-5 space-y-4">
           <Field label="目标名称" error={errors.title} htmlFor="goal-create-input-title">
             <input
               id="goal-create-input-title"
@@ -169,7 +170,6 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
               onChange={bind('title')}
               placeholder="例如：八周掌握 Python 基础"
               className={INPUT_CLASS}
-              style={INPUT_STYLE}
             />
           </Field>
 
@@ -181,7 +181,6 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
                 onChange={bind('category')}
                 placeholder="例如：学习"
                 className={INPUT_CLASS}
-                style={INPUT_STYLE}
               />
             </Field>
             <Field label="截止日期" error={errors.dueDate} htmlFor="goal-create-input-dueDate">
@@ -191,13 +190,16 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
                 value={draft.dueDate}
                 onChange={bind('dueDate')}
                 className={INPUT_CLASS}
-                style={INPUT_STYLE}
               />
             </Field>
           </div>
 
           <Field label="优先级">
-            <div role="group" aria-label="优先级" className="mt-1 inline-flex rounded-xl bg-[var(--m3-surface-low)] p-1">
+            <div
+              role="group"
+              aria-label="优先级"
+              className="mt-1.5 inline-flex rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
+            >
               {PRIORITY_OPTIONS.map((option) => {
                 const active = draft.priority === option.value;
                 return (
@@ -206,10 +208,10 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
                     type="button"
                     aria-pressed={active}
                     onClick={() => setDraft((prev) => ({ ...prev, priority: option.value }))}
-                    className="gr-v2-nums rounded-lg px-4 py-1.5 text-[13px] font-medium transition-colors"
+                    className="gr-v2-nums rounded-[6px] px-4 py-1.5 text-[13.5px] font-medium transition-colors"
                     style={{
-                      backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
-                      color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                      backgroundColor: active ? 'var(--gr-accent-soft)' : 'transparent',
+                      color: active ? 'var(--gr-accent-text)' : 'var(--gr-text-secondary)',
                     }}
                   >
                     {option.label}
@@ -229,7 +231,6 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
               onChange={bind('weeklyHours')}
               placeholder="例如：4"
               className={INPUT_CLASS}
-              style={INPUT_STYLE}
             />
           </Field>
 
@@ -241,24 +242,22 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
               onChange={bind('completionCriteria')}
               placeholder="怎样算完成了这个目标"
               className={`${INPUT_CLASS} resize-none`}
-              style={INPUT_STYLE}
             />
           </Field>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2 text-[13px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)]"
-              style={{ border: '1px solid var(--m3-hairline)' }}
+              className="h-10 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] px-4 text-[13.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--bg-elevated)]"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              style={{ background: 'var(--gr-accent)' }}
+              className="h-10 rounded-[var(--gr-r-control)] px-5 text-[13.5px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+              style={{ background: 'var(--gr-cta-bg)', color: 'var(--gr-cta-fg)' }}
             >
               {saving ? '正在保存…' : '创建目标'}
             </button>

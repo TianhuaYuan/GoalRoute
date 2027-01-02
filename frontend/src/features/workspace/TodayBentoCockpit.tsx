@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import { motion } from 'motion/react';
 import {
@@ -14,11 +14,23 @@ import {
   FolderKanban,
   Plus,
   Sparkles,
+  Timer,
   X,
   Zap,
 } from 'lucide-react';
-import { dismissPatrolAlert, getCognitiveProfile, getPatrolAlerts } from '../../api/client';
+import {
+  dismissPatrolAlert,
+  getCognitiveProfile,
+  getGlobalCalendar,
+  getPatrolAlerts,
+} from '../../api/client';
 import type { CognitiveProfileDto, PatrolAlertDto } from '../../api/types20';
+import {
+  emitDataMutated,
+  extractCurrentWeekSummary,
+  useDataMutatedListener,
+  type CurrentWeekSummary,
+} from '../../shared/events/dataBus';
 import { useImeGuard } from '../../shared/hooks/useImeGuard';
 import { GR_SPRINGS } from '../../shared/motion/motionTokens';
 import { SlidingNumber, SmoothCollapse } from '../../shared/motion/Primitives';
@@ -75,11 +87,11 @@ function formatPatrolRuleLabel(ruleCode: string): string {
 }
 
 const GOAL_RING_STROKES = [
-  'var(--gr-text)',
-  'var(--gr-violet, #8b5cf6)',
-  'var(--gr-success, #10b981)',
-  'var(--gr-warning, #f59e0b)',
-  'var(--gr-danger, #f43f5e)',
+  'var(--gr-accent)',
+  'var(--gr-ai)',
+  'var(--gr-success)',
+  'var(--gr-cyan)',
+  'var(--gr-danger)',
 ] as const;
 
 const STATUS_META: Record<TaskStatus, { label: string; dot: string; text: string }> = {
@@ -90,8 +102,8 @@ const STATUS_META: Record<TaskStatus, { label: string; dot: string; text: string
   },
   IN_PROGRESS: {
     label: '进行中',
-    dot: 'var(--gr-text)',
-    text: 'var(--gr-text)',
+    dot: 'var(--gr-accent)',
+    text: 'var(--gr-accent-text)',
   },
   BLOCKED: {
     label: '受阻',
@@ -146,7 +158,7 @@ export function parseNaturalTaskInput(
       if (Number.isFinite(num) && num > 0) {
         const isHour = unit === 'h' || unit === 'hr' || unit === '小时';
         plannedMinutes = Math.max(5, Math.min(600, Math.round(isHour ? num * 60 : num)));
-        durationLabel = isHour ? `${num} 小时 (${plannedMinutes}m)` : `${plannedMinutes} 分钟`;
+        durationLabel = isHour ? `${num} 小时 (${plannedMinutes} 分钟)` : `${plannedMinutes} 分钟`;
         working = working.replace(durMatch[0], ' ');
       }
     }
@@ -277,11 +289,14 @@ export interface TodayBentoCockpitProps {
   canQuickAdd: boolean;
   alerts?: PatrolAlertDto[];
   cognitiveProfile?: CognitiveProfileDto | null;
+  currentWeekSummary?: CurrentWeekSummary | null;
   onDismissAlert?: (alertId: string) => void;
   onSelectTask: (taskId: string) => void;
   onToggleComplete: (taskId: string) => void;
   onSelectGoal: (goalId: string) => void;
   onOpenRouteProposal: (goalId?: string) => void;
+  onOpenFocus?: () => void;
+  onOpenPlan?: () => void;
   onQuickCapture?: (payload: QuickCapturePayload) => Promise<boolean | void> | void;
   onSendToCopilot?: (text: string, task?: V2TaskItem) => Promise<void> | void;
   onOpenStudio?: (view: GlassboxStudioView, goalId?: string) => void;
@@ -291,9 +306,7 @@ export interface TodayBentoCockpitProps {
   onSeedDemoData?: () => void;
 }
 
-const CARD_SHELL =
-  'rounded-[var(--gr-r-card,12px)] border border-[var(--gr-border)] bg-[var(--bg-surface,var(--gr-surface))]';
-const KEYCAP_CLASS = 'gr-kbd gr-v2-mono text-[10px]';
+const CARD_SHELL = 'gr-surface-card rounded-[var(--gr-r-card)]';
 
 export function TodayBentoCockpit({
   goals,
@@ -303,11 +316,14 @@ export function TodayBentoCockpit({
   canQuickAdd,
   alerts: externalAlerts,
   cognitiveProfile: externalProfile,
+  currentWeekSummary: externalWeekSummary,
   onDismissAlert: externalDismissAlert,
   onSelectTask,
   onToggleComplete,
   onSelectGoal,
   onOpenRouteProposal,
+  onOpenFocus,
+  onOpenPlan,
   onQuickCapture,
   onSendToCopilot,
   onOpenStudio,
@@ -328,6 +344,7 @@ export function TodayBentoCockpit({
 
   const [localAlerts, setLocalAlerts] = useState<PatrolAlertDto[]>([]);
   const [localProfile, setLocalProfile] = useState<CognitiveProfileDto | null>(null);
+  const [localWeekSummary, setLocalWeekSummary] = useState<CurrentWeekSummary | null>(null);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -338,35 +355,47 @@ export function TodayBentoCockpit({
     };
   }, []);
 
-  useEffect(() => {
-    if (externalAlerts !== undefined) return;
-    let alive = true;
-    void getPatrolAlerts(true)
-      .then((res) => {
-        if (alive) setLocalAlerts(res.items.filter((item) => item.status === 'OPEN'));
-      })
-      .catch(() => {
-        // 离线兜底保持静默
-      });
-    return () => {
-      alive = false;
-    };
-  }, [externalAlerts]);
+  const refreshLiveTelemetry = useCallback(() => {
+    if (externalAlerts === undefined) {
+      void getPatrolAlerts(true)
+        .then((res) => {
+          setLocalAlerts(res.items.filter((item) => item.status === 'OPEN'));
+        })
+        .catch(() => {
+          // 离线兜底保持静默
+        });
+    }
+    if (externalProfile === undefined) {
+      void getCognitiveProfile()
+        .then((res) => {
+          setLocalProfile(res);
+        })
+        .catch(() => {
+          // 离线兜底保持静默
+        });
+    }
+    if (externalWeekSummary === undefined) {
+      const base = dayjs(todayISO());
+      const from = base.startOf('month').format('YYYY-MM-DD');
+      const to = base.endOf('month').format('YYYY-MM-DD');
+      void getGlobalCalendar(from, to)
+        .then((res) => {
+          const summary = extractCurrentWeekSummary(res);
+          if (summary) setLocalWeekSummary(summary);
+        })
+        .catch(() => {
+          // 离线兜底保持静默
+        });
+    }
+  }, [externalAlerts, externalProfile, externalWeekSummary]);
 
   useEffect(() => {
-    if (externalProfile !== undefined) return;
-    let alive = true;
-    void getCognitiveProfile()
-      .then((res) => {
-        if (alive) setLocalProfile(res);
-      })
-      .catch(() => {
-        // 离线兜底保持静默
-      });
-    return () => {
-      alive = false;
-    };
-  }, [externalProfile]);
+    refreshLiveTelemetry();
+  }, [refreshLiveTelemetry]);
+
+  useDataMutatedListener(() => {
+    refreshLiveTelemetry();
+  });
 
   const showTransientFeedback = (kind: 'ok' | 'error', text: string) => {
     if (feedbackTimerRef.current !== null) {
@@ -405,14 +434,21 @@ export function TodayBentoCockpit({
   const completionPct =
     tasks.length > 0 ? Math.round((completedTasks.length / tasks.length) * 100) : 0;
 
+  const authoritativeWeekSummary = externalWeekSummary ?? localWeekSummary;
   const weeklyStats = useMemo(() => {
+    if (authoritativeWeekSummary) {
+      const totalCapacity = Math.max(60, authoritativeWeekSummary.capacityMinutes || 240);
+      const totalPlanned = Math.max(0, authoritativeWeekSummary.plannedMinutes);
+      const ratio = Math.min(180, Math.round(authoritativeWeekSummary.ratio * 100));
+      return { totalCapacity, totalPlanned, ratio };
+    }
     const totalCapacity = goals.reduce((sum, g) => sum + (g.weeklyCapacityMinutes || 240), 0) || 240;
     const totalPlanned = tasks
       .filter((t) => t.status !== 'COMPLETED')
       .reduce((sum, t) => sum + t.plannedMinutes, 0);
-    const ratio = Math.min(140, Math.round((totalPlanned / totalCapacity) * 100));
+    const ratio = Math.min(180, Math.round((totalPlanned / totalCapacity) * 100));
     return { totalCapacity, totalPlanned, ratio };
-  }, [goals, tasks]);
+  }, [authoritativeWeekSummary, goals, tasks]);
 
   const hasAnyToken = Boolean(
     parsed.dueDate || parsed.plannedMinutes || parsed.goalLabel || parsed.priority,
@@ -453,6 +489,7 @@ export function TodayBentoCockpit({
       if (result !== false) {
         setCaptureText('');
         setIgnoredKinds(new Set());
+        emitDataMutated('today-quick-capture', payload.goalId ?? undefined);
         showTransientFeedback(
           'ok',
           canQuickAdd ? `已记入「${title}」` : `已提交「${title}」至排期草案`,
@@ -490,6 +527,7 @@ export function TodayBentoCockpit({
       } else {
         await dismissPatrolAlert(alertId);
         setLocalAlerts((prev) => prev.filter((item) => item.alertId !== alertId));
+        emitDataMutated('today-dismiss-alert');
       }
     } finally {
       setDismissingId(null);
@@ -528,13 +566,15 @@ export function TodayBentoCockpit({
   const heroProgressPct = heroTask
     ? Math.min(100, Math.round((heroTask.actualMinutes / Math.max(1, heroTask.plannedMinutes)) * 100))
     : 0;
+  const heroIsOverdue = Boolean(heroTask && heroTask.dueBadge === 'overdue' && heroTask.status !== 'COMPLETED');
 
   const renderTaskRow = (task: V2TaskItem) => {
     const st = STATUS_META[task.status];
     const isSelected = selectedTaskId === task.id;
     const isCompleted = task.status === 'COMPLETED';
+    const isOverdue = task.dueBadge === 'overdue' && !isCompleted;
     const goal = goalMap.get(task.goalId);
-    const showStatusTag = task.status === 'BLOCKED' || task.dueBadge === 'overdue';
+    const showAlertBadge = task.status === 'BLOCKED' || isOverdue;
 
     return (
       <div
@@ -548,14 +588,14 @@ export function TodayBentoCockpit({
             onSelectTask(task.id);
           }
         }}
-        className={`group relative flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors ${
-          isSelected ? 'bg-[var(--gr-surface-subtle)]' : 'hover:bg-[var(--gr-row-hover)]'
+        className={`group relative flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors ${
+          isSelected ? 'bg-[var(--bg-elevated)]' : 'hover:bg-[var(--gr-row-hover)]'
         }`}
       >
         {isSelected && (
           <span
             aria-hidden="true"
-            className="absolute bottom-2 left-0 top-2 w-[2px] rounded-r-full bg-[var(--gr-text)]"
+            className="absolute bottom-2.5 left-0 top-2.5 w-[2.5px] rounded-r-full bg-[var(--gr-accent)]"
           />
         )}
         <div className="flex min-w-0 items-center gap-3">
@@ -568,117 +608,159 @@ export function TodayBentoCockpit({
               onToggleComplete(task.id);
             }}
             aria-label={isCompleted ? `标记「${task.title}」为未完成` : `标记「${task.title}」为已完成`}
-            className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
+            className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full transition-colors"
             style={{
               backgroundColor: isCompleted ? 'var(--gr-success)' : 'transparent',
               border: `1.5px solid ${st.dot}`,
               color: '#FFFFFF',
             }}
           >
-            {isCompleted && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+            {isCompleted && <Check className="h-3 w-3 stroke-[3]" />}
           </motion.button>
           <div className="min-w-0">
             <p
-              className={`truncate text-[13.5px] font-medium leading-snug ${
+              className={`truncate text-[14.5px] font-medium leading-snug ${
                 isCompleted ? 'text-[var(--gr-text-muted)] line-through' : 'text-[var(--gr-text)]'
               }`}
             >
               {task.title}
             </p>
-            <p className="gr-v2-nums mt-0.5 truncate text-[11.5px] text-[var(--gr-text-muted)]">
+            <p className="gr-v2-nums mt-0.5 truncate text-[13px] text-[var(--gr-text-muted)]">
               {goal?.title ?? task.stageTitle} · {task.plannedMinutes} 分钟
             </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="gr-v2-nums inline-flex items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--gr-text-secondary)]">
+          <span
+            className="gr-v2-nums inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] border px-2.5 py-0.5 text-[13px] font-medium"
+            style={
+              showAlertBadge
+                ? {
+                    backgroundColor: 'var(--gr-danger-soft)',
+                    borderColor: 'var(--gr-danger-border)',
+                    color: 'var(--gr-danger)',
+                  }
+                : {
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--gr-border)',
+                    color: 'var(--gr-text-secondary)',
+                  }
+            }
+          >
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 shrink-0 rounded-full"
               style={{
-                backgroundColor: showStatusTag ? 'var(--gr-danger)' : st.dot,
+                backgroundColor: showAlertBadge ? 'var(--gr-danger)' : st.dot,
               }}
             />
-            <span style={{ color: showStatusTag ? 'var(--gr-danger)' : undefined }}>
-              {showStatusTag ? st.label : formatShortDate(task.dueDate)}
+            <span>
+              {isOverdue && task.status === 'BLOCKED'
+                ? '逾期 · 受阻'
+                : isOverdue
+                  ? '逾期'
+                  : task.status === 'BLOCKED'
+                    ? '受阻'
+                    : formatShortDate(task.dueDate)}
             </span>
           </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-[var(--gr-text-muted)] opacity-0 transition-opacity group-hover:opacity-100" />
+          <ArrowUpRight className="h-4 w-4 text-[var(--gr-text-muted)] opacity-0 transition-opacity group-hover:opacity-100" />
         </div>
       </div>
     );
   };
 
   return (
-    <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-5 sm:px-8 sm:py-6">
-      <div className="@container mx-auto max-w-[1140px] space-y-4">
-        {/* Lightweight Today Header */}
+    <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+      <div className="@container mx-auto max-w-[1140px] space-y-5">
+        {/* Flagship Editorial Header */}
         <header className="flex flex-wrap items-end justify-between gap-3">
-          <div className="space-y-0.5">
-            <div className="gr-v2-nums flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--gr-text-muted)]">
+          <div className="space-y-1">
+            <div className="gr-v2-nums flex flex-wrap items-center gap-2 text-[13px] text-[var(--gr-text-muted)]">
               <span>{dateLine}</span>
               <span aria-hidden="true">·</span>
               <span>{periodHint}</span>
             </div>
-            <h1 className="text-[24px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--gr-text)] sm:text-[26px]">
+            <h1 className="text-[28px] font-[650] leading-[1.2] tracking-[-0.025em] text-[var(--gr-text)]">
               今日聚焦
             </h1>
           </div>
 
-          {proposal.status === 'PENDING_REVIEW' && (
-            <button
-              type="button"
-              onClick={() => onOpenRouteProposal(proposal.goalId)}
-              className="inline-flex h-8 items-center gap-2 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface,var(--gr-surface))] px-3 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
-            >
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--gr-warning)' }}
-              />
-              <span>有 1 份排期调整待审阅</span>
-              <ArrowRight className="h-3.5 w-3.5 text-[var(--gr-text-muted)]" />
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {proposal.status === 'PENDING_REVIEW' && (
+              <button
+                type="button"
+                onClick={() => onOpenRouteProposal(proposal.goalId)}
+                className="inline-flex h-9 items-center gap-2 rounded-[var(--gr-r-control)] border border-[var(--gr-accent-border)] bg-[var(--gr-accent-soft)] px-3.5 text-[13px] font-medium text-[var(--gr-accent-text)] transition-colors hover:border-[var(--gr-accent)]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-[var(--gr-accent)]"
+                />
+                <span>有 1 份排期调整待审阅</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {onOpenPlan && (
+              <button
+                type="button"
+                onClick={onOpenPlan}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+              >
+                <span>计划与执行</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </header>
 
-        {/* Minimal Horizontal 4-KPI Summary Strip (1px hairline dividers, zero nested cards) */}
+        {/* Lightweight Single-Row Energy & Rhythm Metric Strip (Synchronized via dataBus) */}
         <section
           aria-label="今日关键进度摘要"
-          className={`${CARD_SHELL} grid grid-cols-2 divide-y divide-[var(--gr-border)] @2xl:grid-cols-4 @2xl:divide-x @2xl:divide-y-0`}
+          className={`${CARD_SHELL} grid grid-cols-2 @[880px]:grid-cols-4`}
         >
-          <div className="px-4 py-3">
-            <span className="block text-[12px] text-[var(--gr-text-muted)]">今日待推进</span>
-            <div className="gr-v2-nums mt-1 flex items-baseline gap-1.5">
+          <div className="border-b border-r border-[var(--gr-border)] px-5 py-4 @[880px]:border-b-0">
+            <span className="block text-[13px] font-medium text-[var(--gr-text-muted)]">今日待推进</span>
+            <div className="gr-v2-nums mt-1.5 flex items-baseline gap-1.5">
               <SlidingNumber
                 value={pendingCount}
-                className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
+                className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
               />
-              <span className="text-[12px] text-[var(--gr-text-muted)]">项</span>
+              <span className="text-[13px] text-[var(--gr-text-muted)]">项</span>
             </div>
-            <p className="mt-1 truncate text-[11.5px] text-[var(--gr-text-muted)]">
+            <p className="mt-1 truncate text-[13px] text-[var(--gr-text-secondary)]">
               {attentionTasks.length > 0 ? `${attentionTasks.length} 项逾期或受阻` : '待办队列清晰'}
             </p>
           </div>
 
-          <div className="px-4 py-3">
+          <div className="border-b border-[var(--gr-border)] px-5 py-4 @[880px]:border-b-0 @[880px]:border-r">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] text-[var(--gr-text-muted)]">本周节奏</span>
-              <span className="gr-v2-nums text-[11px] text-[var(--gr-text-muted)]">
-                {weeklyStats.totalPlanned}/{weeklyStats.totalCapacity}m
+              <span className="shrink-0 text-[13px] font-medium text-[var(--gr-text-muted)]">本周节奏</span>
+              <span className="gr-v2-nums truncate text-[13px] text-[var(--gr-text-muted)]">
+                {weeklyStats.totalPlanned}/{weeklyStats.totalCapacity} 分钟
               </span>
             </div>
-            <div className="gr-v2-nums mt-1 flex items-baseline gap-2">
+            <div className="gr-v2-nums mt-1.5 flex items-baseline gap-2">
               <SlidingNumber
                 value={weeklyStats.ratio}
                 suffix="%"
-                className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
+                className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
               />
-              <span className="text-[11.5px] text-[var(--gr-text-muted)]">
+              <span
+                className="text-[13px] font-medium"
+                style={{
+                  color:
+                    weeklyStats.ratio > 100
+                      ? 'var(--gr-danger)'
+                      : weeklyStats.ratio >= 80
+                        ? 'var(--gr-warning)'
+                        : 'var(--gr-text-secondary)',
+                }}
+              >
                 {weeklyStats.ratio > 100 ? '偏满' : weeklyStats.ratio >= 80 ? '紧凑' : '均衡'}
               </span>
             </div>
-            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
@@ -688,51 +770,51 @@ export function TodayBentoCockpit({
                       ? 'var(--gr-danger)'
                       : weeklyStats.ratio >= 80
                         ? 'var(--gr-warning)'
-                        : 'var(--gr-text)',
+                        : 'var(--gr-accent)',
                 }}
               />
             </div>
           </div>
 
-          <div className="px-4 py-3">
-            <span className="block text-[12px] text-[var(--gr-text-muted)]">已完成进度</span>
-            <div className="gr-v2-nums mt-1 flex items-baseline gap-1.5">
+          <div className="border-r border-[var(--gr-border)] px-5 py-4">
+            <span className="block text-[13px] font-medium text-[var(--gr-text-muted)]">已完成进度</span>
+            <div className="gr-v2-nums mt-1.5 flex items-baseline gap-1.5">
               <SlidingNumber
                 value={completionPct}
                 suffix="%"
-                className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
+                className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
               />
-              <span className="text-[11.5px] text-[var(--gr-text-muted)]">
+              <span className="text-[13px] text-[var(--gr-text-muted)]">
                 {completedTasks.length}/{tasks.length} 项
               </span>
             </div>
-            <p className="mt-1 truncate text-[11.5px] text-[var(--gr-text-muted)]">
+            <p className="mt-1 truncate text-[13px] text-[var(--gr-text-secondary)]">
               {goals.length} 个进行中目标
             </p>
           </div>
 
-          <div className="px-4 py-3">
-            <span className="block text-[12px] text-[var(--gr-text-muted)]">需要留意</span>
-            <div className="gr-v2-nums mt-1 flex items-baseline gap-1.5">
+          <div className="px-5 py-4">
+            <span className="block text-[13px] font-medium text-[var(--gr-text-muted)]">需要留意</span>
+            <div className="gr-v2-nums mt-1.5 flex items-baseline gap-1.5">
               <SlidingNumber
                 value={openAlerts.length}
-                className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
+                className="text-[24px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]"
               />
-              <span className="text-[12px] text-[var(--gr-text-muted)]">条</span>
+              <span className="text-[13px] text-[var(--gr-text-muted)]">条</span>
             </div>
-            <p className="mt-1 truncate text-[11.5px] text-[var(--gr-text-muted)]">
-              {openAlerts.length > 0 ? '下方可一键处理提醒' : '当前节律平稳'}
+            <p className="mt-1 truncate text-[13px] text-[var(--gr-text-secondary)]">
+              {openAlerts.length > 0 ? '右侧可一键处理提醒' : '当前节律平稳'}
             </p>
           </div>
         </section>
 
-        {/* Single-Line h-11 (44px) Natural Language Quick Entry Bar */}
+        {/* Crisp Single-Line Natural Language Quick Entry Bar */}
         <section
           aria-label="自然语言速记捕获栏"
-          className={`${CARD_SHELL} overflow-hidden transition-colors focus-within:border-[var(--gr-border-strong)]`}
+          className={`${CARD_SHELL} overflow-hidden transition-colors focus-within:border-[var(--gr-accent-border)]`}
         >
-          <div className="flex h-11 items-center gap-2 px-3">
-            <Plus className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)]" aria-hidden="true" />
+          <div className="flex h-12 items-center gap-2.5 px-4">
+            <Plus className="h-4 w-4 shrink-0 text-[var(--gr-accent-text)]" aria-hidden="true" />
             <input
               type="text"
               value={captureText}
@@ -751,18 +833,18 @@ export function TodayBentoCockpit({
                 }
               }}
               placeholder="一句话速记行动，如：补齐并发单测 周五 ~45m #Python !高"
-              className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus-visible:outline-none disabled:opacity-60"
+              className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus-visible:outline-none disabled:opacity-60"
             />
 
             <button
               type="button"
               disabled={!captureText.trim() || submittingCapture}
               onClick={() => void submitToCopilot()}
-              className="hidden h-7 shrink-0 items-center gap-1 rounded-[var(--gr-r-control,8px)] px-2 text-[11.5px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-45 sm:inline-flex"
+              className="hidden h-8 shrink-0 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed sm:inline-flex"
             >
               <span className="inline-flex items-center gap-0.5">
-                <kbd className={KEYCAP_CLASS}>⌘</kbd>
-                <kbd className={KEYCAP_CLASS}>⏎</kbd>
+                <kbd className="gr-kbd">⌘</kbd>
+                <kbd className="gr-kbd">⏎</kbd>
               </span>
               <span>问副驾</span>
             </button>
@@ -771,17 +853,17 @@ export function TodayBentoCockpit({
               type="button"
               disabled={!captureText.trim() || submittingCapture}
               onClick={() => void submitCapture()}
-              className="inline-flex h-8 shrink-0 items-center justify-center rounded-[var(--gr-r-control,8px)] px-3.5 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded-[var(--gr-r-control)] px-4 text-[13px] font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed"
               style={
                 captureText.trim() && !submittingCapture
                   ? {
-                      backgroundColor: 'var(--gr-cta-bg, var(--gr-text))',
-                      color: 'var(--gr-cta-fg, var(--gr-bg))',
+                      backgroundColor: 'var(--gr-cta-bg)',
+                      color: 'var(--gr-cta-fg)',
                     }
                   : {
-                      backgroundColor: 'var(--gr-surface-subtle)',
-                      color: 'var(--gr-text-muted)',
-                      border: '1px solid var(--gr-border)',
+                      backgroundColor: 'var(--bg-elevated)',
+                      color: 'var(--gr-text-secondary)',
+                      border: '1px solid var(--gr-border-strong)',
                     }
               }
             >
@@ -790,11 +872,11 @@ export function TodayBentoCockpit({
           </div>
 
           {(hasAnyToken || captureFeedback) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] bg-[var(--gr-surface-subtle)]/45 px-3 py-1.5 text-[11.5px]">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] bg-[var(--bg-elevated)] px-4 py-2 text-[13px]">
+              <div className="flex flex-wrap items-center gap-2">
                 {parsed.dueLabel && (
-                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--bg-surface,var(--gr-surface))] px-2 py-0.5 text-[var(--gr-text-secondary)]">
-                    <Calendar className="h-3 w-3 text-[var(--gr-warning)]" />
+                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[var(--gr-text-secondary)]">
+                    <Calendar className="h-3.5 w-3.5 text-[var(--gr-warning)]" />
                     <span>{parsed.dueLabel}</span>
                     <button
                       type="button"
@@ -802,13 +884,13 @@ export function TodayBentoCockpit({
                       aria-label="撤销日期识别"
                       className="rounded p-0.5 text-[var(--gr-text-muted)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                     >
-                      <X className="h-2.5 w-2.5" />
+                      <X className="h-3 w-3" />
                     </button>
                   </span>
                 )}
                 {parsed.durationLabel && (
-                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--bg-surface,var(--gr-surface))] px-2 py-0.5 text-[var(--gr-text-secondary)]">
-                    <Clock className="h-3 w-3 text-[var(--gr-text-muted)]" />
+                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[var(--gr-text-secondary)]">
+                    <Clock className="h-3.5 w-3.5 text-[var(--gr-text-muted)]" />
                     <span className="gr-v2-nums">{parsed.durationLabel}</span>
                     <button
                       type="button"
@@ -816,13 +898,13 @@ export function TodayBentoCockpit({
                       aria-label="撤销工时识别"
                       className="rounded p-0.5 text-[var(--gr-text-muted)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                     >
-                      <X className="h-2.5 w-2.5" />
+                      <X className="h-3 w-3" />
                     </button>
                   </span>
                 )}
                 {parsed.goalLabel && (
-                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--bg-surface,var(--gr-surface))] px-2 py-0.5 text-[var(--gr-text-secondary)]">
-                    <FolderKanban className="h-3 w-3 text-[var(--gr-violet)]" />
+                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[var(--gr-text-secondary)]">
+                    <FolderKanban className="h-3.5 w-3.5 text-[var(--gr-ai)]" />
                     <span className="max-w-[180px] truncate">{parsed.goalLabel}</span>
                     <button
                       type="button"
@@ -830,13 +912,13 @@ export function TodayBentoCockpit({
                       aria-label="撤销目标识别"
                       className="rounded p-0.5 text-[var(--gr-text-muted)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                     >
-                      <X className="h-2.5 w-2.5" />
+                      <X className="h-3 w-3" />
                     </button>
                   </span>
                 )}
                 {parsed.priorityLabel && (
-                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--bg-surface,var(--gr-surface))] px-2 py-0.5 text-[var(--gr-text-secondary)]">
-                    <Flag className="h-3 w-3 text-[var(--gr-danger)]" />
+                  <span className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[var(--gr-text-secondary)]">
+                    <Flag className="h-3.5 w-3.5 text-[var(--gr-danger)]" />
                     <span>{parsed.priorityLabel}</span>
                     <button
                       type="button"
@@ -844,7 +926,7 @@ export function TodayBentoCockpit({
                       aria-label="撤销优先级识别"
                       className="rounded p-0.5 text-[var(--gr-text-muted)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                     >
-                      <X className="h-2.5 w-2.5" />
+                      <X className="h-3 w-3" />
                     </button>
                   </span>
                 )}
@@ -853,7 +935,7 @@ export function TodayBentoCockpit({
               {captureFeedback && (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1 text-[11.5px] font-medium"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-medium"
                   style={{
                     color:
                       captureFeedback.kind === 'ok'
@@ -861,7 +943,7 @@ export function TodayBentoCockpit({
                         : 'var(--gr-danger)',
                   }}
                 >
-                  {captureFeedback.kind === 'ok' && <CheckCircle2 className="h-3.5 w-3.5" />}
+                  {captureFeedback.kind === 'ok' && <CheckCircle2 className="h-4 w-4" />}
                   <span>{captureFeedback.text}</span>
                 </span>
               )}
@@ -869,91 +951,119 @@ export function TodayBentoCockpit({
           )}
         </section>
 
-        {/* Main Content Grid: 1 Primary Focus Card + Task Queue (Left 7) | Reminders + Goal Progress (Right 5) */}
-        <div className="grid grid-cols-1 items-start gap-4 @3xl:grid-cols-12">
-          <div className="space-y-4 @3xl:col-span-7">
-            {/* Primary Focus Card: 此刻优先 */}
-            <article aria-label="此刻优先" className={`${CARD_SHELL} p-5 sm:p-6`}>
+        {/* Main Content Grid: Warm Amber/Terracotta Hero Focus Card + Task Queue (Left 7) | Reminders + Goal Progress (Right 5) */}
+        <div className="grid grid-cols-1 items-start gap-5 @3xl:grid-cols-12">
+          <div className="space-y-5 @3xl:col-span-7">
+            {/* Signature Single-Focus Hero Card: 此刻优先 */}
+            <article aria-label="此刻优先" className="gr-hero-card p-6">
               {heroTask ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--gr-text-muted)]">
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <span
+                      className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--gr-accent-soft)',
+                        borderColor: 'var(--gr-accent-border)',
+                        color: 'var(--gr-accent-text)',
+                      }}
+                    >
                       <span
                         aria-hidden="true"
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: STATUS_META[heroTask.status].dot }}
+                        className="h-2 w-2 rounded-full bg-[var(--gr-accent)]"
                       />
                       <span>此刻优先</span>
                     </span>
-                    <span className="gr-v2-nums inline-flex items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--gr-text-secondary)]">
+                    <span
+                      className="gr-v2-nums inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] border px-2.5 py-1 text-[13px] font-medium"
+                      style={
+                        heroIsOverdue || heroTask.status === 'BLOCKED'
+                          ? {
+                              backgroundColor: 'var(--gr-danger-soft)',
+                              borderColor: 'var(--gr-danger-border)',
+                              color: 'var(--gr-danger)',
+                            }
+                          : {
+                              backgroundColor: 'var(--bg-elevated)',
+                              borderColor: 'var(--gr-border)',
+                              color: 'var(--gr-text-secondary)',
+                            }
+                      }
+                    >
                       <span
                         aria-hidden="true"
                         className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: STATUS_META[heroTask.status].dot }}
+                        style={{
+                          backgroundColor:
+                            heroIsOverdue || heroTask.status === 'BLOCKED'
+                              ? 'var(--gr-danger)'
+                              : STATUS_META[heroTask.status].dot,
+                        }}
                       />
                       <span>
-                        {STATUS_META[heroTask.status].label} · 截止 {formatShortDate(heroTask.dueDate)}
+                        {heroIsOverdue
+                          ? `逾期 · 截止 ${formatShortDate(heroTask.dueDate)}`
+                          : `${STATUS_META[heroTask.status].label} · 截止 ${formatShortDate(heroTask.dueDate)}`}
                       </span>
                     </span>
                   </div>
 
-                  <div>
-                    <p className="text-[12px] text-[var(--gr-text-muted)]">
+                  <div className="space-y-1.5">
+                    <p className="text-[13.5px] font-medium text-[var(--gr-text-secondary)]">
                       {goalMap.get(heroTask.goalId)?.title ?? heroTask.stageTitle}
                     </p>
-                    <h2 className="mt-1 text-[20px] font-semibold leading-[1.25] tracking-[-0.025em] text-[var(--gr-text)] sm:text-[21px]">
+                    <h2 className="text-[22px] font-semibold leading-[1.3] tracking-[-0.025em] text-[var(--gr-text)]">
                       {heroTask.title}
                     </h2>
                   </div>
 
                   {heroTask.completionCriteria && (
-                    <div className="border-l-2 border-[var(--gr-border-strong)] pl-3">
-                      <span className="block text-[11.5px] font-medium text-[var(--gr-text-muted)]">
+                    <div className="border-l-2 border-[var(--gr-accent-border)] pl-3.5">
+                      <span className="block text-[13px] font-medium text-[var(--gr-text-muted)]">
                         完成标准
                       </span>
-                      <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--gr-text-secondary)]">
+                      <p className="mt-1 text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
                         {heroTask.completionCriteria}
                       </p>
                     </div>
                   )}
 
-                  <dl className="grid grid-cols-3 divide-x divide-[var(--gr-border)] border-y border-[var(--gr-border)] py-2.5 text-[12px]">
+                  <dl className="grid grid-cols-3 divide-x divide-[var(--gr-border)] border-y border-[var(--gr-border)] py-3 text-[13px]">
                     <div className="min-w-0 pr-3">
-                      <dt className="text-[11px] text-[var(--gr-text-muted)]">所属阶段</dt>
-                      <dd className="mt-0.5 truncate font-medium text-[var(--gr-text)]">
+                      <dt className="text-[13px] text-[var(--gr-text-muted)]">所属阶段</dt>
+                      <dd className="mt-1 truncate text-[14px] font-medium text-[var(--gr-text)]">
                         {heroTask.stageTitle}
                       </dd>
                     </div>
                     <div className="min-w-0 px-3">
-                      <dt className="text-[11px] text-[var(--gr-text-muted)]">剩余用时</dt>
-                      <dd className="gr-v2-nums mt-0.5 font-medium text-[var(--gr-text)]">
+                      <dt className="text-[13px] text-[var(--gr-text-muted)]">剩余用时</dt>
+                      <dd className="gr-v2-nums mt-1 text-[14px] font-medium text-[var(--gr-text)]">
                         {Math.max(0, heroTask.plannedMinutes - heroTask.actualMinutes)} /{' '}
-                        {heroTask.plannedMinutes}m
+                        {heroTask.plannedMinutes} 分钟
                       </dd>
                     </div>
                     <div className="min-w-0 pl-3">
-                      <dt className="text-[11px] text-[var(--gr-text-muted)]">目标归类</dt>
-                      <dd className="mt-0.5 truncate font-medium text-[var(--gr-text)]">
+                      <dt className="text-[13px] text-[var(--gr-text-muted)]">目标归类</dt>
+                      <dd className="mt-1 truncate text-[14px] font-medium text-[var(--gr-text)]">
                         {goalMap.get(heroTask.goalId)?.category ?? '常规目标'}
                       </dd>
                     </div>
                   </dl>
 
-                  <div className="space-y-1.5">
-                    <div className="gr-v2-nums flex items-center justify-between text-[12px]">
-                      <span className="text-[var(--gr-text-muted)]">
+                  <div className="space-y-2">
+                    <div className="gr-v2-nums flex items-center justify-between text-[13px]">
+                      <span className="text-[var(--gr-text-secondary)]">
                         已投入 {heroTask.actualMinutes} / {heroTask.plannedMinutes} 分钟
                       </span>
-                      <span className="text-[13px] font-semibold text-[var(--gr-text)]">
+                      <span className="text-[14px] font-semibold text-[var(--gr-accent-text)]">
                         <SlidingNumber value={heroProgressPct} suffix="%" />
                       </span>
                     </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{
                           width: `${Math.max(4, heroProgressPct)}%`,
-                          backgroundColor: 'var(--gr-cta-bg, var(--gr-text))',
+                          backgroundColor: 'var(--gr-accent)',
                         }}
                       />
                     </div>
@@ -963,22 +1073,22 @@ export function TodayBentoCockpit({
                     <button
                       type="button"
                       onClick={() => onSelectTask(heroTask.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] px-4 text-[13px] font-medium transition-opacity hover:opacity-90"
+                      className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] px-4 text-[13.5px] font-semibold transition-colors"
                       style={{
-                        backgroundColor: 'var(--gr-cta-bg, var(--gr-text))',
-                        color: 'var(--gr-cta-fg, var(--gr-bg))',
+                        backgroundColor: 'var(--gr-cta-bg)',
+                        color: 'var(--gr-cta-fg)',
                       }}
                     >
                       <span>打开执行详情</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <ArrowRight className="h-4 w-4" />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onToggleComplete(heroTask.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border-strong)] bg-transparent px-3.5 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
+                      className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-transparent px-3.5 text-[13.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--bg-elevated)]"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--gr-success)]" />
+                      <CheckCircle2 className="h-4 w-4 text-[var(--gr-success)]" />
                       <span>标记完成</span>
                     </button>
 
@@ -989,47 +1099,58 @@ export function TodayBentoCockpit({
                           ? onOpenFrictionBreaker(heroTask)
                           : onSelectTask(heroTask.id)
                       }
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-transparent px-3 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)]"
+                      className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-transparent px-3 text-[13.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
                     >
-                      <Zap className="h-3.5 w-3.5 text-[var(--gr-warning)]" />
+                      <Zap className="h-4 w-4 text-[var(--gr-warning)]" />
                       <span>5 分钟起步拆解</span>
                     </button>
+
+                    {onOpenFocus && (
+                      <button
+                        type="button"
+                        onClick={onOpenFocus}
+                        className="inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-transparent px-3 text-[13.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
+                      >
+                        <Timer className="h-4 w-4 text-[var(--gr-ai)]" />
+                        <span>专注空间</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-start space-y-2.5 py-4">
-                  <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--gr-success)]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                <div className="flex flex-col items-start space-y-3 py-4">
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--gr-success)]">
+                    <CheckCircle2 className="h-4 w-4" />
                     <span>今日已清空</span>
                   </span>
-                  <h2 className="text-[19px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]">
+                  <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]">
                     {goals.length === 0 ? '开启你的第一个目标路线' : '当前待办均已完成'}
                   </h2>
-                  <p className="text-[13px] leading-relaxed text-[var(--gr-text-secondary)]">
+                  <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
                     {goals.length === 0
                       ? '可以新建个人目标，或载入一组演示数据快速熟悉路线排期与进展跟踪。'
-                      : '可在上方速记栏写下新任务，或前往路线与日程规划下一阶段安排。'}
+                      : '可在上方速记栏写下新任务，或前往计划与执行规划下一阶段安排。'}
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <div className="flex flex-wrap items-center gap-2.5 pt-2">
                     {goals.length > 0 ? (
                       <>
                         <button
                           type="button"
-                          onClick={() => onSelectGoal(goals[0].id)}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] px-3.5 text-[12.5px] font-medium transition-opacity hover:opacity-90"
+                          onClick={() => (onOpenPlan ? onOpenPlan() : onSelectGoal(goals[0].id))}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] px-4 text-[13.5px] font-semibold transition-opacity hover:opacity-90"
                           style={{
-                            backgroundColor: 'var(--gr-cta-bg, var(--gr-text))',
-                            color: 'var(--gr-cta-fg, var(--gr-bg))',
+                            backgroundColor: 'var(--gr-cta-bg)',
+                            color: 'var(--gr-cta-fg)',
                           }}
                         >
                           <span>查看路线与日程</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
+                          <ArrowRight className="h-4 w-4" />
                         </button>
                         {onOpenStudio && (
                           <button
                             type="button"
                             onClick={() => onOpenStudio('sandbox', goals[0].id)}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border-strong)] bg-transparent px-3 text-[12.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-transparent px-3.5 text-[13.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--bg-elevated)]"
                           >
                             <span>打开排期沙盘</span>
                           </button>
@@ -1041,13 +1162,13 @@ export function TodayBentoCockpit({
                           <button
                             type="button"
                             onClick={onCreateGoal}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] px-3.5 text-[12.5px] font-medium transition-opacity hover:opacity-90"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] px-4 text-[13.5px] font-semibold transition-opacity hover:opacity-90"
                             style={{
-                              backgroundColor: 'var(--gr-cta-bg, var(--gr-text))',
-                              color: 'var(--gr-cta-fg, var(--gr-bg))',
+                              backgroundColor: 'var(--gr-cta-bg)',
+                              color: 'var(--gr-cta-fg)',
                             }}
                           >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-4 w-4" />
                             <span>新建目标</span>
                           </button>
                         )}
@@ -1055,10 +1176,10 @@ export function TodayBentoCockpit({
                           <button
                             type="button"
                             onClick={onSeedDemoData}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border-strong)] bg-transparent px-3 text-[12.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-transparent px-3.5 text-[13.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--bg-elevated)]"
                           >
-                            <Sparkles className="h-3.5 w-3.5 text-[var(--gr-text-muted)]" />
-                            <span>载入演示数据</span>
+                            <Sparkles className="h-4 w-4 text-[var(--gr-text-muted)]" />
+                            <span>载入示例数据</span>
                           </button>
                         )}
                       </>
@@ -1070,16 +1191,16 @@ export function TodayBentoCockpit({
 
             {/* Concise Task List: 近期清单 */}
             <section aria-label="近期清单" className={`${CARD_SHELL} overflow-hidden`}>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-5 py-4">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-[14px] font-semibold text-[var(--gr-text)]">近期清单</h2>
-                  <span className="gr-v2-nums text-[12px] text-[var(--gr-text-muted)]">
+                  <h2 className="text-[15.5px] font-semibold text-[var(--gr-text)]">近期清单</h2>
+                  <span className="gr-v2-nums text-[13px] text-[var(--gr-text-muted)]">
                     {pendingCount} 项
                   </span>
                 </div>
                 {attentionTasks.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--gr-danger)]">
-                    <AlertTriangle className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--gr-danger)]">
+                    <AlertTriangle className="h-4 w-4" />
                     <span>{attentionTasks.length} 项受阻或逾期</span>
                   </span>
                 )}
@@ -1089,7 +1210,7 @@ export function TodayBentoCockpit({
                 {attentionTasks.map(renderTaskRow)}
                 {activeQueue.map(renderTaskRow)}
                 {pendingCount === 0 && (
-                  <p className="px-4 py-8 text-center text-[13px] text-[var(--gr-text-muted)]">
+                  <p className="px-5 py-8 text-center text-[14px] text-[var(--gr-text-muted)]">
                     当前清单已清空，可在上方速记栏直接添加新行动。
                   </p>
                 )}
@@ -1100,10 +1221,10 @@ export function TodayBentoCockpit({
                   <button
                     type="button"
                     onClick={() => setShowCompleted((v) => !v)}
-                    className="flex w-full items-center gap-1.5 px-4 py-2.5 text-[12px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                    className="flex w-full items-center gap-1.5 px-5 py-3 text-[13px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
                   >
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform ${showCompleted ? 'rotate-180' : ''}`}
+                      className={`h-4 w-4 transition-transform ${showCompleted ? 'rotate-180' : ''}`}
                     />
                     <span className="gr-v2-nums">已完成（{completedTasks.length}）</span>
                   </button>
@@ -1119,15 +1240,15 @@ export function TodayBentoCockpit({
           </div>
 
           {/* Right Flank: 需要留意 + 全部目标进展 */}
-          <div className="space-y-4 @3xl:col-span-5">
+          <div className="space-y-5 @3xl:col-span-5">
             {/* Patrol Reminders: 需要留意 */}
             <section aria-label="需要留意" className={`${CARD_SHELL} overflow-hidden`}>
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-4 py-3">
-                <h2 className="text-[14px] font-semibold text-[var(--gr-text)]">需要留意</h2>
-                <span className="gr-v2-nums inline-flex items-center gap-1.5 text-[11.5px] text-[var(--gr-text-muted)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-5 py-4">
+                <h2 className="text-[15.5px] font-semibold text-[var(--gr-text)]">需要留意</h2>
+                <span className="gr-v2-nums inline-flex items-center gap-1.5 text-[13px] text-[var(--gr-text-muted)]">
                   <span
                     aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full"
+                    className="h-2 w-2 rounded-full"
                     style={{
                       backgroundColor:
                         openAlerts.length > 0 ? 'var(--gr-warning)' : 'var(--gr-success)',
@@ -1138,21 +1259,21 @@ export function TodayBentoCockpit({
               </div>
 
               {openAlerts.length === 0 ? (
-                <div className="px-4 py-5">
-                  <p className="text-[13px] font-medium text-[var(--gr-text)]">
+                <div className="px-5 py-5">
+                  <p className="text-[14.5px] font-medium text-[var(--gr-text)]">
                     当前节奏平稳，暂无风险提醒
                   </p>
-                  <p className="mt-1 text-[12px] leading-relaxed text-[var(--gr-text-muted)]">
-                    未发现跨目标超载或连续延期。你可以随时在个人副脑查看精力节律与方法卡。
+                  <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[var(--gr-text-secondary)]">
+                    未发现跨目标超载或连续延期。你可以随时前往记忆与技能查看精力节律与方法卡。
                   </p>
                   {onOpenAgentHub && (
                     <button
                       type="button"
                       onClick={() => onOpenAgentHub('cognitive')}
-                      className="mt-3 inline-flex items-center gap-1 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:text-[var(--gr-text)]"
+                      className="mt-3.5 inline-flex items-center gap-1 text-[13px] font-medium text-[var(--gr-accent-text)] transition-opacity hover:opacity-85"
                     >
-                      <span>打开个人副脑</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
+                      <span>查看认知与记忆</span>
+                      <ArrowUpRight className="h-4 w-4" />
                     </button>
                   )}
                 </div>
@@ -1170,42 +1291,42 @@ export function TodayBentoCockpit({
                     return (
                       <div
                         key={alert.alertId}
-                        className="px-4 py-3 transition-colors hover:bg-[var(--gr-row-hover)]"
+                        className="px-5 py-4 transition-colors hover:bg-[var(--gr-row-hover)]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
                             <span
                               aria-hidden="true"
-                              className="h-1.5 w-1.5 shrink-0 rounded-full"
+                              className="h-2 w-2 shrink-0 rounded-full"
                               style={{ backgroundColor: dotColor }}
                             />
-                            <p className="truncate text-[13px] font-medium text-[var(--gr-text)]">
+                            <p className="truncate text-[14.5px] font-medium text-[var(--gr-text)]">
                               {alert.title}
                             </p>
                           </div>
-                          <span className="shrink-0 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--gr-text-secondary)]">
+                          <span className="shrink-0 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-text-secondary)]">
                             {formatPatrolRuleLabel(alert.ruleCode)}
                           </span>
                         </div>
-                        <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
+                        <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-[1.6] text-[var(--gr-text-secondary)]">
                           {alert.summary}
                         </p>
-                        <div className="mt-2.5 flex items-center justify-end gap-2">
+                        <div className="mt-3 flex items-center justify-end gap-2">
                           <button
                             type="button"
                             disabled={dismissingId === alert.alertId}
                             onClick={() => void handleDismissAlert(alert.alertId)}
-                            className="rounded-[var(--gr-r-control,8px)] px-2 py-1 text-[11.5px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)] disabled:opacity-50"
+                            className="rounded-[var(--gr-r-control)] px-2.5 py-1 text-[13px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)] disabled:opacity-50"
                           >
                             忽略
                           </button>
                           <button
                             type="button"
                             onClick={() => handleAlertAction(alert)}
-                            className="inline-flex items-center gap-1 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+                            className="inline-flex items-center gap-1 rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-1 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
                           >
                             <span>去处理</span>
-                            <ArrowUpRight className="h-3 w-3" />
+                            <ArrowUpRight className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
@@ -1217,37 +1338,37 @@ export function TodayBentoCockpit({
 
             {/* Goal Progress Rings: 全部目标进展 */}
             <section aria-label="全部目标进展" className={`${CARD_SHELL} overflow-hidden`}>
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-4 py-3">
-                <h2 className="text-[14px] font-semibold text-[var(--gr-text)]">全部目标进展</h2>
-                <span className="gr-v2-nums text-[12px] text-[var(--gr-text-muted)]">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-5 py-4">
+                <h2 className="text-[15.5px] font-semibold text-[var(--gr-text)]">全部目标进展</h2>
+                <span className="gr-v2-nums text-[13px] text-[var(--gr-text-muted)]">
                   {goals.length} 个进行中
                 </span>
               </div>
 
               <div className="divide-y divide-[var(--gr-border)]">
                 {goals.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center px-4 py-7 text-center">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] text-[var(--gr-text-secondary)]">
+                  <div className="flex flex-col items-center justify-center px-5 py-8 text-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--gr-border)] bg-[var(--bg-elevated)] text-[var(--gr-text-secondary)]">
                       <FolderKanban className="h-4 w-4" />
                     </span>
-                    <p className="mt-2.5 text-[13px] font-medium text-[var(--gr-text)]">
+                    <p className="mt-3 text-[14.5px] font-medium text-[var(--gr-text)]">
                       暂无进行中的目标
                     </p>
-                    <p className="mt-1 max-w-[240px] text-[12px] leading-relaxed text-[var(--gr-text-muted)]">
-                      创建你的第一个目标，或载入演示数据查看多目标进展与节奏分布。
+                    <p className="mt-1.5 max-w-[260px] text-[13px] leading-[1.6] text-[var(--gr-text-muted)]">
+                      创建你的第一个目标，或载入示例数据查看多目标进展与节奏分布。
                     </p>
-                    <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
                       {onCreateGoal && (
                         <button
                           type="button"
                           onClick={onCreateGoal}
-                          className="inline-flex h-8 items-center gap-1 rounded-[var(--gr-r-control,8px)] px-3 text-[12px] font-medium transition-opacity hover:opacity-90"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] px-3.5 text-[13px] font-semibold transition-opacity hover:opacity-90"
                           style={{
-                            backgroundColor: 'var(--gr-cta-bg, var(--gr-text))',
-                            color: 'var(--gr-cta-fg, var(--gr-bg))',
+                            backgroundColor: 'var(--gr-cta-bg)',
+                            color: 'var(--gr-cta-fg)',
                           }}
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus className="h-4 w-4" />
                           <span>新建目标</span>
                         </button>
                       )}
@@ -1255,9 +1376,9 @@ export function TodayBentoCockpit({
                         <button
                           type="button"
                           onClick={onSeedDemoData}
-                          className="inline-flex h-8 items-center gap-1 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border-strong)] bg-transparent px-3 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-transparent px-3.5 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--bg-elevated)]"
                         >
-                          <span>载入演示数据</span>
+                          <span>载入示例数据</span>
                         </button>
                       )}
                     </div>
@@ -1268,7 +1389,7 @@ export function TodayBentoCockpit({
                       goal.totalTasks > 0
                         ? Math.round((goal.completedTasks / goal.totalTasks) * 100)
                         : 0;
-                    const radius = 17;
+                    const radius = 21;
                     const circumference = 2 * Math.PI * radius;
                     const dashOffset = circumference - (pct / 100) * circumference;
                     const strokeColor = GOAL_RING_STROKES[idx % GOAL_RING_STROKES.length];
@@ -1278,25 +1399,25 @@ export function TodayBentoCockpit({
                         key={goal.id}
                         type="button"
                         onClick={() => onSelectGoal(goal.id)}
-                        className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--gr-row-hover)]"
+                        className="group flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-[var(--gr-row-hover)]"
                       >
-                        <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
-                          <svg className="h-11 w-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                        <div className="relative flex h-[52px] w-[52px] shrink-0 items-center justify-center">
+                          <svg className="h-[52px] w-[52px] -rotate-90" viewBox="0 0 52 52" aria-hidden="true">
                             <circle
-                              cx="22"
-                              cy="22"
+                              cx="26"
+                              cy="26"
                               r={radius}
                               fill="none"
                               stroke="var(--gr-border-strong)"
-                              strokeWidth="2.5"
+                              strokeWidth="3"
                             />
                             <circle
-                              cx="22"
-                              cy="22"
+                              cx="26"
+                              cy="26"
                               r={radius}
                               fill="none"
                               stroke={strokeColor}
-                              strokeWidth="2.5"
+                              strokeWidth="3"
                               strokeLinecap="round"
                               strokeDasharray={circumference}
                               strokeDashoffset={dashOffset}
@@ -1305,16 +1426,16 @@ export function TodayBentoCockpit({
                               }}
                             />
                           </svg>
-                          <span className="gr-v2-nums absolute text-[10.5px] font-semibold text-[var(--gr-text)]">
+                          <span className="gr-v2-nums absolute text-[13px] font-semibold text-[var(--gr-text)]">
                             <SlidingNumber value={pct} suffix="%" />
                           </span>
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13.5px] font-medium text-[var(--gr-text)]">
+                          <p className="truncate text-[14.5px] font-medium text-[var(--gr-text)]">
                             {goal.title}
                           </p>
-                          <div className="gr-v2-nums mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[var(--gr-text-muted)]">
+                          <div className="gr-v2-nums mt-0.5 flex items-center gap-1.5 text-[13px] text-[var(--gr-text-muted)]">
                             <span>
                               {goal.completedTasks}/{goal.totalTasks} 项
                             </span>
@@ -1333,13 +1454,13 @@ export function TodayBentoCockpit({
                 <button
                   type="button"
                   onClick={() => onOpenAgentHub?.('cognitive')}
-                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--gr-border)] bg-[var(--gr-surface-subtle)]/40 px-4 py-2.5 text-left text-[11.5px] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--gr-border)] bg-[var(--bg-elevated)] px-5 py-3 text-left text-[13px] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
                 >
                   <span className="gr-v2-nums truncate">
                     预估校准 {cognitiveProfile.optimismRatio.toFixed(2)}× · 黄金时段{' '}
                     {cognitiveProfile.goldenWindows[0] ?? '09:00-11:30'}
                   </span>
-                  <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--gr-text-muted)]" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)]" />
                 </button>
               )}
             </section>

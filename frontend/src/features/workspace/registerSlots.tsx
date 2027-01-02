@@ -1,4 +1,5 @@
 import { IS_API } from '../../data/source';
+import { emitDataMutated } from '../../shared/events/dataBus';
 import { AgentHubPanel, type AgentHubTab as F3AgentHubTab } from '../agent-hub';
 import { GlassboxStudioPanel, type GlassboxStudioTab } from '../glassbox';
 import {
@@ -52,16 +53,20 @@ function MountedGlassboxStudioSlot({
   whiteboxEvents,
   onProposalCreated,
 }: GlassboxStudioSlotProps) {
+  const mappedTab = mapStudioViewToTab(initialView);
   return (
     <GlassboxStudioPanel
-      key={activeGoal?.id ?? 'default-goal'}
+      key={`${activeGoal?.id ?? 'default-goal'}-${mappedTab}`}
       goalId={activeGoal?.id}
       goalTitle={activeGoal?.title}
       demoMode={!IS_API}
-      defaultTab={mapStudioViewToTab(initialView)}
+      defaultTab={mappedTab}
       defaultTheme={dark ? 'obsidian' : 'light'}
       externalEvents={whiteboxEvents}
-      onProposalConfirmed={() => onProposalCreated?.()}
+      onProposalConfirmed={() => {
+        emitDataMutated('slot:glassbox', activeGoal?.id);
+        onProposalCreated?.();
+      }}
     />
   );
 }
@@ -72,10 +77,18 @@ function MountedAgentHubSlot({
   onOpenSimulator,
   onOpenTask,
 }: AgentHubSlotProps) {
+  const mappedTab = mapAgentHubTab(initialTab);
   return (
     <AgentHubPanel
-      initialTab={mapAgentHubTab(initialTab)}
+      key={`${activeGoal?.id ?? 'default-goal'}-${mappedTab}`}
+      initialTab={mappedTab}
       goalId={activeGoal?.id ?? null}
+      onProposalConfirmed={() => {
+        emitDataMutated('slot:agent_hub_proposal', activeGoal?.id);
+      }}
+      onLogConfirmed={() => {
+        emitDataMutated('slot:agent_hub_log', activeGoal?.id);
+      }}
       onSuggestedAction={(action) => {
         if (action.type === 'open_simulator' || action.type === 'plan_review') {
           onOpenSimulator?.(action.goalId ?? activeGoal?.id);
@@ -94,7 +107,7 @@ function MountedAgentHubSlot({
 
 let slotsBootstrapped = false;
 
-/** 将 F2（白盒演播室）与 F3（Personal Agent Hub）真实组件注册进主工作台槽位 */
+/** 将 F2（推演与变更工作室）与 F3（记忆、技能与多端连接）真实组件注册进主工作台槽位 */
 export function registerGoalRoute20Slots(): void {
   if (slotsBootstrapped) return;
   slotsBootstrapped = true;

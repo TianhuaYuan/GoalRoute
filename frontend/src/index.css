@@ -8,21 +8,21 @@
   --font-sans: var(--gr-font-sans);
   --font-mono: var(--gr-font-mono);
 
-  /* 5-Step Chinese-Legible Optical Type Scale (Hard Floor 13px for CJK prose/labels) */
+  /* 5-Step Chinese-Legible Optical Type Scale (Hard Floor 13px for CJK prose/labels; 12px keycaps only) */
   --text-micro: 12px;
   --text-micro--line-height: 18px;
   --text-xs: 13px;
-  --text-xs--line-height: 20px;
+  --text-xs--line-height: 19px;
   --text-compact: 13.5px;
   --text-compact--line-height: 21px;
   --text-sm: 14.5px;
   --text-sm--line-height: 24px;
-  --text-base: 15.5px;
-  --text-base--line-height: 26px;
+  --text-base: 15px;
+  --text-base--line-height: 25px;
   --text-xl: 20px;
   --text-xl--line-height: 28px;
   --text-2xl: 28px;
-  --text-2xl--line-height: 35px;
+  --text-2xl--line-height: 36px;
   --text-2xl--letter-spacing: -0.025em;
   --text-display: 48px;
   --text-display--line-height: 54px;
@@ -131,6 +131,8 @@ body,
 
 body {
   font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.65;
   min-width: 320px;
   background: var(--gr-bg);
   color: var(--gr-text);

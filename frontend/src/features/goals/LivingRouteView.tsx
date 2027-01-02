@@ -13,10 +13,16 @@ import {
   Sliders,
   X,
 } from 'lucide-react';
+import type { CurrentWeekSummary } from '../../shared/events/dataBus';
 import { useImeGuard } from '../../shared/hooks/useImeGuard';
 import { GR_SPRINGS } from '../../shared/motion/motionTokens';
 import { GlobalCalendarView } from '../calendar/GlobalCalendarView';
-import type { V2ExecutionLogItem, V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
+import type {
+  V2ExecutionLogItem,
+  V2GoalSummary,
+  V2ProposalItem,
+  V2TaskItem,
+} from '../workspace/demoData';
 import type { GlassboxStudioView } from '../workspace/slotRegistry';
 import type { V2Analytics } from '../workspace/workspaceStore';
 import { GoalRouteFlowCanvas } from './GoalRouteFlowCanvas';
@@ -61,6 +67,8 @@ interface LivingRouteViewProps {
   showReview?: boolean;
   /** 效能复盘的真实数据序列；缺省时使用演示序列 */
   analytics?: V2Analytics | null;
+  /** 全站统一本周负荷摘要（由 dataBus / WorkspaceShell 注入） */
+  currentWeekSummary?: CurrentWeekSummary | null;
   onRemoveGhostDiff: (diffId: string) => void;
   onConfirmProposal: () => void;
   onUndoProposal: () => void;
@@ -68,10 +76,13 @@ interface LivingRouteViewProps {
   onSendRoutePrompt: (prompt: string) => void;
 }
 
-const SUB_TABS: Array<{ id: GoalSubTab; label: string; icon: typeof GitBranch }> = [
+const PRIMARY_TABS: Array<{ id: GoalSubTab; label: string; icon: typeof GitBranch }> = [
   { id: 'graph', label: '路线星图', icon: GitBranch },
-  { id: 'timeline', label: '排期时间轴', icon: CalendarDays },
   { id: 'calendar', label: '全局日程', icon: CalendarRange },
+  { id: 'timeline', label: '排期时间轴', icon: CalendarDays },
+];
+
+const SECONDARY_TABS: Array<{ id: GoalSubTab; label: string; icon: typeof GitBranch }> = [
   { id: 'review', label: '效能复盘', icon: LineChart },
   { id: 'learning', label: '学习路线', icon: BookOpen },
 ];
@@ -103,6 +114,7 @@ export function LivingRouteView({
   labelsFromData,
   showReview = true,
   analytics = null,
+  currentWeekSummary,
   onRemoveGhostDiff,
   onConfirmProposal,
   onUndoProposal,
@@ -115,6 +127,15 @@ export function LivingRouteView({
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const completedCount = tasks.filter((t) => t.status === 'COMPLETED').length;
+  const visibleSecondaryTabs = SECONDARY_TABS.filter((tab) => tab.id !== 'review' || showReview);
+
+  /**
+   * 修复 P1-15：在路线星图(graph)、效能复盘(review)、学习路线(learning) 以及副驾展开(copilotOpen)时，
+   * 自动隐藏底部指令输入框，彻底消除图表与画布遮挡。
+   */
+  const showBottomPrompt =
+    !copilotOpen && subTab !== 'graph' && subTab !== 'review' && subTab !== 'learning';
+
   const startAddingTask = () => {
     onChangeSubTab('timeline');
     setAddingTask(true);
@@ -128,16 +149,44 @@ export function LivingRouteView({
     setPrompt('');
   };
 
+  const renderTabButton = (tab: { id: GoalSubTab; label: string; icon: typeof GitBranch }) => {
+    const Icon = tab.icon;
+    const active = subTab === tab.id;
+    return (
+      <button
+        key={tab.id}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        onClick={() => onChangeSubTab(tab.id)}
+        className="relative inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[6px] px-3 text-[13px] font-medium transition-colors"
+        style={{
+          color: active ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
+        }}
+      >
+        {active && (
+          <motion.span
+            layoutId="gr-v2-subtab-pill"
+            transition={GR_SPRINGS.snappy}
+            className="absolute inset-0 rounded-[6px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)]"
+          />
+        )}
+        <Icon className="relative z-10 h-3.5 w-3.5" strokeWidth={1.5} />
+        <span className="relative z-10">{tab.label}</span>
+      </button>
+    );
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-transparent text-[var(--gr-text)]">
       <header
-        className={`flex shrink-0 flex-col gap-2.5 border-b border-[var(--gr-border)] bg-[var(--bg-surface)] px-5 py-3 sm:px-6 ${
+        className={`flex shrink-0 flex-col gap-3 border-b border-[var(--gr-border)] bg-[var(--bg-surface)] px-5 py-3.5 sm:px-6 ${
           copilotOpen ? 'items-start' : 'xl:flex-row xl:items-center xl:justify-between'
         }`}
       >
-        <div className="min-w-0 max-w-full space-y-0.5">
-          <div className="gr-v2-nums flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[var(--gr-text-muted)]">
-            <span className="shrink-0 whitespace-nowrap rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-1.5 py-0.5 font-medium text-[var(--gr-text-secondary)]">
+        <div className="min-w-0 max-w-full space-y-1">
+          <div className="gr-v2-nums flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--gr-text-muted)]">
+            <span className="shrink-0 whitespace-nowrap rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-0.5 font-medium text-[var(--gr-text-secondary)]">
               {goal.category}
             </span>
             <span className="whitespace-nowrap">截止 {goal.dueDate.replace(/-/g, '/')}</span>
@@ -146,54 +195,41 @@ export function LivingRouteView({
               已完成 {completedCount} / {tasks.length} 项
             </span>
           </div>
-          <h1 className="truncate text-[17px] font-semibold leading-snug tracking-[-0.02em] text-[var(--gr-text)] sm:text-[18px]">
+          <h1 className="truncate text-[20px] font-[650] leading-snug tracking-[-0.02em] text-[var(--gr-text)]">
             {goal.title}
           </h1>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {/* Motion Shared-Element Spring Pill Switcher */}
+          {/* Primary / Secondary Layered Tab Bar */}
           <div
             role="tablist"
             aria-label="路线与日程子视图"
-            className="inline-flex flex-wrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5"
+            className="inline-flex flex-wrap items-center gap-1 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5"
           >
-            {SUB_TABS.filter((tab) => tab.id !== 'review' || showReview).map((tab) => {
-              const Icon = tab.icon;
-              const active = subTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => onChangeSubTab(tab.id)}
-                  className="relative inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] px-2.5 text-[12px] font-medium transition-colors sm:gap-1.5 sm:px-3"
-                  style={{
-                    color: active ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
-                  }}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="gr-v2-subtab-pill"
-                      transition={GR_SPRINGS.snappy}
-                      className="absolute inset-0 rounded-[6px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)]"
-                    />
-                  )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" strokeWidth={1.5} />
-                  <span className="relative z-10">{tab.label}</span>
-                </button>
-              );
-            })}
+            <div className="inline-flex items-center gap-0.5">
+              {PRIMARY_TABS.map(renderTabButton)}
+            </div>
+            {visibleSecondaryTabs.length > 0 && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="mx-1 hidden h-4 w-px bg-[var(--gr-border-strong)] sm:inline-block"
+                />
+                <div className="inline-flex items-center gap-0.5">
+                  {visibleSecondaryTabs.map(renderTabButton)}
+                </div>
+              </>
+            )}
           </div>
 
           {canAddTask && (
             <button
               type="button"
               onClick={startAddingTask}
-              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 text-[12.5px] font-medium text-[var(--gr-text)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)]"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)]"
             >
-              <Plus className="h-3.5 w-3.5 text-[var(--gr-text-secondary)]" strokeWidth={1.5} />
+              <Plus className="h-4 w-4 text-[var(--gr-text-secondary)]" strokeWidth={1.5} />
               添加任务
             </button>
           )}
@@ -202,10 +238,10 @@ export function LivingRouteView({
             <button
               type="button"
               onClick={() => onOpenStudio('sandbox')}
-              className="hidden h-8 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] xl:inline-flex"
+              className="hidden h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] xl:inline-flex"
             >
-              <Sliders className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span>沙盘</span>
+              <Sliders className="h-4 w-4" strokeWidth={1.5} />
+              <span>推演与变更</span>
             </button>
           )}
         </div>
@@ -215,7 +251,7 @@ export function LivingRouteView({
       {proposal.status === 'APPLIED' && proposal.goalId === goal.id && !bannerDismissed && (
         <div
           role="status"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] px-5 py-2 text-[12.5px] text-[var(--gr-success)] sm:px-6"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] px-5 py-2.5 text-[13px] text-[var(--gr-success)] sm:px-6"
         >
           <span className="inline-flex items-center gap-2 font-medium">
             <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -226,9 +262,9 @@ export function LivingRouteView({
               <button
                 type="button"
                 onClick={onUndoProposal}
-                className="inline-flex items-center gap-1 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+                className="inline-flex items-center gap-1 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
               >
-                <RotateCcw className="h-3 w-3" strokeWidth={1.5} />
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
                 撤销
               </button>
             )}
@@ -238,7 +274,7 @@ export function LivingRouteView({
               aria-label="关闭应用提示"
               className="rounded-[6px] p-1 transition-colors hover:bg-black/10"
             >
-              <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+              <X className="h-4 w-4" strokeWidth={1.5} />
             </button>
           </div>
         </div>
@@ -298,20 +334,25 @@ export function LivingRouteView({
 
       {/* VIEW 4: Execution Review Analytics */}
       {subTab === 'review' && (
-        <ReviewAnalyticsPanel goal={goal} tasks={tasks} logs={logs} dark={dark} analytics={analytics} />
+        <ReviewAnalyticsPanel
+          goal={goal}
+          tasks={tasks}
+          logs={logs}
+          dark={dark}
+          analytics={analytics}
+          currentWeekSummary={currentWeekSummary}
+        />
       )}
 
       {/* VIEW 5: Learning Route Canvas */}
-      {subTab === 'learning' && (
-        <LearningRoutePanel goal={goal} tasks={tasks} dark={dark} />
-      )}
+      {subTab === 'learning' && <LearningRoutePanel goal={goal} tasks={tasks} dark={dark} />}
 
-      {/* Bottom Route Prompt Bar — automatically hidden when Right AI Copilot is open to eliminate duplicate Chrome */}
-      {!copilotOpen && (
-        <footer className="gr-route-footer shrink-0 border-t border-[var(--gr-border)] bg-[var(--bg-surface)] px-4 py-2.5 sm:px-6">
+      {/* Bottom Route Prompt Bar — hidden on graph/review/learning & when copilot is open */}
+      {showBottomPrompt && (
+        <footer className="gr-route-footer shrink-0 border-t border-[var(--gr-border)] bg-[var(--bg-surface)] px-4 py-3 sm:px-6">
           <div className="mx-auto max-w-[900px] space-y-2">
             {copilotReply && (
-              <div className="flex items-start justify-between gap-3 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-[12.5px] leading-relaxed text-[var(--gr-text)]">
+              <div className="flex items-start justify-between gap-3 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-[13.5px] leading-[1.6] text-[var(--gr-text)]">
                 <span>{copilotReply}</span>
                 <button
                   type="button"
@@ -319,12 +360,12 @@ export function LivingRouteView({
                   aria-label="关闭助手提示"
                   className="shrink-0 rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)]"
                 >
-                  <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  <X className="h-4 w-4" strokeWidth={1.5} />
                 </button>
               </div>
             )}
 
-            <div className="flex items-center gap-2 rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] py-1 pl-3.5 pr-1 transition-colors focus-within:border-[var(--gr-text-secondary)]">
+            <div className="flex items-center gap-2 rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] py-1.5 pl-4 pr-1.5 transition-colors focus-within:border-[var(--gr-accent-border)]">
               <input
                 type="text"
                 value={prompt}
@@ -340,16 +381,16 @@ export function LivingRouteView({
                   }
                 }}
                 placeholder="输入指令调整排期，例如：本周只剩 200 分钟…"
-                className="w-full bg-transparent py-1 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus-visible:outline-none disabled:opacity-60"
+                className="w-full bg-transparent py-1 text-[14px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus-visible:outline-none disabled:opacity-60"
               />
-              <div className="hidden shrink-0 items-center gap-1 md:flex">
+              <div className="hidden shrink-0 items-center gap-1.5 md:flex">
                 {['顺延逾期', '压缩至 200 分钟'].map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     disabled={sendingPrompt}
                     onClick={() => submitPrompt(chip)}
-                    className="whitespace-nowrap rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] disabled:opacity-50"
+                    className="whitespace-nowrap rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] disabled:opacity-50"
                   >
                     {chip}
                   </button>

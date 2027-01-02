@@ -72,8 +72,8 @@ export function buildHeatmapOption(entries: ContributionEntry[], range: HeatmapR
       itemStyle: { color: theme.colors[0], borderColor: theme.gridLine, borderWidth: 1 },
       splitLine: { show: false },
       yearLabel: { show: false },
-      monthLabel: { color: theme.text, fontSize: 11 },
-      dayLabel: { color: theme.text, fontSize: 11, firstDay: 1 },
+      monthLabel: { color: theme.text, fontSize: 13 },
+      dayLabel: { color: theme.text, fontSize: 13, firstDay: 1 },
     },
     visualMap: {
       min: 0,
@@ -84,7 +84,7 @@ export function buildHeatmapOption(entries: ContributionEntry[], range: HeatmapR
       bottom: 0,
       itemWidth: 12,
       itemHeight: 12,
-      textStyle: { color: theme.text, fontSize: 11 },
+      textStyle: { color: theme.text, fontSize: 13 },
       inRange: { color: theme.colors },
     },
     series: [

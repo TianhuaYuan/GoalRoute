@@ -1,95 +1,95 @@
-/* GoalRoute 3.0 Global Schedule — Notion Calendar / Amie Minimalist Precision
- * De-noised 1px hairlines, 90% neutral canvas + restrained 6px/2px semantic goal accents,
- * and flex-fitted 4-5 week first-screen rhythm in 1440x780 viewports.
+/* GoalRoute 4.0 Global Schedule — Midnight Atelier / Editorial Warm Ivory
+ * Crisp 1px hairlines, >=13px CJK readability, WCAG >=4.5:1 across all dates & pills,
+ * and flex-fitted 4-5 week rhythm in 780px / 900px viewports.
  */
 
 .gr-global-calendar {
-  --gr-fc-grid-border: rgba(255, 255, 255, 0.06);
-  --gr-fc-grid-border-strong: rgba(255, 255, 255, 0.12);
-  --gr-fc-today-wash: rgba(255, 255, 255, 0.03);
-  --gr-fc-surface: var(--bg-surface, var(--gr-surface));
-  --gr-fc-elevated: var(--bg-elevated, var(--gr-surface-subtle));
+  --gr-fc-grid-border: rgba(226, 232, 240, 0.08);
+  --gr-fc-grid-border-strong: rgba(226, 232, 240, 0.16);
+  --gr-fc-today-wash: rgba(245, 166, 35, 0.06);
+  --gr-fc-surface: var(--bg-surface);
+  --gr-fc-elevated: var(--bg-elevated);
 
-  /* Restrained semantic goal palette (Dark) */
+  /* Restrained semantic goal palette (Midnight Atelier Dark) */
   --gr-cal-indigo-bar: #818cf8;
-  --gr-cal-indigo-tint: rgba(129, 140, 248, 0.1);
-  --gr-cal-indigo-border: rgba(129, 140, 248, 0.22);
+  --gr-cal-indigo-tint: rgba(129, 140, 248, 0.12);
+  --gr-cal-indigo-border: rgba(129, 140, 248, 0.28);
   --gr-cal-indigo-ink: #c7d2fe;
 
   --gr-cal-violet-bar: #a78bfa;
-  --gr-cal-violet-tint: rgba(167, 139, 250, 0.1);
-  --gr-cal-violet-border: rgba(167, 139, 250, 0.22);
+  --gr-cal-violet-tint: rgba(167, 139, 250, 0.12);
+  --gr-cal-violet-border: rgba(167, 139, 250, 0.28);
   --gr-cal-violet-ink: #ddd6fe;
 
   --gr-cal-emerald-bar: #34d399;
-  --gr-cal-emerald-tint: rgba(52, 211, 153, 0.1);
-  --gr-cal-emerald-border: rgba(52, 211, 153, 0.22);
+  --gr-cal-emerald-tint: rgba(52, 211, 153, 0.12);
+  --gr-cal-emerald-border: rgba(52, 211, 153, 0.28);
   --gr-cal-emerald-ink: #a7f3d0;
 
-  --gr-cal-amber-bar: #fbbf24;
-  --gr-cal-amber-tint: rgba(251, 191, 36, 0.1);
-  --gr-cal-amber-border: rgba(251, 191, 36, 0.22);
+  --gr-cal-amber-bar: #f5a623;
+  --gr-cal-amber-tint: rgba(245, 166, 35, 0.12);
+  --gr-cal-amber-border: rgba(245, 166, 35, 0.28);
   --gr-cal-amber-ink: #fde68a;
 
   --gr-cal-rose-bar: #fb7185;
-  --gr-cal-rose-tint: rgba(251, 113, 133, 0.1);
-  --gr-cal-rose-border: rgba(251, 113, 133, 0.22);
+  --gr-cal-rose-tint: rgba(251, 113, 133, 0.12);
+  --gr-cal-rose-border: rgba(251, 113, 133, 0.28);
   --gr-cal-rose-ink: #fecdd3;
 
   /* Map calendar theme custom properties */
   --fc-classic-background: transparent;
-  --fc-classic-faint: rgba(255, 255, 255, 0.025);
-  --fc-classic-muted: rgba(255, 255, 255, 0.045);
-  --fc-classic-strong: rgba(255, 255, 255, 0.09);
+  --fc-classic-faint: rgba(226, 232, 240, 0.025);
+  --fc-classic-muted: rgba(226, 232, 240, 0.045);
+  --fc-classic-strong: rgba(226, 232, 240, 0.09);
   --fc-classic-foreground: var(--gr-text);
   --fc-classic-muted-foreground: var(--gr-text-secondary);
   --fc-classic-faint-foreground: var(--gr-text-muted);
   --fc-classic-border: var(--gr-fc-grid-border);
   --fc-classic-strong-border: var(--gr-fc-grid-border-strong);
-  --fc-classic-primary: var(--gr-cta-bg, var(--gr-text));
-  --fc-classic-primary-foreground: var(--gr-cta-fg, var(--gr-bg));
+  --fc-classic-primary: var(--gr-cta-bg);
+  --fc-classic-primary-foreground: var(--gr-cta-fg);
   --fc-classic-event: transparent;
   --fc-classic-event-contrast: var(--gr-text);
   --fc-classic-today: var(--gr-fc-today-wash);
-  --fc-classic-highlight: rgba(255, 255, 255, 0.06);
-  --fc-classic-now: var(--gr-danger, #f43f5e);
+  --fc-classic-highlight: rgba(226, 232, 240, 0.06);
+  --fc-classic-now: var(--gr-danger);
 }
 
 .gr-global-calendar[data-theme='light'] {
-  --gr-fc-grid-border: rgba(0, 0, 0, 0.065);
-  --gr-fc-grid-border-strong: rgba(0, 0, 0, 0.12);
-  --gr-fc-today-wash: rgba(0, 0, 0, 0.025);
+  --gr-fc-grid-border: rgba(24, 23, 22, 0.08);
+  --gr-fc-grid-border-strong: rgba(24, 23, 22, 0.15);
+  --gr-fc-today-wash: rgba(168, 61, 27, 0.045);
 
-  /* Restrained semantic goal palette (Light — crisp contrast, zero neon) */
-  --gr-cal-indigo-bar: #4f46e5;
-  --gr-cal-indigo-tint: rgba(79, 70, 229, 0.075);
-  --gr-cal-indigo-border: rgba(79, 70, 229, 0.18);
-  --gr-cal-indigo-ink: #4338ca;
+  /* Restrained semantic goal palette (Editorial Warm Ivory — WCAG AA+ contrast) */
+  --gr-cal-indigo-bar: #4338ca;
+  --gr-cal-indigo-tint: rgba(67, 56, 202, 0.08);
+  --gr-cal-indigo-border: rgba(67, 56, 202, 0.22);
+  --gr-cal-indigo-ink: #3730a3;
 
-  --gr-cal-violet-bar: #7c3aed;
-  --gr-cal-violet-tint: rgba(124, 58, 237, 0.075);
-  --gr-cal-violet-border: rgba(124, 58, 237, 0.18);
-  --gr-cal-violet-ink: #6d28d9;
+  --gr-cal-violet-bar: #6d28d9;
+  --gr-cal-violet-tint: rgba(109, 40, 217, 0.08);
+  --gr-cal-violet-border: rgba(109, 40, 217, 0.22);
+  --gr-cal-violet-ink: #5b21b6;
 
-  --gr-cal-emerald-bar: #059669;
-  --gr-cal-emerald-tint: rgba(5, 150, 105, 0.075);
-  --gr-cal-emerald-border: rgba(5, 150, 105, 0.18);
-  --gr-cal-emerald-ink: #047857;
+  --gr-cal-emerald-bar: #046c4e;
+  --gr-cal-emerald-tint: rgba(4, 108, 78, 0.08);
+  --gr-cal-emerald-border: rgba(4, 108, 78, 0.22);
+  --gr-cal-emerald-ink: #046c4e;
 
-  --gr-cal-amber-bar: #d97706;
-  --gr-cal-amber-tint: rgba(217, 119, 6, 0.08);
-  --gr-cal-amber-border: rgba(217, 119, 6, 0.2);
-  --gr-cal-amber-ink: #b45309;
+  --gr-cal-amber-bar: #a83d1b;
+  --gr-cal-amber-tint: rgba(168, 61, 27, 0.08);
+  --gr-cal-amber-border: rgba(168, 61, 27, 0.22);
+  --gr-cal-amber-ink: #9a4306;
 
-  --gr-cal-rose-bar: #e11d48;
-  --gr-cal-rose-tint: rgba(225, 29, 72, 0.075);
-  --gr-cal-rose-border: rgba(225, 29, 72, 0.18);
+  --gr-cal-rose-bar: #be123c;
+  --gr-cal-rose-tint: rgba(190, 18, 60, 0.08);
+  --gr-cal-rose-border: rgba(190, 18, 60, 0.22);
   --gr-cal-rose-ink: #be123c;
 
-  --fc-classic-faint: rgba(0, 0, 0, 0.02);
-  --fc-classic-muted: rgba(0, 0, 0, 0.04);
-  --fc-classic-strong: rgba(0, 0, 0, 0.08);
-  --fc-classic-highlight: rgba(0, 0, 0, 0.05);
+  --fc-classic-faint: rgba(24, 23, 22, 0.02);
+  --fc-classic-muted: rgba(24, 23, 22, 0.04);
+  --fc-classic-strong: rgba(24, 23, 22, 0.08);
+  --fc-classic-highlight: rgba(24, 23, 22, 0.05);
 }
 
 /* Horizontal filter scrollbar hidden cleanly */
@@ -100,18 +100,15 @@
   display: none;
 }
 
-/* Calendar stage card shell — 1px hairline border, zero heavy gray shadow in light mode */
+/* Calendar stage card shell */
 .gr-global-calendar__stage {
+  container-type: inline-size;
   background-color: var(--gr-fc-surface);
   border: 1px solid var(--gr-border);
+  box-shadow: var(--gr-shadow-card);
 }
 
-.gr-global-calendar[data-theme='light'] .gr-global-calendar__stage {
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  box-shadow: none;
-}
-
-/* Flex-fitted calendar root: fills exact viewport height without collapsing to 0px */
+/* Flex-fitted calendar root */
 .gr-global-calendar__calendar-box > div {
   flex: 1 1 0%;
   width: 100%;
@@ -121,8 +118,8 @@
 
 .gr-global-calendar .fc-classic-n5m {
   font-family: var(--gr-font-sans);
-  font-size: 12.5px;
-  line-height: 1.35;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 .gr-global-calendar .fc-classic-Jk3 {
@@ -135,10 +132,10 @@
 
 /* Crisp weekday header row */
 .gr-global-calendar thead th {
-  background-color: color-mix(in srgb, var(--gr-fc-elevated) 55%, transparent);
+  background-color: color-mix(in srgb, var(--gr-fc-elevated) 60%, transparent);
 }
 
-/* Strip default solid blue fill from calendar event wrappers */
+/* Strip default solid fill from calendar event wrappers */
 .gr-global-calendar .gr-fc-event-host {
   background: transparent !important;
   background-color: transparent !important;
@@ -150,12 +147,12 @@
 }
 
 .gr-global-calendar .gr-fc-event-host:focus-visible {
-  outline: 2px solid var(--gr-text);
+  outline: 2px solid var(--gr-accent);
   outline-offset: 1px;
   border-radius: 6px;
 }
 
-/* Event pill: crisp 2px semantic left bar + restrained tint */
+/* Event pill: crisp 2.5px semantic left bar + restrained tint, strictly >= 13px */
 .gr-fc-event-pill {
   position: relative;
   display: flex;
@@ -165,19 +162,32 @@
   width: 100%;
   max-width: 100%;
   overflow: hidden;
-  min-height: 21px;
+  min-height: 24px;
   padding: 2px 6px 2px 7px;
   border-radius: 6px;
   border: 1px solid var(--event-border);
-  border-left: 2px solid var(--event-bar);
+  border-left: 2.5px solid var(--event-bar);
   background-color: var(--event-tint);
   color: var(--gr-text);
-  font-size: 11.5px;
-  line-height: 1.25;
+  font-size: 13px;
+  line-height: 1.3;
   cursor: pointer;
   transition:
     border-color 140ms var(--gr-ease-breath),
     background-color 140ms var(--gr-ease-breath);
+}
+
+/* Narrow stage (e.g. 1280px with 380px AI copilot open): hide duration suffix in month pills to reveal multi-character Chinese titles */
+@container (max-width: 780px) {
+  .gr-fc-event-pill:not(.gr-fc-event-pill--timegrid):not(.gr-fc-event-pill--timegrid-compact) {
+    gap: 3px;
+    padding: 2px 4px 2px 5px;
+  }
+
+  .gr-fc-event-pill:not(.gr-fc-event-pill--timegrid):not(.gr-fc-event-pill--timegrid-compact)
+    .gr-fc-event-dur {
+    display: none;
+  }
 }
 
 .gr-fc-event-pill:hover {
@@ -185,12 +195,14 @@
 }
 
 .gr-fc-event-pill--selected {
-  border-color: var(--gr-text);
-  box-shadow: 0 0 0 1px var(--gr-text);
+  border-color: var(--gr-accent);
+  box-shadow: 0 0 0 1px var(--gr-accent);
 }
 
 .gr-fc-event-pill--completed {
-  opacity: 0.68;
+  background-color: var(--bg-elevated);
+  border-color: var(--gr-border);
+  border-left-color: var(--gr-success);
 }
 
 .gr-fc-event-pill--timegrid {
@@ -198,8 +210,8 @@
   align-items: flex-start;
   justify-content: space-between;
   height: 100%;
-  padding: 3px 6px 3px 7px;
-  gap: 5px;
+  padding: 4px 7px 4px 8px;
+  gap: 6px;
   white-space: normal;
 }
 
@@ -209,23 +221,23 @@
   justify-content: space-between;
   height: 100%;
   min-height: 0;
-  padding: 2px 6px 2px 7px;
-  gap: 5px;
+  padding: 2px 7px 2px 8px;
+  gap: 6px;
   white-space: nowrap;
 }
 
-/* Today high-contrast circular badge */
+/* Today high-contrast circular badge (>= 13px) */
 .gr-fc-today-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
   border-radius: 9999px;
-  background-color: var(--gr-cta-bg, var(--gr-text));
-  color: var(--gr-cta-fg, var(--gr-bg));
-  font-size: 11px;
+  background-color: var(--gr-cta-bg);
+  color: var(--gr-cta-fg);
+  font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -235,9 +247,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  font-size: 11.5px;
+  min-width: 22px;
+  height: 22px;
+  font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--gr-text-secondary);
@@ -245,7 +257,6 @@
 
 .gr-fc-day-num--other {
   color: var(--gr-text-muted);
-  opacity: 0.5;
 }
 
 /* List view clean spacing */

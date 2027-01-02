@@ -1,14 +1,20 @@
 // 参考 Professional-X/StudyCoach（README 声明 MIT；仓库只有落地页，无热力图源码），按其「GitHub 风格学习时长热力图」描述用 ECharts 实现，并按 GoalRoute 适配。
 /**
- * 贡献度热力图：GitHub 风格的学习时长日历热力图（ECharts 6 calendar heatmap）。
- * 适配点：颜色取自 tokens.css 的 `--m3-primary` / `--m3-surface-container`，随浅暗主题切换；
+ * 贡献度热力图：学习时长日历热力图（ECharts calendar heatmap）。
+ * 适配点：颜色取自 tokens.css 语义变量，随浅暗主题切换；
  * 统计标题由 React 渲染（可访问、可单测），ECharts 只负责日历网格。
  */
 import * as echarts from 'echarts';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useRef } from 'react';
 import { getChartPalette, readCssToken } from '../../shared/styles/themeTokens';
-import { aggregateContributions, buildHeatmapOption, lastYearRange, type ContributionEntry, type HeatmapTheme } from './contributionHeatmapOption';
+import {
+  aggregateContributions,
+  buildHeatmapOption,
+  lastYearRange,
+  type ContributionEntry,
+  type HeatmapTheme,
+} from './contributionHeatmapOption';
 
 interface ContributionHeatmapProps {
   entries: ContributionEntry[];
@@ -22,21 +28,20 @@ interface ContributionHeatmapProps {
 function resolveTheme(_dark: boolean): HeatmapTheme {
   const palette = getChartPalette();
   const primary = palette.accent;
-  const surface = readCssToken('--gr-surface-subtle');
+  const surface = readCssToken('--bg-elevated');
   return {
     text: palette.axis,
     gridLine: palette.border,
-    colors: [
-      surface,
-      readCssToken('--gr-accent-soft'),
-      primary,
-      primary,
-      primary,
-    ],
+    colors: [surface, readCssToken('--gr-accent-soft'), primary, primary, primary],
   };
 }
 
-export function ContributionHeatmap({ entries, dark, unit = '分钟', title = '学习贡献度' }: ContributionHeatmapProps) {
+export function ContributionHeatmap({
+  entries,
+  dark,
+  unit = '分钟',
+  title = '学习贡献度',
+}: ContributionHeatmapProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const aggregated = useMemo(() => aggregateContributions(entries), [entries]);
   const total = useMemo(() => aggregated.reduce((s, e) => s + e.minutes, 0), [aggregated]);
@@ -58,14 +63,14 @@ export function ContributionHeatmap({ entries, dark, unit = '分钟', title = '�
   }, [entries, range, dark, unit]);
 
   return (
-    <section className="gr-v2-card rounded-2xl p-4" aria-label={title}>
-      <header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold text-[var(--m3-on-surface)]">{title}</h3>
-        <p className="gr-v2-nums text-xs text-[var(--m3-on-surface-muted)]">
+    <section className="gr-surface-card rounded-[var(--gr-r-card)] p-5" aria-label={title}>
+      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-[15px] font-semibold text-[var(--gr-text)]">{title}</h3>
+        <p className="gr-v2-nums text-[13px] text-[var(--gr-text-muted)]">
           {aggregated.length} 天有记录 · 共 {total} {unit}
         </p>
       </header>
-      <div ref={ref} className="h-[160px] w-full" role="img" aria-label={`${title}日历热力图`} />
+      <div ref={ref} className="h-[168px] w-full" role="img" aria-label={`${title}日历热力图`} />
     </section>
   );
 }

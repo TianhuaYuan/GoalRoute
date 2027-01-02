@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
-  Controls,
   Handle,
   MarkerType,
   MiniMap,
@@ -19,19 +18,29 @@ import {
   ArrowRight,
   Check,
   Cpu,
+  Crosshair,
   Flag,
   GitBranch,
   Lock,
+  Maximize2,
   MessageSquare,
+  Minus,
   Play,
   Plus,
   ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
+import { emitDataMutated } from '../../shared/events/dataBus';
+import { readCssToken } from '../../shared/styles/themeTokens';
 import type { TaskStatus } from '../../types';
 import { addDays, todayISO } from '../../utils/due';
-import type { V2GoalSummary, V2ProposalDiffItem, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
+import type {
+  V2GoalSummary,
+  V2ProposalDiffItem,
+  V2ProposalItem,
+  V2TaskItem,
+} from '../workspace/demoData';
 
 interface GoalRouteFlowCanvasProps {
   goal: V2GoalSummary;
@@ -55,21 +64,28 @@ interface GoalRouteFlowCanvasProps {
 
 type FlowDiffMode = 'before' | 'compare' | 'after';
 
-/**
- * 视口适配留白。@xyflow/react v13 把数字 padding 当作像素值（0.12 会被取整成 0），
- * 必须写成带单位的字符串或逐边对象，否则首尾节点会贴死画布边缘。
- */
-const FIT_VIEW_OPTIONS = { padding: { top: 24, right: 32, bottom: 32, left: 32 }, maxZoom: 1.05 };
+const FOCUS_FIT_VIEW_OPTIONS = {
+  padding: { top: 96, right: 64, bottom: 76, left: 64 },
+  minZoom: 0.88,
+  maxZoom: 0.93,
+};
+
+const OVERVIEW_FIT_VIEW_OPTIONS = {
+  padding: { top: 84, right: 40, bottom: 72, left: 40 },
+  minZoom: 0.55,
+  maxZoom: 1.0,
+};
+
 /** 分支列：第 5 个及之后的任务与 AI 新增支线共用同一列，按行向下堆叠，避免节点相互遮挡 */
-const BRANCH_COLUMN_X = 1118;
-const BRANCH_ROW_START_Y = 274;
-const BRANCH_ROW_GAP = 150;
+const BRANCH_COLUMN_X = 1130;
+const BRANCH_ROW_START_Y = 290;
+const BRANCH_ROW_GAP = 172;
 
 const SIMULATION_STEPS = [
   '1/4 读取计划快照与历史执行日志…',
-  '2/4 检测节点 03 受阻并分析外键依赖耗时…',
-  '3/4 校验本周 300 分钟可用预算边界…',
-  '4/4 生成 AI 顺延改道分支与新增单测节点',
+  '2/4 检测受阻节点并分析依赖耗时…',
+  '3/4 校验本周可用预算边界…',
+  '4/4 生成顺延改道分支与新增建议节点',
 ];
 
 function formatShortDate(iso: string) {
@@ -80,9 +96,10 @@ function defaultGhostDueDate() {
   return addDays(todayISO(), 5);
 }
 
-import { readCssToken } from '../../shared/styles/themeTokens';
-
-const STATUS_STYLE: Record<TaskStatus, { label: string; color: string; bg: string; border: string }> = {
+const STATUS_STYLE: Record<
+  TaskStatus,
+  { label: string; color: string; bg: string; border: string }
+> = {
   COMPLETED: {
     label: '已完成',
     color: 'var(--gr-success)',
@@ -91,12 +108,12 @@ const STATUS_STYLE: Record<TaskStatus, { label: string; color: string; bg: strin
   },
   IN_PROGRESS: {
     label: '进行中',
-    color: 'var(--gr-accent)',
+    color: 'var(--gr-accent-text)',
     bg: 'var(--gr-accent-soft)',
-    border: 'var(--gr-info-border)',
+    border: 'var(--gr-accent-border)',
   },
   BLOCKED: {
-    label: '受阻逾期',
+    label: '受阻',
     color: 'var(--gr-danger)',
     bg: 'var(--gr-danger-soft)',
     border: 'var(--gr-danger-border)',
@@ -104,12 +121,12 @@ const STATUS_STYLE: Record<TaskStatus, { label: string; color: string; bg: strin
   TODO: {
     label: '待推进',
     color: 'var(--gr-text-secondary)',
-    bg: 'var(--gr-surface-subtle)',
+    bg: 'var(--bg-elevated)',
     border: 'var(--gr-border)',
   },
 };
 
-/* ---------------- Custom Glassmorphic React Flow Nodes ---------------- */
+/* ---------------- Custom Studio React Flow Nodes ---------------- */
 
 type StageGroupData = {
   label: string;
@@ -126,15 +143,15 @@ function StageGroupNode({ data }: NodeProps<Node<StageGroupData>>) {
       style={{
         width: data.width,
         height: data.height,
-        backgroundColor: 'var(--gr-surface-subtle)',
+        backgroundColor: 'var(--bg-elevated)',
         border: `1px dashed ${data.accent ?? 'var(--gr-border-strong)'}`,
       }}
     >
-      <div className="flex items-center justify-between px-4 py-2.5">
-        <span className="text-[12px] font-semibold tracking-wide text-[var(--m3-on-surface-variant)]">
+      <div className="flex items-center justify-between px-4 py-3">
+        <span className="text-[13.5px] font-semibold text-[var(--gr-text-secondary)]">
           {data.label}
         </span>
-        <span className="gr-v2-mono text-[10.5px] font-medium text-[var(--m3-on-surface-muted)]">
+        <span className="gr-v2-mono text-[13px] font-medium text-[var(--gr-text-muted)]">
           {data.subtitle}
         </span>
       </div>
@@ -153,51 +170,70 @@ type RootNodeData = {
 
 function GoalRootNode({ data }: NodeProps<Node<RootNodeData>>) {
   const pct = data.total > 0 ? Math.round((data.completed / data.total) * 100) : 0;
-  const r = 17;
+  const r = 19;
   const c = 2 * Math.PI * r;
   return (
     <div
-      className="gr-v2-card relative w-[240px] overflow-hidden rounded-2xl p-4"
-      style={{ borderColor: 'var(--m3-hairline-strong)' }}
+      className="gr-surface-card relative w-[264px] overflow-hidden rounded-[var(--gr-r-card)] p-4"
+      style={{ borderColor: 'var(--gr-border-strong)' }}
     >
-      <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: 'var(--gr-accent)' }} />
+      <div
+        className="absolute inset-x-0 top-0 h-[2px]"
+        style={{ background: 'var(--gr-accent)' }}
+      />
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-full bg-[var(--m3-primary-container)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--m3-on-primary-container)]">
+        <span
+          className="rounded-full border px-2.5 py-0.5 text-[13px] font-semibold"
+          style={{
+            backgroundColor: 'var(--gr-accent-soft)',
+            borderColor: 'var(--gr-accent-border)',
+            color: 'var(--gr-accent-text)',
+          }}
+        >
           目标起点 · {data.category}
         </span>
-        <div className="relative h-11 w-11 shrink-0">
-          <svg className="h-11 w-11 -rotate-90" viewBox="0 0 42 42" aria-hidden="true">
-            <circle cx="21" cy="21" r={r} fill="none" stroke="var(--m3-surface-container)" strokeWidth="3.5" />
+        <div className="relative h-12 w-12 shrink-0">
+          <svg className="h-12 w-12 -rotate-90" viewBox="0 0 46 46" aria-hidden="true">
             <circle
-              cx="21"
-              cy="21"
+              cx="23"
+              cy="23"
               r={r}
               fill="none"
-              stroke="var(--m3-primary)"
+              stroke="var(--gr-border-strong)"
+              strokeWidth="3.5"
+            />
+            <circle
+              cx="23"
+              cy="23"
+              r={r}
+              fill="none"
+              stroke="var(--gr-accent)"
               strokeWidth="3.5"
               strokeLinecap="round"
               strokeDasharray={c}
               strokeDashoffset={c * (1 - pct / 100)}
             />
           </svg>
-          <span className="gr-v2-mono absolute inset-0 flex items-center justify-center text-[10px] font-bold text-[var(--m3-on-surface)]">
+          <span className="gr-v2-mono absolute inset-0 flex items-center justify-center text-[13px] font-semibold text-[var(--gr-text)]">
             {pct}%
           </span>
         </div>
       </div>
-      <p className="mt-2 text-[14px] font-semibold leading-snug text-[var(--m3-on-surface)]">{data.title}</p>
-      <div className="gr-v2-nums mt-3 flex items-center justify-between text-[11.5px] text-[var(--m3-on-surface-muted)]">
+      <p className="mt-2.5 text-[15px] font-semibold leading-snug text-[var(--gr-text)]">
+        {data.title}
+      </p>
+      <div className="gr-v2-nums mt-3 flex items-center justify-between text-[13px] text-[var(--gr-text-muted)]">
         <span>
           进度 {data.completed}/{data.total} 项
         </span>
         <span>
-          负荷 {data.weeklyPlanned}/{data.weeklyCap} 分钟
+          负荷 {data.weeklyPlanned}/{data.weeklyCap}m
         </span>
       </div>
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--m3-card)] !bg-[var(--m3-primary)]"
+        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-accent)]"
       />
     </div>
   );
@@ -217,8 +253,12 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
   const { task, code, ghostUpdate, mode, selected, onSelect, onToggleComplete } = data;
   const st = STATUS_STYLE[task.status];
   const isCompleted = task.status === 'COMPLETED';
+  const isOverdue = task.dueBadge === 'overdue' && !isCompleted;
   const showDiff = Boolean(ghostUpdate && mode !== 'before');
-  const progressPct = Math.min(100, Math.round((task.actualMinutes / Math.max(1, task.plannedMinutes)) * 100));
+  const progressPct = Math.min(
+    100,
+    Math.round((task.actualMinutes / Math.max(1, task.plannedMinutes)) * 100),
+  );
 
   return (
     <div
@@ -231,25 +271,28 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
           onSelect(task.id);
         }
       }}
-      className={`gr-v2-card relative w-[256px] cursor-pointer overflow-hidden rounded-2xl p-3.5 text-left ${
-        showDiff ? 'gr-v2-glow-pulse' : ''
-      }`}
+      className="gr-surface-card relative w-[278px] cursor-pointer overflow-hidden rounded-[var(--gr-r-card)] p-4 text-left"
       style={{
         borderColor: selected
-          ? 'var(--m3-primary)'
+          ? 'var(--gr-accent)'
           : showDiff
-            ? 'var(--m3-ghost-border)'
-            : st.border,
+            ? 'var(--gr-ai-border)'
+            : isOverdue
+              ? 'var(--gr-danger-border)'
+              : st.border,
       }}
     >
       {showDiff && (
-        <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: 'var(--gr-accent)' }} />
+        <div
+          className="absolute inset-x-0 top-0 h-[2.5px]"
+          style={{ background: 'var(--gr-ai)' }}
+        />
       )}
 
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--m3-card)] !bg-[var(--m3-primary)]"
+        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-accent)]"
       />
 
       <div className="flex items-center justify-between gap-2">
@@ -261,42 +304,63 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
               onToggleComplete(task.id);
             }}
             aria-label={isCompleted ? `标记「${task.title}」为未完成` : `标记「${task.title}」为已完成`}
-            className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
+            className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full transition-colors"
             style={{
               backgroundColor: isCompleted ? 'var(--gr-success)' : 'transparent',
               border: `1.5px solid ${st.color}`,
-              color: 'var(--gr-on-accent)',
+              color: '#FFFFFF',
             }}
           >
-            {isCompleted && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+            {isCompleted && <Check className="h-3 w-3 stroke-[3]" />}
           </button>
-          <span className="gr-v2-mono text-[11px] font-semibold text-[var(--m3-on-surface-muted)]">{code}</span>
+          <span className="gr-v2-mono text-[13px] font-semibold text-[var(--gr-text-muted)]">
+            {code}
+          </span>
         </div>
 
-        <span
-          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
-          style={{ color: st.color, backgroundColor: st.bg }}
-        >
-          {isCompleted && <Lock className="h-2.5 w-2.5" />}
-          {st.label}
-        </span>
+        <div className="flex items-center gap-1.5">
+          {isOverdue && (
+            <span
+              className="inline-flex items-center rounded-full border px-2 py-0.5 text-[13px] font-semibold"
+              style={{
+                color: 'var(--gr-danger)',
+                backgroundColor: 'var(--gr-danger-soft)',
+                borderColor: 'var(--gr-danger-border)',
+              }}
+            >
+              逾期
+            </span>
+          )}
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-semibold"
+            style={{ color: st.color, backgroundColor: st.bg }}
+          >
+            {isCompleted && <Lock className="h-3 w-3" />}
+            {st.label}
+          </span>
+        </div>
       </div>
 
-      <p className="mt-2 line-clamp-2 text-[13.5px] font-semibold leading-snug text-[var(--m3-on-surface)]">
+      <p className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug text-[var(--gr-text)]">
         {task.title}
       </p>
 
       {showDiff && ghostUpdate ? (
         <div
-          className="gr-v2-nums mt-2.5 flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[11px] font-medium"
-          style={{ backgroundColor: 'var(--m3-primary-container)', color: 'var(--m3-on-primary-container)' }}
+          className="gr-v2-nums mt-3 flex items-center justify-between rounded-[var(--gr-r-control)] border px-3 py-1.5 text-[13px] font-medium"
+          style={{
+            backgroundColor: 'var(--gr-accent-soft)',
+            borderColor: 'var(--gr-accent-border)',
+            color: 'var(--gr-accent-text)',
+          }}
         >
-          <span className="inline-flex items-center gap-1">
-            {/* 「改道对比」同时展示原截止日与新截止日；「新路线」只保留调整后的结果 */}
+          <span className="inline-flex items-center gap-1.5">
             {mode === 'compare' && (
               <>
-                <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
-                <ArrowRight className="h-3 w-3" />
+                <span className="text-[var(--gr-text-muted)] line-through">
+                  {formatShortDate(task.dueDate)}
+                </span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </>
             )}
             <span>{formatShortDate(ghostUpdate.newDueDate ?? task.dueDate)}</span>
@@ -304,19 +368,19 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
           <span>{ghostUpdate.plannedMinutes} 分钟</span>
         </div>
       ) : (
-        <div className="mt-2.5 space-y-1.5">
-          <div className="gr-v2-nums flex items-center justify-between text-[11px] text-[var(--m3-on-surface-muted)]">
+        <div className="mt-3 space-y-1.5">
+          <div className="gr-v2-nums flex items-center justify-between text-[13px] text-[var(--gr-text-muted)]">
             <span>{formatShortDate(task.dueDate)} 截止</span>
             <span>
               {task.actualMinutes} / {task.plannedMinutes} 分钟
             </span>
           </div>
-          <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--m3-surface-container)]">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${isCompleted ? 100 : progressPct}%`,
-                backgroundColor: isCompleted ? 'var(--m3-success)' : st.color,
+                backgroundColor: isCompleted ? 'var(--gr-success)' : st.color,
               }}
             />
           </div>
@@ -326,7 +390,7 @@ function TaskFlowNode({ data }: NodeProps<Node<TaskNodeData>>) {
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--m3-card)] !bg-[var(--m3-primary)]"
+        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-accent)]"
       />
     </div>
   );
@@ -341,44 +405,45 @@ function GhostCreateFlowNode({ data }: NodeProps<Node<GhostNodeData>>) {
   const { diff, onRemove } = data;
   return (
     <div
-      className="relative w-[256px] overflow-hidden rounded-[var(--gr-r-lg)] p-3.5"
+      className="relative w-[278px] overflow-hidden rounded-[var(--gr-r-card)] p-4"
       style={{
-        backgroundColor: 'var(--gr-accent-soft)',
-        border: '1.5px dashed var(--gr-accent)',
+        backgroundColor: 'var(--gr-ai-soft)',
+        border: '1.5px dashed var(--gr-ai-border)',
       }}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--m3-card)] !bg-[var(--m3-primary)]"
+        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-ai)]"
       />
       <div className="flex items-center justify-between gap-2">
         <span
-          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--gr-on-accent)]"
-          style={{ background: 'var(--gr-accent)' }}
+          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-semibold text-white"
+          style={{ background: 'var(--gr-ai-fill)' }}
         >
-          <Sparkles className="h-2.5 w-2.5" />
-          AI 新增支线
+          <Sparkles className="h-3 w-3" />
+          新增建议支线
         </span>
         <button
           type="button"
           onClick={() => onRemove(diff.id)}
           aria-label="移除新增建议任务"
-          className="rounded-md p-1 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-danger-container)] hover:text-[var(--m3-danger)]"
+          className="rounded-md p-1 text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-danger-soft)] hover:text-[var(--gr-danger)]"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-4 w-4" />
         </button>
       </div>
-      <p className="mt-2 line-clamp-2 text-[13.5px] font-semibold leading-snug text-[var(--m3-on-surface)]">
+      <p className="mt-2.5 line-clamp-2 text-[14.5px] font-semibold leading-snug text-[var(--gr-text)]">
         {diff.title}
       </p>
-      <p className="gr-v2-nums mt-2 text-[11px] font-medium text-[var(--m3-primary)]">
-        新增建议 · {formatShortDate(diff.newDueDate ?? defaultGhostDueDate())} · {diff.plannedMinutes} 分钟
+      <p className="gr-v2-nums mt-2 text-[13px] font-medium text-[var(--gr-ai-text)]">
+        新增建议 · {formatShortDate(diff.newDueDate ?? defaultGhostDueDate())} ·{' '}
+        {diff.plannedMinutes} 分钟
       </p>
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--m3-card)] !bg-[var(--m3-primary)]"
+        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-ai)]"
       />
     </div>
   );
@@ -387,14 +452,13 @@ function GhostCreateFlowNode({ data }: NodeProps<Node<GhostNodeData>>) {
 type DestinationNodeData = {
   dueDate: string;
   onTrack: boolean;
-  /** 存在风险时展示的日期；缺省时沿用演示文案 */
   riskDate?: string;
 };
 
 function DestinationNode({ data }: NodeProps<Node<DestinationNodeData>>) {
   return (
     <div
-      className="gr-v2-card w-[184px] rounded-[var(--gr-r-lg)] p-4 text-center"
+      className="gr-surface-card w-[204px] rounded-[var(--gr-r-card)] p-4 text-center"
       style={{
         borderColor: data.onTrack ? 'var(--gr-success-border)' : 'var(--gr-danger-border)',
       }}
@@ -402,23 +466,23 @@ function DestinationNode({ data }: NodeProps<Node<DestinationNodeData>>) {
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--m3-card)] !bg-[var(--m3-success)]"
+        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-success)]"
       />
       <div
         className="mx-auto flex h-10 w-10 items-center justify-center rounded-full"
         style={{
-          backgroundColor: data.onTrack ? 'var(--m3-success-container)' : 'var(--m3-danger-container)',
-          color: data.onTrack ? 'var(--m3-success)' : 'var(--m3-danger)',
+          backgroundColor: data.onTrack ? 'var(--gr-success-soft)' : 'var(--gr-danger-soft)',
+          color: data.onTrack ? 'var(--gr-success)' : 'var(--gr-danger)',
         }}
       >
         <Flag className="h-4 w-4" />
       </div>
-      <p className="mt-2 text-[13.5px] font-semibold text-[var(--m3-on-surface)]">
+      <p className="mt-2.5 text-[14.5px] font-semibold text-[var(--gr-text)]">
         {data.onTrack ? '预计准点达成' : '存在延期风险'}
       </p>
       <p
-        className="gr-v2-mono mt-0.5 text-[11.5px] font-semibold"
-        style={{ color: data.onTrack ? 'var(--m3-success)' : 'var(--m3-danger)' }}
+        className="gr-v2-mono mt-1 text-[13px] font-semibold"
+        style={{ color: data.onTrack ? 'var(--gr-success)' : 'var(--gr-danger)' }}
       >
         {data.onTrack
           ? data.dueDate.replace(/-/g, '/')
@@ -439,32 +503,114 @@ const NODE_TYPES = {
 };
 
 /**
- * 切换目标后按新节点范围重新适配视口。
- * v13 的 fitView 会排队到节点测量完成再执行；这里延后一帧调用，
- * 保证新目标的节点已写入 store，不会按上一个目标的范围计算。
+ * 默认聚焦当前推进阶段并保证初始缩放严格 >= 0.85x，彻底消除缩小成蚂蚁字的问题；
+ * 同时支持手动在「聚焦推进中 (>=0.88x)」与「全局总览 (>=0.55x)」之间自由切换。
  */
-function FitViewOnGoalChange({ goalId }: { goalId: string }) {
-  const { fitView } = useReactFlow();
-  const fittedGoalId = useRef(goalId);
+function ViewportFocusController({
+  goalId,
+  focusNodeIds,
+  focusCenter,
+  viewTrigger,
+}: {
+  goalId: string;
+  focusNodeIds: string[];
+  focusCenter: { x: number; y: number };
+  viewTrigger: { mode: 'focus' | 'overview'; seq: number };
+}) {
+  const { fitView, getViewport, setCenter, zoomIn, zoomOut } = useReactFlow();
+  const initializedGoalRef = useRef<string | null>(null);
+  const lastSeqRef = useRef<number>(0);
+
+  const applyFocusView = useCallback(
+    (animate: boolean) => {
+      const desktopCanvasVisible = window.matchMedia?.('(min-width: 768px)')?.matches ?? true;
+      if (!desktopCanvasVisible) return;
+      const duration = animate ? 360 : 0;
+      const targets = focusNodeIds.map((id) => ({ id }));
+      try {
+        const result = fitView({
+          ...(targets.length > 0 ? { nodes: targets } : {}),
+          ...FOCUS_FIT_VIEW_OPTIONS,
+          duration,
+        });
+        Promise.resolve(result)
+          .then(() => {
+            const vp = getViewport();
+            if (!vp || vp.zoom < 0.86 || vp.zoom > 0.96) {
+              void setCenter(focusCenter.x, focusCenter.y, { zoom: 0.91, duration });
+            }
+          })
+          .catch(() => {
+            void setCenter(focusCenter.x, focusCenter.y, { zoom: 0.91, duration });
+          });
+      } catch {
+        // jsdom / fallback
+      }
+    },
+    [fitView, focusCenter.x, focusCenter.y, focusNodeIds, getViewport, setCenter],
+  );
 
   useEffect(() => {
-    // 首次适配由 <ReactFlow fitView> 完成；窄屏（md 以下）不显示桌面画布，无需适配
-    // 测试环境（jsdom）没有 matchMedia，按桌面画布处理
-    const desktopCanvasVisible = window.matchMedia?.('(min-width: 768px)')?.matches ?? true;
-    if (fittedGoalId.current === goalId || !desktopCanvasVisible) {
-      return undefined;
-    }
-    fittedGoalId.current = goalId;
+    const isSwitch = initializedGoalRef.current !== null && initializedGoalRef.current !== goalId;
+    initializedGoalRef.current = goalId;
     const frame = window.requestAnimationFrame(() => {
-      void fitView({ ...FIT_VIEW_OPTIONS, duration: 420 });
+      applyFocusView(isSwitch);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [fitView, goalId]);
+  }, [applyFocusView, goalId]);
 
-  return null;
+  useEffect(() => {
+    if (viewTrigger.seq === 0 || viewTrigger.seq === lastSeqRef.current) return;
+    lastSeqRef.current = viewTrigger.seq;
+    if (viewTrigger.mode === 'overview') {
+      try {
+        void fitView({ ...OVERVIEW_FIT_VIEW_OPTIONS, duration: 360 });
+      } catch {
+        // ignore in jsdom
+      }
+    } else {
+      applyFocusView(true);
+    }
+  }, [applyFocusView, fitView, viewTrigger]);
+
+  return (
+    <Panel position="bottom-left" className="!m-3">
+      <div
+        role="group"
+        aria-label="星图缩放控制"
+        className="flex flex-col overflow-hidden rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)]"
+        style={{ boxShadow: 'var(--gr-shadow-control)' }}
+      >
+        <button
+          type="button"
+          aria-label="放大画布"
+          onClick={() => void zoomIn({ duration: 200 })}
+          className="inline-flex h-8 w-8 items-center justify-center border-b border-[var(--gr-border)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="缩小画布"
+          onClick={() => void zoomOut({ duration: 200 })}
+          className="inline-flex h-8 w-8 items-center justify-center border-b border-[var(--gr-border)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
+        >
+          <Minus className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="聚焦推进阶段"
+          onClick={() => applyFocusView(true)}
+          className="inline-flex h-8 w-8 items-center justify-center text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
+        >
+          <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </Panel>
+  );
 }
 
-/** 目标下还没有任何任务时的空状态：给出下一步，而不是展示「路线已锁定」 */
+/** 目标下还没有任何任务时的空状态 */
 function EmptyRouteState({
   onAddFirstTask,
   onAskAssistant,
@@ -474,31 +620,33 @@ function EmptyRouteState({
 }) {
   return (
     <div className="gr-v2-scroll flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-8">
-      <div className="gr-v2-card w-full max-w-[420px] rounded-2xl p-6 text-center sm:p-8">
+      <div className="gr-surface-card w-full max-w-[440px] rounded-[var(--gr-r-card)] p-6 text-center sm:p-8">
         <div
-          className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl"
+          className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl"
           style={{
-            backgroundColor: 'var(--m3-primary-container)',
-            color: 'var(--m3-on-primary-container)',
+            backgroundColor: 'var(--gr-accent-soft)',
+            color: 'var(--gr-accent-text)',
           }}
         >
           <GitBranch className="h-5 w-5" />
         </div>
-        <h2 className="mt-4 text-[16px] font-semibold text-[var(--m3-on-surface)]">这个目标还没有排期任务</h2>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--m3-on-surface-variant)]">
+        <h2 className="mt-4 text-[18px] font-semibold text-[var(--gr-text)]">
+          这个目标还没有排期任务
+        </h2>
+        <p className="mt-2 text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
           {onAddFirstTask
             ? '先添加一个任务，或把可用时间告诉规划助手。助手生成的排期方案会先交给你确认，确认前不会改动计划。'
             : '让规划助手起草一份排期方案。方案会先交给你确认，确认前不会改动计划。'}
         </p>
-        <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+        <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
           {onAddFirstTask && (
             <button
               type="button"
               onClick={onAddFirstTask}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold text-[var(--gr-on-accent)] transition-opacity hover:opacity-90"
-              style={{ background: 'var(--gr-accent)' }}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[var(--gr-r-control)] px-4 text-[13.5px] font-semibold transition-opacity hover:opacity-90"
+              style={{ background: 'var(--gr-cta-bg)', color: 'var(--gr-cta-fg)' }}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               添加第一个任务
             </button>
           )}
@@ -506,10 +654,9 @@ function EmptyRouteState({
             <button
               type="button"
               onClick={onAskAssistant}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-low)]"
-              style={{ border: '1px solid var(--m3-hairline)' }}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] px-4 text-[13.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--bg-elevated)]"
             >
-              <MessageSquare className="h-3.5 w-3.5" />
+              <MessageSquare className="h-4 w-4" />
               请规划助手排期
             </button>
           )}
@@ -537,6 +684,10 @@ export function GoalRouteFlowCanvas({
 }: GoalRouteFlowCanvasProps) {
   const [mode, setMode] = useState<FlowDiffMode>('compare');
   const [simStep, setSimStep] = useState<number | null>(null);
+  const [viewTrigger, setViewTrigger] = useState<{ mode: 'focus' | 'overview'; seq: number }>({
+    mode: 'focus',
+    seq: 0,
+  });
   const simulationEnabled = showSimulation ?? true;
   const dataLabels = labelsFromData ?? false;
 
@@ -547,7 +698,10 @@ export function GoalRouteFlowCanvas({
       const endTimer = window.setTimeout(() => setSimStep(null), 1800);
       return () => window.clearTimeout(endTimer);
     }
-    const timer = window.setTimeout(() => setSimStep((s) => (s !== null ? s + 1 : null)), 850);
+    const timer = window.setTimeout(
+      () => setSimStep((s) => (s !== null ? s + 1 : null)),
+      850,
+    );
     return () => window.clearTimeout(timer);
   }, [simStep]);
 
@@ -556,13 +710,30 @@ export function GoalRouteFlowCanvas({
     setSimStep(0);
   };
 
+  const handleToggleComplete = useCallback(
+    (taskId: string) => {
+      onToggleComplete(taskId);
+      emitDataMutated('route-flow-toggle', goal.id);
+    },
+    [goal.id, onToggleComplete],
+  );
+
+  const handleConfirm = useCallback(() => {
+    onConfirmProposal();
+    emitDataMutated('route-flow-confirm', goal.id);
+  }, [goal.id, onConfirmProposal]);
+
   const proposalOwnsGoal = proposal.goalId === goal.id;
   const showPendingGhost = proposal.status === 'PENDING_REVIEW' && proposalOwnsGoal;
-  const ghostCreates = showPendingGhost ? proposal.diffs.filter((d) => d.operation === 'CREATE') : [];
+  const ghostCreates = showPendingGhost
+    ? proposal.diffs.filter((d) => d.operation === 'CREATE')
+    : [];
   const updateMap = useMemo(
     () =>
       new Map<string, V2ProposalDiffItem>(
-        showPendingGhost ? proposal.diffs.filter((d) => d.operation === 'UPDATE').map((d) => [d.title, d]) : [],
+        showPendingGhost
+          ? proposal.diffs.filter((d) => d.operation === 'UPDATE').map((d) => [d.title, d])
+          : [],
       ),
     [proposal.diffs, showPendingGhost],
   );
@@ -570,7 +741,8 @@ export function GoalRouteFlowCanvas({
   const orderedTasks = useMemo(
     () =>
       [...tasks].sort((a, b) => {
-        const rank = (s: TaskStatus) => (s === 'COMPLETED' ? 0 : s === 'IN_PROGRESS' ? 1 : s === 'BLOCKED' ? 2 : 3);
+        const rank = (s: TaskStatus) =>
+          s === 'COMPLETED' ? 0 : s === 'IN_PROGRESS' ? 1 : s === 'BLOCKED' ? 2 : 3;
         return rank(a.status) - rank(b.status);
       }),
     [tasks],
@@ -578,7 +750,6 @@ export function GoalRouteFlowCanvas({
 
   const completedCount = tasks.filter((t) => t.status === 'COMPLETED').length;
   const extraTaskCount = Math.max(0, orderedTasks.length - 4);
-  // 周负荷只取当前目标的口径：方案属于本目标时用方案值，否则按本目标任务的计划投入汇总
   const weeklyPlannedMinutes = proposalOwnsGoal
     ? proposal.weeklyPlannedMinutes
     : tasks.reduce((sum, task) => sum + task.plannedMinutes, 0);
@@ -587,10 +758,9 @@ export function GoalRouteFlowCanvas({
       ? Math.min(100, Math.round((weeklyPlannedMinutes / goal.weeklyCapacityMinutes) * 100))
       : 0;
 
-  const { nodes, edges } = useMemo(() => {
+  const { nodes, edges, focusNodeIds, focusCenter } = useMemo(() => {
     const builtNodes: Node[] = [];
 
-    // Architectural Stage Subflow Containers (Give the canvas rich spatial framing!)
     if (orderedTasks.length >= 4) {
       const lead = orderedTasks[0];
       const restStages = Array.from(new Set(orderedTasks.slice(1).map((task) => task.stageTitle)));
@@ -598,22 +768,27 @@ export function GoalRouteFlowCanvas({
         {
           id: 'group-stage-1',
           type: 'stageGroup',
-          position: { x: 315, y: 112 },
+          position: { x: 325, y: 112 },
           draggable: false,
           selectable: false,
           zIndex: -1,
           data: {
             label: dataLabels ? (lead?.stageTitle ?? '任务') : '阶段一 · 契约与基础路由',
-            subtitle: dataLabels && lead ? STATUS_STYLE[lead.status].label : dataLabels ? '' : '已锁定里程碑',
-            width: 316,
-            height: 220,
+            subtitle:
+              dataLabels && lead
+                ? STATUS_STYLE[lead.status].label
+                : dataLabels
+                  ? ''
+                  : '已锁定里程碑',
+            width: 332,
+            height: 236,
             accent: 'var(--gr-success-border)',
           },
         },
         {
           id: 'group-stage-2',
           type: 'stageGroup',
-          position: { x: 670, y: 0 },
+          position: { x: 690, y: 0 },
           draggable: false,
           selectable: false,
           zIndex: -1,
@@ -622,10 +797,13 @@ export function GoalRouteFlowCanvas({
               ? restStages.length > 0
                 ? restStages.join(' · ')
                 : '后续任务'
-              : '阶段二 · 数据持久化与 AI 改道推演区',
-            subtitle: dataLabels ? `共 ${Math.max(0, orderedTasks.length - 1)} 项任务` : '动态改道区',
-            width: 1125,
-            height: Math.max(446, BRANCH_ROW_START_Y + (extraTaskCount + ghostCreates.length) * BRANCH_ROW_GAP),
+              : '阶段二 · 当前推进与改道推演区',
+            subtitle: dataLabels ? `共 ${Math.max(0, orderedTasks.length - 1)} 项任务` : '动态推进区',
+            width: 1140,
+            height: Math.max(
+              472,
+              BRANCH_ROW_START_Y + (extraTaskCount + ghostCreates.length) * BRANCH_ROW_GAP,
+            ),
             accent: 'var(--gr-info-border)',
           },
         },
@@ -635,7 +813,7 @@ export function GoalRouteFlowCanvas({
     builtNodes.push({
       id: 'goal-root',
       type: 'goalRoot',
-      position: { x: 20, y: 155 },
+      position: { x: 20, y: 162 },
       draggable: true,
       data: {
         title: goal.title,
@@ -649,13 +827,12 @@ export function GoalRouteFlowCanvas({
 
     const edgeSuccess = readCssToken('--gr-success');
     const edgeAccent = readCssToken('--gr-accent');
-    const edgeViolet = readCssToken('--gr-violet');
+    const edgeViolet = readCssToken('--gr-ai');
     const edgeDanger = readCssToken('--gr-danger');
-    const edgeLabelBg = readCssToken('--gr-surface');
+    const edgeLabelBg = readCssToken('--bg-surface');
 
     const builtEdges: Edge[] = [];
     if (orderedTasks.length === 0) {
-      // 全新目标：待审的初始方案就是全部内容，新增任务直接连在起点与终点之间
       const shown = showPendingGhost && mode !== 'before' ? ghostCreates : [];
       const top = Math.max(0, 140 - ((shown.length - 1) * BRANCH_ROW_GAP) / 2);
       shown.forEach((diff, gIdx) => {
@@ -663,7 +840,7 @@ export function GoalRouteFlowCanvas({
         builtNodes.push({
           id: ghostId,
           type: 'ghostCreate',
-          position: { x: 345, y: top + gIdx * BRANCH_ROW_GAP },
+          position: { x: 356, y: top + gIdx * BRANCH_ROW_GAP },
           draggable: true,
           data: { diff, onRemove: onRemoveGhostDiff },
         });
@@ -673,9 +850,9 @@ export function GoalRouteFlowCanvas({
             source: 'goal-root',
             target: ghostId,
             animated: true,
-            label: 'AI 新增支线',
-            labelStyle: { fill: edgeViolet, fontSize: 11, fontWeight: 600 },
-            labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.94 },
+            label: '新增建议支线',
+            labelStyle: { fill: edgeViolet, fontSize: 13, fontWeight: 600 },
+            labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.96 },
             labelBgPadding: [8, 4],
             labelBgBorderRadius: 6,
             style: { stroke: edgeViolet, strokeWidth: 2.25, strokeDasharray: '6 4' },
@@ -691,7 +868,8 @@ export function GoalRouteFlowCanvas({
           },
         );
       });
-      const middle = shown.length > 0 ? top + 60 + ((shown.length - 1) * BRANCH_ROW_GAP) / 2 : 200;
+      const middle =
+        shown.length > 0 ? top + 60 + ((shown.length - 1) * BRANCH_ROW_GAP) / 2 : 200;
       builtNodes.push({
         id: 'goal-destination',
         type: 'destination',
@@ -699,19 +877,25 @@ export function GoalRouteFlowCanvas({
         draggable: true,
         data: {
           dueDate: goal.dueDate,
-          // 还没有任务，不存在逾期或受阻
           onTrack: true,
           riskDate: dataLabels ? goal.dueDate : undefined,
         },
       });
-      return { nodes: builtNodes, edges: builtEdges };
+      const ids = ['goal-root', ...shown.slice(0, 1).map((d) => `ghost-${d.id}`)];
+      return {
+        nodes: builtNodes,
+        edges: builtEdges,
+        focusNodeIds: ids,
+        focusCenter: { x: 380, y: 220 },
+      };
     }
+
     const colPositions = [
-      { x: 345, y: 162 },
-      { x: 700, y: 162 },
-      { x: 1118, y: 54 },
-      { x: 1495, y: 162 },
-      { x: 1118, y: 274 },
+      { x: 352, y: 172 },
+      { x: 720, y: 172 },
+      { x: 1130, y: 58 },
+      { x: 1515, y: 172 },
+      { x: 1130, y: 290 },
     ];
 
     orderedTasks.forEach((task, idx) => {
@@ -732,7 +916,7 @@ export function GoalRouteFlowCanvas({
           mode,
           selected: selectedTaskId === task.id,
           onSelect: onSelectTask,
-          onToggleComplete,
+          onToggleComplete: handleToggleComplete,
         },
       });
     });
@@ -758,15 +942,25 @@ export function GoalRouteFlowCanvas({
     }
     if (orderedTasks.length > 2) {
       const isDetour = showPendingGhost && mode !== 'before';
-      const edgeColor = isDetour ? edgeViolet : orderedTasks[2].status === 'BLOCKED' ? edgeDanger : edgeAccent;
+      const edgeColor = isDetour
+        ? edgeViolet
+        : orderedTasks[2].status === 'BLOCKED' || orderedTasks[2].dueBadge === 'overdue'
+          ? edgeDanger
+          : edgeAccent;
       builtEdges.push({
         id: 'e-1-2',
         source: orderedTasks[1].id,
         target: orderedTasks[2].id,
         animated: true,
-        label: isDetour ? 'AI 顺延排障' : orderedTasks[2].status === 'BLOCKED' ? '当前受阻' : undefined,
-        labelStyle: { fill: edgeColor, fontSize: 11, fontWeight: 600 },
-        labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.94 },
+        label: isDetour
+          ? '顺延排障'
+          : orderedTasks[2].dueBadge === 'overdue'
+            ? '逾期关注'
+            : orderedTasks[2].status === 'BLOCKED'
+              ? '当前受阻'
+              : undefined,
+        labelStyle: { fill: edgeColor, fontSize: 13, fontWeight: 600 },
+        labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.96 },
         labelBgPadding: [8, 4],
         labelBgBorderRadius: 6,
         style: { stroke: edgeColor, strokeWidth: 2.5, strokeDasharray: isDetour ? undefined : '5 4' },
@@ -809,7 +1003,6 @@ export function GoalRouteFlowCanvas({
         builtNodes.push({
           id: ghostId,
           type: 'ghostCreate',
-          // 新增支线排在分支列所有已有任务之后，不与第 5 个及之后的任务同行
           position: {
             x: BRANCH_COLUMN_X,
             y: BRANCH_ROW_START_Y + (extraTaskCount + gIdx) * BRANCH_ROW_GAP,
@@ -823,9 +1016,9 @@ export function GoalRouteFlowCanvas({
             source: orderedTasks[1].id,
             target: ghostId,
             animated: true,
-            label: 'AI 新增支线',
-            labelStyle: { fill: edgeViolet, fontSize: 11, fontWeight: 600 },
-            labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.94 },
+            label: '新增建议支线',
+            labelStyle: { fill: edgeViolet, fontSize: 13, fontWeight: 600 },
+            labelBgStyle: { fill: edgeLabelBg, fillOpacity: 0.96 },
             labelBgPadding: [8, 4],
             labelBgBorderRadius: 6,
             style: { stroke: edgeViolet, strokeWidth: 2.25, strokeDasharray: '6 4' },
@@ -846,15 +1039,14 @@ export function GoalRouteFlowCanvas({
     }
 
     const lastTask = orderedTasks[3] ?? orderedTasks[orderedTasks.length - 1];
-    const destX = orderedTasks.length >= 4 ? 1850 : 365 + orderedTasks.length * 355;
+    const destX = orderedTasks.length >= 4 ? 1870 : 372 + orderedTasks.length * 368;
     builtNodes.push({
       id: 'goal-destination',
       type: 'destination',
-      position: { x: destX, y: 165 },
+      position: { x: destX, y: 174 },
       draggable: true,
       data: {
         dueDate: goal.dueDate,
-        // 接口构建按真实任务判断：存在受阻或逾期任务即提示风险
         onTrack: dataLabels
           ? !orderedTasks.some((task) => task.status === 'BLOCKED' || task.dueBadge === 'overdue')
           : !showPendingGhost || mode !== 'before',
@@ -873,26 +1065,57 @@ export function GoalRouteFlowCanvas({
       });
     }
 
-    return { nodes: builtNodes, edges: builtEdges };
+    // Compute default active frontier focus (2-3 nodes around first IN_PROGRESS / BLOCKED / TODO node)
+    const activeIdx = orderedTasks.findIndex(
+      (t) => t.status === 'IN_PROGRESS' || t.status === 'BLOCKED' || t.status === 'TODO',
+    );
+    const pivotIdx = activeIdx >= 0 ? activeIdx : 0;
+    const focusSlice = orderedTasks.slice(
+      Math.max(0, pivotIdx),
+      Math.min(orderedTasks.length, pivotIdx + 2),
+    );
+    const computedFocusIds =
+      focusSlice.length > 0 ? focusSlice.map((t) => t.id) : ['goal-root'];
+
+    const focusPositions = computedFocusIds
+      .map((id) => builtNodes.find((n) => n.id === id)?.position)
+      .filter((p): p is { x: number; y: number } => Boolean(p));
+
+    const centerX =
+      focusPositions.length > 0
+        ? focusPositions.reduce((sum, p) => sum + p.x + 140, 0) / focusPositions.length
+        : 600;
+    const centerY =
+      focusPositions.length > 0
+        ? focusPositions.reduce((sum, p) => sum + p.y + 80, 0) / focusPositions.length
+        : 220;
+
+    return {
+      nodes: builtNodes,
+      edges: builtEdges,
+      focusNodeIds: computedFocusIds,
+      focusCenter: { x: centerX, y: centerY },
+    };
   }, [
     completedCount,
     dark,
-    ghostCreates,
     dataLabels,
+    extraTaskCount,
+    ghostCreates,
     goal.category,
     goal.dueDate,
     goal.title,
     goal.weeklyCapacityMinutes,
+    handleToggleComplete,
     mode,
     onRemoveGhostDiff,
     onSelectTask,
-    onToggleComplete,
     orderedTasks,
-    weeklyPlannedMinutes,
     selectedTaskId,
     showPendingGhost,
     tasks.length,
     updateMap,
+    weeklyPlannedMinutes,
   ]);
 
   if (orderedTasks.length === 0 && !showPendingGhost) {
@@ -901,20 +1124,24 @@ export function GoalRouteFlowCanvas({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* Desktop (>= md): Full-Viewport Interactive React Flow AI Route Graph */}
+      {/* Desktop (>= md): Full-Viewport Interactive React Flow Route Graph (initial zoom >= 0.88x) */}
       <div className="relative hidden min-h-0 flex-1 md:block" aria-label="交互式路线星图画布">
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
           style={{ background: 'transparent' }}
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
-          minZoom={0.38}
+          defaultViewport={{ x: -Math.max(0, focusCenter.x - 520), y: 40, zoom: 0.92 }}
+          minZoom={0.55}
           maxZoom={1.6}
           proOptions={{ hideAttribution: true }}
         >
-          <FitViewOnGoalChange goalId={goal.id} />
+          <ViewportFocusController
+            goalId={goal.id}
+            focusNodeIds={focusNodeIds}
+            focusCenter={focusCenter}
+            viewTrigger={viewTrigger}
+          />
           <Background
             variant={BackgroundVariant.Dots}
             bgColor="transparent"
@@ -922,7 +1149,6 @@ export function GoalRouteFlowCanvas({
             size={1.4}
             color="var(--gr-border)"
           />
-          <Controls showInteractive={false} />
           <MiniMap
             pannable
             zoomable
@@ -930,7 +1156,7 @@ export function GoalRouteFlowCanvas({
               n.type === 'stageGroup'
                 ? 'transparent'
                 : n.type === 'ghostCreate'
-                  ? 'var(--gr-violet)'
+                  ? 'var(--gr-ai)'
                   : n.type === 'destination'
                     ? 'var(--gr-success)'
                     : 'var(--gr-accent)'
@@ -938,41 +1164,65 @@ export function GoalRouteFlowCanvas({
             maskColor="var(--gr-overlay)"
           />
 
-          {/* Top-Center AI Simulation & Proposal Control Dock */}
-          <Panel position="top-center" className="w-full max-w-[900px] px-4 pt-2">
+          {/* Top-Center Proposal & Viewport Control Dock */}
+          <Panel position="top-center" className="w-full max-w-[940px] px-4 pt-2">
             <div
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--gr-r-lg)] px-4 py-2.5"
-              style={{
-                backgroundColor: 'var(--gr-surface)',
-                border: '1px solid var(--gr-border-strong)',
-                boxShadow: 'var(--gr-shadow-popover)',
-              }}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--gr-r-card)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-4 py-2.5"
+              style={{ boxShadow: 'var(--gr-shadow-popover)' }}
             >
-              <div className="flex min-w-0 items-center gap-2.5 text-[12.5px]">
+              <div className="flex min-w-0 items-center gap-2.5 text-[13px]">
                 <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--gr-on-accent)]"
-                  style={{ background: 'var(--gr-accent)' }}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--gr-r-control)]"
+                  style={{ background: 'var(--gr-cta-bg)', color: 'var(--gr-cta-fg)' }}
                 >
-                  {simStep !== null ? <Cpu className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  {simStep !== null ? (
+                    <Cpu className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
                 </span>
                 {simStep !== null ? (
-                  <span className="gr-v2-mono font-semibold text-[var(--m3-primary)]">
+                  <span className="gr-v2-mono font-semibold text-[var(--gr-accent-text)]">
                     {SIMULATION_STEPS[simStep]}
                   </span>
                 ) : showPendingGhost ? (
-                  <span className="font-semibold text-[var(--m3-on-surface)]">
-                    AI 路线调优预览 · {proposal.diffs.length} 项变更 · 周负荷 {proposal.weeklyPlannedMinutes}/
-                    {goal.weeklyCapacityMinutes} 分钟
+                  <span className="font-semibold text-[var(--gr-text)]">
+                    路线调优预览 · {proposal.diffs.length} 项变更 · 周负荷{' '}
+                    {proposal.weeklyPlannedMinutes}/{goal.weeklyCapacityMinutes} 分钟
                     {proposal.isStale ? ' · 目标已在生成后改动，请重新生成' : ''}
                   </span>
                 ) : (
-                  <span className="font-semibold text-[var(--m3-success)]">
-                    当前路线已锁定同步 · 全部不变量守护中
+                  <span className="font-semibold text-[var(--gr-success)]">
+                    当前路线已同步 · 已完成任务已锁定保护
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Focus / Overview Viewport Controls */}
+                <div className="inline-flex rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5 text-[13px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewTrigger((prev) => ({ mode: 'focus', seq: prev.seq + 1 }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-[6px] px-2.5 py-1 font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--bg-surface)]"
+                  >
+                    <Crosshair className="h-3.5 w-3.5 text-[var(--gr-accent-text)]" />
+                    <span>聚焦推进</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewTrigger((prev) => ({ mode: 'overview', seq: prev.seq + 1 }))
+                    }
+                    className="inline-flex items-center gap-1 rounded-[6px] px-2.5 py-1 font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--gr-text)]"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    <span>全景</span>
+                  </button>
+                </div>
+
                 {showPendingGhost && (
                   <>
                     {simulationEnabled && (
@@ -980,16 +1230,15 @@ export function GoalRouteFlowCanvas({
                         type="button"
                         onClick={startSimulation}
                         disabled={simStep !== null}
-                        className="inline-flex items-center gap-1 rounded-xl bg-[var(--m3-surface-low)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--m3-on-surface)] transition-colors hover:bg-[var(--m3-surface-container)] disabled:opacity-50"
-                        style={{ border: '1px solid var(--m3-hairline)' }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] disabled:opacity-50"
                       >
-                        <Play className="h-3 w-3 text-[var(--m3-primary)]" />
+                        <Play className="h-3.5 w-3.5 text-[var(--gr-accent-text)]" />
                         推演演示
                       </button>
                     )}
 
                     <div
-                      className="inline-flex rounded-xl bg-[var(--m3-surface-low)] p-0.5 text-[12px] font-medium"
+                      className="inline-flex rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5 text-[13px] font-medium"
                       role="group"
                       aria-label="星图方案切换"
                     >
@@ -1006,11 +1255,11 @@ export function GoalRouteFlowCanvas({
                             key={item.id}
                             type="button"
                             onClick={() => setMode(item.id)}
-                            className="whitespace-nowrap rounded-lg px-2.5 py-1 transition-all"
+                            className="whitespace-nowrap rounded-[6px] px-2.5 py-1 transition-all"
                             style={{
-                              backgroundColor: active ? 'var(--m3-card)' : 'transparent',
-                              color: active ? 'var(--m3-on-surface)' : 'var(--m3-on-surface-variant)',
-                              boxShadow: active ? 'var(--m3-shadow-card)' : 'none',
+                              backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                              color: active ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
+                              boxShadow: active ? 'var(--gr-shadow-card)' : 'none',
                             }}
                           >
                             {item.label}
@@ -1022,15 +1271,15 @@ export function GoalRouteFlowCanvas({
                     <button
                       type="button"
                       onClick={onRejectProposal}
-                      className="rounded-xl px-2.5 py-1.5 text-[12px] font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-low)]"
+                      className="h-8 rounded-[var(--gr-r-control)] px-3 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
                     >
                       放弃
                     </button>
                     <button
                       type="button"
-                      onClick={onConfirmProposal}
-                      className="rounded-xl px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-on-accent)] shadow-sm transition-opacity hover:opacity-90"
-                      style={{ background: 'var(--gr-accent)' }}
+                      onClick={handleConfirm}
+                      className="h-8 rounded-[var(--gr-r-control)] px-3.5 text-[13px] font-semibold transition-opacity hover:opacity-90"
+                      style={{ background: 'var(--gr-cta-bg)', color: 'var(--gr-cta-fg)' }}
                     >
                       应用变更
                     </button>
@@ -1043,21 +1292,17 @@ export function GoalRouteFlowCanvas({
           {/* Bottom-Center Live Spatial Telemetry HUD */}
           <Panel position="bottom-center" className="mb-3 hidden lg:block">
             <div
-              className="flex items-center gap-4 rounded-[var(--gr-r-lg)] px-4 py-2.5 text-[11.5px]"
-              style={{
-                backgroundColor: 'var(--gr-surface)',
-                border: '1px solid var(--gr-border)',
-                boxShadow: 'var(--gr-shadow-card)',
-              }}
+              className="flex items-center gap-4 rounded-[var(--gr-r-card)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-4 py-2.5 text-[13px]"
+              style={{ boxShadow: 'var(--gr-shadow-card)' }}
             >
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-[var(--gr-success)]" />
                 <span className="font-medium text-[var(--gr-text)]">已完成节点锁定</span>
               </div>
-              <span aria-hidden="true" className="h-3.5 w-[1px] bg-[var(--gr-border)]" />
+              <span aria-hidden="true" className="h-4 w-[1px] bg-[var(--gr-border)]" />
               <div className="flex items-center gap-2">
                 <span className="text-[var(--gr-text-muted)]">周预算负荷</span>
-                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
+                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--bg-elevated)]">
                   <div
                     className="h-full rounded-full bg-[var(--gr-accent)]"
                     style={{ width: `${loadPct}%` }}
@@ -1073,22 +1318,18 @@ export function GoalRouteFlowCanvas({
       {/* Mobile (< md): Vertical Route Flow */}
       <div className="gr-v2-scroll flex-1 overflow-y-auto px-4 py-4 md:hidden">
         {showPendingGhost && (
-          <div
-            className="mb-4 space-y-2.5 rounded-[var(--gr-r-lg)] p-3.5"
-            style={{
-              backgroundColor: 'var(--gr-surface)',
-              border: '1px solid var(--gr-border-strong)',
-              boxShadow: 'var(--gr-shadow-card)',
-            }}
-          >
-            <div className="flex items-center gap-2 text-[13px] font-semibold">
-              <span className="flex h-5 w-5 items-center justify-center rounded-[var(--gr-r-xs)] bg-[var(--gr-accent)] text-[var(--gr-on-accent)]">
-                <Sparkles className="h-3 w-3" />
+          <div className="gr-surface-card mb-4 space-y-3 rounded-[var(--gr-r-card)] p-4">
+            <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--gr-text)]">
+              <span
+                className="flex h-6 w-6 items-center justify-center rounded-[var(--gr-r-xs)]"
+                style={{ background: 'var(--gr-cta-bg)', color: 'var(--gr-cta-fg)' }}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
               </span>
-              <span>AI 路线调优预览 · {proposal.diffs.length} 项变更</span>
+              <span>路线调优预览 · {proposal.diffs.length} 项变更</span>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex rounded-lg bg-[var(--m3-surface-low)] p-0.5 text-[11.5px] font-medium">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-[var(--gr-r-control)] bg-[var(--bg-elevated)] p-0.5 text-[13px] font-medium">
                 {(
                   [
                     { id: 'before', label: '原计划' },
@@ -1100,29 +1341,29 @@ export function GoalRouteFlowCanvas({
                     key={item.id}
                     type="button"
                     onClick={() => setMode(item.id)}
-                    className="rounded-md px-2 py-1"
+                    className="rounded-[6px] px-2.5 py-1"
                     style={{
-                      backgroundColor: mode === item.id ? 'var(--m3-card)' : 'transparent',
-                      color: mode === item.id ? 'var(--m3-on-surface)' : 'var(--m3-on-surface-variant)',
+                      backgroundColor: mode === item.id ? 'var(--bg-surface)' : 'transparent',
+                      color: mode === item.id ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
                     }}
                   >
                     {item.label}
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onRejectProposal}
-                  className="rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--m3-on-surface-variant)]"
+                  className="rounded-[var(--gr-r-control)] px-2.5 py-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)]"
                 >
                   放弃
                 </button>
                 <button
                   type="button"
-                  onClick={onConfirmProposal}
-                  className="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-[var(--gr-on-accent)]"
-                  style={{ background: 'var(--gr-accent)' }}
+                  onClick={handleConfirm}
+                  className="rounded-[var(--gr-r-control)] px-3.5 py-1.5 text-[13px] font-semibold"
+                  style={{ background: 'var(--gr-cta-bg)', color: 'var(--gr-cta-fg)' }}
                 >
                   应用变更
                 </button>
@@ -1135,10 +1376,11 @@ export function GoalRouteFlowCanvas({
           <div
             aria-hidden="true"
             className="absolute bottom-5 left-[7px] top-5 w-[2px] rounded-full"
-            style={{ background: 'var(--gr-accent)', opacity: 0.4 }}
+            style={{ background: 'var(--gr-accent)', opacity: 0.45 }}
           />
           {orderedTasks.map((task) => {
             const st = STATUS_STYLE[task.status];
+            const isOverdue = task.dueBadge === 'overdue' && task.status !== 'COMPLETED';
             const ghostUpdate = updateMap.get(task.title);
             const showDiff = Boolean(ghostUpdate && mode !== 'before');
             return (
@@ -1153,38 +1395,69 @@ export function GoalRouteFlowCanvas({
                     onSelectTask(task.id);
                   }
                 }}
-                className="gr-v2-card relative rounded-2xl p-3.5"
-                style={{ borderColor: showDiff ? 'var(--m3-ghost-border)' : st.border }}
+                className="gr-surface-card relative rounded-[var(--gr-r-card)] p-4"
+                style={{
+                  borderColor: showDiff
+                    ? 'var(--gr-ai-border)'
+                    : isOverdue
+                      ? 'var(--gr-danger-border)'
+                      : st.border,
+                }}
               >
                 <span
                   aria-hidden="true"
-                  className="absolute -left-[18px] top-5 h-3 w-3 rounded-full border-2 border-[var(--m3-bg)]"
+                  className="absolute -left-[18px] top-5 h-3 w-3 rounded-full border-2 border-[var(--bg-canvas)]"
                   style={{ backgroundColor: st.color }}
                 />
                 <div className="flex items-start justify-between gap-2">
-                  <p className="text-[13.5px] font-semibold leading-snug text-[var(--m3-on-surface)]">{task.title}</p>
-                  <span
-                    className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
-                    style={{ color: st.color, backgroundColor: st.bg }}
-                  >
-                    {st.label}
-                  </span>
+                  <p className="text-[14.5px] font-semibold leading-snug text-[var(--gr-text)]">
+                    {task.title}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {isOverdue && (
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[13px] font-semibold"
+                        style={{
+                          color: 'var(--gr-danger)',
+                          backgroundColor: 'var(--gr-danger-soft)',
+                        }}
+                      >
+                        逾期
+                      </span>
+                    )}
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-[13px] font-semibold"
+                      style={{ color: st.color, backgroundColor: st.bg }}
+                    >
+                      {st.label}
+                    </span>
+                  </div>
                 </div>
                 {showDiff && ghostUpdate ? (
-                  <p className="gr-v2-nums mt-2 inline-flex items-center gap-1 rounded-lg bg-[var(--m3-primary-container)] px-2 py-0.5 text-[11px] font-medium text-[var(--m3-on-primary-container)]">
+                  <p
+                    className="gr-v2-nums mt-2 inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] px-2.5 py-1 text-[13px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--gr-accent-soft)',
+                      color: 'var(--gr-accent-text)',
+                    }}
+                  >
                     {mode === 'compare' && (
                       <>
-                        <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
-                        <ArrowRight className="h-3 w-3" />
+                        <span className="text-[var(--gr-text-muted)] line-through">
+                          {formatShortDate(task.dueDate)}
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </>
                     )}
                     <span>
-                      {formatShortDate(ghostUpdate.newDueDate ?? task.dueDate)} · {ghostUpdate.plannedMinutes} 分钟
+                      {formatShortDate(ghostUpdate.newDueDate ?? task.dueDate)} ·{' '}
+                      {ghostUpdate.plannedMinutes} 分钟
                     </span>
                   </p>
                 ) : (
-                  <p className="gr-v2-nums mt-1.5 text-[11.5px] text-[var(--m3-on-surface-muted)]">
-                    {formatShortDate(task.dueDate)} 截止 · {task.actualMinutes} / {task.plannedMinutes} 分钟
+                  <p className="gr-v2-nums mt-2 text-[13px] text-[var(--gr-text-muted)]">
+                    {formatShortDate(task.dueDate)} 截止 · {task.actualMinutes} /{' '}
+                    {task.plannedMinutes} 分钟
                   </p>
                 )}
               </div>
@@ -1196,24 +1469,30 @@ export function GoalRouteFlowCanvas({
             ghostCreates.map((diff) => (
               <div
                 key={diff.id}
-                className="relative flex items-start justify-between gap-2 rounded-[var(--gr-r-lg)] p-3.5"
-                style={{ backgroundColor: 'var(--gr-accent-soft)', border: '1.5px dashed var(--gr-accent)' }}
+                className="relative flex items-start justify-between gap-2 rounded-[var(--gr-r-card)] p-4"
+                style={{
+                  backgroundColor: 'var(--gr-ai-soft)',
+                  border: '1.5px dashed var(--gr-ai-border)',
+                }}
               >
                 <span
                   aria-hidden="true"
-                  className="absolute -left-[18px] top-5 flex h-3 w-3 items-center justify-center rounded-full bg-[var(--m3-primary)]"
+                  className="absolute -left-[18px] top-5 flex h-3 w-3 items-center justify-center rounded-full bg-[var(--gr-ai)]"
                 />
                 <div className="min-w-0">
-                  <p className="text-[13.5px] font-semibold leading-snug text-[var(--m3-on-surface)]">{diff.title}</p>
-                  <p className="gr-v2-nums mt-1 text-[11px] font-medium text-[var(--m3-primary)]">
-                    新增建议 · {formatShortDate(diff.newDueDate ?? defaultGhostDueDate())} · {diff.plannedMinutes} 分钟
+                  <p className="text-[14.5px] font-semibold leading-snug text-[var(--gr-text)]">
+                    {diff.title}
+                  </p>
+                  <p className="gr-v2-nums mt-1.5 text-[13px] font-medium text-[var(--gr-ai-text)]">
+                    新增建议 · {formatShortDate(diff.newDueDate ?? defaultGhostDueDate())} ·{' '}
+                    {diff.plannedMinutes} 分钟
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onRemoveGhostDiff(diff.id)}
                   aria-label="移除新增建议任务"
-                  className="rounded-md p-1 text-[var(--m3-on-surface-muted)]"
+                  className="rounded-md p-1 text-[var(--gr-text-secondary)]"
                 >
                   <X className="h-4 w-4" />
                 </button>

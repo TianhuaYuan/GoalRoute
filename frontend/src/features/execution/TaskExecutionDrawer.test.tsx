@@ -125,6 +125,31 @@ describe('TaskExecutionDrawer', () => {
     expect(onAskAssistant).toHaveBeenCalledWith(SAMPLE_TASK);
   });
 
+  it('exposes a direct topbar 「立刻专注 5 分钟」 action that starts the focus timer immediately', () => {
+    const onStartFocusTimer = vi.fn();
+
+    render(
+      <TaskExecutionDrawer
+        task={SAMPLE_TASK}
+        goal={SAMPLE_GOAL}
+        logs={SAMPLE_LOGS}
+        onClose={vi.fn()}
+        onStatusChange={vi.fn()}
+        onAddLog={vi.fn()}
+        onStartFocusTimer={onStartFocusTimer}
+      />,
+    );
+
+    const directBtn = screen.getByRole('button', { name: '立刻专注 5 分钟' });
+    fireEvent.click(directBtn);
+    expect(onStartFocusTimer).toHaveBeenCalledWith({
+      taskId: 'task-2',
+      taskTitle: SAMPLE_TASK.title,
+      stepTitle: SAMPLE_TASK.title,
+      durationSeconds: 300,
+    });
+  });
+
   it('runs the 5-minute friction breaker preview, starts focus timers, and creates a pending proposal', async () => {
     mockBreakTaskFriction
       .mockResolvedValueOnce(MICRO_STEP_RESPONSE)

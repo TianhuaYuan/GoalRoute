@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
- * 视觉方向与 token 以 GoalRoute 2.0 Obsidian Precision / Alabaster（tokens.css）为准：
- * 默认 Obsidian Precision 暗色 4 层 OKLCH 表面，支持一键切换 Alabaster 浅色与显式跟随系统。
+ * 视觉方向与 token 以 GoalRoute 4.0 Midnight Atelier / Editorial Warm Ivory（tokens.css）为准：
+ * 默认午夜深色 4 层表面，支持一键切换暖瓷浅色与显式跟随系统。
  */
 export const BRAND = {
   accent: '#0071E3',
@@ -58,7 +58,7 @@ const defaultApi: ThemeModeApi = {
 const ThemeModeContext = createContext<ThemeModeApi>(defaultApi);
 
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
-  /* 无 localStorage 时默认进入 Obsidian Precision 暗色；仅在用户显式选择 'system' 时跟随系统 */
+  /* 无 localStorage 时默认进入午夜深色模式；仅在用户显式选择 'system' 时跟随系统 */
   const [storedPref, setStoredPref] = useState<ThemePreference | null>(readStoredPreference);
   const [system, setSystem] = useState(systemDark);
 

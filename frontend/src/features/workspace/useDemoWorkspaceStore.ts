@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { emitDataMutated } from '../../shared/events/dataBus';
 import type { GoalInput, LogOutcome, TaskStatus } from '../../types';
 import {
   INITIAL_V2_GOALS,
@@ -63,6 +64,7 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
     ]);
     setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, actualMinutes: t.actualMinutes + minutes } : t)));
     toast.success(`已记录 ${minutes} 分钟投入`);
+    emitDataMutated('workspace:add_execution_log', activeGoal.id);
   };
 
   const undoProposal = (snapshotOverride?: ApplySnapshot) => {
@@ -73,6 +75,7 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
     setProposal(snap.proposal);
     setPreApplySnapshot(null);
     toast('已撤销本次排期调整');
+    emitDataMutated('workspace:undo_proposal', snap.proposal.goalId);
   };
 
   return {
@@ -117,6 +120,7 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
       ]);
       setActiveGoalId(id);
       toast.success(`已创建目标「${title}」`);
+      emitDataMutated('workspace:create_goal', id);
       return true;
     },
     newChat: () => {
@@ -171,6 +175,7 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
       });
 
       celebrateMilestone();
+      emitDataMutated('workspace:confirm_proposal', proposal.goalId);
       toast.success('已应用排期调整，已完成任务保持锁定', {
         action: {
           label: '撤销',
@@ -180,6 +185,7 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
     },
     rejectProposal: async () => {
       setProposal((prev) => ({ ...prev, status: 'REJECTED' }));
+      emitDataMutated('workspace:reject_proposal', proposal.goalId);
     },
     undoProposal: () => undoProposal(),
     removeProposalDiff: async (diffId: string) => {
@@ -192,21 +198,37 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
         };
       });
       toast('已从本次预览中移除该新增建议');
+      emitDataMutated('workspace:remove_proposal_diff', proposal.goalId);
     },
     setTaskStatus: async (taskId: string, status: TaskStatus) => {
+      const target = tasks.find((t) => t.id === taskId);
       setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status } : t)));
+      emitDataMutated('workspace:set_task_status', target?.goalId ?? activeGoal.id);
     },
     toggleTaskComplete: async (taskId: string) => {
+      const target = tasks.find((t) => t.id === taskId);
+      const nextStatus: TaskStatus = target?.status === 'COMPLETED' ? 'TODO' : 'COMPLETED';
       setTasks((prev) =>
-        prev.map((t) =>
-          t.id === taskId ? { ...t, status: t.status === 'COMPLETED' ? 'TODO' : 'COMPLETED' } : t,
-        ),
+        prev.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)),
       );
+      if (target) {
+        const delta = nextStatus === 'COMPLETED' ? 1 : -1;
+        setGoals((prev) =>
+          prev.map((g) =>
+            g.id === target.goalId
+              ? { ...g, completedTasks: Math.max(0, Math.min(g.totalTasks, g.completedTasks + delta)) }
+              : g,
+          ),
+        );
+      }
+      emitDataMutated('workspace:toggle_task_complete', target?.goalId ?? activeGoal.id);
     },
     shiftTaskDate: async (taskId: string, deltaDays: number) => {
+      const target = tasks.find((t) => t.id === taskId);
       setTasks((prev) =>
         prev.map((t) => (t.id === taskId ? { ...t, dueDate: shiftIsoDate(t.dueDate, deltaDays) } : t)),
       );
+      emitDataMutated('workspace:shift_task_date', target?.goalId ?? activeGoal.id);
     },
     addTask: async (title: string, dueDate: string, plannedMinutes: number) => {
       const newTask: V2TaskItem = {
@@ -222,7 +244,11 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
         completionCriteria: '按计划完成并记录执行结果',
       };
       setTasks((prev) => [...prev, newTask]);
+      setGoals((prev) =>
+        prev.map((g) => (g.id === activeGoal.id ? { ...g, totalTasks: g.totalTasks + 1 } : g)),
+      );
       toast.success(`已添加任务「${title}」`);
+      emitDataMutated('workspace:add_task', activeGoal.id);
     },
     addExecutionLog,
     sendRoutePrompt: async (text: string) =>
@@ -258,6 +284,8 @@ export function useDemoWorkspaceStore(): V2WorkspaceStore {
       );
       if (card.kind === 'execution_log') {
         await addExecutionLog(card.targetId, 45, '完成内容', '补齐乐观锁 409 冲突用例与回读断言');
+      } else {
+        emitDataMutated('workspace:confirm_inline_action', activeGoal.id);
       }
     },
     retryReply: async () => {},
