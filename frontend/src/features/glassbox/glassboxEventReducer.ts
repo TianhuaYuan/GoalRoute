@@ -72,7 +72,7 @@ const STEP_META: Record<
   snapshot_read: {
     order: 1,
     label: '读取当前计划',
-    subtitle: '锁定当前进度与已完成项',
+    subtitle: '锁定当前已完成进度',
     defaultInput: {
       goalId: 'goal_python_8w',
       captureMode: 'consistent_read',
@@ -109,7 +109,7 @@ const STEP_META: Record<
   },
   critic_arena: {
     order: 5,
-    label: '红蓝对抗自检',
+    label: '多轮自检与修订',
     subtitle: '多轮挑刺与定向自检修补',
     defaultInput: {
       passScore: 78,
@@ -119,7 +119,7 @@ const STEP_META: Record<
   },
   proposal_stage: {
     order: 6,
-    label: '整理待确认变更',
+    label: '生成安全确认单',
     subtitle: '通过安全规则并暂存变更',
     defaultInput: {
       guardrailTiers: ['L0', 'L1', 'L2', 'L3'],
@@ -170,11 +170,14 @@ const DEMO_CONSTRAINT_PROOFS: readonly ConstraintProof[] = [
 export function buildDemoVerificationTrace(
   depth: ReasoningDepth,
   state?: GlassboxEventState,
+  completedLockedCount?: number,
 ): VerificationTrace {
   const lockedCount =
-    typeof state?.nodes.snapshot_read.detail.completedLockedTasks === 'number'
-      ? state.nodes.snapshot_read.detail.completedLockedTasks
-      : 2;
+    typeof completedLockedCount === 'number'
+      ? completedLockedCount
+      : typeof state?.nodes.snapshot_read.detail.completedLockedTasks === 'number'
+        ? state.nodes.snapshot_read.detail.completedLockedTasks
+        : 2;
 
   const proofs: ConstraintProof[] = DEMO_CONSTRAINT_PROOFS.map((item) =>
     item.rule === 'COMPLETED_IMMUTABLE' ? { ...item, checkedCount: lockedCount } : { ...item },
@@ -560,7 +563,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873602840,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝对抗自检',
+        label: '多轮自检与修订',
         status: 'running',
         detail: {
           round: 1,
@@ -624,7 +627,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873603400,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝对抗自检',
+        label: '多轮自检与修订',
         status: 'revised',
         durationMs: 164,
         detail: {
@@ -736,7 +739,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873605440,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝对抗自检',
+        label: '多轮自检与修订',
         status: 'running',
         detail: {
           round: 2,
@@ -790,7 +793,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873605960,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝对抗自检',
+        label: '多轮自检与修订',
         status: 'passed',
         durationMs: 148,
         detail: {
@@ -827,10 +830,10 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
           },
           {
             id: 'gr_completed_lock',
-            label: '已完成任务锁定',
+            label: '已完成进度已锁定',
             tier: 'L3',
             status: 'pass',
-            message: '2 项已完成任务全部锁定保持原状，未被改写。',
+            message: '全部已完成进度均已锁定保持原状，不会被改写。',
           },
           {
             id: 'gr_dag_depth',
@@ -864,7 +867,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873606240,
       value: {
         cardType: 'approval_diff',
-        title: '待确认变更已就绪（6 项调整 · 6/6 规则通过）',
+        title: '安全确认单已就绪（6 项调整 · 6/6 规则通过）',
         data: {
           proposalId: 'prop_demo_rev1',
           sourceVersion: 'sv-5',
@@ -882,7 +885,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873606400,
       value: {
         stepKey: 'proposal_stage',
-        label: '整理待确认变更',
+        label: '生成安全确认单',
         status: 'running',
         detail: {
           sourceVersion: 'sv-5',
@@ -899,7 +902,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873606620,
       value: {
         stepKey: 'proposal_stage',
-        label: '整理待确认变更',
+        label: '生成安全确认单',
         status: 'passed',
         durationMs: 22,
         detail: {

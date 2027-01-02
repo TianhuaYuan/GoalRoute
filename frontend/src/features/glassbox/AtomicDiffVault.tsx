@@ -30,12 +30,17 @@ import {
   X,
 } from 'lucide-react';
 import {
+  GLASSBOX_DATA_MUTATED_EVENT,
   GlassboxConflictError,
   GlassboxValidationError,
   confirmProposal,
+  emitGlassboxDataMutated,
+  formatHumanVersion,
   generateUuidV4,
   getDefaultDemoProposal,
+  getLatestPendingProposal,
   getRebasePreview,
+  type GlassboxDataMutatedDetail,
 } from './api';
 import type {
   ChangeCommandInput,
@@ -72,7 +77,7 @@ const FALLBACK_GUARDRAILS: GuardrailCheckItem[] = [
     label: '字段格式与状态校验',
     tier: 'L0',
     status: 'pass',
-    message: '全部任务字段、日期格式与状态均符合规范。',
+    message: '全部任务字段、日期格式与状态均符合排期规范。',
   },
   {
     id: 'no_delete_guard',
@@ -83,10 +88,10 @@ const FALLBACK_GUARDRAILS: GuardrailCheckItem[] = [
   },
   {
     id: 'completed_lock',
-    label: '已完成任务强锁',
+    label: '已完成进度已锁定',
     tier: 'L3',
     status: 'pass',
-    message: '所有已完成任务均锁定为保持状态，不会被改写。',
+    message: '所有已完成任务均已锁定保持原状，不会被改写。',
   },
   {
     id: 'dag_acyclic_depth',
@@ -121,37 +126,49 @@ const DIFF_TABS: Array<{ key: DiffFilterTab; label: string }> = [
 
 function getOperationMeta(op: DiffOperation): {
   label: string;
-  badgeClass: string;
+  style: { backgroundColor: string; borderColor: string; color: string };
   Icon: typeof Plus;
 } {
   switch (op) {
     case 'ADD':
       return {
         label: '新增',
-        badgeClass:
-          'border-[color-mix(in_oklab,var(--gb-emerald)_36%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-emerald-border)',
+          color: 'var(--gr-emerald)',
+        },
         Icon: Plus,
       };
     case 'UPDATE':
       return {
         label: '调整',
-        badgeClass:
-          'border-[color-mix(in_oklab,var(--gb-amber)_38%,transparent)] bg-[var(--gb-amber-soft)] text-[var(--gb-amber)]',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-accent) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-accent-border)',
+          color: 'var(--gr-accent)',
+        },
         Icon: Pencil,
       };
     case 'REMOVE':
       return {
         label: '移除',
-        badgeClass:
-          'border-[color-mix(in_oklab,var(--gb-crimson)_44%,transparent)] bg-[var(--gb-crimson-soft)] text-[var(--gb-crimson)]',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-rose) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-rose-border)',
+          color: 'var(--gr-rose)',
+        },
         Icon: Minus,
       };
     case 'KEEP':
     default:
       return {
         label: '保持',
-        badgeClass:
-          'border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-secondary)]',
+        style: {
+          backgroundColor: 'var(--bg-elevated)',
+          borderColor: 'var(--gr-border-strong)',
+          color: 'var(--gr-ink-2)',
+        },
         Icon: Check,
       };
   }
@@ -159,27 +176,36 @@ function getOperationMeta(op: DiffOperation): {
 
 function getProposalStatusLabel(status: GlassboxProposalDto['status']): {
   label: string;
-  toneClass: string;
+  style: { backgroundColor: string; borderColor: string; color: string };
 } {
   switch (status) {
     case 'APPLIED':
       return {
-        label: '已应用',
-        toneClass:
-          'border-[color-mix(in_oklab,var(--gb-emerald)_36%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]',
+        label: '已生效',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-emerald-border)',
+          color: 'var(--gr-emerald)',
+        },
       };
     case 'REJECTED':
       return {
         label: '已拒绝',
-        toneClass:
-          'border-[color-mix(in_oklab,var(--gb-crimson)_38%,transparent)] bg-[var(--gb-crimson-soft)] text-[var(--gb-crimson)]',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-rose) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-rose-border)',
+          color: 'var(--gr-rose)',
+        },
       };
     case 'PENDING_REVIEW':
     default:
       return {
         label: '待确认',
-        toneClass:
-          'border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-secondary)]',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-accent) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-accent-border)',
+          color: 'var(--gr-accent)',
+        },
       };
   }
 }
@@ -245,7 +271,7 @@ function applyViolationsToGuardrails(
       checks[idx] = {
         ...checks[idx],
         status: 'blocked',
-        message: `${v.code}：${v.message}`,
+        message: v.message,
       };
     }
   }
@@ -260,7 +286,7 @@ function fireConfirmConfetti(): void {
       particleCount: 36,
       spread: 52,
       origin: { y: 0.72 },
-      colors: ['#22d3ee', '#34d399', '#a78bfa', '#e4e4e7'],
+      colors: ['#F5A623', '#34D399', '#818CF8', '#F4F6FA'],
       disableForReducedMotion: true,
     });
   } catch {
@@ -302,7 +328,7 @@ function injectL3Violation(base: GlassboxProposalDto): GlassboxProposalDto {
       ...target,
       operation: 'UPDATE',
       lockedKeep: false,
-      reason: '演练注入：尝试改写已完成任务状态，触发不可变锁定拦截。',
+      reason: '演练注入：尝试改写已完成任务状态，触发已完成进度锁定拦截。',
       fieldChanges: [
         ...target.fieldChanges,
         {
@@ -360,7 +386,7 @@ function injectL3Violation(base: GlassboxProposalDto): GlassboxProposalDto {
           ...check,
           tier: 'L3',
           status: 'blocked',
-          message: `拦截到试图改写已完成任务「${tamperedTitle}」，已完成锁定保护已阻断提交。`,
+          message: `拦截到试图改写已完成任务「${tamperedTitle}」，已完成进度锁定已阻断提交。`,
         };
       }
       if (isDeleteRule) {
@@ -405,7 +431,7 @@ function repairBlockedProposal(current: GlassboxProposalDto): GlassboxProposalDt
           fieldChanges: [],
           reason:
             item.status === 'COMPLETED'
-              ? '已自动恢复已完成任务不可变锁定。'
+              ? '已自动恢复已完成进度锁定。'
               : '已自动撤回非法移除指令，恢复保持状态。',
         };
       }
@@ -421,7 +447,7 @@ function repairBlockedProposal(current: GlassboxProposalDto): GlassboxProposalDt
       ? {
           ...check,
           status: 'pass' as const,
-          message: `${check.label}已修复并通过安全校验。`,
+          message: `${check.label}已修复并通过安全规则。`,
         }
       : check,
   );
@@ -475,12 +501,76 @@ export function AtomicDiffVault({
   onNavigateTab,
   className,
 }: AtomicDiffVaultProps) {
-  // Strictly avoid calling getDefaultDemoProposal when demoMode === false or proposal is explicitly provided
+  const [autoFetchedProposal, setAutoFetchedProposal] =
+    useState<GlassboxProposalDto | null>(() =>
+      proposal === undefined && demoMode ? getDefaultDemoProposal(goalId) : null,
+    );
+  const [isLoadingProposal, setIsLoadingProposal] = useState<boolean>(
+    () => proposal == null && !demoMode,
+  );
+  const [fetchNonce, setFetchNonce] = useState<number>(0);
+
+  const lastConfirmedProposalIdRef = useRef<string | null>(null);
+
+  // P1-5: Auto-load latest PENDING_REVIEW proposal when proposal prop is null/undefined,
+  // on mount, on goalId change, AND whenever window receives 'goalroute:data-mutated'
+  useEffect(() => {
+    if (proposal != null) {
+      setIsLoadingProposal(false);
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+    setIsLoadingProposal(true);
+
+    getLatestPendingProposal(goalId, { demoMode, signal: controller.signal })
+      .then((fetched) => {
+        if (cancelled) return;
+        setAutoFetchedProposal(fetched);
+      })
+      .catch(() => {
+        if (cancelled || controller.signal.aborted) return;
+        setAutoFetchedProposal(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingProposal(false);
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [demoMode, fetchNonce, goalId, proposal]);
+
+  // Listen to global 'goalroute:data-mutated' event to stay in sync across tabs & views
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleDataMutated = (evt: Event) => {
+      const detail = (evt as CustomEvent<GlassboxDataMutatedDetail | undefined>).detail;
+      if (detail?.goalId && detail.goalId !== goalId) return;
+      if (
+        detail?.reason === 'confirm_applied' &&
+        detail.proposalId &&
+        detail.proposalId === lastConfirmedProposalIdRef.current
+      ) {
+        return;
+      }
+      if (proposal == null) {
+        setFetchNonce((n) => n + 1);
+      }
+    };
+
+    window.addEventListener(GLASSBOX_DATA_MUTATED_EVENT, handleDataMutated);
+    return () => {
+      window.removeEventListener(GLASSBOX_DATA_MUTATED_EVENT, handleDataMutated);
+    };
+  }, [goalId, proposal]);
+
   const incomingProposal = useMemo<GlassboxProposalDto | null>(() => {
-    if (proposal !== undefined) return proposal;
-    if (demoMode) return getDefaultDemoProposal(goalId);
-    return null;
-  }, [demoMode, goalId, proposal]);
+    if (proposal != null) return proposal;
+    return autoFetchedProposal;
+  }, [autoFetchedProposal, proposal]);
 
   const [workingProposal, setWorkingProposal] =
     useState<GlassboxProposalDto | null>(() =>
@@ -524,7 +614,6 @@ export function AtomicDiffVault({
 
   const lastProposalSigRef = useRef<string>(makeProposalSig(incomingProposal));
 
-  // Sync whenever parent hands in a different proposal / revision / base version
   useEffect(() => {
     const nextSig = makeProposalSig(incomingProposal);
     if (nextSig !== lastProposalSigRef.current) {
@@ -569,7 +658,6 @@ export function AtomicDiffVault({
     blockedChecks.length > 0 ||
     workingProposal?.guardrails.overall === 'blocked';
 
-  // Auto-expand guardrails drawer whenever blocked or X-Ray mode turns on
   useEffect(() => {
     if (hasAnyBlock || xray) {
       setGuardrailsExpanded(true);
@@ -744,16 +832,20 @@ export function AtomicDiffVault({
         setConflictReason(null);
 
         if (res.status === 'APPLIED') {
-          setWorkingProposal((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  status: 'APPLIED',
-                  isStale: false,
-                  currentGoalVersion: res.currentVersion,
-                }
-              : prev,
-          );
+          lastConfirmedProposalIdRef.current = workingProposal.proposalId;
+          const appliedProposal: GlassboxProposalDto = {
+            ...workingProposal,
+            status: 'APPLIED',
+            isStale: false,
+            currentGoalVersion: res.currentVersion,
+          };
+          setWorkingProposal(appliedProposal);
+          onProposalUpdated?.(appliedProposal);
+          emitGlassboxDataMutated({
+            goalId: workingProposal.goalId || goalId,
+            proposalId: workingProposal.proposalId,
+            reason: 'confirm_applied',
+          });
           if (!res.replayed) {
             fireConfirmConfetti();
           }
@@ -772,7 +864,7 @@ export function AtomicDiffVault({
             err.violations.some((v) => v.code === 'NO_EFFECTIVE_CHANGE');
           if (isNoChange) {
             setConfirmError(
-              '该提案与当前正式计划内容一致，无需重复提交。',
+              '该安全确认单与当前正式计划内容一致，无需重复提交。',
             );
           } else {
             const nextChecks = applyViolationsToGuardrails(
@@ -794,8 +886,8 @@ export function AtomicDiffVault({
             setGuardrailsExpanded(true);
             setConfirmError(
               err.violations[0]?.message
-                ? `安全校验未通过：${err.violations[0].message}`
-                : `安全校验未通过：${err.message}`,
+                ? `安全规则校验未通过：${err.violations[0].message}`
+                : `安全规则校验未通过：${err.message}`,
             );
           }
         } else {
@@ -809,7 +901,7 @@ export function AtomicDiffVault({
         setIsConfirming(false);
       }
     },
-    [demoMode, hasAnyBlock, onConfirmed, openRebaseDrawer, workingProposal],
+    [demoMode, goalId, hasAnyBlock, onConfirmed, openRebaseDrawer, workingProposal],
   );
 
   const handleReplayConfirm = useCallback(async () => {
@@ -916,7 +1008,7 @@ export function AtomicDiffVault({
             });
           }
           notes.push(
-            `已采用新提案 ${formatConflictFieldLabel(conflict.field)}=${conflict.proposalValue}`,
+            `已采用新方案 ${formatConflictFieldLabel(conflict.field)}=${conflict.proposalValue}`,
           );
         }
 
@@ -969,7 +1061,7 @@ export function AtomicDiffVault({
     setConflictReason(null);
     setConfirmResult(null);
     setRebaseNotice(
-      `已基于 ${rebasePreview.currentVersion} 完成冲突合并（修订 #${updated.proposalRevision}），现在可以确认并应用变更。`,
+      `已基于 ${formatHumanVersion(rebasePreview.currentVersion)} 完成冲突合并（第 ${updated.proposalRevision} 次修订），现在可以确认并生效。`,
     );
     onProposalUpdated?.(updated);
   }, [onProposalUpdated, rebaseChoices, rebasePreview, workingProposal]);
@@ -995,15 +1087,15 @@ export function AtomicDiffVault({
       },
       {
         step: '02',
-        label: '行锁 CAS',
-        tech: 'pg_xact_lock + FOR UPDATE',
+        label: '行锁更新',
+        tech: 'CAS · pg_xact_lock + FOR UPDATE',
         ms: telemetry?.lockAndCasMs ?? null,
         tone: 'violet' as const,
         Icon: Lock,
       },
       {
         step: '03',
-        label: '审计写入',
+        label: '审计记录',
         tech: 'goal_audits + revision++',
         ms: telemetry?.auditMs ?? null,
         tone: 'amber' as const,
@@ -1011,7 +1103,7 @@ export function AtomicDiffVault({
       },
       {
         step: '04',
-        label: '读回确认',
+        label: '读回核验',
         tech: 'ADR-0005 Readback',
         ms: telemetry?.readbackMs ?? null,
         tone: 'emerald' as const,
@@ -1035,31 +1127,51 @@ export function AtomicDiffVault({
     });
   }, [telemetry, totalTelemetryMs]);
 
-  // Clean, honest empty state when demoMode === false and no real proposal exists yet
+  // Subtle loading state while fetching latest pending proposal
+  if (!workingProposal && isLoadingProposal) {
+    return (
+      <section
+        aria-label="安全确认单"
+        className={cn(
+          'rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-6 text-[var(--gr-ink-1)]',
+          className,
+        )}
+        style={{ boxShadow: 'var(--gr-shadow-card)' }}
+      >
+        <div className="flex items-center justify-center gap-2.5 py-14 text-[14.5px] text-[var(--gr-ink-2)]">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--gr-accent)]" />
+          <span>正在加载最新待确认的安全确认单…</span>
+        </div>
+      </section>
+    );
+  }
+
+  // Honest empty state when demoMode === false and no real pending proposal exists
   if (!workingProposal) {
     return (
       <section
-        aria-label="变更确认"
+        aria-label="安全确认单"
         className={cn(
-          'rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-6 text-[var(--gb-text)]',
+          'rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-6 text-[var(--gr-ink-1)]',
           className,
         )}
+        style={{ boxShadow: 'var(--gr-shadow-card)' }}
       >
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-secondary)]">
-            <Layers className="h-4 w-4" />
+        <div className="flex flex-col items-center justify-center py-14 text-center">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] text-[var(--gr-accent)]">
+            <Layers className="h-5 w-5" />
           </span>
-          <h2 className="mt-4 text-base font-semibold tracking-tight text-[var(--gb-text)]">
-            暂无待确认的变更提案
+          <h2 className="mt-4 text-[20px] font-semibold tracking-tight text-[var(--gr-ink-1)]">
+            暂无待确认的安全确认单
           </h2>
-          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[var(--gb-text-secondary)]">
+          <p className="mt-2 max-w-md text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
             在排期推演沙盘中锁定满意的方案，或在历史版本时光机中选择要恢复的节点后，具体变更差异将呈现于此供你逐条核验。
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => onNavigateTab?.('chronosim')}
-              className="gb-btn-mist inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-[var(--gr-cta-bg)] px-4 py-2.5 text-[14.5px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)]"
             >
               <SlidersHorizontal className="h-4 w-4" />
               前往排期推演沙盘
@@ -1067,7 +1179,7 @@ export function AtomicDiffVault({
             <button
               type="button"
               onClick={() => onNavigateTab?.('timeline')}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--gb-border-strong)] bg-transparent px-4 py-2 text-xs font-medium text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)]"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-4 py-2.5 text-[14.5px] font-medium text-[var(--gr-ink-1)] transition-colors hover:bg-[var(--gr-surface-hover)]"
             >
               <History className="h-4 w-4" />
               查看历史版本时光机
@@ -1080,63 +1192,81 @@ export function AtomicDiffVault({
 
   const liveVersion =
     workingProposal.currentGoalVersion ?? workingProposal.sourceVersion;
-  const statusMeta = getProposalStatusLabel(workingProposal.status);
+  const isApplied =
+    workingProposal.status === 'APPLIED' || confirmResult?.status === 'APPLIED';
+  const statusMeta = getProposalStatusLabel(
+    isApplied ? 'APPLIED' : workingProposal.status,
+  );
   const showDevControls = demoMode || xray;
   const showMicroscope = Boolean(confirmResult) || xray;
 
   return (
     <section
-      aria-label="变更确认"
+      aria-label="安全确认单"
       className={cn(
-        'flex flex-col gap-6 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-6 text-[var(--gb-text)]',
+        'flex flex-col gap-6 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-6 text-[var(--gr-ink-1)]',
         className,
       )}
+      style={{ boxShadow: 'var(--gr-shadow-card)' }}
     >
       {/* Clean Single-Row Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--gb-border)] pb-5">
-        <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--gr-border)] pb-5">
+        <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
-            <h2 className="text-base font-semibold tracking-tight text-[var(--gb-text)]">
-              变更确认
+            <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--gr-accent)]" />
+            <h2 className="text-[20px] font-semibold tracking-tight text-[var(--gr-ink-1)]">
+              安全确认单
             </h2>
             <span
-              className={cn(
-                'rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
-                statusMeta.toneClass,
-              )}
+              className="rounded-full border px-2.5 py-0.5 text-[13px] font-medium"
+              style={statusMeta.style}
             >
-              {statusMeta.label}
+              {workingProposal.status === 'APPLIED' && confirmResult
+                ? `已生效 · ${formatHumanVersion(confirmResult.currentVersion)}`
+                : statusMeta.label}
             </span>
-            <span className="gb-nums text-xs text-[var(--gb-text-muted)]">
-              基线 {workingProposal.sourceVersion}
+            <span className="gr-gb-nums text-[13px] font-medium text-[var(--gr-ink-2)]">
+              基线 {formatHumanVersion(workingProposal.sourceVersion)}
               {rebasePreview || liveVersion !== workingProposal.sourceVersion
-                ? ` · 当前 ${rebasePreview ? rebasePreview.currentVersion : liveVersion}`
+                ? ` · 当前 ${formatHumanVersion(rebasePreview ? rebasePreview.currentVersion : liveVersion)}`
                 : ''}
             </span>
             {xray && (
-              <span className="gb-nums rounded border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--gb-text-muted)]">
-                #{workingProposal.proposalId} · rev {workingProposal.proposalRevision}
+              <span
+                className="gr-gb-xray-badge gr-gb-nums rounded-md px-2.5 py-0.5 text-[13px]"
+                data-testid="vault-xray-badge"
+              >
+                #{workingProposal.proposalId} · {workingProposal.sourceVersion} · rev{' '}
+                {workingProposal.proposalRevision}
               </span>
             )}
           </div>
-          <p className="text-xs leading-relaxed text-[var(--gb-text-secondary)]">
+          <p className="text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
             {workingProposal.summary}
           </p>
         </div>
 
         {/* Optional Demo / X-Ray Safety Drill Controls */}
         {showDevControls && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleToggleL3Simulation}
-              className={cn(
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-colors"
+              style={
                 isL3Simulated
-                  ? 'border-[color-mix(in_oklab,var(--gb-emerald)_42%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]'
-                  : 'border-[var(--gb-border-strong)] bg-transparent text-[var(--gb-text-secondary)] hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)]',
-              )}
+                  ? {
+                      borderColor: 'var(--gr-emerald-border)',
+                      backgroundColor:
+                        'color-mix(in srgb, var(--gr-emerald) 10%, var(--bg-surface))',
+                      color: 'var(--gr-emerald)',
+                    }
+                  : {
+                      borderColor: 'var(--gr-border-strong)',
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--gr-ink-1)',
+                    }
+              }
             >
               {isL3Simulated ? (
                 <>
@@ -1155,7 +1285,12 @@ export function AtomicDiffVault({
               type="button"
               disabled={isConfirming || isLoadingRebase}
               onClick={() => void executeConfirm({ simulateConflict409: true })}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--gb-border-strong)] bg-transparent px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)] disabled:cursor-not-allowed disabled:opacity-45"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-2 text-[13px] font-medium whitespace-nowrap transition-colors',
+                isConfirming || isLoadingRebase
+                  ? 'cursor-not-allowed border-[var(--gr-border)] bg-[var(--bg-elevated)] text-[var(--gr-ink-3)]'
+                  : 'cursor-pointer border-[var(--gr-border-strong)] bg-[var(--bg-surface)] text-[var(--gr-ink-1)] hover:bg-[var(--gr-surface-hover)]',
+              )}
             >
               {isLoadingRebase ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1175,12 +1310,17 @@ export function AtomicDiffVault({
           rebasePreview?._degradedFallback) && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-amber)_38%,transparent)] bg-[var(--gb-amber-soft)] px-4 py-2.5 text-xs text-[var(--gb-amber)]"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border px-4 py-3 text-[13px]"
+            style={{
+              borderColor: 'var(--gr-amber-border)',
+              backgroundColor: 'color-mix(in srgb, var(--gr-amber) 10%, var(--bg-surface))',
+              color: 'var(--gr-amber)',
+            }}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 font-medium">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>
-                实时接口暂不可达，已优雅回退至演示数据 · 可重试
+                实时服务暂不可达，已优雅回退至离线预览 · 可重试
                 {(confirmResult?._degradedReason ??
                   rebasePreview?._degradedReason ??
                   workingProposal._degradedReason)
@@ -1192,7 +1332,7 @@ export function AtomicDiffVault({
               type="button"
               onClick={() => void executeConfirm()}
               disabled={hasAnyBlock || isConfirming}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_oklab,var(--gb-amber)_45%,transparent)] bg-[var(--gb-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--gb-amber)] hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-amber-border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-amber)] hover:bg-[var(--bg-elevated)] disabled:cursor-not-allowed"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               重试提交
@@ -1200,63 +1340,64 @@ export function AtomicDiffVault({
           </div>
         )}
 
-      {/* 21st.dev Incident Status Single-Row Expandable Guardrail Bar */}
+      {/* Single-Row Expandable Guardrail Status Bar */}
       <div
-        className={cn(
-          'overflow-hidden rounded-xl border transition-colors',
-          hasAnyBlock
-            ? 'border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)]'
+        className="overflow-hidden rounded-[12px] border transition-colors"
+        style={{
+          borderColor: hasAnyBlock
+            ? 'var(--gr-rose-border)'
             : warnChecks.length > 0
-              ? 'border-[color-mix(in_oklab,var(--gb-amber)_38%,transparent)] bg-[var(--gb-surface-subtle)]'
-              : 'border-[var(--gb-border)] bg-[var(--gb-surface-subtle)]',
-        )}
+              ? 'var(--gr-amber-border)'
+              : 'var(--gr-border-strong)',
+          backgroundColor: hasAnyBlock
+            ? 'color-mix(in srgb, var(--gr-rose) 8%, var(--bg-surface))'
+            : 'var(--bg-elevated)',
+        }}
       >
-        <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-3 px-4 py-2">
+        <div className="flex min-h-[50px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
           <button
             type="button"
             aria-expanded={guardrailsExpanded}
-            aria-controls="gb-guardrail-drawer"
+            aria-controls="gr-gb-guardrail-drawer"
             onClick={() => setGuardrailsExpanded((prev) => !prev)}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
           >
             <span
               aria-hidden="true"
-              className={cn(
-                'h-2 w-2 shrink-0 rounded-full',
-                hasAnyBlock
-                  ? 'bg-[var(--gb-crimson)]'
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{
+                backgroundColor: hasAnyBlock
+                  ? 'var(--gr-rose)'
                   : warnChecks.length > 0
-                    ? 'bg-[var(--gb-amber)]'
-                    : 'bg-[var(--gb-emerald)]',
-              )}
+                    ? 'var(--gr-amber)'
+                    : 'var(--gr-emerald)',
+              }}
             />
             {hasAnyBlock ? (
-              <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--gb-crimson)]" />
+              <ShieldAlert className="h-4 w-4 shrink-0 text-[var(--gr-rose)]" />
             ) : (
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]" />
             )}
             <span
-              className={cn(
-                'truncate text-xs font-medium',
-                hasAnyBlock
-                  ? 'text-[var(--gb-crimson)]'
-                  : 'text-[var(--gb-text)]',
-              )}
+              className="truncate text-[14.5px] font-medium"
+              style={{
+                color: hasAnyBlock ? 'var(--gr-rose)' : 'var(--gr-ink-1)',
+              }}
             >
               {hasAnyBlock
-                ? `拦截：存在违规变更，无法提交（${blockedChecks.length} 项未通过）`
+                ? `安全拦截：存在违规变更，无法生效（${blockedChecks.length} 项未通过）`
                 : warnChecks.length > 0
-                  ? `安全校验已通过（含 ${warnChecks.length} 项周负荷提示）`
-                  : `全部 ${guardrailChecks.length} 项安全校验已通过`}
+                  ? `安全规则已通过（含 ${warnChecks.length} 项周负荷提醒）`
+                  : `全部 ${guardrailChecks.length} 项安全规则已通过`}
             </span>
           </button>
 
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-3">
             {hasAnyBlock && (
               <button
                 type="button"
                 onClick={handleRepairViolation}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_oklab,var(--gb-emerald)_42%,transparent)] bg-[var(--gb-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--gb-emerald)] transition-colors hover:border-[var(--gb-emerald)]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-emerald-border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-emerald)] transition-colors hover:bg-[var(--bg-elevated)]"
               >
                 <Wrench className="h-3.5 w-3.5" />
                 一键修复违规
@@ -1266,9 +1407,9 @@ export function AtomicDiffVault({
             <button
               type="button"
               onClick={() => setGuardrailsExpanded((prev) => !prev)}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs text-[var(--gb-text-secondary)] transition-colors hover:text-[var(--gb-text)]"
+              className="inline-flex cursor-pointer items-center gap-1.5 text-[13px] font-medium text-[var(--gr-ink-2)] transition-colors hover:text-[var(--gr-ink-1)]"
             >
-              <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
+              <span className="gr-gb-nums text-[13px] font-medium text-[var(--gr-ink-2)]">
                 {passedChecksCount}/{guardrailChecks.length}
               </span>
               <span>{guardrailsExpanded ? '收起规则' : '展开规则'}</span>
@@ -1282,75 +1423,78 @@ export function AtomicDiffVault({
           </div>
         </div>
 
-        {/* Flat Hairline Expandable Drawer (zero nested boxes) */}
+        {/* Flat Hairline Expandable Drawer */}
         <AnimatePresence initial={false}>
           {guardrailsExpanded && (
             <motion.div
-              id="gb-guardrail-drawer"
+              id="gr-gb-guardrail-drawer"
               key="guardrail-drawer"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="overflow-hidden border-t border-[var(--gb-border)] bg-[var(--gb-surface)]"
+              className="overflow-hidden border-t border-[var(--gr-border)] bg-[var(--bg-surface)]"
             >
-              <div className="px-4 py-2">
-                <ul className="divide-y divide-[var(--gb-border)] border-l border-[var(--gb-border-strong)] pl-4">
+              <div className="px-4 py-2.5">
+                <ul className="divide-y divide-[var(--gr-border)] border-l-2 border-[var(--gr-border-strong)] pl-4">
                   {guardrailChecks.map((check) => {
                     const isBlocked = check.status === 'blocked';
                     const isWarn = check.status === 'warn';
                     return (
                       <li
                         key={check.id}
-                        className="flex min-h-[40px] flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                        className="flex min-h-[44px] flex-wrap items-center justify-between gap-2.5 py-2.5 text-[13px]"
                       >
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
                           <span
                             aria-hidden="true"
-                            className={cn(
-                              'h-1.5 w-1.5 shrink-0 rounded-full',
-                              isBlocked
-                                ? 'bg-[var(--gb-crimson)]'
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor: isBlocked
+                                ? 'var(--gr-rose)'
                                 : isWarn
-                                  ? 'bg-[var(--gb-amber)]'
-                                  : 'bg-[var(--gb-emerald)]',
-                            )}
+                                  ? 'var(--gr-amber)'
+                                  : 'var(--gr-emerald)',
+                            }}
                           />
                           {(xray || isBlocked) && (
                             <span
-                              className={cn(
-                                'gb-nums shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold',
-                                isBlocked
-                                  ? 'bg-[var(--gb-crimson-soft)] text-[var(--gb-crimson)]'
-                                  : 'bg-[var(--gb-surface-subtle)] text-[var(--gb-text-muted)]',
-                              )}
+                              className="gr-gb-nums shrink-0 rounded px-2 py-0.5 text-[13px] font-semibold"
+                              style={{
+                                backgroundColor: isBlocked
+                                  ? 'color-mix(in srgb, var(--gr-rose) 9%, var(--bg-surface))'
+                                  : 'var(--bg-elevated)',
+                                color: isBlocked
+                                  ? 'var(--gr-rose)'
+                                  : 'var(--gr-ink-2)',
+                              }}
                             >
                               {check.tier}
                             </span>
                           )}
                           <span
-                            className={cn(
-                              'shrink-0 font-medium',
-                              isBlocked
-                                ? 'text-[var(--gb-crimson)]'
-                                : 'text-[var(--gb-text)]',
-                            )}
+                            className="shrink-0 font-semibold"
+                            style={{
+                              color: isBlocked
+                                ? 'var(--gr-rose)'
+                                : 'var(--gr-ink-1)',
+                            }}
                           >
                             {check.label}
                           </span>
-                          <span className="truncate text-[var(--gb-text-secondary)]">
+                          <span className="text-[var(--gr-ink-2)]">
                             {check.message}
                           </span>
                         </div>
                         <span
-                          className={cn(
-                            'shrink-0 text-[11px] font-medium',
-                            isBlocked
-                              ? 'text-[var(--gb-crimson)]'
+                          className="shrink-0 text-[13px] font-semibold"
+                          style={{
+                            color: isBlocked
+                              ? 'var(--gr-rose)'
                               : isWarn
-                                ? 'text-[var(--gb-amber)]'
-                                : 'text-[var(--gb-emerald)]',
-                          )}
+                                ? 'var(--gr-amber)'
+                                : 'var(--gr-emerald)',
+                          }}
                         >
                           {isBlocked ? '已拦截' : isWarn ? '提醒' : '通过'}
                         </span>
@@ -1364,7 +1508,7 @@ export function AtomicDiffVault({
         </AnimatePresence>
       </div>
 
-      {/* 409 Three-Way Conflict Rebase Drawer (Flat Hairline) */}
+      {/* 409 Three-Way Conflict Rebase Drawer */}
       <AnimatePresence initial={false}>
         {(isLoadingRebase || rebasePreview) && (
           <motion.div
@@ -1374,25 +1518,31 @@ export function AtomicDiffVault({
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             aria-label="版本冲突合并"
-            className="rounded-xl border border-[color-mix(in_oklab,var(--gb-amber)_42%,transparent)] bg-[var(--gb-surface-subtle)] p-5"
+            className="rounded-[12px] border border-[var(--gr-amber-border)] bg-[var(--bg-elevated)] p-5"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--gb-border)] pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--gr-border)] pb-4">
               <div className="flex items-start gap-2.5">
-                <GitMerge className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gb-amber)]" />
+                <GitMerge className="mt-1 h-5 w-5 shrink-0 text-[var(--gr-accent)]" />
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-semibold text-[var(--gb-text)]">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="text-[16px] font-semibold text-[var(--gr-ink-1)]">
                       检测到并发修改，请合并冲突
                     </h3>
                     {rebasePreview && (
-                      <span className="gb-nums text-xs text-[var(--gb-amber)]">
+                      <span className="gr-gb-nums text-[13px] font-semibold text-[var(--gr-accent)]">
+                        {formatHumanVersion(rebasePreview.baseVersion)} →{' '}
+                        {formatHumanVersion(rebasePreview.currentVersion)}
+                      </span>
+                    )}
+                    {xray && rebasePreview && (
+                      <span className="gr-gb-xray-badge gr-gb-nums rounded px-2 py-0.5 text-[13px]">
                         {rebasePreview.baseVersion} → {rebasePreview.currentVersion}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs text-[var(--gb-text-secondary)]">
+                  <p className="mt-1 text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
                     {conflictReason ??
-                      '计划在审阅期间发生过其他更新，请逐项决定保留当前版本或采用新提案。'}
+                      '计划在审阅期间发生过其他更新，请逐项决定保留当前版本或采用新方案。'}
                   </p>
                 </div>
               </div>
@@ -1403,7 +1553,7 @@ export function AtomicDiffVault({
                   setConflictReason(null);
                 }}
                 aria-label="收起冲突合并面板"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-[var(--gb-text-secondary)] transition-colors hover:text-[var(--gb-text)]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium text-[var(--gr-ink-2)] transition-colors hover:text-[var(--gr-ink-1)]"
               >
                 <X className="h-4 w-4" />
                 收起
@@ -1411,16 +1561,16 @@ export function AtomicDiffVault({
             </div>
 
             {isLoadingRebase && !rebasePreview ? (
-              <div className="flex items-center justify-center gap-2 py-6 text-xs text-[var(--gb-text-secondary)]">
-                <Loader2 className="h-4 w-4 animate-spin text-[var(--gb-amber)]" />
-                正在加载三方版本差异...
+              <div className="flex items-center justify-center gap-2.5 py-6 text-[14.5px] text-[var(--gr-ink-2)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--gr-accent)]" />
+                正在加载三方版本差异…
               </div>
             ) : (
               rebasePreview && (
                 <div className="mt-4 space-y-4">
                   {rebasePreview.autoApplicable.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--gb-border)] pb-3 text-xs text-[var(--gb-text-secondary)]">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-[var(--gb-emerald)]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--gr-border)] pb-3.5 text-[13px] text-[var(--gr-ink-2)]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--gr-emerald)]">
                         <Check className="h-4 w-4" />
                         {rebasePreview.autoApplicable.length} 项可自动无冲突合并：
                       </span>
@@ -1434,7 +1584,7 @@ export function AtomicDiffVault({
 
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[var(--gb-text)]">
+                      <span className="text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
                         需手动确认的冲突项（{rebasePreview.conflicts.length} 项）
                       </span>
                       <div className="flex items-center gap-2">
@@ -1447,7 +1597,7 @@ export function AtomicDiffVault({
                             });
                             setRebaseChoices(next);
                           }}
-                          className="cursor-pointer rounded-md border border-[var(--gb-border-strong)] px-2.5 py-1 text-[11px] text-[var(--gb-text-secondary)] transition-colors hover:text-[var(--gb-text)]"
+                          className="cursor-pointer rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-ink-1)] transition-colors hover:bg-[var(--gr-surface-hover)]"
                         >
                           全部保留当前版本
                         </button>
@@ -1460,39 +1610,39 @@ export function AtomicDiffVault({
                             });
                             setRebaseChoices(next);
                           }}
-                          className="cursor-pointer rounded-md border border-[var(--gb-border-strong)] px-2.5 py-1 text-[11px] text-[var(--gb-text-secondary)] transition-colors hover:text-[var(--gb-text)]"
+                          className="cursor-pointer rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-ink-1)] transition-colors hover:bg-[var(--gr-surface-hover)]"
                         >
-                          全部采用新提案
+                          全部采用新方案
                         </button>
                       </div>
                     </div>
 
-                    <div className="divide-y divide-[var(--gb-border)] rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)]">
+                    <div className="divide-y divide-[var(--gr-border)] rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)]">
                       {rebasePreview.conflicts.map((conflict, idx) => {
                         const key = conflictKey(conflict, idx);
                         const chosen = rebaseChoices[key] ?? 'current';
                         const fieldLabel = formatConflictFieldLabel(conflict.field);
 
                         return (
-                          <div key={key} className="space-y-2.5 p-3.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-[var(--gb-text)]">
+                          <div key={key} className="space-y-3 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
                                   {conflict.taskTitle ?? conflict.taskId}
                                 </span>
-                                <span className="rounded bg-[var(--gb-surface-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--gb-text-secondary)]">
+                                <span className="rounded bg-[var(--bg-elevated)] px-2 py-0.5 text-[13px] font-medium text-[var(--gr-ink-2)]">
                                   {fieldLabel}
                                 </span>
-                                <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
+                                <span className="gr-gb-nums text-[13px] text-[var(--gr-ink-3)]">
                                   原基线：{conflict.baseValue}
                                 </span>
                               </div>
-                              <span className="text-[11px] text-[var(--gb-text-muted)]">
+                              <span className="text-[13px] text-[var(--gr-ink-2)]">
                                 当前选择：
-                                <strong className="font-medium text-[var(--gb-text)]">
+                                <strong className="font-semibold text-[var(--gr-ink-1)]">
                                   {chosen === 'current'
                                     ? '保留当前版本'
-                                    : '采用新提案'}
+                                    : '采用新方案'}
                                 </strong>
                               </span>
                             </div>
@@ -1500,7 +1650,7 @@ export function AtomicDiffVault({
                             <div
                               role="radiogroup"
                               aria-label={`${conflict.taskTitle ?? conflict.taskId} ${fieldLabel} 冲突选择`}
-                              className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                              className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
                             >
                               <button
                                 type="button"
@@ -1509,23 +1659,32 @@ export function AtomicDiffVault({
                                 onClick={() =>
                                   handleSelectRebaseChoice(key, 'current')
                                 }
-                                className={cn(
-                                  'flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors',
+                                className="flex cursor-pointer items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-left transition-colors"
+                                style={
                                   chosen === 'current'
-                                    ? 'border-[var(--gb-cyan)] bg-[var(--gb-cyan-soft)] text-[var(--gb-text)]'
-                                    : 'border-[var(--gb-border)] bg-transparent text-[var(--gb-text-secondary)] hover:border-[var(--gb-border-strong)]',
-                                )}
+                                    ? {
+                                        borderColor: 'var(--gr-accent-border)',
+                                        backgroundColor:
+                                          'color-mix(in srgb, var(--gr-accent) 10%, var(--bg-surface))',
+                                        color: 'var(--gr-ink-1)',
+                                      }
+                                    : {
+                                        borderColor: 'var(--gr-border-strong)',
+                                        backgroundColor: 'transparent',
+                                        color: 'var(--gr-ink-2)',
+                                      }
+                                }
                               >
                                 <div className="space-y-0.5">
-                                  <div className="text-[11px] font-medium text-[var(--gb-text-secondary)]">
-                                    保留当前版本（{rebasePreview.currentVersion}）
+                                  <div className="text-[13px] font-medium text-[var(--gr-ink-2)]">
+                                    保留当前版本（{formatHumanVersion(rebasePreview.currentVersion)}）
                                   </div>
-                                  <div className="gb-nums font-semibold text-[var(--gb-text)]">
+                                  <div className="gr-gb-nums text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
                                     {conflict.currentValue}
                                   </div>
                                 </div>
                                 {chosen === 'current' && (
-                                  <Check className="h-4 w-4 shrink-0 text-[var(--gb-cyan)]" />
+                                  <Check className="h-4 w-4 shrink-0 text-[var(--gr-accent)]" />
                                 )}
                               </button>
 
@@ -1536,23 +1695,32 @@ export function AtomicDiffVault({
                                 onClick={() =>
                                   handleSelectRebaseChoice(key, 'proposal')
                                 }
-                                className={cn(
-                                  'flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition-colors',
+                                className="flex cursor-pointer items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-left transition-colors"
+                                style={
                                   chosen === 'proposal'
-                                    ? 'border-[var(--gb-emerald)] bg-[var(--gb-emerald-soft)] text-[var(--gb-text)]'
-                                    : 'border-[var(--gb-border)] bg-transparent text-[var(--gb-text-secondary)] hover:border-[var(--gb-border-strong)]',
-                                )}
+                                    ? {
+                                        borderColor: 'var(--gr-emerald-border)',
+                                        backgroundColor:
+                                          'color-mix(in srgb, var(--gr-emerald) 10%, var(--bg-surface))',
+                                        color: 'var(--gr-ink-1)',
+                                      }
+                                    : {
+                                        borderColor: 'var(--gr-border-strong)',
+                                        backgroundColor: 'transparent',
+                                        color: 'var(--gr-ink-2)',
+                                      }
+                                }
                               >
                                 <div className="space-y-0.5">
-                                  <div className="text-[11px] font-medium text-[var(--gb-text-secondary)]">
-                                    采用新提案
+                                  <div className="text-[13px] font-medium text-[var(--gr-ink-2)]">
+                                    采用新方案
                                   </div>
-                                  <div className="gb-nums font-semibold text-[var(--gb-text)]">
+                                  <div className="gr-gb-nums text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
                                     {conflict.proposalValue}
                                   </div>
                                 </div>
                                 {chosen === 'proposal' && (
-                                  <Check className="h-4 w-4 shrink-0 text-[var(--gb-emerald)]" />
+                                  <Check className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]" />
                                 )}
                               </button>
                             </div>
@@ -1563,17 +1731,17 @@ export function AtomicDiffVault({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <span className="gb-nums text-xs text-[var(--gb-text-muted)]">
-                      合并后将对齐至 {rebasePreview.currentVersion}（修订 #
-                      {workingProposal.proposalRevision + 1}）
+                    <span className="gr-gb-nums text-[13px] text-[var(--gr-ink-2)]">
+                      合并后将对齐至 {formatHumanVersion(rebasePreview.currentVersion)}（第{' '}
+                      {workingProposal.proposalRevision + 1} 次修订）
                     </span>
                     <button
                       type="button"
                       onClick={handleApplyRebaseMerge}
-                      className="gb-btn-mist inline-flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-[var(--gr-cta-bg)] px-4 py-2 text-[14px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)]"
                     >
                       <GitMerge className="h-4 w-4" />
-                      应用合并并更新提案
+                      应用合并并更新确认单
                     </button>
                   </div>
                 </div>
@@ -1587,7 +1755,12 @@ export function AtomicDiffVault({
       {rebaseNotice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-emerald)_38%,transparent)] bg-[var(--gb-emerald-soft)] px-4 py-2.5 text-xs text-[var(--gb-emerald)]"
+          className="flex items-center justify-between gap-2 rounded-[10px] border px-4 py-3 text-[13px] font-medium"
+          style={{
+            borderColor: 'var(--gr-emerald-border)',
+            backgroundColor: 'color-mix(in srgb, var(--gr-emerald) 10%, var(--bg-surface))',
+            color: 'var(--gr-emerald)',
+          }}
         >
           <div className="flex items-center gap-2">
             <Check className="h-4 w-4 shrink-0" />
@@ -1597,7 +1770,7 @@ export function AtomicDiffVault({
             type="button"
             onClick={() => setRebaseNotice(null)}
             aria-label="关闭合并提示"
-            className="cursor-pointer opacity-75 hover:opacity-100"
+            className="cursor-pointer rounded p-1 text-[var(--gr-emerald)] hover:bg-[var(--bg-surface)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1609,7 +1782,7 @@ export function AtomicDiffVault({
         <div
           role="tablist"
           aria-label="变更类型筛选"
-          className="inline-flex flex-wrap items-center gap-1"
+          className="inline-flex flex-wrap items-center gap-1 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
         >
           {DIFF_TABS.map((tab) => {
             const isActive = activeTab === tab.key;
@@ -1622,14 +1795,14 @@ export function AtomicDiffVault({
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab.key)}
                 className={cn(
-                  'relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+                  'relative inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[13px] font-medium transition-colors',
                   isActive
-                    ? 'bg-[var(--gb-surface-elevated)] text-[var(--gb-text)]'
-                    : 'text-[var(--gb-text-secondary)] hover:text-[var(--gb-text)]',
+                    ? 'bg-[var(--bg-surface)] text-[var(--gr-ink-1)] shadow-xs'
+                    : 'text-[var(--gr-ink-2)] hover:text-[var(--gr-ink-1)]',
                 )}
               >
                 <span>{tab.label}</span>
-                <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
+                <span className="gr-gb-nums text-[13px] text-[var(--gr-ink-2)]">
                   {count}
                 </span>
               </button>
@@ -1637,10 +1810,10 @@ export function AtomicDiffVault({
           })}
         </div>
 
-        <div className="gb-nums flex flex-wrap items-center gap-4 text-xs text-[var(--gb-text-secondary)]">
+        <div className="gr-gb-nums flex flex-wrap items-center gap-4 text-[13px] font-medium text-[var(--gr-ink-2)]">
           <span className="inline-flex items-center gap-1.5">
-            <Lock className="h-4 w-4 text-[var(--gb-text-muted)]" />
-            {lockedCompletedCount} 项已完成锁定
+            <Lock className="h-4 w-4 text-[var(--gr-ink-3)]" />
+            已完成进度已锁定 {lockedCompletedCount} 项
           </span>
           <span>
             净时长变化 {netMinutesDelta > 0 ? `+${netMinutesDelta}` : netMinutesDelta}{' '}
@@ -1649,16 +1822,16 @@ export function AtomicDiffVault({
         </div>
       </div>
 
-      {/* 44px Compact Comparison Rows (Flat Hairline Divide-Y) */}
-      <div className="overflow-hidden rounded-xl border border-[var(--gb-border)]">
+      {/* >= 48px Breathable Comparison Rows (调整前 -> 调整后) */}
+      <div className="overflow-hidden rounded-[12px] border border-[var(--gr-border)]">
         {filteredDiffs.length === 0 ? (
-          <div className="px-4 py-8 text-center text-xs text-[var(--gb-text-muted)]">
+          <div className="px-4 py-10 text-center text-[14.5px] text-[var(--gr-ink-2)]">
             当前筛选分类下暂无变更记录。
           </div>
         ) : (
           <ul
             aria-label="变更明细列表"
-            className="divide-y divide-[var(--gb-border)] bg-[var(--gb-surface)]"
+            className="divide-y divide-[var(--gr-border)] bg-[var(--bg-surface)]"
           >
             {filteredDiffs.map((diff) => {
               const opMeta = getOperationMeta(diff.operation);
@@ -1677,28 +1850,31 @@ export function AtomicDiffVault({
               return (
                 <li
                   key={`${diff.taskId}-${diff.operation}`}
-                  className={cn(
-                    'flex min-h-[44px] flex-col justify-center gap-1.5 px-4 py-2.5 transition-colors hover:bg-[var(--gb-surface-subtle)]',
-                    isRemove && 'bg-[var(--gb-crimson-soft)]',
-                  )}
+                  className="flex min-h-[54px] flex-col justify-center gap-2 px-4 py-3 transition-colors hover:bg-[var(--bg-elevated)]"
+                  style={
+                    isRemove
+                      ? {
+                          backgroundColor:
+                            'color-mix(in srgb, var(--gr-rose) 8%, var(--bg-surface))',
+                        }
+                      : undefined
+                  }
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     {/* Left: Op Badge + Title + Lock Pill */}
                     <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-2.5">
                       <span
-                        className={cn(
-                          'inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium',
-                          opMeta.badgeClass,
-                        )}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-0.5 text-[13px] font-medium"
+                        style={opMeta.style}
                       >
-                        <OpIcon className="h-4 w-4" />
+                        <OpIcon className="h-3.5 w-3.5" />
                         {opMeta.label}
                       </span>
 
                       <span
                         className={cn(
-                          'min-w-0 text-sm font-medium text-[var(--gb-text)]',
-                          isRemove && 'line-through opacity-75',
+                          'min-w-0 text-[14.5px] font-medium text-[var(--gr-ink-1)]',
+                          isRemove && 'line-through text-[var(--gr-ink-2)]',
                         )}
                         title={diff.title}
                       >
@@ -1706,22 +1882,30 @@ export function AtomicDiffVault({
                       </span>
 
                       {diff.lockedKeep && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--gb-text-secondary)]">
-                          <Lock className="h-4 w-4" />
-                          已完成锁定
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-ink-2)]">
+                          <Lock className="h-3.5 w-3.5" />
+                          已完成进度已锁定
                         </span>
                       )}
                     </div>
 
-                    {/* Right: Inline Old -> New Delta Chips + Stage */}
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {/* Right: Inline 调整前 -> 调整后 Delta Chips + Stage */}
+                    <div className="flex flex-wrap items-center gap-2 text-[13px]">
                       {isAdd && diff.newMinutes !== undefined && (
-                        <span className="gb-nums rounded-md border border-[color-mix(in_oklab,var(--gb-emerald)_32%,transparent)] bg-[var(--gb-emerald-soft)] px-2 py-0.5 text-[11px] text-[var(--gb-emerald)]">
-                          +{diff.newMinutes}m
+                        <span
+                          className="gr-gb-nums rounded-md border px-2.5 py-0.5 text-[13px] font-medium"
+                          style={{
+                            borderColor: 'var(--gr-emerald-border)',
+                            backgroundColor:
+                              'color-mix(in srgb, var(--gr-emerald) 10%, var(--bg-surface))',
+                            color: 'var(--gr-emerald)',
+                          }}
+                        >
+                          +{diff.newMinutes} 分钟
                         </span>
                       )}
                       {isAdd && diff.newDueDate && (
-                        <span className="gb-nums rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--gb-text-secondary)]">
+                        <span className="gr-gb-nums rounded-md border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px] text-[var(--gr-ink-2)]">
                           截止 {formatDeltaDate(diff.newDueDate)}
                         </span>
                       )}
@@ -1729,16 +1913,14 @@ export function AtomicDiffVault({
                       {diff.fieldChanges.map((fc, fcIdx) => (
                         <span
                           key={`${diff.taskId}-${fc.field}-${fcIdx}`}
-                          className="gb-nums inline-flex items-center gap-1.5 rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px]"
+                          className="gr-gb-nums inline-flex items-center gap-1.5 rounded-md border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px]"
                         >
-                          <span className="text-[var(--gb-text-muted)]">
-                            {fc.label}
-                          </span>
-                          <span className="text-[var(--gb-text-muted)] line-through">
+                          <span className="text-[var(--gr-ink-2)]">{fc.label}</span>
+                          <span className="text-[var(--gr-ink-2)] line-through">
                             {formatFieldValue(fc.before)}
                           </span>
-                          <ArrowRight className="h-3 w-3 text-[var(--gb-text-muted)]" />
-                          <span className="font-medium text-[var(--gb-text)]">
+                          <ArrowRight className="h-3.5 w-3.5 text-[var(--gr-accent)]" />
+                          <span className="font-semibold text-[var(--gr-ink-1)]">
                             {formatFieldValue(fc.after)}
                           </span>
                         </span>
@@ -1749,12 +1931,12 @@ export function AtomicDiffVault({
                         diff.oldDueDate &&
                         diff.newDueDate &&
                         diff.oldDueDate !== diff.newDueDate && (
-                          <span className="gb-nums inline-flex items-center gap-1.5 rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px]">
-                            <span className="text-[var(--gb-text-muted)] line-through">
+                          <span className="gr-gb-nums inline-flex items-center gap-1.5 rounded-md border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px]">
+                            <span className="text-[var(--gr-ink-2)] line-through">
                               {formatDeltaDate(diff.oldDueDate)}
                             </span>
-                            <ArrowRight className="h-3 w-3 text-[var(--gb-text-muted)]" />
-                            <span className="font-medium text-[var(--gb-text)]">
+                            <ArrowRight className="h-3.5 w-3.5 text-[var(--gr-accent)]" />
+                            <span className="font-semibold text-[var(--gr-ink-1)]">
                               {formatDeltaDate(diff.newDueDate)}
                             </span>
                           </span>
@@ -1765,18 +1947,18 @@ export function AtomicDiffVault({
                         diff.oldMinutes !== undefined &&
                         diff.newMinutes !== undefined &&
                         diff.oldMinutes !== diff.newMinutes && (
-                          <span className="gb-nums inline-flex items-center gap-1.5 rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px]">
-                            <span className="text-[var(--gb-text-muted)] line-through">
+                          <span className="gr-gb-nums inline-flex items-center gap-1.5 rounded-md border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px]">
+                            <span className="text-[var(--gr-ink-2)] line-through">
                               {diff.oldMinutes}m
                             </span>
-                            <ArrowRight className="h-3 w-3 text-[var(--gb-text-muted)]" />
-                            <span className="font-medium text-[var(--gb-text)]">
+                            <ArrowRight className="h-3.5 w-3.5 text-[var(--gr-accent)]" />
+                            <span className="font-semibold text-[var(--gr-ink-1)]">
                               {diff.newMinutes}m
                             </span>
                           </span>
                         )}
 
-                      <span className="text-[11px] text-[var(--gb-text-muted)]">
+                      <span className="text-[13px] text-[var(--gr-ink-2)]">
                         {diff.stageTitle}
                       </span>
                     </div>
@@ -1784,10 +1966,12 @@ export function AtomicDiffVault({
 
                   {/* Subtle Reason / Technical ID only when X-Ray open or non-KEEP */}
                   {(xray || (!diff.lockedKeep && diff.operation !== 'KEEP' && diff.reason)) && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pl-1 text-[11px] text-[var(--gb-text-muted)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pl-1 text-[13px] text-[var(--gr-ink-2)]">
                       <span>{diff.reason}</span>
                       {xray && (
-                        <span className="gb-nums shrink-0">{diff.taskId}</span>
+                        <span className="gr-gb-xray-badge gr-gb-nums shrink-0 rounded px-2 py-0.5 text-[13px]">
+                          {diff.taskId}
+                        </span>
                       )}
                     </div>
                   )}
@@ -1802,7 +1986,12 @@ export function AtomicDiffVault({
       {confirmError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-2.5 text-xs text-[var(--gb-crimson)]"
+          className="flex items-center justify-between gap-2 rounded-[10px] border px-4 py-3 text-[13px] font-medium"
+          style={{
+            borderColor: 'var(--gr-rose-border)',
+            backgroundColor: 'color-mix(in srgb, var(--gr-rose) 9%, var(--bg-surface))',
+            color: 'var(--gr-rose)',
+          }}
         >
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -1812,7 +2001,7 @@ export function AtomicDiffVault({
             type="button"
             onClick={() => setConfirmError(null)}
             aria-label="关闭错误提示"
-            className="cursor-pointer opacity-75 hover:opacity-100"
+            className="cursor-pointer rounded p-1 text-[var(--gr-rose)] hover:bg-[var(--bg-surface)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1820,46 +2009,78 @@ export function AtomicDiffVault({
       )}
 
       {/* Primary Confirm Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--gb-border)] pt-5">
-        <p className="text-xs text-[var(--gb-text-secondary)]">
-          {hasAnyBlock
-            ? '存在未通过的安全规则，请先修复违规变更后再确认提交。'
-            : rebasePreview
-              ? '请先在上方完成并发冲突合并，再确认应用变更。'
-              : `确认后将一次性更新计划并留存历史版本（创建于 ${dayjs(workingProposal.createdAt).format('MM-DD HH:mm')}）。`}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--gr-border)] pt-5">
+        <p className="text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
+          {isApplied
+            ? `变更已原子生效并写入 ${formatHumanVersion(confirmResult?.currentVersion ?? liveVersion)}，可在历史版本时光机随时回溯。`
+            : hasAnyBlock
+              ? '存在未通过的安全规则，请先修复违规变更后再确认生效。'
+              : rebasePreview
+                ? '请先在上方完成并发冲突合并，再确认生效。'
+                : `确认后将一次性更新排期并留存历史版本（创建于 ${dayjs(workingProposal.createdAt).format('MM-DD HH:mm')}）。`}
         </p>
 
-        <button
-          type="button"
-          disabled={hasAnyBlock || isConfirming || Boolean(rebasePreview)}
-          onClick={() => void executeConfirm()}
-          className={cn(
-            'inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium transition-opacity',
-            hasAnyBlock || Boolean(rebasePreview)
-              ? 'cursor-not-allowed border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-muted)]'
-              : 'gb-btn-mist cursor-pointer',
-          )}
-        >
-          {isConfirming ? (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isApplied ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              正在应用变更...
-            </>
-          ) : hasAnyBlock ? (
-            <>
-              <Lock className="h-4 w-4" />
-              确认并应用变更
+              <span
+                data-testid="vault-confirmed-pill"
+                className="inline-flex items-center gap-2 rounded-[8px] border px-4 py-2.5 text-[14.5px] font-semibold"
+                style={{
+                  borderColor: 'var(--gr-emerald-border)',
+                  backgroundColor:
+                    'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
+                  color: 'var(--gr-emerald)',
+                }}
+              >
+                <Check className="h-4 w-4" />
+                已原子生效 · {formatHumanVersion(confirmResult?.currentVersion ?? liveVersion)}
+              </span>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('timeline')}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-4 py-2.5 text-[14px] font-medium text-[var(--gr-ink-1)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+                >
+                  <History className="h-4 w-4" />
+                  前往历史版本时光机
+                </button>
+              )}
             </>
           ) : (
-            <>
-              <Check className="h-4 w-4" />
-              确认并应用变更
-            </>
+            <button
+              type="button"
+              disabled={hasAnyBlock || isConfirming || Boolean(rebasePreview)}
+              onClick={() => void executeConfirm()}
+              className={cn(
+                'inline-flex items-center gap-2 rounded-[8px] px-5 py-2.5 text-[14.5px] font-semibold transition-colors',
+                hasAnyBlock || isConfirming || Boolean(rebasePreview)
+                  ? 'cursor-not-allowed border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] text-[var(--gr-ink-2)]'
+                  : 'cursor-pointer bg-[var(--gr-cta-bg)] text-[var(--gr-cta-fg)] hover:bg-[var(--gr-cta-bg-hover)]',
+              )}
+            >
+              {isConfirming ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  正在生效…
+                </>
+              ) : hasAnyBlock ? (
+                <>
+                  <Lock className="h-4 w-4" />
+                  确认并生效
+                </>
+              ) : (
+                <>
+                  <Check className="h-4 w-4" />
+                  确认并生效
+                </>
+              )}
+            </button>
           )}
-        </button>
+        </div>
       </div>
 
-      {/* 4-Stage Transaction Lock Microscope (Revealed on Confirm OR X-Ray Open) */}
+      {/* 4-Stage Transaction Lock Breakdown (Revealed on Confirm OR X-Ray Open) */}
       <AnimatePresence initial={false}>
         {showMicroscope && (
           <motion.div
@@ -1872,51 +2093,71 @@ export function AtomicDiffVault({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            aria-label="4 阶段事务落锁显微镜"
+            aria-label="4 阶段安全落锁明细"
             className={cn(
               'p-5',
               xray
-                ? 'gb-xray-panel'
-                : 'rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)]',
+                ? 'gr-gb-xray-panel'
+                : 'rounded-[12px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)]',
             )}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gb-border)] pb-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gr-border)] pb-3.5">
               <div className="flex flex-wrap items-center gap-2.5">
-                <Activity className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
-                <h3 className="text-sm font-semibold text-[var(--gb-text)]">
-                  事务落锁遥测
+                <Activity className="h-4 w-4 shrink-0 text-[var(--gr-accent)]" />
+                <h3 className="text-[16px] font-semibold text-[var(--gr-ink-1)]">
+                  4 阶段安全落锁明细
                 </h3>
                 {telemetry ? (
-                  <span className="gb-nums inline-flex items-center gap-1 rounded-md border border-[var(--gb-border-strong)] bg-[var(--gb-surface)] px-2 py-0.5 text-xs font-medium text-[var(--gb-text)]">
-                    {telemetry.versionBefore}
-                    <ArrowRight className="h-3 w-3 text-[var(--gb-text-muted)]" />
-                    {telemetry.versionAfter}
+                  <span className="gr-gb-nums inline-flex items-center gap-1.5 rounded-md border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-ink-1)]">
+                    {formatHumanVersion(telemetry.versionBefore)}
+                    <ArrowRight className="h-3.5 w-3.5 text-[var(--gr-accent)]" />
+                    {formatHumanVersion(telemetry.versionAfter)}
                   </span>
                 ) : (
-                  <span className="gb-nums rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface)] px-2 py-0.5 text-[11px] text-[var(--gb-text-muted)]">
-                    待提交 · 基线 {workingProposal.sourceVersion}
+                  <span className="gr-gb-nums rounded-md border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[13px] text-[var(--gr-ink-2)]">
+                    待提交 · 基线 {formatHumanVersion(workingProposal.sourceVersion)}
                   </span>
                 )}
 
                 {confirmResult && telemetry && (
                   <span
-                    className={cn(
-                      'gb-nums rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+                    className="gr-gb-nums rounded-full border px-2.5 py-0.5 text-[13px] font-medium"
+                    style={
                       confirmResult.replayed || telemetry.replayed
-                        ? 'border-[color-mix(in_oklab,var(--gb-cyan)_45%,transparent)] bg-[var(--gb-cyan-soft)] text-[var(--gb-cyan)]'
-                        : 'border-[color-mix(in_oklab,var(--gb-emerald)_40%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]',
-                    )}
+                        ? {
+                            borderColor: 'var(--gr-ai-border)',
+                            backgroundColor:
+                              'color-mix(in srgb, var(--gr-ai) 5%, var(--bg-surface))',
+                            color: 'var(--gr-ai-hover)',
+                          }
+                        : {
+                            borderColor: 'var(--gr-emerald-border)',
+                            backgroundColor:
+                              'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
+                            color: 'var(--gr-emerald)',
+                          }
+                    }
                   >
                     {confirmResult.replayed || telemetry.replayed
-                      ? '幂等重放命中 (replayed: true)'
-                      : '首次原子写入 (replayed: false)'}
+                      ? xray
+                        ? '幂等防重命中 (replayed: true)'
+                        : '幂等防重命中'
+                      : xray
+                        ? '首次原子生效 (replayed: false)'
+                        : '首次原子生效'}
+                  </span>
+                )}
+
+                {xray && telemetry && (
+                  <span className="gr-gb-xray-badge gr-gb-nums rounded-md px-2.5 py-0.5 text-[13px]">
+                    CAS {telemetry.versionBefore}→{telemetry.versionAfter}
                   </span>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
                 {telemetry && (
-                  <span className="gb-nums text-xs font-semibold text-[var(--gb-text)]">
+                  <span className="gr-gb-nums text-[13px] font-semibold text-[var(--gr-ink-1)]">
                     总耗时 {totalTelemetryMs} ms
                   </span>
                 )}
@@ -1925,7 +2166,7 @@ export function AtomicDiffVault({
                     type="button"
                     disabled={isReplaying}
                     onClick={() => void handleReplayConfirm()}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--gb-border-strong)] bg-[var(--gb-surface)] px-2.5 py-1 text-xs font-medium text-[var(--gb-text)] transition-colors hover:border-[var(--gb-cyan)] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-ink-1)] transition-colors hover:border-[var(--gr-ai)] disabled:cursor-not-allowed"
                   >
                     {isReplaying ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1942,7 +2183,7 @@ export function AtomicDiffVault({
             <div className="mt-4">
               <div
                 aria-label="4 阶段事务耗时占比条"
-                className="gb-telemetry-track h-3"
+                className="gr-gb-telemetry-track h-3"
               >
                 {telemetryStages.map((stage) => (
                   <motion.div
@@ -1961,37 +2202,37 @@ export function AtomicDiffVault({
                         : `${stage.label}: 等待确认提交`
                     }
                     style={{
-                      opacity: !telemetry ? 0.32 : stage.ms === 0 ? 0.2 : 1,
+                      opacity: !telemetry ? 0.35 : stage.ms === 0 ? 0.25 : 1,
                     }}
-                    className="gb-telemetry-segment"
+                    className="gr-gb-telemetry-segment"
                   />
                 ))}
               </div>
 
               {/* 4 Flat Hairline Columns */}
-              <div className="mt-4 grid grid-cols-2 divide-y divide-[var(--gb-border)] rounded-lg border border-[var(--gb-border)] bg-[var(--gb-surface)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+              <div className="mt-4 grid grid-cols-2 divide-y divide-[var(--gr-border)] rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-surface)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
                 {telemetryStages.map((stage) => {
                   const StageIcon = stage.Icon;
                   return (
-                    <div key={stage.step} className="space-y-1 p-3">
-                      <div className="flex items-center justify-between gap-1 text-xs">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--gb-text)]">
-                          <StageIcon className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
+                    <div key={stage.step} className="space-y-1.5 p-3.5">
+                      <div className="flex items-center justify-between gap-1 text-[13px]">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--gr-ink-1)]">
+                          <StageIcon className="h-4 w-4 shrink-0 text-[var(--gr-ink-2)]" />
                           {stage.label}
                         </span>
-                        <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
+                        <span className="gr-gb-nums text-[13px] text-[var(--gr-ink-2)]">
                           {telemetry
                             ? stage.ms === 0
-                              ? 'SKIP'
+                              ? '跳过'
                               : `${stage.pct}%`
                             : `#${stage.step}`}
                         </span>
                       </div>
-                      <div className="gb-nums text-base font-semibold text-[var(--gb-text)]">
+                      <div className="gr-gb-nums text-[16px] font-semibold text-[var(--gr-ink-1)]">
                         {telemetry ? `${stage.ms ?? 0} ms` : '— ms'}
                       </div>
                       {xray && (
-                        <div className="gb-nums truncate text-[10px] text-[var(--gb-text-muted)]">
+                        <div className="gr-gb-nums truncate text-[13px] text-[var(--gr-ink-2)]">
                           {stage.tech}
                         </div>
                       )}
@@ -2001,20 +2242,20 @@ export function AtomicDiffVault({
               </div>
             </div>
 
-            {/* Technical Proof Row in X-Ray Mode */}
+            {/* Technical Proof Row strictly in X-Ray Mode */}
             {xray && confirmResult && (
-              <div className="gb-nums mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--gb-border)] pt-3.5 text-[11px] text-[var(--gb-text-secondary)]">
+              <div className="gr-gb-nums mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--gr-border)] pt-3.5 text-[13px] text-[var(--gr-ink-2)]">
                 <span className="inline-flex items-center gap-1.5">
-                  <KeyRound className="h-4 w-4 text-[var(--gb-text-muted)]" />
+                  <KeyRound className="h-4 w-4 text-[var(--gr-ai)]" />
                   Idempotency-Key:
-                  <strong className="font-medium text-[var(--gb-text)]">
+                  <strong className="font-semibold text-[var(--gr-ink-1)]">
                     {confirmResult.idempotencyKey}
                   </strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Fingerprint className="h-4 w-4 text-[var(--gb-text-muted)]" />
+                  <Fingerprint className="h-4 w-4 text-[var(--gr-ai)]" />
                   Fingerprint:
-                  <strong className="font-medium text-[var(--gb-text)]">
+                  <strong className="font-semibold text-[var(--gr-ink-1)]">
                     {confirmResult.fingerprint}
                   </strong>
                 </span>

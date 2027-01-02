@@ -68,7 +68,7 @@ function toRadarVector(scores: CriticDimensions): [number, number, number, numbe
 }
 
 function readThemePalette(el: HTMLElement) {
-  const studioEl = el.closest('.gb-studio') as HTMLElement | null;
+  const studioEl = el.closest('.gr-gb-studio, .gb-studio') as HTMLElement | null;
   const gbTheme = studioEl?.getAttribute('data-gb-theme');
   const isHostLight =
     typeof document !== 'undefined' &&
@@ -82,37 +82,37 @@ function readThemePalette(el: HTMLElement) {
   if (isLight) {
     return {
       isLight: true,
-      text: '#171717',
-      textSecondary: '#666666',
-      gridLine: 'rgba(15, 23, 42, 0.08)',
-      axisLine: 'rgba(15, 23, 42, 0.12)',
-      splitArea: ['rgba(250, 250, 250, 0.65)', 'rgba(244, 244, 245, 0.4)'],
-      tooltipBg: '#ffffff',
-      tooltipBorder: 'rgba(15, 23, 42, 0.12)',
-      amber: '#b45309',
-      amberArea: 'rgba(180, 83, 9, 0.10)',
-      cyan: '#0369a1',
-      emerald: '#047857',
-      rev1AreaStart: 'rgba(3, 105, 161, 0.18)',
-      rev1AreaEnd: 'rgba(4, 120, 87, 0.12)',
+      text: '#181716',
+      textSecondary: '#4B4843',
+      gridLine: 'rgba(24, 23, 22, 0.08)',
+      axisLine: 'rgba(24, 23, 22, 0.16)',
+      splitArea: ['rgba(255, 255, 255, 0.72)', 'rgba(246, 243, 238, 0.55)'],
+      tooltipBg: '#FFFFFF',
+      tooltipBorder: 'rgba(24, 23, 22, 0.16)',
+      accent: '#A83D1B',
+      accentArea: 'rgba(168, 61, 27, 0.10)',
+      ai: '#4338CA',
+      emerald: '#046C4E',
+      rev1AreaStart: 'rgba(4, 108, 78, 0.20)',
+      rev1AreaEnd: 'rgba(4, 108, 78, 0.06)',
     };
   }
 
   return {
     isLight: false,
-    text: '#f2f4f7',
-    textSecondary: '#8a8f98',
-    gridLine: 'rgba(255, 255, 255, 0.08)',
-    axisLine: 'rgba(255, 255, 255, 0.12)',
-    splitArea: ['rgba(255, 255, 255, 0.02)', 'rgba(255, 255, 255, 0.005)'],
-    tooltipBg: '#181b22',
-    tooltipBorder: 'rgba(255, 255, 255, 0.12)',
-    amber: '#e5a93c',
-    amberArea: 'rgba(229, 169, 60, 0.12)',
-    cyan: '#4cc9e0',
-    emerald: '#45c799',
-    rev1AreaStart: 'rgba(76, 201, 224, 0.24)',
-    rev1AreaEnd: 'rgba(69, 199, 153, 0.14)',
+    text: '#F4F6FA',
+    textSecondary: '#B8C0D0',
+    gridLine: 'rgba(226, 232, 240, 0.09)',
+    axisLine: 'rgba(226, 232, 240, 0.18)',
+    splitArea: ['rgba(28, 33, 48, 0.42)', 'rgba(20, 24, 34, 0.28)'],
+    tooltipBg: '#141822',
+    tooltipBorder: 'rgba(226, 232, 240, 0.18)',
+    accent: '#F5A623',
+    accentArea: 'rgba(245, 166, 35, 0.13)',
+    ai: '#818CF8',
+    emerald: '#34D399',
+    rev1AreaStart: 'rgba(52, 211, 153, 0.26)',
+    rev1AreaEnd: 'rgba(52, 211, 153, 0.08)',
   };
 }
 
@@ -125,26 +125,26 @@ function getConstraintStatusMeta(status: ConstraintProof['status']): {
     case 'verified':
       return {
         label: '已验证',
-        color: 'var(--gb-emerald)',
-        bg: 'var(--gb-emerald-soft)',
+        color: 'var(--gr-emerald)',
+        bg: 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
       };
     case 'relaxed':
       return {
         label: '已放宽',
-        color: 'var(--gb-amber)',
-        bg: 'var(--gb-amber-soft)',
+        color: 'var(--gr-amber)',
+        bg: 'color-mix(in srgb, var(--gr-amber) 4%, var(--bg-surface))',
       };
     case 'violated':
       return {
         label: '已冲突',
-        color: 'var(--gb-crimson)',
-        bg: 'var(--gb-crimson-soft)',
+        color: 'var(--gr-rose)',
+        bg: 'color-mix(in srgb, var(--gr-rose) 4%, var(--bg-surface))',
       };
     default:
       return {
         label: String(status),
-        color: 'var(--gb-text-secondary)',
-        bg: 'var(--gb-surface-subtle)',
+        color: 'var(--gr-ink-2)',
+        bg: 'var(--bg-elevated)',
       };
   }
 }
@@ -152,11 +152,11 @@ function getConstraintStatusMeta(status: ConstraintProof['status']): {
 function ScoreProgressionCurve({ scores }: { scores: number[] }) {
   if (scores.length === 0) return null;
 
-  const width = 280;
-  const height = 74;
-  const padX = 24;
-  const padTop = 18;
-  const padBottom = 20;
+  const width = 320;
+  const height = 96;
+  const padX = 28;
+  const padTop = 24;
+  const padBottom = 26;
   const innerW = width - padX * 2;
   const innerH = height - padTop - padBottom;
 
@@ -177,21 +177,21 @@ function ScoreProgressionCurve({ scores }: { scores: number[] }) {
 
   return (
     <div
-      className="rounded-lg border px-3 py-2.5"
+      className="rounded-[10px] border px-3.5 py-3"
       style={{
-        borderColor: 'var(--gb-border)',
-        backgroundColor: 'var(--gb-surface-subtle)',
+        borderColor: 'var(--gr-border)',
+        backgroundColor: 'var(--bg-elevated)',
       }}
     >
-      <div className="mb-1 flex items-center justify-between text-[11px]">
-        <span style={{ color: 'var(--gb-text-muted)' }}>轮次质量跃迁</span>
-        <span className="gb-nums font-medium" style={{ color: 'var(--gb-text)' }}>
+      <div className="mb-1.5 flex items-center justify-between text-[13px]">
+        <span style={{ color: 'var(--gr-ink-2)' }}>多轮质量跃迁</span>
+        <span className="gr-gb-nums font-semibold" style={{ color: 'var(--gr-ink-1)' }}>
           {scores.join(' → ')}
         </span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="h-[74px] w-full"
+        className="h-[96px] w-full"
         role="img"
         aria-label={`评分跃迁曲线：${scores.join(' 到 ')} 分`}
       >
@@ -200,7 +200,7 @@ function ScoreProgressionCurve({ scores }: { scores: number[] }) {
           y1={padTop}
           x2={width - padX}
           y2={padTop}
-          stroke="var(--gb-border)"
+          stroke="var(--gr-border-strong)"
           strokeDasharray="3 3"
         />
         <line
@@ -208,13 +208,13 @@ function ScoreProgressionCurve({ scores }: { scores: number[] }) {
           y1={padTop + innerH}
           x2={width - padX}
           y2={padTop + innerH}
-          stroke="var(--gb-border)"
+          stroke="var(--gr-border-strong)"
         />
         {points.length > 1 && (
           <polyline
             fill="none"
-            stroke="var(--gb-emerald)"
-            strokeWidth="1.8"
+            stroke="var(--gr-emerald)"
+            strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
             points={polylinePoints}
@@ -227,31 +227,31 @@ function ScoreProgressionCurve({ scores }: { scores: number[] }) {
               <circle
                 cx={pt.x}
                 cy={pt.y}
-                r={isFinal ? 4 : 3}
-                fill={isFinal ? 'var(--gb-emerald)' : 'var(--gb-surface)'}
-                stroke={isFinal ? 'var(--gb-emerald)' : 'var(--gb-amber)'}
-                strokeWidth="1.75"
+                r={isFinal ? 4.5 : 3.5}
+                fill={isFinal ? 'var(--gr-emerald)' : 'var(--bg-surface)'}
+                stroke={isFinal ? 'var(--gr-emerald)' : 'var(--gr-accent)'}
+                strokeWidth="2"
               />
               <text
                 x={pt.x}
-                y={pt.y - 7}
+                y={pt.y - 9}
                 textAnchor="middle"
-                fill="var(--gb-text)"
-                fontSize="10"
-                fontFamily="var(--gb-font-mono)"
+                fill="var(--gr-ink-1)"
+                fontSize="13"
+                fontFamily="var(--gr-font-mono)"
                 fontWeight={isFinal ? '600' : '500'}
               >
                 {pt.score}
               </text>
               <text
                 x={pt.x}
-                y={height - 4}
+                y={height - 5}
                 textAnchor="middle"
-                fill="var(--gb-text-muted)"
-                fontSize="9.5"
-                fontFamily="var(--gb-font-mono)"
+                fill="var(--gr-ink-2)"
+                fontSize="13"
+                fontFamily="var(--gr-font-mono)"
               >
-                R{pt.round}
+                第{pt.round}轮
               </text>
             </g>
           );
@@ -298,7 +298,6 @@ export function CriticArenaPanel({
 
   // Single Unified Trace & Score Source
   const unified = useMemo(() => {
-    // 1) During active live replay, strictly reflect live streaming critic rounds
     if (state.isReplaying) {
       const scores = state.criticRounds.map((r) => r.overallScore);
       const findings: ChallengerFinding[] = state.criticRounds.flatMap((round) =>
@@ -319,17 +318,14 @@ export function CriticArenaPanel({
       };
     }
 
-    // 2) If an explicit verificationTrace is passed, it is the single source of truth
     if (verificationTrace && verificationTrace.scoreProgression.length > 0) {
       return verificationTrace;
     }
 
-    // 3) If depth is explicitly controlled or selected by user, use depth-aligned trace
     if (reasoningDepth !== undefined || userToggledDepth) {
       return buildDemoVerificationTrace(activeDepth, state);
     }
 
-    // 4) Standalone fallback: derive cleanly from state.criticRounds
     const streamScores = state.criticRounds.map((r) => r.overallScore);
     if (streamScores.length > 0) {
       const fallback = buildDemoVerificationTrace(activeDepth, state);
@@ -363,7 +359,6 @@ export function CriticArenaPanel({
       : 0;
   const passThreshold = state.latestCritic?.passScore ?? 78;
 
-  // Compute radar vectors anchored strictly to firstScore & finalScore
   const radarDimensions = useMemo(() => {
     const r1Ref = state.criticRounds[0]?.scores;
     const rFinalRef = state.criticRounds[state.criticRounds.length - 1]?.scores;
@@ -383,7 +378,6 @@ export function CriticArenaPanel({
     };
   }, [finalScore, firstScore, scoreProgression.length, state.criticRounds]);
 
-  // Available round tabs from challengerFindings
   const findingRounds = useMemo(() => {
     const set = new Set<number>();
     for (const item of unified.challengerFindings) {
@@ -402,12 +396,11 @@ export function CriticArenaPanel({
     return filtered.length > 0 ? filtered : unified.challengerFindings;
   }, [selectedRoundFilter, unified.challengerFindings]);
 
-  // Observe host theme & studio data-gb-theme changes so ECharts stays in parity
   useEffect(() => {
     const el = radarContainerRef.current;
     if (!el || typeof MutationObserver === 'undefined') return;
 
-    const studio = el.closest('.gb-studio');
+    const studio = el.closest('.gr-gb-studio, .gb-studio');
     const observer = new MutationObserver(() => {
       setThemeRevision((prev) => prev + 1);
     });
@@ -415,7 +408,7 @@ export function CriticArenaPanel({
     if (studio) {
       observer.observe(studio, {
         attributes: true,
-        attributeFilter: ['data-gb-theme', 'class'],
+        attributeFilter: ['data-gb-theme', 'data-theme', 'class'],
       });
     }
     observer.observe(document.documentElement, {
@@ -426,14 +419,13 @@ export function CriticArenaPanel({
     return () => observer.disconnect();
   }, []);
 
-  // Initialize ECharts instance once + ResizeObserver
   useEffect(() => {
     if (IS_JSDOM) return;
     const container = radarContainerRef.current;
     if (!container) return;
 
     let resizeObserver: ResizeObserver | null = null;
-    let rafId: number | null = null;
+    let resizeTimer: number | null = null;
 
     try {
       const instance = echarts.init(container, undefined, { renderer: 'canvas' });
@@ -442,11 +434,15 @@ export function CriticArenaPanel({
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver((entries) => {
           const width = entries[0]?.contentRect.width ?? container.clientWidth;
-          setIsCompactRadar(width > 0 && width < 360);
-          if (rafId !== null) window.cancelAnimationFrame(rafId);
-          rafId = window.requestAnimationFrame(() => {
+          if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(() => {
+            resizeTimer = null;
+            setIsCompactRadar((prev) => {
+              const next = width > 0 && width < 380;
+              return prev === next ? prev : next;
+            });
             chartInstanceRef.current?.resize();
-          });
+          }, 60);
         });
         resizeObserver.observe(container);
       }
@@ -455,14 +451,13 @@ export function CriticArenaPanel({
     }
 
     return () => {
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       resizeObserver?.disconnect();
       chartInstanceRef.current?.dispose();
       chartInstanceRef.current = null;
     };
   }, []);
 
-  // Sync ECharts 5D radar cleanly with single-source scores and theme palette
   useEffect(() => {
     if (IS_JSDOM) return;
     const container = radarContainerRef.current;
@@ -483,19 +478,19 @@ export function CriticArenaPanel({
           value: toRadarVector(radarDimensions.initial),
           name: `初稿 ${firstScore} 分`,
           symbol: 'circle',
-          symbolSize: 5,
+          symbolSize: 5.5,
           lineStyle: {
-            color: palette.amber,
-            width: 1.75,
+            color: palette.accent,
+            width: 2,
             type: 'dashed',
           },
           itemStyle: {
-            color: palette.amber,
+            color: palette.accent,
             borderColor: palette.tooltipBg,
             borderWidth: 1.5,
           },
           areaStyle: {
-            color: palette.amberArea,
+            color: palette.accentArea,
           },
         });
       }
@@ -509,10 +504,10 @@ export function CriticArenaPanel({
           value: toRadarVector(radarDimensions.final),
           name: finalLabel,
           symbol: 'circle',
-          symbolSize: 5.5,
+          symbolSize: 6,
           lineStyle: {
-            color: palette.cyan,
-            width: 2.2,
+            color: palette.emerald,
+            width: 2.4,
             type: 'solid',
           },
           itemStyle: {
@@ -539,34 +534,34 @@ export function CriticArenaPanel({
             backgroundColor: palette.tooltipBg,
             borderColor: palette.tooltipBorder,
             borderWidth: 1,
-            padding: [8, 10],
+            padding: [10, 12],
             textStyle: {
               color: palette.text,
-              fontSize: 12,
+              fontSize: 13,
             },
           },
           legend: {
             bottom: 0,
-            itemWidth: 12,
+            itemWidth: 14,
             itemHeight: 8,
-            itemGap: 14,
+            itemGap: 16,
             textStyle: {
               color: palette.textSecondary,
-              fontSize: 11,
+              fontSize: 13,
             },
           },
           radar: {
-            center: ['50%', '46%'],
-            radius: isCompactRadar ? '48%' : '54%',
+            center: ['50%', '45%'],
+            radius: isCompactRadar ? '50%' : '56%',
             splitNumber: 4,
-            axisNameGap: 6,
+            axisNameGap: 8,
             indicator: DIMENSION_META.map((dim) => ({
               name: dim.label,
               max: 100,
             })),
             axisName: {
               color: palette.text,
-              fontSize: isCompactRadar ? 10.5 : 11,
+              fontSize: 13,
               fontWeight: 500,
             },
             axisLine: { lineStyle: { color: palette.axisLine } },
@@ -589,32 +584,36 @@ export function CriticArenaPanel({
 
   return (
     <section
-      aria-label="红蓝对抗自检与推理深度"
+      aria-label="多轮自检与推理深度"
       className={cn('space-y-5', className)}
     >
       {/* Header Row: Title + AI Reasoning Depth Switcher + Unified Score Readout */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-[var(--gr-accent)]" />
             <h3
-              className="text-sm font-semibold tracking-tight"
-              style={{ color: 'var(--gb-text)' }}
+              className="text-[20px] font-semibold tracking-tight"
+              style={{ color: 'var(--gr-ink-1)' }}
             >
-              红蓝对抗自检
+              多轮自检与质量评估
             </h3>
             {finalScore !== undefined && (
               <span
-                className="gb-nums inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                className="gr-gb-nums inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[13px] font-semibold"
                 style={{
                   backgroundColor:
                     finalScore >= passThreshold
-                      ? 'var(--gb-emerald-soft)'
-                      : 'var(--gb-amber-soft)',
+                      ? 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))'
+                      : 'color-mix(in srgb, var(--gr-amber) 4%, var(--bg-surface))',
+                  borderColor:
+                    finalScore >= passThreshold
+                      ? 'var(--gr-emerald-border)'
+                      : 'var(--gr-amber-border)',
                   color:
                     finalScore >= passThreshold
-                      ? 'var(--gb-emerald)'
-                      : 'var(--gb-amber)',
+                      ? 'var(--gr-emerald)'
+                      : 'var(--gr-amber)',
                 }}
                 data-testid="critic-headline-score"
               >
@@ -631,25 +630,36 @@ export function CriticArenaPanel({
                 )}
               </span>
             )}
+            {xray && (
+              <span
+                className="gr-gb-xray-badge gr-gb-nums inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[13px] font-medium"
+                data-testid="critic-xray-badge"
+              >
+                约束证明 {unified.constraintProofs.length} 项 · {unified.roundsRun} 轮
+              </span>
+            )}
           </div>
-          <p className="text-xs" style={{ color: 'var(--gb-text-muted)' }}>
+          <p
+            className="text-[14.5px] leading-[1.65]"
+            style={{ color: 'var(--gr-ink-2)' }}
+          >
             {depthProfile.summary}
           </p>
         </div>
 
         {/* AI 思考深度 3-Segment Switcher */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-xs" style={{ color: 'var(--gb-text-muted)' }}>
-              AI 思考深度
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[13px] font-medium" style={{ color: 'var(--gr-ink-2)' }}>
+              推演深度
             </span>
             <div
               role="radiogroup"
               aria-label="AI 思考深度"
-              className="inline-flex items-center rounded-lg border p-0.5"
+              className="inline-flex items-center rounded-[10px] border p-1"
               style={{
-                borderColor: 'var(--gb-border-strong)',
-                backgroundColor: 'var(--gb-surface-subtle)',
+                borderColor: 'var(--gr-border-strong)',
+                backgroundColor: 'var(--bg-elevated)',
               }}
             >
               {DEPTH_ORDER.map((depth) => {
@@ -662,19 +672,20 @@ export function CriticArenaPanel({
                     role="radio"
                     aria-checked={isActive}
                     onClick={() => handleSelectDepth(depth)}
-                    className="relative cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors"
+                    className="relative cursor-pointer rounded-[8px] px-3 py-1 text-[13px] font-medium transition-colors"
                     style={{
-                      color: isActive ? 'var(--gb-text)' : 'var(--gb-text-secondary)',
+                      color: isActive ? 'var(--gr-ink-1)' : 'var(--gr-ink-2)',
                     }}
                   >
                     {isActive && (
                       <motion.span
-                        layoutId="gb-depth-active-pill"
+                        layoutId="gr-gb-depth-active-pill"
                         transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute inset-0 rounded-md border"
+                        className="absolute inset-0 rounded-[8px] border"
                         style={{
-                          backgroundColor: 'var(--gb-surface-elevated)',
-                          borderColor: 'var(--gb-border-strong)',
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--gr-accent-border)',
+                          boxShadow: 'var(--gr-shadow-control)',
                         }}
                       />
                     )}
@@ -690,7 +701,12 @@ export function CriticArenaPanel({
               type="button"
               onClick={onTriggerReplay}
               disabled={state.isReplaying}
-              className="gb-btn-ghost h-8 px-3 text-xs"
+              className={cn(
+                'inline-flex h-9 items-center gap-1.5 rounded-[8px] border px-3.5 text-[13px] font-medium transition-colors',
+                state.isReplaying
+                  ? 'cursor-not-allowed border-[var(--gr-border)] bg-[var(--bg-elevated)] text-[var(--gr-ink-3)]'
+                  : 'cursor-pointer border-[var(--gr-border-strong)] bg-[var(--bg-surface)] text-[var(--gr-ink-1)] hover:bg-[var(--gr-surface-hover)]',
+              )}
             >
               <Play className="h-4 w-4" />
               {state.isReplaying ? '推演中…' : '重演自检'}
@@ -699,32 +715,39 @@ export function CriticArenaPanel({
         </div>
       </div>
 
-      {/* Main 2-Column Flat Hairline Arena (Container-Aware Stacking at Narrow Widths) */}
+      {/* Main 2-Column Flat Hairline Arena */}
       <div
-        className="gb-split-arena overflow-hidden rounded-xl border"
+        className="gr-gb-split-arena overflow-hidden rounded-[12px] border"
         style={{
-          borderColor: 'var(--gb-border)',
-          backgroundColor: 'var(--gb-surface)',
+          borderColor: 'var(--gr-border)',
+          backgroundColor: 'var(--bg-surface)',
+          boxShadow: 'var(--gr-shadow-card)',
         }}
       >
         {/* Left: Score Progression Curve + 5D ECharts Radar + Dimension Breakdown */}
         <div
           className="flex min-w-0 flex-col gap-4 p-5"
-          style={{ borderColor: 'var(--gb-border)' }}
+          style={{ borderColor: 'var(--gr-border)' }}
         >
           <ScoreProgressionCurve scores={scoreProgression} />
 
-          <div className="gb-radar-shell p-1.5">
+          <div
+            className="overflow-hidden rounded-[10px] border p-2"
+            style={{
+              borderColor: 'var(--gr-border)',
+              backgroundColor: 'var(--bg-elevated)',
+            }}
+          >
             <div
               ref={radarContainerRef}
               role="img"
-              aria-label="红蓝审稿五维质量雷达图"
-              className="h-[250px] min-h-[250px] w-full"
+              aria-label="五维质量评估雷达图"
+              className="h-[280px] min-h-[280px] w-full"
             />
           </div>
 
           {radarDimensions.final && (
-            <div className="space-y-2 pt-1">
+            <div className="space-y-2.5 pt-1">
               {DIMENSION_META.map((dim) => {
                 const vInit = radarDimensions.initial?.[dim.key];
                 const vFinal = radarDimensions.final?.[dim.key] ?? 0;
@@ -732,13 +755,15 @@ export function CriticArenaPanel({
                 return (
                   <div
                     key={dim.key}
-                    className="flex items-center justify-between gap-3 text-xs"
+                    className="flex items-center justify-between gap-3 text-[13px]"
                   >
-                    <span style={{ color: 'var(--gb-text-secondary)' }}>{dim.label}</span>
-                    <div className="flex flex-1 items-center gap-2.5">
+                    <span className="w-16 shrink-0 font-medium" style={{ color: 'var(--gr-ink-2)' }}>
+                      {dim.label}
+                    </span>
+                    <div className="flex flex-1 items-center gap-3">
                       <div
-                        className="h-1.5 flex-1 overflow-hidden rounded-full"
-                        style={{ backgroundColor: 'var(--gb-track-bg)' }}
+                        className="h-2 flex-1 overflow-hidden rounded-full"
+                        style={{ backgroundColor: 'var(--bg-elevated)' }}
                       >
                         <div
                           className="h-full rounded-full transition-all duration-300"
@@ -746,20 +771,20 @@ export function CriticArenaPanel({
                             width: `${Math.min(100, vFinal)}%`,
                             backgroundColor:
                               vFinal >= passThreshold
-                                ? 'var(--gb-emerald)'
-                                : 'var(--gb-amber)',
+                                ? 'var(--gr-emerald)'
+                                : 'var(--gr-accent)',
                           }}
                         />
                       </div>
                       <span
-                        className="gb-nums w-16 text-right text-[11px]"
-                        style={{ color: 'var(--gb-text)' }}
+                        className="gr-gb-nums w-24 text-right text-[13px] font-medium"
+                        style={{ color: 'var(--gr-ink-1)' }}
                       >
                         {vInit !== undefined ? `${vInit}→${vFinal}` : `${vFinal}`}
                         {delta !== undefined && delta > 0 && (
                           <span
-                            className="ml-1"
-                            style={{ color: 'var(--gb-emerald)' }}
+                            className="ml-1.5 font-semibold"
+                            style={{ color: 'var(--gr-emerald)' }}
                           >
                             +{delta}
                           </span>
@@ -773,45 +798,46 @@ export function CriticArenaPanel({
           )}
         </div>
 
-        {/* Right: Challenger 挑刺 → 修补对比 (Flat Divide-Y Hairline List) */}
-        <div
-          className="gb-split-arena-right flex min-w-0 flex-col p-5"
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Wrench className="h-4 w-4 text-[var(--gb-text-secondary)]" />
+        {/* Right: Challenger Findings & Auto-Fixes */}
+        <div className="gr-gb-split-arena-right flex min-w-0 flex-col p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Wrench className="h-4 w-4 text-[var(--gr-ink-2)]" />
               <span
-                className="text-xs font-semibold"
-                style={{ color: 'var(--gb-text)' }}
+                className="text-[15px] font-semibold"
+                style={{ color: 'var(--gr-ink-1)' }}
               >
-                挑刺与自动修补记录
+                隐患排查与自动修补
               </span>
-              <span className="gb-nums text-xs" style={{ color: 'var(--gb-text-muted)' }}>
-                {unified.roundsRun} 轮 · {unified.challengerFindings.length} 项
+              <span
+                className="gr-gb-nums text-[13px] font-medium"
+                style={{ color: 'var(--gr-ink-2)' }}
+              >
+                已完成 {unified.roundsRun} 轮 · {unified.challengerFindings.length} 项
               </span>
             </div>
 
             {findingRounds.length > 1 && (
               <div
                 role="tablist"
-                aria-label="审稿轮次切换"
-                className="inline-flex items-center gap-1"
+                aria-label="校验轮次切换"
+                className="inline-flex flex-wrap items-center gap-1"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={selectedRoundFilter === 'all'}
                   onClick={() => setSelectedRoundFilter('all')}
-                  className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors"
+                  className="cursor-pointer rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors"
                   style={{
                     backgroundColor:
                       selectedRoundFilter === 'all'
-                        ? 'var(--gb-surface-elevated)'
+                        ? 'var(--bg-elevated)'
                         : 'transparent',
                     color:
                       selectedRoundFilter === 'all'
-                        ? 'var(--gb-text)'
-                        : 'var(--gb-text-muted)',
+                        ? 'var(--gr-ink-1)'
+                        : 'var(--gr-ink-2)',
                   }}
                 >
                   全部
@@ -825,12 +851,12 @@ export function CriticArenaPanel({
                       role="tab"
                       aria-selected={isSelected}
                       onClick={() => setSelectedRoundFilter(roundNo)}
-                      className="gb-nums cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors"
+                      className="gr-gb-nums cursor-pointer rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors"
                       style={{
                         backgroundColor: isSelected
-                          ? 'var(--gb-surface-elevated)'
+                          ? 'var(--bg-elevated)'
                           : 'transparent',
-                        color: isSelected ? 'var(--gb-text)' : 'var(--gb-text-muted)',
+                        color: isSelected ? 'var(--gr-ink-1)' : 'var(--gr-ink-2)',
                       }}
                     >
                       第 {roundNo} 轮
@@ -848,40 +874,42 @@ export function CriticArenaPanel({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.16 }}
-              className="divide-y divide-[var(--gb-border)]"
-              style={{ borderColor: 'var(--gb-border)' }}
+              className="divide-y divide-[var(--gr-border)]"
             >
               {visibleFindings.length > 0 ? (
                 visibleFindings.map((finding, idx) => (
                   <article
                     key={`${finding.round}-${finding.scenario}-${idx}`}
-                    className="space-y-2 py-3.5 first:pt-1 last:pb-1"
-                    style={{ borderColor: 'var(--gb-border)' }}
+                    className="space-y-2.5 py-4 first:pt-1 last:pb-1"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
-                        className="text-[13px] font-medium"
-                        style={{ color: 'var(--gb-text)' }}
+                        className="text-[15px] font-semibold"
+                        style={{ color: 'var(--gr-ink-1)' }}
                       >
                         {finding.scenario}
                       </span>
                       <span
-                        className="gb-nums text-[11px]"
-                        style={{ color: 'var(--gb-text-muted)' }}
+                        className="gr-gb-nums rounded-full border px-2.5 py-0.5 text-[13px] font-medium"
+                        style={{
+                          borderColor: 'var(--gr-border)',
+                          backgroundColor: 'var(--bg-elevated)',
+                          color: 'var(--gr-ink-2)',
+                        }}
                       >
                         第 {finding.round} 轮
                       </span>
                     </div>
 
-                    <div className="flex items-start gap-2 text-xs leading-relaxed">
+                    <div className="flex items-start gap-2.5 text-[14.5px] leading-[1.65]">
                       <AlertCircle
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                        style={{ color: 'var(--gb-amber)' }}
+                        className="mt-1 h-4 w-4 shrink-0"
+                        style={{ color: 'var(--gr-accent)' }}
                       />
-                      <p style={{ color: 'var(--gb-text-secondary)' }}>
+                      <p style={{ color: 'var(--gr-ink-2)' }}>
                         <span
-                          className="mr-1.5 font-medium"
-                          style={{ color: 'var(--gb-text)' }}
+                          className="mr-1.5 font-semibold"
+                          style={{ color: 'var(--gr-ink-1)' }}
                         >
                           发现的问题：
                         </span>
@@ -889,15 +917,15 @@ export function CriticArenaPanel({
                       </p>
                     </div>
 
-                    <div className="flex items-start gap-2 text-xs leading-relaxed">
+                    <div className="flex items-start gap-2.5 text-[14.5px] leading-[1.65]">
                       <Check
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                        style={{ color: 'var(--gb-emerald)' }}
+                        className="mt-1 h-4 w-4 shrink-0"
+                        style={{ color: 'var(--gr-emerald)' }}
                       />
-                      <p style={{ color: 'var(--gb-text-secondary)' }}>
+                      <p style={{ color: 'var(--gr-ink-2)' }}>
                         <span
-                          className="mr-1.5 font-medium"
-                          style={{ color: 'var(--gb-emerald)' }}
+                          className="mr-1.5 font-semibold"
+                          style={{ color: 'var(--gr-emerald)' }}
                         >
                           已自动修补：
                         </span>
@@ -908,10 +936,10 @@ export function CriticArenaPanel({
                 ))
               ) : (
                 <div
-                  className="py-10 text-center text-xs"
-                  style={{ color: 'var(--gb-text-muted)' }}
+                  className="py-10 text-center text-[14.5px]"
+                  style={{ color: 'var(--gr-ink-2)' }}
                 >
-                  点击「重放推演」查看每一轮的隐患排查与自动修补过程。
+                  点击「重演自检」查看每一轮的隐患排查与自动修补过程。
                 </div>
               )}
             </motion.div>
@@ -931,53 +959,56 @@ export function CriticArenaPanel({
             className="overflow-hidden"
           >
             <div
-              className="gb-xray-panel space-y-4 p-4 text-xs"
+              className="gr-gb-xray-panel space-y-4 p-4 text-[13px]"
               data-testid="critic-xray-proofs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-medium" style={{ color: 'var(--gb-cyan)' }}>
+                <div
+                  className="flex items-center gap-2 font-semibold"
+                  style={{ color: 'var(--gr-ai-hover)' }}
+                >
                   <Layers className="h-4 w-4" />
                   <span>数学约束证明轨迹</span>
                 </div>
-                <span style={{ color: 'var(--gb-text-muted)' }}>
+                <span className="gr-gb-nums" style={{ color: 'var(--gr-ink-2)' }}>
                   depth={unified.depth} · rounds={unified.roundsRun} · scores=[
                   {scoreProgression.join(', ')}]
                 </span>
               </div>
 
               {unified.constraintProofs.length > 0 && (
-                <div className="gb-proofs-grid">
+                <div className="gr-gb-proofs-grid">
                   {unified.constraintProofs.map((proof) => {
                     const meta = getConstraintStatusMeta(proof.status);
                     return (
                       <div
                         key={proof.rule}
-                        className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2"
+                        className="flex items-center justify-between gap-2.5 rounded-[10px] border px-3.5 py-2.5"
                         style={{
-                          borderColor: 'var(--gb-border)',
-                          backgroundColor: 'var(--gb-surface)',
+                          borderColor: 'var(--gr-border)',
+                          backgroundColor: 'var(--bg-surface)',
                         }}
                       >
                         <div className="min-w-0">
                           <div
-                            className="truncate text-[11px] font-medium"
-                            style={{ color: 'var(--gb-text)' }}
+                            className="gr-gb-nums truncate text-[13px] font-medium"
+                            style={{ color: 'var(--gr-ink-1)' }}
                             title={proof.rule}
                           >
                             {proof.rule}
                           </div>
                           <div
-                            className="text-[10px]"
-                            style={{ color: 'var(--gb-text-muted)' }}
+                            className="text-[13px]"
+                            style={{ color: 'var(--gr-ink-2)' }}
                           >
                             已核验 {proof.checkedCount} 项
                           </div>
                         </div>
                         <span
-                          className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[13px] font-medium"
                           style={{ backgroundColor: meta.bg, color: meta.color }}
                         >
-                          <CheckCircle2 className="h-3 w-3" />
+                          <CheckCircle2 className="h-3.5 w-3.5" />
                           {meta.label}
                         </span>
                       </div>
@@ -989,26 +1020,28 @@ export function CriticArenaPanel({
               {unified.musSteps.length > 0 && (
                 <div
                   className="border-t pt-3"
-                  style={{ borderColor: 'var(--gb-border)' }}
+                  style={{ borderColor: 'var(--gr-border)' }}
                 >
                   <div
-                    className="mb-1.5 text-[11px]"
-                    style={{ color: 'var(--gb-text-muted)' }}
+                    className="mb-2 text-[13px] font-medium"
+                    style={{ color: 'var(--gr-ink-2)' }}
                   >
                     约束收敛步序
                   </div>
-                  <ol className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <ol className="flex flex-wrap items-center gap-2 text-[13px]">
                     {unified.musSteps.map((step, index) => (
                       <li
                         key={`mus-step-${index}`}
-                        className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1"
+                        className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1"
                         style={{
-                          borderColor: 'var(--gb-border)',
-                          backgroundColor: 'var(--gb-surface)',
-                          color: 'var(--gb-text-secondary)',
+                          borderColor: 'var(--gr-border)',
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--gr-ink-2)',
                         }}
                       >
-                        <span style={{ color: 'var(--gb-cyan)' }}>{index + 1}.</span>
+                        <span className="gr-gb-nums font-semibold" style={{ color: 'var(--gr-ai-hover)' }}>
+                          {index + 1}.
+                        </span>
                         <span>{step}</span>
                       </li>
                     ))}
