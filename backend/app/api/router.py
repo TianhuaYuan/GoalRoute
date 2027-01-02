@@ -27,6 +27,7 @@ from app.api.routes.memory import router as memory_router
 from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.planning_quality import router as planning_quality_router
+from app.api.routes.portability import portability_router
 from app.api.routes.proposals import router as proposals_router
 from app.api.routes.simulation import router as simulation_router
 from app.api.routes.skills_dream import router as skills_dream_router
@@ -77,3 +78,4 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(benchmark_router, prefix="/api/v1")
     # GoalRoute 3.0 B5: real GitHub connector pull, RFC 5545 .ics export, weekly brief.
     app.include_router(connectors_export_router, prefix="/api/v1")
+    app.include_router(portability_router, prefix="/api/v1")
