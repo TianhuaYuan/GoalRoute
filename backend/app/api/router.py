@@ -63,3 +63,4 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(wechat_router, prefix="/api/v1")
     app.include_router(telemetry_router, prefix="/api/v1")
     app.include_router(learning_review_router, prefix="/api/v1")
+    app.include_router(__import__("app.api.routes.benchmark", fromlist=["benchmark_router"]).benchmark_router, prefix="/api/v1")
