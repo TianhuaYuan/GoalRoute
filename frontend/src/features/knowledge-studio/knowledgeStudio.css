@@ -1,0 +1,115 @@
+/* Knowledge Studio scoped motion & React Flow surface polish.
+ * Strictly consumes GoalRoute 4.0 semantic tokens (--bg-*, --gr-*) — zero isolated palettes.
+ */
+
+@keyframes ks-wave-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ks-node-halo {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--gr-accent),
+      0 0 0 6px var(--gr-accent-soft);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--gr-accent),
+      0 0 0 11px var(--gr-accent-soft);
+  }
+}
+
+.ks-root {
+  color: var(--gr-ink-1);
+  font-family: var(--gr-font-sans);
+}
+
+.ks-root input::placeholder,
+.ks-root textarea::placeholder {
+  color: var(--gr-ink-3);
+  opacity: 1;
+}
+
+.ks-wave-bar {
+  transform-origin: center bottom;
+  transition: transform 220ms var(--gr-ease-breath), opacity 220ms var(--gr-ease-breath);
+}
+
+.ks-wave-bar[data-playing='true'] {
+  animation: ks-wave-pulse var(--ks-wave-dur, 1100ms) ease-in-out var(--ks-wave-delay, 0ms) infinite;
+}
+
+.ks-concept-node[data-highlighted='true'] {
+  animation: ks-node-halo 2.2s ease-in-out infinite;
+}
+
+.ks-flow-shell .react-flow,
+.ks-flow-shell .react-flow__background {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+.ks-flow-shell .react-flow__controls {
+  background: var(--bg-surface);
+  border: 1px solid var(--gr-border-strong);
+  border-radius: var(--gr-r-control);
+  box-shadow: var(--gr-shadow-control);
+  overflow: hidden;
+}
+
+.ks-flow-shell .react-flow__controls-button {
+  width: 30px;
+  height: 30px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--gr-border);
+  color: var(--gr-ink-2);
+  fill: currentColor;
+}
+
+.ks-flow-shell .react-flow__controls-button:hover {
+  background: var(--bg-elevated);
+  color: var(--gr-ink-1);
+}
+
+.ks-flow-shell .react-flow__controls-button:last-child {
+  border-bottom: 0;
+}
+
+.ks-flow-shell .react-flow__attribution {
+  display: none;
+}
+
+.ks-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gr-border-strong) transparent;
+}
+
+.ks-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.ks-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--gr-border-strong);
+  border-radius: var(--gr-r-full);
+}
+
+.ks-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-wave-bar[data-playing='true'],
+  .ks-concept-node[data-highlighted='true'] {
+    animation: none !important;
+  }
+}
