@@ -1,13 +1,15 @@
 // Renders the items produced by chatState's reducer. Adapted from the message list in
-// huynguyengl99/pydantic-ai-ws-agent (MIT), web/src/App.tsx, rebuilt for GoalRoute 3.0
-// Dia-style copilot stream: single-line ghost ThoughtChainCapsule with 1px vertical spine,
-// restrained hairline MemoryRecallBadges, and plain-language default copy with X-Ray mode.
+// huynguyengl99/pydantic-ai-ws-agent (MIT), web/src/App.tsx, rebuilt for GoalRoute 4.0:
+// single-line ghost ThoughtChainCapsule, restrained hairline MemoryRecallBadges,
+// >=13px CJK typography floor, dual-theme tokens, 380px narrow layout, and plain-language copy.
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BookOpen, ChevronDown } from 'lucide-react';
 import type { ChatItem, ChatState } from './chatState';
 import { ApprovalCard, ToolCallCard } from './Cards';
 import { GenUiCardRenderer, type GenUiActionPayload } from './GenerativeCards';
+import { sanitizeAssistantCopy } from './replySanitizer';
+import { useNarrowContainer } from './useNarrowContainer';
 import { useXrayMode } from './useXrayMode';
 import type {
   ControlStepKey,
@@ -104,7 +106,7 @@ export interface ThoughtChainCapsuleProps {
 
 /**
  * Dia 风格单行幽灵折叠思考条：
- * - 默认零底色、零边框，单行 12px 灰字展示「已完成排期分析 · 380ms ▾」（运行中配脉冲微点）；
+ * - 默认零底色、零边框，单行 13px 次级字展示「已完成排期分析 · 380ms」（运行中配脉冲微点）；
  * - 展开时不套外框，直接以 1px 细竖脊串起人话步骤与耗时；
  * - 仅在 `data-xray="true"` 引擎盖模式下展开 CP-SAT 求解指标、Critic 五维分与 L0–L3 护栏明细。
  */
@@ -119,6 +121,7 @@ export function ThoughtChainCapsule({
 }: ThoughtChainCapsuleProps) {
   const docXray = useXrayMode();
   const xray = xrayProp ?? docXray;
+  const { ref, isNarrow } = useNarrowContainer(compact ? true : undefined);
   const [expanded, setExpanded] = useState(defaultExpanded);
   const userToggledRef = useRef(false);
   const reduceMotion = useReducedMotion();
@@ -170,13 +173,18 @@ export function ThoughtChainCapsule({
   };
 
   return (
-    <section aria-label="思考过程" className="w-full min-w-0">
+    <section
+      ref={ref}
+      aria-label="思考过程"
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className="w-full min-w-0"
+    >
       <button
         type="button"
         aria-expanded={expanded}
         onClick={handleToggle}
         data-testid="thought-chain-trigger"
-        className="group inline-flex max-w-full items-center gap-2 py-1 text-left text-[12px] leading-snug text-[var(--gr-text-muted)] transition-colors hover:text-[var(--gr-text-secondary)]"
+        className="group inline-flex max-w-full flex-wrap items-center gap-2 py-1 text-left text-[13px] leading-snug text-[var(--gr-text-muted)] transition-colors hover:text-[var(--gr-text-secondary)]"
       >
         <span
           aria-hidden
@@ -189,16 +197,17 @@ export function ThoughtChainCapsule({
                 : 'var(--gr-text-muted)',
           }}
         />
-        <span className="truncate font-normal">{summaryText}</span>
+        <span className="gr-v2-nums break-words font-normal">{summaryText}</span>
         {xray && latestSolverTelemetry && (
-          <span className="gr-v2-mono shrink-0 text-[10.5px] text-[var(--gr-text-muted)]">
+          <span className="gr-v2-mono shrink-0 text-[13px] text-[var(--gr-text-muted)]">
             [{latestSolverTelemetry.solverStatus} · {latestSolverTelemetry.solveTimeMs}ms]
           </span>
         )}
         <ChevronDown
-          className={`size-3.5 shrink-0 text-[var(--gr-text-muted)] transition-transform duration-150 ${
+          className={`size-4 shrink-0 text-[var(--gr-text-muted)] transition-transform duration-150 ${
             expanded ? 'rotate-180' : ''
           }`}
+          strokeWidth={1.5}
           aria-hidden
         />
       </button>
@@ -218,10 +227,10 @@ export function ThoughtChainCapsule({
             {/* 零外框：1px 细竖脊直接串起人话步骤与可选 X-Ray 底层参数 */}
             <div
               className={`ml-[3px] mt-1.5 border-l border-[var(--gr-border)] pl-3.5 ${
-                compact ? 'space-y-2 py-0.5' : 'space-y-2.5 py-1'
+                compact || isNarrow ? 'space-y-2 py-0.5' : 'space-y-2.5 py-1'
               }`}
             >
-              <ol className="space-y-1.5" aria-label="思考步骤明细">
+              <ol className="space-y-2" aria-label="思考步骤明细">
                 {PIPELINE_STEPS.map((slot) => {
                   const arrived = stepMap.get(slot.key);
                   const meta = arrived ? STEP_STATUS_META[arrived.status] : null;
@@ -235,11 +244,11 @@ export function ThoughtChainCapsule({
                   return (
                     <li
                       key={slot.key}
-                      className="relative flex items-center justify-between gap-3 text-[12px]"
+                      className="relative flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[13px] leading-[1.55]"
                     >
                       <span
                         aria-hidden
-                        className={`absolute -left-[17px] size-[5px] rounded-full ${
+                        className={`absolute -left-[17px] top-[9px] size-[5px] rounded-full ${
                           arrived?.status === 'running' ? 'animate-pulse' : ''
                         }`}
                         style={{
@@ -247,15 +256,15 @@ export function ThoughtChainCapsule({
                         }}
                       />
                       <span
-                        className={`truncate ${
+                        className={`min-w-0 break-words ${
                           arrived
                             ? 'text-[var(--gr-text-secondary)]'
-                            : 'text-[var(--gr-text-muted)]/70'
+                            : 'text-[var(--gr-text-muted)]'
                         }`}
                       >
                         {displayLabel}
                       </span>
-                      <span className="gr-v2-mono shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+                      <span className="gr-v2-mono shrink-0 text-[13px] text-[var(--gr-text-muted)]">
                         {arrived?.durationMs !== undefined
                           ? `${arrived.durationMs}ms`
                           : meta
@@ -271,7 +280,7 @@ export function ThoughtChainCapsule({
 
               {/* 默认视图：1 行克制人话风险与安全提示；不堆砌研发黑话 */}
               {!xray && latestCriticEval?.findings[0] && (
-                <p className="border-t border-[var(--gr-border)] pt-2 text-[11.5px] leading-relaxed text-[var(--gr-text-muted)]">
+                <p className="break-words border-t border-[var(--gr-border)] pt-2 text-[13px] leading-[1.6] text-[var(--gr-text-muted)]">
                   复核提示：{latestCriticEval.findings[0].vulnerability}；
                   <span className="text-[var(--gr-text-secondary)]">
                     {latestCriticEval.findings[0].minimumChange}
@@ -280,7 +289,7 @@ export function ThoughtChainCapsule({
               )}
 
               {!xray && latestGuardrailEval && (
-                <p className="text-[11.5px] text-[var(--gr-text-muted)]">
+                <p className="break-words text-[13px] leading-[1.6] text-[var(--gr-text-muted)]">
                   {latestGuardrailEval.overall === 'blocked'
                     ? '安全拦截：当前操作触发保护规则，未自动修改计划。'
                     : latestGuardrailEval.overall === 'warn'
@@ -291,10 +300,10 @@ export function ThoughtChainCapsule({
 
               {/* X-Ray 引擎盖模式：展示 CP-SAT / Critic 五维 / Guardrail L0–L3 原始参数 */}
               {xray && latestSolverTelemetry && (
-                <div className="border-t border-[var(--gr-border)] pt-2 text-[11px]">
+                <div className="border-t border-[var(--gr-border)] pt-2 text-[13px]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[var(--gr-text-muted)]">CP-SAT 求解遥测</span>
-                    <span className="gr-v2-mono text-[var(--gr-text-secondary)]">
+                    <span className="gr-v2-mono break-words text-[var(--gr-text-secondary)]">
                       {latestSolverTelemetry.solverStatus} · {latestSolverTelemetry.solveTimeMs}ms ·
                       Gap {(latestSolverTelemetry.optimalityGap * 100).toFixed(1)}% ·{' '}
                       {latestSolverTelemetry.variantsCount} 方案
@@ -304,8 +313,8 @@ export function ThoughtChainCapsule({
               )}
 
               {xray && latestCriticEval && (
-                <div className="space-y-1 border-t border-[var(--gr-border)] pt-2 text-[11px]">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="space-y-1 border-t border-[var(--gr-border)] pt-2 text-[13px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[var(--gr-text-muted)]">
                       Critic Arena · R{latestCriticEval.round}/{latestCriticEval.maxRounds}
                     </span>
@@ -314,7 +323,7 @@ export function ThoughtChainCapsule({
                       {latestCriticEval.status}
                     </span>
                   </div>
-                  <div className="gr-v2-mono flex flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] text-[var(--gr-text-muted)]">
+                  <div className="gr-v2-mono flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-[var(--gr-text-muted)]">
                     <span>feasibility {latestCriticEval.scores.feasibility}</span>
                     <span>capacity {latestCriticEval.scores.capacity}</span>
                     <span>clarity {latestCriticEval.scores.clarity}</span>
@@ -325,16 +334,21 @@ export function ThoughtChainCapsule({
               )}
 
               {xray && latestGuardrailEval && latestGuardrailEval.checks.length > 0 && (
-                <ul className="space-y-1 border-t border-[var(--gr-border)] pt-2 text-[11px]">
+                <ul className="space-y-1.5 border-t border-[var(--gr-border)] pt-2 text-[13px]">
                   {latestGuardrailEval.checks.map((check) => (
-                    <li key={check.id} className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 text-[var(--gr-text-secondary)]">
+                    <li
+                      key={check.id}
+                      className={`flex gap-2 ${
+                        isNarrow ? 'flex-col items-start' : 'flex-wrap items-start justify-between'
+                      }`}
+                    >
+                      <span className="min-w-0 break-words text-[var(--gr-text-secondary)]">
                         <span className="gr-v2-mono mr-1.5 text-[var(--gr-text-muted)]">
                           [{check.tier}]
                         </span>
                         {check.label}
                       </span>
-                      <span className="shrink-0 text-[10.5px] text-[var(--gr-text-muted)]">
+                      <span className="shrink-0 text-[13px] text-[var(--gr-text-muted)]">
                         {check.message}
                       </span>
                     </li>
@@ -400,19 +414,20 @@ export function MemoryRecallBadges({
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((prev) => !prev)}
-        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-[12px] text-[var(--gr-text-muted)] transition-colors hover:text-[var(--gr-text-secondary)]"
+        className="inline-flex max-w-full flex-wrap items-center gap-1.5 py-0.5 text-left text-[13px] text-[var(--gr-text-muted)] transition-colors hover:text-[var(--gr-text-secondary)]"
       >
-        <BookOpen className="size-3 shrink-0" aria-hidden />
-        <span>参考记忆 · {totalCount} 条</span>
+        <BookOpen className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+        <span className="gr-v2-nums">参考记忆 · {totalCount} 条</span>
         {xray && latestOptimismRatio !== undefined && (
-          <span className="gr-v2-mono text-[10.5px] text-[var(--gr-text-muted)]">
+          <span className="gr-v2-mono text-[13px] text-[var(--gr-text-muted)]">
             · optimismRatio {latestOptimismRatio.toFixed(2)}×
           </span>
         )}
         <ChevronDown
-          className={`size-3.5 shrink-0 transition-transform duration-150 ${
+          className={`size-4 shrink-0 transition-transform duration-150 ${
             expanded ? 'rotate-180' : ''
           }`}
+          strokeWidth={1.5}
           aria-hidden
         />
       </button>
@@ -431,22 +446,22 @@ export function MemoryRecallBadges({
           >
             <ul
               className={`ml-[5px] mt-1 border-l border-[var(--gr-border)] pl-3 ${
-                compact ? 'space-y-1.5 py-0.5' : 'space-y-2 py-1'
+                compact ? 'space-y-2 py-0.5' : 'space-y-2.5 py-1'
               }`}
             >
               {items.map((item) => (
-                <li key={item.memoryId} className="text-[12px] leading-relaxed">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-[var(--gr-text-secondary)]">
+                <li key={item.memoryId} className="text-[13px] leading-[1.6]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[13px] font-medium text-[var(--gr-text-secondary)]">
                       {MEMORY_KIND_LABELS[item.kind.toUpperCase()] ?? item.kind}
                     </span>
                     {xray && (
-                      <span className="gr-v2-mono text-[10px] text-[var(--gr-text-muted)]">
+                      <span className="gr-v2-mono text-[13px] text-[var(--gr-text-muted)]">
                         {item.memoryId}
                       </span>
                     )}
                   </div>
-                  <p className="text-[var(--gr-text-muted)]">{item.content}</p>
+                  <p className="break-words text-[var(--gr-text-muted)]">{item.content}</p>
                 </li>
               ))}
             </ul>
@@ -459,10 +474,12 @@ export function MemoryRecallBadges({
 
 function Item({
   item,
+  xray,
   onDecide,
   onGenUiAction,
 }: {
   item: ChatItem;
+  xray?: boolean;
   onDecide?: (id: string, approved: boolean) => void;
   onGenUiAction?: (payload: GenUiActionPayload) => void;
 }) {
@@ -470,26 +487,28 @@ function Item({
     case 'user':
       return (
         <div className="flex justify-end">
-          <div className="max-w-[82%] whitespace-pre-wrap rounded-[14px] bg-[var(--gr-surface-subtle)] px-3.5 py-2 text-sm text-[var(--gr-text)]">
+          <div className="max-w-[85%] break-words whitespace-pre-wrap rounded-[12px] bg-[var(--gr-surface-subtle)] px-3.5 py-2.5 text-[14.5px] leading-[1.65] text-[var(--gr-text)]">
             {item.text}
           </div>
         </div>
       );
-    case 'assistant':
+    case 'assistant': {
+      const cleanText = sanitizeAssistantCopy(item.text, { xray });
       return (
         <p
-          className="whitespace-pre-wrap text-sm leading-[1.7] text-[var(--gr-text)]"
+          className="break-words whitespace-pre-wrap text-[14.5px] leading-[1.65] text-[var(--gr-text)]"
           data-streaming={item.streaming || undefined}
         >
-          {item.text}
+          {cleanText}
           {item.streaming && (
             <span
               aria-label="正在输入"
-              className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-[var(--gr-text-secondary)]"
+              className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-[var(--gr-text-secondary)]"
             />
           )}
         </p>
       );
+    }
     case 'tool':
       return <ToolCallCard item={item} />;
     case 'approval':
@@ -498,7 +517,7 @@ function Item({
       return (
         <p
           role="alert"
-          className="border-l-2 border-[var(--gr-danger)] pl-3 py-1 text-sm text-[var(--gr-danger)]"
+          className="break-words border-l-2 border-[var(--gr-danger)] py-1 pl-3 text-[14.5px] leading-[1.65] text-[var(--gr-danger)]"
         >
           {item.detail}
         </p>
@@ -509,6 +528,7 @@ function Item({
           cardType={item.cardType}
           title={item.title}
           data={item.data}
+          xray={xray}
           onAction={onGenUiAction}
         />
       );
@@ -555,9 +575,9 @@ export function ChatStreamView({
       Boolean(state.latestGuardrailEval));
 
   return (
-    <div className="aui flex flex-col gap-5" aria-live="polite">
+    <div className="aui flex min-w-0 flex-col gap-5" aria-live="polite">
       {hasWhitebox && (
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <ThoughtChainCapsule
             controlSteps={controlSteps}
             latestSolverTelemetry={state.latestSolverTelemetry ?? null}
@@ -573,6 +593,7 @@ export function ChatStreamView({
         <Item
           key={item.id}
           item={item}
+          xray={xray}
           onDecide={onDecide}
           onGenUiAction={onGenUiAction}
         />

@@ -35,32 +35,42 @@ interface OrbitParticle {
   midY: number;
   size: number;
   delay: number;
-  tone: 'cyan' | 'ai' | 'text';
+  tone: 'accent' | 'ai' | 'text';
 }
 
 const CORE_X = 180;
 const CORE_Y = 78;
 
 const ORBIT_PARTICLES: ReadonlyArray<OrbitParticle> = [
-  { id: 1, startX: 46, startY: 54, midX: 112, midY: 36, size: 3.4, delay: 0.0, tone: 'cyan' },
+  { id: 1, startX: 46, startY: 54, midX: 112, midY: 36, size: 3.4, delay: 0.0, tone: 'accent' },
   { id: 2, startX: 314, startY: 102, midX: 252, midY: 118, size: 3.2, delay: 0.06, tone: 'ai' },
   { id: 3, startX: 78, startY: 122, midX: 130, midY: 110, size: 2.8, delay: 0.12, tone: 'text' },
-  { id: 4, startX: 290, startY: 36, midX: 236, midY: 42, size: 3.4, delay: 0.08, tone: 'cyan' },
+  { id: 4, startX: 290, startY: 36, midX: 236, midY: 42, size: 3.4, delay: 0.08, tone: 'accent' },
   { id: 5, startX: 142, startY: 18, midX: 162, midY: 42, size: 2.6, delay: 0.16, tone: 'ai' },
-  { id: 6, startX: 222, startY: 140, midX: 202, midY: 114, size: 2.8, delay: 0.2, tone: 'cyan' },
+  { id: 6, startX: 222, startY: 140, midX: 202, midY: 114, size: 2.8, delay: 0.2, tone: 'accent' },
   { id: 7, startX: 36, startY: 96, midX: 104, midY: 94, size: 2.4, delay: 0.24, tone: 'text' },
   { id: 8, startX: 326, startY: 66, midX: 258, midY: 72, size: 2.6, delay: 0.18, tone: 'ai' },
-  { id: 9, startX: 114, startY: 26, midX: 146, midY: 48, size: 2.2, delay: 0.28, tone: 'cyan' },
+  { id: 9, startX: 114, startY: 26, midX: 146, midY: 48, size: 2.2, delay: 0.28, tone: 'accent' },
   { id: 10, startX: 250, startY: 128, midX: 218, midY: 104, size: 2.4, delay: 0.3, tone: 'text' },
   { id: 11, startX: 98, startY: 134, midX: 144, midY: 108, size: 2.2, delay: 0.14, tone: 'ai' },
-  { id: 12, startX: 266, startY: 24, midX: 222, midY: 50, size: 2.5, delay: 0.22, tone: 'cyan' },
+  { id: 12, startX: 266, startY: 24, midX: 222, midY: 50, size: 2.5, delay: 0.22, tone: 'accent' },
 ];
 
 const PARTICLE_COLORS: Record<OrbitParticle['tone'], string> = {
-  cyan: 'var(--gr-cyan)',
+  accent: 'var(--gr-amber)',
   ai: 'var(--gr-ai)',
   text: 'var(--gr-text)',
 };
+
+const DEBUG_HASH_SLUG_RE = /#[a-z][a-z0-9_-]{2,}/gi;
+
+function sanitizeHumanSkillCopy(text: string): string {
+  return text
+    .replace(DEBUG_HASH_SLUG_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s·\-—:：]+|[\s·\-—]+$/g, '')
+    .trim();
+}
 
 function readXrayFlag(): boolean {
   if (typeof document === 'undefined') return false;
@@ -124,14 +134,14 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   return false;
 }
 
-function formatUpdatedTime(raw: string): string {
+function formatChineseUpdatedTime(raw: string): string {
   const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return raw;
+  if (Number.isNaN(parsed.getTime())) return '刚刚更新';
   const month = String(parsed.getMonth() + 1).padStart(2, '0');
   const day = String(parsed.getDate()).padStart(2, '0');
   const hour = String(parsed.getHours()).padStart(2, '0');
   const minute = String(parsed.getMinutes()).padStart(2, '0');
-  return `${month}-${day} ${hour}:${minute}`;
+  return `${month}/${day} ${hour}:${minute}`;
 }
 
 function StarOrbitConvergenceStage({ reducedMotion }: { reducedMotion: boolean }) {
@@ -142,26 +152,21 @@ function StarOrbitConvergenceStage({ reducedMotion }: { reducedMotion: boolean }
       animate={{ opacity: 1, y: 0 }}
       exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
       transition={{ duration: reducedMotion ? 0.14 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className="relative overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-5 py-6"
+      className="gr-surface-card relative overflow-hidden rounded-[12px] px-5 py-6"
       role="status"
       aria-live="polite"
       aria-label="正在进行深度复盘与星轨凝结"
     >
       <div className="mx-auto flex max-w-[440px] flex-col items-center">
-        <svg
-          viewBox="0 0 360 156"
-          className="h-[144px] w-full"
-          aria-hidden="true"
-        >
+        <svg viewBox="0 0 360 156" className="h-[144px] w-full" aria-hidden="true">
           <defs>
             <radialGradient id="gr-dream-core-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="var(--gr-cyan)" stopOpacity="0.28" />
-              <stop offset="52%" stopColor="var(--gr-ai)" stopOpacity="0.12" />
+              <stop offset="0%" stopColor="var(--gr-amber)" stopOpacity="0.28" />
+              <stop offset="52%" stopColor="var(--gr-ai)" stopOpacity="0.14" />
               <stop offset="100%" stopColor="var(--gr-ai)" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Subtle orbital rings readable in both Obsidian dark & Alabaster light */}
           <ellipse
             cx={CORE_X}
             cy={CORE_Y}
@@ -193,7 +198,6 @@ function StarOrbitConvergenceStage({ reducedMotion }: { reducedMotion: boolean }
             strokeWidth="0.8"
           />
 
-          {/* Soft core aura */}
           <motion.circle
             cx={CORE_X}
             cy={CORE_Y}
@@ -210,7 +214,6 @@ function StarOrbitConvergenceStage({ reducedMotion }: { reducedMotion: boolean }
             }}
           />
 
-          {/* Converging starlight particles along orbital trajectories */}
           {ORBIT_PARTICLES.map((particle) =>
             reducedMotion ? (
               <circle
@@ -246,13 +249,12 @@ function StarOrbitConvergenceStage({ reducedMotion }: { reducedMotion: boolean }
             ),
           )}
 
-          {/* Expanding hairline ripple when particles reach nucleus */}
           {!reducedMotion ? (
             <motion.circle
               cx={CORE_X}
               cy={CORE_Y}
               fill="none"
-              stroke="var(--gr-cyan)"
+              stroke="var(--gr-ai)"
               strokeWidth="1"
               initial={{ r: 8, opacity: 0 }}
               animate={{ r: [8, 52], opacity: [0, 0.6, 0] }}
@@ -260,7 +262,6 @@ function StarOrbitConvergenceStage({ reducedMotion }: { reducedMotion: boolean }
             />
           ) : null}
 
-          {/* Luminous 4-point star nucleus */}
           <motion.g
             initial={{ opacity: 0.65, scale: 0.82 }}
             animate={
@@ -274,17 +275,17 @@ function StarOrbitConvergenceStage({ reducedMotion }: { reducedMotion: boolean }
             <circle cx={CORE_X} cy={CORE_Y} r="4.5" fill="var(--gr-text)" />
             <path
               d={`M ${CORE_X} ${CORE_Y - 13} L ${CORE_X + 2.6} ${CORE_Y - 2.6} L ${CORE_X + 13} ${CORE_Y} L ${CORE_X + 2.6} ${CORE_Y + 2.6} L ${CORE_X} ${CORE_Y + 13} L ${CORE_X - 2.6} ${CORE_Y + 2.6} L ${CORE_X - 13} ${CORE_Y} L ${CORE_X - 2.6} ${CORE_Y - 2.6} Z`}
-              fill="var(--gr-cyan)"
-              opacity="0.88"
+              fill="var(--gr-amber)"
+              opacity="0.9"
             />
           </motion.g>
         </svg>
 
         <div className="mt-1 flex flex-col items-center gap-1 text-center">
-          <p className="text-[13px] font-medium text-[var(--gr-text)]">
-            正在整理最近完成的记录，凝结新的个人方法...
+          <p className="text-[14.5px] font-medium text-[var(--gr-text)]">
+            正在整理最近的专注记录，凝结新的个人方法...
           </p>
-          <p className="text-[11.5px] text-[var(--gr-text-muted)]">
+          <p className="text-[13px] text-[var(--gr-text-muted)]">
             沉淀有效节奏 · 淘汰过期习惯 · 生成明日晨报
           </p>
         </div>
@@ -301,21 +302,17 @@ export function DreamSkillsPanel({
   const xrayMode = useXrayMode();
 
   const [skills, setSkills] = useState<PersonalSkillDto[]>([]);
-  const [dataSource, setDataSource] = useState<'api' | 'demo'>('api');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Dream consolidation state
   const [consolidating, setConsolidating] = useState(false);
   const [dreamResult, setDreamResult] = useState<DreamConsolidateResultDto | null>(null);
 
-  // Per-card interaction state
   const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
   const [deletingIds, setDeletingIds] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Inline editing state
   const [editingSkillId, setEditingSkillId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editTrigger, setEditTrigger] = useState('');
@@ -347,11 +344,8 @@ export function DreamSkillsPanel({
       const res = await listPersonalSkills();
       if (unmountedRef.current) return;
       setSkills(res.data.items);
-      setDataSource(res.source);
       if (isManual) {
-        toast.success(
-          res.source === 'api' ? '已同步最新个人方法卡' : '已刷新本地演示方法卡',
-        );
+        toast.success('已同步最新个人方法卡');
       }
     } catch (err) {
       if (unmountedRef.current) return;
@@ -376,16 +370,12 @@ export function DreamSkillsPanel({
   const handleRunDreamConsolidate = async () => {
     if (consolidating) return;
     setConsolidating(true);
-    const orbitDurationMs = prefersReducedMotion ? 20 : isJsdomEnv() ? 40 : 2000;
+    const orbitDurationMs = prefersReducedMotion ? 20 : isJsdomEnv() ? 40 : 1800;
 
     try {
-      const [res] = await Promise.all([
-        runDreamConsolidate(),
-        waitMs(orbitDurationMs),
-      ]);
+      const [res] = await Promise.all([runDreamConsolidate(), waitMs(orbitDurationMs)]);
       if (unmountedRef.current) return;
       setDreamResult(res.data);
-      setDataSource(res.source);
       if (res.data.distilledSkills.length > 0) {
         setSkills(res.data.distilledSkills);
       } else {
@@ -416,7 +406,6 @@ export function DreamSkillsPanel({
     try {
       const res = await updatePersonalSkill(skill.skillId, { enabled: nextEnabled });
       if (unmountedRef.current) return;
-      setDataSource(res.source);
       setSkills((prev) =>
         prev.map((item) => (item.skillId === skill.skillId ? res.data : item)),
       );
@@ -439,9 +428,9 @@ export function DreamSkillsPanel({
 
   const handleStartEdit = (skill: PersonalSkillDto) => {
     setEditingSkillId(skill.skillId);
-    setEditTitle(skill.title);
-    setEditTrigger(skill.triggerCondition);
-    setEditStrategy(skill.strategy);
+    setEditTitle(sanitizeHumanSkillCopy(skill.title));
+    setEditTrigger(sanitizeHumanSkillCopy(skill.triggerCondition));
+    setEditStrategy(sanitizeHumanSkillCopy(skill.strategy));
     setEditError(null);
   };
 
@@ -474,7 +463,6 @@ export function DreamSkillsPanel({
         strategy: trimmedStrategy,
       });
       if (unmountedRef.current) return;
-      setDataSource(res.source);
       setSkills((prev) =>
         prev.map((item) => (item.skillId === skillId ? res.data : item)),
       );
@@ -494,15 +482,14 @@ export function DreamSkillsPanel({
     if (deletingIds[skill.skillId]) return;
     setDeletingIds((prev) => ({ ...prev, [skill.skillId]: true }));
     try {
-      const res = await deletePersonalSkill(skill.skillId);
+      await deletePersonalSkill(skill.skillId);
       if (unmountedRef.current) return;
-      setDataSource(res.source);
       setSkills((prev) => prev.filter((item) => item.skillId !== skill.skillId));
       if (editingSkillId === skill.skillId) {
         setEditingSkillId(null);
       }
       onSkillsChanged?.();
-      toast.success(`已删除方法卡「${skill.title}」`);
+      toast.success(`已删除方法卡「${sanitizeHumanSkillCopy(skill.title)}」`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '删除方法卡失败');
     } finally {
@@ -517,7 +504,8 @@ export function DreamSkillsPanel({
   };
 
   const handleCopySkillMd = async (skill: PersonalSkillDto) => {
-    const ok = await copyTextToClipboard(skill.markdownBody);
+    const cleanBody = skill.markdownBody.replace(DEBUG_HASH_SLUG_RE, '');
+    const ok = await copyTextToClipboard(cleanBody);
     if (ok) {
       setCopiedId(skill.skillId);
       if (copyTimerRef.current !== null) {
@@ -528,7 +516,7 @@ export function DreamSkillsPanel({
           setCopiedId((prev) => (prev === skill.skillId ? null : prev));
         }
       }, 2200);
-      toast.success('已复制为 SKILL.md，可直接给 Cursor、Claude 等其他 AI 使用');
+      toast.success('已复制为 SKILL.md，可直接给其他 AI 助手使用');
     } else {
       toast.error('剪贴板写入失败，请手动复制');
     }
@@ -538,7 +526,7 @@ export function DreamSkillsPanel({
     return (
       <section aria-label="个人方法卡加载中" className="space-y-6">
         <div className="h-16 animate-pulse rounded-[12px] bg-[var(--bg-surface)]" />
-        <div className="space-y-3 border-t border-[var(--gr-border)] pt-6">
+        <div className="space-y-4 border-t border-[var(--gr-border)] pt-6">
           <div className="h-32 animate-pulse rounded-[12px] bg-[var(--bg-surface)]" />
           <div className="h-32 animate-pulse rounded-[12px] bg-[var(--bg-surface)]" />
         </div>
@@ -553,17 +541,17 @@ export function DreamSkillsPanel({
         className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5"
       >
         <div className="space-y-1">
-          <p className="text-[13.5px] font-semibold text-[var(--gr-danger)]">
+          <p className="text-[14.5px] font-semibold text-[var(--gr-danger)]">
             个人方法卡暂时无法加载
           </p>
-          <p className="text-[12.5px] text-[var(--gr-text-secondary)]">{errorMessage}</p>
+          <p className="text-[13px] text-[var(--gr-text-secondary)]">{errorMessage}</p>
         </div>
         <button
           type="button"
           onClick={() => void loadSkills(false)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3.5 py-2 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
         >
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <RefreshCw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           <span>重试加载</span>
         </button>
       </section>
@@ -575,39 +563,29 @@ export function DreamSkillsPanel({
       {/* Section 1: 夜间复盘与明日晨报 */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Moon className="h-4 w-4 text-[var(--gr-ai)]" aria-hidden="true" />
-              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Moon className="h-4 w-4 text-[var(--gr-ai)]" strokeWidth={1.5} aria-hidden="true" />
+              <h3 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]">
                 夜间复盘与明日晨报
-              </h2>
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--gr-text-muted)]">
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor:
-                      dataSource === 'api' ? 'var(--gr-emerald)' : 'var(--gr-text-muted)',
-                  }}
-                />
-                <span>{dataSource === 'api' ? '实时同步' : '本地演示'}</span>
-              </span>
+              </h3>
             </div>
-            <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
-              像睡前静心复盘一样，从你最近的完成记录里总结顺手的做法，自动更新个人方法卡并生成明日晨报。
+            <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
+              从你最近的专注记录里提炼顺手的做法，自动更新个人方法卡并生成明日行动晨报。
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               aria-label="刷新个人方法卡"
               disabled={refreshing || consolidating}
               onClick={() => void loadSkills(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3.5 py-2 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing && !prefersReducedMotion ? 'animate-spin' : ''}`}
+                className={`h-4 w-4 ${refreshing && !prefersReducedMotion ? 'animate-spin' : ''}`}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
               <span>刷新</span>
@@ -617,15 +595,14 @@ export function DreamSkillsPanel({
               type="button"
               onClick={() => void handleRunDreamConsolidate()}
               disabled={consolidating}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-4 py-2 text-[13px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{consolidating ? '正在星轨凝结...' : '立即做一次深度复盘'}</span>
+              <Sparkles className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>{consolidating ? '正在整理复盘...' : '立即做一次深度复盘'}</span>
             </button>
           </div>
         </div>
 
-        {/* Star-Orbit Convergence Stage OR Morning Brief Result */}
         <AnimatePresence mode="wait" initial={false}>
           {consolidating ? (
             <StarOrbitConvergenceStage
@@ -639,37 +616,31 @@ export function DreamSkillsPanel({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5"
+              className="gr-surface-card rounded-[12px] p-5 sm:p-6"
             >
-              {/* Consolidated stats line */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--gr-text)]">
-                  <Sun className="h-4 w-4 text-[var(--gr-amber)]" aria-hidden="true" />
+                <div className="flex items-center gap-2 text-[15px] font-semibold text-[var(--gr-text)]">
+                  <Sun className="h-4 w-4 text-[var(--gr-amber)]" strokeWidth={1.5} aria-hidden="true" />
                   <span>明日晨报与最新习惯更新</span>
                 </div>
-                <div className="gr-v2-mono gr-nums flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[var(--gr-text-secondary)]">
+                <div className="gr-v2-mono gr-nums flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--gr-text-secondary)]">
                   <span>整理记忆 {dreamResult.consolidatedMemories} 条</span>
                   <span aria-hidden="true" className="text-[var(--gr-border-strong)]">
                     ·
                   </span>
-                  <span>迭代旧习惯 {dreamResult.supersededMemories} 条</span>
-                  <span aria-hidden="true" className="text-[var(--gr-border-strong)]">
-                    ·
-                  </span>
-                  <span>耗时 {dreamResult.durationMs}ms</span>
+                  <span>更新旧习惯 {dreamResult.supersededMemories} 条</span>
                 </div>
               </div>
 
-              {/* Morning Brief */}
-              <div className="mt-3.5 border-t border-[var(--gr-border)] pt-3.5">
-                <p className="text-[13px] leading-[1.7] text-[var(--gr-text)]">
-                  {dreamResult.morningBrief || '已完成今日记录整理，所有个人方法卡均处于最新状态。'}
+              <div className="mt-4 border-t border-[var(--gr-border)] pt-4">
+                <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text)]">
+                  {sanitizeHumanSkillCopy(dreamResult.morningBrief) ||
+                    '已完成今日记录整理，所有个人方法卡均处于最新状态。'}
                 </p>
               </div>
 
-              {/* X-Ray engine telemetry for sleep-time compute */}
               {xrayMode ? (
-                <div className="gr-v2-mono gr-nums mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-dashed border-[var(--gr-border-strong)] pt-3 text-[11px] text-[var(--gr-text-muted)]">
+                <div className="gr-v2-mono gr-nums mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-dashed border-[var(--gr-border-strong)] pt-3 text-[13px] text-[var(--gr-text-muted)]">
                   <span>mode=sleep_time_compute</span>
                   <span>durationMs={dreamResult.durationMs}</span>
                   <span>
@@ -688,10 +659,10 @@ export function DreamSkillsPanel({
               initial={{ opacity: 0.9 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--gr-border-strong)] pl-3.5 text-[12px] text-[var(--gr-text-secondary)]"
+              className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--gr-border-strong)] pl-4 text-[13.5px] leading-[1.6] text-[var(--gr-text-secondary)]"
             >
               <span>
-                点击右上角「立即做一次深度复盘」，即可把最近的执行记录沉淀为新的个人方法卡，并生成一份明日行动晨报。
+                点击上方「立即做一次深度复盘」，即可把最近的专注记录沉淀为新的个人方法卡，并生成一份明日行动晨报。
               </span>
             </motion.div>
           )}
@@ -701,30 +672,30 @@ export function DreamSkillsPanel({
       {/* Section 2: 我的个人方法卡 */}
       <div className="space-y-4 border-t border-[var(--gr-border)] pt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-2.5">
-            <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h4 className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
               我的个人方法卡
-            </h3>
-            <span className="gr-v2-mono gr-nums text-[12px] text-[var(--gr-text-muted)]">
+            </h4>
+            <span className="gr-v2-mono gr-nums text-[13px] text-[var(--gr-text-muted)]">
               共 {skills.length} 张 · 已启用 {enabledCount} 张
             </span>
           </div>
-          <span className="text-[11.5px] text-[var(--gr-text-muted)]">
+          <span className="text-[13px] text-[var(--gr-text-muted)]">
             启用的方法卡会自动用于日常排期，也可一键复制给其他 AI 工具
           </span>
         </div>
 
         {skills.length === 0 ? (
           <div className="rounded-[12px] border border-dashed border-[var(--gr-border-strong)] px-5 py-10 text-center">
-            <p className="text-[13.5px] font-medium text-[var(--gr-text)]">
+            <p className="text-[14.5px] font-medium text-[var(--gr-text)]">
               还没有沉淀出个人方法卡
             </p>
-            <p className="mt-1.5 text-[12px] text-[var(--gr-text-secondary)]">
-              点击上方「立即做一次深度复盘」，我会从你的执行记录中提炼第一张可复用的方法卡。
+            <p className="mt-1.5 text-[13px] text-[var(--gr-text-secondary)]">
+              点击上方「立即做一次深度复盘」，系统会从你的专注记录中提炼第一张可复用的方法卡。
             </p>
           </div>
         ) : (
-          <div className="space-y-3" role="list" aria-label="个人方法卡列表">
+          <div className="space-y-4" role="list" aria-label="个人方法卡列表">
             <AnimatePresence initial={false}>
               {skills.map((skill) => {
                 const isEditing = editingSkillId === skill.skillId;
@@ -732,6 +703,10 @@ export function DreamSkillsPanel({
                 const isDeleting = Boolean(deletingIds[skill.skillId]);
                 const isCopied = copiedId === skill.skillId;
                 const confidencePct = Math.round(skill.confidence * 100);
+                const cleanTitle = sanitizeHumanSkillCopy(skill.title) || '个人方法卡';
+                const cleanTrigger =
+                  sanitizeHumanSkillCopy(skill.triggerCondition) || '在相似任务情境下触发';
+                const cleanStrategy = sanitizeHumanSkillCopy(skill.strategy);
 
                 return (
                   <motion.article
@@ -745,36 +720,39 @@ export function DreamSkillsPanel({
                         ? { opacity: 0 }
                         : { opacity: 0, x: 18, scale: 0.97 }
                     }
-                    transition={{ duration: prefersReducedMotion ? 0.01 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    className={`rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--gr-border-strong)] sm:p-5 ${
-                      !skill.enabled && !isEditing ? 'opacity-70' : ''
+                    transition={{
+                      duration: prefersReducedMotion ? 0.01 : 0.22,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    className={`gr-surface-card rounded-[12px] p-5 sm:p-6 ${
+                      !skill.enabled && !isEditing ? 'opacity-75' : ''
                     }`}
                   >
                     {isEditing ? (
                       <form
                         onSubmit={(e) => void handleSaveEdit(e, skill.skillId)}
-                        aria-label={`编辑方法卡：${skill.title}`}
-                        className="space-y-3.5"
+                        aria-label={`编辑方法卡：${cleanTitle}`}
+                        className="space-y-4"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[12px] font-semibold text-[var(--gr-text)]">
+                          <span className="text-[14.5px] font-semibold text-[var(--gr-text)]">
                             编辑个人方法卡
                           </span>
                           <button
                             type="button"
                             onClick={handleCancelEdit}
                             aria-label="取消编辑"
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-[6px] px-2 py-1 text-[11.5px] text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[13px] text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                           >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                             <span>取消</span>
                           </button>
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <label
                             htmlFor={`skill-title-${skill.skillId}`}
-                            className="block text-[11.5px] font-medium text-[var(--gr-text-secondary)]"
+                            className="block text-[13px] font-medium text-[var(--gr-text-secondary)]"
                           >
                             方法标题
                           </label>
@@ -786,14 +764,14 @@ export function DreamSkillsPanel({
                               setEditTitle(e.target.value);
                               if (editError) setEditError(null);
                             }}
-                            className="w-full rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[13px] text-[var(--gr-text)] focus:border-[var(--gr-text)] focus:outline-none"
+                            className="w-full rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[14.5px] text-[var(--gr-text)] focus:border-[var(--gr-text)] focus:outline-none"
                           />
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <label
                             htmlFor={`skill-trigger-${skill.skillId}`}
-                            className="block text-[11.5px] font-medium text-[var(--gr-text-secondary)]"
+                            className="block text-[13px] font-medium text-[var(--gr-text-secondary)]"
                           >
                             什么时候生效
                           </label>
@@ -802,14 +780,14 @@ export function DreamSkillsPanel({
                             type="text"
                             value={editTrigger}
                             onChange={(e) => setEditTrigger(e.target.value)}
-                            className="w-full rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[12.5px] text-[var(--gr-text)] focus:border-[var(--gr-text)] focus:outline-none"
+                            className="w-full rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[14.5px] text-[var(--gr-text)] focus:border-[var(--gr-text)] focus:outline-none"
                           />
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <label
                             htmlFor={`skill-strategy-${skill.skillId}`}
-                            className="block text-[11.5px] font-medium text-[var(--gr-text-secondary)]"
+                            className="block text-[13px] font-medium text-[var(--gr-text-secondary)]"
                           >
                             具体怎么做
                           </label>
@@ -821,45 +799,45 @@ export function DreamSkillsPanel({
                               setEditStrategy(e.target.value);
                               if (editError) setEditError(null);
                             }}
-                            className="w-full resize-none rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--gr-text)] focus:border-[var(--gr-text)] focus:outline-none"
+                            className="w-full resize-none rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[14.5px] leading-[1.65] text-[var(--gr-text)] focus:border-[var(--gr-text)] focus:outline-none"
                           />
                         </div>
 
                         {editError ? (
-                          <p className="text-[12px] font-medium text-[var(--gr-danger)]">
+                          <p className="text-[13px] font-medium text-[var(--gr-danger)]">
                             {editError}
                           </p>
                         ) : null}
 
-                        <div className="flex items-center justify-end gap-2 border-t border-[var(--gr-border)] pt-3">
+                        <div className="flex items-center justify-end gap-2.5 border-t border-[var(--gr-border)] pt-4">
                           <button
                             type="button"
                             onClick={handleCancelEdit}
-                            className="cursor-pointer rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                            className="cursor-pointer rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3.5 py-2 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                           >
                             取消
                           </button>
                           <button
                             type="submit"
                             disabled={savingEdit}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-4 py-2 text-[13px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <Check className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                             <span>{savingEdit ? '保存中...' : '保存修改'}</span>
                           </button>
                         </div>
                       </form>
                     ) : (
                       <div>
-                        {/* Header row: Title + Meta + Enable Switch */}
+                        {/* 顶行：标题 + 元信息（精确对应真实专注日志条数，零 #slug 调试标签）+ 开关 */}
                         <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0 space-y-1">
-                            <h4 className="text-[14px] font-semibold leading-snug tracking-[-0.01em] text-[var(--gr-text)]">
-                              {skill.title}
-                            </h4>
-                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-[var(--gr-text-muted)]">
+                          <div className="min-w-0 space-y-1.5">
+                            <h5 className="text-[16px] font-semibold leading-snug tracking-[-0.015em] text-[var(--gr-text)]">
+                              {cleanTitle}
+                            </h5>
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-[var(--gr-text-muted)]">
                               <span
-                                className="inline-flex items-center gap-1 font-medium"
+                                className="inline-flex items-center gap-1.5 font-medium"
                                 style={{
                                   color: skill.enabled
                                     ? 'var(--gr-emerald)'
@@ -879,7 +857,9 @@ export function DreamSkillsPanel({
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className="gr-v2-mono gr-nums">
-                                来源 {skill.sourceLogCount} 条记录
+                                {skill.sourceLogCount > 0
+                                  ? `提炼自 ${skill.sourceLogCount} 次专注记录`
+                                  : '手动维护方法卡'}
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className="gr-v2-mono gr-nums">
@@ -889,7 +869,7 @@ export function DreamSkillsPanel({
                                 ·
                               </span>
                               <span className="gr-v2-mono gr-nums hidden sm:inline">
-                                更新于 {formatUpdatedTime(skill.updatedAt)}
+                                更新于 {formatChineseUpdatedTime(skill.updatedAt)}
                               </span>
                             </div>
                           </div>
@@ -899,65 +879,62 @@ export function DreamSkillsPanel({
                               type="button"
                               role="switch"
                               aria-checked={skill.enabled}
-                              aria-label={`启用方法卡：${skill.title}`}
+                              aria-label={`启用方法卡：${cleanTitle}`}
                               disabled={isToggling}
                               onClick={() => void handleToggleEnabled(skill)}
-                              className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                              className="relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                               style={{
                                 backgroundColor: skill.enabled
-                                  ? 'var(--gr-text)'
+                                  ? 'var(--gr-emerald)'
                                   : 'var(--bg-elevated)',
                                 borderColor: skill.enabled
-                                  ? 'var(--gr-text)'
+                                  ? 'var(--gr-emerald)'
                                   : 'var(--gr-border-strong)',
                               }}
                             >
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none block h-3.5 w-3.5 rounded-full transition-transform"
+                                className="pointer-events-none block h-4 w-4 rounded-full transition-transform"
                                 style={{
                                   backgroundColor: skill.enabled
                                     ? 'var(--gr-bg)'
                                     : 'var(--gr-text-muted)',
-                                  transform: skill.enabled ? 'translateX(18px)' : 'translateX(2px)',
+                                  transform: skill.enabled ? 'translateX(20px)' : 'translateX(3px)',
                                 }}
                               />
                             </button>
                           </div>
                         </div>
 
-                        {/* Body: Human Trigger & Strategy (flat hairline structure, zero inner boxes) */}
-                        <dl className="mt-3.5 space-y-2.5 text-[12.5px] leading-relaxed">
-                          <div className="grid gap-1 sm:grid-cols-[96px_1fr] sm:gap-3">
-                            <dt className="text-[11.5px] font-medium text-[var(--gr-text-muted)]">
+                        <dl className="mt-4 space-y-3 text-[14.5px] leading-[1.65]">
+                          <div className="grid gap-1 sm:grid-cols-[108px_1fr] sm:gap-3">
+                            <dt className="text-[13px] font-medium text-[var(--gr-text-muted)]">
                               什么时候生效
                             </dt>
-                            <dd className="text-[var(--gr-text-secondary)]">
-                              {skill.triggerCondition}
-                            </dd>
+                            <dd className="text-[var(--gr-text-secondary)]">{cleanTrigger}</dd>
                           </div>
-                          <div className="grid gap-1 sm:grid-cols-[96px_1fr] sm:gap-3">
-                            <dt className="text-[11.5px] font-medium text-[var(--gr-text-muted)]">
+                          <div className="grid gap-1 sm:grid-cols-[108px_1fr] sm:gap-3">
+                            <dt className="text-[13px] font-medium text-[var(--gr-text-muted)]">
                               具体怎么做
                             </dt>
-                            <dd className="text-[var(--gr-text)]">{skill.strategy}</dd>
+                            <dd className="text-[var(--gr-text)]">{cleanStrategy}</dd>
                           </div>
                         </dl>
 
-                        {/* Footer Actions */}
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-3">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-3.5">
                           <button
                             type="button"
                             onClick={() => void handleCopySkillMd(skill)}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98]"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98]"
                           >
                             {isCopied ? (
                               <Check
-                                className="h-3.5 w-3.5 text-[var(--gr-emerald)]"
+                                className="h-4 w-4 text-[var(--gr-emerald)]"
+                                strokeWidth={1.5}
                                 aria-hidden="true"
                               />
                             ) : (
-                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Copy className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                             )}
                             <span>
                               {isCopied
@@ -970,10 +947,10 @@ export function DreamSkillsPanel({
                             <button
                               type="button"
                               onClick={() => handleStartEdit(skill)}
-                              aria-label={`编辑方法卡：${skill.title}`}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                              aria-label={`编辑方法卡：${cleanTitle}`}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                             >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Pencil className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                               <span>编辑</span>
                             </button>
 
@@ -981,21 +958,20 @@ export function DreamSkillsPanel({
                               type="button"
                               disabled={isDeleting}
                               onClick={() => void handleDeleteSkill(skill)}
-                              aria-label={`删除方法卡：${skill.title}`}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-rose-soft)] hover:text-[var(--gr-rose)] disabled:cursor-not-allowed disabled:opacity-50"
+                              aria-label={`删除方法卡：${cleanTitle}`}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                               <span>{isDeleting ? '删除中...' : '删除'}</span>
                             </button>
                           </div>
                         </div>
 
-                        {/* X-Ray Mode: Underlying slug, skillId, metrics & raw SKILL.md preview */}
                         {xrayMode ? (
-                          <div className="mt-3.5 space-y-2.5 border-t border-dashed border-[var(--gr-border-strong)] pt-3">
-                            <div className="gr-v2-mono gr-nums flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-[var(--gr-text-muted)]">
-                              <span className="inline-flex items-center gap-1 text-[var(--gr-cyan)]">
-                                <Code2 className="h-3 w-3" aria-hidden="true" />
+                          <div className="mt-4 space-y-2.5 border-t border-dashed border-[var(--gr-border-strong)] pt-3.5">
+                            <div className="gr-v2-mono gr-nums flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-[var(--gr-text-muted)]">
+                              <span className="inline-flex items-center gap-1.5 text-[var(--gr-cyan)]">
+                                <Code2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                                 <span>X-RAY</span>
                               </span>
                               <span>slug={skill.slug}</span>
@@ -1003,7 +979,7 @@ export function DreamSkillsPanel({
                               <span>confidence={skill.confidence.toFixed(2)}</span>
                               <span>sourceLogCount={skill.sourceLogCount}</span>
                             </div>
-                            <pre className="gr-v2-mono max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-canvas)] p-3 text-[11px] leading-relaxed text-[var(--gr-text-secondary)]">
+                            <pre className="gr-v2-mono max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-canvas)] p-3 text-[13px] leading-relaxed text-[var(--gr-text-secondary)]">
                               {skill.markdownBody}
                             </pre>
                           </div>

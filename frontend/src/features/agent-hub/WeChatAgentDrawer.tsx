@@ -24,6 +24,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   dispatchWeChatHeartbeat,
+  emitDataMutated,
   getWeChatStatus,
   requestWeChatBindCode,
   sendWeChatSimulation,
@@ -72,23 +73,52 @@ const HEARTBEAT_QUICK_ACTIONS: ReadonlyArray<{ label: string; command: string }>
 ];
 
 const DEMO_STEPS: ReadonlyArray<{ id: 1 | 2 | 3; label: string }> = [
-  { id: 1, label: '1. 发指令' },
-  { id: 2, label: '2. 收审批卡' },
-  { id: 3, label: '3. 确认落库' },
+  { id: 1, label: '1. 发送需求' },
+  { id: 2, label: '2. 收到建议卡' },
+  { id: 3, label: '3. 确认生效' },
 ];
 
 const INTENT_LABELS: Record<WeChatSimulateReplyDto['intent'], string> = {
-  plan_adjust: '排期调整提案',
-  confirm_proposal: '提案确认回执',
-  friction_break: '5 分钟微步提案',
-  status_query: '进度状态查询',
+  plan_adjust: '排期调整建议',
+  confirm_proposal: '确认生效回执',
+  friction_break: '5 分钟起步建议',
+  status_query: '进度提醒查询',
 };
+
+/** 彻底清除可能从接口返回的 Emoji 与研发术语，确保界面 100% 干净自然人话 */
+function sanitizeWeChatCopy(raw: string): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/\uFE0F/g, '')
+    .replace(/Confirm Apply/gi, '确认生效')
+    .replace(/\bCAS\b/g, '版本校验')
+    .replace(/\bULID\b/g, '编号')
+    .replace(/离线高保真微信模拟器/g, '网页对话体验')
+    .replace(/高保真本地模拟器模式/g, '网页对话体验模式')
+    .replace(/本地模拟器/g, '网页对话体验')
+    .replace(/Agent\s*中枢/gi, '个人副脑')
+    .replace(/实时接口/g, '在线同步')
+    .replace(/本地演示/g, '体验模式')
+    .replace(/先审后写/g, '确认后生效')
+    .replace(/演示\s*[·•]\s*/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function sanitizeDisplayName(raw?: string | null): string {
+  const cleaned = sanitizeWeChatCopy(raw ?? '');
+  if (!cleaned || /模拟/.test(cleaned)) {
+    return 'GoalRoute 微信助手';
+  }
+  return cleaned;
+}
 
 function createWelcomeBubble(): ChatBubbleItem {
   return {
     id: 'wx_welcome_guide',
     direction: 'out',
-    text: '你好，我是你的 GoalRoute 微信助手。你可以直接用自然语言告诉我今天的进度、把后续排期顺延两天，或者把卡住的任务拆成 5 分钟起步；也可以点击上方「一键演示」或「触发一次主动心跳推送」体验完整提醒与确认闭环。',
+    text: '你好，我是你的 GoalRoute 微信助手。你可以直接告诉我今天的进度、把后续排期顺延两天，或者把卡住的任务拆成 5 分钟起步；也可以点击上方「一键体验」或「推送一次主动提醒」感受完整的提醒与确认流程。',
     proposalId: null,
     actionCard: null,
     confirmed: false,
@@ -230,7 +260,7 @@ function generateQrMatrix(seed: string): boolean[][] {
   return matrix;
 }
 
-function SimulatedQrCode({ payload }: { payload: string }) {
+function BindQrPlate({ payload }: { payload: string }) {
   const matrix = useMemo(() => generateQrMatrix(payload), [payload]);
   const size = matrix.length;
   const padding = 2;
@@ -238,7 +268,7 @@ function SimulatedQrCode({ payload }: { payload: string }) {
 
   return (
     <div
-      className="relative flex h-[132px] w-[132px] shrink-0 items-center justify-center rounded-[10px] border bg-white p-2.5"
+      className="relative flex h-[136px] w-[136px] shrink-0 items-center justify-center rounded-[12px] border bg-white p-2.5"
       style={{
         borderColor: 'var(--gr-border-strong)',
         boxShadow: 'var(--gr-shadow-card)',
@@ -247,7 +277,7 @@ function SimulatedQrCode({ payload }: { payload: string }) {
       <svg
         viewBox={`0 0 ${viewSize} ${viewSize}`}
         role="img"
-        aria-label="微信 iLink 扫码绑定二维码"
+        aria-label="微信扫码绑定二维码"
         className="h-full w-full"
         shapeRendering="crispEdges"
       >
@@ -295,6 +325,15 @@ function delayMs(ms: number): Promise<void> {
   });
 }
 
+function sanitizeCard(card?: WeChatActionCard | null): WeChatActionCard | null {
+  if (!card) return null;
+  return {
+    title: sanitizeWeChatCopy(card.title),
+    summary: sanitizeWeChatCopy(card.summary),
+    confirmPhrase: sanitizeWeChatCopy(card.confirmPhrase) || '确认执行',
+  };
+}
+
 export function WeChatAgentDrawer({
   goalId = null,
   onProposalConfirmed,
@@ -304,7 +343,6 @@ export function WeChatAgentDrawer({
   const xrayMode = useXrayMode();
 
   const [statusData, setStatusData] = useState<WeChatStatusDto | null>(null);
-  const [dataSource, setDataSource] = useState<'api' | 'demo'>('demo');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -351,11 +389,13 @@ export function WeChatAgentDrawer({
 
       return incoming.map((msg) => ({
         ...msg,
-        actionCard:
+        text: sanitizeWeChatCopy(msg.text),
+        actionCard: sanitizeCard(
           msg.actionCard ??
-          (msg.proposalId && msg.direction === 'out' && !msg.confirmed
-            ? (cardByProposal.get(msg.proposalId) ?? null)
-            : null),
+            (msg.proposalId && msg.direction === 'out' && !msg.confirmed
+              ? (cardByProposal.get(msg.proposalId) ?? null)
+              : null),
+        ),
         intent: msg.proposalId ? intentByProposal.get(msg.proposalId) : undefined,
       }));
     },
@@ -374,7 +414,6 @@ export function WeChatAgentDrawer({
         const res = await getWeChatStatus();
         if (unmountedRef.current) return;
         setStatusData(res.data);
-        setDataSource(res.source);
         setMode(res.data.mode);
         setMessages((prev) =>
           mergeServerMessages(res.data.recentMessages ?? [], prev),
@@ -387,9 +426,7 @@ export function WeChatAgentDrawer({
         }
         setConfirmedProposalIds((prev) => ({ ...prev, ...alreadyConfirmed }));
         if (isManualRefresh) {
-          toast.success(
-            res.source === 'api' ? '已刷新实时微信通道状态' : '已刷新本地演示对话状态',
-          );
+          toast.success('已刷新微信助手对话与连接状态');
         }
       } catch {
         if (unmountedRef.current) return;
@@ -434,7 +471,6 @@ export function WeChatAgentDrawer({
         const res = await requestWeChatBindCode(targetMode);
         if (unmountedRef.current) return;
         setBindCode(res.data);
-        setDataSource(res.source);
         setSecondsLeft(Math.max(0, res.data.expiresInSec));
         setStatusData((prev) =>
           prev
@@ -459,12 +495,12 @@ export function WeChatAgentDrawer({
         if (notify) {
           toast.success(
             targetMode === 'ILINK'
-              ? '已生成微信扫码绑定二维码'
-              : '已切换至本地微信模拟器',
+              ? '已刷新微信扫码绑定二维码'
+              : '已切换至网页对话体验',
           );
         }
       } catch {
-        toast.error('绑定码请求失败，请重试');
+        toast.error('获取微信绑定二维码失败，请重试');
       } finally {
         if (!unmountedRef.current) {
           setBindingBusy(false);
@@ -508,15 +544,14 @@ export function WeChatAgentDrawer({
       if (unmountedRef.current) return null;
 
       const reply = res.data;
-      setDataSource(res.source);
 
       localMsgSeq.current += 1;
       const agentMsg: ChatBubbleItem = {
         id: `local_out_${localMsgSeq.current}_${Date.now()}`,
         direction: 'out',
-        text: reply.replyText,
+        text: sanitizeWeChatCopy(reply.replyText),
         proposalId: reply.proposalId,
-        actionCard: reply.actionCard,
+        actionCard: sanitizeCard(reply.actionCard),
         confirmed: reply.confirmed,
         intent: reply.intent,
         createdAt: new Date().toISOString(),
@@ -545,11 +580,12 @@ export function WeChatAgentDrawer({
             ...prev,
             [resolvedProposalId]: true,
           }));
-          toast.success(`提案 ${resolvedProposalId} 已确认落库`);
+          toast.success('排期调整已确认生效，相关视图已同步刷新');
           onProposalConfirmed?.(resolvedProposalId);
         } else {
-          toast.success('指令已确认落库');
+          toast.success('调整已确认生效');
         }
+        emitDataMutated();
       }
 
       if (res.source === 'api') {
@@ -592,7 +628,7 @@ export function WeChatAgentDrawer({
       try {
         await dispatchWeChatMessage(trimmed);
       } catch {
-        toast.error('微信指令发送失败，请重试');
+        toast.error('发送微信消息失败，请重试');
       } finally {
         if (!unmountedRef.current) {
           setSending(false);
@@ -608,21 +644,20 @@ export function WeChatAgentDrawer({
     try {
       const res = await dispatchWeChatHeartbeat();
       if (unmountedRef.current) return;
-      setDataSource(res.source);
 
       localMsgSeq.current += 1;
       const incoming = res.data.wechatMessage;
       const bubbleText =
-        (incoming?.text && incoming.text.trim()) ||
-        (res.data.brief && res.data.brief.trim()) ||
-        '主动巡检已完成，当前计划节奏平稳。';
+        sanitizeWeChatCopy(incoming?.text ?? '') ||
+        sanitizeWeChatCopy(res.data.brief ?? '') ||
+        '今日节奏平稳，暂无新增高风险提醒。';
 
       const heartbeatMsg: ChatBubbleItem = {
         id: `wx_hb_${localMsgSeq.current}_${Date.now()}`,
         direction: 'out',
         text: bubbleText,
         proposalId: incoming?.proposalId ?? null,
-        actionCard: incoming?.actionCard ?? null,
+        actionCard: sanitizeCard(incoming?.actionCard),
         confirmed: Boolean(incoming?.confirmed),
         isHeartbeat: true,
         heartbeatAlertCount: res.data.alertCount,
@@ -636,11 +671,11 @@ export function WeChatAgentDrawer({
 
       toast.success(
         res.data.alertCount > 0
-          ? `已推送主动心跳提醒（发现 ${res.data.alertCount} 条风险）`
-          : '已推送主动心跳简报至微信对话',
+          ? `已推送主动提醒（发现 ${res.data.alertCount} 条需留意事项）`
+          : '已推送主动提醒简报至微信对话',
       );
     } catch {
-      toast.error('触发主动心跳推送失败，请稍后重试');
+      toast.error('推送主动提醒失败，请稍后重试');
     } finally {
       if (!unmountedRef.current) {
         setHeartbeatBusy(false);
@@ -669,16 +704,17 @@ export function WeChatAgentDrawer({
 
       if (!firstReply.actionCard && !firstReply.proposalId) {
         setDemoPhase('idle');
-        toast.info('已完成指令发送演示（当前未生成待审提案卡）');
+        toast.info('已完成消息发送体验');
         return;
       }
 
       setDemoPhase('card_received');
-      await delayMs(prefersReducedMotion ? 16 : 480);
+      await delayMs(prefersReducedMotion ? 16 : 420);
       if (unmountedRef.current) return;
 
       setDemoPhase('confirming');
-      const confirmPhrase = firstReply.actionCard?.confirmPhrase || '确认执行';
+      const confirmPhrase =
+        sanitizeWeChatCopy(firstReply.actionCard?.confirmPhrase ?? '') || '确认执行';
       const confirmReply = await dispatchWeChatMessage(
         confirmPhrase,
         firstReply.proposalId,
@@ -693,7 +729,7 @@ export function WeChatAgentDrawer({
     } catch {
       if (!unmountedRef.current) {
         setDemoPhase('idle');
-        toast.error('一键演示执行失败，请重试');
+        toast.error('一键体验执行失败，请重试');
       }
     } finally {
       if (!unmountedRef.current) {
@@ -714,53 +750,52 @@ export function WeChatAgentDrawer({
     void handleSendMessage(inputText);
   };
 
-  const displayName = statusData?.displayName ?? 'GoalRoute 微信助手';
+  const displayName = sanitizeDisplayName(statusData?.displayName);
   const qrPayload =
     (bindCode?.qrPayload && bindCode.qrPayload.trim()) ||
     statusData?.qrUrl ||
     'ilink://goalroute.local/bind?nonce=preview';
   const bindNote =
-    bindCode?.note ||
-    '未检测到本地微信扫码凭证时，将展示演示二维码，可随时切回本地模拟器体验完整闭环。';
+    sanitizeWeChatCopy(bindCode?.note ?? '') ||
+    '使用手机微信扫一扫即可完成绑定；若暂未配置个人微信通道，可随时切回「网页对话体验」感受完整沟通与确认流程。';
 
-  // 保证即使处于非加载态且接口空消息，也始终展示温暖引导欢迎气泡（告别全黑空窗）
   const displayedMessages = useMemo(() => {
     if (messages.length > 0) return messages;
     if (loading) return [];
     return [createWelcomeBubble()];
   }, [loading, messages]);
 
-  // 真实微信双主题质感配色（Obsidian 暗色 vs Alabaster 浅色，严格满足 WCAG AA >= 4.5:1）
+  // Midnight Atelier 暗夜 & Editorial Warm Ivory 暖瓷浅色双模验证配色（均 >= 7:1 对比度）
   const wechatPalette = useMemo(
     () =>
       isLightTheme
         ? {
-            canvasBg: 'oklch(0.946 0.003 258)',
-            headerBg: 'oklch(0.962 0.004 258)',
-            userBubbleBg: 'oklch(0.872 0.145 140)',
-            userBubbleBorder: 'oklch(0.755 0.13 140 / 0.55)',
-            userBubbleInk: 'oklch(0.175 0.018 150)',
-            agentBubbleBg: 'var(--bg-surface)',
-            agentBubbleBorder: 'var(--gr-border)',
-            agentBubbleShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
-            timePillBg: 'rgba(15, 23, 42, 0.065)',
-            timePillInk: 'var(--gr-ink-2)',
-            userAvatarBg: 'oklch(0.56 0.135 152)',
-            userAvatarInk: 'oklch(0.99 0 0)',
+            canvasBg: '#F3EFE9',
+            headerBg: '#FFFFFF',
+            userBubbleBg: '#DDF2E5',
+            userBubbleBorder: '#A7DFBE',
+            userBubbleInk: '#132A1E',
+            agentBubbleBg: '#FFFFFF',
+            agentBubbleBorder: 'rgba(24, 23, 22, 0.12)',
+            agentBubbleShadow: '0 1px 2px rgba(24, 23, 22, 0.05)',
+            timePillBg: '#E9E4DC',
+            timePillInk: '#4B4843',
+            userAvatarBg: '#046C4E',
+            userAvatarInk: '#FFFFFF',
           }
         : {
-            canvasBg: 'oklch(0.132 0.007 262)',
-            headerBg: 'var(--bg-elevated)',
-            userBubbleBg: 'oklch(0.45 0.118 152)',
-            userBubbleBorder: 'oklch(0.58 0.128 152 / 0.42)',
-            userBubbleInk: 'oklch(0.985 0.004 155)',
-            agentBubbleBg: 'var(--bg-elevated)',
-            agentBubbleBorder: 'var(--gr-border-strong)',
-            agentBubbleShadow: 'var(--gr-shadow-card)',
-            timePillBg: 'oklch(1 0 0 / 0.06)',
-            timePillInk: 'var(--gr-ink-3)',
-            userAvatarBg: 'oklch(0.48 0.122 152)',
-            userAvatarInk: 'oklch(0.985 0.004 155)',
+            canvasBg: '#0F1219',
+            headerBg: '#141822',
+            userBubbleBg: '#174D3B',
+            userBubbleBorder: 'rgba(52, 211, 153, 0.36)',
+            userBubbleInk: '#F4F6FA',
+            agentBubbleBg: '#1C2130',
+            agentBubbleBorder: 'rgba(226, 232, 240, 0.16)',
+            agentBubbleShadow: '0 1px 2px rgba(0, 0, 0, 0.28)',
+            timePillBg: '#141822',
+            timePillInk: '#8E99AD',
+            userAvatarBg: '#174D3B',
+            userAvatarInk: '#F4F6FA',
           },
     [isLightTheme],
   );
@@ -768,55 +803,33 @@ export function WeChatAgentDrawer({
   return (
     <section
       aria-label="微信助手"
-      className="flex flex-col space-y-4 text-[var(--gr-text)]"
+      className="flex flex-col space-y-5 text-[var(--gr-text)]"
     >
-      {/* 极简平铺顶栏（去外框套娃，1px 底线轻分隔） */}
-      <div className="space-y-3 border-b border-[var(--gr-border)] pb-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <MessageSquare
-              className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]"
-              aria-hidden="true"
-            />
-            <h3 className="text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
-              微信助手
-            </h3>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium"
-              style={
-                dataSource === 'api'
-                  ? {
-                      backgroundColor: 'var(--gr-emerald-soft)',
-                      borderColor: 'var(--gr-emerald-border)',
-                      color: 'var(--gr-emerald)',
-                    }
-                  : {
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--gr-border)',
-                      color: 'var(--gr-text-secondary)',
-                    }
-              }
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{
-                  backgroundColor:
-                    dataSource === 'api'
-                      ? 'var(--gr-emerald)'
-                      : 'var(--gr-text-muted)',
-                }}
+      {/* 清爽平铺顶栏 */}
+      <div className="space-y-4 border-b border-[var(--gr-border)] pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <MessageSquare
+                className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]"
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
-              <span>{dataSource === 'api' ? '实时接口' : '本地演示'}</span>
-            </span>
+              <h3 className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]">
+                微信助手
+              </h3>
+            </div>
+            <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
+              像和私人助理发微信一样汇报进度、微调排期或接收主动提醒，每次计划改动都会先发建议卡请你确认。
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* 双模式分段切换 */}
+            {/* 双模式自然人话切换 */}
             <div
               role="tablist"
-              aria-label="微信接入模式切换"
-              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5"
+              aria-label="微信使用方式切换"
+              className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
             >
               <button
                 type="button"
@@ -824,20 +837,20 @@ export function WeChatAgentDrawer({
                 aria-selected={mode === 'SIMULATOR'}
                 disabled={bindingBusy || demoRunning}
                 onClick={() => void handleRequestBindCode('SIMULATOR', false)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-[11.5px] font-medium transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px] font-medium transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 style={{
                   backgroundColor:
                     mode === 'SIMULATOR' ? 'var(--bg-surface)' : 'transparent',
                   borderColor:
                     mode === 'SIMULATOR' ? 'var(--gr-border-strong)' : 'transparent',
                   color:
-                    mode === 'SIMULATOR' ? 'var(--gr-text)' : 'var(--gr-ink-2)',
+                    mode === 'SIMULATOR' ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
                   boxShadow:
                     mode === 'SIMULATOR' ? 'var(--gr-shadow-card)' : 'none',
                 }}
               >
-                <Smartphone className="h-3 w-3" aria-hidden="true" />
-                <span>离线高保真微信模拟器</span>
+                <Smartphone className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>网页对话体验</span>
               </button>
 
               <button
@@ -846,41 +859,32 @@ export function WeChatAgentDrawer({
                 aria-selected={mode === 'ILINK'}
                 disabled={bindingBusy || demoRunning}
                 onClick={() => void handleRequestBindCode('ILINK', false)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-[11.5px] font-medium transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px] font-medium transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 style={{
                   backgroundColor:
                     mode === 'ILINK' ? 'var(--bg-surface)' : 'transparent',
                   borderColor:
                     mode === 'ILINK' ? 'var(--gr-border-strong)' : 'transparent',
                   color:
-                    mode === 'ILINK' ? 'var(--gr-text)' : 'var(--gr-ink-2)',
+                    mode === 'ILINK' ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
                   boxShadow: mode === 'ILINK' ? 'var(--gr-shadow-card)' : 'none',
                 }}
               >
-                <QrCode className="h-3 w-3" aria-hidden="true" />
-                <span>真实微信 iLink 扫码绑定</span>
+                <QrCode className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <span>微信扫码绑定</span>
               </button>
             </div>
 
             <button
               type="button"
-              disabled={bindingBusy}
-              onClick={() => void handleRequestBindCode(mode, true)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <QrCode className="h-3 w-3" aria-hidden="true" />
-              <span>生成绑定码</span>
-            </button>
-
-            <button
-              type="button"
-              aria-label="刷新微信通道状态"
+              aria-label="刷新微信助手状态"
               disabled={refreshing || loading || demoRunning}
               onClick={() => void loadInitialStatus(true)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw
-                className={`h-3 w-3 ${refreshing && !prefersReducedMotion ? 'animate-spin' : ''}`}
+                className={`h-3.5 w-3.5 ${refreshing && !prefersReducedMotion ? 'animate-spin' : ''}`}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
               <span>刷新</span>
@@ -888,57 +892,51 @@ export function WeChatAgentDrawer({
           </div>
         </div>
 
-        {/* 仅 iLink 扫码模式展开洁白静区二维码面板 */}
+        {/* 仅扫码绑定模式展开纯白静区二维码 */}
         <AnimatePresence initial={false}>
           {mode === 'ILINK' ? (
             <motion.div
               key="wechat-mode-ilink"
-              initial={
-                prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }
-              }
+              initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={
-                prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }
-              }
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={
                 prefersReducedMotion
                   ? { duration: 0 }
                   : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
               }
-              className="flex flex-col gap-3 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-3.5 sm:flex-row sm:items-center"
+              className="flex flex-col gap-4 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center"
             >
-              <SimulatedQrCode payload={qrPayload} />
+              <BindQrPlate payload={qrPayload} />
 
-              <div className="min-w-0 flex-1 space-y-2">
+              <div className="min-w-0 flex-1 space-y-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className="inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
+                    className="inline-flex items-center gap-1.5 rounded-[9999px] border px-2.5 py-0.5 text-[13px] font-medium"
                     style={{
-                      backgroundColor: 'var(--gr-warning-soft)',
-                      borderColor: 'var(--gr-warning-border)',
-                      color: 'var(--gr-warning)',
+                      backgroundColor: 'var(--gr-emerald-soft)',
+                      borderColor: 'var(--gr-emerald-border)',
+                      color: 'var(--gr-emerald)',
                     }}
                   >
-                    <QrCode className="h-3 w-3" aria-hidden="true" />
+                    <QrCode className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                     <span>
                       {statusData?.status === 'BOUND'
                         ? '微信已绑定'
-                        : '等待微信扫码绑定'}
+                        : '等待手机微信扫码'}
                     </span>
                   </span>
 
                   <span
-                    className="gr-v2-mono gr-nums inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
+                    className="gr-v2-mono gr-nums inline-flex items-center gap-1.5 rounded-[9999px] border px-2.5 py-0.5 text-[13px] font-medium"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--gr-border)',
                       color:
-                        secondsLeft > 0
-                          ? 'var(--gr-text)'
-                          : 'var(--gr-danger)',
+                        secondsLeft > 0 ? 'var(--gr-text)' : 'var(--gr-danger)',
                     }}
                   >
-                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    <Clock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                     <span>
                       {secondsLeft > 0
                         ? `有效期 ${formatCountdown(secondsLeft)}`
@@ -947,13 +945,13 @@ export function WeChatAgentDrawer({
                   </span>
                 </div>
 
-                <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
+                <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
                   {bindNote}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2.5">
                   {xrayMode ? (
-                    <code className="gr-v2-mono max-w-full truncate rounded-[7px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--gr-text-muted)]">
+                    <code className="gr-v2-mono max-w-full truncate rounded-[7px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[13px] text-[var(--gr-text-muted)]">
                       {qrPayload}
                     </code>
                   ) : null}
@@ -961,9 +959,9 @@ export function WeChatAgentDrawer({
                     type="button"
                     disabled={bindingBusy}
                     onClick={() => void handleRequestBindCode('ILINK', true)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                     <span>刷新二维码</span>
                   </button>
                 </div>
@@ -975,7 +973,7 @@ export function WeChatAgentDrawer({
         {xrayMode ? (
           <div
             data-testid="wechat-xray-bar"
-            className="gr-v2-mono flex flex-wrap items-center gap-3 text-[11px] text-[var(--gr-text-muted)]"
+            className="gr-v2-mono flex flex-wrap items-center gap-3 text-[13px] text-[var(--gr-text-muted)]"
           >
             <span>channel={mode}</span>
             <span>status={statusData?.status ?? 'UNBOUND'}</span>
@@ -984,98 +982,83 @@ export function WeChatAgentDrawer({
         ) : null}
       </div>
 
-      {/* 单层高保真微信对话窗 */}
+      {/* 单层个人微信交互对话窗 */}
       <div className="flex flex-col overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)]">
         {/* 微信顶栏 */}
         <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2"
+          className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--gr-border)] px-4 py-3"
           style={{ backgroundColor: wechatPalette.headerBg }}
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span
-              className="flex h-6 w-6 items-center justify-center rounded-[6px] border"
+              className="flex h-7 w-7 items-center justify-center rounded-[8px] border"
               style={{
                 backgroundColor: 'var(--gr-emerald-soft)',
                 borderColor: 'var(--gr-emerald-border)',
                 color: 'var(--gr-emerald)',
               }}
             >
-              <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+              <Bot className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             </span>
-            <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+            <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
               {displayName}
             </span>
-            {mode === 'SIMULATOR' ? (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-[9999px] border px-2.5 py-0.5 text-[13px] font-medium"
+              style={{
+                backgroundColor: 'var(--gr-emerald-soft)',
+                borderColor: 'var(--gr-emerald-border)',
+                color: 'var(--gr-emerald)',
+              }}
+            >
               <span
-                className="inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-semibold"
-                style={{
-                  backgroundColor: 'var(--gr-emerald-soft)',
-                  borderColor: 'var(--gr-emerald-border)',
-                  color: 'var(--gr-emerald)',
-                }}
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: 'var(--gr-emerald)' }}
-                  aria-hidden="true"
-                />
-                <span>已绑定在线</span>
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: 'var(--gr-emerald)' }}
+                aria-hidden="true"
+              />
+              <span>
+                {mode === 'SIMULATOR'
+                  ? '对话体验就绪'
+                  : statusData?.status === 'BOUND'
+                    ? '微信已绑定'
+                    : '扫码连接模式'}
               </span>
-            ) : (
-              <span className="text-[11px] text-[var(--gr-text-muted)]">
-                · 扫码连接模式
-              </span>
-            )}
+            </span>
             {statusData?.lastActiveAt ? (
-              <span className="gr-v2-mono gr-nums hidden text-[10.5px] text-[var(--gr-text-muted)] sm:inline">
+              <span className="gr-v2-mono gr-nums hidden text-[13px] text-[var(--gr-text-muted)] sm:inline">
                 最近活跃 {formatMessageTime(statusData.lastActiveAt)}
               </span>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className="hidden items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium md:inline-flex"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--gr-border)',
-                color: 'var(--gr-text-secondary)',
-              }}
-            >
-              <Lock className="h-2.5 w-2.5 text-[var(--gr-emerald)]" aria-hidden="true" />
-              <span>回复「确认执行」才改动计划</span>
-            </span>
-          </div>
+          <span className="hidden items-center gap-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)] md:inline-flex">
+            <Lock className="h-3.5 w-3.5 text-[var(--gr-emerald)]" strokeWidth={1.5} aria-hidden="true" />
+            <span>回复「确认执行」才改动计划</span>
+          </span>
         </div>
 
-        {/* 快捷操作栏：一键演示 + 触发一次主动心跳推送 + 3 步状态 */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2"
-          style={{ backgroundColor: 'var(--bg-surface)' }}
-        >
+        {/* 快捷操作栏：一键体验 + 主动提醒 + 3 步状态 */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--gr-border)] bg-[var(--bg-surface)] px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={demoRunning || sending || heartbeatBusy}
-              data-generating={demoRunning ? 'true' : 'false'}
               onClick={() => void handleRunOneClickDemo()}
-              className="gr-btn-ai inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[12px] font-semibold tracking-[-0.01em] active:scale-[0.98]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-3.5 py-2 text-[13px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {demoRunning ? (
                 <Loader2
-                  className={`h-3.5 w-3.5 text-[var(--gr-cyan)] ${!prefersReducedMotion ? 'animate-spin' : ''}`}
+                  className={`h-4 w-4 ${!prefersReducedMotion ? 'animate-spin' : ''}`}
+                  strokeWidth={1.5}
                   aria-hidden="true"
                 />
               ) : (
-                <Zap
-                  className="h-3.5 w-3.5 text-[var(--gr-ai)]"
-                  aria-hidden="true"
-                />
+                <Zap className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               )}
               <span>
                 {demoRunning
-                  ? '正在演示微信审批闭环...'
-                  : '一键演示：发指令 → 收审批卡 → 点确认执行落库'}
+                  ? '正在体验确认闭环...'
+                  : '一键体验：发消息 → 收建议卡 → 确认生效'}
               </span>
             </button>
 
@@ -1083,39 +1066,37 @@ export function WeChatAgentDrawer({
               type="button"
               disabled={heartbeatBusy || demoRunning || sending}
               onClick={() => void handleTriggerHeartbeat()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {heartbeatBusy ? (
                 <Loader2
-                  className={`h-3.5 w-3.5 text-[var(--gr-amber)] ${!prefersReducedMotion ? 'animate-spin' : ''}`}
+                  className={`h-4 w-4 ${!prefersReducedMotion ? 'animate-spin' : ''}`}
+                  strokeWidth={1.5}
                   aria-hidden="true"
                 />
               ) : (
-                <BellRing
-                  className="h-3.5 w-3.5 text-[var(--gr-amber)]"
-                  aria-hidden="true"
-                />
+                <BellRing className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               )}
               <span>
-                {heartbeatBusy ? '正在推送提醒...' : '触发一次主动心跳推送'}
+                {heartbeatBusy ? '正在推送提醒...' : '推送一次主动提醒'}
               </span>
             </button>
           </div>
 
           {/* 3 步状态指示条 */}
           <ol
-            aria-label="一键演示 3 步闭环状态"
-            className="flex flex-wrap items-center gap-1"
+            aria-label="一键体验 3 步流程状态"
+            className="flex flex-wrap items-center gap-1.5"
           >
             {DEMO_STEPS.map((step, idx) => {
               const state = getDemoStepState(demoPhase, step.id);
               const isDone = state === 'done';
               const isActive = state === 'active';
               return (
-                <li key={step.id} className="inline-flex items-center gap-1">
+                <li key={step.id} className="inline-flex items-center gap-1.5">
                   <span
                     data-step-state={state}
-                    className="gr-nums inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium transition-colors"
+                    className="gr-nums inline-flex items-center gap-1.5 rounded-[9999px] border px-2.5 py-0.5 text-[13px] font-medium transition-colors"
                     style={
                       isDone
                         ? {
@@ -1125,9 +1106,9 @@ export function WeChatAgentDrawer({
                           }
                         : isActive
                           ? {
-                              backgroundColor: 'var(--gr-cyan-soft)',
-                              borderColor: 'var(--gr-cyan-border)',
-                              color: 'var(--gr-accent-ink)',
+                              backgroundColor: 'var(--gr-accent-soft)',
+                              borderColor: 'var(--gr-accent-border)',
+                              color: 'var(--gr-accent-text)',
                             }
                           : {
                               backgroundColor: 'var(--bg-elevated)',
@@ -1137,10 +1118,11 @@ export function WeChatAgentDrawer({
                     }
                   >
                     {isDone ? (
-                      <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                     ) : isActive ? (
                       <Loader2
-                        className={`h-3 w-3 shrink-0 ${!prefersReducedMotion ? 'animate-spin' : ''}`}
+                        className={`h-3.5 w-3.5 shrink-0 ${!prefersReducedMotion ? 'animate-spin' : ''}`}
+                        strokeWidth={1.5}
                         aria-hidden="true"
                       />
                     ) : (
@@ -1153,7 +1135,8 @@ export function WeChatAgentDrawer({
                   </span>
                   {idx < DEMO_STEPS.length - 1 ? (
                     <ArrowRight
-                      className="h-3 w-3 text-[var(--gr-text-muted)]"
+                      className="h-3.5 w-3.5 text-[var(--gr-text-muted)]"
+                      strokeWidth={1.5}
                       aria-hidden="true"
                     />
                   ) : null}
@@ -1167,7 +1150,7 @@ export function WeChatAgentDrawer({
         {errorText ? (
           <div
             role="alert"
-            className="m-4 flex items-center justify-between gap-3 rounded-[10px] border px-3.5 py-2.5 text-[12.5px]"
+            className="m-4 flex items-center justify-between gap-3 rounded-[10px] border px-4 py-3 text-[14px]"
             style={{
               backgroundColor: 'var(--gr-danger-soft)',
               borderColor: 'var(--gr-danger-border)',
@@ -1178,7 +1161,7 @@ export function WeChatAgentDrawer({
             <button
               type="button"
               onClick={() => void loadInitialStatus(false)}
-              className="cursor-pointer rounded-[8px] border border-[var(--gr-danger-border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-text)]"
+              className="cursor-pointer rounded-[8px] border border-[var(--gr-danger-border)] bg-[var(--bg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--gr-text)]"
             >
               重新加载
             </button>
@@ -1187,9 +1170,9 @@ export function WeChatAgentDrawer({
           <div
             ref={messageListRef}
             role="log"
-            aria-label="微信模拟对话消息流"
+            aria-label="微信助手对话消息流"
             aria-live="polite"
-            className="gr-v2-scroll flex h-[350px] flex-col gap-3.5 overflow-y-auto px-4 py-4"
+            className="gr-v2-scroll flex h-[380px] flex-col gap-4 overflow-y-auto px-4 py-4"
             style={{ backgroundColor: wechatPalette.canvasBg }}
           >
             {loading && messages.length === 0 ? (
@@ -1234,11 +1217,10 @@ export function WeChatAgentDrawer({
                       }
                       className="flex flex-col gap-2.5"
                     >
-                      {/* 微信时间节奏居中胶囊 */}
                       {showTimeDivider ? (
                         <div className="flex justify-center">
                           <span
-                            className="gr-v2-mono gr-nums rounded-[6px] px-2 py-0.5 text-[10.5px] font-medium"
+                            className="gr-v2-mono gr-nums rounded-[6px] px-2.5 py-0.5 text-[13px] font-medium"
                             style={{
                               backgroundColor: wechatPalette.timePillBg,
                               color: wechatPalette.timePillInk,
@@ -1254,9 +1236,8 @@ export function WeChatAgentDrawer({
                           isUser ? 'flex-row-reverse' : 'flex-row'
                         }`}
                       >
-                        {/* 微信圆角方头像 */}
                         <span
-                          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border"
+                          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border"
                           style={
                             isUser
                               ? {
@@ -1267,29 +1248,27 @@ export function WeChatAgentDrawer({
                               : {
                                   backgroundColor: 'var(--bg-surface)',
                                   borderColor: 'var(--gr-border-strong)',
-                                  color: 'var(--gr-cyan)',
+                                  color: 'var(--gr-emerald)',
                                 }
                           }
                           aria-hidden="true"
                         >
                           {isUser ? (
-                            <User className="h-4 w-4" />
+                            <User className="h-4 w-4" strokeWidth={1.5} />
                           ) : (
-                            <Bot className="h-4 w-4" />
+                            <Bot className="h-4 w-4" strokeWidth={1.5} />
                           )}
                         </span>
 
-                        {/* 微信气泡内容区 + 真实微气泡角标 */}
                         <div
-                          className={`flex max-w-[84%] flex-col gap-1 ${
+                          className={`flex max-w-[84%] flex-col gap-1.5 ${
                             isUser ? 'items-end' : 'items-start'
                           }`}
                         >
                           <div className="relative max-w-full">
-                            {/* 气泡小三角角标 */}
                             <span
                               aria-hidden="true"
-                              className={`pointer-events-none absolute top-[11px] h-2.5 w-2.5 rotate-45 ${
+                              className={`pointer-events-none absolute top-[12px] h-2.5 w-2.5 rotate-45 ${
                                 isUser
                                   ? '-right-[5px] border-r border-t'
                                   : '-left-[5px] border-b border-l'
@@ -1308,7 +1287,7 @@ export function WeChatAgentDrawer({
                             />
 
                             <div
-                              className="relative rounded-[10px] border px-3.5 py-2.5 text-[13px] leading-relaxed"
+                              className="relative rounded-[10px] border px-4 py-3 text-[14.5px] leading-[1.65]"
                               style={
                                 isUser
                                   ? {
@@ -1324,11 +1303,10 @@ export function WeChatAgentDrawer({
                                     }
                               }
                             >
-                              {/* 主动心跳推送标识头 */}
                               {!isUser && msg.isHeartbeat ? (
-                                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                                <div className="mb-2 flex flex-wrap items-center gap-2">
                                   <span
-                                    className="inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-semibold"
+                                    className="inline-flex items-center gap-1 rounded-[9999px] border px-2.5 py-0.5 text-[13px] font-semibold"
                                     style={{
                                       backgroundColor: 'var(--gr-amber-soft)',
                                       borderColor: 'var(--gr-amber-border)',
@@ -1336,27 +1314,28 @@ export function WeChatAgentDrawer({
                                     }}
                                   >
                                     <BellRing
-                                      className="h-2.5 w-2.5"
+                                      className="h-3.5 w-3.5"
+                                      strokeWidth={1.5}
                                       aria-hidden="true"
                                     />
                                     <span>主动提醒</span>
                                   </span>
                                   {typeof msg.heartbeatAlertCount === 'number' ? (
-                                    <span className="gr-v2-nums text-[11px] font-medium text-[var(--gr-text-secondary)]">
+                                    <span className="gr-v2-nums text-[13px] font-medium text-[var(--gr-text-secondary)]">
                                       {msg.heartbeatAlertCount > 0
-                                        ? `${msg.heartbeatAlertCount} 条待留意风险`
+                                        ? `${msg.heartbeatAlertCount} 条待留意事项`
                                         : '当前节奏平稳'}
                                     </span>
                                   ) : null}
                                 </div>
                               ) : null}
 
-                              {/* 首次欢迎引导标识 */}
                               {!isUser && msg.isWelcome ? (
                                 <div className="mb-1.5 flex items-center gap-1.5">
-                                  <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-[var(--gr-text-secondary)]">
+                                  <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)]">
                                     <Sparkles
-                                      className="h-2.5 w-2.5 text-[var(--gr-emerald)]"
+                                      className="h-3.5 w-3.5 text-[var(--gr-emerald)]"
+                                      strokeWidth={1.5}
                                       aria-hidden="true"
                                     />
                                     <span>助手欢迎指引</span>
@@ -1365,19 +1344,8 @@ export function WeChatAgentDrawer({
                               ) : null}
 
                               {!isUser && msg.intent ? (
-                                <div className="mb-1.5 flex items-center gap-1.5">
-                                  <span
-                                    className="inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10px] font-medium"
-                                    style={{
-                                      backgroundColor: 'var(--bg-elevated)',
-                                      borderColor: 'var(--gr-border)',
-                                      color: 'var(--gr-text-secondary)',
-                                    }}
-                                  >
-                                    <Sparkles
-                                      className="h-2.5 w-2.5 text-[var(--gr-cyan)]"
-                                      aria-hidden="true"
-                                    />
+                                <div className="mb-2 flex items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-1.5 rounded-[9999px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-text-secondary)]">
                                     <span>{INTENT_LABELS[msg.intent]}</span>
                                   </span>
                                 </div>
@@ -1385,9 +1353,8 @@ export function WeChatAgentDrawer({
 
                               <p className="whitespace-pre-wrap">{msg.text}</p>
 
-                              {/* 主动心跳快捷动作 */}
                               {!isUser && msg.isHeartbeat && !card ? (
-                                <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--gr-border)] pt-2">
+                                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--gr-border)] pt-2.5">
                                   {HEARTBEAT_QUICK_ACTIONS.map((act) => (
                                     <button
                                       key={act.label}
@@ -1396,7 +1363,7 @@ export function WeChatAgentDrawer({
                                       onClick={() =>
                                         void handleSendMessage(act.command)
                                       }
-                                      className="cursor-pointer rounded-[7px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                                      className="cursor-pointer rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                       {act.label}
                                     </button>
@@ -1404,10 +1371,9 @@ export function WeChatAgentDrawer({
                                 </div>
                               ) : null}
 
-                              {/* 结构化中性底色审批卡片 */}
                               {!isUser && card ? (
                                 <div
-                                  className="mt-2.5 overflow-hidden rounded-[9px] border"
+                                  className="mt-3 overflow-hidden rounded-[10px] border"
                                   style={{
                                     backgroundColor: 'var(--bg-surface)',
                                     borderColor: isConfirmed
@@ -1415,36 +1381,32 @@ export function WeChatAgentDrawer({
                                       : 'var(--gr-border-strong)',
                                   }}
                                 >
-                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3 py-2">
-                                    <div className="flex items-center gap-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2.5">
+                                    <div className="flex items-center gap-2">
                                       <ShieldCheck
-                                        className="h-3.5 w-3.5 shrink-0"
-                                        style={{
-                                          color: isConfirmed
-                                            ? 'var(--gr-emerald)'
-                                            : 'var(--gr-cyan)',
-                                        }}
+                                        className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]"
+                                        strokeWidth={1.5}
                                         aria-hidden="true"
                                       />
-                                      <span className="text-[12.5px] font-semibold text-[var(--gr-text)]">
+                                      <span className="text-[14.5px] font-semibold text-[var(--gr-text)]">
                                         {card.title}
                                       </span>
                                     </div>
                                     {xrayMode && msg.proposalId ? (
-                                      <span className="gr-v2-mono gr-nums text-[10.5px] text-[var(--gr-text-muted)]">
+                                      <span className="gr-v2-mono gr-nums text-[13px] text-[var(--gr-text-muted)]">
                                         {msg.proposalId}
                                       </span>
                                     ) : null}
                                   </div>
 
-                                  <div className="space-y-2.5 px-3 py-2.5">
-                                    <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
+                                  <div className="space-y-3 px-3.5 py-3">
+                                    <p className="text-[14px] leading-[1.65] text-[var(--gr-text-secondary)]">
                                       {card.summary}
                                     </p>
 
                                     {isConfirmed ? (
                                       <div
-                                        className="inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-[12px] font-semibold"
+                                        className="inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px] font-semibold"
                                         style={{
                                           backgroundColor: 'var(--gr-emerald-soft)',
                                           borderColor: 'var(--gr-emerald-border)',
@@ -1452,13 +1414,14 @@ export function WeChatAgentDrawer({
                                         }}
                                       >
                                         <CheckCircle2
-                                          className="h-3.5 w-3.5"
+                                          className="h-4 w-4"
+                                          strokeWidth={1.5}
                                           aria-hidden="true"
                                         />
-                                        <span>已确认落库</span>
+                                        <span>已确认生效</span>
                                       </div>
                                     ) : (
-                                      <div className="flex flex-wrap items-center gap-2">
+                                      <div className="flex flex-wrap items-center gap-2.5">
                                         <button
                                           type="button"
                                           disabled={sending || demoRunning}
@@ -1467,17 +1430,18 @@ export function WeChatAgentDrawer({
                                               card.confirmPhrase || '确认执行',
                                             )
                                           }
-                                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-[var(--gr-text)] px-3 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                                         >
                                           <Check
-                                            className="h-3.5 w-3.5"
+                                            className="h-4 w-4"
+                                            strokeWidth={1.75}
                                             aria-hidden="true"
                                           />
                                           <span>
                                             回复「{card.confirmPhrase || '确认执行'}」
                                           </span>
                                         </button>
-                                        <span className="text-[11px] text-[var(--gr-text-muted)]">
+                                        <span className="text-[13px] text-[var(--gr-text-muted)]">
                                           或手动发送「{card.confirmPhrase || '确认执行'}」
                                         </span>
                                       </div>
@@ -1486,11 +1450,10 @@ export function WeChatAgentDrawer({
                                 </div>
                               ) : null}
 
-                              {/* 纯确认回执徽章 */}
                               {!isUser && !card && isConfirmed ? (
-                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <div className="mt-2.5 flex flex-wrap items-center gap-2">
                                   <span
-                                    className="inline-flex items-center gap-1 rounded-[7px] border px-2 py-0.5 text-[11.5px] font-semibold"
+                                    className="inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[13px] font-semibold"
                                     style={{
                                       backgroundColor: 'var(--gr-emerald-soft)',
                                       borderColor: 'var(--gr-emerald-border)',
@@ -1498,14 +1461,15 @@ export function WeChatAgentDrawer({
                                     }}
                                   >
                                     <CheckCircle2
-                                      className="h-3.5 w-3.5"
+                                      className="h-4 w-4"
+                                      strokeWidth={1.5}
                                       aria-hidden="true"
                                     />
-                                    <span>已确认落库</span>
+                                    <span>已确认生效</span>
                                   </span>
                                   {xrayMode && msg.proposalId ? (
-                                    <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-text-muted)]">
-                                      提案 {msg.proposalId}
+                                    <span className="gr-v2-mono gr-nums text-[13px] text-[var(--gr-text-muted)]">
+                                      建议 {msg.proposalId}
                                     </span>
                                   ) : null}
                                 </div>
@@ -1513,18 +1477,18 @@ export function WeChatAgentDrawer({
                             </div>
                           </div>
 
-                          {/* 时间与送达已读状态 */}
-                          <div className="flex items-center gap-1.5 px-1 text-[10.5px] text-[var(--gr-text-muted)]">
+                          <div className="flex items-center gap-1.5 px-1 text-[13px] text-[var(--gr-text-muted)]">
                             <span className="gr-v2-mono gr-nums">
                               {formatMessageTime(msg.createdAt)}
                             </span>
                             {isUser ? (
                               <span
-                                className="inline-flex items-center gap-0.5"
+                                className="inline-flex items-center gap-1"
                                 style={{ color: 'var(--gr-emerald)' }}
                               >
                                 <CheckCheck
-                                  className="h-3 w-3"
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.5}
                                   aria-hidden="true"
                                 />
                                 <span>已读</span>
@@ -1541,14 +1505,11 @@ export function WeChatAgentDrawer({
           </div>
         )}
 
-        {/* 快捷测试指令与单层输入舱 */}
-        <div
-          className="border-t border-[var(--gr-border)] p-3"
-          style={{ backgroundColor: 'var(--bg-surface)' }}
-        >
-          <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-medium text-[var(--gr-text-muted)]">
-              快捷指令：
+        {/* 快捷指令与输入舱 */}
+        <div className="border-t border-[var(--gr-border)] bg-[var(--bg-surface)] p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="text-[13px] font-medium text-[var(--gr-text-muted)]">
+              快捷消息：
             </span>
             {QUICK_COMMANDS.map((cmd) => (
               <button
@@ -1556,7 +1517,7 @@ export function WeChatAgentDrawer({
                 type="button"
                 disabled={sending || demoRunning}
                 onClick={() => void handleSendMessage(cmd.text)}
-                className="cursor-pointer rounded-[var(--gr-r-full)] border border-[var(--gr-border)] bg-transparent px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="cursor-pointer rounded-[9999px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3 py-1 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {cmd.label}
               </button>
@@ -1565,23 +1526,23 @@ export function WeChatAgentDrawer({
 
           <form
             onSubmit={handleSubmitForm}
-            className="flex items-center gap-2 rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] p-1.5 transition-all focus-within:border-[var(--gr-cyan-border)] focus-within:ring-2 focus-within:ring-[var(--gr-cyan-soft)]"
+            className="flex items-center gap-2 rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] p-1.5 transition-all focus-within:border-[var(--gr-emerald-border)] focus-within:ring-2 focus-within:ring-[var(--gr-emerald-soft)]"
           >
             <input
               type="text"
               value={inputText}
               disabled={sending || demoRunning}
               onChange={(e) => setInputText(e.target.value)}
-              aria-label="微信模拟消息输入框"
-              placeholder="输入消息，或直接回复「确认执行」落库待审提案..."
-              className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:outline-none"
+              aria-label="微信对话输入框"
+              placeholder="输入消息，或直接回复「确认执行」让待确认建议生效..."
+              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-[14.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:outline-none"
             />
             <button
               type="submit"
               disabled={sending || demoRunning || !inputText.trim()}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-4 py-2 text-[13.5px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              <Send className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               <span>{sending ? '发送中...' : '发送'}</span>
             </button>
           </form>

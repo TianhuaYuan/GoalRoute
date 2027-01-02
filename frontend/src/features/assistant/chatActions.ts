@@ -2,6 +2,7 @@ import type { AgentMessageDto } from '../../api/adapter';
 import type { TaskStatus } from '../../types';
 import type { V2ChatMessage, V2InlineActionCard } from '../workspace/demoData';
 import { formatTimestamp } from '../../utils/format';
+import { stripSimulatedBanner } from './agui/replySanitizer';
 
 /**
  * 规划助手的「动作」：后端在助手消息的 payload.action 里放一项待确认的变更。
@@ -213,11 +214,13 @@ export function toV2ChatMessages(messages: AgentMessageDto[]): V2ChatMessage[] {
         }
       : undefined;
     const actionCard = parsed?.card ?? planCard;
-    if (!message.content.trim() && !actionCard) continue;
+    const cleanContent =
+      message.role === 'ASSISTANT' ? stripSimulatedBanner(message.content) : message.content;
+    if (!cleanContent.trim() && !actionCard) continue;
     result.push({
       id: message.messageId,
       role: message.role === 'USER' ? 'user' : 'assistant',
-      content: message.content,
+      content: cleanContent,
       timestamp: formatTimestamp(message.createdAt),
       ...(actionCard ? { actionCard } : {}),
     });
