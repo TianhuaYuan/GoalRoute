@@ -1,0 +1,309 @@
+/* GoalRoute 4.0 空间 1 个人助手旗舰首页轻量样式
+ * 严格绑定全局 tokens.css 语义令牌（--gr-* / --bg-*），绝不另起平行色系。
+ */
+
+.gr-home-root {
+  container-type: inline-size;
+  container-name: agent-home;
+  color: var(--gr-ink-1);
+}
+
+/* 光核双主题柔和色板（暗夜：羽化暖金+弥散靛蓝；暖瓷浅色：焦糖陶土+暖杏日晕） */
+.gr-home-orb {
+  --gr-orb-bloom-a: rgba(245, 166, 35, 0.52);
+  --gr-orb-bloom-b: rgba(129, 140, 248, 0.44);
+  --gr-orb-core-highlight: #fff4d6;
+  --gr-orb-core-mid: #f5a623;
+  --gr-orb-core-deep: #818cf8;
+  --gr-orb-core-edge: #4f46e5;
+  --gr-orb-sheen: #fff8eb;
+  --gr-orb-ring-a: #f5a623;
+  --gr-orb-ring-b: #818cf8;
+}
+
+[data-theme='light'] .gr-home-orb,
+.light .gr-home-orb {
+  --gr-orb-bloom-a: rgba(217, 119, 87, 0.44);
+  --gr-orb-bloom-b: rgba(245, 185, 130, 0.34);
+  --gr-orb-core-highlight: #fffaf3;
+  --gr-orb-core-mid: #e89b6c;
+  --gr-orb-core-deep: #c4572e;
+  --gr-orb-core-edge: #a83d1b;
+  --gr-orb-sheen: #fffdf9;
+  --gr-orb-ring-a: #a83d1b;
+  --gr-orb-ring-b: #d97757;
+}
+
+/* 首屏柔和天顶氛围光（克制低饱和，绝不塑料霓虹） */
+.gr-home-hero-backdrop {
+  background-image:
+    radial-gradient(48% 46% at 50% 0%, var(--gr-ambient-glow), transparent 72%),
+    radial-gradient(32% 36% at 58% 6%, var(--gr-ambient-glow-ai), transparent 76%);
+  background-repeat: no-repeat;
+}
+
+/* 居中大指挥框（Claude 整块瓷面手感 + 暗夜顶部 1px 玻璃高光边） */
+.gr-home-composer {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--gr-border-strong);
+  box-shadow:
+    var(--gr-specular-top),
+    0 10px 30px -18px rgba(0, 0, 0, 0.48);
+  transition:
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-base) var(--gr-ease-breath);
+}
+
+.gr-home-composer:focus-within {
+  border-color: var(--gr-accent-border);
+  box-shadow:
+    var(--gr-specular-top),
+    0 14px 36px -16px rgba(0, 0, 0, 0.5),
+    0 0 0 3px var(--gr-accent-soft);
+}
+
+.gr-home-composer[data-mode='council']:focus-within {
+  border-color: var(--gr-ai-border);
+  box-shadow:
+    var(--gr-specular-top),
+    0 14px 36px -16px rgba(0, 0, 0, 0.5),
+    0 0 0 3px var(--gr-ai-soft);
+}
+
+[data-theme='light'] .gr-home-composer,
+.light .gr-home-composer {
+  border-color: rgba(24, 23, 22, 0.12);
+  box-shadow:
+    0 2px 6px rgba(24, 23, 22, 0.04),
+    0 14px 34px -16px rgba(24, 23, 22, 0.1);
+}
+
+[data-theme='light'] .gr-home-composer:focus-within,
+.light .gr-home-composer:focus-within {
+  box-shadow:
+    0 4px 12px rgba(24, 23, 22, 0.06),
+    0 18px 36px -14px rgba(168, 61, 27, 0.14),
+    0 0 0 3px var(--gr-accent-soft);
+}
+
+[data-theme='light'] .gr-home-composer[data-mode='council']:focus-within,
+.light .gr-home-composer[data-mode='council']:focus-within {
+  box-shadow:
+    0 4px 12px rgba(24, 23, 22, 0.06),
+    0 18px 36px -14px rgba(67, 56, 202, 0.14),
+    0 0 0 3px var(--gr-ai-soft);
+}
+
+/* 框内三模式切换轨道与微抬升胶囊（暗夜下显性浮起，浅色下纯白瓷感） */
+.gr-home-mode-rail {
+  background-color: rgba(11, 13, 18, 0.58);
+}
+
+.gr-home-mode-pill {
+  background-color: var(--bg-elevated);
+  border: 1px solid rgba(226, 232, 240, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 2px 6px rgba(0, 0, 0, 0.32);
+}
+
+[data-theme='light'] .gr-home-mode-rail,
+.light .gr-home-mode-rail {
+  background-color: var(--bg-elevated);
+}
+
+[data-theme='light'] .gr-home-mode-pill,
+.light .gr-home-mode-pill {
+  background-color: var(--bg-surface);
+  border: 1px solid rgba(24, 23, 22, 0.11);
+  box-shadow: 0 1px 3px rgba(24, 23, 22, 0.08);
+}
+
+/* 4 枚场景快捷芯片：1440px / 1060px 单行居中收束；极窄视口 2×2 对称折行，杜绝 3+1 孤岛 */
+.gr-home-chips-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+@container agent-home (max-width: 660px) {
+  .gr-home-chips-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+}
+
+/* 顶部单行精力指标带自适应：1060px 副驾窄区左右留白大方，不挤爆 */
+.gr-home-rhythm-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.gr-home-rhythm-hint {
+  display: inline;
+}
+
+@container agent-home (max-width: 1000px) {
+  .gr-home-rhythm-strip {
+    gap: 16px;
+  }
+
+  .gr-home-rhythm-hint {
+    display: none;
+  }
+}
+
+@container agent-home (max-width: 560px) {
+  .gr-home-rhythm-strip {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 10px 16px;
+  }
+
+  .gr-home-rhythm-divider {
+    display: none;
+  }
+}
+
+/* 下方单主角双栏（@container 响应式，1440px 与展开 380px 副驾窄视口皆舒展） */
+.gr-home-deck-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+@container agent-home (max-width: 860px) {
+  .gr-home-deck-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+
+/* 唯一视觉主角「此刻优先」焦点卡：
+ * - 暗夜 Midnight Atelier：左上角 studio 级柔焦琥珀暖金光晕 + 顶部 1px 暖白玻璃高光边 + 微妙主卡抬升，一秒拉开主角 vs 配角层次
+ * - 浅色 Editorial Warm Ivory：纯白瓷卡 + overflow-hidden 精准贴合圆角的左侧 3px 焦糖陶土红边条 + 柔和暖影
+ */
+.gr-home-focus-hero {
+  background-color: #161b27;
+  border: 1px solid rgba(245, 166, 35, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 220, 0.14),
+    0 16px 38px -18px rgba(0, 0, 0, 0.56);
+  background-image:
+    radial-gradient(420px 260px at 0% 0%, rgba(245, 166, 35, 0.15), transparent 68%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 45%);
+}
+
+[data-theme='light'] .gr-home-focus-hero,
+.light .gr-home-focus-hero {
+  background-color: var(--bg-surface);
+  background-image: radial-gradient(
+    360px 220px at 0% 0%,
+    rgba(168, 61, 27, 0.045),
+    transparent 70%
+  );
+  border: 1px solid rgba(24, 23, 22, 0.1);
+  box-shadow:
+    0 2px 6px rgba(24, 23, 22, 0.04),
+    0 14px 32px -14px rgba(24, 23, 22, 0.09);
+}
+
+[data-theme='light'] .gr-home-focus-hero::before,
+.light .gr-home-focus-hero::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: var(--gr-accent);
+  z-index: 2;
+}
+
+/* 任务执行卡片 */
+.gr-home-mission-card {
+  box-shadow: var(--gr-shadow-card);
+}
+
+/* 呼吸光核微动效（严格遵守 prefers-reduced-motion） */
+@keyframes gr-orb-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+}
+
+@keyframes gr-orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gr-orb-ripple {
+  0% {
+    transform: scale(0.84);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+.gr-home-orb-core,
+.gr-home-orb-halo,
+.gr-home-orb-orbit,
+.gr-home-orb-ripple,
+.gr-home-orb-ripple-delayed {
+  transform-origin: 48px 48px;
+}
+
+.gr-home-orb-core {
+  animation: gr-orb-breathe 4.6s ease-in-out infinite;
+}
+
+.gr-home-orb[data-orb-state='idle'] .gr-home-orb-orbit {
+  animation: gr-orb-spin 28s linear infinite;
+}
+
+.gr-home-orb[data-orb-state='running'] .gr-home-orb-orbit {
+  animation: gr-orb-spin 4.2s linear infinite;
+}
+
+.gr-home-orb[data-orb-state='running'] .gr-home-orb-core {
+  animation: gr-orb-breathe 1.6s ease-in-out infinite;
+}
+
+.gr-home-orb[data-orb-state='council'] .gr-home-orb-orbit {
+  animation: gr-orb-spin 11s linear infinite;
+}
+
+.gr-home-orb-ripple {
+  animation: gr-orb-ripple 1.8s ease-out infinite;
+}
+
+.gr-home-orb-ripple-delayed {
+  animation: gr-orb-ripple 1.8s ease-out 0.65s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gr-home-orb-core,
+  .gr-home-orb-orbit,
+  .gr-home-orb-ripple,
+  .gr-home-orb-ripple-delayed {
+    animation: none !important;
+  }
+}
