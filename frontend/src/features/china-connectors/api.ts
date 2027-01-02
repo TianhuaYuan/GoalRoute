@@ -882,7 +882,14 @@ export async function pullGiteeActivity(
 function normalizeMcpPreset(raw: unknown, idx: number): ChinaMcpPreset | null {
   if (!isRecord(raw)) return null;
   const name = pickString(raw, ['name', 'title', 'displayName', 'display_name']);
-  const endpointUrl = pickString(raw, ['endpointUrl', 'endpoint_url', 'url', 'endpoint']);
+  const endpointUrl = pickString(raw, [
+    'endpointUrl',
+    'endpoint_url',
+    'endpointTemplate',
+    'endpoint_template',
+    'url',
+    'endpoint',
+  ]);
   if (!name || !endpointUrl) return null;
 
   return {

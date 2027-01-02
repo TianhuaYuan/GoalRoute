@@ -584,7 +584,7 @@
     background-color: var(--gr-kbd-bg);
     box-shadow: var(--gr-kbd-shadow);
     font-family: var(--gr-font-mono);
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1;
     font-weight: 500;
     color: var(--gr-kbd-fg);

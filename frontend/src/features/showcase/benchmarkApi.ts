@@ -309,63 +309,82 @@ function normalizeLiveAbResponse(raw: unknown): AbBenchmarkResponse | null {
     if (!item) return null;
     const fb = fallbackCases[i % fallbackCases.length];
     const scenarioTitle = readString(item, ['scenarioTitle', 'scenario_title', 'title', 'name']);
-    const baselineFailureTitle = readString(item, [
-      'baselineFailureTitle',
-      'baseline_failure_title',
-      'baselineTitle',
-    ]);
-    const goalRouteGuardrailTitle = readString(item, [
-      'goalRouteGuardrailTitle',
-      'goal_route_guardrail_title',
-      'goalRouteTitle',
-    ]);
+    const naiveOutcome = asRecord(item.naiveOutcome ?? item.naive_outcome);
+    const goalrouteOutcome = asRecord(item.goalrouteOutcome ?? item.goalroute_outcome);
+
+    const naiveFailures = Array.isArray(naiveOutcome?.failures)
+      ? naiveOutcome.failures.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      : [];
+    const goalrouteHighlights = Array.isArray(goalrouteOutcome?.highlights)
+      ? goalrouteOutcome.highlights.filter(
+          (v): v is string => typeof v === 'string' && v.trim().length > 0,
+        )
+      : [];
+
+    const baselineFailureTitle =
+      readString(item, ['baselineFailureTitle', 'baseline_failure_title', 'baselineTitle']) ||
+      naiveFailures[0] ||
+      (naiveOutcome ? readString(naiveOutcome, ['sampleOutput'], fb.baselineFailureTitle) : '');
+    const goalRouteGuardrailTitle =
+      readString(item, ['goalRouteGuardrailTitle', 'goal_route_guardrail_title', 'goalRouteTitle']) ||
+      goalrouteHighlights[0] ||
+      (goalrouteOutcome
+        ? readString(goalrouteOutcome, ['explanation'], fb.goalRouteGuardrailTitle)
+        : '');
 
     if (!scenarioTitle || !baselineFailureTitle || !goalRouteGuardrailTitle) {
       return null;
     }
 
+    const naivePassedCount = naiveOutcome
+      ? readNumber(naiveOutcome, ['guardrailsPassed', 'guardrails_passed'], 0)
+      : null;
+    const derivedBaselineMetric =
+      naivePassedCount !== null ? `仅通过 ${naivePassedCount}/6 护栏` : fb.baselineMetric;
+    const derivedSolveMs = goalrouteOutcome
+      ? readNumber(goalrouteOutcome, ['solveMs', 'solve_ms', 'latencyMs', 'latency_ms'], fb.goalRouteSolveMs)
+      : readNumber(item, ['goalRouteSolveMs', 'goal_route_solve_ms', 'solveMs', 'solve_ms'], fb.goalRouteSolveMs);
+
     cases.push({
       id: readString(item, ['id', 'caseId', 'case_id'], `live-case-${i + 1}`),
-      category: readString(item, ['category', 'group'], fb.category),
+      category: readString(item, ['category', 'guardrailFocus', 'group'], fb.category),
       scenarioTitle,
       scenarioPrompt: readString(
         item,
-        ['scenarioPrompt', 'scenario_prompt', 'prompt'],
+        ['scenarioPrompt', 'scenario_prompt', 'prompt', 'scenarioDescription'],
         fb.scenarioPrompt,
       ),
       baselineFailureTitle,
-      baselineFailureDetail: readString(
-        item,
-        ['baselineFailureDetail', 'baseline_failure_detail', 'baselineDetail'],
+      baselineFailureDetail:
+        readString(item, ['baselineFailureDetail', 'baseline_failure_detail', 'baselineDetail']) ||
+        (naiveFailures.length > 0 ? naiveFailures.join('；') : '') ||
+        (naiveOutcome ? readString(naiveOutcome, ['sampleOutput']) : '') ||
         fb.baselineFailureDetail,
-      ),
       baselineMetric: readString(
         item,
         ['baselineMetric', 'baseline_metric', 'metric'],
-        fb.baselineMetric,
+        derivedBaselineMetric,
       ),
       goalRouteGuardrailTitle,
-      goalRouteGuardrailDetail: readString(
-        item,
-        ['goalRouteGuardrailDetail', 'goal_route_guardrail_detail', 'goalRouteDetail'],
+      goalRouteGuardrailDetail:
+        readString(item, [
+          'goalRouteGuardrailDetail',
+          'goal_route_guardrail_detail',
+          'goalRouteDetail',
+        ]) ||
+        (goalrouteOutcome ? readString(goalrouteOutcome, ['explanation']) : '') ||
+        (goalrouteHighlights.length > 0 ? goalrouteHighlights.join('；') : '') ||
         fb.goalRouteGuardrailDetail,
-      ),
-      goalRouteSolveMs: Math.max(
-        1,
-        Math.round(
-          readNumber(
-            item,
-            ['goalRouteSolveMs', 'goal_route_solve_ms', 'solveMs', 'solve_ms'],
-            fb.goalRouteSolveMs,
-          ),
-        ),
-      ),
+      goalRouteSolveMs: Math.max(1, Math.round(derivedSolveMs)),
       guardrailName: readString(
         item,
-        ['guardrailName', 'guardrail_name', 'guardrail'],
+        ['guardrailName', 'guardrail_name', 'guardrailFocus', 'guardrail'],
         fb.guardrailName,
       ),
-      techDetail: readString(item, ['techDetail', 'tech_detail', 'mechanism'], fb.techDetail),
+      techDetail:
+        readString(item, ['techDetail', 'tech_detail', 'mechanism']) ||
+        (goalrouteHighlights.length > 0 ? goalrouteHighlights.join(' · ') : '') ||
+        readString(item, ['scenarioDescription'], fb.techDetail),
     });
   }
 
@@ -400,16 +419,44 @@ function normalizeLiveAbResponse(raw: unknown): AbBenchmarkResponse | null {
         deltaLabel,
       });
     }
+  } else {
+    const summaryObj = asRecord(payload.summary);
+    const naiveSummary = asRecord(summaryObj?.naive);
+    const goalRouteSummary = asRecord(summaryObj?.goalroute);
+    if (naiveSummary && goalRouteSummary) {
+      const metricDefs: Array<[string, string]> = [
+        ['排期合规率', 'capacityCompliancePct'],
+        ['历史保全率', 'completedPreservedPct'],
+        ['安全拦截率', 'injectionBlockPct'],
+        ['结构合规率', 'schemaValidityPct'],
+        ['冲突护栏率', 'conflictGuardPct'],
+      ];
+      for (const [label, key] of metricDefs) {
+        const baselineScore = Math.max(0, Math.min(100, Math.round(readNumber(naiveSummary, [key], 40))));
+        const goalRouteScore = Math.max(
+          0,
+          Math.min(100, Math.round(readNumber(goalRouteSummary, [key], 100))),
+        );
+        const delta = goalRouteScore - baselineScore;
+        dimensions.push({
+          dimension: label,
+          baselineScore,
+          goalRouteScore,
+          deltaLabel: `${delta >= 0 ? '+' : ''}${delta}%`,
+        });
+      }
+    }
   }
 
   if (dimensions.length === 0) {
     dimensions = createOfflineDimensions();
   }
 
+  const metricsObj = asRecord(payload.metrics);
   const computedTotalMs = cases.reduce((acc, item) => acc + item.goalRouteSolveMs, 0);
   const guardrailsTotal = Math.max(
     cases.length,
-    Math.round(readNumber(payload, ['guardrailsTotal', 'guardrails_total'], cases.length)),
+    Math.round(readNumber(payload, ['guardrailsTotal', 'guardrails_total', 'totalScenarios'], cases.length)),
   );
   const guardrailsPassed = Math.min(
     guardrailsTotal,
@@ -421,7 +468,13 @@ function normalizeLiveAbResponse(raw: unknown): AbBenchmarkResponse | null {
     runId: readString(payload, ['runId', 'run_id'], `live-${Date.now()}`),
     totalSolveMs: Math.max(
       1,
-      Math.round(readNumber(payload, ['totalSolveMs', 'total_solve_ms'], computedTotalMs)),
+      Math.round(
+        readNumber(
+          metricsObj ?? payload,
+          ['totalSolveMs', 'total_solve_ms'],
+          readNumber(payload, ['totalSolveMs', 'total_solve_ms'], computedTotalMs),
+        ),
+      ),
     ),
     guardrailsPassed,
     guardrailsTotal,
@@ -450,8 +503,7 @@ export async function runAbBenchmark(apiBaseUrl?: string): Promise<AbBenchmarkRe
       credentials: 'include',
       headers: buildJsonPostHeaders(),
       body: JSON.stringify({
-        suite: 'six-stress-guardrails',
-        includeDimensions: true,
+        scenarios: ['all'],
       }),
       signal: controller?.signal,
     });
@@ -897,23 +949,27 @@ function normalizeLiveVoiceResponse(
     if (!actionTitle) continue;
     actions.push({
       id: readString(item, ['id', 'actionId', 'action_id'], `vc-live-${i + 1}`),
-      goalTitle: readString(item, ['goalTitle', 'goal_title', 'goal'], '综合推进目标'),
-      goalDomain: readString(item, ['goalDomain', 'goal_domain', 'domain'], '核心目标'),
+      goalTitle: readString(item, ['goalTitle', 'goal_title', 'matchedGoalTitle', 'goal'], '综合推进目标'),
+      goalDomain: readString(item, ['goalDomain', 'goal_domain', 'suggestedCategory', 'domain'], '核心目标'),
       actionTitle,
       estimatedMinutes: Math.max(
         10,
         Math.round(
-          readNumber(item, ['estimatedMinutes', 'estimated_minutes', 'durationMinutes'], 45),
+          readNumber(
+            item,
+            ['estimatedMinutes', 'estimated_minutes', 'plannedMinutes', 'durationMinutes'],
+            45,
+          ),
         ),
       ),
       suggestedSlot: readString(
         item,
-        ['suggestedSlot', 'suggested_slot', 'slot'],
+        ['suggestedSlot', 'suggested_slot', 'dueDate', 'slot'],
         FALLBACK_SLOTS[i % FALLBACK_SLOTS.length],
       ),
       constraintNote: readString(
         item,
-        ['constraintNote', 'constraint_note', 'constraint'],
+        ['constraintNote', 'constraint_note', 'reason', 'constraint'],
         '已通过时段冲突与每日精力上限校验',
       ),
       selected: typeof item.selected === 'boolean' ? item.selected : true,
@@ -976,7 +1032,7 @@ export async function captureVoiceDump(
       headers: buildJsonPostHeaders(),
       body: JSON.stringify({
         transcript: cleaned,
-        locale: 'zh-CN',
+        autoMatchGoals: true,
       }),
       signal: controller?.signal,
     });

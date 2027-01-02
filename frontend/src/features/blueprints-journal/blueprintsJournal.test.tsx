@@ -153,7 +153,7 @@ describe('blueprints-journal API & data contracts', () => {
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('/journal/checkins')) {
+      if (url.includes('/journal/checkin')) {
         return jsonResponse({ detail: 'Not implemented yet' }, 404);
       }
       return jsonResponse({}, 404);
@@ -178,7 +178,7 @@ describe('blueprints-journal API & data contracts', () => {
     expect(summary.checkins[0]?.note).toBe('把核心状态机边界全部跑通了');
     expect(summary.insightText.length).toBeGreaterThan(10);
 
-    const postCall = fetchSpy.mock.calls.find(([url]) => String(url).includes('/journal/checkins'));
+    const postCall = fetchSpy.mock.calls.find(([url]) => String(url).includes('/journal/checkin'));
     expect(postCall).toBeDefined();
     const init = postCall?.[1] as RequestInit;
     expect(init.method).toBe('POST');
@@ -408,7 +408,7 @@ describe('DailyCheckinWidget 交互与紧凑态测试', () => {
     const fetchSpy = vi.mocked(globalThis.fetch);
     const postCall = fetchSpy.mock.calls.find(
       ([url, init]) =>
-        String(url).includes('/journal/checkins') && (init as RequestInit)?.method === 'POST',
+        String(url).includes('/journal/checkin') && (init as RequestInit)?.method === 'POST',
     );
     expect(postCall).toBeDefined();
     const postInit = postCall?.[1] as RequestInit;

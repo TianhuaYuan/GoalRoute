@@ -582,7 +582,7 @@ export function AbComparisonLab({
                   </strong>{' '}
                   项全部稳妥拦截
                 </span>
-                <span style={{ color: 'var(--gr-border-strong)' }}>·</span>
+                <span aria-hidden="true" style={{ color: 'var(--gr-text-muted)' }}>·</span>
                 <span
                   className="font-mono text-[13.5px] tabular-nums"
                   style={{ color: 'var(--gr-sc-ink-muted)' }}

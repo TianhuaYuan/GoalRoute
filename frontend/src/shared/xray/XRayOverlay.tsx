@@ -256,7 +256,7 @@ export function XRayOverlay({
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gr-accent)]"
               >
                 <span>退出透视</span>
-                <kbd className="inline-flex items-center justify-center rounded-[5px] border border-[var(--gr-kbd-border)] bg-[var(--gr-kbd-bg)] px-1.5 py-0.5 font-mono text-[12px] leading-none font-medium text-[var(--gr-kbd-fg)] shadow-[var(--gr-kbd-shadow)]">
+                <kbd className="inline-flex items-center justify-center rounded-[5px] border border-[var(--gr-kbd-border)] bg-[var(--gr-kbd-bg)] px-1.5 py-0.5 font-mono text-[13px] leading-none font-medium text-[var(--gr-kbd-fg)] shadow-[var(--gr-kbd-shadow)]">
                   ⇧X
                 </kbd>
               </button>

@@ -1818,11 +1818,75 @@ export async function fetchSystemAudit(): Promise<
   }
 
   try {
-    const data = await requestPortabilityApi<SystemAuditResult>(
+    const raw = await requestPortabilityApi<Record<string, unknown>>(
       '/portability/system-audit',
       { method: 'GET' },
     );
-    return { data, source: 'api' };
+    const scoreRaw =
+      typeof raw.score === 'number'
+        ? raw.score
+        : typeof raw.healthScore === 'number'
+          ? raw.healthScore
+          : 0;
+    const score = Math.max(0, Math.min(100, Math.round(scoreRaw)));
+    const grade: SystemAuditResult['grade'] =
+      raw.grade === 'excellent' || raw.grade === 'good' || raw.grade === 'attention'
+        ? raw.grade
+        : score >= 90
+          ? 'excellent'
+          : score >= 70
+            ? 'good'
+            : 'attention';
+    const auditedAt =
+      typeof raw.auditedAt === 'string'
+        ? raw.auditedAt
+        : typeof raw.checkedAt === 'string'
+          ? raw.checkedAt
+          : new Date().toISOString();
+    const rawChecks = Array.isArray(raw.checks) ? raw.checks : [];
+    const checks: SystemAuditResult['checks'] = rawChecks.map((item, idx) => {
+      const rec = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+      const rawStatus = String(rec.status ?? 'info').toLowerCase();
+      const status: SystemAuditResult['checks'][number]['status'] =
+        rawStatus === 'pass' || rawStatus === 'ok'
+          ? 'pass'
+          : rawStatus === 'warn' || rawStatus === 'warning' || rawStatus === 'info'
+            ? 'warn'
+            : 'fail';
+      const title =
+        typeof rec.title === 'string' && rec.title.trim()
+          ? rec.title
+          : typeof rec.label === 'string' && rec.label.trim()
+            ? rec.label
+            : `检查项 ${idx + 1}`;
+      const category =
+        typeof rec.category === 'string' && rec.category.trim()
+          ? rec.category
+          : '系统体检';
+      const detail = typeof rec.detail === 'string' ? rec.detail : '';
+      const metric =
+        typeof rec.metric === 'string' && rec.metric.trim()
+          ? rec.metric
+          : status === 'pass'
+            ? '正常'
+            : '待留意';
+      return {
+        id: typeof rec.id === 'string' ? rec.id : `check_${idx + 1}`,
+        title,
+        category,
+        status,
+        metric,
+        detail: detail || '已完成检查',
+      };
+    });
+    const summary =
+      typeof raw.summary === 'string' && raw.summary.trim()
+        ? raw.summary
+        : `系统自检完成：综合健康分 ${score}/100`;
+    return {
+      data: { score, grade, auditedAt, summary, checks },
+      source: 'api',
+    };
   } catch (error) {
     if (isFallbackableError(error)) {
       return { data: buildLocalSystemAudit(), source: 'local' };

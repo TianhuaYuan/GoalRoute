@@ -145,7 +145,7 @@ const CONNECT_TABS: ReadonlyArray<{ id: ConnectTab; label: string; icon: typeof 
 const PRIMARY_ACTION_CLASS =
   'inline-flex h-10 items-center justify-center rounded-[var(--gr-r-control)] bg-[var(--gr-cta-bg)] px-4 text-[14px] font-medium text-[var(--gr-cta-fg)] transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)] hover:bg-[var(--gr-cta-bg-hover)]';
 
-const KEYCAP_CLASS = 'gr-kbd gr-v2-mono text-[12px]';
+const KEYCAP_CLASS = 'gr-kbd gr-v2-mono text-[13px]';
 
 /** 统一润色演示与巡检文案：消除旧版 2.0 命名与算法黑话，保持 3 秒自解释人话 */
 function sanitizePatrolCopy(text: string): string {
@@ -1956,17 +1956,26 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   />
                 )}
 
-                {!loadError && !loading && activeSpace === 'plan' && planTab === 'focus' && (
+                {!loadError && !loading && activeSpace === 'plan' && planTab === 'focus' && (() => {
+                  const defaultFocusTask =
+                    (selectedTask && selectedTask.status !== 'COMPLETED' ? selectedTask : null) ??
+                    activeGoalTasks.find((t) => t.status !== 'COMPLETED') ??
+                    tasks.find((t) => t.status !== 'COMPLETED') ??
+                    activeGoalTasks[0];
+                  return (
                   <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
                     <div className="@container mx-auto max-w-[1160px] space-y-6">
                       <FocusStationPanel
-                        goalId={activeGoal?.id}
-                        goalTitle={activeGoal?.title}
-                        taskId={selectedTask?.id ?? activeGoalTasks[0]?.id}
-                        taskTitle={selectedTask?.title ?? activeGoalTasks[0]?.title}
+                        goalId={defaultFocusTask?.goalId ?? activeGoal?.id}
+                        goalTitle={
+                          goals.find((g) => g.id === defaultFocusTask?.goalId)?.title ??
+                          activeGoal?.title
+                        }
+                        taskId={defaultFocusTask?.id}
+                        taskTitle={defaultFocusTask?.title}
                         theme={dark ? 'dark' : 'light'}
                         onSessionLogged={(record) => {
-                          const targetId = record.taskId || selectedTask?.id || activeGoalTasks[0]?.id;
+                          const targetId = record.taskId || defaultFocusTask?.id;
                           if (targetId && record.persistedVia !== 'api') {
                             void handleAddLog(
                               targetId,
@@ -1986,7 +1995,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                       </div>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Space 3: 记忆与技能 (memory) */}
                 {!loadError && !loading && activeSpace === 'memory' && (

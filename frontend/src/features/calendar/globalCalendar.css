@@ -194,6 +194,19 @@
   border-color: var(--event-bar);
 }
 
+/* Guarantee >= 13px CJK on FullCalendar more-link & >= 5.5:1 Dark contrast on duration suffix */
+.gr-global-calendar .fc-daygrid-more-link,
+.gr-global-calendar .gr-fc-more-link {
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+  font-weight: 500;
+  color: var(--gr-text-secondary) !important;
+}
+
+.gr-global-calendar[data-theme='dark'] .gr-fc-event-dur {
+  color: #D1D8E6 !important;
+}
+
 .gr-fc-event-pill--selected {
   border-color: var(--gr-accent);
   box-shadow: 0 0 0 1px var(--gr-accent);

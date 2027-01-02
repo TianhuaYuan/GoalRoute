@@ -992,6 +992,8 @@ export function GlobalCalendarView({
           events={calendarEvents}
           eventClass={() => 'gr-fc-event-host'}
           eventContent={renderEventContent}
+          moreLinkClass={() => 'gr-fc-more-link'}
+          moreLinkContent={(arg) => <span className="gr-fc-more-link">{arg.text}</span>}
           dayCellTopContent={renderDayCellTop}
           dayHeaderContent={renderDayHeader}
           noEventsContent={() => (

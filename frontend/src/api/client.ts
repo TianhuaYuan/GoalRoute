@@ -184,7 +184,7 @@ async function withMockFallback<T>(call: () => Promise<T>, fallback: () => T): P
   }
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function request<T>(path: string, options: RequestOptions = {}, _retriedCsrf = false): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
   if (method !== 'GET' && !options.skipCsrf) {
@@ -213,9 +213,24 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!response.ok) {
     const envelope = payload as { error?: { code?: string; message?: string; details?: unknown; requestId?: string } } | null;
+    const errCode = envelope?.error?.code ?? `HTTP_${response.status}`;
+    // Self-heal stale/mismatched CSRF cookie once on 403 CSRF_TOKEN_INVALID
+    if (
+      response.status === 403 &&
+      errCode === 'CSRF_TOKEN_INVALID' &&
+      method !== 'GET' &&
+      !options.skipCsrf &&
+      !_retriedCsrf
+    ) {
+      await fetch(`${BASE_URL}/auth/csrf`, {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      return request<T>(path, options, true);
+    }
     throw new HttpError(
       response.status,
-      envelope?.error?.code ?? `HTTP_${response.status}`,
+      errCode,
       envelope?.error?.message ?? (text || response.statusText),
       envelope?.error?.details,
       envelope?.error?.requestId,

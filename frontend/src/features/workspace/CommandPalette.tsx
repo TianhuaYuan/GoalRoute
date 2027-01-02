@@ -102,7 +102,7 @@ const ITEM_CLASS =
 const GROUP_CLASS =
   'mt-2.5 first:mt-0 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-[var(--gr-text-muted)]';
 
-const KBD_CLASS = 'gr-kbd gr-v2-mono text-[12px]';
+const KBD_CLASS = 'gr-kbd gr-v2-mono text-[13px]';
 
 export function CommandPalette({
   open,

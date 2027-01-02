@@ -1540,7 +1540,7 @@ export function WeChatAgentDrawer({
             <button
               type="submit"
               disabled={sending || demoRunning || !inputText.trim()}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-4 py-2 text-[13.5px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-4 py-2 text-[13.5px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:border disabled:border-[var(--gr-border-strong)] disabled:bg-[var(--bg-surface)] disabled:text-[var(--gr-text-secondary)]"
             >
               <Send className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               <span>{sending ? '发送中...' : '发送'}</span>

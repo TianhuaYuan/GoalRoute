@@ -198,13 +198,13 @@ function normalizeRecord(raw: unknown, fallbackVia: 'api' | 'local'): DailyCheck
   const moodRaw = obj.mood ?? obj.mood_state ?? obj.state;
   const mood: MoodState = isMoodState(moodRaw) ? moodRaw : 'calm';
   const energyLevel = clampEnergyLevel(obj.energyLevel ?? obj.energy_level ?? 3);
-  const period = normalizePeriod(obj.period ?? obj.checkin_period);
+  const period = normalizePeriod(obj.period ?? obj.slot ?? obj.checkin_period);
   const recordedAtRaw = obj.recordedAt ?? obj.recorded_at ?? obj.createdAt ?? obj.created_at;
   const recordedAt =
     typeof recordedAtRaw === 'string' && recordedAtRaw.length > 0
       ? recordedAtRaw
       : new Date().toISOString();
-  const idRaw = obj.id ?? obj.checkin_id;
+  const idRaw = obj.id ?? obj.entryId ?? obj.checkin_id;
   const id = typeof idRaw === 'string' && idRaw.length > 0 ? idRaw : `chk_${Date.now()}`;
   const noteRaw = obj.note ?? obj.memo ?? '';
   const note = typeof noteRaw === 'string' ? noteRaw : '';
@@ -604,13 +604,20 @@ export async function fetchDailyCheckins(): Promise<DailyCheckinSummary> {
   }
 
   try {
-    const response = await fetch(`${BASE_URL}/journal/checkins`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    });
+    const [entriesRes, corrRes] = await Promise.all([
+      fetch(`${BASE_URL}/journal/entries?days=14`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      }),
+      fetch(`${BASE_URL}/journal/mood-correlation?days=14`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      }).catch(() => null),
+    ]);
 
-    const rawText = await response.text();
+    const rawText = await entriesRes.text();
     let parsed: unknown = null;
     try {
       parsed = rawText ? JSON.parse(rawText) : null;
@@ -618,23 +625,28 @@ export async function fetchDailyCheckins(): Promise<DailyCheckinSummary> {
       parsed = null;
     }
 
-    if (!response.ok) {
-      throw new JournalHttpError(response.status, response.statusText || `HTTP ${response.status}`);
+    if (!entriesRes.ok) {
+      throw new JournalHttpError(
+        entriesRes.status,
+        entriesRes.statusText || `HTTP ${entriesRes.status}`,
+      );
+    }
+
+    let corrParsed: Record<string, unknown> | null = null;
+    if (corrRes && corrRes.ok) {
+      try {
+        const cText = await corrRes.text();
+        corrParsed = cText ? (JSON.parse(cText) as Record<string, unknown>) : null;
+      } catch {
+        corrParsed = null;
+      }
     }
 
     const apiRecords = extractCheckinsFromResponse(parsed);
-    const merged =
-      apiRecords.length > 0
-        ? mergeAndSortCheckins(apiRecords, localRecords)
-        : mergeAndSortCheckins(localRecords, baseline);
-
-    const obj = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
-    const summary = buildSummaryFromCheckins(merged, apiRecords.length > 0 ? 'api' : 'local');
-    if (obj && typeof obj.insightText === 'string' && obj.insightText.trim().length > 0) {
-      summary.insightText = obj.insightText.trim();
-    }
-    if (obj && typeof obj.streakDays === 'number' && Number.isFinite(obj.streakDays)) {
-      summary.streakDays = obj.streakDays;
+    const merged = mergeAndSortCheckins(apiRecords, localRecords);
+    const summary = buildSummaryFromCheckins(merged, 'api');
+    if (corrParsed && typeof corrParsed.headlineAdvice === 'string' && corrParsed.headlineAdvice.trim()) {
+      summary.insightText = corrParsed.headlineAdvice.trim();
     }
     return summary;
   } catch (error) {
@@ -687,16 +699,16 @@ export async function submitDailyCheckin(
       headers[CSRF_HEADER] = csrfToken;
     }
 
-    const response = await fetch(`${BASE_URL}/journal/checkins`, {
+    const response = await fetch(`${BASE_URL}/journal/checkin`, {
       method: 'POST',
       credentials: 'include',
       headers,
       body: JSON.stringify({
         mood: payload.mood,
         energyLevel: payload.energyLevel,
-        period: payload.period,
+        slot: payload.period === 'evening' ? 'evening' : 'morning',
         note: trimmedNote,
-        recordedAt,
+        tomorrowIntent: '',
       }),
     });
 
