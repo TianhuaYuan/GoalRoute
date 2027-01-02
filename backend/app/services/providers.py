@@ -319,9 +319,7 @@ class DeterministicProvider:
         snapshot: dict[str, Any],
         intent: str | None = None,
     ) -> list[dict[str, Any]]:
-        # The local planner has no natural-language channel; it stays
-        # deterministic so replays of the same goal always agree.
-        return design_plan(goal, snapshot)
+        return design_plan(goal, snapshot, intent=intent)
 
 
 class MockProvider:
@@ -335,7 +333,7 @@ class MockProvider:
         snapshot: dict[str, Any],
         intent: str | None = None,
     ) -> list[dict[str, Any]]:
-        return design_plan(goal, snapshot)
+        return design_plan(goal, snapshot, intent=intent)
 
 
 def build_user_prompt(
@@ -739,9 +737,10 @@ def _fallback_plan(
     *,
     emit_plan_step: bool,
     plan_reason_provider: str | None = "deterministic",
+    intent: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
     started = time.perf_counter()
-    commands = design_plan(goal, snapshot)
+    commands = design_plan(goal, snapshot, intent=intent)
     if emit_plan_step:
         _record_trace(
             trace,
@@ -806,7 +805,7 @@ def generate_plan(
         reason = str(exc)
         _record_trace(trace, "PROVIDER_SELECT", "FAILED", started, None, {"reason": reason})
         logger.warning("plan provider fell back to deterministic planner: %s", reason)
-        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=True)
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=True, intent=intent)
 
     _record_trace(
         trace,
@@ -834,7 +833,7 @@ def generate_plan(
             trace, "PROVIDER_PLAN", "FALLBACK", started, provider.name, {"reason": reason}
         )
         logger.warning("plan provider fell back to deterministic planner: %s", reason)
-        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False)
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False, intent=intent)
     _record_tool_observations(trace, provider)
     _record_trace(
         trace,
@@ -854,7 +853,7 @@ def generate_plan(
             trace, "VALIDATE_COMMANDS", "FAILED", started, provider.name, {"reason": reason}
         )
         logger.warning("plan provider fell back to deterministic planner: %s", reason)
-        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False)
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False, intent=intent)
     _record_trace(
         trace,
         "VALIDATE_COMMANDS",
@@ -893,7 +892,7 @@ def generate_plan(
             len(violations),
             violations[0]["message"] if violations else "n/a",
         )
-        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False)
+        return _fallback_plan(goal, snapshot, trace, reason, emit_plan_step=False, intent=intent)
 
     _record_trace(trace, "EVALUATE_DIFFS", "OK", started, provider.name, {"diffCount": len(diffs)})
     return normalized, diffs, provider.name

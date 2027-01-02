@@ -3,7 +3,7 @@
 - 只有 `DEMO_DATA_ENABLED=true` 才可用，否则返回普通 `404 RESOURCE_NOT_FOUND`，
   与诊断端点的门控方式一致；`.env.example` 默认 `false`，不会在生产路径裸奔。
 - 所有日期与时间戳均相对于 `datetime.now(USER_TIMEZONE)` 动态生成，零硬编码历史日期。
-- 数据直接写入当前登录用户：3 个演示目标（标题均以 `演示 · ` 开头，主目标排在
+- 数据直接写入当前登录用户：3 个演示目标（自然中文标题、无前缀污染，主目标排在
   `GET /api/v1/goals` 首位）、多状态与跨周超载任务、20 条双峰黄金时段执行记录（实时校准
   `confidence="high"`、`optimismRatio≈1.35`）、主目标 `sv-1..sv-4` 多帧真实审计快照、
   1 条 `PENDING_REVIEW` 调整方案、5 条双时态个人记忆（含 `same_tag` 与 `supersedes` 边）、
@@ -51,7 +51,13 @@ from app.services.planning import capture_source, evaluate_commands, normalize_c
 
 router = APIRouter(prefix="/demo", tags=["demo"])
 
-DEMO_TITLE_PREFIX = "演示 · "
+LEGACY_DEMO_TITLE_PREFIX = "演示 · "
+DEMO_TITLE_PREFIX = ""
+DEMO_SEED_TITLES: tuple[str, ...] = (
+    "Python 与 FastAPI 工程实战",
+    "2027 毕业设计与答辩冲刺",
+    "体能与专注节律",
+)
 DEMO_DESCRIPTION = "演示数据，可通过「清空演示数据」一键重置。"
 DEMO_TELEMETRY_PREFIX = "demo_"
 DEMO_MEMORY_MARKER_TAG = "demo_seed"
@@ -68,7 +74,11 @@ def _demo_goal_rows(session: Session, user: User) -> list[tuple[int, str]]:
     rows = session.execute(
         select(Goal.id, Goal.public_id).where(
             Goal.user_id == user.id,
-            Goal.title.startswith(DEMO_TITLE_PREFIX),
+            or_(
+                Goal.description == DEMO_DESCRIPTION,
+                Goal.title.startswith(LEGACY_DEMO_TITLE_PREFIX),
+                Goal.title.in_(DEMO_SEED_TITLES),
+            ),
         )
     ).all()
     return [(int(row[0]), str(row[1])) for row in rows]
@@ -247,7 +257,7 @@ def _create_goal(
 ) -> Goal:
     goal = Goal(
         user_id=user.id,
-        title=DEMO_TITLE_PREFIX + title,
+        title=title,
         description=DEMO_DESCRIPTION,
         category=category,
         priority=priority,
@@ -726,9 +736,9 @@ def _seed_pending_proposal(
                         "dueDate": (next_monday + timedelta(days=2)).isoformat(),
                         "priority": "高",
                         "plannedMinutes": 60,
-                        "completionCriteria": "使用本地 Mock 回调跑通授权码换取流程，解除主链路阻塞",
+                        "completionCriteria": "使用本地测试回调跑通授权码换取流程，解除主链路阻塞",
                     },
-                    "reason": "改为本地 Mock 回调先行破冰，缩短单次工时并解除受阻状态。",
+                    "reason": "改为本地测试回调先行破冰，缩短单次工时并解除受阻状态。",
                 }
             )
         else:

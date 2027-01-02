@@ -51,6 +51,8 @@ from app.services.scheduling.task_cpsat_model import (
 )
 
 SLOT_MINUTES = 5
+LARGE_TASK_THRESHOLD = 28
+LARGE_SLOT_MINUTES = 15
 MAX_HORIZON_DAYS = 84
 MIN_HORIZON_DAYS = 21
 RELAX_EXTRA_DAYS = 14
@@ -59,6 +61,10 @@ SOLVE_VARIANT_LIMIT_S = 0.5
 SOLVE_CHECK_LIMIT_S = 0.6
 MUS_TIME_LIMIT_S = 1.5
 COUNTERFACTUAL_CHECK_LIMIT_S = 0.15
+LARGE_CHECK_LIMIT_S = 0.25
+LARGE_VARIANT_LIMIT_S = 0.28
+LARGE_RETRY_LIMIT_S = 0.16
+LARGE_MUS_TIME_LIMIT_S = 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -288,10 +294,10 @@ def _calibrate_minutes(planned_minutes: int, ratio: float, apply_calibration: bo
     return max(SLOT_MINUTES, rounded)
 
 
-def _minutes_to_slots(minutes: int) -> int:
+def _minutes_to_slots(minutes: int, slot_minutes: int = SLOT_MINUTES) -> int:
     if minutes <= 0:
         return 0
-    return max(1, math.ceil(minutes / SLOT_MINUTES))
+    return max(1, math.ceil(minutes / slot_minutes))
 
 
 def _resolve_capacities(
@@ -393,11 +399,13 @@ def _build_sim_context(
     daily_cap: int,
     optimism_ratio: float,
     relaxed_set: set[str],
+    *,
+    slot_minutes: int = SLOT_MINUTES,
 ) -> _SimModelContext:
     today = goal_input.today
     active_tasks = [t for t in goal_input.tasks if t.status != "COMPLETED"]
-    daily_cap_slots = daily_cap // SLOT_MINUTES if daily_cap > 0 else 0
-    weekly_cap_slots = weekly_cap // SLOT_MINUTES if weekly_cap > 0 else 0
+    daily_cap_slots = daily_cap // slot_minutes if daily_cap > 0 else 0
+    weekly_cap_slots = weekly_cap // slot_minutes if weekly_cap > 0 else 0
 
     # Compute effective minutes per active task (respecting calibration & task_fit relaxations)
     effective_minutes: dict[str, int] = {}
@@ -413,7 +421,9 @@ def _build_sim_context(
             eff_min = daily_cap
         effective_minutes[t.public_id] = eff_min
         # task_cpsat_model.TaskSpec requires duration_slots >= 1
-        duration_slots[t.public_id] = max(1, _minutes_to_slots(eff_min)) if eff_min > 0 else 1
+        duration_slots[t.public_id] = (
+            max(1, _minutes_to_slots(eff_min, slot_minutes)) if eff_min > 0 else 1
+        )
 
     # Horizon & due dates
     candidate_dues = [t.due_date for t in active_tasks if t.due_date is not None]
@@ -1035,7 +1045,7 @@ def _build_counterfactuals(
             slot_c_added = _try_add(
                 "full_rebalance",
                 "全面松弛并由求解器重平衡",
-                "同步放宽冲突窗口、任务拆分与容量约束，由 CP-SAT 寻找最小代价折中排期",
+                "同步放宽冲突窗口、任务拆分与容量约束，由约束求解引擎寻找最小代价折中排期",
                 all_non_assign,
                 require_feasible=False,
             )
@@ -1480,6 +1490,668 @@ def _solve_variant_schedule(
         day_idx = int(solver.value(days_var[t.public_id]))
         placements[t.public_id] = ctx.start_date + timedelta(days=day_idx)
     return status_name, gap, placements
+
+
+# ---------------------------------------------------------------------------
+# Large-scale (>= 28 active tasks) pruned day-level CP-SAT fast path
+# ---------------------------------------------------------------------------
+# Mathematical guarantee: for any day d with sum_{t in S_d} dur_t <= daily_cap,
+# any DAG on S_d has a topological order packing non-overlapping slots within
+# [0, daily_cap]. Hence `day[dep] <= day[parent]` (plus `day[dep] + 1 <= day[parent]`
+# whenever `dur[dep] + dur[parent] > daily_cap`) is necessary and sufficient for
+# full slot-level precedence feasibility, while removing all `starts` variables,
+# `add_division_equality` propagators, and assumption guards on variant solves.
+
+
+@dataclass(frozen=True)
+class _LargePlanData:
+    start_date: date
+    num_days: int
+    daily_cap_minutes: int
+    weekly_cap_minutes: int
+    effective_goal_due: date
+    active_tasks: tuple[SimTaskInput, ...]
+    effective_minutes: dict[str, int]
+    due_day_indices: dict[str, int]
+    week_days: dict[date, tuple[int, ...]]
+    children_of: dict[str, tuple[str, ...]]
+    priority_weights: dict[str, int]
+    relaxed_set: frozenset[str]
+    relaxed_aids: frozenset[str]
+    total_enforced_count: int
+
+
+def _prepare_large_plan_data(
+    goal_input: SimGoalInput,
+    request: ParetoSimulateRequest,
+    weekly_cap: int,
+    daily_cap: int,
+    optimism_ratio: float,
+    relaxed_set: set[str],
+) -> _LargePlanData:
+    today = goal_input.today
+    active_tasks = tuple(t for t in goal_input.tasks if t.status != "COMPLETED")
+
+    effective_minutes: dict[str, int] = {}
+    for t in active_tasks:
+        eff_min = _calibrate_minutes(t.planned_minutes, optimism_ratio, request.applyCognitiveCalibration)
+        fit_aid = f"task_fit:{t.public_id}"
+        if (
+            _is_relaxed(fit_aid, "task_fit", relaxed_set)
+            and daily_cap > 0
+            and eff_min > daily_cap
+        ):
+            eff_min = daily_cap
+        effective_minutes[t.public_id] = eff_min
+
+    candidate_dues = [t.due_date for t in active_tasks if t.due_date is not None]
+    if goal_input.due_date is not None:
+        base_goal_due = goal_input.due_date
+    elif candidate_dues:
+        base_goal_due = max(candidate_dues)
+    else:
+        base_goal_due = today + timedelta(days=21)
+    effective_goal_due = base_goal_due + timedelta(days=request.deadlineShiftDays)
+
+    due_day_indices: dict[str, int] = {}
+    max_due_offset = max(0, (effective_goal_due - today).days)
+    for t in active_tasks:
+        if t.due_date is not None:
+            shifted = t.due_date + timedelta(days=request.deadlineShiftDays)
+            eff_due = min(shifted, effective_goal_due) if goal_input.due_date is not None else shifted
+        else:
+            eff_due = effective_goal_due
+        offset = (eff_due - today).days
+        due_day_indices[t.public_id] = offset
+        if offset > max_due_offset:
+            max_due_offset = offset
+
+    num_days = max(MIN_HORIZON_DAYS, min(MAX_HORIZON_DAYS, max_due_offset + 1 + RELAX_EXTRA_DAYS))
+    week_days_mut: dict[date, list[int]] = {}
+    for d in range(num_days):
+        wk = _week_start(today + timedelta(days=d))
+        week_days_mut.setdefault(wk, []).append(d)
+    week_days = {wk: tuple(days) for wk, days in week_days_mut.items()}
+
+    active_by_id = {t.public_id: t for t in active_tasks}
+    children_mut: dict[str, list[str]] = {}
+    for t in active_tasks:
+        if t.parent_public_id and t.parent_public_id in active_by_id:
+            parent = active_by_id[t.parent_public_id]
+            if (
+                t.due_date is None
+                or parent.due_date is None
+                or t.due_date <= parent.due_date
+            ):
+                children_mut.setdefault(parent.public_id, []).append(t.public_id)
+    children_of = {pid: tuple(deps) for pid, deps in children_mut.items()}
+
+    priority_weights = {t.public_id: _task_priority_weight(t, today) for t in active_tasks}
+
+    # Enumerate relaxed vs enforced assumption IDs cleanly
+    relaxed_aids: set[str] = set()
+    enforced_count = 0
+    for t in active_tasks:
+        enforced_count += 1  # assignment
+        for grp in ("task_window", "task_fit"):
+            aid = f"{grp}:{t.public_id}"
+            if _is_relaxed(aid, grp, relaxed_set):
+                relaxed_aids.add(aid)
+            else:
+                enforced_count += 1
+        if t.public_id in children_of:
+            aid = f"dependency:{t.public_id}"
+            if _is_relaxed(aid, "dependency", relaxed_set):
+                relaxed_aids.add(aid)
+            else:
+                enforced_count += 1
+    for d in range(num_days):
+        aid = f"daily_capacity:{(today + timedelta(days=d)).isoformat()}"
+        if _is_relaxed(aid, "daily_capacity", relaxed_set):
+            relaxed_aids.add(aid)
+        else:
+            enforced_count += 1
+    for wk in week_days:
+        aid = f"weekly_capacity:{wk.isoformat()}"
+        if _is_relaxed(aid, "weekly_capacity", relaxed_set):
+            relaxed_aids.add(aid)
+        else:
+            enforced_count += 1
+
+    return _LargePlanData(
+        start_date=today,
+        num_days=num_days,
+        daily_cap_minutes=daily_cap,
+        weekly_cap_minutes=weekly_cap,
+        effective_goal_due=effective_goal_due,
+        active_tasks=active_tasks,
+        effective_minutes=effective_minutes,
+        due_day_indices=due_day_indices,
+        week_days=week_days,
+        children_of=children_of,
+        priority_weights=priority_weights,
+        relaxed_set=frozenset(relaxed_set),
+        relaxed_aids=frozenset(relaxed_aids),
+        total_enforced_count=enforced_count,
+    )
+
+
+def _large_placement_stats(
+    placements: dict[str, date],
+    data: _LargePlanData,
+) -> tuple[int, int]:
+    """Return ``(makespan_day_idx, peak_week_minutes)`` for a large-scale placement dict."""
+    if not placements:
+        return 0, 0
+    max_day = 0
+    wk_mins: dict[date, int] = {}
+    for t in data.active_tasks:
+        d = placements.get(t.public_id)
+        if d is None:
+            continue
+        day_idx = max(0, (d - data.start_date).days)
+        if day_idx > max_day:
+            max_day = day_idx
+        wk = _week_start(d)
+        wk_mins[wk] = wk_mins.get(wk, 0) + data.effective_minutes[t.public_id]
+    return max_day, max(wk_mins.values(), default=0)
+
+
+def _greedy_large_hint(
+    data: _LargePlanData,
+    mode: Literal["sprint", "balanced", "conservative"],
+    *,
+    max_day_by_task: dict[str, int],
+) -> dict[str, int]:
+    """Build a topological-order greedy day hint in <1ms to warm-start CP-SAT."""
+    # Topological ordering (dependencies first), tie-broken by due date & priority
+    indeg: dict[str, int] = {t.public_id: 0 for t in data.active_tasks}
+    dependents: dict[str, list[str]] = {t.public_id: [] for t in data.active_tasks}
+    for parent_id, deps in data.children_of.items():
+        if f"dependency:{parent_id}" in data.relaxed_aids:
+            continue
+        for dep_id in deps:
+            dependents[dep_id].append(parent_id)
+            indeg[parent_id] += 1
+
+    ready = [t.public_id for t in data.active_tasks if indeg[t.public_id] == 0]
+    order: list[str] = []
+    while ready:
+        ready.sort(
+            key=lambda tid: (
+                max_day_by_task[tid],
+                -data.priority_weights[tid],
+                -data.effective_minutes[tid],
+                tid,
+            )
+        )
+        cur = ready.pop(0)
+        order.append(cur)
+        for nxt in dependents[cur]:
+            indeg[nxt] -= 1
+            if indeg[nxt] == 0:
+                ready.append(nxt)
+    if len(order) < len(data.active_tasks):
+        seen = set(order)
+        order.extend(t.public_id for t in data.active_tasks if t.public_id not in seen)
+
+    day_used = [0] * data.num_days
+    wk_used: dict[date, int] = {wk: 0 for wk in data.week_days}
+    day_to_wk = [
+        _week_start(data.start_date + timedelta(days=d)) for d in range(data.num_days)
+    ]
+    placed: dict[str, int] = {}
+
+    for tid in order:
+        dur = data.effective_minutes[tid]
+        hi = max_day_by_task[tid]
+        lo = 0
+        if f"dependency:{tid}" not in data.relaxed_aids:
+            for dep in data.children_of.get(tid, ()):
+                dep_day = placed.get(dep)
+                if dep_day is not None:
+                    extra = (
+                        1
+                        if data.daily_cap_minutes > 0
+                        and dur + data.effective_minutes[dep] > data.daily_cap_minutes
+                        else 0
+                    )
+                    lo = max(lo, dep_day + extra)
+        if lo > hi:
+            continue
+
+        best_d: int | None = None
+        best_score: tuple[int, int, int] | None = None
+        for d in range(lo, hi + 1):
+            wk = day_to_wk[d]
+            d_relaxed = f"daily_capacity:{(data.start_date + timedelta(days=d)).isoformat()}" in data.relaxed_aids
+            w_relaxed = f"weekly_capacity:{wk.isoformat()}" in data.relaxed_aids
+            if not d_relaxed and data.daily_cap_minutes > 0 and day_used[d] + dur > data.daily_cap_minutes:
+                continue
+            if not w_relaxed and data.weekly_cap_minutes > 0 and wk_used[wk] + dur > data.weekly_cap_minutes:
+                continue
+
+            if mode == "sprint":
+                score = (d, day_used[d], wk_used[wk])
+            elif mode == "conservative":
+                score = (wk_used[wk] + dur, day_used[d] + dur, -d)
+            else:
+                orig = max(0, min(hi, data.due_day_indices[tid]))
+                score = (wk_used[wk] + dur, abs(d - orig), day_used[d])
+
+            if best_score is None or score < best_score:
+                best_score = score
+                best_d = d
+                if mode == "sprint" and day_used[d] == 0:
+                    break
+
+        if best_d is not None:
+            placed[tid] = best_d
+            day_used[best_d] += dur
+            wk_used[day_to_wk[best_d]] += dur
+
+    return placed
+
+
+def _solve_large_day_level(
+    data: _LargePlanData,
+    variant_key: Literal["conservative", "balanced", "sprint"],
+    *,
+    time_limit_s: float,
+    min_makespan_day: int | None = None,
+    max_makespan_day: int | None = None,
+    target_makespan_day: int | None = None,
+    target_peak_week_min: int | None = None,
+    max_peak_week_min: int | None = None,
+    soft_window_extend_days: int = 0,
+    hint_days: dict[str, int] | None = None,
+    check_only: bool = False,
+) -> tuple[str, float, dict[str, date]]:
+    """Domain-pruned day-level CP-SAT solver for large task sets (>= 28 active tasks)."""
+    daily_cap = data.daily_cap_minutes
+    weekly_cap = data.weekly_cap_minutes
+    active = data.active_tasks
+
+    # Fast pre-checks matching instrumented hard constraints
+    daily_globally_relaxed = ("daily_capacity:*" in data.relaxed_set) or ("*" in data.relaxed_set)
+    relaxed_daily_days = {
+        d
+        for d in range(data.num_days)
+        if f"daily_capacity:{(data.start_date + timedelta(days=d)).isoformat()}" in data.relaxed_aids
+    }
+
+    max_day_by_task: dict[str, int] = {}
+    for t in active:
+        tid = t.public_id
+        win_relaxed = f"task_window:{tid}" in data.relaxed_aids
+        if win_relaxed:
+            hi = data.num_days - 1
+        else:
+            raw_due = data.due_day_indices[tid]
+            if soft_window_extend_days > 0:
+                hi = min(data.num_days - 1, max(0, raw_due) + soft_window_extend_days)
+            else:
+                if raw_due < 0:
+                    return "INFEASIBLE", 0.0, {}
+                hi = min(data.num_days - 1, raw_due)
+        if max_makespan_day is not None and 0 <= max_makespan_day < data.num_days:
+            hi = min(hi, max_makespan_day)
+        if hi < 0:
+            return "INFEASIBLE", 0.0, {}
+        max_day_by_task[tid] = hi
+
+        # task_fit check (identical semantics to _build_sim_context)
+        if (
+            daily_cap > 0
+            and data.effective_minutes[tid] > daily_cap
+            and f"task_fit:{tid}" not in data.relaxed_aids
+            and not daily_globally_relaxed
+            and not any(d in relaxed_daily_days for d in range(hi + 1))
+        ):
+            return "INFEASIBLE", 0.0, {}
+
+    model = cp_model.CpModel()
+    on_day: dict[tuple[str, int], cp_model.IntVar] = {}
+    day_expr: dict[str, Any] = {}
+    tasks_on_day: list[list[tuple[str, int]]] = [[] for _ in range(data.num_days)]
+
+    for t in active:
+        tid = t.public_id
+        dur = data.effective_minutes[tid]
+        hi = max_day_by_task[tid]
+        lits_t: list[cp_model.IntVar] = []
+        terms_t: list[Any] = []
+        for d in range(hi + 1):
+            var = model.new_bool_var(f"od_{tid}_{d}")
+            on_day[tid, d] = var
+            lits_t.append(var)
+            if d > 0:
+                terms_t.append(d * var)
+            tasks_on_day[d].append((tid, dur))
+        model.add_exactly_one(lits_t)
+        day_expr[tid] = sum(terms_t) if terms_t else 0
+
+    # Daily capacity constraints
+    total_eff_min = max(1, sum(data.effective_minutes.values()))
+    peak_day_min = model.new_int_var(0, total_eff_min, "peak_day_min")
+    daily_overflow_terms: list[cp_model.IntVar] = []
+    for d in range(data.num_days):
+        entries = tasks_on_day[d]
+        if not entries:
+            continue
+        d_load = sum(dur * on_day[tid, d] for tid, dur in entries)
+        if not check_only:
+            model.add(peak_day_min >= d_load)
+        if d in relaxed_daily_days:
+            if not check_only:
+                ov = model.new_int_var(0, total_eff_min, f"ldov_{d}")
+                model.add(ov >= d_load - daily_cap)
+                daily_overflow_terms.append(ov)
+        else:
+            model.add(d_load <= daily_cap)
+
+    # Weekly capacity constraints
+    peak_week_min = model.new_int_var(0, total_eff_min, "peak_week_min")
+    weekly_overflow_terms: list[cp_model.IntVar] = []
+    for wk, d_indices in data.week_days.items():
+        wk_terms = [
+            dur * on_day[tid, d]
+            for d in d_indices
+            for tid, dur in tasks_on_day[d]
+        ]
+        if not wk_terms:
+            continue
+        wk_load = sum(wk_terms)
+        if not check_only:
+            model.add(peak_week_min >= wk_load)
+        if f"weekly_capacity:{wk.isoformat()}" in data.relaxed_aids:
+            if not check_only:
+                ov = model.new_int_var(0, total_eff_min, f"lwov_{wk.isoformat()}")
+                model.add(ov >= wk_load - weekly_cap)
+                weekly_overflow_terms.append(ov)
+        else:
+            model.add(wk_load <= weekly_cap)
+
+    if max_peak_week_min is not None and max_peak_week_min >= 1 and not check_only:
+        model.add(peak_week_min <= max_peak_week_min)
+
+    # DAG dependency constraints (100% equivalent to slot-level precedence under day capacity)
+    for parent_id, deps in data.children_of.items():
+        if f"dependency:{parent_id}" in data.relaxed_aids:
+            continue
+        parent_dur = data.effective_minutes[parent_id]
+        for dep_id in deps:
+            if daily_cap > 0 and data.effective_minutes[dep_id] + parent_dur > daily_cap:
+                model.add(day_expr[dep_id] + 1 <= day_expr[parent_id])
+            else:
+                model.add(day_expr[dep_id] <= day_expr[parent_id])
+
+    # Warm-start hints
+    effective_hint = hint_days if hint_days is not None else _greedy_large_hint(
+        data, variant_key, max_day_by_task=max_day_by_task
+    )
+    for t in active:
+        tid = t.public_id
+        h_d = effective_hint.get(tid)
+        if h_d is not None and 0 <= h_d <= max_day_by_task[tid]:
+            for d in range(max_day_by_task[tid] + 1):
+                model.add_hint(on_day[tid, d], 1 if d == h_d else 0)
+
+    if not check_only:
+        makespan_day = model.new_int_var(0, data.num_days - 1, "makespan_day")
+        for t in active:
+            model.add(makespan_day >= day_expr[t.public_id])
+        if min_makespan_day is not None and 0 <= min_makespan_day < data.num_days:
+            model.add(makespan_day >= min_makespan_day)
+        if max_makespan_day is not None and 0 <= max_makespan_day < data.num_days:
+            model.add(makespan_day <= max_makespan_day)
+
+        deviation_terms: list[cp_model.IntVar] = []
+        lateness_terms: list[cp_model.IntVar] = []
+        cushion_late_terms: list[cp_model.IntVar] = []
+        priority_day_terms: list[Any] = []
+        sum_days_terms: list[Any] = []
+        for t in active:
+            tid = t.public_id
+            w = data.priority_weights[tid]
+            priority_day_terms.append(w * day_expr[tid])
+            sum_days_terms.append(day_expr[tid])
+            orig_idx = max(0, min(data.num_days - 1, data.due_day_indices[tid]))
+            if variant_key != "sprint":
+                dev = model.new_int_var(0, data.num_days, f"ldev_{tid}")
+                model.add(dev >= day_expr[tid] - orig_idx)
+                model.add(dev >= orig_idx - day_expr[tid])
+                deviation_terms.append(dev)
+            if f"task_window:{tid}" in data.relaxed_aids:
+                late = model.new_int_var(0, data.num_days, f"llate_{tid}")
+                model.add(late >= day_expr[tid] - orig_idx)
+                lateness_terms.append(late)
+            elif soft_window_extend_days > 0:
+                c_late = model.new_int_var(0, data.num_days, f"lclate_{tid}")
+                model.add(c_late >= day_expr[tid] - orig_idx)
+                cushion_late_terms.append(c_late)
+
+        relax_penalty = (
+            100 * sum(weekly_overflow_terms)
+            + 80 * sum(daily_overflow_terms)
+            + 200 * sum(lateness_terms)
+        )
+
+        makespan_target_term: Any = 0
+        if target_makespan_day is not None:
+            clamped_target = max(0, min(data.num_days - 1, target_makespan_day))
+            m_dev = model.new_int_var(0, data.num_days, "lm_target_dev")
+            model.add(m_dev >= makespan_day - clamped_target)
+            model.add(m_dev >= clamped_target - makespan_day)
+            makespan_target_term = m_dev
+
+        peak_target_term: Any = 0
+        if target_peak_week_min is not None:
+            clamped_peak = max(1, min(total_eff_min, target_peak_week_min))
+            p_dev = model.new_int_var(0, total_eff_min, "lp_target_dev")
+            model.add(p_dev >= peak_week_min - clamped_peak)
+            model.add(p_dev >= clamped_peak - peak_week_min)
+            peak_target_term = p_dev
+
+        if variant_key == "sprint":
+            model.minimize(
+                relax_penalty
+                + 240 * makespan_day
+                + 24 * sum(sum_days_terms)
+                + 16 * sum(priority_day_terms)
+                + 1 * peak_week_min
+            )
+        elif variant_key == "conservative":
+            model.minimize(
+                relax_penalty
+                + 64 * peak_week_min
+                + 28 * peak_day_min
+                + 20 * makespan_target_term
+                + 12 * sum(cushion_late_terms)
+                + 2 * sum(deviation_terms)
+            )
+        else:
+            model.minimize(
+                relax_penalty
+                + 16 * peak_target_term
+                + 45 * makespan_target_term
+                + 6 * peak_week_min
+                + 4 * peak_day_min
+                + 4 * sum(deviation_terms)
+                + 3 * sum(priority_day_terms)
+            )
+
+    solver = cp_model.CpSolver()
+    solver.parameters.num_workers = 1
+    solver.parameters.max_time_in_seconds = max(0.05, time_limit_s)
+    solver.parameters.log_search_progress = False
+    status = solver.solve(model)
+
+    if status == cp_model.INFEASIBLE:
+        return "INFEASIBLE", 0.0, {}
+    if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return "UNKNOWN", 0.0, {}
+
+    status_name = "OPTIMAL" if status == cp_model.OPTIMAL else "FEASIBLE"
+    gap = 0.0
+    if status == cp_model.FEASIBLE and not check_only:
+        obj = solver.objective_value
+        bound = solver.best_objective_bound
+        if abs(obj) > 1e-6:
+            gap = round(100.0 * abs(bound - obj) / abs(obj), 2)
+
+    placements: dict[str, date] = {}
+    for t in active:
+        tid = t.public_id
+        hi = max_day_by_task[tid]
+        chosen = 0
+        for d in range(hi + 1):
+            if solver.value(on_day[tid, d]):
+                chosen = d
+                break
+        placements[tid] = data.start_date + timedelta(days=chosen)
+    return status_name, gap, placements
+
+
+def _solve_all_large_pareto_variants(
+    data: _LargePlanData,
+    initial_place: dict[str, date],
+) -> tuple[
+    Literal["OPTIMAL", "FEASIBLE"],
+    float,
+    dict[Literal["conservative", "balanced", "sprint"], dict[str, date]],
+]:
+    """Solve sprint -> conservative -> balanced in bounded time for large task sets."""
+    overall_status: Literal["OPTIMAL", "FEASIBLE"] = "OPTIMAL"
+    overall_gap = 0.0
+
+    def _record(st: str, gap: float) -> None:
+        nonlocal overall_status, overall_gap
+        if st == "FEASIBLE":
+            overall_status = "FEASIBLE"
+            overall_gap = max(overall_gap, gap)
+
+    active = data.active_tasks
+    max_single_min = max((data.effective_minutes[t.public_id] for t in active), default=15)
+    max_strict_due = max(
+        (max(0, min(data.num_days - 1, data.due_day_indices[t.public_id])) for t in active),
+        default=0,
+    )
+    init_hints = {
+        tid: max(0, (d - data.start_date).days) for tid, d in initial_place.items()
+    }
+
+    # 1. Sprint
+    sp_st, sp_gap, sp_place = _solve_large_day_level(
+        data, "sprint", time_limit_s=LARGE_VARIANT_LIMIT_S, hint_days=None
+    )
+    if not sp_place:
+        sp_st, sp_gap, sp_place = "FEASIBLE", 0.0, dict(initial_place)
+    _record(sp_st, sp_gap)
+    sp_finish, sp_peak = _large_placement_stats(sp_place, data)
+
+    # 2. Conservative
+    ideal_cons_finish = min(
+        max_strict_due,
+        max(sp_finish + 6, int(round(max_strict_due * 0.9))),
+    )
+    cs_st, cs_gap, cs_place = _solve_large_day_level(
+        data,
+        "conservative",
+        time_limit_s=LARGE_VARIANT_LIMIT_S,
+        target_makespan_day=ideal_cons_finish,
+        hint_days=None,
+    )
+    if not cs_place:
+        cs_st, cs_gap, cs_place = "FEASIBLE", 0.0, dict(initial_place)
+    _record(cs_st, cs_gap)
+    cs_finish, cs_peak = _large_placement_stats(cs_place, data)
+
+    can_lower_peak = len(active) >= 2 and sp_peak > max_single_min
+    needs_cushion = (
+        cs_place == sp_place
+        or cs_finish < sp_finish + 2
+        or (can_lower_peak and cs_peak >= sp_peak)
+    )
+    if needs_cushion:
+        ideal_cons_peak = (
+            max(max_single_min, min(sp_peak - 15, int(math.ceil(sp_peak * 0.72))))
+            if can_lower_peak and sp_peak > max_single_min + 15
+            else None
+        )
+        cushion_min_finish = min(data.num_days - 1, sp_finish + 4)
+        cushion_target_finish = min(
+            data.num_days - 1,
+            max(sp_finish + 8, min(max_strict_due + RELAX_EXTRA_DAYS, sp_finish + 14)),
+        )
+        c2_st, c2_gap, c2_place = _solve_large_day_level(
+            data,
+            "conservative",
+            time_limit_s=LARGE_RETRY_LIMIT_S,
+            min_makespan_day=cushion_min_finish,
+            target_makespan_day=cushion_target_finish,
+            max_peak_week_min=ideal_cons_peak,
+            soft_window_extend_days=RELAX_EXTRA_DAYS,
+            hint_days=init_hints,
+        )
+        if not c2_place and ideal_cons_peak is not None:
+            c2_st, c2_gap, c2_place = _solve_large_day_level(
+                data,
+                "conservative",
+                time_limit_s=LARGE_RETRY_LIMIT_S,
+                min_makespan_day=cushion_min_finish,
+                target_makespan_day=cushion_target_finish,
+                soft_window_extend_days=RELAX_EXTRA_DAYS,
+                hint_days=init_hints,
+            )
+        if c2_place:
+            c2_finish, c2_peak = _large_placement_stats(c2_place, data)
+            if c2_peak < cs_peak or (c2_peak == cs_peak and c2_finish > cs_finish):
+                _record(c2_st, c2_gap)
+                cs_place, cs_finish, cs_peak = c2_place, c2_finish, c2_peak
+
+    # 3. Balanced
+    upper_bal_finish = min(max_strict_due, cs_finish) if max_strict_due > sp_finish else cs_finish
+    bal_min_finish: int | None = None
+    bal_max_finish: int | None = None
+    if upper_bal_finish - sp_finish >= 2:
+        bal_min_finish = sp_finish + 1
+        bal_max_finish = upper_bal_finish - 1 if upper_bal_finish == cs_finish else upper_bal_finish
+        mid_finish = max(bal_min_finish, min(bal_max_finish, (sp_finish + upper_bal_finish) // 2))
+    elif upper_bal_finish > sp_finish:
+        mid_finish = upper_bal_finish
+    else:
+        mid_finish = sp_finish
+
+    mid_peak = max(cs_peak, (sp_peak + cs_peak) // 2) if sp_peak > cs_peak else None
+    bl_st, bl_gap, bl_place = _solve_large_day_level(
+        data,
+        "balanced",
+        time_limit_s=LARGE_VARIANT_LIMIT_S,
+        min_makespan_day=bal_min_finish,
+        max_makespan_day=bal_max_finish,
+        target_makespan_day=mid_finish,
+        target_peak_week_min=mid_peak,
+        hint_days=None,
+    )
+    if not bl_place:
+        bl_st, bl_gap, bl_place = _solve_large_day_level(
+            data,
+            "balanced",
+            time_limit_s=LARGE_RETRY_LIMIT_S,
+            target_makespan_day=mid_finish,
+            target_peak_week_min=mid_peak,
+            hint_days=init_hints,
+        )
+    if not bl_place:
+        bl_st, bl_gap, bl_place = "FEASIBLE", 0.0, dict(initial_place)
+
+    _record(bl_st, bl_gap)
+    return overall_status, overall_gap, {
+        "conservative": cs_place,
+        "balanced": bl_place,
+        "sprint": sp_place,
+    }
 
 
 def _solve_all_pareto_variants(
@@ -2343,13 +3015,99 @@ def run_pareto_simulation(
         )
 
     relaxed_set = set(request.relaxedAssumptions)
+    is_large = len(active_tasks) >= LARGE_TASK_THRESHOLD
+
+    if is_large:
+        large_data = _prepare_large_plan_data(
+            goal_input, request, weekly_cap, daily_cap, applied_ratio, relaxed_set
+        )
+        fast_status, _, init_place = _solve_large_day_level(
+            large_data,
+            "balanced",
+            time_limit_s=LARGE_CHECK_LIMIT_S,
+            check_only=True,
+        )
+        if fast_status in ("OPTIMAL", "FEASIBLE") and init_place:
+            overall_status, overall_gap, variant_placements = _solve_all_large_pareto_variants(
+                large_data, init_place
+            )
+            variants = [
+                _build_variant_output(
+                    vkey,
+                    goal_input,
+                    variant_placements[vkey],
+                    large_data.effective_minutes,
+                    large_data.effective_goal_due,
+                    weekly_cap,
+                    daily_cap,
+                    resolved_skills,
+                )
+                for vkey in variant_keys
+            ]
+            balanced_placements = variant_placements["balanced"]
+            weekly_load = _build_weekly_load(
+                {tid: d for tid, d in balanced_placements.items()},
+                large_data.effective_minutes,
+                [t.public_id for t in active_tasks],
+                weekly_cap,
+            )
+            binding_constraints = _compute_binding_constraints(
+                balanced_placements,
+                large_data.effective_minutes,
+                list(large_data.active_tasks),
+                large_data.due_day_indices,
+                large_data.start_date,
+                weekly_cap,
+                daily_cap,
+            )
+            trace = _build_feasible_verification_trace(
+                goal_input=goal_input,
+                depth=depth,
+                variants=variants,
+                balanced_placements=balanced_placements,
+                effective_minutes=large_data.effective_minutes,
+                effective_goal_due=large_data.effective_goal_due,
+                weekly_cap=weekly_cap,
+                daily_cap=daily_cap,
+                applied_ratio=applied_ratio,
+                calibration_applied=request.applyCognitiveCalibration,
+                weekly_load=weekly_load,
+                total_enforced=large_data.total_enforced_count,
+                relaxed_aids=set(large_data.relaxed_aids),
+                personal_skills=resolved_skills,
+            )
+            elapsed_ms = max(0, int(round((time.perf_counter() - started) * 1000)))
+            return ParetoSimulateResponse(
+                goalId=goal_input.goal_public_id,
+                sourceVersion=source_version,
+                solverStatus=overall_status,
+                solveTimeMs=elapsed_ms,
+                optimalityGap=overall_gap,
+                weeklyCapacityMinutes=weekly_cap,
+                calibrationApplied=request.applyCognitiveCalibration,
+                optimismRatio=applied_ratio,
+                weeklyLoad=weekly_load,
+                bindingConstraints=binding_constraints,
+                conflict=None,
+                variants=variants,
+                verificationTrace=trace,
+            )
+
     ctx = _build_sim_context(
-        goal_input, request, weekly_cap, daily_cap, applied_ratio, relaxed_set
+        goal_input,
+        request,
+        weekly_cap,
+        daily_cap,
+        applied_ratio,
+        relaxed_set,
+        slot_minutes=LARGE_SLOT_MINUTES if is_large else SLOT_MINUTES,
     )
 
     # Step 1: Fast feasibility check under active (non-relaxed) assumptions
     feas_status, initial_core_size = _check_feasible_with_core(
-        ctx.built.model, ctx.enforced_lits, SOLVE_CHECK_LIMIT_S
+        ctx.built.model,
+        ctx.enforced_lits,
+        LARGE_CHECK_LIMIT_S if is_large else SOLVE_CHECK_LIMIT_S,
     )
 
     if feas_status == cp_model.INFEASIBLE:
@@ -2359,7 +3117,10 @@ def run_pareto_simulation(
             assumption_lits=list(ctx.enforced_lits),
             assumptions=dict(ctx.enriched_assumptions),
         )
-        conflict_set = extract_conflict(mus_input, time_limit_s=MUS_TIME_LIMIT_S)
+        conflict_set = extract_conflict(
+            mus_input,
+            time_limit_s=LARGE_MUS_TIME_LIMIT_S if is_large else MUS_TIME_LIMIT_S,
+        )
         if conflict_set is None:
             # Extremely rare timeout fallback: report top enforced constraints
             fallback_items = [

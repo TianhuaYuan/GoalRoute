@@ -7,18 +7,20 @@ Every created test account is cleaned up in foreign-key order during teardown.
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Iterator
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from app.core.config import Settings
 from app.core.db import session_scope
 from app.main import create_app
+from app.models.entities import ExecutionLog, Goal, Stage, Task
 from tests.api._support import (
     cleanup_accounts,
     confirm,
@@ -1608,4 +1610,208 @@ def test_simulate_pareto_personal_skills_soft_query_missing_table_and_user_isola
                     {"pids": [owner_enabled_id, owner_disabled_id, other_enabled_id]},
                 )
             session.commit()
+
+
+# ---------------------------------------------------------------------------
+# 7. Round 3 Stress & Cleanroom: 55-task heavy load (balanced & deep)
+# ---------------------------------------------------------------------------
+
+
+def _seed_55_task_stress_goal(
+    client: TestClient,
+    *,
+    owner_email: str,
+) -> tuple[str, list[str], dict[str, tuple[str | None, int]]]:
+    """Seed a real 55-task goal across 5 stages with 10 COMPLETED tasks + dependency chains."""
+
+    today = date.today()
+    resp = client.post(
+        "/api/v1/goals",
+        json={
+            "title": "五十五任务全链路排期压测目标",
+            "description": "5 阶段 55 任务大数据量压测（含 10 项已完成锁定任务与父子依赖链）。",
+            "category": "工程",
+            "priority": "HIGH",
+            "dueDate": (today + timedelta(days=84)).isoformat(),
+            "weeklyAvailableMinutes": 900,
+            "completionCriteria": "全部 55 项任务在 12 周内有序交付且零违约。",
+        },
+        headers=headers(client),
+    )
+    assert resp.status_code == 201, resp.text
+    goal_public_id = resp.json()["goalId"]
+
+    completed_ids: list[str] = []
+    completed_baseline: dict[str, tuple[str | None, int]] = {}
+    with session_scope(client.app.state.session_factory) as session:
+        owner_id = int(
+            session.execute(
+                text("SELECT id FROM users WHERE lower(email) = :email"),
+                {"email": owner_email.lower()},
+            ).scalar_one()
+        )
+        goal_row = session.execute(
+            select(Goal).where(Goal.public_id == goal_public_id, Goal.user_id == owner_id)
+        ).scalar_one()
+
+        stages: list[Stage] = []
+        for idx in range(1, 6):
+            st = Stage(goal_id=goal_row.id, title=f"第{idx}阶段核心推进", order_index=idx)
+            session.add(st)
+            stages.append(st)
+        session.flush()
+
+        now = datetime.now(UTC)
+        global_idx = 0
+        for stage_idx, stage in enumerate(stages):
+            stage_tasks: list[Task] = []
+            for local_idx in range(11):
+                global_idx += 1
+                is_completed = global_idx <= 10
+                if is_completed:
+                    status = "COMPLETED"
+                    due_dt = today - timedelta(days=max(1, 12 - global_idx))
+                    planned = 45 if global_idx % 2 == 0 else 60
+                else:
+                    if global_idx in (15, 29):
+                        status = "BLOCKED"
+                    elif global_idx in (11, 12, 23):
+                        status = "IN_PROGRESS"
+                    else:
+                        status = "TODO"
+                    offset_days = 2 + ((global_idx - 11) * 70) // 45
+                    due_dt = today + timedelta(days=offset_days)
+                    planned = (45, 60, 75, 90, 30)[global_idx % 5]
+
+                parent_id: int | None = None
+                if local_idx in (1, 2) and stage_tasks:
+                    parent_id = stage_tasks[0].id
+                elif local_idx in (4, 5) and len(stage_tasks) > 3:
+                    parent_id = stage_tasks[3].id
+                elif local_idx in (7, 8) and len(stage_tasks) > 6:
+                    parent_id = stage_tasks[6].id
+                elif local_idx == 10 and len(stage_tasks) > 9:
+                    parent_id = stage_tasks[9].id
+
+                task = Task(
+                    goal_id=goal_row.id,
+                    stage_id=stage.id,
+                    parent_task_id=parent_id,
+                    title=f"压测任务S{stage_idx + 1}-{local_idx + 1:02d}_模块{global_idx:02d}",
+                    status=status,
+                    due_date=due_dt,
+                    priority="HIGH" if global_idx % 3 == 0 else "MEDIUM",
+                    planned_minutes=planned,
+                    completion_criteria=f"完成模块{global_idx:02d}全部单测并归档报告",
+                    completed_at=(now - timedelta(days=1)) if is_completed else None,
+                )
+                session.add(task)
+                session.flush()
+                stage_tasks.append(task)
+
+                if is_completed:
+                    completed_ids.append(task.public_id)
+                    completed_baseline[task.public_id] = (due_dt.isoformat(), planned)
+                    session.add(
+                        ExecutionLog(
+                            user_id=owner_id,
+                            goal_id=goal_row.id,
+                            task_id=task.id,
+                            actual_minutes=int(planned * 1.2),
+                            content=f"完成压测基线任务{global_idx:02d}",
+                            recorded_at=now - timedelta(hours=global_idx * 2),
+                        )
+                    )
+
+        goal_row.revision = 2
+        session.commit()
+
+    assert len(completed_ids) == 10
+    return goal_public_id, completed_ids, completed_baseline
+
+
+def test_simulate_pareto_55_tasks_stress_balanced_and_deep(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """55-task multi-stage stress test (10 COMPLETED + dependency chains) for balanced & deep."""
+    from tests.test_b1_missions import assert_no_jargon
+
+    client, emails = b1_client
+    owner_email = register(client, emails, prefix="b1-stress-sim")
+    goal_id, completed_ids, completed_baseline = _seed_55_task_stress_goal(
+        client, owner_email=owner_email
+    )
+
+    counts_before = _snapshot_db_counts(client.app, goal_id)
+    assert counts_before["tasks"] == 55
+
+    timings: dict[str, tuple[int, int]] = {}
+    for depth, expected_rounds in (("balanced", 3), ("deep", 5)):
+        t0 = time.perf_counter()
+        resp = client.post(
+            f"/api/v1/goals/{goal_id}/simulate-pareto",
+            json={
+                "weeklyAvailableMinutes": 900,
+                "deadlineShiftDays": 0,
+                "dailyCapMinutes": 240,
+                "applyCognitiveCalibration": True,
+                "relaxedAssumptions": [],
+                "reasoningDepth": depth,
+            },
+            headers=headers(client),
+        )
+        elapsed_ms = int((time.perf_counter() - t0) * 1000)
+
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        _assert_camel_case_keys(body)
+        assert_no_jargon(body)
+        assert _snapshot_db_counts(client.app, goal_id) == counts_before
+
+        assert elapsed_ms < 4000, (
+            f"55-task simulate-pareto({depth}) exceeded 4000ms budget: {elapsed_ms}ms"
+        )
+        assert body["solverStatus"] in ("OPTIMAL", "FEASIBLE")
+        assert body["conflict"] is None
+
+        variants = body["variants"]
+        assert len(variants) == 3
+        assert {v["key"] for v in variants} == {"conservative", "balanced", "sprint"}
+
+        # Every variant must include all 55 tasks and 100% lock all 10 COMPLETED tasks
+        for variant in variants:
+            assert len(variant["tasks"]) == 55
+            by_id = {t["taskId"]: t for t in variant["tasks"]}
+            for cid in completed_ids:
+                entry = by_id[cid]
+                orig_due, orig_min = completed_baseline[cid]
+                assert entry["status"] == "COMPLETED"
+                assert entry["lockedKeep"] is True
+                assert entry["operation"] == "KEEP"
+                assert entry["newDueDate"] == orig_due
+                assert entry["newMinutes"] == orig_min
+
+        # Complete §6.1 verificationTrace
+        trace = body.get("verificationTrace")
+        assert isinstance(trace, dict)
+        assert trace["depth"] == depth
+        assert trace["roundsRun"] == expected_rounds
+        assert len(trace["scoreProgression"]) == expected_rounds
+        assert len(trace["challengerFindings"]) >= 1
+        assert len(trace["musSteps"]) >= 1
+        completed_proof = next(
+            (p for p in trace["constraintProofs"] if p["rule"] == "COMPLETED_IMMUTABLE"),
+            None,
+        )
+        assert completed_proof is not None
+        assert completed_proof["status"] == "verified"
+        assert completed_proof["checkedCount"] == 10
+
+        timings[depth] = (elapsed_ms, int(body["solveTimeMs"]))
+
+    print(
+        f"[STRESS] simulate-pareto 55 tasks: "
+        f"balanced={timings['balanced'][0]}ms (solveTimeMs={timings['balanced'][1]}ms), "
+        f"deep={timings['deep'][0]}ms (solveTimeMs={timings['deep'][1]}ms)"
+    )
 

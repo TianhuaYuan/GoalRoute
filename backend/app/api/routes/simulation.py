@@ -459,7 +459,7 @@ def create_proposal_from_simulation(
                         "targetId": tid,
                         "localRef": None,
                         "after": None,
-                        "reason": "已完成任务受 COMPLETED -> KEEP 不变量强锁保护。",
+                        "reason": "已完成任务受保护锁定，保持原状不变。",
                     }
                 )
                 continue

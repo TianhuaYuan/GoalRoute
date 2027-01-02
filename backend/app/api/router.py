@@ -24,6 +24,7 @@ from app.api.routes.learning_review import router as learning_review_router
 from app.api.routes.mcp_a2a import root_router as mcp_a2a_root_router
 from app.api.routes.mcp_a2a import v1_router as mcp_a2a_v1_router
 from app.api.routes.memory import router as memory_router
+from app.api.routes.missions import router as missions_router
 from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.planning_quality import router as planning_quality_router
@@ -77,3 +78,5 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(benchmark_router, prefix="/api/v1")
     # GoalRoute 3.0 B5: real GitHub connector pull, RFC 5545 .ics export, weekly brief.
     app.include_router(connectors_export_router, prefix="/api/v1")
+    # GoalRoute 4.0 B1: Personal Agent autonomous mission runner.
+    app.include_router(missions_router, prefix="/api/v1")
