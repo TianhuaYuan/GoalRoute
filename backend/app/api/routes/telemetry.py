@@ -42,11 +42,11 @@ from app.services.integrations.telemetry_inbox import (
     TelemetrySource,
     TelemetryStatus,
     configured_telemetry_hmac_secret,
-    confirm_pending_record,
+    confirm_pending_records_batch,
     ingest_pending_record,
     list_pending_records,
     resolve_goal_and_task,
-    resolve_record_public_ids,
+    resolve_record_references,
     simulate_sample,
     verify_hmac_signature,
 )
@@ -95,6 +95,21 @@ class TelemetryConfirmRequest(BaseModel):
     action: ConfirmAction
     taskId: str | None = None
     minutes: int | None = Field(default=None, ge=0, le=MAX_OBSERVED_MINUTES)
+    recordIds: list[str] | None = Field(default=None, max_length=50)
+
+    @field_validator("recordIds")
+    @classmethod
+    def _validate_record_ids(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned: list[str] = []
+        for item in value:
+            stripped = item.strip()
+            if not stripped:
+                raise ValueError("recordIds must not contain blank values")
+            if stripped not in cleaned:
+                cleaned.append(stripped)
+        return cleaned
 
 
 class PendingTelemetryDto(BaseModel):
@@ -103,6 +118,7 @@ class PendingTelemetryDto(BaseModel):
     externalEventId: str
     goalId: str | None
     taskId: str | None
+    matchedTaskTitle: str | None = None
     title: str
     summary: str
     observedMinutes: int
@@ -116,8 +132,25 @@ class PendingTelemetryListResponse(BaseModel):
     items: list[PendingTelemetryDto]
 
 
+class TelemetryBatchItemDto(BaseModel):
+    recordId: str
+    goalId: str | None = None
+    taskId: str | None = None
+    matchedTaskTitle: str | None = None
+    status: TelemetryStatus
+    observedMinutes: int
+    executionLogId: str | None = None
+    taskActualMinutes: int | None = None
+    sourceVersion: str | None = None
+
+
 class PendingTelemetryConfirmResponse(PendingTelemetryDto):
     executionLogId: str | None = None
+    taskActualMinutes: int | None = None
+    sourceVersion: str | None = None
+    confirmedCount: int = 0
+    processedCount: int = 1
+    batchResults: list[TelemetryBatchItemDto] | None = None
 
 
 async def _read_raw_body(request: Request) -> bytes:
@@ -129,6 +162,7 @@ def _record_to_dto(
     *,
     goal_public_id: str | None,
     task_public_id: str | None,
+    matched_task_title: str | None = None,
 ) -> PendingTelemetryDto:
     return PendingTelemetryDto(
         recordId=record.public_id,
@@ -136,6 +170,7 @@ def _record_to_dto(
         externalEventId=record.external_event_id,
         goalId=goal_public_id,
         taskId=task_public_id,
+        matchedTaskTitle=matched_task_title,
         title=record.title,
         summary=record.summary,
         observedMinutes=record.observed_minutes,
@@ -258,11 +293,16 @@ def ingest_telemetry(
             goal_id=goal.id if goal is not None else None,
             task_id=task.id if task is not None else None,
         )
-        goal_map, task_map = resolve_record_public_ids(session, [record])
+        goal_map, task_map, title_map = resolve_record_references(
+            session, [record], user_id=user.id
+        )
         dto = _record_to_dto(
             record,
             goal_public_id=goal_map.get(record.goal_id) if record.goal_id is not None else None,
             task_public_id=task_map.get(record.task_id) if record.task_id is not None else None,
+            matched_task_title=(
+                title_map.get(record.task_id) if record.task_id is not None else None
+            ),
         )
         session.commit()
 
@@ -294,11 +334,18 @@ def simulate_telemetry_sample(
             goal_id=goal.id if goal is not None else None,
             task_id=task.id if task is not None else None,
             goal_title=goal.title if goal is not None else None,
+            task_title=task.title if task is not None else None,
+        )
+        goal_map, task_map, title_map = resolve_record_references(
+            session, [record], user_id=user.id
         )
         dto = _record_to_dto(
             record,
-            goal_public_id=goal.public_id if goal is not None else None,
-            task_public_id=task.public_id if task is not None else None,
+            goal_public_id=goal_map.get(record.goal_id) if record.goal_id is not None else None,
+            task_public_id=task_map.get(record.task_id) if record.task_id is not None else None,
+            matched_task_title=(
+                title_map.get(record.task_id) if record.task_id is not None else None
+            ),
         )
         session.commit()
     return dto
@@ -314,12 +361,17 @@ def list_pending_telemetry(
 
     with session_scope(request.app.state.session_factory) as session:
         records = list_pending_records(session, user_id=user.id, status=status)
-        goal_map, task_map = resolve_record_public_ids(session, records)
+        goal_map, task_map, title_map = resolve_record_references(
+            session, records, user_id=user.id
+        )
         items = [
             _record_to_dto(
                 rec,
                 goal_public_id=goal_map.get(rec.goal_id) if rec.goal_id is not None else None,
                 task_public_id=task_map.get(rec.task_id) if rec.task_id is not None else None,
+                matched_task_title=(
+                    title_map.get(rec.task_id) if rec.task_id is not None else None
+                ),
             )
             for rec in records
         ]
@@ -333,26 +385,52 @@ def confirm_pending_telemetry(
     request: Request,
     user: User = Depends(require_user_with_csrf),
 ) -> PendingTelemetryConfirmResponse:
-    """Explicitly confirm a staged telemetry record into an ``ExecutionLog`` or dismiss it."""
+    """Atomically confirm one or more staged telemetry records into ``ExecutionLog`` rows, or dismiss."""
 
     with session_scope(request.app.state.session_factory) as session:
-        result = confirm_pending_record(
+        batch = confirm_pending_records_batch(
             session,
             user=user,
-            record_public_id=recordId,
+            primary_record_public_id=recordId,
+            record_public_ids=body.recordIds,
             action=body.action,
             task_public_id=body.taskId,
             minutes=body.minutes,
         )
+        primary = batch.primary
         base = _record_to_dto(
-            result.record,
-            goal_public_id=result.goal_public_id,
-            task_public_id=result.task_public_id,
+            primary.record,
+            goal_public_id=primary.goal_public_id,
+            task_public_id=primary.task_public_id,
+            matched_task_title=primary.matched_task_title,
+        )
+        batch_items = (
+            [
+                TelemetryBatchItemDto(
+                    recordId=item.record.public_id,
+                    goalId=item.goal_public_id,
+                    taskId=item.task_public_id,
+                    matchedTaskTitle=item.matched_task_title,
+                    status=cast(TelemetryStatus, item.record.status),
+                    observedMinutes=item.record.observed_minutes,
+                    executionLogId=item.execution_log_id,
+                    taskActualMinutes=item.task_actual_minutes,
+                    sourceVersion=item.source_version,
+                )
+                for item in batch.items
+            ]
+            if body.recordIds
+            else None
         )
         session.commit()
     return PendingTelemetryConfirmResponse(
         **base.model_dump(),
-        executionLogId=result.execution_log_id,
+        executionLogId=primary.execution_log_id,
+        taskActualMinutes=primary.task_actual_minutes,
+        sourceVersion=primary.source_version,
+        confirmedCount=batch.confirmed_count,
+        processedCount=batch.processed_count,
+        batchResults=batch_items,
     )
 
 
@@ -360,6 +438,7 @@ __all__ = [
     "PendingTelemetryConfirmResponse",
     "PendingTelemetryDto",
     "PendingTelemetryListResponse",
+    "TelemetryBatchItemDto",
     "TelemetryConfirmRequest",
     "TelemetryIngestRequest",
     "TelemetrySimulateSampleRequest",

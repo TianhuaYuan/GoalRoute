@@ -267,7 +267,10 @@ class WeChatILinkAdapter(BaseChannel):
                 status="BOUND",
                 qr_payload=simulator_qr,
                 expires_in_sec=DEFAULT_QR_EXPIRES_SECONDS,
-                note="已切换为高保真本地微信模拟器模式，可直接发送消息体验真实规划与审批链路。",
+                note=(
+                    "已切换为本地高保真微信模拟器模式（直连真实 Proposal 先审后写与 Confirm Apply 原子落库链路）；"
+                    "配置 iLink 环境凭证后可无缝切换为零公网 IP 出向 HTTPS 长轮询接入真实个人微信。"
+                ),
                 degraded=False,
                 display_name=DEFAULT_SIMULATOR_DISPLAY_NAME,
             )
@@ -278,7 +281,10 @@ class WeChatILinkAdapter(BaseChannel):
                 status="BOUND",
                 qr_payload=simulator_qr,
                 expires_in_sec=DEFAULT_QR_EXPIRES_SECONDS,
-                note="无微信凭证时自动切换为高保真本地模拟器模式",
+                note=(
+                    "个人微信 iLink 采用零公网 IP 出向 HTTPS 长轮询架构（无需公网域名或入向 Webhook 端口，扫码即绑）；"
+                    "当前未检测到 iLink 环境凭证，已无缝切换为高保真本地模拟器模式（仍运行真实 Proposal + Confirm Apply 全链路）。"
+                ),
                 degraded=True,
                 display_name=DEFAULT_SIMULATOR_DISPLAY_NAME,
             )
@@ -307,7 +313,10 @@ class WeChatILinkAdapter(BaseChannel):
                 status="WAITING_SCAN",
                 qr_payload=qr_payload,
                 expires_in_sec=max(30, min(600, expires)),
-                note="请使用个人微信扫描二维码完成 iLink 无公网通道绑定。",
+                note=(
+                    "请使用个人微信扫描二维码完成绑定：iLink 通过零公网 IP 出向 HTTPS 长轮询接收指令"
+                    "（无需开放公网 Webhook 端口），所有计划变更均严格走真实 Proposal + Confirm Apply 审批闭环。"
+                ),
                 degraded=False,
                 display_name=display_name,
             )
@@ -321,7 +330,10 @@ class WeChatILinkAdapter(BaseChannel):
                 status="BOUND",
                 qr_payload=simulator_qr,
                 expires_in_sec=DEFAULT_QR_EXPIRES_SECONDS,
-                note="无微信凭证或 iLink 网关暂不可达，已自动切换为高保真本地模拟器模式",
+                note=(
+                    "个人微信 iLink 支持零公网 IP 出向 HTTPS 长轮询（无需公网 Webhook 端口），"
+                    "当前远程 iLink 网关暂不可达，已无缝切换为高保真本地模拟器模式（继续运行真实 Proposal + Confirm Apply 全链路）。"
+                ),
                 degraded=True,
                 display_name=DEFAULT_SIMULATOR_DISPLAY_NAME,
             )
@@ -333,7 +345,7 @@ class WeChatILinkAdapter(BaseChannel):
             return ILinkPollResult(
                 ok=False,
                 degraded=True,
-                error="iLink credentials are not configured.",
+                error="未配置 iLink 环境凭证，零公网 IP 出向 HTTPS 长轮询已自动切换为本地模拟器模式。",
             )
         try:
             body: dict[str, Any] = {}
@@ -370,7 +382,7 @@ class WeChatILinkAdapter(BaseChannel):
             return ILinkPollResult(
                 ok=False,
                 degraded=True,
-                error="WeChat iLink gateway unreachable; falling back to simulator.",
+                error="iLink 出向 HTTPS 长轮询网关暂不可达，已自动切换为本地模拟器模式。",
             )
 
     def send_message(
@@ -386,7 +398,7 @@ class WeChatILinkAdapter(BaseChannel):
             return ILinkSendResult(
                 ok=False,
                 degraded=True,
-                note="未配置 iLink 凭证，消息已记录到本地模拟器队列。",
+                note="未配置 iLink 环境凭证，消息已无缝切换并记录到本地高保真模拟器队列。",
             )
         outbound = OutboundMessage(
             channel=self.name,
@@ -404,13 +416,13 @@ class WeChatILinkAdapter(BaseChannel):
                         degraded=True,
                         note="微信 24 小时互动窗口已超时，消息已自动降级保留在 Web 待办中。",
                     )
-            return ILinkSendResult(ok=True, note="已通过 iLink 通道投递。")
+            return ILinkSendResult(ok=True, note="已通过零公网 IP 出向 HTTPS iLink 通道投递。")
         except Exception as exc:  # noqa: BLE001 - intentional graceful degradation
             logger.warning("WeChat iLink send failed (%s)", type(exc).__name__)
             return ILinkSendResult(
                 ok=False,
                 degraded=True,
-                note="iLink 网关暂不可达，已降级保留在本地模拟器会话记录中。",
+                note="iLink 出向 HTTPS 网关暂不可达，已无缝降级保留在本地高保真模拟器会话记录中。",
             )
 
 

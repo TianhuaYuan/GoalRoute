@@ -78,15 +78,33 @@ class WechatActionCardOut(BaseModel):
     confirmPhrase: str
 
 
+class WechatConfirmTelemetryOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    idempotencyMs: int = Field(ge=0)
+    lockAndCasMs: int = Field(ge=0)
+    auditMs: int = Field(ge=0)
+    readbackMs: int = Field(ge=0)
+    versionBefore: str | None = None
+    versionAfter: str | None = None
+    replayed: bool = False
+
+
 class WechatSimulateOut(BaseModel):
     replyText: str
     intent: WechatIntent
     proposalId: str | None = None
     actionCard: WechatActionCardOut | None = None
     confirmed: bool
+    sourceVersion: str | None = None
+    confirmTelemetry: WechatConfirmTelemetryOut | None = None
 
 
-@router.get("/status", response_model=WechatStatusOut)
+@router.get(
+    "/status",
+    response_model=WechatStatusOut,
+    summary="查询个人微信通道状态（支持 iLink 零公网 IP 长轮询与本地模拟器无缝切换）",
+)
 def get_wechat_status(
     request: Request,
     user: User = Depends(require_user),
@@ -98,7 +116,11 @@ def get_wechat_status(
     return WechatStatusOut.model_validate(data)
 
 
-@router.post("/bind-code", response_model=WechatBindCodeOut)
+@router.post(
+    "/bind-code",
+    response_model=WechatBindCodeOut,
+    summary="申请微信 iLink 零公网 IP 出向长轮询扫码绑定码，无凭证时自动切换本地高保真模拟器",
+)
 def create_wechat_bind_code(
     payload: WechatBindCodeRequest,
     request: Request,
@@ -161,7 +183,11 @@ def create_wechat_bind_code(
     )
 
 
-@router.post("/simulate", response_model=WechatSimulateOut)
+@router.post(
+    "/simulate",
+    response_model=WechatSimulateOut,
+    summary="发送个人微信指令并走真实 Proposal 先审后写 + Confirm Apply 原子落库闭环",
+)
 def simulate_wechat(
     payload: WechatSimulateRequest,
     request: Request,
@@ -185,4 +211,10 @@ def simulate_wechat(
             else None
         ),
         confirmed=outcome.confirmed,
+        sourceVersion=outcome.sourceVersion,
+        confirmTelemetry=(
+            WechatConfirmTelemetryOut.model_validate(outcome.confirmTelemetry)
+            if outcome.confirmTelemetry is not None
+            else None
+        ),
     )
