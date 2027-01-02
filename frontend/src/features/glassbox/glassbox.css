@@ -1,0 +1,516 @@
+/* GoalRoute 2.0 F2 Glassbox Neuro-Symbolic Visualization Studio
+ * Obsidian Precision Dark-First theme (21st.dev / Linear / Raycast craft)
+ * OKLCH values with hex/rgba fallbacks + seamless host light/dark integration via --gr-* tokens.
+ */
+
+.gb-studio {
+  --gb-font-sans: var(
+    --gr-font-sans,
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Noto Sans SC",
+    system-ui,
+    sans-serif
+  );
+  --gb-font-mono: var(
+    --gr-font-mono,
+    "JetBrains Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace
+  );
+
+  /* Stepped Near-Black Obsidian Palette (Hex fallback + OKLCH) */
+  --gb-bg: #08090e;
+  --gb-bg: oklch(0.115 0.008 265);
+  --gb-surface: #0f1119;
+  --gb-surface: oklch(0.155 0.010 265);
+  --gb-surface-elevated: #161923;
+  --gb-surface-elevated: oklch(0.195 0.012 265);
+  --gb-surface-subtle: #12151f;
+  --gb-surface-subtle: oklch(0.175 0.010 265);
+
+  /* 1px Hairline Micro-Borders */
+  --gb-border: rgba(255, 255, 255, 0.08);
+  --gb-border-strong: rgba(255, 255, 255, 0.16);
+  --gb-specular-top: rgba(255, 255, 255, 0.08);
+
+  /* Crisp Obsidian Text Hierarchy */
+  --gb-text: #f3f5f9;
+  --gb-text: oklch(0.968 0.005 255);
+  --gb-text-secondary: #a1a8b8;
+  --gb-text-secondary: oklch(0.74 0.015 255);
+  --gb-text-muted: #6c7385;
+  --gb-text-muted: oklch(0.56 0.014 255);
+
+  /* Semantic Telemetry Accents (Hex fallback + OKLCH) */
+  --gb-cyan: #22d3ee;
+  --gb-cyan: oklch(0.80 0.14 205);
+  --gb-cyan-soft: rgba(34, 211, 238, 0.13);
+  --gb-cyan-soft: oklch(0.80 0.14 205 / 0.13);
+
+  --gb-emerald: #34d399;
+  --gb-emerald: oklch(0.78 0.15 162);
+  --gb-emerald-soft: rgba(52, 211, 153, 0.13);
+  --gb-emerald-soft: oklch(0.78 0.15 162 / 0.13);
+
+  --gb-amber: #fbbf24;
+  --gb-amber: oklch(0.82 0.16 78);
+  --gb-amber-soft: rgba(251, 191, 36, 0.14);
+  --gb-amber-soft: oklch(0.82 0.16 78 / 0.14);
+
+  --gb-crimson: #f87171;
+  --gb-crimson: oklch(0.68 0.20 22);
+  --gb-crimson-soft: rgba(248, 113, 113, 0.14);
+  --gb-crimson-soft: oklch(0.68 0.20 22 / 0.14);
+
+  --gb-violet: #a78bfa;
+  --gb-violet: oklch(0.73 0.16 292);
+  --gb-violet-soft: rgba(167, 139, 250, 0.14);
+  --gb-violet-soft: oklch(0.73 0.16 292 / 0.14);
+
+  --gb-grid-dot: rgba(255, 255, 255, 0.09);
+  --gb-grid-dot: oklch(0.85 0.01 255 / 0.10);
+
+  /* Specular Top-Edge & Restrained Elevation Shadows */
+  --gb-shadow-card:
+    inset 0 1px 0 0 var(--gb-specular-top),
+    0 10px 30px -14px rgba(0, 0, 0, 0.75);
+  --gb-shadow-glow-cyan:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px oklch(0.80 0.14 205 / 0.45),
+    0 0 26px -4px oklch(0.80 0.14 205 / 0.28);
+  --gb-shadow-glow-amber:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.10),
+    0 0 0 1px oklch(0.82 0.16 78 / 0.48),
+    0 0 24px -4px oklch(0.82 0.16 78 / 0.24);
+  --gb-shadow-glow-crimson:
+    inset 0 1px 0 0 oklch(0.68 0.20 22 / 0.22),
+    0 0 0 1px oklch(0.68 0.20 22 / 0.48),
+    0 0 28px -4px oklch(0.68 0.20 22 / 0.26);
+  --gb-shadow-glow-emerald:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
+    0 0 0 1px oklch(0.78 0.15 162 / 0.36),
+    0 0 18px -6px oklch(0.78 0.15 162 / 0.18);
+
+  background-color: var(--gb-bg);
+  color: var(--gb-text);
+  font-family: var(--gb-font-sans);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Host Dark Mode Blending when set to Auto */
+.dark .gb-studio[data-gb-theme="auto"],
+[data-theme="dark"] .gb-studio[data-gb-theme="auto"] {
+  --gb-bg: var(--gr-bg, oklch(0.115 0.008 265));
+  --gb-surface: var(--gr-surface, oklch(0.155 0.010 265));
+  --gb-surface-elevated: var(--gr-surface-hover, oklch(0.195 0.012 265));
+  --gb-surface-subtle: var(--gr-surface-subtle, oklch(0.175 0.010 265));
+  --gb-border: var(--gr-border, rgba(255, 255, 255, 0.08));
+  --gb-border-strong: var(--gr-border-strong, rgba(255, 255, 255, 0.16));
+  --gb-text: var(--gr-text, oklch(0.968 0.005 255));
+  --gb-text-secondary: var(--gr-text-secondary, oklch(0.74 0.015 255));
+  --gb-text-muted: var(--gr-text-muted, oklch(0.56 0.014 255));
+  color-scheme: dark;
+}
+
+/* Host Light Mode Parity (Paper #fff + Wash #f7f7f5 + High-Contrast Darkened Semantic Inks) */
+.gb-studio[data-gb-theme="light"],
+:root:not(.dark):not([data-theme="dark"]) .gb-studio[data-gb-theme="auto"] {
+  --gb-bg: var(--gr-bg, #f7f7f5);
+  --gb-surface: var(--gr-surface, #ffffff);
+  --gb-surface-elevated: var(--gr-surface, #ffffff);
+  --gb-surface-subtle: var(--gr-surface-subtle, #f2f2ef);
+  --gb-border: var(--gr-border, rgba(17, 17, 19, 0.09));
+  --gb-border-strong: var(--gr-border-strong, rgba(17, 17, 19, 0.16));
+  --gb-specular-top: rgba(255, 255, 255, 0.9);
+
+  --gb-text: var(--gr-text, #14151a);
+  --gb-text-secondary: var(--gr-text-secondary, #4b505d);
+  --gb-text-muted: var(--gr-text-muted, #697080);
+
+  /* Darkened semantic inks for >= 4.5:1 WCAG AA contrast on light paper */
+  --gb-cyan: #036988;
+  --gb-cyan: oklch(0.46 0.14 215);
+  --gb-cyan-soft: rgba(3, 105, 136, 0.10);
+  --gb-cyan-soft: oklch(0.46 0.14 215 / 0.10);
+
+  --gb-emerald: #047857;
+  --gb-emerald: oklch(0.44 0.14 155);
+  --gb-emerald-soft: rgba(4, 120, 87, 0.10);
+  --gb-emerald-soft: oklch(0.44 0.14 155 / 0.10);
+
+  --gb-amber: #a16207;
+  --gb-amber: oklch(0.52 0.15 70);
+  --gb-amber-soft: rgba(161, 98, 7, 0.11);
+  --gb-amber-soft: oklch(0.52 0.15 70 / 0.11);
+
+  --gb-crimson: #be123c;
+  --gb-crimson: oklch(0.50 0.20 25);
+  --gb-crimson-soft: rgba(190, 18, 60, 0.10);
+  --gb-crimson-soft: oklch(0.50 0.20 25 / 0.10);
+
+  --gb-violet: #6d28d9;
+  --gb-violet: oklch(0.48 0.18 290);
+  --gb-violet-soft: rgba(109, 40, 217, 0.10);
+  --gb-violet-soft: oklch(0.48 0.18 290 / 0.10);
+
+  --gb-grid-dot: rgba(17, 17, 19, 0.11);
+
+  --gb-shadow-card:
+    0 1px 2px rgba(17, 17, 19, 0.05),
+    0 8px 20px -10px rgba(17, 17, 19, 0.10);
+  --gb-shadow-glow-cyan:
+    0 0 0 1px oklch(0.46 0.14 215 / 0.36),
+    0 8px 20px -8px oklch(0.46 0.14 215 / 0.18);
+  --gb-shadow-glow-amber:
+    0 0 0 1px oklch(0.52 0.15 70 / 0.40),
+    0 8px 20px -8px oklch(0.52 0.15 70 / 0.18);
+  --gb-shadow-glow-crimson:
+    0 0 0 1px oklch(0.50 0.20 25 / 0.44),
+    0 10px 24px -8px oklch(0.50 0.20 25 / 0.20);
+  --gb-shadow-glow-emerald:
+    0 0 0 1px oklch(0.44 0.14 155 / 0.36),
+    0 6px 14px -6px oklch(0.44 0.14 155 / 0.16);
+
+  color-scheme: light;
+}
+
+/* Typography & Precision Helpers */
+.gb-studio .gb-nums {
+  font-family: var(--gb-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-studio .gb-eyebrow {
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gb-text-muted);
+  font-weight: 600;
+}
+
+/* Specular Obsidian Cards */
+.gb-studio .gb-card {
+  background-color: var(--gb-surface);
+  border: 1px solid var(--gb-border);
+  box-shadow: var(--gb-shadow-card);
+  border-radius: 14px;
+}
+
+.gb-studio .gb-card-elevated {
+  background-color: var(--gb-surface-elevated);
+  border: 1px solid var(--gb-border-strong);
+  box-shadow: var(--gb-shadow-card);
+  border-radius: 14px;
+}
+
+.gb-studio .gb-card-sheen {
+  background-image: radial-gradient(
+    80% 55% at 50% 0%,
+    rgba(255, 255, 255, 0.045) 0%,
+    transparent 70%
+  );
+}
+
+.gb-studio[data-gb-theme="light"] .gb-card-sheen,
+:root:not(.dark):not([data-theme="dark"]) .gb-studio[data-gb-theme="auto"] .gb-card-sheen {
+  background-image: radial-gradient(
+    80% 55% at 50% 0%,
+    rgba(3, 105, 136, 0.04) 0%,
+    transparent 70%
+  );
+}
+
+/* Precision 20px Dot-Matrix Grid Canvas */
+.gb-studio .gb-dot-grid,
+.gb-studio .gb-grid-bg {
+  background-image: radial-gradient(circle, var(--gb-grid-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Keyframes */
+@keyframes gb-pulse-beam {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.80 0.14 205 / 0.50);
+  }
+  70% {
+    box-shadow: 0 0 0 9px oklch(0.80 0.14 205 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.80 0.14 205 / 0);
+  }
+}
+
+@keyframes gb-pulse-amber {
+  0% {
+    box-shadow: 0 0 0 0 oklch(0.82 0.16 78 / 0.50);
+  }
+  70% {
+    box-shadow: 0 0 0 9px oklch(0.82 0.16 78 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 oklch(0.82 0.16 78 / 0);
+  }
+}
+
+@keyframes gb-border-beam-spin {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes gb-xray-scanline {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(460%);
+    opacity: 0;
+  }
+}
+
+@keyframes gb-dash-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes gb-shimmer-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-20deg);
+  }
+}
+
+.gb-studio .gb-pulse-ring {
+  animation: gb-pulse-beam 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.gb-studio .gb-pulse-amber {
+  animation: gb-pulse-amber 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.gb-studio .gb-dash-animated {
+  stroke-dasharray: 6 6;
+  animation: gb-dash-flow 1.1s linear infinite;
+}
+
+/* Subtle Border-Beam Highlight for Active Cards / Running Nodes */
+.gb-studio .gb-border-beam {
+  position: relative;
+}
+
+.gb-studio .gb-border-beam::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    var(--gb-cyan) 50%,
+    transparent 80%
+  );
+  background-size: 220% 220%;
+  animation: gb-border-beam-spin 3.2s linear infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.72;
+}
+
+/* Restrained Diagonal Shimmer Button */
+.gb-studio .gb-shimmer-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gb-studio .gb-shimmer-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-20deg);
+}
+
+.gb-studio .gb-shimmer-btn:hover::before {
+  animation: gb-shimmer-sweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Surgical X-Ray Conflict Diagnostic Surface (never muddy solid red) */
+.gb-studio .gb-xray-surface {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--gb-crimson);
+  box-shadow: var(--gb-shadow-glow-crimson);
+  background-color: var(--gb-surface);
+  background-image:
+    radial-gradient(85% 42% at 50% 0%, var(--gb-crimson-soft) 0%, transparent 72%),
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 13px,
+      oklch(0.68 0.20 22 / 0.035) 14px
+    );
+}
+
+.gb-studio .gb-xray-scanline {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 40px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    oklch(0.68 0.20 22 / 0.18) 50%,
+    transparent 100%
+  );
+  animation: gb-xray-scanline 3.6s ease-in-out infinite;
+}
+
+/* Precision Tactile Range Slider (4px recessed track, 16px crisp halo thumb) */
+.gb-studio input[type="range"].gb-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--gb-surface-subtle);
+  border: 1px solid var(--gb-border-strong);
+  outline: none;
+  cursor: pointer;
+}
+
+.gb-studio input[type="range"].gb-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--gb-cyan);
+  border: 2px solid var(--gb-surface);
+  box-shadow: 0 0 0 2px var(--gb-cyan-soft), 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+.gb-studio input[type="range"].gb-range::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  box-shadow: 0 0 0 5px var(--gb-cyan-soft), 0 3px 10px rgba(0, 0, 0, 0.42);
+}
+
+.gb-studio input[type="range"].gb-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--gb-cyan);
+  border: 2px solid var(--gb-surface);
+  box-shadow: 0 0 0 2px var(--gb-cyan-soft), 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+.gb-studio input[type="range"].gb-range:focus-visible {
+  outline: 2px solid var(--gb-cyan);
+  outline-offset: 4px;
+}
+
+/* Scoped React Flow Theme Overrides */
+.gb-studio .react-flow {
+  background: transparent;
+}
+
+.gb-studio .react-flow__controls {
+  background: var(--gb-surface-elevated);
+  border: 1px solid var(--gb-border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--gb-shadow-card);
+}
+
+.gb-studio .react-flow__controls-button {
+  background: transparent;
+  border-bottom: 1px solid var(--gb-border);
+  color: var(--gb-text-secondary);
+  fill: var(--gb-text-secondary);
+}
+
+.gb-studio .react-flow__controls-button:hover {
+  background: var(--gb-surface-subtle);
+  color: var(--gb-text);
+  fill: var(--gb-text);
+}
+
+.gb-studio .react-flow__attribution {
+  display: none;
+}
+
+/* Custom Thin Scrollbars */
+.gb-studio .gb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--gb-border-strong) transparent;
+}
+
+.gb-studio .gb-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.gb-studio .gb-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--gb-border-strong);
+  border-radius: 9999px;
+}
+
+.gb-studio .gb-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-studio .gb-pulse-ring,
+  .gb-studio .gb-pulse-amber,
+  .gb-studio .gb-dash-animated,
+  .gb-studio .gb-xray-scanline,
+  .gb-studio .gb-border-beam::after,
+  .gb-studio .gb-shimmer-btn::before {
+    animation: none !important;
+  }
+}
