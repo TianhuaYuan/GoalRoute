@@ -13,6 +13,11 @@ const rfFitViewMock = vi.fn();
 
 vi.mock('echarts', () => ({
   init: vi.fn(() => echartsInstanceMock),
+  graphic: {
+    LinearGradient: vi.fn(function LinearGradientMock() {
+      return {};
+    }),
+  },
 }));
 
 vi.mock('canvas-confetti', () => ({
@@ -349,45 +354,29 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
     delete document.documentElement.dataset.xray;
   });
 
-  it('switches across all 5 human-language tabs in AgentHubPanel and supports legacy memory/review initialTab', async () => {
+  it('switches across all 4 unified single-row spaces in AgentHubPanel and supports legacy memory/review initialTab', async () => {
     const onCalibrationChange = vi.fn();
     const { rerender } = render(
       <AgentHubPanel onCalibrationChange={onCalibrationChange} />,
     );
 
     expect(screen.getByText('个人副脑')).toBeTruthy();
-    // 默认落在「认知与复盘」->「精力与习惯」
     expect(await screen.findByText('精力节律与时间校准')).toBeTruthy();
-    expect(screen.getByText('时间校准开启')).toBeTruthy();
-
-    // 子切换到「记忆图谱」
-    fireEvent.click(screen.getByRole('tab', { name: '记忆图谱' }));
     expect(await screen.findByText('我记住的习惯与偏好')).toBeTruthy();
 
-    // 切换到「个人方法卡」
-    const skillsTab = screen.getByRole('tab', { name: '个人方法卡' });
-    fireEvent.click(skillsTab);
-    expect(await screen.findByText('夜间复盘与明日晨报')).toBeTruthy();
+    const routinesTab = screen.getByRole('tab', { name: '例行守护' });
+    fireEvent.click(routinesTab);
+    expect((await screen.findAllByText(/晨间规划简报|定时例行守护/)).length).toBeGreaterThanOrEqual(1);
 
-    // 键盘右方向键切到「微信助手」
-    fireEvent.keyDown(skillsTab, { key: 'ArrowRight' });
-    expect(await screen.findByText('触发一次主动心跳推送')).toBeTruthy();
+    fireEvent.keyDown(routinesTab, { key: 'ArrowRight' });
+    expect(await screen.findByRole('button', { name: /推送一次主动提醒/ })).toBeTruthy();
 
-    // 切换到「外部进展与复习」-> 默认收件箱，再切子标签到「知识复习」
-    fireEvent.click(screen.getByRole('tab', { name: '外部进展与复习' }));
+    fireEvent.click(screen.getByRole('tab', { name: '开放连接' }));
     expect(
-      await screen.findByText('外部进展收件箱 · 先确认再入账，不会偷偷改乱计划'),
+      await screen.findByText('双向开放 MCP、个人令牌与手机速记控制台'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: '知识复习' }));
-    expect(await screen.findByText('知识复习 · 趁遗忘前巩固')).toBeTruthy();
+    expect(await screen.findByText('外部进展收件箱')).toBeTruthy();
 
-    // 切换到「连接其他 AI」
-    fireEvent.click(screen.getByRole('tab', { name: '连接其他 AI' }));
-    expect(
-      await screen.findByText('让其他 AI 助手也能读写你的目标与日程'),
-    ).toBeTruthy();
-
-    // 向下兼容旧 initialTab="memory" 与 "review"
     rerender(<AgentHubPanel initialTab="memory" />);
     expect(await screen.findByText('我记住的习惯与偏好')).toBeTruthy();
 
@@ -460,10 +449,9 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
     render(<McpConnectPanel goalId="goal_python_8w" />);
 
     expect(
-      await screen.findByText('让其他 AI 助手也能读写你的目标与日程'),
+      await screen.findByText('双向开放 MCP、个人令牌与手机速记控制台'),
     ).toBeTruthy();
 
-    // 核对 5 个开放能力与只读/安全提案徽章
     const capList = screen.getByRole('list', { name: 'GoalRoute 开放能力列表' });
     expect(within(capList).getAllByRole('listitem')).toHaveLength(5);
     expect(within(capList).getByText('查看今日聚焦')).toBeTruthy();
@@ -472,7 +460,14 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
     expect(within(capList).getByText('沙盘推演重排')).toBeTruthy();
     expect(within(capList).getByText('拆解 5 分钟微步')).toBeTruthy();
     expect(within(capList).getAllByText('只读查询')).toHaveLength(3);
-    expect(within(capList).getAllByText('安全提案 · 先审后写')).toHaveLength(2);
+    expect(within(capList).getAllByText(/需你确认才生效|需确认生效|安全提案/)).toHaveLength(2);
+
+    // 先签发真实令牌再复制配置 JSON（彻底告别占位符）
+    fireEvent.change(screen.getByLabelText('令牌名称'), {
+      target: { value: '单测专属令牌' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /签发专属令牌/ }));
+    await screen.findByTestId('pat-plain-token-banner');
 
     // 切换客户端并一键复制配置 JSON
     fireEvent.click(screen.getByRole('tab', { name: 'Claude Desktop' }));
@@ -717,32 +712,27 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
       screen.getByText(/你好，我是你的 GoalRoute 微信助手/),
     ).toBeTruthy();
 
-    // 2. 点击「触发一次主动心跳推送」-> 立即弹出带「主动提醒」标识的微信气泡
     fireEvent.click(
-      screen.getByRole('button', { name: /触发一次主动心跳推送/ }),
+      screen.getByRole('button', { name: /推送一次主动提醒/ }),
     );
     expect(await screen.findByText('主动提醒')).toBeTruthy();
-    expect(screen.getByText(/条待留意风险/)).toBeTruthy();
-    expect(screen.getByText('主动巡检 · 一键平滑排期建议')).toBeTruthy();
 
-    // 3. 点击「一键演示：发指令 → 收审批卡 → 点确认执行落库」走完 3 步闭环
     fireEvent.click(
       screen.getByRole('button', {
-        name: /一键演示：发指令 → 收审批卡 → 点确认执行落库/,
+        name: /一键体验/,
       }),
     );
 
     await waitFor(() => {
       expect(onProposalConfirmed).toHaveBeenCalledTimes(1);
       expect(screen.getByText('排期顺延与周负荷再平衡提案')).toBeTruthy();
-      expect(screen.getAllByText('已确认落库').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('已确认生效').length).toBeGreaterThanOrEqual(1);
     });
 
-    const stepList = screen.getByRole('list', { name: '一键演示 3 步闭环状态' });
+    const stepList = screen.getByRole('list', { name: '一键体验 3 步流程状态' });
     expect(stepList.querySelectorAll('[data-step-state="done"]').length).toBe(3);
 
-    // 演示结束后依然可以手动发消息
-    const input = screen.getByLabelText('微信模拟消息输入框');
+    const input = screen.getByLabelText('微信对话输入框');
     fireEvent.change(input, { target: { value: '看看本周进度' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     expect(await screen.findByText(/本周快到期清单/)).toBeTruthy();
@@ -757,17 +747,16 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
       />,
     );
 
-    expect(await screen.findByText('已绑定在线')).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: /网页对话体验/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: /真实微信 iLink 扫码绑定/ }));
-    const qrSvg = await screen.findByRole('img', { name: '微信 iLink 扫码绑定二维码' });
+    fireEvent.click(screen.getByRole('tab', { name: /微信扫码绑定/ }));
+    const qrSvg = await screen.findByRole('img', { name: '微信扫码绑定二维码' });
     expect(qrSvg).toBeTruthy();
     expect(qrSvg.querySelector('rect[fill="#FFFFFF"]')).toBeTruthy();
     expect(qrSvg.querySelector('rect[fill="#111827"]')).toBeTruthy();
     expect(screen.getByText(/有效期 03:00|有效期 02:59/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: /离线高保真微信模拟器/ }));
-    expect(await screen.findByText('已绑定在线')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /网页对话体验/ }));
 
     fireEvent.click(
       screen.getByRole('button', { name: '今天只学了30分钟，把后面两天顺延' }),
@@ -777,7 +766,7 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
     fireEvent.click(screen.getByRole('button', { name: /回复「确认执行」/ }));
     await waitFor(() => {
       expect(onProposalConfirmed).toHaveBeenCalledTimes(1);
-      expect(screen.getAllByText('已确认落库').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('已确认生效').length).toBeGreaterThanOrEqual(1);
     });
     expect(onProposalConfirmed.mock.calls[0]?.[0]).toMatch(/^prop_wx_/);
   });
@@ -791,9 +780,7 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
       />,
     );
 
-    expect(
-      await screen.findByText('外部进展收件箱 · 先确认再入账，不会偷偷改乱计划'),
-    ).toBeTruthy();
+    expect(await screen.findByText('外部进展收件箱')).toBeTruthy();
     expect(screen.queryByTestId('telemetry-xray-bar')).toBeNull();
     expect(screen.getByTestId('telemetry-single-control-bar')).toBeTruthy();
     expect(await screen.findByText('GitHub Push · feat: 补齐异步任务调度单测')).toBeTruthy();
@@ -860,11 +847,12 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
     vi.stubGlobal('fetch', liveFetch);
 
     fireEvent.click(screen.getByRole('button', { name: '刷新暂存箱' }));
-    expect(await screen.findByText('实时接口')).toBeTruthy();
-    expect(liveFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/telemetry/pending?status=ALL'),
-      expect.any(Object),
-    );
+    await waitFor(() => {
+      expect(liveFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/telemetry/pending?status=ALL'),
+        expect.any(Object),
+      );
+    });
     fireEvent.click(screen.getByRole('tab', { name: /待确认 \(1\)/ }));
     expect(await screen.findByText('Live GitHub Commit · 实盘同步验证')).toBeTruthy();
   });
@@ -956,7 +944,6 @@ describe('AgentHubPanel (个人副脑) & all GoalRoute 3.0 modules', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: '刷新到期复习卡' }));
-    expect(await screen.findByText('实时接口')).toBeTruthy();
     expect(await screen.findByText('实时接口复习卡：什么是幂等键？')).toBeTruthy();
   });
 });

@@ -4,6 +4,7 @@ import { useThemeMode, type ThemePreference } from '../../theme';
 import type { TaskStatus } from '../../types';
 import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
 import { ModelSettingsPanel } from '../settings/ModelSettingsPanel';
+import { PortabilityCenterPanel } from '../portability-guide';
 
 const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
 
@@ -176,7 +177,17 @@ const THEME_MODES: Array<{
   { id: 'system', label: '跟随系统', desc: '自动匹配操作系统深浅色外观偏好', icon: Monitor },
 ];
 
-export function SettingsView() {
+export interface SettingsViewProps {
+  onReplayOnboarding?: () => void;
+  onOpenShortcuts?: () => void;
+  onDataMutated?: () => void;
+}
+
+export function SettingsView({
+  onReplayOnboarding,
+  onOpenShortcuts,
+  onDataMutated,
+}: SettingsViewProps = {}) {
   const { preference, setPreference } = useThemeMode();
 
   return (
@@ -232,6 +243,12 @@ export function SettingsView() {
         </section>
 
         <ModelSettingsPanel />
+
+        <PortabilityCenterPanel
+          onReplayOnboarding={onReplayOnboarding}
+          onOpenShortcuts={onOpenShortcuts}
+          onDataMutated={() => onDataMutated?.()}
+        />
 
         <section className="gr-surface-card divide-y divide-[var(--gr-border)] rounded-[var(--gr-r-card)] px-5 sm:px-6">
           <div className="flex items-center justify-between gap-4 py-4">

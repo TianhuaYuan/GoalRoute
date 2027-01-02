@@ -9,9 +9,12 @@ from starlette.routing import WebSocketRoute
 
 from app.api.routes.agent_sessions import router as agent_sessions_router
 from app.api.routes.assistant import router as assistant_router
+from app.api.routes.audio_studio import audio_studio_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.benchmark import benchmark_router
+from app.api.routes.blueprints import router as blueprints_router
 from app.api.routes.calendar_global import router as calendar_global_router
+from app.api.routes.china_connectors import china_connectors_router
 from app.api.routes.cognitive import router as cognitive_router
 from app.api.routes.confirm import router as confirm_router
 from app.api.routes.connectors_export import connectors_export_router
@@ -20,14 +23,18 @@ from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.execution_logs import router as execution_logs_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
+from app.api.routes.journal import router as journal_router
 from app.api.routes.learning_review import router as learning_review_router
+from app.api.routes.life_rpg import life_rpg_router
 from app.api.routes.mcp_a2a import root_router as mcp_a2a_root_router
 from app.api.routes.mcp_a2a import v1_router as mcp_a2a_v1_router
 from app.api.routes.memory import router as memory_router
+from app.api.routes.missions import router as missions_router
 from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.open_mcp import router as open_mcp_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.planning_quality import router as planning_quality_router
+from app.api.routes.portability import portability_router
 from app.api.routes.proposals import router as proposals_router
 from app.api.routes.routines import router as routines_router
 from app.api.routes.simulation import router as simulation_router
@@ -35,6 +42,7 @@ from app.api.routes.skills_dream import router as skills_dream_router
 from app.api.routes.tasks import router as tasks_router
 from app.api.routes.telemetry import router as telemetry_router
 from app.api.routes.timeline import router as timeline_router
+from app.api.routes.vault_holidays import vault_holidays_router
 from app.api.routes.webhooks import router as webhooks_router
 from app.api.routes.wechat import router as wechat_router
 from app.services.ag_ui import build_consumer, setup_layers
@@ -83,3 +91,16 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(routines_router, prefix="/api/v1")
     # GoalRoute 4.0 B3: open external MCP servers, Personal Access Tokens, mobile quick-capture.
     app.include_router(open_mcp_router, prefix="/api/v1")
+    # GoalRoute 4.0 B1: Personal Agent multi-step mission runner (§7.4).
+    app.include_router(missions_router, prefix="/api/v1")
+    # GoalRoute 4.0 B8+B9: China super-connectors, MarkItDown vault, Obsidian/Mermaid & CN holidays (§8.3, §8.5).
+    app.include_router(china_connectors_router, prefix="/api/v1")
+    app.include_router(vault_holidays_router, prefix="/api/v1")
+    # GoalRoute 4.0 Window 13: Life RPG growth profile, Weekly Chronicle & Audio Studio.
+    app.include_router(life_rpg_router, prefix="/api/v1")
+    app.include_router(audio_studio_router, prefix="/api/v1")
+    # GoalRoute 4.0 Window 17: China curated blueprint market & mood-energy daily journal.
+    app.include_router(blueprints_router, prefix="/api/v1")
+    app.include_router(journal_router, prefix="/api/v1")
+    # GoalRoute 4.0 Window 19: multi-platform CSV migrator, SHA-256 backup & system audit.
+    app.include_router(portability_router, prefix="/api/v1")

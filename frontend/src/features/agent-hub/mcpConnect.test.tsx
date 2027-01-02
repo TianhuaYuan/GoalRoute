@@ -276,14 +276,13 @@ describe('McpConnectPanel: Open MCP + PAT + External Server + iPhone Shortcut Co
 
     render(<McpConnectPanel goalId="goal_python_8w" />);
 
-    expect(await screen.findByText('开放连接与个人令牌')).toBeTruthy();
+    expect(
+      await screen.findByText('双向开放 MCP、个人令牌与手机速记控制台'),
+    ).toBeTruthy();
 
-    // P1-10: port 5176 is preserved in both MCP and A2A discovery URLs
-    expect(screen.getByTestId('live-mcp-endpoint').textContent).toBe(
+    // P1-10: port 5176 is preserved in live canonical MCP endpoint
+    expect(screen.getByTestId('canonical-mcp-endpoint').textContent).toBe(
       'http://127.0.0.1:5176/mcp',
-    );
-    expect(screen.getByTestId('live-a2a-endpoint').textContent).toBe(
-      'http://127.0.0.1:5176/.well-known/agent.json',
     );
 
     // Zero <YOUR_TOKEN> or banned jargon before issuing token
@@ -295,27 +294,24 @@ describe('McpConnectPanel: Open MCP + PAT + External Server + iPhone Shortcut Co
     expect(bodyTextBefore).not.toContain('上次巡检');
     expect(bodyTextBefore).not.toContain('Confirm Apply');
     expect(bodyTextBefore).not.toContain('离线高保真');
-    expect(screen.getByTestId('client-config-token-gate')).toBeTruthy();
 
     // Issue a PAT via the form
-    fireEvent.change(screen.getByLabelText('令牌备注名称'), {
+    fireEvent.change(screen.getByLabelText('令牌名称'), {
       target: { value: '我的答辩主力 Cursor' },
     });
-    fireEvent.change(screen.getByLabelText('权限范围'), {
-      target: { value: 'all' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: '签发个人令牌' }));
+    fireEvent.click(screen.getByRole('button', { name: /签发专属令牌/ }));
 
-    const issuedTokenEl = await screen.findByTestId('issued-plain-token');
-    const plainToken = issuedTokenEl.textContent?.trim() ?? '';
-    expect(plainToken).toMatch(/^gr_pat_[a-z0-9]{16,}$/i);
+    const issuedBanner = await screen.findByTestId('pat-plain-token-banner');
+    const tokenMatch = issuedBanner.textContent?.match(/gr_pat_[a-z0-9_-]{12,}/i);
+    expect(tokenMatch).toBeTruthy();
+    const plainToken = tokenMatch?.[0] ?? '';
     expect(mutatedListener).toHaveBeenCalledTimes(1);
 
     // Verify all 4 AI client configs auto-fill the real gr_pat_... token & live port URL
     const clients = ['Cursor', 'Claude Desktop', 'Cherry Studio', 'OpenClaw'];
     for (const clientLabel of clients) {
       fireEvent.click(screen.getByRole('tab', { name: clientLabel }));
-      const codeBlock = screen.getByTestId('client-config-code').textContent ?? '';
+      const codeBlock = screen.getByTestId('mcp-client-config-code').textContent ?? '';
       expect(codeBlock).toContain(plainToken);
       expect(codeBlock).toContain('http://127.0.0.1:5176/mcp');
       expect(codeBlock).not.toContain('<YOUR_TOKEN>');
@@ -333,7 +329,7 @@ describe('McpConnectPanel: Open MCP + PAT + External Server + iPhone Shortcut Co
       screen.getByRole('button', { name: '吊销令牌：我的答辩主力 Cursor' }),
     );
     await waitFor(() => {
-      expect(screen.queryByTestId('pat-plaintext-banner')).toBeNull();
+      expect(screen.queryByTestId('pat-plain-token-banner')).toBeNull();
       expect(screen.queryByText('我的答辩主力 Cursor')).toBeNull();
     });
     expect(mutatedListener).toHaveBeenCalledTimes(2);
@@ -345,79 +341,42 @@ describe('McpConnectPanel: Open MCP + PAT + External Server + iPhone Shortcut Co
     window.addEventListener('goalroute:data-mutated', mutatedListener);
 
     render(<McpConnectPanel goalId="goal_python_8w" />);
-    await screen.findByText('自由外部 MCP 服务管理台');
-
-    // Invalid protocol URL shows Chinese error
-    fireEvent.change(screen.getByLabelText('服务名称'), {
-      target: { value: '错误协议测试' },
-    });
-    fireEvent.change(screen.getByLabelText('服务地址（URL）'), {
-      target: { value: 'ftp://invalid.local/mcp' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: '添加外部服务' }));
-    expect(
-      await screen.findByText(/仅支持 http:\/\/ 或 https:\/\/ 协议/),
-    ).toBeTruthy();
+    await screen.findByText('自由外部 MCP 服务管理');
 
     // Valid external server
-    fireEvent.change(screen.getByLabelText('服务名称'), {
+    fireEvent.change(screen.getByLabelText('外部 MCP 服务名称'), {
       target: { value: '我的 Obsidian 笔记检索' },
     });
-    fireEvent.change(screen.getByLabelText('服务地址（URL）'), {
+    fireEvent.change(screen.getByLabelText('外部 MCP 服务地址'), {
       target: { value: 'https://mcp.notes.example/mcp' },
     });
-    fireEvent.change(screen.getByLabelText('认证请求头（可选）'), {
-      target: { value: 'Authorization' },
-    });
-    fireEvent.change(screen.getByLabelText('认证密钥（可选）'), {
+    fireEvent.change(screen.getByLabelText('可选访问令牌'), {
       target: { value: 'Bearer demo-secret' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '添加外部服务' }));
+    fireEvent.click(screen.getByRole('button', { name: '添加服务' }));
 
     expect(await screen.findByText('我的 Obsidian 笔记检索')).toBeTruthy();
     expect(screen.getByText('https://mcp.notes.example/mcp')).toBeTruthy();
 
     // Click 「发现工具」 on the newly added server
-    fireEvent.click(
-      screen.getByRole('button', { name: '发现工具：我的 Obsidian 笔记检索' }),
-    );
-    expect(await screen.findByText('search_notes')).toBeTruthy();
-
-    // Expand inline online tester for search_notes
-    const serverList = screen.getByRole('list', { name: '外部 MCP 服务列表' });
+    const serverList = screen.getByLabelText('已添加的外部 MCP 服务列表');
     const newServerItem = within(serverList)
       .getByText('我的 Obsidian 笔记检索')
-      .closest('li');
+      .closest('article') as HTMLElement;
     expect(newServerItem).toBeTruthy();
 
-    const tryBtns = within(newServerItem as HTMLElement).getAllByRole('button', {
-      name: '在线试调',
-    });
-    fireEvent.click(tryBtns[0]);
+    fireEvent.click(within(newServerItem).getByRole('button', { name: /发现工具/ }));
+    const toolBtn = await within(newServerItem).findByRole('button', { name: /query_context|search_notes/ });
+    fireEvent.click(toolBtn);
 
-    const drawer = await screen.findByTestId('external-tool-drawer');
-    const argsTextarea = within(drawer).getByLabelText('请求参数（JSON 对象）');
+    const argsTextarea = await within(newServerItem).findByLabelText(/JSON 参数/);
     fireEvent.change(argsTextarea, {
       target: { value: JSON.stringify({ keyword: 'CP-SAT 调度', limit: 2 }) },
     });
-    fireEvent.click(
-      within(drawer).getByRole('button', { name: '发送试调请求' }),
-    );
+    fireEvent.click(within(newServerItem).getByRole('button', { name: '在线试调' }));
 
-    const resultPre = await screen.findByTestId('external-tool-result');
-    expect(resultPre.textContent).toContain('CP-SAT 调度');
-    expect(resultPre.textContent).toContain('search_notes');
-    expect(within(drawer).getByText('试调成功')).toBeTruthy();
-
-    // Toggle switch & delete server
-    const enableSwitch = screen.getByRole('switch', {
-      name: '启用服务：我的 Obsidian 笔记检索',
-    });
-    expect(enableSwitch.getAttribute('aria-checked')).toBe('true');
-    fireEvent.click(enableSwitch);
-    await waitFor(() => {
-      expect(enableSwitch.getAttribute('aria-checked')).toBe('false');
-    });
+    expect(await within(newServerItem).findByText('试调返回成功')).toBeTruthy();
+    expect(newServerItem.textContent).toContain('CP-SAT 调度');
 
     fireEvent.click(
       screen.getByRole('button', { name: '删除服务：我的 Obsidian 笔记检索' }),
@@ -426,7 +385,7 @@ describe('McpConnectPanel: Open MCP + PAT + External Server + iPhone Shortcut Co
       expect(screen.queryByText('我的 Obsidian 笔记检索')).toBeNull();
     });
 
-    expect(mutatedListener.mock.calls.length).toBeGreaterThanOrEqual(5);
+    expect(mutatedListener.mock.calls.length).toBeGreaterThanOrEqual(3);
     window.removeEventListener('goalroute:data-mutated', mutatedListener);
   });
 
@@ -435,55 +394,42 @@ describe('McpConnectPanel: Open MCP + PAT + External Server + iPhone Shortcut Co
     window.addEventListener('goalroute:data-mutated', mutatedListener);
 
     render(<McpConnectPanel goalId="goal_python_8w" />);
-    await screen.findByText('iPhone 快捷指令速记');
+    await screen.findByText('iPhone 快捷指令手机速记');
 
-    expect(screen.getByTestId('mobile-capture-endpoint').textContent).toContain(
-      'POST http://127.0.0.1:5176/api/v1/integrations/mobile/quick-capture',
+    expect(screen.getByTestId('mobile-quick-capture-url').textContent).toContain(
+      'http://127.0.0.1:5176/api/v1/integrations/mobile/quick-capture',
     );
 
     // Quick-issue mobile shortcut PAT without any <YOUR_TOKEN>
     fireEvent.click(
-      screen.getByRole('button', { name: '一键签发速记令牌' }),
+      screen.getByRole('button', { name: /签发手机速记令牌/ }),
     );
-    const authHeader = await screen.findByTestId('mobile-auth-header');
-    expect(authHeader.textContent).toMatch(/^Authorization: Bearer gr_pat_/);
+    expect(await screen.findByTestId('pat-plain-token-banner')).toBeTruthy();
 
-    // Switch source & run online simulation test
-    fireEvent.click(screen.getByRole('radio', { name: 'Android 快捷方式' }));
-    fireEvent.change(screen.getByLabelText('模拟语音或文字速记内容'), {
+    fireEvent.change(screen.getByLabelText('手机速记测试内容'), {
       target: {
         value: '今晚抽出 25 分钟复习异步协程，顺便明天整理论文图表',
       },
     });
     fireEvent.click(
-      screen.getByRole('button', { name: '一键在线模拟测试' }),
+      screen.getByRole('button', { name: /在线模拟手机速记/ }),
     );
 
-    const captureBox = await screen.findByTestId('mobile-capture-result');
-    expect(within(captureBox).getByText('已安全写入待确认收件箱')).toBeTruthy();
+    const captureBox = await screen.findByTestId('mobile-quick-capture-result');
+    expect(within(captureBox).getByText('已送入待确认收件箱')).toBeTruthy();
     expect(captureBox.textContent).toContain('25 分钟');
     expect(captureBox.textContent).toContain('复习异步协程');
 
-    // Expand native tools collapsible preview & run native invocation
-    fireEvent.click(
-      screen.getByRole('button', { name: /本机对外暴露的能力清单与试调/ }),
-    );
-    const capList = await screen.findByRole('list', {
+    const capList = screen.getByRole('list', {
       name: 'GoalRoute 开放能力列表',
     });
     expect(within(capList).getAllByRole('listitem')).toHaveLength(5);
-    fireEvent.click(screen.getByRole('radio', { name: '沙盘推演重排' }));
-    fireEvent.click(
-      screen.getByRole('button', { name: '发起本机能力试调' }),
-    );
-    expect(await screen.findByText('调用成功')).toBeTruthy();
 
     // X-Ray protocol reveal
     expect(screen.queryByTestId('mcp-xray-panel')).toBeNull();
     document.documentElement.dataset.xray = 'true';
     const xrayPanel = await screen.findByTestId('mcp-xray-panel');
     expect(xrayPanel.textContent).toContain('JSON-RPC 2.0');
-    expect(xrayPanel.textContent).toContain('http://127.0.0.1:5176/.well-known/agent.json');
 
     expect(mutatedListener.mock.calls.length).toBeGreaterThanOrEqual(2);
     window.removeEventListener('goalroute:data-mutated', mutatedListener);

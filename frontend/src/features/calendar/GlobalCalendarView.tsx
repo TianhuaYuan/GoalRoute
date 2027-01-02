@@ -38,6 +38,7 @@ import {
 import { SlidingNumber } from '../../shared/motion/Primitives';
 import type { TaskStatus } from '../../types';
 import { addDays, todayISO } from '../../utils/due';
+import { ChinaHolidayStrip } from '../doc-vault';
 import type { V2GoalSummary, V2TaskItem } from '../workspace/demoData';
 import './globalCalendar.css';
 
@@ -713,6 +714,7 @@ export function GlobalCalendarView({
     >
       {/* Flattened 2-Row Compact Header */}
       <header className="shrink-0 space-y-2">
+        <ChinaHolidayStrip />
         {/* Row 1: Month Title + Nav + Authoritative Weekly Load Micro-Bar + View Switcher */}
         <div className="flex min-h-[42px] flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">

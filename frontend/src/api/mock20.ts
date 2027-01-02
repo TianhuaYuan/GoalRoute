@@ -320,7 +320,7 @@ function buildInitialReviewCards(): ReviewCardDto[] {
       cardId: 'card-sm2-1',
       goalId: 'goal-python-fastapi',
       taskId: 'task-1',
-      front: 'SQLAlchemy 2.0 异步会话中，为什么 Confirm Apply 需要 CAS sourceVersion + 幂等键双保险？',
+      front: 'SQLAlchemy 2.0 异步会话中，为什么「确认应用计划」需要版本号校验 + 幂等键双保险？',
       back: 'sourceVersion 防止并发修改导致的写偏斜（返回 409）；Idempotency-Key 防止客户端弱网重试造成重复落库（重放返回原结果）。',
       easinessFactor: 2.5,
       intervalDays: 1,
@@ -651,7 +651,7 @@ export function mockSimulatePareto(
     {
       taskId: 'task-3',
       stageId: 'stage-2',
-      title: '实现 Proposal Confirm Apply 幂等键重放测试',
+      title: '实现计划确认应用幂等键重放测试',
       status: 'TODO',
       oldDueDate: isoOffsetDays(4),
       newDueDate: isoOffsetDays(6 + deadlineShiftDays),
@@ -678,7 +678,7 @@ export function mockSimulatePareto(
         {
           assumptionId: windowAssumption,
           group: 'task_window',
-          descriptor: '「实现 Proposal Confirm Apply 幂等键重放测试」被硬截止窗口锁定在本周内',
+          descriptor: '「实现计划确认应用幂等键重放测试」被硬截止窗口锁定在本周内',
           specIds: ['task-3'],
           relaxLabel: '顺延次要任务 +3 天',
         },
@@ -960,7 +960,7 @@ export function mockGetGlobalCalendar(from?: string, to?: string): GlobalCalenda
       goalTitle: goals[0].title,
       goalCategory: goals[0].category,
       stageId: 'stage-2',
-      title: '实现 Proposal Confirm Apply 幂等键重放测试',
+      title: '实现计划确认应用幂等键重放测试',
       status: 'TODO',
       priority: '高',
       dueDate: isoOffsetDays(2),
@@ -1314,7 +1314,7 @@ export function mockGetProposalRebasePreview(proposalId: string): RebasePreviewR
     autoApplicable: [
       {
         taskId: 'task-3',
-        title: '实现 Proposal Confirm Apply 幂等键重放测试',
+        title: '实现计划确认应用幂等键重放测试',
         operation: 'UPDATE',
         field: 'dueDate',
         summary: `截止日自动顺延至 ${isoOffsetDays(4)}（无并发改动）`,
@@ -1390,7 +1390,7 @@ export function mockGetCognitiveProfile(): CognitiveProfileDto {
       {
         taskId: 'task-3',
         goalId: 'goal-python-fastapi',
-        title: '实现 Proposal Confirm Apply 幂等键重放测试',
+        title: '实现计划确认应用幂等键重放测试',
         plannedMinutes: 110,
         deferralCount: 2,
         reason: '单任务超过 90 分钟高拖延阈值',

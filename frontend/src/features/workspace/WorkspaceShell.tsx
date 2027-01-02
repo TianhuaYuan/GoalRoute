@@ -73,8 +73,11 @@ import {
 import { XRayOverlay } from '../../shared/xray/XRayOverlay';
 import { useThemeMode } from '../../theme';
 import { addDays, todayISO } from '../../utils/due';
+import { GoalRouteLogo } from '../../components/brand';
 import { AssistantChatWorkspace } from '../assistant/AssistantChatWorkspace';
 import type { GoalRouteWhiteboxEvent } from '../assistant/agui/wsClient';
+import { BlueprintMarketModal, DailyCheckinWidget } from '../blueprints-journal';
+import { DefenseStageOverlay } from '../defense-stage';
 import type { GoalRouteCustomEvent } from '../glassbox/types';
 import { FocusTimerPill, type FocusTimerSession } from '../execution/FocusTimerPill';
 import { TaskExecutionDrawer } from '../execution/TaskExecutionDrawer';
@@ -83,6 +86,8 @@ import { GoalCreateDialog } from '../goals/GoalCreateDialog';
 import { emptyProposalFor } from '../goals/goalMappers';
 import { LivingRouteView, type GoalSubTab } from '../goals/LivingRouteView';
 import { SettingsView } from '../goals/WorkspaceSecondaryViews';
+import { LifeRpgPanel } from '../life-rpg';
+import { OnboardingTourOverlay, ShortcutAtlasModal } from '../portability-guide';
 import { AbComparisonLab, BrainDumpModal } from '../showcase';
 import { BottomDockStack } from './BottomDockStack';
 import { CommandPalette } from './CommandPalette';
@@ -387,6 +392,10 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   const [patrolPopoverOpen, setPatrolPopoverOpen] = useState(false);
   const [addingGoal, setAddingGoal] = useState(false);
   const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [blueprintMarketOpen, setBlueprintMarketOpen] = useState(false);
+  const [defenseStageOpen, setDefenseStageOpen] = useState(false);
+  const [shortcutAtlasOpen, setShortcutAtlasOpen] = useState(false);
+  const [onboardingTourOpen, setOnboardingTourOpen] = useState(false);
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [attachedTask, setAttachedTask] = useState<V2TaskItem | null>(null);
   const [copilotReply, setCopilotReply] = useState<string | null>(null);
@@ -966,14 +975,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
       <div className="flex h-full flex-col border-r border-[var(--gr-border)] bg-[var(--bg-sidebar)] text-[var(--gr-text)]">
         {/* Brand + Rail Collapse */}
         <div className={`flex h-12 shrink-0 items-center ${expanded ? 'justify-between px-3.5' : 'justify-center'}`}>
-          {expanded && (
-            <span className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]">
-              <span className="flex h-6 w-6 items-center justify-center rounded-[var(--gr-r-control)] border border-[var(--gr-accent-border)] bg-[var(--gr-accent-soft)] text-[var(--gr-accent-text)]">
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
-              </span>
-              <span>GoalRoute</span>
-            </span>
-          )}
+          {expanded && <GoalRouteLogo variant="lockup" size={24} />}
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -1079,21 +1081,36 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
           {expanded && (
             <div className="flex items-center justify-between px-2.5 pb-2">
               <span className="text-[13px] font-medium text-[var(--gr-text-muted)]">我的目标</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      capabilities.goalCreation === 'inline' ? setAddingGoal((v) => !v) : setGoalDialogOpen(true)
-                    }
-                    aria-label="新建目标"
-                    className="rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
-                  >
-                    <Plus className="h-4 w-4" strokeWidth={1.5} />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side="right">新建目标</TooltipContent>
-              </Tooltip>
+              <div className="flex items-center gap-1">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => setBlueprintMarketOpen(true)}
+                      aria-label="精选路线蓝图市场"
+                      className="rounded-[6px] px-1.5 py-0.5 text-[13px] font-medium text-[var(--gr-accent-text)] transition-colors hover:bg-[var(--gr-accent-soft)]"
+                    >
+                      蓝图
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">从中国精选实战蓝图一键创建</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        capabilities.goalCreation === 'inline' ? setAddingGoal((v) => !v) : setGoalDialogOpen(true)
+                      }
+                      aria-label="新建目标"
+                      className="rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={1.5} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">新建目标</TooltipContent>
+                </Tooltip>
+              </div>
             </div>
           )}
 
@@ -1963,6 +1980,10 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                           retryLoad();
                         }}
                       />
+
+                      <div className="border-t border-[var(--gr-border)] pt-6">
+                        <LifeRpgPanel theme={dark ? 'dark' : 'light'} />
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1979,6 +2000,15 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                         onOpenSimulator={(gid) => openStudioView('sandbox', gid)}
                         onOpenTask={(taskId) => setSelectedTaskId(taskId)}
                       />
+
+                      {memoryTab === 'cognitive' && (
+                        <div className="border-t border-[var(--gr-border)] pt-6">
+                          <DailyCheckinWidget
+                            theme={dark ? 'dark' : 'light'}
+                            onCheckinSaved={() => emitDataMutated('journal:checkin', activeGoal?.id)}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2064,7 +2094,16 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 )}
 
                 {/* Quiet Anchor Space: 模型与设置 (settings) */}
-                {activeSpace === 'settings' && <SettingsView />}
+                {activeSpace === 'settings' && (
+                  <SettingsView
+                    onReplayOnboarding={() => setOnboardingTourOpen(true)}
+                    onOpenShortcuts={() => setShortcutAtlasOpen(true)}
+                    onDataMutated={() => {
+                      emitDataMutated('portability:import', activeGoal?.id);
+                      retryLoad();
+                    }}
+                  />
+                )}
               </div>
 
               {/* P0-2 Unified z-30 BottomDockStack: FocusTimerPill + DirectorBar centered inside <main> */}
@@ -2313,6 +2352,89 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 }
                 setVoiceOpen(false);
               })();
+            }}
+          />
+
+          {/* Curated China Blueprint Market Modal (Window 18) */}
+          <BlueprintMarketModal
+            open={blueprintMarketOpen}
+            onClose={() => setBlueprintMarketOpen(false)}
+            onInstalled={(goalId) => {
+              setBlueprintMarketOpen(false);
+              emitDataMutated('blueprint:installed', goalId);
+              if (goalId) setActiveGoalId(goalId);
+              retryLoad();
+              navigateSpace('plan', 'route');
+            }}
+          />
+
+          {/* Graduation Defense 3-Min Stage Overlay (⇧D, Window 15 — 100% hidden until triggered) */}
+          <DefenseStageOverlay
+            open={defenseStageOpen}
+            onOpenChange={setDefenseStageOpen}
+            theme={dark ? 'dark' : 'light'}
+            onNavigate={(space, tab) => {
+              if (space === 'showcase') {
+                void navigate('/showcase');
+                return;
+              }
+              if (space === 'lab' || space === 'settings') {
+                navigateSpace(space);
+                return;
+              }
+              if (space === 'plan') {
+                const mappedPlan =
+                  tab === 'simulate' || tab === 'sandbox' || tab === 'studio'
+                    ? 'simulate'
+                    : tab === 'dojo'
+                      ? 'dojo'
+                      : tab === 'focus'
+                        ? 'focus'
+                        : 'route';
+                navigateSpace('plan', mappedPlan);
+                return;
+              }
+              if (space === 'memory') {
+                navigateSpace('memory', tab === 'skills' ? 'skills' : 'cognitive');
+                return;
+              }
+              if (space === 'connect') {
+                const mappedConnect =
+                  tab === 'mcp' ? 'mcp' : tab === 'import' ? 'import' : 'wechat';
+                navigateSpace('connect', mappedConnect);
+                return;
+              }
+              navigateSpace('home');
+            }}
+          />
+
+          {/* Linear-Grade Keyboard Shortcut Atlas (? key, Window 20) */}
+          <ShortcutAtlasModal
+            open={shortcutAtlasOpen}
+            onOpenChange={setShortcutAtlasOpen}
+            enableGlobalHotkey
+            onTriggerShortcut={(id) => {
+              setShortcutAtlasOpen(false);
+              if (id === 'command-palette') setCmdOpen(true);
+              else if (id === 'copilot') setCopilotOpen();
+              else if (id === 'xray') toggleXRay();
+              else if (id === 'defense-stage') setDefenseStageOpen(true);
+              else if (id === 'space-home') navigateSpace('home');
+              else if (id === 'space-plan') navigateSpace('plan', 'route');
+              else if (id === 'space-memory') navigateSpace('memory', 'cognitive');
+              else if (id === 'space-connect') navigateSpace('connect', 'wechat');
+            }}
+          />
+
+          {/* 60-Second Guided Onboarding Tour (Window 20 — triggered on demand) */}
+          <OnboardingTourOverlay
+            open={onboardingTourOpen}
+            onOpenChange={setOnboardingTourOpen}
+            autoStart={false}
+            onJumpSpace={(spaceId) => {
+              if (spaceId === 'home' || spaceId === 'plan' || spaceId === 'memory' || spaceId === 'connect') {
+                navigateSpace(spaceId);
+              }
             }}
           />
 

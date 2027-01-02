@@ -17,6 +17,12 @@ export function emitDataMutated(): void {
   }
 }
 
+export const dispatchDataMutated = emitDataMutated;
+
+export function readCsrfToken(): string | null {
+  return readCsrfCookie();
+}
+
 export function getCanonicalApiOrigin(): string {
   if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
     return window.location.origin.replace(/\/$/, '');
