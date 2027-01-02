@@ -482,4 +482,23 @@
   1. 零 AI 模板味：禁止全大写拉宽英文字眉（如 `AI COPILOT`）、禁止 Emoji 当界面图标（统一 16px 1.5px 线宽单色 Lucide）、禁止三层套娃圆角边框、禁止荧光青塑料按钮。
   2. 正常视图 100% 说人话：禁止出现 `provider=mock`、`CAS`、`ULID`、`Confirm Apply`、`离线高保真模拟器`、`Alabaster/Obsidian` 等研发黑话（底层技术指标统一藏入 `⇧X` X-Ray 玻璃透视层）。
   3. 全站写请求（`POST/PUT/PATCH/DELETE`）必须携带 `credentials: 'include'` 与 `X-XSRF-TOKEN`（从 `document.cookie` 提取 `gr_csrf`），变更成功后派发 `window.dispatchEvent(new CustomEvent('goalroute:data-mutated'))` 触发全站实时刷新。
-  4. 严格遵循双主题语义令牌（暗夜 `#09090B` + 暖白 `#FAFAF9`），所有数字使用 `tabular-nums`，所有按钮/文字在暗浅两套模式下对比度 `>= 4.5:1`。
+  4. 严格遵循双主题语义令牌（暗夜 **Midnight Atelier** `#0B0D12 -> #0F1219 -> #141822 -> #1C2130` + 琥珀暖金 `#F5A623` + AI 靛蓝 `#818CF8` + 次级字 `#8E99AD`；浅色 **Editorial Warm Ivory** `#FAF8F5 -> #F3EFE9 -> #FFFFFF` + 焦糖陶土红 `#A83D1B` + 深靛蓝 `#4338CA` + 次级字 `#66625B`），全面封杀 `<= 12px` 中文字符（所有汉字标签/徽章/日期硬底线 `13px`，正文 `14.5–15px` 行高 `1.65`，页标题统一 `28px`），确保全站所有文字 WCAG 对比度 `>= 4.5:1`，所有数字使用 `tabular-nums`，彻底清零 `--fs-*`/`--gb-*`/`--m3-*` 风格割裂与 `演示 · ` / `sv-6` / `【模拟回复】` 研发黑话。
+
+---
+
+## 9. 终极 12 重装马拉松窗口分工（5 后端 + 7 前端，严格零重叠）
+
+| 窗口 | 工作树 / 分支 | 独占范围（零文件冲突） | 专属预览端口 |
+| --- | --- | --- | --- |
+| **1** | `b1-engine` (`feat/be-b1-engine`) | `services/agent_missions.py`、`routes/missions.py`、`services/{chat,planning,goal_draft}.py`、`scheduling/pareto_sim.py`、`routes/simulation.py`、`services/benchmark_lab.py`、`routes/benchmark.py`、`routes/demo.py`（去除 `演示 · ` 前缀）、`tests/test_b1_*.py`、`tests/test_b4_*.py` | — |
+| **2** | `b2-agent-memory` (`feat/be-b2-agent-memory`) | `models/agent_routines.py`、`alembic/versions/0015_agent_routines.py`、`services/agent_routines.py`、`routes/routines.py`、`services/dream_consolidator.py`、`routes/calendar_global.py`、`services/connectors_export.py`、`routes/connectors_export.py`、`tests/test_b2_*.py`、`tests/test_b5_*.py` | — |
+| **3** | `b3-wechat-telemetry` (`feat/be-b3-wechat-telemetry`) | `models/open_ecosystem.py`、`alembic/versions/0016_open_mcp_and_tokens.py`、`services/integrations/{open_mcp,pat_tokens}.py`、`routes/{open_mcp,mcp_a2a,wechat}.py`、`services/channels/adapters/wechat_simulator.py`、`tests/test_b3_*.py` | — |
+| **4** | `f1-shell-design` (`feat/fe-f1-shell-design`) | `index.css`、`theme.tsx`、`shared/**`、`components/ui/**`、`features/{workspace,calendar,execution,goals,learning,settings}/**` | `:5174` |
+| **5** | `f2-glassbox` (`feat/fe-f2-glassbox`) | **仅限** `frontend/src/features/glassbox/**` | `:5175` |
+| **6** | `f3-agent-hub` (`feat/fe-f3-copilot-agent-hub`) | **仅限** `frontend/src/features/assistant/**` 与 `frontend/src/features/agent-hub/**` | `:5176` |
+| **7** | `b6-research-dojo` (`feat/be-b6-knowledge-dojo`) | `services/knowledge_dojo.py`、`routes/knowledge_dojo.py`、`services/advisory_council.py`、`routes/advisory_council.py`、`tests/test_b6_*.py`、`tests/test_b7_*.py` | — |
+| **8** | `f4-showcase-kit` (`feat/fe-f4-showcase-kit`) | **仅限** `frontend/src/components/brand/**`、`frontend/src/components/craft/**`、`frontend/src/features/auth/**`、`frontend/src/features/showcase/**` | `:5177` |
+| **9** | `b8-china-connectors` (`feat/be-b8-china-connectors`) | `services/china_connectors.py`、`routes/china_connectors.py`、`services/china_holidays.py`、`services/doc_vault.py`、`routes/vault_holidays.py`、`tests/test_b8_*.py`、`tests/test_b9_*.py` | — |
+| **10** | `f5-immersive-focus` (`feat/fe-f5-immersive-focus`) | **仅限** `frontend/src/features/focus-station/**`、`frontend/src/features/china-connectors/**`、`frontend/src/features/doc-vault/**` | `:5178` |
+| **11** | `f7-agent-home` (`feat/fe-f7-agent-home`) | **仅限** `frontend/src/features/agent-home/**` 与 `frontend/src/features/council-theater/**` | `:5179` |
+| **12** | `f8-knowledge-studio` (`feat/fe-f8-knowledge-studio`) | **仅限** `frontend/src/features/knowledge-studio/**` | `:5180` |
