@@ -1,0 +1,664 @@
+/* DailyCheckinWidget — GoalRoute 4.0 Midnight Atelier & Editorial Warm Ivory */
+/* 全面复用 tokens.css 语义变量，中文硬底线 >= 13px */
+
+.gr-checkin-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 19px 22px 17px;
+  background-color: var(--bg-surface);
+  color: var(--gr-ink-1);
+  border: 1px solid var(--gr-border);
+  border-radius: var(--gr-r-card);
+  box-shadow: var(--gr-shadow-card);
+  font-family: var(--gr-font-sans);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+  transition:
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-checkin-card *,
+.gr-checkin-card *::before,
+.gr-checkin-card *::after {
+  box-sizing: border-box;
+}
+
+.gr-checkin-card--compact {
+  gap: 14px;
+  padding: 16px 16px 15px;
+}
+
+/* ==================== Header Bar ==================== */
+.gr-checkin-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.gr-checkin-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gr-checkin-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--gr-ink-1);
+}
+
+.gr-checkin-card--compact .gr-checkin-title {
+  font-size: 16px;
+}
+
+.gr-checkin-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--gr-ink-3);
+}
+
+.gr-checkin-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gr-checkin-period-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--gr-r-full);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--gr-border);
+  gap: 2px;
+}
+
+.gr-checkin-period-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--gr-r-full);
+  background: transparent;
+  color: var(--gr-ink-2);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    color var(--gr-duration-fast) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-checkin-period-btn:hover:not([aria-pressed='true']) {
+  color: var(--gr-ink-1);
+}
+
+.gr-checkin-period-btn[aria-pressed='true'] {
+  background-color: var(--bg-surface);
+  color: var(--gr-ink-1);
+  font-weight: 600;
+  box-shadow: var(--gr-shadow-control);
+}
+
+.gr-checkin-period-btn:focus-visible {
+  outline: 2px solid var(--gr-accent);
+  outline-offset: 2px;
+}
+
+.gr-checkin-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--gr-r-full);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--gr-border);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--gr-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gr-checkin-streak-icon {
+  color: var(--gr-accent-text);
+  flex-shrink: 0;
+}
+
+/* ==================== Form Sections ==================== */
+.gr-checkin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gr-checkin-card--compact .gr-checkin-form {
+  gap: 11px;
+}
+
+.gr-checkin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gr-checkin-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gr-checkin-label {
+  font-size: 13.5px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--gr-ink-2);
+}
+
+.gr-checkin-cue {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gr-ink-3);
+}
+
+/* ==================== 5 Mood Pills (Zero Emoji) ==================== */
+.gr-checkin-mood-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gr-checkin-card--compact .gr-checkin-mood-grid {
+  gap: 6px;
+}
+
+.gr-checkin-mood-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: var(--gr-r-control);
+  border: 1px solid var(--gr-border);
+  background-color: var(--bg-elevated);
+  color: var(--gr-ink-2);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.3;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    color var(--gr-duration-fast) var(--gr-ease-breath),
+    transform var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-checkin-card--compact .gr-checkin-mood-btn {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 54px;
+  padding: 7px 4px;
+  font-size: 13px;
+}
+
+.gr-checkin-mood-icon {
+  color: var(--gr-ink-3);
+  flex-shrink: 0;
+  transition:
+    color var(--gr-duration-fast) var(--gr-ease-breath),
+    transform var(--gr-duration-fast) var(--gr-ease-spring);
+}
+
+.gr-checkin-mood-btn:hover {
+  border-color: var(--gr-border-strong);
+  background-color: var(--gr-surface-hover);
+  color: var(--gr-ink-1);
+}
+
+.gr-checkin-mood-btn:hover .gr-checkin-mood-icon {
+  color: var(--mood-tone, var(--gr-accent));
+  transform: translateY(-1px);
+}
+
+.gr-checkin-mood-btn[aria-checked='true'] {
+  background-color: var(--mood-soft, var(--gr-accent-soft));
+  border-color: var(--mood-border, var(--gr-accent-border));
+  border-color: color-mix(in srgb, var(--mood-tone, var(--gr-accent)) 56%, transparent);
+  color: var(--gr-ink-1);
+  font-weight: 600;
+  box-shadow:
+    inset 0 0 0 1px var(--mood-border, var(--gr-accent-border)),
+    var(--gr-specular-top),
+    var(--gr-shadow-control);
+}
+
+.gr-checkin-mood-btn[aria-checked='true'] .gr-checkin-mood-icon {
+  color: var(--mood-tone, var(--gr-accent));
+}
+
+.gr-checkin-mood-btn:focus-visible {
+  outline: 2px solid var(--gr-accent);
+  outline-offset: 2px;
+}
+
+/* ==================== 5-Slot Amber / Terracotta Energy Bar ==================== */
+.gr-checkin-energy-readout {
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--gr-accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-checkin-energy-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gr-checkin-card--compact .gr-checkin-energy-bar {
+  gap: 6px;
+}
+
+.gr-checkin-energy-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--gr-r-control);
+}
+
+.gr-checkin-energy-slot:focus-visible {
+  outline: 2px solid var(--gr-accent);
+  outline-offset: 2px;
+}
+
+.gr-checkin-energy-pill {
+  width: 100%;
+  height: 13px;
+  border-radius: var(--gr-r-full);
+  background-color: var(--gr-surface-hover);
+  border: 1px solid var(--gr-border-strong);
+  box-shadow: inset 0 1px 2px rgba(24, 23, 22, 0.08);
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    opacity var(--gr-duration-fast) var(--gr-ease-breath),
+    transform var(--gr-duration-fast) var(--gr-ease-spring),
+    box-shadow var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-checkin-energy-slot:hover .gr-checkin-energy-pill,
+.gr-checkin-energy-slot:active .gr-checkin-energy-pill {
+  border-color: var(--gr-accent-border);
+  transform: scaleY(1.18);
+}
+
+.gr-checkin-energy-slot[data-active='true'] .gr-checkin-energy-pill {
+  background-color: var(--gr-accent);
+  border-color: var(--gr-accent);
+  opacity: var(--slot-intensity, 1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 1px 2px rgba(24, 23, 22, 0.14);
+}
+
+.gr-checkin-energy-slot[data-peak='true'] .gr-checkin-energy-pill {
+  opacity: 1;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 0 0 2px var(--gr-accent-soft),
+    0 2px 6px -1px var(--gr-accent-border);
+}
+
+.gr-checkin-energy-slot[data-preview='true']:not([data-active='true']) .gr-checkin-energy-pill {
+  background-color: var(--gr-accent-soft);
+  border-color: var(--gr-accent-border);
+}
+
+/* ==================== 1-Line Chinese Input + Primary Action ==================== */
+.gr-checkin-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gr-checkin-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 13px;
+  border-radius: var(--gr-r-control);
+  border: 1px solid var(--gr-border-strong);
+  background-color: var(--bg-elevated);
+  color: var(--gr-ink-1);
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.65;
+  transition:
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-checkin-card--compact .gr-checkin-input {
+  min-height: 42px;
+  padding: 8px 11px;
+}
+
+.gr-checkin-input::placeholder {
+  color: var(--gr-ink-3);
+  opacity: 1;
+}
+
+.gr-checkin-input:hover {
+  border-color: var(--gr-border-strong);
+  background-color: var(--gr-surface-hover);
+}
+
+.gr-checkin-input:focus {
+  outline: none;
+  border-color: var(--gr-accent);
+  background-color: var(--bg-surface);
+  box-shadow: 0 0 0 3px var(--gr-accent-soft);
+}
+
+.gr-checkin-submit {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--gr-r-control);
+  background-color: var(--gr-cta-bg);
+  color: var(--gr-cta-fg);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--gr-shadow-control);
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    transform var(--gr-duration-fast) var(--gr-ease-breath),
+    opacity var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.gr-checkin-card--compact .gr-checkin-submit {
+  min-height: 42px;
+  padding: 0 14px;
+}
+
+.gr-checkin-submit:hover:not(:disabled) {
+  background-color: var(--gr-cta-bg-hover);
+}
+
+.gr-checkin-submit:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.gr-checkin-submit:focus-visible {
+  outline: 2px solid var(--gr-accent);
+  outline-offset: 2px;
+}
+
+.gr-checkin-submit:disabled {
+  background-color: var(--gr-disabled-bg);
+  color: var(--gr-disabled-fg);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* ==================== Inline Saved Confirmation ==================== */
+.gr-checkin-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: var(--gr-r-control);
+  background-color: var(--gr-emerald-soft);
+  border: 1px solid var(--gr-emerald-border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gr-ink-1);
+}
+
+.gr-checkin-feedback-main {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gr-checkin-feedback-icon {
+  color: var(--gr-emerald);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.gr-checkin-feedback-meta {
+  font-size: 13px;
+  color: var(--gr-ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ==================== Chart Correlation Section ==================== */
+.gr-checkin-analytics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 13px;
+  border-top: 1px solid var(--gr-border);
+  min-width: 0;
+}
+
+.gr-checkin-card--compact .gr-checkin-analytics {
+  gap: 9px;
+  padding-top: 12px;
+}
+
+.gr-checkin-analytics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gr-checkin-analytics-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gr-checkin-analytics-title {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--gr-ink-1);
+}
+
+.gr-checkin-card--compact .gr-checkin-analytics-title {
+  font-size: 14.5px;
+}
+
+.gr-checkin-analytics-count {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--gr-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-checkin-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.gr-checkin-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--gr-ink-2);
+  white-space: nowrap;
+}
+
+.gr-checkin-legend-swatch {
+  width: 14px;
+  height: 6px;
+  border-radius: var(--gr-r-full);
+  flex-shrink: 0;
+}
+
+.gr-checkin-legend-swatch--focus {
+  background-color: var(--gr-accent);
+}
+
+.gr-checkin-legend-swatch--rate {
+  background-color: var(--gr-ai);
+}
+
+.gr-checkin-chart-box {
+  width: 100%;
+  height: 234px;
+  min-width: 0;
+}
+
+.gr-checkin-card--compact .gr-checkin-chart-box {
+  height: 218px;
+}
+
+/* Accessible & jsdom semantic list fallback */
+.gr-checkin-chart-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+  margin: 0;
+  list-style: none;
+}
+
+.gr-checkin-chart-fallback-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gr-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-checkin-chart-fallback-label {
+  font-weight: 600;
+  color: var(--gr-ink-1);
+}
+
+.gr-checkin-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==================== Gentle Energy Insight Marginalia ==================== */
+.gr-checkin-insight {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 0 var(--gr-r-control) var(--gr-r-control) 0;
+  border-left: 2.5px solid var(--gr-accent);
+  background-color: var(--bg-elevated);
+}
+
+.gr-checkin-card--compact .gr-checkin-insight {
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.gr-checkin-insight-icon {
+  color: var(--gr-accent-text);
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.gr-checkin-insight-text {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--gr-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.gr-checkin-card--compact .gr-checkin-insight-text {
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* Responsive fallback for narrow non-compact containers */
+@media (max-width: 520px) {
+  .gr-checkin-card {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .gr-checkin-mood-btn {
+    flex-direction: column;
+    gap: 4px;
+    min-height: 54px;
+    padding: 7px 4px;
+    font-size: 13px;
+  }
+}
