@@ -1,14 +1,15 @@
-"""演示数据一键填充与重置（默认关闭，支持 GoalRoute 2.0 全链路展示）。
+"""演示数据一键填充与重置（默认关闭，支持 GoalRoute 2.0/3.0 全链路展示）。
 
 - 只有 `DEMO_DATA_ENABLED=true` 才可用，否则返回普通 `404 RESOURCE_NOT_FOUND`，
   与诊断端点的门控方式一致；`.env.example` 默认 `false`，不会在生产路径裸奔。
 - 所有日期与时间戳均相对于 `datetime.now(USER_TIMEZONE)` 动态生成，零硬编码历史日期。
-- 数据直接写入当前登录用户：3 个演示目标（标题均以 `演示 · ` 开头）、多状态与跨周超载
-  任务、20 条双峰黄金时段执行记录（实时校准 `confidence="high"`、`optimismRatio≈1.35`）、
-  主目标 `sv-1..sv-4` 多帧真实审计快照、1 条 `PENDING_REVIEW` 调整方案、5 条双时态个人
-  记忆（含 `same_tag` 与 `supersedes` 边）、3 条主动巡检告警、3 条待确认外部遥测记录
-  以及 4 张今日到期的 SM-2 间隔重复复习卡片。
-- 重置时按安全外键顺序仅删除演示目标及其关联 2.0 演示记录，绝不触碰用户自建数据。
+- 数据直接写入当前登录用户：3 个演示目标（标题均以 `演示 · ` 开头，主目标排在
+  `GET /api/v1/goals` 首位）、多状态与跨周超载任务、20 条双峰黄金时段执行记录（实时校准
+  `confidence="high"`、`optimismRatio≈1.35`）、主目标 `sv-1..sv-4` 多帧真实审计快照、
+  1 条 `PENDING_REVIEW` 调整方案、5 条双时态个人记忆（含 `same_tag` 与 `supersedes` 边）、
+  3 条主动巡检告警、3 条待确认外部遥测记录、4 张今日到期的 SM-2 间隔重复复习卡片以及
+  2 张预置中文个人方法卡（`SKILL.md`）。
+- 重置时按安全外键顺序仅删除演示目标及其关联 2.0/3.0 演示记录，绝不触碰用户自建或复盘提炼数据。
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from app.api.deps import require_user_with_csrf
 from app.core.db import session_scope
 from app.core.errors import ApiError
 from app.core.timezone import USER_TIMEZONE
-from app.models.agent_memory import PatrolAlert, UserMemoryItem
+from app.models.agent_memory import PatrolAlert, PersonalSkill, UserMemoryItem
 from app.models.channels_telemetry import PendingTelemetryRecord, ReviewCard
 from app.models.entities import (
     AgentMessage,
@@ -45,6 +46,7 @@ from app.models.entities import (
     User,
 )
 from app.schemas.demo import DemoResetOut, DemoSeedOut
+from app.services.dream_consolidator import render_skill_markdown
 from app.services.planning import capture_source, evaluate_commands, normalize_commands
 
 router = APIRouter(prefix="/demo", tags=["demo"])
@@ -54,6 +56,7 @@ DEMO_DESCRIPTION = "演示数据，可通过「清空演示数据」一键重置
 DEMO_TELEMETRY_PREFIX = "demo_"
 DEMO_MEMORY_MARKER_TAG = "demo_seed"
 DEMO_ALERT_MARKER_KEY = "demoSeed"
+DEMO_SKILL_SLUG_PREFIX = "demo-"
 
 
 def _ensure_enabled(request: Request) -> None:
@@ -143,6 +146,14 @@ def _delete_demo_goals(session: Session, user: User) -> int:
         delete(PendingTelemetryRecord).where(
             PendingTelemetryRecord.user_id == user.id,
             telemetry_filter,
+        )
+    )
+
+    # 3.5 清理 3.0 演示预置个人方法卡（仅删 demo- 前缀，绝不触碰用户自建或夜间复盘提炼的卡）
+    session.execute(
+        delete(PersonalSkill).where(
+            PersonalSkill.user_id == user.id,
+            PersonalSkill.slug.startswith(DEMO_SKILL_SLUG_PREFIX),
         )
     )
 
@@ -829,6 +840,8 @@ def seed_demo_data(
 
         # ------------------------------------------------------------------ #
         # 目标 A（主目标，revision=4）：Python 与 FastAPI 工程实战（学习）
+        # 使用最新 created_at=now，确保按 GET /api/v1/goals (created_at DESC, id DESC)
+        # 排序时始终稳居 goals[0]，打开沙盘/时光机即可直接看到满血数据。
         # ------------------------------------------------------------------ #
         goal_a = _create_goal(
             session,
@@ -841,7 +854,7 @@ def seed_demo_data(
             criteria="独立完成 FastAPI 工程脚手架、异步数据层、鉴权测试与性能压测复盘",
             today=today,
             revision=4,
-            created_at=_local_dt(today - timedelta(days=14), 9, 0),
+            created_at=now,
         )
         stage_a1 = _create_stage(session, goal_a, "核心语法与工程基础", 1)
         stage_a2 = _create_stage(session, goal_a, "FastAPI 接口与数据层", 2)
@@ -1056,7 +1069,7 @@ def seed_demo_data(
             criteria="维持每周 3 次有氧/力量训练与稳定昼夜专注节律",
             today=today,
             revision=1,
-            created_at=_local_dt(today - timedelta(days=12), 9, 30),
+            created_at=_local_dt(today - timedelta(days=14), 9, 30),
         )
         stage_c1 = _create_stage(session, goal_c, "耐力与节律建立", 1)
         stage_c2 = _create_stage(session, goal_c, "稳定进阶与复盘", 2)
@@ -1658,6 +1671,84 @@ def seed_demo_data(
             ),
         ]
         session.add_all(review_cards)
+
+        # ------------------------------------------------------------------ #
+        # GoalRoute 3.0：2 张预置中文个人方法卡（slug 以 demo- 开头，重置时精确清理）
+        # ------------------------------------------------------------------ #
+        optimism_slug = f"{DEMO_SKILL_SLUG_PREFIX}optimism-buffer"
+        optimism_title = "工时乐观偏差 1.35x 缓冲校准卡"
+        optimism_trigger = (
+            "规划或调整单次超过 60 分钟的后端开发、算法攻关与实验章节任务，"
+            "或本周计划总工时超过可用预算 85% 时触发。"
+        )
+        optimism_strategy = (
+            "依据近 10 项已完成任务的 EWMA 认知校准（实际耗时约为预估的 1.35 倍），"
+            "在排期阶段统一为大任务预留 1.35x 工时缓冲；凡超过 90 分钟的任务必须先拆出"
+            " 15-30 分钟零阻力破冰微步与 60 分钟核心交付块，避免连续顺延。"
+        )
+
+        golden_slug = f"{DEMO_SKILL_SLUG_PREFIX}golden-window-sprint"
+        golden_title = "双峰黄金时段深度冲刺卡"
+        golden_trigger = (
+            "安排高优先级架构设计、FastAPI 核心联调或毕业论文实验分析等高认知负荷任务时触发。"
+        )
+        golden_strategy = (
+            "严格将高难度深度任务锚定在实测双峰黄金专注窗口（上午 09:00-11:30 与晚间 19:30-21:30），"
+            "每次专注 45-60 分钟并屏蔽外部消息打断；午后精力低谷（13:30-16:00）仅承接文档校对、"
+            "依赖整理与 SM-2 记忆卡片复习。"
+        )
+
+        demo_skills = [
+            PersonalSkill(
+                user_id=user.id,
+                slug=optimism_slug,
+                title=optimism_title,
+                trigger_condition=optimism_trigger,
+                strategy=optimism_strategy,
+                markdown_body=render_skill_markdown(
+                    slug=optimism_slug,
+                    title=optimism_title,
+                    trigger_condition=optimism_trigger,
+                    strategy=optimism_strategy,
+                    confidence=0.91,
+                    source_log_count=10,
+                    evidence=(
+                        "近 10 项已完成任务 EWMA 乐观系数稳定在 1.35x",
+                        "超过 90 分钟的大体量任务先拆出 15-30 分钟微步可显著降低顺延率",
+                    ),
+                ),
+                enabled=True,
+                confidence=0.91,
+                source_log_count=10,
+                created_at=now - timedelta(days=2),
+                updated_at=now - timedelta(hours=3),
+            ),
+            PersonalSkill(
+                user_id=user.id,
+                slug=golden_slug,
+                title=golden_title,
+                trigger_condition=golden_trigger,
+                strategy=golden_strategy,
+                markdown_body=render_skill_markdown(
+                    slug=golden_slug,
+                    title=golden_title,
+                    trigger_condition=golden_trigger,
+                    strategy=golden_strategy,
+                    confidence=0.89,
+                    source_log_count=14,
+                    evidence=(
+                        "24 小时精力曲线呈显著双峰分布：09:00-11:30 与 19:30-21:30",
+                        "午后低谷 13:30-16:00 适合安排 SM-2 复习卡片与外部遥测确认",
+                    ),
+                ),
+                enabled=True,
+                confidence=0.89,
+                source_log_count=14,
+                created_at=now - timedelta(days=1),
+                updated_at=now - timedelta(hours=2),
+            ),
+        ]
+        session.add_all(demo_skills)
 
         seeded_goal_ids = [goal_a.id, goal_b.id, goal_c.id]
         # session factory 关闭了 autoflush，先显式 flush 再统计。
