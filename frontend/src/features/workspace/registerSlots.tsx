@@ -29,12 +29,16 @@ function mapAgentHubTab(tab?: AgentHubTab): F3AgentHubTab {
   switch (tab) {
     case 'memory':
       return 'memory';
+    case 'skills':
+      return 'skills';
     case 'wechat':
       return 'wechat';
     case 'telemetry':
       return 'telemetry';
     case 'sm2':
       return 'review';
+    case 'mcp':
+      return 'mcp';
     case 'cognitive':
     default:
       return 'twin';

@@ -30,7 +30,7 @@ import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from './demoData';
 import type { GoalRouteCustomEvent } from '../glassbox/types';
 
 export type GlassboxStudioView = 'sandbox' | 'mus' | 'topology' | 'timeline' | 'diff';
-export type AgentHubTab = 'cognitive' | 'memory' | 'wechat' | 'telemetry' | 'sm2';
+export type AgentHubTab = 'cognitive' | 'memory' | 'skills' | 'wechat' | 'telemetry' | 'sm2' | 'mcp';
 
 export interface GlassboxStudioSlotProps {
   activeGoal: V2GoalSummary | null;

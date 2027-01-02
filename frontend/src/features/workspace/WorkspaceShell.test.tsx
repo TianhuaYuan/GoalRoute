@@ -280,7 +280,7 @@ describe('WorkspaceShell 3.0 (48px Top Bar + Human Copy + Living Route + Studio/
     fireEvent.click(screen.getByText('带此任务进入规划助手'));
     await waitFor(() => {
       expect(screen.getByLabelText('AI 副驾分屏')).toBeTruthy();
-      expect(screen.getByText(/关联任务/)).toBeTruthy();
+      expect(screen.getByText(/围绕任务|关联任务/)).toBeTruthy();
     });
 
     // ⌘I toggles copilot closed; ⌘J toggles it open

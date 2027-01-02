@@ -1,6 +1,8 @@
 import { MotionConfig } from 'motion/react';
 import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useSearchParams } from 'react-router';
+import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
+import { seedDemoData } from './api/client';
 import { IS_API } from './data/source';
 import { LoginPage } from './features/auth/LoginPage';
 import { useDemoSession } from './session';
@@ -16,11 +18,19 @@ const WorkspaceApp = lazy(async () => {
   return { default: module.WorkspaceApp };
 });
 
+const ShowcaseLandingPage = lazy(() =>
+  import('./features/showcase/ShowcaseLandingPage').then((m) => ({
+    default: m.ShowcaseLandingPage,
+  })),
+);
+
 const SPACE_TITLE_MAP: Record<string, string> = {
   today: '今日聚焦',
   route: '路线与日程',
   studio: '排期沙盘',
+  focus: '专注与成长',
   'agent-hub': '个人副脑',
+  lab: '对比实验室',
   settings: '设置',
 };
 
@@ -96,6 +106,36 @@ class AppErrorBoundary extends Component<
   }
 }
 
+function ShowcaseRoute() {
+  const navigate = useNavigate();
+  const { entered } = useDemoSession();
+
+  useEffect(() => {
+    document.title = '产品全览 · GoalRoute';
+  }, []);
+
+  return (
+    <Suspense fallback={<LoadingBlock label="正在打开 GoalRoute 产品全览" />}>
+      <ShowcaseLandingPage
+        onEnterWorkspace={() => navigate('/')}
+        onOpenLab={() => navigate('/?space=lab')}
+        onOpenVoiceCapture={() => navigate('/?voice=1')}
+        onLoadDemoData={async () => {
+          if (IS_API && entered) {
+            try {
+              await seedDemoData();
+              toast.success('已载入完整演示场景');
+            } catch {
+              // 未登录或已存在时直接进入工作台
+            }
+          }
+          navigate('/');
+        }}
+      />
+    </Suspense>
+  );
+}
+
 export function AppRoutes() {
   return (
     <AppErrorBoundary>
@@ -103,6 +143,7 @@ export function AppRoutes() {
         <MotionConfig reducedMotion="user" transition={GR_SPRINGS.snappy}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/showcase" element={<ShowcaseRoute />} />
             <Route path="/" element={<WorkspaceRoute />} />
             <Route path="/v2" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />

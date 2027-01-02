@@ -17,18 +17,22 @@ import {
   CalendarRange,
   Clapperboard,
   Compass,
+  FlaskConical,
   FolderKanban,
   GitBranch,
   Layers,
   Menu,
+  Mic,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
   Plus,
+  Presentation,
   ScanEye,
   Search,
   Settings,
   Sparkles,
+  Timer,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -57,10 +61,12 @@ import type { GoalRouteWhiteboxEvent } from '../assistant/agui/wsClient';
 import type { GoalRouteCustomEvent } from '../glassbox/types';
 import { FocusTimerPill, type FocusTimerSession } from '../execution/FocusTimerPill';
 import { TaskExecutionDrawer } from '../execution/TaskExecutionDrawer';
+import { FocusStationPanel } from '../focus-station';
 import { GoalCreateDialog } from '../goals/GoalCreateDialog';
 import { emptyProposalFor } from '../goals/goalMappers';
 import { LivingRouteView, type GoalSubTab } from '../goals/LivingRouteView';
 import { SettingsView } from '../goals/WorkspaceSecondaryViews';
+import { AbComparisonLab, BrainDumpModal } from '../showcase';
 import { CommandPalette } from './CommandPalette';
 import type { V2TaskItem } from './demoData';
 import { DirectorBar, type DirectorNavigationTarget } from './DirectorBar';
@@ -75,16 +81,18 @@ import { useApiWorkspaceStore } from './useApiWorkspaceStore';
 import { useDemoWorkspaceStore } from './useDemoWorkspaceStore';
 import type { V2WorkspaceStore } from './workspaceStore';
 
-export type WorkspaceSpace = 'today' | 'route' | 'studio' | 'agent-hub' | 'settings';
+export type WorkspaceSpace = 'today' | 'route' | 'studio' | 'focus' | 'agent-hub' | 'lab' | 'settings';
 
-const VALID_SPACES = new Set<WorkspaceSpace>(['today', 'route', 'studio', 'agent-hub', 'settings']);
+const VALID_SPACES = new Set<WorkspaceSpace>(['today', 'route', 'studio', 'focus', 'agent-hub', 'lab', 'settings']);
 const VALID_SUBTABS = new Set<GoalSubTab>(['graph', 'timeline', 'calendar', 'review', 'learning']);
 
 export const SPACE_META: Record<WorkspaceSpace, { label: string }> = {
   today: { label: '今日聚焦' },
   route: { label: '路线与日程' },
   studio: { label: '排期沙盘' },
+  focus: { label: '专注与成长' },
   'agent-hub': { label: '个人副脑' },
+  lab: { label: '对比实验室' },
   settings: { label: '设置' },
 };
 
@@ -206,6 +214,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(() => searchParams.get('voice') === '1');
   const [patrolPopoverOpen, setPatrolPopoverOpen] = useState(false);
   const [addingGoal, setAddingGoal] = useState(false);
   const [goalDialogOpen, setGoalDialogOpen] = useState(false);
@@ -662,7 +671,9 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
       { id: 'today', label: '今日聚焦', icon: Compass, badge: attentionCount > 0 ? attentionCount : undefined },
       { id: 'route', label: '路线与日程', icon: GitBranch },
       { id: 'studio', label: '排期沙盘', icon: Layers },
+      { id: 'focus', label: '专注与成长', icon: Timer },
       { id: 'agent-hub', label: '个人副脑', icon: BrainCircuit },
+      { id: 'lab', label: '对比实验室', icon: FlaskConical },
     ];
 
     return (
@@ -914,6 +925,33 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
             </div>
           )}
 
+          {/* Showcase Overview Link */}
+          {expanded ? (
+            <Link
+              to="/showcase"
+              className="flex h-9 w-full items-center justify-between rounded-[var(--gr-r-control)] px-2.5 text-[13px] font-normal text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <Presentation className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
+                <span>产品全览</span>
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
+            </Link>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Link
+                  to="/showcase"
+                  aria-label="打开产品全览"
+                  className="mx-auto flex h-9 w-9 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                >
+                  <Presentation className="h-4 w-4" strokeWidth={1.5} />
+                </Link>
+              </TooltipTrigger>
+              <TooltipContent side="right">产品全览</TooltipContent>
+            </Tooltip>
+          )}
+
           {/* Director Tour Toggle (Relocated from Top Bar to Sidebar Bottom) */}
           {expanded ? (
             <button
@@ -1121,6 +1159,21 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   </div>
                 )}
               </div>
+
+              {/* ② Voice Brain Dump Trigger */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceOpen(true)}
+                    aria-label="打开语音灵感倾倒箱"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+                  >
+                    <Mic className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">语音灵感倾倒</TooltipContent>
+              </Tooltip>
 
               {/* ③ ⇧X Under-the-Hood X-Ray Toggle */}
               <Tooltip>
@@ -1409,7 +1462,34 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 </div>
               )}
 
-              {/* Space 4: 个人副脑槽位 */}
+              {/* Space 4: 专注与成长 (F5 Focus Station: 心流专注舱 / 成长年鉴桑基图 / 现实世界连接器) */}
+              {!loadError && !loading && activeSpace === 'focus' && (
+                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
+                  <div className="@container mx-auto max-w-[1160px] space-y-6">
+                    <FocusStationPanel
+                      goalId={activeGoal?.id}
+                      goalTitle={activeGoal?.title}
+                      taskId={selectedTask?.id ?? activeGoalTasks[0]?.id}
+                      taskTitle={selectedTask?.title ?? activeGoalTasks[0]?.title}
+                      theme={dark ? 'dark' : 'light'}
+                      onSessionLogged={(record) => {
+                        const targetId = record.taskId || selectedTask?.id || activeGoalTasks[0]?.id;
+                        if (targetId && record.persistedVia !== 'api') {
+                          void handleAddLog(
+                            targetId,
+                            Math.max(1, record.actualMinutes),
+                            '完成内容',
+                            record.note || '心流专注舱完成记录',
+                          );
+                        }
+                        retryLoad();
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Space 5: 个人副脑槽位 */}
               {!loadError && !loading && activeSpace === 'agent-hub' && (
                 <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
                   <div className="@container mx-auto max-w-[1160px] space-y-6">
@@ -1425,7 +1505,16 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 </div>
               )}
 
-              {/* Space 5: Settings */}
+              {/* Space 6: 对比实验室 (F4 正反对比实验室) */}
+              {!loadError && !loading && activeSpace === 'lab' && (
+                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
+                  <div className="@container mx-auto max-w-[1160px] space-y-6">
+                    <AbComparisonLab />
+                  </div>
+                </div>
+              )}
+
+              {/* Space 7: Settings */}
               {activeSpace === 'settings' && <SettingsView />}
 
               {/* Floating Thesis-Defense Director Bar (centered strictly inside <main> stage) */}
@@ -1627,6 +1716,41 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
           />
 
           {/* Command Palette (⌘K + IME Guard + Chinese Easter Egg Commands) */}
+          {/* Voice & Multi-Goal Brain Dump Modal (F4) */}
+          <BrainDumpModal
+            open={voiceOpen}
+            onClose={() => {
+              setVoiceOpen(false);
+              if (searchParams.get('voice')) {
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.delete('voice');
+                  return next;
+                });
+              }
+            }}
+            onDispatchActions={(actions) => {
+              void (async () => {
+                for (const act of actions) {
+                  const matchedGoal = goals.find(
+                    (g) =>
+                      g.title.includes(act.goalTitle) ||
+                      act.goalTitle.includes(g.title),
+                  );
+                  await handleQuickCapture({
+                    title: act.actionTitle,
+                    rawText: act.actionTitle,
+                    dueDate: addDays(todayISO(), 2),
+                    plannedMinutes: act.estimatedMinutes || 30,
+                    priority: '中',
+                    goalId: matchedGoal?.id ?? activeGoal?.id ?? null,
+                  });
+                }
+                setVoiceOpen(false);
+              })();
+            }}
+          />
+
           <CommandPalette
             open={cmdOpen}
             dark={dark}
@@ -1661,8 +1785,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
             onToggleCopilot={() => setCopilotOpen()}
             onToggleDirector={() => setDirectorOpen()}
             onToggleXRay={toggleXRay}
-            onOpenDreamReview={() => openAgentHubView('memory')}
-            onOpenConnectAi={() => openAgentHubView('telemetry')}
+            onOpenDreamReview={() => openAgentHubView('skills')}
+            onOpenConnectAi={() => openAgentHubView('mcp')}
             onSeedDemoData={() => void handleSeedDemoData()}
             onToggleTheme={toggleTheme}
             onApplyProposal={handleConfirmProposal}
