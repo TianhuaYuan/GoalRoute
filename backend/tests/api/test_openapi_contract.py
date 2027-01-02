@@ -74,6 +74,34 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("GET", "/api/v1/model-settings"),
     ("PUT", "/api/v1/model-settings"),
     ("POST", "/api/v1/model-settings/test-connection"),
+    # GoalRoute 2.0 B1: Pareto/MUS simulation & 5-min friction breaker
+    ("POST", "/api/v1/goals/{goalId}/simulate-pareto"),
+    ("POST", "/api/v1/goals/{goalId}/proposals/from-simulation"),
+    ("POST", "/api/v1/tasks/{taskId}/friction-break"),
+    # GoalRoute 2.0 B2: Global calendar, timeline/rebase, cognitive twin, patrol, memory
+    ("GET", "/api/v1/calendar/global"),
+    ("GET", "/api/v1/goals/{goalId}/timeline"),
+    ("GET", "/api/v1/goals/{goalId}/timeline/{revision}"),
+    ("POST", "/api/v1/goals/{goalId}/timeline/{revision}/rollback-proposal"),
+    ("GET", "/api/v1/proposals/{proposalId}/rebase-preview"),
+    ("GET", "/api/v1/assistant/cognitive-profile"),
+    ("GET", "/api/v1/assistant/patrol/alerts"),
+    ("POST", "/api/v1/assistant/patrol/run"),
+    ("POST", "/api/v1/assistant/patrol/alerts/{alertId}/dismiss"),
+    ("GET", "/api/v1/memory/graph"),
+    ("POST", "/api/v1/memory/events"),
+    ("DELETE", "/api/v1/memory/events/{eventId}"),
+    # GoalRoute 2.0 B3: WeChat channel, GRTP telemetry inbox, SM-2 review
+    ("GET", "/api/v1/channels/wechat/status"),
+    ("POST", "/api/v1/channels/wechat/bind-code"),
+    ("POST", "/api/v1/channels/wechat/simulate"),
+    ("POST", "/api/v1/telemetry/ingest"),
+    ("POST", "/api/v1/telemetry/simulate-sample"),
+    ("GET", "/api/v1/telemetry/pending"),
+    ("POST", "/api/v1/telemetry/pending/{recordId}/confirm"),
+    ("GET", "/api/v1/learning/review-cards/due"),
+    ("POST", "/api/v1/learning/review-cards"),
+    ("POST", "/api/v1/learning/review-cards/{cardId}/grade"),
 }
 
 

@@ -32,8 +32,9 @@ def test_alembic_0012_upgrade_downgrade_reversibility() -> None:
 
     engine = create_engine(settings.database_url)
     try:
-        # Ensure we start at head (0012)
+        # Upgrade to 0012 (or downgrade from 0013 if already at head) and verify B2 tables
         command.upgrade(cfg, "head")
+        command.downgrade(cfg, "0012_agent_memory_and_patrol")
         with engine.connect() as conn:
             tables = set(inspect(conn).get_table_names())
             assert "user_memory_items" in tables
@@ -50,8 +51,8 @@ def test_alembic_0012_upgrade_downgrade_reversibility() -> None:
             rev_down = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
             assert rev_down == "0011_session_create_idempotency"
 
-        # Upgrade back to head -> tables & columns restored cleanly
-        command.upgrade(cfg, "head")
+        # Upgrade back to 0012 -> B2 tables & columns restored cleanly (finally restores head=0013)
+        command.upgrade(cfg, "0012_agent_memory_and_patrol")
         with engine.connect() as conn:
             inspector = inspect(conn)
             tables_up = set(inspector.get_table_names())

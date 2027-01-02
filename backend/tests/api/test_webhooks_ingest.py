@@ -21,7 +21,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
 from app.api.routes.webhooks import canonical_payload
-from app.api.routes.webhooks import router as webhooks_router
 from app.core.config import Settings
 from app.core.db import session_scope
 from app.main import create_app
@@ -34,6 +33,7 @@ CSRF_COOKIE = "XSRF-TOKEN"
 CSRF_HEADER = "X-XSRF-TOKEN"
 PASSWORD = "correct-horse-battery"
 WEBHOOK_TOKEN = "webhook-test-token-not-a-secret"
+WEBHOOK_SECRET = "payload-secret-for-tests"
 INGEST = "/api/v1/webhooks/ingest"
 
 # 2025-12-16T00:00:00Z — 08:00 on the same calendar day in Asia/Shanghai.
@@ -65,7 +65,7 @@ def _purge(session, emails: list[str]) -> None:
         ]
         if not ids:
             continue
-        for table in ("execution_logs", "goal_audits", "confirmation_executions",
+        for table in ("pending_telemetry_records", "execution_logs", "goal_audits", "confirmation_executions",
                       "proposals", "planning_attempts"):
             session.execute(text(f"DELETE FROM {table} WHERE user_id = ANY(:ids)"), {"ids": ids})
         session.execute(
@@ -82,8 +82,8 @@ def _purge(session, emails: list[str]) -> None:
 def app_client(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, list[str]]]:
     _require_database()
     monkeypatch.setenv("WEBHOOK_INGEST_TOKEN", WEBHOOK_TOKEN)
+    monkeypatch.setenv("WEBHOOK_PAYLOAD_SECRET", WEBHOOK_SECRET)
     app = create_app(Settings.from_env())
-    app.include_router(webhooks_router, prefix="/api/v1")
     emails: list[str] = []
     with TestClient(app) as client:
         try:
@@ -175,10 +175,19 @@ def _rename(client: TestClient, task_id: str, title: str, source_version: str) -
 
 
 def _ingest(client: TestClient, body: dict, token: str | None = WEBHOOK_TOKEN,
-            extra: dict | None = None) -> object:
+            extra: dict | None = None, *, sign: bool = True) -> object:
     headers = dict(extra or {})
     if token is not None:
         headers["X-Webhook-Token"] = token
+    if sign and "X-Webhook-Signature" not in headers and "X-Webhook-Signature-256" not in headers:
+        payload_part = body.get("payload")
+        if isinstance(payload_part, dict):
+            digest = hmac.new(
+                WEBHOOK_SECRET.encode("utf-8"),
+                canonical_payload(payload_part),
+                hashlib.sha256,
+            ).hexdigest()
+            headers["X-Webhook-Signature"] = f"sha256={digest}"
     return client.post(INGEST, json=body, headers=headers)
 
 
@@ -276,39 +285,50 @@ def test_ingest_matches_tasks_by_title_and_skips_the_rest(app_client) -> None:
     response = _ingest(client, body)
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["imported"] == 1
-    assert [(item["reason"], item["title"]) for item in payload["skipped"]] == [
-        ("no_matching_task", "Longest Substring Without Repeating Characters")
-    ]
+    # Both parsed LeetCode events are staged safely into pending_telemetry_records
+    # (one matched to `first`, one staged unassigned with matchStatus=no_matching_task).
+    assert payload["imported"] == 2
+    assert payload["skipped"] == []
 
+    # Hardened GRTP-v1 behavior: ingest stages into pending_telemetry_records
+    # and NEVER writes execution_logs or advances goals.revision silently.
     listed = client.get(f"/api/v1/tasks/{first}/execution-logs", headers=_headers(client)).json()
-    assert [item["actualMinutes"] for item in listed["items"]] == [45]
-    assert "Two Sum" in listed["items"][0]["content"]
-    assert "[Easy]" in listed["items"][0]["content"]
-    assert datetime.fromisoformat(listed["items"][0]["recordedAt"]) == datetime(
-        2025, 12, 16, tzinfo=UTC
+    assert listed["items"] == []
+
+    pending = client.get("/api/v1/telemetry/pending", headers=_headers(client)).json()
+    assert len(pending["items"]) == 2
+    by_title = {item["title"]: item for item in pending["items"]}
+    two_sum = next(item for title, item in by_title.items() if "Two Sum" in title)
+    unmatched = next(
+        item
+        for title, item in by_title.items()
+        if "Longest Substring" in title
     )
+    assert two_sum["observedMinutes"] == 45
+    assert two_sum["taskId"] == first
+    assert "[Easy]" in two_sum["summary"]
+    assert unmatched["taskId"] is None
 
     stats = client.get(f"/api/v1/goals/{goal_id}/stats", headers=_headers(client)).json()
-    assert stats["actualMinutes"] == 45
-    # sv-2 (confirm) + rename + one webhook log.
-    assert stats["sourceVersion"] == "sv-4"
+    assert stats["actualMinutes"] == 0
+    # sv-2 (confirm) + rename; webhook staging must NOT bump sourceVersion.
+    assert stats["sourceVersion"] == "sv-3"
 
-    # A re-delivery of the same webhook must not insert a second row.
+    # A re-delivery of the same webhook must not insert duplicate rows.
     replay = _ingest(client, body).json()
     assert replay["imported"] == 0
-    assert [item["reason"] for item in replay["skipped"]] == ["no_matching_task", "duplicate"]
+    assert [item["reason"] for item in replay["skipped"]] == ["duplicate", "duplicate"]
 
-    # Two tasks matching equally make the event ambiguous; nothing is written.
-    _rename(client, second, "Two Sum 另一种解法", "sv-4")
+    # Two tasks matching equally make the event ambiguous; staged unassigned, no log written.
+    _rename(client, second, "Two Sum 另一种解法", "sv-3")
     ambiguous = _ingest(client, {
         **body, "payload": {"data": {"recentAcSubmissionList": [
             {"id": 103, "title": "Two Sum", "titleSlug": "two-sum", "timestamp": ANKI_BASE_MS // 1000,
              "statusDisplay": "Accepted", "lang": "python3"},
         ]}},
     }).json()
-    assert ambiguous["imported"] == 0
-    assert [item["reason"] for item in ambiguous["skipped"]] == ["ambiguous_match"]
+    assert ambiguous["imported"] == 1
+    assert ambiguous["skipped"] == []
     assert client.get(f"/api/v1/tasks/{second}/execution-logs",
                       headers=_headers(client)).json()["items"] == []
 
@@ -342,26 +362,31 @@ def test_ingest_pinned_task_anki_github_and_notion(app_client, monkeypatch) -> N
     assert notion.status_code == 200, notion.text
     assert notion.json() == {"imported": 2, "skipped": []}
 
+    # All 4 events are safely staged in pending_telemetry_records; no silent execution_logs.
     listed = client.get(f"/api/v1/tasks/{task_id}/execution-logs", headers=_headers(client)).json()
-    # Newest first: the two Notion updates, the GitHub commit, then the Anki day.
-    assert [item["actualMinutes"] for item in listed["items"]] == [15, 15, 15, 2]
-    anki_log = listed["items"][-1]
-    assert "复习 3 张" in anki_log["content"] and "记住率 67%" in anki_log["content"]
-    assert "feat: add webhook ingest" in listed["items"][2]["content"]
+    assert listed["items"] == []
+
+    pending = client.get("/api/v1/telemetry/pending", headers=_headers(client)).json()
+    assert len(pending["items"]) == 4
+    assert sorted(item["observedMinutes"] for item in pending["items"]) == [2, 15, 15, 15]
+    anki_staged = next(item for item in pending["items"] if item["source"] == "anki")
+    assert "复习 3 张" in anki_staged["summary"] and "记住率 67%" in anki_staged["summary"]
+    github_staged = next(item for item in pending["items"] if item["source"] == "github")
+    assert "feat: add webhook ingest" in github_staged["title"]
 
     stats = client.get(f"/api/v1/goals/{goal_id}/stats", headers=_headers(client)).json()
-    assert stats["actualMinutes"] == 15 + 15 + 15 + 2
-    assert stats["sourceVersion"] == "sv-6"
+    assert stats["actualMinutes"] == 0
+    assert stats["sourceVersion"] == "sv-2"
 
-    with session_scope(client.app.state.session_factory) as session:
-        audits = session.execute(
-            text("SELECT operation, actor, reason FROM goal_audits "
-                 "WHERE entity_type = 'EXECUTION_LOG' ORDER BY id")
-        ).all()
-    assert [(row[0], row[1]) for row in audits] == [("LOG", "USER")] * 4
-    assert {row[2].split(":")[1] for row in audits} == {"anki", "github", "notion"}
+    # Mandatory HMAC signature: missing header or bad signature is always refused (fail-closed).
+    unsigned = _ingest(
+        client,
+        {"source": "github", "userEmail": email, "taskId": task_id, "payload": _github_push()},
+        sign=False,
+    )
+    assert unsigned.status_code == 403
+    assert unsigned.json()["error"]["code"] == "WEBHOOK_SIGNATURE_INVALID"
 
-    # Optional payload signature: unset secret or a bad signature is refused.
     monkeypatch.setenv("WEBHOOK_PAYLOAD_SECRET", "payload-secret-for-tests")
     signed = hmac.new(b"payload-secret-for-tests", canonical_payload(_github_push()),
                       hashlib.sha256).hexdigest()

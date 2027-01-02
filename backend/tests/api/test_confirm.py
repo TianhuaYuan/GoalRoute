@@ -667,7 +667,7 @@ def test_concurrent_same_key_is_idempotent(
     assert len(outcomes) == 2
     for code, body in outcomes:
         assert code in {200, 202}
-        assert body["status"] in {"APPLIED", "PROCESSING"}
+        assert body["status"] in {"APPLIED", "PROCESSING", "RESULT_PENDING_CHECK"}
     assert sum(1 for _code, body in outcomes if body["status"] == "APPLIED") >= 1
     assert _goal_revision(client, goal["goalId"]) == "sv-2"
 

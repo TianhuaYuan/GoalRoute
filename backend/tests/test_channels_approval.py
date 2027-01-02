@@ -100,7 +100,17 @@ def test_feishu_cardkit_approval_card_copied_from_zeyi() -> None:
 
 
 def test_gate_l1_auto_write_l2_card_l3_proposal_and_decisions() -> None:
-    gate = ApprovalGate()
+    # Default policy is fail-closed: L1 actions are promoted to L2 card confirmation.
+    default_gate = ApprovalGate()
+    l1_default = default_gate.submit(
+        session_key="s-default",
+        action={"type": "execution_log", "taskId": "t1"},
+        originator_open_id="ou_alice",
+    )
+    assert l1_default.kind == "card"
+
+    # Explicit opt-in policy allows L1 auto-write with undo payload.
+    gate = ApprovalGate(policy=ApprovalPolicy(allow_l1_auto_write=True))
     l1 = gate.submit(session_key="s", action={"type": "execution_log", "taskId": "t1"}, originator_open_id="ou_alice")
     assert l1.kind == "auto_written" and l1.check.undo is not None
     l3 = gate.submit(session_key="s", action={"type": "plan_review", "intent": "x"}, originator_open_id="ou_alice")
