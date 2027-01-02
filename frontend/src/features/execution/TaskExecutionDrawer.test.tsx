@@ -9,6 +9,7 @@ const mockBreakTaskFriction = vi.fn<
   (taskId: string, payload: FrictionBreakRequest) => Promise<FrictionBreakResponseDto>
 >();
 const mockToastSuccess = vi.fn();
+const mockToastInfo = vi.fn();
 
 vi.mock('../../api/client', () => ({
   breakTaskFriction: (taskId: string, payload: FrictionBreakRequest) =>
@@ -18,6 +19,7 @@ vi.mock('../../api/client', () => ({
 vi.mock('sonner', () => ({
   toast: {
     success: (msg: string) => mockToastSuccess(msg),
+    info: (msg: string) => mockToastInfo(msg),
   },
 }));
 
@@ -85,6 +87,7 @@ describe('TaskExecutionDrawer', () => {
   beforeEach(() => {
     mockBreakTaskFriction.mockReset();
     mockToastSuccess.mockReset();
+    mockToastInfo.mockReset();
     window.scrollTo = vi.fn();
   });
 
@@ -92,12 +95,12 @@ describe('TaskExecutionDrawer', () => {
     cleanup();
   });
 
-  it('preserves status switching, 30-minute logging, and assistant handoff', () => {
+  it('preserves status switching, 30-minute logging, assistant handoff, and ADR-0018 hygiene', () => {
     const onStatusChange = vi.fn();
     const onAddLog = vi.fn();
     const onAskAssistant = vi.fn();
 
-    render(
+    const { container } = render(
       <TaskExecutionDrawer
         task={SAMPLE_TASK}
         goal={SAMPLE_GOAL}
@@ -109,6 +112,9 @@ describe('TaskExecutionDrawer', () => {
       />,
     );
 
+    expect(container.querySelector('select')).toBeNull();
+    expect(container.querySelector('[title]')).toBeNull();
+
     fireEvent.click(screen.getByRole('button', { name: '进行中' }));
     expect(onStatusChange).toHaveBeenCalledWith('task-2', 'IN_PROGRESS');
 
@@ -119,7 +125,7 @@ describe('TaskExecutionDrawer', () => {
     expect(onAskAssistant).toHaveBeenCalledWith(SAMPLE_TASK);
   });
 
-  it('runs the 5-minute friction breaker preview and creates a pending proposal on click', async () => {
+  it('runs the 5-minute friction breaker preview, starts focus timers, and creates a pending proposal', async () => {
     mockBreakTaskFriction
       .mockResolvedValueOnce(MICRO_STEP_RESPONSE)
       .mockResolvedValueOnce({
@@ -128,6 +134,7 @@ describe('TaskExecutionDrawer', () => {
       });
 
     const onFrictionProposalCreated = vi.fn();
+    const onStartFocusTimer = vi.fn();
 
     render(
       <TaskExecutionDrawer
@@ -138,6 +145,7 @@ describe('TaskExecutionDrawer', () => {
         onStatusChange={vi.fn()}
         onAddLog={vi.fn()}
         onFrictionProposalCreated={onFrictionProposalCreated}
+        onStartFocusTimer={onStartFocusTimer}
       />,
     );
 
@@ -157,6 +165,24 @@ describe('TaskExecutionDrawer', () => {
     expect(screen.getByText('新建最小迁移校验脚本并打印当前 head 版本')).toBeTruthy();
     expect(screen.getByText('5m 起步')).toBeTruthy();
 
+    // Start 5-minute focus timer on starter micro-step
+    fireEvent.click(screen.getByRole('button', { name: '立刻开始 5 分钟' }));
+    expect(onStartFocusTimer).toHaveBeenCalledWith({
+      taskId: 'task-2',
+      taskTitle: SAMPLE_TASK.title,
+      stepTitle: '新建最小迁移校验脚本并打印当前 head 版本',
+      durationSeconds: 300,
+    });
+
+    // Start focus timer on a subsequent micro-step
+    fireEvent.click(screen.getByRole('button', { name: '立刻开始 20 分钟' }));
+    expect(onStartFocusTimer).toHaveBeenCalledWith({
+      taskId: 'task-2',
+      taskTitle: SAMPLE_TASK.title,
+      stepTitle: '按外键反向依赖列出 downgrade 删表顺序',
+      durationSeconds: 1200,
+    });
+
     // One-click generate pending proposal
     fireEvent.click(screen.getByRole('button', { name: /一键生成待审提案/ }));
 
@@ -170,5 +196,27 @@ describe('TaskExecutionDrawer', () => {
     expect(await screen.findByText('prop-friction-99')).toBeTruthy();
     expect(mockToastSuccess).toHaveBeenCalled();
     expect(onFrictionProposalCreated).toHaveBeenCalledWith('prop-friction-99', SAMPLE_TASK);
+  });
+
+  it('shows a graceful hint when starting a micro-step without onStartFocusTimer', async () => {
+    mockBreakTaskFriction.mockResolvedValueOnce(MICRO_STEP_RESPONSE);
+
+    render(
+      <TaskExecutionDrawer
+        task={SAMPLE_TASK}
+        goal={SAMPLE_GOAL}
+        logs={SAMPLE_LOGS}
+        onClose={vi.fn()}
+        onStatusChange={vi.fn()}
+        onAddLog={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /启动 5 分钟微步粉碎机/ }));
+    expect(await screen.findByRole('button', { name: '立刻开始 5 分钟' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '立刻开始 5 分钟' }));
+    expect(screen.getByRole('status').textContent).toContain('新建最小迁移校验脚本并打印当前 head 版本');
+    expect(mockToastInfo).toHaveBeenCalledTimes(1);
   });
 });

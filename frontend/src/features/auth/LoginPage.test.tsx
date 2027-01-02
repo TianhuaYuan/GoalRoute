@@ -91,13 +91,16 @@ describe('LoginPage（mock 模式）', () => {
     expect(sessionStorage.getItem('goalroute.demo.entered')).toBeNull();
   });
 
-  it('展示 GoalRoute 2.0 神经符号三节点白盒架构卡与暗/亮主题切换入口', () => {
+  it('渲染极简单画布居中登录卡，移除旧 3 节点广告与全大写英文眉毛标，并保留主题切换', () => {
     renderPage();
 
-    expect(screen.getByRole('region', { name: 'GoalRoute' })).toBeTruthy();
-    expect(screen.getByText('CP-SAT 帕累托求解')).toBeTruthy();
-    expect(screen.getByText('认知孪生校准')).toBeTruthy();
-    expect(screen.getByText('Ghost Diff 先审后写确认')).toBeTruthy();
+    const card = screen.getByRole('region', { name: 'GoalRoute' });
+    expect(card.className).toContain('gr-login-card');
+    expect(screen.getByText('GoalRoute')).toBeTruthy();
+    expect(screen.queryByText('CP-SAT 帕累托求解')).toBeNull();
+    expect(screen.queryByText('Ghost Diff 先审后写确认')).toBeNull();
+    expect(screen.queryByText(/YOUR GOAL COMPANION/i)).toBeNull();
+    expect(screen.queryByText(/LOCAL MOCK WORKSPACE/i)).toBeNull();
     expect(screen.getByRole('button', { name: /切换至.*模式/ })).toBeTruthy();
     expect(document.title).toBe('进入演示 · GoalRoute');
   });

@@ -1,129 +1,128 @@
-/* GoalRoute 2.0 Global Calendar — FullCalendar 7 Obsidian Precision (Dark) & Alabaster (Light)
- * Overrides @fullcalendar/react/themes/classic custom properties with 1px de-noised hairlines,
- * subtle today ambient wash, and 2.5px semantic left-bar translucent event pills.
+/* GoalRoute 3.0 Global Schedule — Notion Calendar / Amie Minimalist Precision
+ * De-noised 1px hairlines, 90% neutral canvas + restrained 6px/2px semantic goal accents,
+ * and flex-fitted 4-5 week first-screen rhythm in 1440x780 viewports.
  */
 
 .gr-global-calendar {
   --gr-fc-grid-border: rgba(255, 255, 255, 0.06);
   --gr-fc-grid-border-strong: rgba(255, 255, 255, 0.12);
-  --gr-fc-today-wash: oklch(0.72 0.14 210 / 0.065);
+  --gr-fc-today-wash: rgba(255, 255, 255, 0.03);
   --gr-fc-surface: var(--bg-surface, var(--gr-surface));
   --gr-fc-elevated: var(--bg-elevated, var(--gr-surface-subtle));
-  --gr-fc-specular: var(--gr-specular-top, inset 0 1px 0 oklch(1 0 0 / 0.085));
 
-  /* Semantic goal palette (Obsidian Dark synced with tokens.css OKLCH) */
-  --gr-cal-cyan-bar: var(--gr-goal-cyan, #22d3ee);
-  --gr-cal-cyan-tint: var(--gr-goal-cyan-soft, rgba(34, 211, 238, 0.12));
-  --gr-cal-cyan-border: var(--gr-goal-cyan-border, rgba(34, 211, 238, 0.26));
-  --gr-cal-cyan-ink: var(--gr-accent-ink, #67e8f9);
+  /* Restrained semantic goal palette (Dark) */
+  --gr-cal-indigo-bar: #818cf8;
+  --gr-cal-indigo-tint: rgba(129, 140, 248, 0.1);
+  --gr-cal-indigo-border: rgba(129, 140, 248, 0.22);
+  --gr-cal-indigo-ink: #c7d2fe;
 
-  --gr-cal-violet-bar: var(--gr-goal-violet, #a78bfa);
-  --gr-cal-violet-tint: var(--gr-goal-violet-soft, rgba(167, 139, 250, 0.13));
-  --gr-cal-violet-border: var(--gr-goal-violet-border, rgba(167, 139, 250, 0.28));
-  --gr-cal-violet-ink: var(--gr-goal-violet, #c4b5fd);
+  --gr-cal-violet-bar: #a78bfa;
+  --gr-cal-violet-tint: rgba(167, 139, 250, 0.1);
+  --gr-cal-violet-border: rgba(167, 139, 250, 0.22);
+  --gr-cal-violet-ink: #ddd6fe;
 
-  --gr-cal-emerald-bar: var(--gr-goal-emerald, #34d399);
-  --gr-cal-emerald-tint: var(--gr-goal-emerald-soft, rgba(52, 211, 153, 0.12));
-  --gr-cal-emerald-border: var(--gr-goal-emerald-border, rgba(52, 211, 153, 0.26));
-  --gr-cal-emerald-ink: var(--gr-goal-emerald, #6ee7b7);
+  --gr-cal-emerald-bar: #34d399;
+  --gr-cal-emerald-tint: rgba(52, 211, 153, 0.1);
+  --gr-cal-emerald-border: rgba(52, 211, 153, 0.22);
+  --gr-cal-emerald-ink: #a7f3d0;
 
-  --gr-cal-amber-bar: var(--gr-goal-amber, #fbbf24);
-  --gr-cal-amber-tint: var(--gr-goal-amber-soft, rgba(251, 191, 36, 0.12));
-  --gr-cal-amber-border: var(--gr-goal-amber-border, rgba(251, 191, 36, 0.28));
-  --gr-cal-amber-ink: var(--gr-goal-amber, #fcd34d);
+  --gr-cal-amber-bar: #fbbf24;
+  --gr-cal-amber-tint: rgba(251, 191, 36, 0.1);
+  --gr-cal-amber-border: rgba(251, 191, 36, 0.22);
+  --gr-cal-amber-ink: #fde68a;
 
-  --gr-cal-rose-bar: var(--gr-goal-rose, #fb7185);
-  --gr-cal-rose-tint: var(--gr-goal-rose-soft, rgba(251, 113, 133, 0.12));
-  --gr-cal-rose-border: var(--gr-goal-rose-border, rgba(251, 113, 133, 0.28));
-  --gr-cal-rose-ink: var(--gr-goal-rose, #fda4af);
+  --gr-cal-rose-bar: #fb7185;
+  --gr-cal-rose-tint: rgba(251, 113, 133, 0.1);
+  --gr-cal-rose-border: rgba(251, 113, 133, 0.22);
+  --gr-cal-rose-ink: #fecdd3;
 
-  /* Map FullCalendar 7 classic theme variables */
+  /* Map calendar theme custom properties */
   --fc-classic-background: transparent;
-  --fc-classic-faint: rgba(255, 255, 255, 0.03);
-  --fc-classic-muted: rgba(255, 255, 255, 0.055);
-  --fc-classic-strong: rgba(255, 255, 255, 0.10);
+  --fc-classic-faint: rgba(255, 255, 255, 0.025);
+  --fc-classic-muted: rgba(255, 255, 255, 0.045);
+  --fc-classic-strong: rgba(255, 255, 255, 0.09);
   --fc-classic-foreground: var(--gr-text);
   --fc-classic-muted-foreground: var(--gr-text-secondary);
   --fc-classic-faint-foreground: var(--gr-text-muted);
   --fc-classic-border: var(--gr-fc-grid-border);
   --fc-classic-strong-border: var(--gr-fc-grid-border-strong);
-  --fc-classic-primary: var(--gr-cyan, var(--gr-accent));
-  --fc-classic-primary-foreground: var(--gr-on-accent);
+  --fc-classic-primary: var(--gr-cta-bg, var(--gr-text));
+  --fc-classic-primary-foreground: var(--gr-cta-fg, var(--gr-bg));
   --fc-classic-event: transparent;
   --fc-classic-event-contrast: var(--gr-text);
   --fc-classic-today: var(--gr-fc-today-wash);
-  --fc-classic-highlight: rgba(34, 211, 238, 0.10);
-  --fc-classic-now: var(--gr-cyan, var(--gr-accent));
+  --fc-classic-highlight: rgba(255, 255, 255, 0.06);
+  --fc-classic-now: var(--gr-danger, #f43f5e);
 }
 
-.gr-global-calendar[data-theme="light"] {
-  --gr-fc-grid-border: rgba(15, 23, 42, 0.07);
-  --gr-fc-grid-border-strong: rgba(15, 23, 42, 0.13);
-  --gr-fc-today-wash: rgba(8, 145, 178, 0.055);
-  --gr-fc-specular: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+.gr-global-calendar[data-theme='light'] {
+  --gr-fc-grid-border: rgba(0, 0, 0, 0.065);
+  --gr-fc-grid-border-strong: rgba(0, 0, 0, 0.12);
+  --gr-fc-today-wash: rgba(0, 0, 0, 0.025);
 
-  /* Semantic goal palette (Light Alabaster — WCAG AA sharp contrast) */
-  --gr-cal-cyan-bar: var(--gr-goal-cyan, #0891b2);
-  --gr-cal-cyan-tint: var(--gr-goal-cyan-soft, rgba(8, 145, 178, 0.10));
-  --gr-cal-cyan-border: var(--gr-goal-cyan-border, rgba(8, 145, 178, 0.24));
-  --gr-cal-cyan-ink: var(--gr-accent-ink, #0e7490);
+  /* Restrained semantic goal palette (Light — crisp contrast, zero neon) */
+  --gr-cal-indigo-bar: #4f46e5;
+  --gr-cal-indigo-tint: rgba(79, 70, 229, 0.075);
+  --gr-cal-indigo-border: rgba(79, 70, 229, 0.18);
+  --gr-cal-indigo-ink: #4338ca;
 
-  --gr-cal-violet-bar: var(--gr-goal-violet, #7c3aed);
-  --gr-cal-violet-tint: var(--gr-goal-violet-soft, rgba(124, 58, 237, 0.10));
-  --gr-cal-violet-border: var(--gr-goal-violet-border, rgba(124, 58, 237, 0.24));
-  --gr-cal-violet-ink: var(--gr-goal-violet, #6d28d9);
+  --gr-cal-violet-bar: #7c3aed;
+  --gr-cal-violet-tint: rgba(124, 58, 237, 0.075);
+  --gr-cal-violet-border: rgba(124, 58, 237, 0.18);
+  --gr-cal-violet-ink: #6d28d9;
 
-  --gr-cal-emerald-bar: var(--gr-goal-emerald, #059669);
-  --gr-cal-emerald-tint: var(--gr-goal-emerald-soft, rgba(5, 150, 105, 0.10));
-  --gr-cal-emerald-border: var(--gr-goal-emerald-border, rgba(5, 150, 105, 0.24));
-  --gr-cal-emerald-ink: var(--gr-goal-emerald, #047857);
+  --gr-cal-emerald-bar: #059669;
+  --gr-cal-emerald-tint: rgba(5, 150, 105, 0.075);
+  --gr-cal-emerald-border: rgba(5, 150, 105, 0.18);
+  --gr-cal-emerald-ink: #047857;
 
-  --gr-cal-amber-bar: var(--gr-goal-amber, #d97706);
-  --gr-cal-amber-tint: var(--gr-goal-amber-soft, rgba(217, 119, 6, 0.11));
-  --gr-cal-amber-border: var(--gr-goal-amber-border, rgba(217, 119, 6, 0.26));
-  --gr-cal-amber-ink: var(--gr-goal-amber, #b45309);
+  --gr-cal-amber-bar: #d97706;
+  --gr-cal-amber-tint: rgba(217, 119, 6, 0.08);
+  --gr-cal-amber-border: rgba(217, 119, 6, 0.2);
+  --gr-cal-amber-ink: #b45309;
 
-  --gr-cal-rose-bar: var(--gr-goal-rose, #e11d48);
-  --gr-cal-rose-tint: var(--gr-goal-rose-soft, rgba(225, 29, 72, 0.10));
-  --gr-cal-rose-border: var(--gr-goal-rose-border, rgba(225, 29, 72, 0.24));
-  --gr-cal-rose-ink: var(--gr-goal-rose, #be123c);
+  --gr-cal-rose-bar: #e11d48;
+  --gr-cal-rose-tint: rgba(225, 29, 72, 0.075);
+  --gr-cal-rose-border: rgba(225, 29, 72, 0.18);
+  --gr-cal-rose-ink: #be123c;
 
-  --fc-classic-faint: rgba(15, 23, 42, 0.025);
-  --fc-classic-muted: rgba(15, 23, 42, 0.045);
-  --fc-classic-strong: rgba(15, 23, 42, 0.09);
-  --fc-classic-highlight: rgba(8, 145, 178, 0.10);
+  --fc-classic-faint: rgba(0, 0, 0, 0.02);
+  --fc-classic-muted: rgba(0, 0, 0, 0.04);
+  --fc-classic-strong: rgba(0, 0, 0, 0.08);
+  --fc-classic-highlight: rgba(0, 0, 0, 0.05);
 }
 
-/* Calendar stage card shell */
+/* Horizontal filter scrollbar hidden cleanly */
+.gr-cal-filter-scroll {
+  scrollbar-width: none;
+}
+.gr-cal-filter-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Calendar stage card shell — 1px hairline border, zero heavy gray shadow in light mode */
 .gr-global-calendar__stage {
   background-color: var(--gr-fc-surface);
   border: 1px solid var(--gr-border);
-  box-shadow: var(--gr-fc-specular), var(--gr-shadow-card);
 }
 
+.gr-global-calendar[data-theme='light'] .gr-global-calendar__stage {
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  box-shadow: none;
+}
+
+/* Flex-fitted calendar root: fills exact viewport height without collapsing to 0px */
 .gr-global-calendar__calendar-box > div {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   width: 100%;
-  min-height: 540px;
+  height: 100%;
+  min-height: 330px;
 }
 
-.gr-global-calendar[data-theme="light"] .gr-global-calendar__stage {
-  box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.05),
-    0 2px 6px rgba(15, 23, 42, 0.035),
-    0 12px 24px -8px rgba(15, 23, 42, 0.055);
-}
-
-/* Remove heavy FullCalendar outer frame so our stage card owns the border */
 .gr-global-calendar .fc-classic-n5m {
   font-family: var(--gr-font-sans);
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-/* Generous month day-cell vertical rhythm */
-.gr-global-calendar .gr-fc-day-cell {
-  min-height: 96px;
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 
 .gr-global-calendar .fc-classic-Jk3 {
@@ -136,10 +135,10 @@
 
 /* Crisp weekday header row */
 .gr-global-calendar thead th {
-  background-color: color-mix(in srgb, var(--gr-fc-elevated) 65%, transparent);
+  background-color: color-mix(in srgb, var(--gr-fc-elevated) 55%, transparent);
 }
 
-/* Strip default solid blue fill from FullCalendar block/row event wrappers so our pill shines */
+/* Strip default solid blue fill from calendar event wrappers */
 .gr-global-calendar .gr-fc-event-host {
   background: transparent !important;
   background-color: transparent !important;
@@ -151,53 +150,47 @@
 }
 
 .gr-global-calendar .gr-fc-event-host:focus-visible {
-  outline: 2px solid var(--gr-cyan, var(--gr-accent));
+  outline: 2px solid var(--gr-text);
   outline-offset: 1px;
-  border-radius: 7px;
+  border-radius: 6px;
 }
 
-/* Event pill: 2.5px left semantic bar + 12% tinted surface + sharp text */
+/* Event pill: crisp 2px semantic left bar + restrained tint */
 .gr-fc-event-pill {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
   max-width: 100%;
   overflow: hidden;
-  min-height: 24px;
-  padding: 3px 7px 3px 8px;
+  min-height: 21px;
+  padding: 2px 6px 2px 7px;
   border-radius: 6px;
   border: 1px solid var(--event-border);
-  border-left: 2.5px solid var(--event-bar);
+  border-left: 2px solid var(--event-bar);
   background-color: var(--event-tint);
   color: var(--gr-text);
   font-size: 11.5px;
   line-height: 1.25;
   cursor: pointer;
   transition:
-    transform 140ms var(--gr-ease-breath),
     border-color 140ms var(--gr-ease-breath),
-    box-shadow 140ms var(--gr-ease-breath),
     background-color 140ms var(--gr-ease-breath);
 }
 
 .gr-fc-event-pill:hover {
-  transform: translateY(-0.5px);
   border-color: var(--event-bar);
-  box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--event-bar) 26%, transparent);
 }
 
 .gr-fc-event-pill--selected {
-  border-color: var(--gr-cyan, var(--gr-accent));
-  box-shadow:
-    0 0 0 1.5px var(--gr-cyan, var(--gr-accent)),
-    0 4px 14px -4px color-mix(in srgb, var(--gr-cyan, var(--gr-accent)) 45%, transparent);
+  border-color: var(--gr-text);
+  box-shadow: 0 0 0 1px var(--gr-text);
 }
 
 .gr-fc-event-pill--completed {
-  opacity: 0.72;
+  opacity: 0.68;
 }
 
 .gr-fc-event-pill--timegrid {
@@ -205,8 +198,8 @@
   align-items: flex-start;
   justify-content: space-between;
   height: 100%;
-  padding: 3px 7px 3px 8px;
-  gap: 6px;
+  padding: 3px 6px 3px 7px;
+  gap: 5px;
   white-space: normal;
 }
 
@@ -216,35 +209,34 @@
   justify-content: space-between;
   height: 100%;
   min-height: 0;
-  padding: 2px 7px 2px 8px;
-  gap: 6px;
+  padding: 2px 6px 2px 7px;
+  gap: 5px;
   white-space: nowrap;
 }
 
-/* Today solid circle badge inside day cell header */
+/* Today high-contrast circular badge */
 .gr-fc-today-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
+  min-width: 20px;
+  height: 20px;
   padding: 0 5px;
   border-radius: 9999px;
-  background-color: var(--gr-cyan, var(--gr-accent));
-  color: var(--gr-on-accent);
-  font-size: 11.5px;
-  font-weight: 700;
+  background-color: var(--gr-cta-bg, var(--gr-text));
+  color: var(--gr-cta-fg, var(--gr-bg));
+  font-size: 11px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--gr-cyan, var(--gr-accent)) 42%, transparent);
 }
 
 .gr-fc-day-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 22px;
+  min-width: 20px;
+  height: 20px;
   font-size: 11.5px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -253,14 +245,14 @@
 
 .gr-fc-day-num--other {
   color: var(--gr-text-muted);
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 /* List view clean spacing */
 .gr-global-calendar .fc-classic-Apf {
-  padding-inline: 14px;
+  padding-inline: 12px;
 }
 
 .gr-global-calendar .fc-classic-dl6 {
-  padding-block: 8px;
+  padding-block: 6px;
 }

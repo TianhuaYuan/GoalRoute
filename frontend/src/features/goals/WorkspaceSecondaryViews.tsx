@@ -21,9 +21,9 @@ const STATUS_META: Record<TaskStatus, { label: string; color: string; bg: string
   },
   IN_PROGRESS: {
     label: '进行中',
-    color: 'var(--m3-on-primary-container)',
-    bg: 'var(--m3-primary-container)',
-    dot: 'var(--m3-primary)',
+    color: 'var(--gr-text)',
+    bg: 'var(--gr-nav-active)',
+    dot: 'var(--gr-cyan)',
   },
   BLOCKED: {
     label: '受阻',
@@ -82,9 +82,9 @@ export function TodayFocusView({
             onSelectTask(task.id);
           }
         }}
-        className="gr-v2-card flex w-full cursor-pointer items-center justify-between gap-4 rounded-2xl px-5 py-3.5 text-left"
+        className="gr-v2-card flex w-full cursor-pointer items-center justify-between gap-4 rounded-[var(--gr-r-card)] px-4 py-3 text-left"
         style={{
-          borderColor: isSelected ? 'var(--m3-primary)' : undefined,
+          borderColor: isSelected ? 'var(--gr-border-strong)' : undefined,
         }}
       >
         <div className="flex min-w-0 items-start gap-3">
@@ -99,20 +99,20 @@ export function TodayFocusView({
             style={{
               backgroundColor: isCompleted ? 'var(--gr-success)' : 'transparent',
               border: `1.5px solid ${st.dot}`,
-              color: 'var(--gr-on-accent)',
+              color: '#FFFFFF',
             }}
           >
             {isCompleted && <Check className="h-2.5 w-2.5 stroke-[3]" />}
           </button>
           <div className="min-w-0">
-            <p className="text-[14px] font-medium leading-snug text-[var(--m3-on-surface)]">{task.title}</p>
-            <p className="gr-v2-nums mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
+            <p className="text-[14px] font-medium leading-snug text-[var(--gr-text)]">{task.title}</p>
+            <p className="gr-v2-nums mt-0.5 text-xs text-[var(--gr-text-muted)]">
               {goalMap.get(task.goalId)?.title} · {formatShortDate(task.dueDate)} 截止 · {task.plannedMinutes} 分钟
             </p>
           </div>
         </div>
         <span
-          className="gr-v2-nums shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium"
+          className="gr-v2-nums shrink-0 rounded-[6px] px-2 py-0.5 text-xs font-medium"
           style={{ color: st.color, backgroundColor: st.bg }}
         >
           {showStatus ? st.label : formatShortDate(task.dueDate)}
@@ -125,9 +125,9 @@ export function TodayFocusView({
     <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-[800px] space-y-7">
         <header className="space-y-1.5">
-          <p className="gr-v2-nums text-xs text-[var(--m3-on-surface-muted)]">{formatTodayZh()}</p>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">今天</h1>
-          <div className="flex flex-wrap items-center gap-3 pt-1 text-[13px] text-[var(--m3-on-surface-variant)]">
+          <p className="gr-v2-nums text-xs text-[var(--gr-text-muted)]">{formatTodayZh()}</p>
+          <h1 className="text-[24px] font-semibold tracking-[-0.02em]">今日聚焦</h1>
+          <div className="flex flex-wrap items-center gap-3 pt-1 text-[13px] text-[var(--gr-text-secondary)]">
             <span className="gr-v2-nums">
               {attentionTasks.length} 项需处理 · {activeTasks.length} 项推进中
             </span>
@@ -135,7 +135,7 @@ export function TodayFocusView({
               <button
                 type="button"
                 onClick={onOpenRouteProposal}
-                className="rounded-full bg-[var(--m3-primary-container)] px-3 py-1 text-xs font-medium text-[var(--m3-on-primary-container)]"
+                className="rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--gr-text)] hover:bg-[var(--gr-surface-hover)]"
               >
                 有 1 份排期调整建议待确认
               </button>
@@ -145,13 +145,13 @@ export function TodayFocusView({
 
         {attentionTasks.length > 0 && (
           <section className="space-y-2.5">
-            <h2 className="px-1 text-xs font-medium text-[var(--m3-danger)]">逾期或受阻</h2>
+            <h2 className="px-1 text-xs font-medium text-[var(--gr-danger)]">逾期或受阻</h2>
             <div className="space-y-2">{attentionTasks.map((t) => renderTaskRow(t, true))}</div>
           </section>
         )}
 
         <section className="space-y-2.5">
-          <h2 className="px-1 text-xs font-medium text-[var(--m3-on-surface-variant)]">今日与近期任务</h2>
+          <h2 className="px-1 text-xs font-medium text-[var(--gr-text-secondary)]">今日与近期任务</h2>
           <div className="space-y-2">{activeTasks.map((t) => renderTaskRow(t, false))}</div>
         </section>
       </div>
@@ -165,8 +165,8 @@ const THEME_MODES: Array<{
   desc: string;
   icon: typeof Sun;
 }> = [
-  { id: 'dark', label: 'Obsidian 曜石暗色（默认）', desc: '4 层 OKLCH 暗色微光层级，低眩光高对比', icon: Moon },
-  { id: 'light', label: 'Alabaster 浅色', desc: '雪花石高可读白底，WCAG AA ≥ 4.5:1 对比度', icon: Sun },
+  { id: 'dark', label: '深色模式（默认）', desc: '低眩光深灰层级，专注阅读与长时工作', icon: Moon },
+  { id: 'light', label: '浅色模式', desc: '纯净白卡与轻细描边，日间清晰通透', icon: Sun },
   { id: 'system', label: '跟随系统', desc: '自动匹配操作系统深浅色外观偏好', icon: Monitor },
 ];
 
@@ -177,13 +177,15 @@ export function SettingsView() {
     <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-[680px] space-y-5">
         <header className="space-y-1">
-          <h1 className="text-[24px] font-semibold tracking-[-0.02em]">设置</h1>
-          <p className="text-xs text-[var(--gr-text-muted)]">管理外观主题、默认周预算与规划保护规则（即选即生效）。</p>
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">设置</h1>
+          <p className="text-[12.5px] text-[var(--gr-text-secondary)]">
+            管理外观主题、默认周预算与排期保护规则。
+          </p>
         </header>
 
-        <section className="gr-v2-card space-y-3 rounded-[var(--gr-r-lg)] px-5 py-4">
+        <section className="gr-v2-card space-y-3 rounded-[var(--gr-r-card)] px-5 py-4">
           <div>
-            <p className="text-[14.5px] font-semibold text-[var(--gr-text)]">外观主题</p>
+            <p className="text-[14px] font-semibold text-[var(--gr-text)]">外观主题</p>
             <p className="mt-0.5 text-xs text-[var(--gr-text-muted)]">
               当前模式：{THEME_MODES.find((item) => item.id === preference)?.label ?? '跟随系统'}
             </p>
@@ -198,15 +200,18 @@ export function SettingsView() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setPreference(item.id)}
-                  className="flex items-start gap-2.5 rounded-[var(--gr-r-md)] border px-3 py-2.5 text-left transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)]"
+                  className="flex items-start gap-2.5 rounded-[var(--gr-r-control)] border px-3 py-2.5 text-left transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)]"
                   style={{
-                    backgroundColor: active ? 'var(--gr-accent-soft)' : 'var(--gr-surface-subtle)',
-                    borderColor: active ? 'var(--gr-accent)' : 'var(--gr-border)',
+                    backgroundColor: active ? 'var(--gr-nav-active)' : 'var(--bg-elevated)',
+                    borderColor: active ? 'var(--gr-border-strong)' : 'var(--gr-border)',
                   }}
                 >
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gr-accent)]" />
+                  <Icon
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gr-text-secondary)]"
+                    strokeWidth={1.5}
+                  />
                   <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-[var(--gr-text)]">{item.label}</p>
+                    <p className="text-[13px] font-medium text-[var(--gr-text)]">{item.label}</p>
                     <p className="mt-0.5 text-[11px] leading-snug text-[var(--gr-text-muted)]">{item.desc}</p>
                   </div>
                 </button>
@@ -217,27 +222,27 @@ export function SettingsView() {
 
         <ModelSettingsPanel />
 
-        <section className="gr-v2-card divide-y divide-[var(--gr-border)] rounded-[var(--gr-r-lg)] px-5">
+        <section className="gr-v2-card divide-y divide-[var(--gr-border)] rounded-[var(--gr-r-card)] px-5">
           <div className="flex items-center justify-between gap-4 py-3.5">
             <div className="flex items-center gap-2 text-[13.5px] font-medium text-[var(--gr-text)]">
-              <SlidersHorizontal className="h-4 w-4 text-[var(--gr-accent)]" />
+              <SlidersHorizontal className="h-4 w-4 text-[var(--gr-text-secondary)]" strokeWidth={1.5} />
               <span>每周默认可用上限</span>
             </div>
-            <span className="gr-v2-nums text-[14px] font-semibold text-[var(--gr-text)]">300 分钟 / 周</span>
+            <span className="gr-v2-nums text-[13.5px] font-semibold text-[var(--gr-text)]">300 分钟 / 周</span>
           </div>
           <div className="flex items-center justify-between gap-4 py-3.5">
             <span className="text-[13.5px] font-medium text-[var(--gr-text)]">临期提醒窗口</span>
-            <span className="gr-v2-nums text-[14px] font-semibold text-[var(--gr-text)]">提前 3 天提醒</span>
+            <span className="gr-v2-nums text-[13.5px] font-semibold text-[var(--gr-text)]">提前 3 天提醒</span>
           </div>
         </section>
 
-        <section className="gr-v2-card space-y-2 rounded-[var(--gr-r-lg)] px-5 py-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--gr-text)]">
-            <ShieldCheck className="h-4 w-4 text-[var(--gr-success)]" />
+        <section className="gr-v2-card space-y-2 rounded-[var(--gr-r-card)] px-5 py-4">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--gr-text)]">
+            <ShieldCheck className="h-4 w-4 text-[var(--gr-success)]" strokeWidth={1.5} />
             <span>排期保护规则</span>
           </div>
           <p className="text-xs leading-relaxed text-[var(--gr-text-secondary)]">
-            所有排期调整与新增任务均先在时间轴上生成变更预览；未经你点击「应用变更」，不会改动当前计划，且永久保留已完成任务与历史执行记录。
+            所有排期调整与新增任务均先在时间轴上生成变更预览；未经你点击「确认应用计划」，不会改动当前计划，且永久保留已完成任务与历史执行记录。
           </p>
         </section>
       </div>

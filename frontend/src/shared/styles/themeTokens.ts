@@ -1,6 +1,6 @@
 /**
- * Runtime CSS variable reader for JS-rendered canvases (ECharts, ReactFlow, heatmaps, FullCalendar).
- * Keeps zero raw color literals out of TSX files while supporting live Obsidian/Alabaster switching.
+ * Runtime CSS variable reader for JS-rendered canvases (ECharts, ReactFlow, heatmaps, Calendar).
+ * Keeps zero raw color literals out of TSX files while supporting live dark/light switching.
  */
 
 const TOKEN_FALLBACKS: Record<string, string> = {
@@ -18,6 +18,12 @@ const TOKEN_FALLBACKS: Record<string, string> = {
   '--gr-border': 'var(--gr-border)',
   '--gr-border-strong': 'var(--gr-border-strong)',
   '--gr-specular-top': 'var(--gr-specular-top)',
+  '--gr-cta-bg': 'var(--gr-cta-bg)',
+  '--gr-cta-bg-hover': 'var(--gr-cta-bg-hover)',
+  '--gr-cta-fg': 'var(--gr-cta-fg)',
+  '--gr-r-control': 'var(--gr-r-control)',
+  '--gr-r-card': 'var(--gr-r-card)',
+  '--gr-r-dialog': 'var(--gr-r-dialog)',
   '--gr-cyan': 'var(--gr-cyan)',
   '--gr-cyan-soft': 'var(--gr-cyan-soft)',
   '--gr-cyan-border': 'var(--gr-cyan-border)',
@@ -81,7 +87,7 @@ export interface GoalColorTokenSet {
 export const GOAL_COLOR_TOKENS: Record<GoalColorKey, GoalColorTokenSet> = {
   cyan: {
     key: 'cyan',
-    label: '电光青',
+    label: '海蓝',
     solid: 'var(--gr-goal-cyan)',
     soft: 'var(--gr-goal-cyan-soft)',
     border: 'var(--gr-goal-cyan-border)',
@@ -95,7 +101,7 @@ export const GOAL_COLOR_TOKENS: Record<GoalColorKey, GoalColorTokenSet> = {
   },
   violet: {
     key: 'violet',
-    label: '棱光紫',
+    label: '紫藤',
     solid: 'var(--gr-goal-violet)',
     soft: 'var(--gr-goal-violet-soft)',
     border: 'var(--gr-goal-violet-border)',
@@ -109,7 +115,7 @@ export const GOAL_COLOR_TOKENS: Record<GoalColorKey, GoalColorTokenSet> = {
   },
   emerald: {
     key: 'emerald',
-    label: '翡翠绿',
+    label: '翠绿',
     solid: 'var(--gr-goal-emerald)',
     soft: 'var(--gr-goal-emerald-soft)',
     border: 'var(--gr-goal-emerald-border)',
@@ -123,7 +129,7 @@ export const GOAL_COLOR_TOKENS: Record<GoalColorKey, GoalColorTokenSet> = {
   },
   amber: {
     key: 'amber',
-    label: '琥珀金',
+    label: '琥珀',
     solid: 'var(--gr-goal-amber)',
     soft: 'var(--gr-goal-amber-soft)',
     border: 'var(--gr-goal-amber-border)',
@@ -137,7 +143,7 @@ export const GOAL_COLOR_TOKENS: Record<GoalColorKey, GoalColorTokenSet> = {
   },
   rose: {
     key: 'rose',
-    label: '珊瑚红',
+    label: '珊瑚',
     solid: 'var(--gr-goal-rose)',
     soft: 'var(--gr-goal-rose-soft)',
     border: 'var(--gr-goal-rose-border)',
@@ -187,6 +193,8 @@ export interface ObsidianSurfaceTokens {
   text: string;
   textSecondary: string;
   textMuted: string;
+  ctaBg: string;
+  ctaFg: string;
   cyan: string;
   cyanSoft: string;
   cyanGlow: string;
@@ -209,6 +217,8 @@ export function getObsidianSurfaceTokens(): ObsidianSurfaceTokens {
     text: readCssToken('--gr-text'),
     textSecondary: readCssToken('--gr-text-secondary'),
     textMuted: readCssToken('--gr-text-muted'),
+    ctaBg: readCssToken('--gr-cta-bg'),
+    ctaFg: readCssToken('--gr-cta-fg'),
     cyan: readCssToken('--gr-cyan'),
     cyanSoft: readCssToken('--gr-cyan-soft'),
     cyanGlow: readCssToken('--gr-cyan-glow'),
@@ -227,7 +237,7 @@ export function getChartPalette() {
     border: readCssToken('--gr-border'),
     grid: readCssToken('--gr-chart-grid'),
     axis: readCssToken('--gr-chart-axis'),
-    accent: readCssToken('--gr-accent'),
+    accent: readCssToken('--gr-cta-bg'),
     cyan: readCssToken('--gr-cyan'),
     ai: readCssToken('--gr-ai'),
     success: readCssToken('--gr-success'),

@@ -1,15 +1,13 @@
 // Copied from dhruvdankhara/roadmap-ai (README 声明 MIT，仓库无 LICENSE 文件)，src/Canvas.tsx，然后按 GoalRoute 适配。
 /**
- * 学习路线 DAG 画布：起点 → 主话题 → 学习步骤圆节点，带图例。
- * 适配点：reactflow v12 → @xyflow/react v13；节点类型用 RoadmapNodes 中的 GoalRoute 版本；
- * 图例与配色改为主题 token + 中文；画布高度由父容器决定（不再 h-screen）。
+ * 学习路线 DAG 画布：起点 → 主话题 → 学习步骤圆节点，顶部采用正常文档流图例栏（零遮挡），
+ * 底部水平缩放条配合安全 fitView padding，避免压住画布节点或被底边裁切。
  */
 import {
   Background,
   BackgroundVariant,
   Controls,
   MarkerType,
-  Panel,
   ReactFlow,
   type Edge,
   type Node,
@@ -27,6 +25,11 @@ const NODE_TYPES = {
   circle: RoadmapCircleNode,
 };
 
+const SAFE_FIT_VIEW_OPTIONS = {
+  padding: { top: '28px', right: '32px', bottom: '68px', left: '32px' } as const,
+  maxZoom: 0.9,
+};
+
 interface RoadmapCanvasProps {
   nodes: Node[];
   edges: Edge[];
@@ -41,54 +44,88 @@ export function RoadmapCanvas({ nodes, edges, dark: _dark, onSubtopicClick }: Ro
   );
 
   const onInit = (instance: ReactFlowInstance<Node, Edge>) => {
-    // 与上游一致：画布就绪后把起点与标题纳入视口
     instance.fitView({
-      nodes: [{ id: '0' }, { id: 'anotation-node' }],
-      duration: 800,
-      padding: 0.25,
+      ...SAFE_FIT_VIEW_OPTIONS,
+      duration: 400,
     });
   };
 
   return (
-    <div className="relative h-full w-full" aria-label="学习路线图画布">
-      <ReactFlow
-        nodes={nodesWithClick}
-        edges={edges}
-        nodeTypes={NODE_TYPES}
-        attributionPosition="bottom-left"
-        minZoom={0.1}
-        maxZoom={2}
-        panOnScroll
-        fitView
-        fitViewOptions={{ padding: { top: 24, right: 32, bottom: 32, left: 32 }, maxZoom: 1 }}
-        defaultEdgeOptions={{
-          style: { strokeWidth: 12, stroke: 'var(--m3-primary)' },
-          markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--m3-primary)', width: 15, height: 15 },
-        }}
-        proOptions={{ hideAttribution: true }}
-        onInit={onInit}
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden" aria-label="学习路线图画布">
+      {/* 正常文档流顶部图例栏：绝不以 absolute 悬浮压住画布节点 */}
+      <div
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-[var(--bg-surface,var(--gr-surface))] px-3.5 py-2"
+        style={{ borderColor: 'var(--gr-border, var(--m3-hairline))' }}
       >
-        <Controls showInteractive={false} />
-        <Background variant={BackgroundVariant.Lines} bgColor="transparent" gap={24} size={1} color="var(--gr-border)" />
+        <div className="flex flex-wrap items-center gap-3 text-[11.5px] text-[var(--m3-on-surface-variant)]">
+          <span className="font-medium text-[var(--m3-on-surface)]">图例</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: 'var(--m3-success)' }}
+              aria-hidden="true"
+            />
+            <span>起点</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 rounded-[3px]"
+              style={{ backgroundColor: 'var(--m3-primary)' }}
+              aria-hidden="true"
+            />
+            <span>主话题</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{
+                backgroundColor: 'var(--m3-primary-container)',
+                border: '1px solid var(--m3-primary)',
+              }}
+              aria-hidden="true"
+            />
+            <span>学习步骤</span>
+          </span>
+        </div>
+        <span className="hidden text-[11px] text-[var(--m3-on-surface-muted)] sm:inline">
+          拖拽平移 · 点击步骤节点查看详情
+        </span>
+      </div>
 
-        <Panel position="top-right" className="gr-v2-card rounded-xl p-4">
-          <h3 className="mb-2 text-sm font-semibold text-[var(--m3-on-surface)]">图例</h3>
-          <div className="space-y-1 text-xs text-[var(--m3-on-surface-variant)]">
-            <div className="flex items-center gap-2">
-              <div className="h-3 w-3 rounded-full" style={{ backgroundColor: 'var(--m3-success)' }} />
-              <span>起点</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="h-3 w-3 rounded" style={{ backgroundColor: 'var(--m3-primary)' }} />
-              <span>主话题</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="h-3 w-3 rounded-full" style={{ backgroundColor: 'var(--m3-primary-container)', border: '1px solid var(--m3-primary)' }} />
-              <span>学习步骤</span>
-            </div>
-          </div>
-        </Panel>
-      </ReactFlow>
+      {/* 画布主体：底部预留安全 fitView padding，水平缩放条靠右下避让节点与底边 */}
+      <div className="relative min-h-0 w-full flex-1">
+        <ReactFlow
+          nodes={nodesWithClick}
+          edges={edges}
+          nodeTypes={NODE_TYPES}
+          attributionPosition="bottom-left"
+          minZoom={0.15}
+          maxZoom={2}
+          panOnScroll
+          fitView
+          fitViewOptions={SAFE_FIT_VIEW_OPTIONS}
+          defaultEdgeOptions={{
+            style: { strokeWidth: 2, stroke: 'var(--m3-primary)' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--m3-primary)', width: 15, height: 15 },
+          }}
+          proOptions={{ hideAttribution: true }}
+          onInit={onInit}
+        >
+          <Controls
+            showInteractive={false}
+            position="bottom-right"
+            orientation="horizontal"
+            className="!m-3"
+          />
+          <Background
+            variant={BackgroundVariant.Lines}
+            bgColor="transparent"
+            gap={24}
+            size={1}
+            color="var(--gr-border)"
+          />
+        </ReactFlow>
+      </div>
     </div>
   );
 }

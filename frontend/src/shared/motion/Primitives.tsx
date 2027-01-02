@@ -14,6 +14,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { cn } from '../../lib/utils';
 import { useThemeMode } from '../../theme';
 import { GR_EASE, GR_REDUCED_FADE, GR_SPRINGS } from './motionTokens';
@@ -43,21 +44,22 @@ export function ObsidianAiButton({
 
   const sizeClass =
     size === 'sm'
-      ? 'h-8 px-3 text-[12px] leading-4 gap-1.5 rounded-[var(--gr-r-sm)]'
-      : 'h-9 px-3.5 text-[13px] leading-5 gap-2 rounded-[var(--gr-r-md)]';
+      ? 'h-8 px-3 text-[12px] leading-4 gap-1.5 rounded-[var(--gr-r-control)]'
+      : 'h-9 px-3.5 text-[13px] leading-5 gap-2 rounded-[var(--gr-r-control)]';
 
   const renderedIcon = loading ? (
     <Loader2
       className={cn(
-        'size-3.5 shrink-0 text-[var(--gr-cyan)]',
+        'size-3.5 shrink-0 text-[var(--gr-text-secondary)]',
         !reduced && 'animate-spin',
       )}
+      strokeWidth={1.5}
       aria-hidden="true"
     />
   ) : icon !== undefined ? (
     icon
   ) : (
-    <Sparkles className="size-3.5 shrink-0 text-[var(--gr-ai)]" aria-hidden="true" />
+    <Sparkles className="size-3.5 shrink-0 text-[var(--gr-text-secondary)]" strokeWidth={1.5} aria-hidden="true" />
   );
 
   // Separate HTML handlers that collide with Motion's typed gesture props
@@ -198,23 +200,22 @@ export function GlowCard({
       const rect = target.getBoundingClientRect();
       target.style.setProperty('--gr-spot-x', `${event.clientX - rect.left}px`);
       target.style.setProperty('--gr-spot-y', `${event.clientY - rect.top}px`);
-      target.style.setProperty('--gr-spot-opacity', '0.30');
+      target.style.setProperty('--gr-spot-opacity', '0.16');
     }
     onMouseMove?.(event);
   };
 
   const handleMouseLeave = (event: MouseEvent<HTMLDivElement>) => {
     if (interactive && glow !== 'none') {
-      event.currentTarget.style.setProperty('--gr-spot-opacity', '0.16');
+      event.currentTarget.style.setProperty('--gr-spot-opacity', '0.08');
     }
     onMouseLeave?.(event);
   };
 
   const baseClass = cn(
-    'gr-surface-card rounded-[var(--gr-r-lg)]',
+    'gr-surface-card rounded-[var(--gr-r-card)]',
     glow !== 'none' && 'gr-glow-border',
-    interactive &&
-      'cursor-pointer hover:border-[var(--gr-border-strong)] hover:shadow-[var(--gr-shadow-control)]',
+    interactive && 'cursor-pointer hover:border-[var(--gr-border-strong)]',
     className,
   );
 
@@ -248,7 +249,16 @@ export function GlowCard({
   );
 }
 
-/* ==================== 4. ThemeToggle ==================== */
+/* ==================== 4. ThemeToggle (View Transitions Easter Egg #5) ==================== */
+
+type ViewTransitionLike = {
+  ready?: Promise<void>;
+  finished?: Promise<void>;
+};
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void | Promise<void>) => ViewTransitionLike;
+};
 
 export interface ThemeToggleProps {
   compact?: boolean;
@@ -261,49 +271,81 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
 
   const ariaLabel = dark ? '切换至 Alabaster 浅色模式' : '切换至 Obsidian 暗色模式';
 
+  const handleToggle = (event: MouseEvent<HTMLButtonElement>) => {
+    const root = document.documentElement;
+    const doc = document as ViewTransitionDocument;
+    const prefersReduced =
+      Boolean(reduced) ||
+      Boolean(
+        typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+      );
+
+    if (prefersReduced || typeof doc.startViewTransition !== 'function') {
+      toggle();
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const hasPointerCoords =
+      Number.isFinite(event.clientX) &&
+      Number.isFinite(event.clientY) &&
+      (event.clientX !== 0 || event.clientY !== 0);
+    const originX = hasPointerCoords ? event.clientX : rect.left + rect.width / 2;
+    const originY = hasPointerCoords ? event.clientY : rect.top + rect.height / 2;
+    const maxRadius = Math.hypot(
+      Math.max(originX, window.innerWidth - originX),
+      Math.max(originY, window.innerHeight - originY),
+    );
+
+    root.style.setProperty('--vt-x', `${Math.round(originX)}px`);
+    root.style.setProperty('--vt-y', `${Math.round(originY)}px`);
+    root.style.setProperty('--vt-r', `${Math.ceil(maxRadius)}px`);
+
+    const nextMode = dark ? 'light' : 'dark';
+
+    try {
+      const transition = doc.startViewTransition(() => {
+        root.dataset.theme = nextMode;
+        root.classList.toggle('dark', nextMode === 'dark');
+        root.classList.toggle('light', nextMode === 'light');
+        root.style.colorScheme = nextMode;
+        flushSync(() => {
+          toggle();
+        });
+      });
+
+      void transition?.finished?.catch(() => {
+        // 连续点击中断过渡时静默吞掉 AbortError
+      });
+    } catch {
+      toggle();
+    }
+  };
+
   if (compact) {
     return (
       <motion.button
         type="button"
-        onClick={toggle}
+        onClick={handleToggle}
         aria-label={ariaLabel}
         aria-pressed={dark}
-        whileTap={reduced ? undefined : { scale: 0.96 }}
+        whileTap={reduced ? undefined : { scale: 0.95 }}
         transition={reduced ? GR_REDUCED_FADE : GR_SPRINGS.snappy}
         className={cn(
-          'inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--gr-r-sm)] border border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-text-secondary)] shadow-[var(--gr-shadow-card)]',
-          'transition-[color,background-color,border-color,box-shadow] duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)]',
-          'hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)]',
+          'inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-text-secondary)]',
+          'transition-[color,background-color,border-color] duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)]',
+          'hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]',
           'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]',
           className,
         )}
       >
-        <span className="relative inline-flex size-4 items-center justify-center overflow-hidden">
-          <AnimatePresence mode="wait" initial={false}>
-            {dark ? (
-              <motion.span
-                key="moon"
-                initial={reduced ? { opacity: 0 } : { rotate: -35, scale: 0.72, opacity: 0 }}
-                animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                exit={reduced ? { opacity: 0 } : { rotate: 35, scale: 0.72, opacity: 0 }}
-                transition={reduced ? GR_REDUCED_FADE : GR_SPRINGS.snappy}
-                className="inline-flex items-center justify-center text-[var(--gr-cyan)]"
-              >
-                <Moon className="size-3.5" aria-hidden="true" />
-              </motion.span>
-            ) : (
-              <motion.span
-                key="sun"
-                initial={reduced ? { opacity: 0 } : { rotate: 35, scale: 0.72, opacity: 0 }}
-                animate={{ rotate: 0, scale: 1, opacity: 1 }}
-                exit={reduced ? { opacity: 0 } : { rotate: -35, scale: 0.72, opacity: 0 }}
-                transition={reduced ? GR_REDUCED_FADE : GR_SPRINGS.snappy}
-                className="inline-flex items-center justify-center text-[var(--gr-amber)]"
-              >
-                <Sun className="size-3.5" aria-hidden="true" />
-              </motion.span>
-            )}
-          </AnimatePresence>
+        <span className="inline-flex size-4 items-center justify-center text-[var(--gr-text-secondary)]">
+          {dark ? (
+            <Moon className="size-4" strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            <Sun className="size-4" strokeWidth={1.5} aria-hidden="true" />
+          )}
         </span>
       </motion.button>
     );
@@ -312,14 +354,14 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
   return (
     <motion.button
       type="button"
-      onClick={toggle}
+      onClick={handleToggle}
       aria-label={ariaLabel}
       aria-pressed={dark}
       whileTap={reduced ? undefined : { scale: 0.97 }}
       transition={reduced ? GR_REDUCED_FADE : GR_SPRINGS.snappy}
       className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-0.5 rounded-[var(--gr-r-full)] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-0.5 shadow-[var(--gr-shadow-card)]',
-        'transition-[border-color,box-shadow,background-color] duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)]',
+        'inline-flex h-8 shrink-0 items-center gap-0.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-0.5',
+        'transition-[border-color,background-color] duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)]',
         'hover:border-[var(--gr-border-strong)]',
         'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]',
         className,
@@ -327,24 +369,24 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
     >
       <span
         className={cn(
-          'inline-flex h-6 items-center gap-1 rounded-[var(--gr-r-full)] px-2 text-[11px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
+          'inline-flex h-6 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
           dark
-            ? 'bg-[var(--bg-elevated)] text-[var(--gr-cyan)] shadow-[var(--gr-specular-top)]'
+            ? 'bg-[var(--bg-elevated)] text-[var(--gr-text)]'
             : 'text-[var(--gr-text-muted)]',
         )}
       >
-        <Moon className="size-3 shrink-0" aria-hidden="true" />
+        <Moon className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
         <span>暗</span>
       </span>
       <span
         className={cn(
-          'inline-flex h-6 items-center gap-1 rounded-[var(--gr-r-full)] px-2 text-[11px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
+          'inline-flex h-6 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
           !dark
-            ? 'bg-[var(--bg-elevated)] text-[var(--gr-amber)] shadow-[var(--gr-specular-top)]'
+            ? 'bg-[var(--bg-elevated)] text-[var(--gr-text)]'
             : 'text-[var(--gr-text-muted)]',
         )}
       >
-        <Sun className="size-3 shrink-0" aria-hidden="true" />
+        <Sun className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
         <span>亮</span>
       </span>
     </motion.button>

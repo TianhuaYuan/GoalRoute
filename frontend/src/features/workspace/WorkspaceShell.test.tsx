@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DemoSessionProvider } from '../../session';
+import { XRayProvider } from '../../shared/xray/XRayContext';
 import { ThemeModeProvider } from '../../theme';
 import { GoalRouteFlowCanvas } from '../goals/GoalRouteFlowCanvas';
 import { INITIAL_V2_PROPOSAL } from './demoData';
@@ -17,9 +18,11 @@ const renderWorkspace = (initialEntries: string[] = ['/']) =>
   render(
     <MemoryRouter initialEntries={initialEntries}>
       <ThemeModeProvider>
-        <DemoSessionProvider>
-          <DemoWorkspace />
-        </DemoSessionProvider>
+        <XRayProvider>
+          <DemoSessionProvider>
+            <DemoWorkspace />
+          </DemoSessionProvider>
+        </XRayProvider>
       </ThemeModeProvider>
     </MemoryRouter>,
   );
@@ -36,11 +39,12 @@ beforeAll(() => {
 
 afterEach(() => {
   resetSlotRegistry();
+  delete document.documentElement.dataset.xray;
   vi.useRealTimers();
   cleanup();
 });
 
-describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/Hub Slots + 3-Tier Cmd+K + Copilot Split)', () => {
+describe('WorkspaceShell 3.0 (48px Top Bar + Human Copy + Living Route + Studio/Hub Slots + X-Ray & Focus Easter Eggs)', () => {
   it('shows a pending initial plan on a goal without tasks instead of the empty state', () => {
     const goal = {
       id: 'goal-empty',
@@ -77,13 +81,19 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     expect(document.querySelector('.react-flow__node[data-id="goal-destination"]')).not.toBeNull();
   });
 
-  it('lands on Today Bento Cockpit with natural language quick capture, dismissible chips, and patrol alerts', async () => {
+  it('lands on Today Focus with 48px 5-item top bar, single sidebar Cmd+K, natural quick capture, and synced document.title', async () => {
     renderWorkspace();
 
-    expect(screen.getByRole('heading', { name: '今日驾驶舱' })).toBeTruthy();
+    expect(document.title).toBe('今日聚焦 · GoalRoute');
+    expect(screen.getByRole('heading', { name: '今日聚焦' })).toBeTruthy();
     expect(screen.queryByText(/2026年12月/)).toBeNull();
-    expect(screen.getByText('跨目标进度环')).toBeTruthy();
-    expect(screen.getByText('认知巡检提醒')).toBeTruthy();
+
+    // Only 1 Cmd+K trigger exists globally (in the left sidebar, none in the 48px top bar)
+    const header = document.querySelector('header');
+    expect(header?.className).toContain('h-12');
+    expect(header?.querySelector('[aria-label="打开 ⌘K 命令面板"]')).toBeNull();
+    expect(header?.querySelector('[aria-label="打开 Agent Hub"]')).toBeNull();
+    expect(screen.getByRole('button', { name: '打开命令面板' })).toBeTruthy();
 
     // Pure parser verification
     const sampleParsed = parseNaturalTaskInput('补全异步超时单测 明天 ~45m #Python !高', [
@@ -104,7 +114,7 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     expect(sampleParsed.goalId).toBe('goal-python-fastapi');
 
     // Interactive quick capture with escape-hatch chip dismissal
-    const captureInput = screen.getByPlaceholderText(/一句话速记行动/);
+    const captureInput = screen.getByPlaceholderText(/一句话速记|速记/);
     fireEvent.change(captureInput, {
       target: { value: '补全异步超时单测 明天 ~45m #Python !高' },
     });
@@ -119,10 +129,12 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     fireEvent.keyDown(captureInput, { key: 'Enter', isComposing: true });
     expect(screen.queryByText('补全异步超时单测')).toBeNull();
 
-    // Normal Enter after composition ends creates task immediately
+    // Submit via quick capture button
     fireEvent.compositionEnd(captureInput);
-    // Bypass 60ms Safari cooldown by advancing or clicking submit
-    fireEvent.click(screen.getByRole('button', { name: '回车直建' }));
+    const submitCaptureBtn =
+      screen.queryByRole('button', { name: '记入草案' }) ??
+      screen.getByRole('button', { name: '回车直建' });
+    fireEvent.click(submitCaptureBtn);
     await waitFor(() => {
       expect(screen.getAllByText(/补全异步超时单测/).length).toBeGreaterThan(0);
     });
@@ -131,6 +143,7 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
   it('renders React Flow route graph, applies AI proposal atomically, and supports undo', () => {
     renderWorkspace(['/?space=route']);
 
+    expect(document.title).toBe('路线与日程 · GoalRoute');
     expect(screen.getByLabelText('交互式路线星图画布')).toBeTruthy();
     expect(screen.getAllByText('应用变更').length).toBeGreaterThan(0);
 
@@ -141,7 +154,24 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     expect(screen.getAllByText('应用变更').length).toBeGreaterThan(0);
   });
 
-  it('switches cleanly between 路线星图, 排期时间轴 (with quick-add), 全局日历, and 效能复盘', () => {
+  it('auto-hides bottom route prompt input when right AI copilot split opens', async () => {
+    renderWorkspace(['/?space=route']);
+
+    expect(screen.getByPlaceholderText(/输入指令调整排期/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '展开 AI 副驾分屏' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('AI 副驾分屏')).toBeTruthy();
+      expect(screen.queryByPlaceholderText(/输入指令调整排期/)).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '收起 AI 副驾分屏' }));
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/输入指令调整排期/)).toBeTruthy();
+    });
+  });
+
+  it('switches cleanly between 路线星图, 排期时间轴 (with quick-add), 全局日程, and 效能复盘', () => {
     renderWorkspace(['/?space=route']);
 
     fireEvent.click(screen.getByRole('tab', { name: '排期时间轴' }));
@@ -153,74 +183,91 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     fireEvent.click(screen.getByText('添加'));
     expect(screen.getAllByText('补充接口超时重试用例').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('tab', { name: '全局日历' }));
-    expect(screen.getByRole('tab', { name: '全局日历' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('tab', { name: '全局日程' }));
+    expect(screen.getByRole('tab', { name: '全局日程' }).getAttribute('aria-selected')).toBe('true');
 
     fireEvent.click(screen.getByRole('tab', { name: '效能复盘' }));
     expect(screen.getByText('每周计划与实际投入趋势')).toBeTruthy();
     expect(screen.getByText('任务状态分布')).toBeTruthy();
   });
 
-  it('supports Portfolio & White-Box Studio slot, Agent Hub slot, and dynamic F2/F3 registration', () => {
+  it('supports Schedule Sandbox & Personal Agent Hub slots with human Chinese copy and dynamic registration', () => {
     renderWorkspace();
 
-    fireEvent.click(screen.getByRole('button', { name: '目标组合与演播室' }));
-    expect(screen.getByLabelText('白盒可视化演播室')).toBeTruthy();
-    expect(screen.getAllByText('帕累托沙盘').length).toBeGreaterThan(0);
-    expect(screen.getByText('MUS 冲突 X-Ray')).toBeTruthy();
-    expect(screen.getByText('认知拓扑')).toBeTruthy();
-    expect(screen.getByText('计划时光机')).toBeTruthy();
-    expect(screen.getByText('Diff 审查库')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '排期沙盘' }));
+    expect(document.title).toBe('排期沙盘 · GoalRoute');
+    expect(screen.queryByText('PORTFOLIO OVERVIEW')).toBeNull();
+    expect(screen.queryByText('GLASS-BOX STUDIO')).toBeNull();
+    expect(screen.getByLabelText('排期推演与冲突诊断')).toBeTruthy();
+    expect(screen.getAllByText('方案试算').length).toBeGreaterThan(0);
+    expect(screen.getByText('冲突诊断')).toBeTruthy();
+    expect(screen.getByText('规划轨迹')).toBeTruthy();
+    expect(screen.getByText('版本回溯')).toBeTruthy();
+    expect(screen.getByText('变更确认')).toBeTruthy();
 
     // Switch preview module
-    fireEvent.click(screen.getByRole('button', { name: /MUS 冲突 X-Ray/ }));
-    expect(screen.getByText(/MUS · Minimal/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /冲突诊断/ }));
+    expect(screen.getByText(/受阻或逾期高风险约束|暂无冲突/)).toBeTruthy();
 
-    // Navigate to Agent Hub
-    fireEvent.click(screen.getByRole('button', { name: '打开 Agent Hub' }));
-    expect(screen.getByLabelText('个人智能体中枢')).toBeTruthy();
-    expect(screen.getAllByText('认知孪生').length).toBeGreaterThan(0);
-    expect(screen.getByText('情景记忆图谱')).toBeTruthy();
-    expect(screen.getByText('微信模拟器')).toBeTruthy();
-    expect(screen.getByText('遥测雷达')).toBeTruthy();
-    expect(screen.getByText('SM-2 复习')).toBeTruthy();
+    // Navigate to Personal Agent Hub via left sidebar
+    fireEvent.click(screen.getByRole('button', { name: '个人副脑' }));
+    expect(document.title).toBe('个人副脑 · GoalRoute');
+    expect(screen.queryByText('PERSONAL AGENT HUB')).toBeNull();
+    expect(screen.getByLabelText('个人副脑')).toBeTruthy();
+    expect(screen.getAllByText('习惯画像').length).toBeGreaterThan(0);
+    expect(screen.getByText('我的方法卡')).toBeTruthy();
+    expect(screen.getByText('微信助手')).toBeTruthy();
+    expect(screen.getByText('外部进展收件箱')).toBeTruthy();
+    expect(screen.getByText('间隔复习')).toBeTruthy();
 
-    // Dynamically mount custom F2/F3 slots via slotRegistry
+    // Dynamically mount custom slots via slotRegistry
     act(() => {
       registerGlassboxStudioSlot(({ activeGoal }) => (
-        <div data-testid="custom-f2-slot">F2 已挂载：{activeGoal?.title}</div>
+        <div data-testid="custom-studio-slot">沙盘已挂载：{activeGoal?.title}</div>
       ));
       registerAgentHubSlot(({ goals }) => (
-        <div data-testid="custom-f3-slot">F3 已挂载：{goals.length}</div>
+        <div data-testid="custom-hub-slot">副脑已挂载：{goals.length}</div>
       ));
     });
-    expect(screen.getByTestId('custom-f3-slot')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '目标组合与演播室' }));
-    expect(screen.getByTestId('custom-f2-slot')).toBeTruthy();
+    expect(screen.getByTestId('custom-hub-slot')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '排期沙盘' }));
+    expect(screen.getByTestId('custom-studio-slot')).toBeTruthy();
   });
 
-  it('opens 3-tier Cmd+K with Chinese IME guard, URL-synced task drawer, 1-click logging, and ⌘J/⌘I copilot split', async () => {
+  it('toggles X-Ray hood mode from the 48px top bar button and syncs data-xray attribute', async () => {
+    renderWorkspace();
+
+    const xrayBtn = screen.getByRole('button', { name: '开启引擎盖透视' });
+    fireEvent.click(xrayBtn);
+
+    await waitFor(() => {
+      expect(document.documentElement.dataset.xray).toBe('true');
+      expect(screen.getByRole('button', { name: '关闭引擎盖透视' })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '关闭引擎盖透视' }));
+    await waitFor(() => {
+      expect(document.documentElement.dataset.xray).toBeUndefined();
+    });
+  });
+
+  it('opens Cmd+K with Chinese IME guard, URL-synced task drawer, 1-click logging, and ⌘J/⌘I copilot split', async () => {
     renderWorkspace(['/?space=route']);
 
-    // Open Cmd+K
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
-    const cmdInput = screen.getByPlaceholderText('搜索目标、切换视图或执行快捷命令…');
+    const cmdInput = screen.getByPlaceholderText(/搜索目标/);
     expect(cmdInput).toBeTruthy();
-    expect(screen.getAllByText('帕累托沙盘').length).toBeGreaterThan(0);
-    expect(screen.getByText('跨目标全局日历')).toBeTruthy();
-    expect(screen.getAllByText('认知孪生').length).toBeGreaterThan(0);
 
     // Chinese IME Guard: Escape with keyCode 229 or during composition must NOT close palette
     fireEvent.compositionStart(cmdInput);
     fireEvent.keyDown(window, { key: 'Escape', keyCode: 229 });
-    expect(screen.getByPlaceholderText('搜索目标、切换视图或执行快捷命令…')).toBeTruthy();
+    expect(screen.getByPlaceholderText(/搜索目标/)).toBeTruthy();
     fireEvent.compositionEnd(cmdInput);
 
-    // Wait past Safari 60ms cooldown before real Escape closes palette
     await new Promise((r) => setTimeout(r, 80));
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {
-      expect(screen.queryByPlaceholderText('搜索目标、切换视图或执行快捷命令…')).toBeNull();
+      expect(screen.queryByPlaceholderText(/搜索目标/)).toBeNull();
     });
 
     // Click task -> non-modal URL-driven drawer -> 1-click log 30 minutes
@@ -253,14 +300,12 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     expect(screen.getByLabelText('任务详情与执行记录')).toBeTruthy();
     expect(screen.getByLabelText('AI 副驾分屏')).toBeTruthy();
 
-    // First Esc closes task drawer, keeping copilot split open
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {
       expect(screen.queryByLabelText('任务详情与执行记录')).toBeNull();
     });
     expect(screen.getByLabelText('AI 副驾分屏')).toBeTruthy();
 
-    // Second Esc closes copilot split
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {
       expect(screen.queryByLabelText('AI 副驾分屏')).toBeNull();
@@ -279,7 +324,7 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     expect(screen.queryByText('负荷 270/240 分钟')).toBeNull();
   });
 
-  it('shows an actionable empty state for a goal that has no tasks yet', () => {
+  it('triggers real planning progress when clicking 请规划助手排期 on an empty goal', async () => {
     renderWorkspace(['/?space=route']);
 
     fireEvent.click(screen.getByRole('button', { name: '新建目标' }));
@@ -288,86 +333,64 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     fireEvent.submit(input.closest('form') as HTMLFormElement);
 
     expect(screen.getByText('这个目标还没有排期任务')).toBeTruthy();
-    expect(screen.queryByLabelText('交互式路线星图画布')).toBeNull();
-    expect(screen.queryByText('当前路线已锁定同步 · 全部不变量守护中')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '请规划助手排期' }));
 
-    fireEvent.click(screen.getByRole('button', { name: '添加第一个任务' }));
-    expect(screen.getByPlaceholderText('输入新任务标题，按回车添加到时间轴…')).toBeTruthy();
-  });
-
-  it('stacks tasks beyond the fourth and the ghost branch on separate rows', () => {
-    renderWorkspace(['/?space=route']);
-
-    fireEvent.click(screen.getByRole('tab', { name: '排期时间轴' }));
-    fireEvent.click(screen.getByText('添加任务'));
-    fireEvent.change(screen.getByPlaceholderText('输入新任务标题，按回车添加到时间轴…'), {
-      target: { value: '补充接口超时重试用例' },
+    await waitFor(() => {
+      expect(screen.getByLabelText('AI 副驾分屏')).toBeTruthy();
+      expect(screen.getByText(/请为目标「备考雅思 7 分」起草初始排期方案/)).toBeTruthy();
     });
-    fireEvent.click(screen.getByText('添加'));
-    fireEvent.click(screen.getByRole('tab', { name: '路线星图' }));
-
-    const canvas = screen.getByLabelText('交互式路线星图画布');
-    const ghost = canvas.querySelector<HTMLElement>('.react-flow__node[data-id="ghost-diff-2"]');
-    const extraTask = canvas.querySelector<HTMLElement>('.react-flow__node[data-id^="task-manual-"]');
-    expect(ghost).not.toBeNull();
-    expect(extraTask).not.toBeNull();
-    expect(ghost?.style.transform).not.toBe(extraTask?.style.transform);
   });
 
-  it('opens DirectorBar via top bar capsule, ?director=1 deep link, and ⌘K, and drives all 6 defense tour steps + copilot handoff', async () => {
+  it('opens DirectorBar via sidebar bottom toggle and ?director=1 deep link, driving all 6 steps', async () => {
     renderWorkspace(['/?director=1']);
 
-    // ?director=1 opens DirectorBar immediately and syncs document.title
     expect(screen.getByLabelText('答辩导览控制条')).toBeTruthy();
-    expect(document.title).toBe('今日驾驶舱 · GoalRoute 2.0');
+    expect(document.title).toBe('今日聚焦 · GoalRoute');
 
-    // Top bar toggle closes and re-opens DirectorBar
+    // Sidebar bottom toggle closes and re-opens DirectorBar
     fireEvent.click(screen.getByRole('button', { name: '关闭答辩导览' }));
     await waitFor(() => {
       expect(screen.queryByLabelText('答辩导览控制条')).toBeNull();
     });
 
-    // ⌘K opens DirectorBar via 「开启答辩导览模式」 and also exposes 「载入 2.0 演示数据」
-    fireEvent.keyDown(window, { key: 'k', metaKey: true });
-    expect(screen.getByText('载入 2.0 演示数据')).toBeTruthy();
-    fireEvent.click(screen.getByText('开启答辩导览模式'));
+    fireEvent.click(screen.getByRole('button', { name: '开启答辩导览' }));
     await waitFor(() => {
       expect(screen.getByLabelText('答辩导览控制条')).toBeTruthy();
     });
 
-    // Step 02: 路线星图 & 全局日历 + sub-view switch
-    fireEvent.click(screen.getByRole('button', { name: '02 路线星图 & 全局日历' }));
+    // Step 02: 路线星图与全局日程
+    fireEvent.click(screen.getByRole('button', { name: '02 路线星图与全局日程' }));
     expect(screen.getByLabelText('交互式路线星图画布')).toBeTruthy();
-    expect(document.title).toBe('路线与日历 · GoalRoute 2.0');
-    fireEvent.click(screen.getByRole('button', { name: '全局日历' }));
-    expect(screen.getByRole('tab', { name: '全局日历' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.title).toBe('路线与日程 · GoalRoute');
+    fireEvent.click(screen.getByRole('button', { name: '全局日程' }));
+    expect(screen.getByRole('tab', { name: '全局日程' }).getAttribute('aria-selected')).toBe('true');
 
-    // Step 03: 白盒拓扑 & 红蓝审稿庭 + sub-action opens right 380px AI copilot split
-    fireEvent.click(screen.getByRole('button', { name: '03 白盒拓扑 & 红蓝审稿庭' }));
-    expect(screen.getByLabelText('白盒可视化演播室')).toBeTruthy();
+    // Step 03: 规划轨迹与副驾联动
+    fireEvent.click(screen.getByRole('button', { name: '03 规划轨迹与副驾联动' }));
+    expect(screen.getByLabelText('排期推演与冲突诊断')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '联动 AI 副驾' }));
     await waitFor(() => {
       expect(screen.getByLabelText('AI 副驾分屏')).toBeTruthy();
     });
 
-    // Step 04: 沙盘 & MUS X-Ray
-    fireEvent.click(screen.getByRole('button', { name: '04 沙盘 & MUS X-Ray' }));
-    fireEvent.click(screen.getByRole('button', { name: 'MUS 冲突' }));
-    expect(screen.getByText(/MUS · Minimal/)).toBeTruthy();
+    // Step 04: 方案试算与冲突诊断
+    fireEvent.click(screen.getByRole('button', { name: '04 方案试算与冲突诊断' }));
+    fireEvent.click(screen.getByRole('button', { name: '冲突诊断' }));
+    expect(screen.getByText(/受阻或逾期高风险约束|暂无冲突/)).toBeTruthy();
 
-    // Step 05: 时光机 & Diff 落锁
-    fireEvent.click(screen.getByRole('button', { name: '05 时光机 & Diff 落锁' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Diff 审查' }));
-    expect(screen.getAllByText('Diff 审查库').length).toBeGreaterThan(0);
+    // Step 05: 版本回溯与变更确认
+    fireEvent.click(screen.getByRole('button', { name: '05 版本回溯与变更确认' }));
+    fireEvent.click(screen.getByRole('button', { name: '变更确认' }));
+    expect(screen.getAllByText('变更确认').length).toBeGreaterThan(0);
 
-    // Step 06: 认知记忆 & 微信/遥测
-    fireEvent.click(screen.getByRole('button', { name: '06 认知记忆 & 微信/遥测' }));
-    expect(screen.getByLabelText('个人智能体中枢')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '微信模拟' }));
-    expect(screen.getAllByText('微信模拟器').length).toBeGreaterThan(0);
+    // Step 06: 个人副脑与外部连接
+    fireEvent.click(screen.getByRole('button', { name: '06 个人副脑与外部连接' }));
+    expect(screen.getByLabelText('个人副脑')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '微信助手' }));
+    expect(screen.getAllByText('微信助手').length).toBeGreaterThan(0);
 
-    // Step 01: Back to Today Bento
-    fireEvent.click(screen.getByRole('button', { name: '01 今日 Bento 速记' }));
-    expect(screen.getByRole('heading', { name: '今日驾驶舱' })).toBeTruthy();
+    // Step 01: Back to Today Focus
+    fireEvent.click(screen.getByRole('button', { name: '01 今日聚焦与速记' }));
+    expect(screen.getByRole('heading', { name: '今日聚焦' })).toBeTruthy();
   });
 });

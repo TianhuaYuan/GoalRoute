@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   Clock,
   FileCheck2,
+  Loader2,
   MessageSquare,
+  Play,
   Sparkles,
   Target,
   X,
@@ -15,12 +17,7 @@ import {
 import { toast } from 'sonner';
 import { breakTaskFriction } from '../../api/client';
 import type { FrictionBreakResponseDto } from '../../api/types20';
-import {
-  GlowCard,
-  ObsidianAiButton,
-  SlidingNumber,
-  SmoothCollapse,
-} from '../../shared/motion/Primitives';
+import { SlidingNumber, SmoothCollapse } from '../../shared/motion/Primitives';
 import type { TaskStatus } from '../../types';
 import type {
   V2ExecutionLogItem,
@@ -28,6 +25,7 @@ import type {
   V2ProposalDiffItem,
   V2TaskItem,
 } from '../workspace/demoData';
+import type { FocusTimerSession } from './FocusTimerPill';
 
 export interface TaskExecutionDrawerProps {
   task: V2TaskItem;
@@ -41,6 +39,8 @@ export interface TaskExecutionDrawerProps {
   onAskAssistant?: (task: V2TaskItem) => void;
   /** 微步粉碎机一键生成待审提案成功后的回调 */
   onFrictionProposalCreated?: (proposalId: string, task: V2TaskItem) => void;
+  /** 启动 5 分钟零阻力呼吸倒计时胶囊 */
+  onStartFocusTimer?: (session: FocusTimerSession) => void;
 }
 
 const STATUS_OPTIONS: Array<{
@@ -55,17 +55,17 @@ const STATUS_OPTIONS: Array<{
     value: 'TODO',
     label: '待办',
     dotColor: 'var(--gr-text-muted)',
-    activeBg: 'var(--bg-elevated, var(--m3-surface-high))',
+    activeBg: 'var(--bg-elevated, var(--gr-surface-subtle))',
     activeColor: 'var(--gr-text)',
     activeBorder: 'var(--gr-border-strong)',
   },
   {
     value: 'IN_PROGRESS',
     label: '进行中',
-    dotColor: 'var(--gr-cyan, var(--gr-accent))',
-    activeBg: 'var(--gr-accent-soft)',
-    activeColor: 'var(--gr-cyan, var(--gr-accent-ink))',
-    activeBorder: 'var(--gr-info-border)',
+    dotColor: 'var(--gr-cta-bg, var(--gr-text))',
+    activeBg: 'var(--gr-surface-hover, var(--bg-elevated))',
+    activeColor: 'var(--gr-text)',
+    activeBorder: 'var(--gr-border-strong)',
   },
   {
     value: 'BLOCKED',
@@ -97,6 +97,7 @@ export function TaskExecutionDrawer({
   onAddLog,
   onAskAssistant,
   onFrictionProposalCreated,
+  onStartFocusTimer,
 }: TaskExecutionDrawerProps) {
   const [minutes, setMinutes] = useState(30);
   const [customMinutes, setCustomMinutes] = useState('');
@@ -110,12 +111,14 @@ export function TaskExecutionDrawer({
   const [frictionResult, setFrictionResult] = useState<FrictionBreakResponseDto | null>(null);
   const [createdProposalId, setCreatedProposalId] = useState<string | null>(null);
   const [frictionError, setFrictionError] = useState<string | null>(null);
+  const [focusHint, setFocusHint] = useState<string | null>(null);
 
   useEffect(() => {
     setFrictionReason('');
     setFrictionResult(null);
     setCreatedProposalId(null);
     setFrictionError(null);
+    setFocusHint(null);
     setBreaking(false);
     setCreatingProposal(false);
   }, [task.id]);
@@ -126,6 +129,7 @@ export function TaskExecutionDrawer({
     Math.round((task.actualMinutes / Math.max(1, task.plannedMinutes)) * 100),
   );
   const isBlocked = task.status === 'BLOCKED';
+  const isCompleted = task.status === 'COMPLETED' || progressPct >= 100;
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -140,6 +144,7 @@ export function TaskExecutionDrawer({
     setBreaking(true);
     setFrictionError(null);
     setCreatedProposalId(null);
+    setFocusHint(null);
     try {
       const res = await breakTaskFriction(task.id, {
         reason: frictionReason.trim() || undefined,
@@ -175,6 +180,27 @@ export function TaskExecutionDrawer({
     }
   };
 
+  const handleStartMicroStep = (step: FrictionBreakResponseDto['microSteps'][number]) => {
+    const durationSeconds = Math.max(60, step.plannedMinutes * 60);
+    if (onStartFocusTimer) {
+      setFocusHint(null);
+      onStartFocusTimer({
+        taskId: task.id,
+        taskTitle: task.title,
+        stepTitle: step.title,
+        durationSeconds,
+      });
+      return;
+    }
+    const hintText = `建议立刻专注 ${Math.max(1, step.plannedMinutes)} 分钟完成「${step.title}」，完成后直接在下方记录投入。`;
+    setFocusHint(hintText);
+    if (typeof toast.info === 'function') {
+      toast.info(hintText);
+    } else if (typeof toast.success === 'function') {
+      toast.success(hintText);
+    }
+  };
+
   return (
     <aside
       aria-label="任务详情与执行记录"
@@ -185,31 +211,19 @@ export function TaskExecutionDrawer({
         boxShadow: 'var(--gr-shadow-drawer)',
       }}
     >
-      {/* Top 1px subtle semantic highlight bar */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[1px]"
-        style={{
-          background: isBlocked
-            ? 'linear-gradient(90deg, transparent, var(--gr-danger), var(--gr-ai, var(--gr-violet)), transparent)'
-            : 'linear-gradient(90deg, transparent, var(--gr-cyan, var(--gr-accent)), var(--gr-ai, var(--gr-violet)), transparent)',
-          opacity: 0.75,
-        }}
-      />
-
       {/* Drawer Header */}
       <header
         className="flex items-start justify-between gap-3 px-6 pb-4 pt-5"
         style={{ borderBottom: '1px solid var(--gr-border)' }}
       >
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--gr-text-muted)]">
-            <Target className="h-3 w-3 shrink-0 text-[var(--gr-cyan,var(--gr-accent))]" />
+          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--gr-text-muted)]">
+            <Target className="h-3.5 w-3.5 shrink-0 text-[var(--gr-text-muted)]" aria-hidden="true" />
             <span className="truncate">
               {goal?.title ? `${goal.title} · ${task.stageTitle}` : task.stageTitle}
             </span>
           </div>
-          <h2 className="mt-1.5 text-[16.5px] font-semibold leading-snug tracking-[-0.025em] text-[var(--gr-text)]">
+          <h2 className="mt-1.5 text-[16px] font-semibold leading-snug tracking-[-0.02em] text-[var(--gr-text)]">
             {task.title}
           </h2>
         </div>
@@ -217,13 +231,13 @@ export function TaskExecutionDrawer({
           type="button"
           onClick={onClose}
           aria-label="关闭任务面板"
-          className="rounded-lg p-1.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+          className="rounded-[8px] p-1.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </header>
 
-      <div className="gr-v2-scroll flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div className="gr-v2-scroll flex-1 space-y-4 overflow-y-auto px-6 py-5">
         {/* 4-Way Status Selector */}
         <div role="group" aria-label="切换任务状态" className="grid grid-cols-4 gap-1.5">
           {STATUS_OPTIONS.map((opt) => {
@@ -234,7 +248,7 @@ export function TaskExecutionDrawer({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onStatusChange(task.id, opt.value)}
-                className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-medium transition-all"
+                className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] font-medium transition-colors"
                 style={{
                   backgroundColor: active
                     ? opt.activeBg
@@ -254,35 +268,39 @@ export function TaskExecutionDrawer({
           })}
         </div>
 
-        {/* AI Pending Adjustment Rationale Card */}
+        {/* Pending Adjustment Rationale Card */}
         {pendingDiff && (
           <div
-            className="relative space-y-1.5 overflow-hidden rounded-xl p-3.5 text-xs"
+            className="relative space-y-1.5 overflow-hidden rounded-[12px] p-3.5 text-xs"
             style={{
-              backgroundColor: 'var(--m3-ghost-bg)',
-              border: '1px solid var(--m3-ghost-border)',
+              backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
+              border: '1px solid var(--gr-border-strong)',
             }}
           >
             <span
               aria-hidden="true"
-              className="absolute bottom-2.5 left-0 top-2.5 w-[2.5px] rounded-r-full"
-              style={{ background: 'var(--gr-cyan, var(--gr-accent))' }}
+              className="absolute bottom-2.5 left-0 top-2.5 w-[2px] rounded-r-full"
+              style={{ background: 'var(--gr-warning)' }}
             />
-            <div className="gr-v2-nums flex items-center gap-1.5 font-semibold text-[var(--m3-on-primary-container)]">
+            <div className="gr-v2-nums flex items-center gap-1.5 font-semibold text-[var(--gr-text)]">
               <span>建议调整</span>
-              <span className="opacity-65 line-through">{formatShortDate(task.dueDate)}</span>
-              <ArrowRight className="h-3 w-3" />
+              <span className="text-[var(--gr-text-muted)] line-through">
+                {formatShortDate(task.dueDate)}
+              </span>
+              <ArrowRight className="h-3 w-3 text-[var(--gr-text-muted)]" aria-hidden="true" />
               <span>{pendingDiff.newDueDate ? formatShortDate(pendingDiff.newDueDate) : '顺延'}</span>
-              <span>· 预计 {pendingDiff.plannedMinutes} 分钟</span>
+              <span className="font-normal text-[var(--gr-text-secondary)]">
+                · 预计 {pendingDiff.plannedMinutes} 分钟
+              </span>
             </div>
             <p className="leading-relaxed text-[var(--gr-text-secondary)]">{pendingDiff.reason}</p>
           </div>
         )}
 
-        {/* Crisp Telemetry Metadata Strip + Completion Criteria */}
+        {/* Crisp Metadata Strip + Completion Criteria */}
         <section
           aria-label="任务元信息"
-          className="overflow-hidden rounded-xl"
+          className="overflow-hidden rounded-[12px]"
           style={{
             backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
             border: '1px solid var(--gr-border)',
@@ -293,8 +311,8 @@ export function TaskExecutionDrawer({
             style={{ borderBottom: '1px solid var(--gr-border)' }}
           >
             <div className="px-3 py-2.5">
-              <p className="flex items-center gap-1 text-[10.5px] uppercase tracking-[0.05em] text-[var(--gr-text-muted)]">
-                <Calendar className="h-3 w-3" />
+              <p className="flex items-center gap-1 text-[11px] text-[var(--gr-text-muted)]">
+                <Calendar className="h-3 w-3" aria-hidden="true" />
                 截止
               </p>
               <p
@@ -310,8 +328,8 @@ export function TaskExecutionDrawer({
               </p>
             </div>
             <div className="px-3 py-2.5">
-              <p className="flex items-center gap-1 text-[10.5px] uppercase tracking-[0.05em] text-[var(--gr-text-muted)]">
-                <Clock className="h-3 w-3" />
+              <p className="flex items-center gap-1 text-[11px] text-[var(--gr-text-muted)]">
+                <Clock className="h-3 w-3" aria-hidden="true" />
                 投入
               </p>
               <p className="gr-v2-nums mt-1 text-[13px] font-semibold text-[var(--gr-text)]">
@@ -322,12 +340,12 @@ export function TaskExecutionDrawer({
               </p>
             </div>
             <div className="px-3 py-2.5">
-              <p className="text-[10.5px] uppercase tracking-[0.05em] text-[var(--gr-text-muted)]">
-                完成率
-              </p>
+              <p className="text-[11px] text-[var(--gr-text-muted)]">完成率</p>
               <p
                 className="gr-v2-nums mt-1 text-[13px] font-semibold"
-                style={{ color: 'var(--gr-cyan, var(--gr-accent))' }}
+                style={{
+                  color: isCompleted ? 'var(--gr-success)' : 'var(--gr-text)',
+                }}
               >
                 <SlidingNumber value={progressPct} suffix="%" />
               </p>
@@ -342,7 +360,9 @@ export function TaskExecutionDrawer({
                   width: `${progressPct}%`,
                   background: isBlocked
                     ? 'var(--gr-danger)'
-                    : 'var(--gr-cyan, var(--gr-accent))',
+                    : isCompleted
+                      ? 'var(--gr-success)'
+                      : 'var(--gr-cta-bg, var(--gr-text))',
                 }}
               />
             </div>
@@ -353,17 +373,21 @@ export function TaskExecutionDrawer({
           </div>
         </section>
 
-        {/* Built-in Module: 5-Minute Friction Breaker (Chain of Thought Style) */}
-        <GlowCard
-          glow={isBlocked ? 'ai' : 'cyan'}
-          className="space-y-3 rounded-2xl p-4"
+        {/* Built-in Module: 5-Minute Friction Breaker */}
+        <section
+          aria-label="5 分钟微步粉碎机"
+          className="space-y-3 rounded-[12px] p-4"
+          style={{
+            backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
+            border: `1px solid ${isBlocked ? 'var(--gr-border-strong)' : 'var(--gr-border)'}`,
+          }}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <Zap
-                  className="h-3.5 w-3.5 shrink-0"
-                  style={{ color: 'var(--gr-ai, var(--gr-violet))' }}
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--gr-text-secondary)]"
+                  aria-hidden="true"
                 />
                 <h3 className="text-[13px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
                   受阻？启动 5 分钟微步粉碎机
@@ -375,14 +399,14 @@ export function TaskExecutionDrawer({
             </div>
             {isBlocked && (
               <span
-                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold"
+                className="inline-flex shrink-0 items-center gap-1 rounded-[8px] px-2 py-0.5 text-[11px] font-medium"
                 style={{
                   backgroundColor: 'var(--gr-danger-soft)',
                   color: 'var(--gr-danger)',
                   border: '1px solid var(--gr-danger-border)',
                 }}
               >
-                <AlertTriangle className="h-2.5 w-2.5" />
+                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 受阻建议
               </span>
             )}
@@ -394,40 +418,48 @@ export function TaskExecutionDrawer({
             onChange={(e) => setFrictionReason(e.target.value)}
             aria-label="受阻原因说明"
             placeholder="可选：写下卡住的点（如“迁移降级顺序报错 / 不知从何下手”）…"
-            className="w-full rounded-xl px-3 py-2 text-[12.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none transition-colors focus-visible:outline-none focus:border-[var(--gr-cyan-border)]"
+            className="w-full rounded-[8px] px-3 py-2 text-[12.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none transition-colors focus:border-[var(--gr-border-strong)]"
             style={{
-              backgroundColor: 'var(--bg-canvas, var(--gr-bg))',
+              backgroundColor: 'var(--bg-surface, var(--gr-surface))',
               border: '1px solid var(--gr-border)',
             }}
           />
 
           <div className="flex items-center justify-between gap-2">
-            <span className="gr-v2-nums text-[11px] text-[var(--gr-text-muted)]">
+            <span className="text-[11px] text-[var(--gr-text-muted)]">
               只读试算 · 绝不直接改写计划
             </span>
-            <ObsidianAiButton
+            <button
               type="button"
-              size="sm"
-              loading={breaking}
-              loadingLabel="拆解微步中…"
-              icon={<Sparkles className="h-3.5 w-3.5" />}
+              disabled={breaking}
+              aria-busy={breaking || undefined}
               onClick={handleAnalyzeFriction}
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
+              style={{
+                backgroundColor: 'var(--gr-cta-bg, var(--gr-accent))',
+                color: 'var(--gr-cta-fg, var(--gr-on-accent))',
+              }}
             >
-              启动 5 分钟微步粉碎机
-            </ObsidianAiButton>
+              {breaking ? (
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span>{breaking ? '拆解微步中…' : '启动 5 分钟微步粉碎机'}</span>
+            </button>
           </div>
 
           {frictionError && (
             <div
               role="alert"
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-[12px]"
+              className="flex items-center gap-2 rounded-[8px] px-3 py-2 text-[12px]"
               style={{
                 backgroundColor: 'var(--gr-danger-soft)',
                 color: 'var(--gr-danger)',
                 border: '1px solid var(--gr-danger-border)',
               }}
             >
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{frictionError}</span>
             </div>
           )}
@@ -440,27 +472,21 @@ export function TaskExecutionDrawer({
               >
                 {/* Diagnosis summary */}
                 <div
-                  className="rounded-xl px-3 py-2.5 text-[12px] leading-relaxed"
+                  className="rounded-[8px] px-3 py-2.5 text-[12px] leading-relaxed"
                   style={{
-                    backgroundColor: 'var(--gr-violet-soft)',
+                    backgroundColor: 'var(--bg-surface, var(--gr-surface))',
                     border: '1px solid var(--gr-border)',
                     color: 'var(--gr-text)',
                   }}
                 >
-                  <span
-                    className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.05em]"
-                    style={{ color: 'var(--gr-ai, var(--gr-violet))' }}
-                  >
-                    AI 诊断
+                  <span className="mr-1.5 text-[11px] font-semibold text-[var(--gr-text-secondary)]">
+                    卡点分析
                   </span>
                   {frictionResult.diagnosis}
                 </div>
 
-                {/* Chain-of-Thought Vertical 1px Thread + Minimal Step Dots */}
-                <ol
-                  aria-label="微步拆解清单"
-                  className="relative space-y-3 pl-5"
-                >
+                {/* Micro-step thread */}
+                <ol aria-label="微步拆解清单" className="relative space-y-3 pl-5">
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute bottom-3 left-[7px] top-3 w-[1px]"
@@ -469,6 +495,10 @@ export function TaskExecutionDrawer({
 
                   {frictionResult.microSteps.map((step, idx) => {
                     const isFirst = idx === 0;
+                    const startLabel =
+                      isFirst || step.plannedMinutes === 5
+                        ? '立刻开始 5 分钟'
+                        : `立刻开始 ${step.plannedMinutes} 分钟`;
                     return (
                       <li key={`${step.title}-${idx}`} className="relative">
                         <span
@@ -476,18 +506,15 @@ export function TaskExecutionDrawer({
                           className="absolute -left-[18px] top-1.5 flex h-2.5 w-2.5 items-center justify-center rounded-full"
                           style={{
                             backgroundColor: isFirst
-                              ? 'var(--gr-cyan, var(--gr-accent))'
-                              : 'var(--bg-elevated, var(--gr-surface-subtle))',
+                              ? 'var(--gr-cta-bg, var(--gr-text))'
+                              : 'var(--bg-surface, var(--gr-surface))',
                             border: isFirst
-                              ? '2px solid color-mix(in srgb, var(--gr-cyan, var(--gr-accent)) 35%, transparent)'
+                              ? '2px solid var(--gr-border-strong)'
                               : '1.5px solid var(--gr-border-strong)',
-                            boxShadow: isFirst
-                              ? '0 0 10px color-mix(in srgb, var(--gr-cyan, var(--gr-accent)) 55%, transparent)'
-                              : 'none',
                           }}
                         />
 
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
                             <p className="text-[12.5px] font-medium leading-snug text-[var(--gr-text)]">
                               <span className="gr-v2-mono mr-1.5 text-[11px] text-[var(--gr-text-muted)]">
@@ -496,14 +523,11 @@ export function TaskExecutionDrawer({
                               {step.title}
                             </p>
                             <span
-                              className="gr-v2-nums shrink-0 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
+                              className="gr-v2-nums shrink-0 rounded-[6px] px-1.5 py-0.5 text-[10.5px] font-medium"
                               style={{
-                                backgroundColor: isFirst
-                                  ? 'var(--gr-accent-soft)'
-                                  : 'var(--bg-elevated, var(--gr-surface-subtle))',
-                                color: isFirst
-                                  ? 'var(--gr-cyan, var(--gr-accent))'
-                                  : 'var(--gr-text-secondary)',
+                                backgroundColor: 'var(--bg-surface, var(--gr-surface))',
+                                color: isFirst ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
+                                border: `1px solid ${isFirst ? 'var(--gr-border-strong)' : 'var(--gr-border)'}`,
                               }}
                             >
                               {isFirst ? `${step.plannedMinutes}m 起步` : `${step.plannedMinutes}m`}
@@ -512,11 +536,46 @@ export function TaskExecutionDrawer({
                           <p className="text-[11.5px] leading-relaxed text-[var(--gr-text-muted)]">
                             验收：{step.completionCriteria}
                           </p>
+                          <div className="pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleStartMicroStep(step)}
+                              className="inline-flex h-7 items-center gap-1.5 rounded-[8px] px-2.5 text-[11.5px] font-medium transition-opacity hover:opacity-90"
+                              style={
+                                isFirst
+                                  ? {
+                                      backgroundColor: 'var(--gr-cta-bg, var(--gr-accent))',
+                                      color: 'var(--gr-cta-fg, var(--gr-on-accent))',
+                                    }
+                                  : {
+                                      backgroundColor: 'var(--bg-surface, var(--gr-surface))',
+                                      color: 'var(--gr-text-secondary)',
+                                      border: '1px solid var(--gr-border)',
+                                    }
+                              }
+                            >
+                              <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>{startLabel}</span>
+                            </button>
+                          </div>
                         </div>
                       </li>
                     );
                   })}
                 </ol>
+
+                {focusHint && (
+                  <p
+                    role="status"
+                    className="rounded-[8px] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--gr-text-secondary)]"
+                    style={{
+                      backgroundColor: 'var(--bg-surface, var(--gr-surface))',
+                      border: '1px solid var(--gr-border)',
+                    }}
+                  >
+                    {focusHint}
+                  </p>
+                )}
 
                 {/* One-click Create Pending Proposal */}
                 <div
@@ -525,7 +584,7 @@ export function TaskExecutionDrawer({
                 >
                   {createdProposalId ? (
                     <div
-                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12px]"
+                      className="flex w-full items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-[12px]"
                       style={{
                         backgroundColor: 'var(--gr-success-soft)',
                         border: '1px solid var(--gr-success-border)',
@@ -533,7 +592,7 @@ export function TaskExecutionDrawer({
                       }}
                     >
                       <span className="inline-flex items-center gap-1.5 font-medium">
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>待审提案已创建</span>
                       </span>
                       <code className="gr-v2-mono text-[11px] font-semibold">
@@ -549,13 +608,13 @@ export function TaskExecutionDrawer({
                         type="button"
                         disabled={creatingProposal}
                         onClick={handleCreateFrictionProposal}
-                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
                         style={{
-                          backgroundColor: 'var(--gr-accent)',
-                          color: 'var(--gr-on-accent)',
+                          backgroundColor: 'var(--gr-cta-bg, var(--gr-accent))',
+                          color: 'var(--gr-cta-fg, var(--gr-on-accent))',
                         }}
                       >
-                        <FileCheck2 className="h-3.5 w-3.5" />
+                        <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
                         {creatingProposal ? '生成提案中…' : '一键生成待审提案'}
                       </button>
                     </>
@@ -564,12 +623,12 @@ export function TaskExecutionDrawer({
               </div>
             )}
           </SmoothCollapse>
-        </GlowCard>
+        </section>
 
         {/* Quick Execution Log Form */}
         <form
           onSubmit={handleSubmit}
-          className="space-y-3 rounded-2xl p-4"
+          className="space-y-3 rounded-[12px] p-4"
           style={{
             backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
             border: '1px solid var(--gr-border)',
@@ -578,30 +637,35 @@ export function TaskExecutionDrawer({
           <div className="flex items-center justify-between">
             <h3 className="text-[13px] font-semibold text-[var(--gr-text)]">记录本次投入</h3>
             <div
-              className="inline-flex rounded-full p-0.5 text-xs"
+              className="inline-flex rounded-[8px] p-0.5 text-xs"
               style={{
                 backgroundColor: 'var(--bg-canvas, var(--gr-bg))',
                 border: '1px solid var(--gr-border)',
               }}
             >
-              {(['完成内容', '受阻原因'] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => setOutcome(kind)}
-                  className="rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors"
-                  style={{
-                    backgroundColor:
-                      outcome === kind ? 'var(--gr-accent-soft)' : 'transparent',
-                    color:
-                      outcome === kind
-                        ? 'var(--gr-cyan, var(--gr-accent-ink))'
-                        : 'var(--gr-text-secondary)',
-                  }}
-                >
-                  {kind}
-                </button>
-              ))}
+              {(['完成内容', '受阻原因'] as const).map((kind) => {
+                const selected = outcome === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setOutcome(kind)}
+                    className="rounded-[6px] px-2.5 py-1 text-[11.5px] font-medium transition-colors"
+                    style={{
+                      backgroundColor: selected
+                        ? 'var(--bg-surface, var(--gr-surface))'
+                        : 'transparent',
+                      color: selected ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
+                      border: selected
+                        ? '1px solid var(--gr-border-strong)'
+                        : '1px solid transparent',
+                    }}
+                  >
+                    {kind}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -612,20 +676,19 @@ export function TaskExecutionDrawer({
                 <button
                   key={preset}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => {
                     setMinutes(preset);
                     setCustomMinutes('');
                   }}
-                  className="gr-v2-nums whitespace-nowrap rounded-lg py-1.5 text-center text-[11.5px] font-medium transition-colors"
+                  className="gr-v2-nums whitespace-nowrap rounded-[8px] py-1.5 text-center text-[11.5px] font-medium transition-colors"
                   style={{
                     backgroundColor: selected
-                      ? 'var(--gr-accent-soft)'
+                      ? 'var(--bg-surface, var(--gr-surface))'
                       : 'var(--bg-canvas, var(--gr-bg))',
-                    color: selected
-                      ? 'var(--gr-cyan, var(--gr-accent-ink))'
-                      : 'var(--gr-text-secondary)',
+                    color: selected ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
                     border: selected
-                      ? '1px solid var(--gr-info-border)'
+                      ? '1px solid var(--gr-border-strong)'
                       : '1px solid var(--gr-border)',
                   }}
                 >
@@ -645,7 +708,7 @@ export function TaskExecutionDrawer({
                 const parsed = Number(e.target.value);
                 if (parsed > 0) setMinutes(parsed);
               }}
-              className="gr-v2-nums w-full min-w-0 rounded-lg px-1.5 py-1.5 text-center text-[11.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus-visible:outline-none focus:border-[var(--gr-cyan-border)]"
+              className="gr-v2-nums w-full min-w-0 rounded-[8px] px-1.5 py-1.5 text-center text-[11.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus:border-[var(--gr-border-strong)]"
               style={{
                 backgroundColor: 'var(--bg-canvas, var(--gr-bg))',
                 border: '1px solid var(--gr-border)',
@@ -660,9 +723,9 @@ export function TaskExecutionDrawer({
             placeholder={
               outcome === '完成内容' ? '可选：补充本次进展备注…' : '可选：补充受阻原因…'
             }
-            className="w-full resize-none rounded-xl px-3.5 py-2.5 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus-visible:outline-none focus:border-[var(--gr-cyan-border)]"
+            className="w-full resize-none rounded-[8px] px-3 py-2 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none focus:border-[var(--gr-border-strong)]"
             style={{
-              backgroundColor: 'var(--bg-canvas, var(--gr-bg))',
+              backgroundColor: 'var(--bg-surface, var(--gr-surface))',
               border: '1px solid var(--gr-border)',
             }}
           />
@@ -670,23 +733,27 @@ export function TaskExecutionDrawer({
           <div className="flex justify-end">
             <button
               type="submit"
-              className="rounded-lg bg-[var(--gr-accent)] px-4 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] transition-colors hover:bg-[var(--gr-accent-hover)]"
+              className="rounded-[8px] px-4 py-1.5 text-xs font-medium transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: 'var(--gr-cta-bg, var(--gr-accent))',
+                color: 'var(--gr-cta-fg, var(--gr-on-accent))',
+              }}
             >
               记录 {minutes} 分钟
             </button>
           </div>
         </form>
 
-        {/* Execution History (Flat hairline list — zero box-in-box clutter) */}
+        {/* Execution History */}
         <section className="space-y-2">
-          <h3 className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--gr-text-muted)]">
+          <h3 className="px-1 text-[12px] font-medium text-[var(--gr-text-muted)]">
             执行历史（{logs.length}）
           </h3>
           {logs.length === 0 ? (
             <p className="px-1 text-xs text-[var(--gr-text-muted)]">暂无记录。</p>
           ) : (
             <div
-              className="divide-y divide-[var(--gr-border)] overflow-hidden rounded-xl"
+              className="divide-y divide-[var(--gr-border)] overflow-hidden rounded-[12px]"
               style={{
                 backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
                 border: '1px solid var(--gr-border)',
@@ -727,13 +794,16 @@ export function TaskExecutionDrawer({
           <button
             type="button"
             onClick={() => onAskAssistant(task)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[8px] py-2 text-xs font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
             style={{
               backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
               border: '1px solid var(--gr-border)',
             }}
           >
-            <MessageSquare className="h-3.5 w-3.5 text-[var(--gr-cyan,var(--gr-accent))]" />
+            <MessageSquare
+              className="h-3.5 w-3.5 text-[var(--gr-text-secondary)]"
+              aria-hidden="true"
+            />
             带此任务进入规划助手
           </button>
         </footer>

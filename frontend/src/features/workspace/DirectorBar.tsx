@@ -44,29 +44,29 @@ export const DIRECTOR_STEPS: readonly DirectorStepDef[] = [
   {
     step: 1,
     code: '01',
-    label: '今日 Bento 速记',
-    shortLabel: '今日速记',
-    cue: '自然语言速记捕获、北极星优先行动与主动巡检',
+    label: '今日聚焦与速记',
+    shortLabel: '今日聚焦',
+    cue: '自然语言一句话速记、此刻优先行动与主动巡检提醒',
     target: { space: 'today' },
   },
   {
     step: 2,
     code: '02',
-    label: '路线星图 & 全局日历',
-    shortLabel: '路线日历',
-    cue: '活态路线星图、Ghost Diff 预览与跨目标日历负荷联动',
+    label: '路线星图与全局日程',
+    shortLabel: '路线日程',
+    cue: '活态路线星图、变更预览与跨目标全局日程负荷联动',
     target: { space: 'route', subTab: 'graph' },
     subActions: [
-      { label: '全局日历', target: { space: 'route', subTab: 'calendar' } },
-      { label: '时间轴', target: { space: 'route', subTab: 'timeline' } },
+      { label: '全局日程', target: { space: 'route', subTab: 'calendar' } },
+      { label: '排期时间轴', target: { space: 'route', subTab: 'timeline' } },
     ],
   },
   {
     step: 3,
     code: '03',
-    label: '白盒拓扑 & 红蓝审稿庭',
-    shortLabel: '白盒拓扑',
-    cue: 'AG-UI 实时推理拓扑与 FinSight Critic 五维红蓝对抗审稿',
+    label: '规划轨迹与副驾联动',
+    shortLabel: '规划轨迹',
+    cue: '实时查看助手规划步骤、约束复核过程与右侧副驾对话',
     target: { space: 'studio', studioView: 'topology' },
     subActions: [
       {
@@ -78,35 +78,35 @@ export const DIRECTOR_STEPS: readonly DirectorStepDef[] = [
   {
     step: 4,
     code: '04',
-    label: '沙盘 & MUS X-Ray',
-    shortLabel: '沙盘 MUS',
-    cue: 'CP-SAT 帕累托三方案试算与 MUS 最小不可行约束核定位松弛',
+    label: '方案试算与冲突诊断',
+    shortLabel: '试算诊断',
+    cue: '稳健、均衡、冲刺三套排期试算与冲突约束定位松弛',
     target: { space: 'studio', studioView: 'sandbox' },
     subActions: [
-      { label: 'MUS 冲突', target: { space: 'studio', studioView: 'mus' } },
+      { label: '冲突诊断', target: { space: 'studio', studioView: 'mus' } },
     ],
   },
   {
     step: 5,
     code: '05',
-    label: '时光机 & Diff 落锁',
-    shortLabel: '时光 Diff',
-    cue: '计划时光机审计回放、安全回滚提案与四段原子 CAS Diff 落锁',
+    label: '版本回溯与变更确认',
+    shortLabel: '回溯确认',
+    cue: '历史排期版本回放、安全回滚与逐条核对确认应用计划',
     target: { space: 'studio', studioView: 'timeline' },
     subActions: [
-      { label: 'Diff 审查', target: { space: 'studio', studioView: 'diff' } },
+      { label: '变更确认', target: { space: 'studio', studioView: 'diff' } },
     ],
   },
   {
     step: 6,
     code: '06',
-    label: '认知记忆 & 微信/遥测',
-    shortLabel: '记忆通道',
-    cue: '双时态情景记忆图谱、个人微信口令审批与 GRTP 被动遥测暂存箱',
+    label: '个人副脑与外部连接',
+    shortLabel: '个人副脑',
+    cue: '我的方法卡沉淀、微信助手口令确认与外部进展收件箱',
     target: { space: 'agent-hub', agentHubTab: 'memory' },
     subActions: [
-      { label: '微信模拟', target: { space: 'agent-hub', agentHubTab: 'wechat' } },
-      { label: '遥测雷达', target: { space: 'agent-hub', agentHubTab: 'telemetry' } },
+      { label: '微信助手', target: { space: 'agent-hub', agentHubTab: 'wechat' } },
+      { label: '外部收件箱', target: { space: 'agent-hub', agentHubTab: 'telemetry' } },
     ],
   },
 ] as const;
@@ -125,11 +125,6 @@ export interface DirectorBarProps {
 }
 
 const TOTAL_STEP_CODE = String(DIRECTOR_STEPS.length).padStart(2, '0');
-
-const TOP_PRISM_HAIRLINE_STYLE = {
-  background:
-    'linear-gradient(90deg, transparent 4%, var(--gr-cyan-border) 36%, var(--gr-ai-border) 66%, transparent 96%)',
-} as const;
 
 function resolveActiveStepIndex(
   activeSpace: WorkspaceSpace,
@@ -182,7 +177,7 @@ function formatSeedError(error: unknown): string {
       return '载入演示数据失败：当前未登录或会话已过期，请登录后重试';
     }
     if (error.status === 404) {
-      return '载入演示数据失败：后端未开启演示数据接口（DEMO_DATA_ENABLED）';
+      return '载入演示数据失败：后端未开启演示数据接口';
     }
     return `载入演示数据失败：${error.message || `后端服务异常（HTTP ${error.status}）`}`;
   }
@@ -249,13 +244,13 @@ function DirectorBarDock({
         await onDataSeeded?.();
         const logPart = result.logCount > 0 ? `、${result.logCount} 条执行日志` : '';
         const summary = result.seeded
-          ? `已载入 2.0 演示数据：${result.goalCount} 个目标、${result.taskCount} 项任务${logPart}`
-          : `2.0 演示数据已就绪：${result.goalCount} 个目标、${result.taskCount} 项任务${logPart}`;
+          ? `已载入演示数据：${result.goalCount} 个目标、${result.taskCount} 项任务${logPart}`
+          : `演示数据已就绪：${result.goalCount} 个目标、${result.taskCount} 项任务${logPart}`;
         toast.success(summary, { position: 'top-right' });
       } else {
         resetMock20State();
         await onDataSeeded?.();
-        toast.success('已载入 2.0 演示数据', { position: 'top-right' });
+        toast.success('已载入演示数据', { position: 'top-right' });
       }
     } catch (error) {
       toast.error(formatSeedError(error), { position: 'top-right' });
@@ -287,7 +282,7 @@ function DirectorBarDock({
       animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97 }}
       transition={motionTransition}
-      className="pointer-events-none absolute bottom-4 left-1/2 z-40 flex w-full max-w-[min(calc(100%-32px),1020px)] -translate-x-1/2 justify-center"
+      className="pointer-events-none absolute bottom-4 left-1/2 z-40 flex w-full max-w-[min(calc(100%-32px),1000px)] -translate-x-1/2 justify-center"
     >
       <AnimatePresence mode="wait" initial={false}>
         {collapsed ? (
@@ -297,60 +292,25 @@ function DirectorBarDock({
             animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
             transition={motionTransition}
-            className={cn(
-              'pointer-events-auto relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border px-3.5 text-[var(--gr-text)] backdrop-blur-xl',
-              dark
-                ? 'border-[var(--gr-cyan-border)] bg-[var(--bg-elevated)]/95'
-                : 'border-[var(--gr-border-strong)] bg-[var(--bg-surface)]/95',
-            )}
-            style={{
-              boxShadow: dark
-                ? 'var(--gr-specular-top), 0 0 0 1px var(--gr-cyan-soft), var(--gr-shadow-popover)'
-                : 'var(--gr-specular-top), var(--gr-shadow-popover)',
-            }}
+            className="gr-glass-float pointer-events-auto relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-[var(--gr-border-strong)] px-3.5 text-[var(--gr-text)]"
           >
-            <span
-              aria-hidden="true"
-              style={TOP_PRISM_HAIRLINE_STYLE}
-              className={cn(
-                'pointer-events-none absolute inset-x-4 top-0 h-px',
-                dark ? 'opacity-95' : 'opacity-70',
-              )}
-            />
-
             <button
               type="button"
               onClick={() => setCollapsed(false)}
               aria-label="展开答辩导览控制条"
               aria-expanded={false}
-              className="inline-flex h-7 items-center gap-2 rounded-full pl-0.5 pr-1 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:text-[var(--gr-cyan)]"
+              className="inline-flex h-7 items-center gap-2 rounded-full pl-0.5 pr-1 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:opacity-85"
             >
-              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-                {!reduced && (
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--gr-cyan)] opacity-60" />
-                )}
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--gr-cyan)]" />
-              </span>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gr-success)]" aria-hidden="true" />
               <span className="gr-v2-mono whitespace-nowrap font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
                 {`答辩导览 · ${stepCounter}`}
               </span>
               {currentStep && (
-                <span
-                  className={cn(
-                    'hidden max-w-[124px] truncate text-[11.5px] font-medium sm:inline',
-                    dark ? 'text-[var(--gr-text)]/90' : 'text-[var(--gr-text-secondary)]',
-                  )}
-                >
+                <span className="hidden max-w-[124px] truncate text-[11.5px] font-normal text-[var(--gr-text-secondary)] sm:inline">
                   {currentStep.shortLabel}
                 </span>
               )}
-              <ChevronUp
-                className={cn(
-                  'h-3.5 w-3.5 shrink-0',
-                  dark ? 'text-[var(--gr-text)]/90' : 'text-[var(--gr-text-secondary)]',
-                )}
-                aria-hidden="true"
-              />
+              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[var(--gr-text-secondary)]" strokeWidth={1.5} aria-hidden="true" />
             </button>
 
             <span className="h-3.5 w-px bg-[var(--gr-border-strong)]" aria-hidden="true" />
@@ -361,35 +321,26 @@ function DirectorBarDock({
                 onClick={handlePrev}
                 disabled={!canGoPrev}
                 aria-label="上一步"
-                className={cn(
-                  'inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40',
-                  dark ? 'text-[var(--gr-text)]/85' : 'text-[var(--gr-text-secondary)]',
-                )}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={handleNext}
                 disabled={!canGoNext}
                 aria-label="下一步"
-                className={cn(
-                  'inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40',
-                  dark ? 'text-[var(--gr-text)]/85' : 'text-[var(--gr-text-secondary)]',
-                )}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="关闭答辩导览条"
-                className={cn(
-                  'inline-flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]',
-                  dark ? 'text-[var(--gr-text)]/85' : 'text-[var(--gr-text-secondary)]',
-                )}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
           </motion.div>
@@ -400,28 +351,18 @@ function DirectorBarDock({
             animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
             transition={motionTransition}
-            className="gr-glass-float pointer-events-auto relative w-full overflow-hidden rounded-[var(--gr-r-xl)] border border-[var(--gr-border-strong)] text-[var(--gr-text)]"
-            style={{ boxShadow: 'var(--gr-specular-top), var(--gr-shadow-popover)' }}
+            className="gr-glass-float pointer-events-auto relative w-full overflow-hidden rounded-[var(--gr-r-dialog)] border border-[var(--gr-border-strong)] text-[var(--gr-text)]"
           >
-            {/* 1px cyan-to-violet luminous prism zenith hairline */}
-            <span
-              aria-hidden="true"
-              style={TOP_PRISM_HAIRLINE_STYLE}
-              className={cn(
-                'pointer-events-none absolute inset-x-4 top-0 h-px',
-                dark ? 'opacity-95' : 'opacity-70',
-              )}
-            />
-
             {/* Row 1: Single-row 6-step numbered pills + Prev/Next + Seed CTA + Collapse/Close */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 lg:flex-nowrap">
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <div className="inline-flex shrink-0 items-center gap-1.5">
                   <Clapperboard
-                    className="h-3.5 w-3.5 shrink-0 text-[var(--gr-cyan)]"
+                    className="h-4 w-4 shrink-0 text-[var(--gr-text-secondary)]"
+                    strokeWidth={1.5}
                     aria-hidden="true"
                   />
-                  <span className="gr-v2-mono rounded-[var(--gr-r-xs)] border border-[var(--gr-cyan-border)] bg-[var(--gr-accent-soft)] px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-[var(--gr-accent-ink)]">
+                  <span className="gr-v2-mono rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-[var(--gr-text)]">
                     {stepCounter}
                   </span>
                 </div>
@@ -440,16 +381,16 @@ function DirectorBarDock({
                         aria-current={active ? 'step' : undefined}
                         aria-label={`${item.code} ${item.label}`}
                         className={cn(
-                          'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-md)] border px-2 text-[12px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
+                          'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2 text-[12px] transition-colors duration-[var(--gr-duration-fast)]',
                           active
-                            ? 'border-[var(--gr-cyan-border)] bg-[var(--gr-accent-soft)] text-[var(--gr-text)] shadow-[var(--gr-specular-top)]'
-                            : 'border-transparent bg-transparent text-[var(--gr-text-secondary)] hover:border-[var(--gr-border)] hover:bg-[var(--gr-surface-hover)]/80 hover:text-[var(--gr-text)]',
+                            ? 'border-[var(--gr-border-strong)] bg-[var(--gr-nav-active)] font-medium text-[var(--gr-text)]'
+                            : 'border-transparent bg-transparent font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]',
                         )}
                       >
                         <span
                           className={cn(
-                            'gr-v2-mono text-[10.5px] font-semibold leading-none',
-                            active ? 'text-[var(--gr-cyan)]' : 'text-[var(--gr-text-muted)]',
+                            'gr-v2-mono text-[10.5px] font-medium leading-none',
+                            active ? 'text-[var(--gr-text)]' : 'text-[var(--gr-text-muted)]',
                           )}
                         >
                           {item.code}
@@ -465,7 +406,7 @@ function DirectorBarDock({
                 <div
                   role="group"
                   aria-label="步骤翻页"
-                  className="inline-flex items-center overflow-hidden rounded-[var(--gr-r-sm)] border border-[var(--gr-border)] bg-[var(--gr-surface)]/80"
+                  className="inline-flex items-center overflow-hidden rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--gr-surface)]"
                 >
                   <button
                     type="button"
@@ -474,7 +415,7 @@ function DirectorBarDock({
                     aria-label="上一步"
                     className="inline-flex h-7 w-7 items-center justify-center text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   </button>
                   <span className="h-3.5 w-px bg-[var(--gr-border)]" aria-hidden="true" />
                   <button
@@ -484,7 +425,7 @@ function DirectorBarDock({
                     aria-label="下一步"
                     className="inline-flex h-7 w-7 items-center justify-center text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </div>
 
@@ -495,12 +436,13 @@ function DirectorBarDock({
                   onClick={() => void handleSeedDemo()}
                   icon={
                     <Database
-                      className="size-3.5 shrink-0 text-[var(--gr-cyan)]"
+                      className="size-3.5 shrink-0 text-[var(--gr-text-secondary)]"
+                      strokeWidth={1.5}
                       aria-hidden="true"
                     />
                   }
                 >
-                  一键载入 2.0 数据
+                  一键载入演示数据
                 </ObsidianAiButton>
 
                 <span className="h-4 w-px bg-[var(--gr-border)]" aria-hidden="true" />
@@ -510,31 +452,31 @@ function DirectorBarDock({
                   onClick={() => setCollapsed(true)}
                   aria-label="收起为微型药丸"
                   aria-expanded={true}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--gr-r-sm)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                 >
-                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 </button>
 
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="关闭答辩导览条"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--gr-r-sm)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {/* Row 2: 1-line defense cue + same-screen sub-view capsules */}
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[var(--gr-border)] bg-[var(--gr-surface-subtle)]/55 px-3 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[var(--gr-border)] bg-[var(--gr-surface-subtle)]/65 px-3 py-1.5">
               <div className="flex min-w-0 flex-1 items-center gap-2">
-                <span className="gr-v2-mono shrink-0 rounded-[4px] border border-[var(--gr-ai-border)] bg-[var(--gr-ai-soft)] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[var(--gr-ai)]">
+                <span className="shrink-0 rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-[var(--gr-text-secondary)]">
                   提词
                 </span>
                 {currentStep ? (
                   <p className="min-w-0 truncate text-[12px] leading-snug text-[var(--gr-text-secondary)]">
-                    <span className="font-semibold text-[var(--gr-text)]">{currentStep.label}</span>
+                    <span className="font-medium text-[var(--gr-text)]">{currentStep.label}</span>
                     <span className="mx-1.5 text-[var(--gr-text-muted)]" aria-hidden="true">
                       ·
                     </span>
@@ -558,9 +500,9 @@ function DirectorBarDock({
                       type="button"
                       onClick={() => onNavigate(currentStep.target)}
                       aria-label={`返回主视角：${currentStep.label}`}
-                      className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface)]/85 px-2 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+                      className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
                     >
-                      <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <RotateCcw className="h-3 w-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                       <span>主视角</span>
                     </button>
                   )}
@@ -581,16 +523,14 @@ function DirectorBarDock({
                         onClick={() => onNavigate(sub.target)}
                         aria-pressed={isCopilotTrigger ? undefined : activeSub}
                         className={cn(
-                          'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
+                          'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2.5 text-[11px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
                           activeSub
-                            ? 'border-[var(--gr-cyan-border)] bg-[var(--gr-accent-soft)] font-semibold text-[var(--gr-accent-ink)]'
-                            : isCopilotTrigger
-                              ? 'border-[var(--gr-ai-border)] bg-[var(--gr-ai-soft)] text-[var(--gr-ai)] hover:brightness-110'
-                              : 'border-[var(--gr-border)] bg-[var(--gr-surface)]/90 text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]',
+                            ? 'border-[var(--gr-border-strong)] bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
+                            : 'border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]',
                         )}
                       >
                         {isCopilotTrigger && (
-                          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                         )}
                         <span>{sub.label}</span>
                       </button>

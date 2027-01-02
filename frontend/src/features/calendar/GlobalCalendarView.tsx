@@ -20,15 +20,10 @@ import '@fullcalendar/react/themes/classic/palette.css';
 import dayjs from 'dayjs';
 import {
   AlertTriangle,
-  Calendar as CalendarIcon,
-  CalendarDays,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Flame,
-  Layers,
-  ListTodo,
   RefreshCw,
 } from 'lucide-react';
 import { getGlobalCalendar } from '../../api/client';
@@ -51,19 +46,19 @@ export interface GlobalCalendarViewProps {
 }
 
 type CalendarViewType = 'dayGridMonth' | 'timeGridWeek' | 'listWeek';
-type GoalColorKey = 'cyan' | 'violet' | 'emerald' | 'amber' | 'rose';
+type GoalColorKey = 'indigo' | 'violet' | 'emerald' | 'amber' | 'rose';
 
-const GOAL_COLOR_ORDER: GoalColorKey[] = ['cyan', 'violet', 'emerald', 'amber', 'rose'];
+const GOAL_COLOR_ORDER: GoalColorKey[] = ['indigo', 'violet', 'emerald', 'amber', 'rose'];
 
 const GOAL_COLOR_CSS: Record<
   GoalColorKey,
   { bar: string; tint: string; border: string; ink: string }
 > = {
-  cyan: {
-    bar: 'var(--gr-cal-cyan-bar)',
-    tint: 'var(--gr-cal-cyan-tint)',
-    border: 'var(--gr-cal-cyan-border)',
-    ink: 'var(--gr-cal-cyan-ink)',
+  indigo: {
+    bar: 'var(--gr-cal-indigo-bar)',
+    tint: 'var(--gr-cal-indigo-tint)',
+    border: 'var(--gr-cal-indigo-border)',
+    ink: 'var(--gr-cal-indigo-ink)',
   },
   violet: {
     bar: 'var(--gr-cal-violet-bar)',
@@ -99,10 +94,10 @@ const CALENDAR_PLUGINS = [
   interactionPlugin,
 ];
 
-const VIEW_TABS: Array<{ id: CalendarViewType; label: string; icon: typeof CalendarDays }> = [
-  { id: 'dayGridMonth', label: '月视图', icon: CalendarDays },
-  { id: 'timeGridWeek', label: '周视图', icon: Clock },
-  { id: 'listWeek', label: '日程列表', icon: ListTodo },
+const VIEW_TABS: Array<{ id: CalendarViewType; label: string }> = [
+  { id: 'dayGridMonth', label: '月' },
+  { id: 'timeGridWeek', label: '周' },
+  { id: 'listWeek', label: '清单' },
 ];
 
 const TIMEGRID_SLOT_START_HOURS = [9.5, 14, 16.5, 19.5, 11, 21];
@@ -131,7 +126,8 @@ function mapColorToken(token: string | undefined, fallbackIdx: number): GoalColo
   switch (token) {
     case 'cyan':
     case 'accent':
-      return 'cyan';
+    case 'indigo':
+      return 'indigo';
     case 'violet':
     case 'ai':
     case 'purple':
@@ -177,30 +173,26 @@ function formatHourMinutes(decimalHours: number): string {
 function getLoadVisualTone(ratio: number): {
   label: string;
   barColor: string;
-  badgeBg: string;
-  badgeColor: string;
+  textColor: string;
 } {
   if (ratio > 1) {
     return {
-      label: '超载',
+      label: '偏满',
       barColor: 'var(--gr-danger)',
-      badgeBg: 'var(--gr-danger-soft)',
-      badgeColor: 'var(--gr-danger)',
+      textColor: 'var(--gr-danger)',
     };
   }
   if (ratio >= 0.8) {
     return {
-      label: '偏高',
+      label: '紧凑',
       barColor: 'var(--gr-warning)',
-      badgeBg: 'var(--gr-warning-soft)',
-      badgeColor: 'var(--gr-warning)',
+      textColor: 'var(--gr-warning)',
     };
   }
   return {
     label: '均衡',
-    barColor: 'var(--gr-cyan, var(--gr-accent))',
-    badgeBg: 'var(--gr-accent-soft)',
-    badgeColor: 'var(--gr-cyan, var(--gr-accent))',
+    barColor: 'var(--gr-text)',
+    textColor: 'var(--gr-text-secondary)',
   };
 }
 
@@ -212,6 +204,7 @@ export function GlobalCalendarView({
   onSelectTask,
 }: GlobalCalendarViewProps): JSX.Element {
   const calendarRef = useRef<CalendarRef>(null);
+  const loadPopoverRef = useRef<HTMLDivElement>(null);
   const lastFetchedRangeRef = useRef<string>('');
 
   const initialToday = useMemo(() => todayISO(), []);
@@ -231,6 +224,34 @@ export function GlobalCalendarView({
   const [remoteData, setRemoteData] = useState<GlobalCalendarResponseDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedGoalIds, setSelectedGoalIds] = useState<Set<string>>(() => new Set());
+  const [loadPinned, setLoadPinned] = useState(false);
+  const [loadHovered, setLoadHovered] = useState(false);
+  const loadPopoverOpen = loadPinned || loadHovered;
+
+  useEffect(() => {
+    if (!loadPopoverOpen) return undefined;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        loadPopoverRef.current &&
+        !loadPopoverRef.current.contains(event.target as Node)
+      ) {
+        setLoadPinned(false);
+        setLoadHovered(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLoadPinned(false);
+        setLoadHovered(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [loadPopoverOpen]);
 
   useEffect(() => {
     const rangeKey = `${dateRange.from}|${dateRange.to}`;
@@ -248,7 +269,7 @@ export function GlobalCalendarView({
         }
       })
       .catch(() => {
-        // 离线或后端未就绪时平滑保留本地 props 任务视图
+        // 离线或后端未就绪时平滑保留本地任务视图
       })
       .finally(() => {
         if (!cancelled) {
@@ -261,7 +282,6 @@ export function GlobalCalendarView({
     };
   }, [dateRange.from, dateRange.to]);
 
-  // 合并目标元数据与确定性语义色条
   const mergedGoals = useMemo<MergedGoalMeta[]>(() => {
     const map = new Map<string, MergedGoalMeta>();
     const remoteColorById = new Map(
@@ -298,7 +318,6 @@ export function GlobalCalendarView({
     [mergedGoals],
   );
 
-  // 合并后端日程与当前工作区实时 props 任务（确保新增/改期/状态切换即时同步）
   const mergedTasks = useMemo<MergedCalendarTask[]>(() => {
     const byId = new Map<string, MergedCalendarTask>();
 
@@ -349,7 +368,6 @@ export function GlobalCalendarView({
     [mergedTasks, selectedGoalIds],
   );
 
-  // 汇总跨目标周负荷热力带（优先采用 getGlobalCalendar weeklyPortfolioLoad，并叠加本地未入库任务）
   const weeklyLoads = useMemo<PortfolioWeeklyLoadDto[]>(() => {
     const defaultTotalCap = Math.max(
       180,
@@ -368,7 +386,6 @@ export function GlobalCalendarView({
       });
     });
 
-    // 把仅存在于 props 中的新增/本地任务补齐进周负荷
     mergedTasks.forEach((t) => {
       if (remoteTaskIds.has(t.taskId) && weekMap.size > 0) return;
       const monday = isoMondayOf(t.dueDate);
@@ -388,7 +405,6 @@ export function GlobalCalendarView({
       weekMap.set(monday, existing);
     });
 
-    // 若结果不足 4 周，围绕本周补齐连续 4 周视图，避免空洞
     if (weekMap.size === 0) {
       const baseMon = isoMondayOf(initialToday);
       for (let i = 0; i < 4; i++) {
@@ -408,18 +424,47 @@ export function GlobalCalendarView({
       .slice(0, 5);
   }, [remoteData?.weeklyPortfolioLoad, remoteData?.items, mergedTasks, mergedGoals, initialToday]);
 
+  const currentWeekSummary = useMemo(() => {
+    const coversToday = (weekStart: string) => {
+      const weekEnd = addDays(weekStart, 6);
+      return weekStart <= initialToday && initialToday <= weekEnd;
+    };
+    const remoteWeekStarts = new Set((remoteData?.weeklyPortfolioLoad ?? []).map((w) => w.weekStart));
+    const matched =
+      weeklyLoads.find((w) => remoteWeekStarts.has(w.weekStart) && coversToday(w.weekStart)) ??
+      weeklyLoads.find((w) => coversToday(w.weekStart)) ??
+      weeklyLoads[0];
+    if (!matched) {
+      return { planned: 0, capacity: 540, ratio: 0, pct: 0 };
+    }
+    const entries = Object.entries(matched.byGoal).filter(
+      ([goalId, mins]) => mins > 0 && isGoalVisible(goalId),
+    );
+    const planned =
+      selectedGoalIds.size === 0
+        ? matched.totalPlannedMinutes
+        : entries.reduce((sum, [, mins]) => sum + mins, 0);
+    const ratio =
+      matched.totalCapacityMinutes > 0 ? planned / matched.totalCapacityMinutes : matched.ratio;
+    return {
+      planned,
+      capacity: matched.totalCapacityMinutes,
+      ratio,
+      pct: Math.round(ratio * 100),
+    };
+  }, [weeklyLoads, remoteData?.weeklyPortfolioLoad, initialToday, selectedGoalIds]);
+
   const totalVisiblePlannedMinutes = useMemo(
     () => visibleTasks.reduce((sum, t) => sum + t.plannedMinutes, 0),
     [visibleTasks],
   );
 
-  // 构造 FullCalendar 7 EventInput
   const calendarEvents = useMemo<EventInput[]>(() => {
     const daySlotCounter = new Map<string, number>();
 
     return visibleTasks.map((task) => {
       const meta = goalMetaById.get(task.goalId);
-      const colorKey: GoalColorKey = meta?.colorKey ?? 'cyan';
+      const colorKey: GoalColorKey = meta?.colorKey ?? 'indigo';
       const slotIndex = daySlotCounter.get(task.dueDate) ?? 0;
       daySlotCounter.set(task.dueDate, slotIndex + 1);
 
@@ -486,6 +531,8 @@ export function GlobalCalendarView({
 
   const handleJumpToWeek = (weekStart: string) => {
     calendarRef.current?.getApi().gotoDate(weekStart);
+    setLoadPinned(false);
+    setLoadHovered(false);
   };
 
   const handleDatesSet = (info: DatesSetInfo) => {
@@ -509,7 +556,7 @@ export function GlobalCalendarView({
 
   const renderEventContent = (info: EventDisplayInfo) => {
     const task = info.event.extendedProps.task as MergedCalendarTask | undefined;
-    const colorKey = (info.event.extendedProps.colorKey as GoalColorKey | undefined) ?? 'cyan';
+    const colorKey = (info.event.extendedProps.colorKey as GoalColorKey | undefined) ?? 'indigo';
     const palette = GOAL_COLOR_CSS[colorKey];
     const isSelected = selectedTaskId === info.event.id;
     const isCompleted = task?.status === 'COMPLETED';
@@ -580,10 +627,10 @@ export function GlobalCalendarView({
         </div>
 
         <span
-          className={`gr-v2-nums shrink-0 text-[10.5px] font-semibold leading-none ${
+          className={`gr-v2-nums shrink-0 text-[10px] font-medium leading-none ${
             isTimeGrid && !isCompactTimeGrid ? 'mt-0.5' : ''
           }`}
-          style={{ color: palette.ink }}
+          style={{ color: 'var(--gr-text-muted)' }}
         >
           {task?.plannedMinutes ?? 30}m
         </span>
@@ -609,365 +656,292 @@ export function GlobalCalendarView({
 
   const renderDayHeader = (info: DayHeaderInfo) => (
     <span
-      className="gr-v2-nums text-[11px] font-semibold uppercase tracking-[0.06em]"
+      className="gr-v2-nums text-[11px] font-medium"
       style={{
-        color: info.isToday ? 'var(--gr-cyan, var(--gr-accent))' : 'var(--gr-text-muted)',
+        color: info.isToday ? 'var(--gr-text)' : 'var(--gr-text-muted)',
       }}
     >
       {info.text}
     </span>
   );
 
+  const currentTone = getLoadVisualTone(currentWeekSummary.ratio);
+
   return (
     <section
-      aria-label="跨目标全局日历"
+      aria-label="全局日程"
       data-theme={dark ? 'dark' : 'light'}
       data-color-scheme={dark ? 'dark' : 'light'}
-      className="gr-global-calendar gr-v2-scroll gr-director-pad flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-4 sm:px-6"
+      className="gr-global-calendar gr-director-pad flex h-full min-h-0 flex-1 flex-col gap-2 overflow-hidden px-4 py-2 sm:px-5"
     >
-      {/* Top Toolbar: Period Navigation + View Switcher */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-lg"
-              style={{
-                backgroundColor: 'var(--gr-accent-soft)',
-                color: 'var(--gr-cyan, var(--gr-accent))',
-                border: '1px solid var(--gr-info-border)',
-              }}
-            >
-              <CalendarIcon className="h-3.5 w-3.5" />
-            </span>
-            <div>
-              <h2 className="gr-v2-nums text-[17px] font-semibold leading-tight tracking-[-0.025em] text-[var(--gr-text)]">
-                {periodTitle}
-              </h2>
-              <p className="text-[11px] uppercase tracking-[0.06em] text-[var(--gr-text-muted)]">
-                跨目标整合日程 · 点击事件打开右侧执行抽屉
-              </p>
+      {/* Flattened 2-Row Compact Header (<= 80px total) */}
+      <header className="shrink-0 space-y-1.5">
+        {/* Row 1 (40px): Month Title + Nav + Inline Weekly Load Micro-Bar + Segmented View Switcher */}
+        <div className="flex min-h-[40px] flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h2 className="gr-v2-nums text-[18px] font-semibold leading-none tracking-[-0.02em] text-[var(--gr-text)]">
+              {periodTitle}
+            </h2>
+
+            <div className="inline-flex h-8 items-center rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--bg-surface,var(--gr-surface))] p-0.5">
+              <button
+                type="button"
+                onClick={() => handleNavigate('prev')}
+                aria-label="上一周期"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('today')}
+                className="h-6 rounded-[6px] px-2 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
+              >
+                今天
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavigate('next')}
+                aria-label="下一周期"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)]"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
             </div>
+
+            {loading && (
+              <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--gr-text-muted)]">
+                <RefreshCw className="h-3 w-3 animate-spin" />
+                <span className="hidden sm:inline">同步中</span>
+              </span>
+            )}
           </div>
 
-          <div
-            className="inline-flex items-center rounded-lg p-0.5"
-            style={{
-              backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
-              border: '1px solid var(--gr-border)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => handleNavigate('prev')}
-              aria-label="上一周期"
-              className="rounded-md p-1.5 text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+          <div className="flex items-center gap-2">
+            {/* Compact Single-Line Weekly Load Micro-Strip + Hover/Click Details Popover */}
+            <div
+              ref={loadPopoverRef}
+              className="relative"
+              onMouseEnter={() => setLoadHovered(true)}
+              onMouseLeave={() => setLoadHovered(false)}
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('today')}
-              className="rounded-md px-2.5 py-1 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
-            >
-              今天
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigate('next')}
-              aria-label="下一周期"
-              className="rounded-md p-1.5 text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {loading && (
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--gr-text-muted)]">
-              <RefreshCw className="h-3 w-3 animate-spin" />
-              同步日程中
-            </span>
-          )}
-
-          <div
-            role="tablist"
-            aria-label="日历视图切换"
-            className="inline-flex items-center rounded-xl p-0.5"
-            style={{
-              backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
-              border: '1px solid var(--gr-border)',
-            }}
-          >
-            {VIEW_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeView === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleChangeView(tab.id)}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-medium transition-all"
-                  style={{
-                    backgroundColor: active
-                      ? 'var(--bg-surface, var(--gr-surface))'
-                      : 'transparent',
-                    color: active ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
-                    boxShadow: active ? 'var(--gr-shadow-control)' : 'none',
-                  }}
-                >
-                  <Icon
-                    className="h-3.5 w-3.5"
+              <button
+                type="button"
+                aria-label="本周负荷"
+                aria-expanded={loadPopoverOpen}
+                onClick={() => {
+                  if (loadPinned) {
+                    setLoadPinned(false);
+                    setLoadHovered(false);
+                  } else {
+                    setLoadPinned(true);
+                  }
+                }}
+                className="inline-flex h-8 items-center gap-2 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--bg-surface,var(--gr-surface))] px-2.5 text-[12px] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-subtle)]"
+              >
+                <span className="text-[var(--gr-text-muted)]">本周负荷</span>
+                <span className="hidden h-1.5 w-11 overflow-hidden rounded-full bg-[var(--gr-surface-subtle)] sm:inline-block">
+                  <span
+                    className="block h-full rounded-full transition-all duration-300"
                     style={{
-                      color: active ? 'var(--gr-cyan, var(--gr-accent))' : 'currentColor',
+                      width: `${Math.min(100, currentWeekSummary.pct)}%`,
+                      backgroundColor: currentTone.barColor,
                     }}
                   />
-                  {tab.label}
-                </button>
-              );
-            })}
+                </span>
+                <SlidingNumber
+                  value={currentWeekSummary.pct}
+                  suffix="%"
+                  className="text-[12px] font-semibold text-[var(--gr-text)]"
+                />
+                <ChevronDown
+                  className={`h-3 w-3 text-[var(--gr-text-muted)] transition-transform ${
+                    loadPopoverOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {loadPopoverOpen && (
+                <div
+                  role="region"
+                  aria-label="各周负荷详情"
+                  className="absolute right-0 top-full z-30 mt-1.5 w-[312px] rounded-[var(--gr-r-card,12px)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface,var(--gr-surface))] p-3"
+                  style={{ boxShadow: 'var(--gr-shadow-popover)' }}
+                >
+                  <div className="mb-2 flex items-center justify-between text-[11.5px]">
+                    <span className="font-medium text-[var(--gr-text)]">近期各周负荷</span>
+                    <span className="text-[var(--gr-text-muted)]">点击某周快速跳转</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {weeklyLoads.map((week) => {
+                      const entries = Object.entries(week.byGoal).filter(
+                        ([goalId, mins]) => mins > 0 && isGoalVisible(goalId),
+                      );
+                      const filteredPlanned =
+                        selectedGoalIds.size === 0
+                          ? week.totalPlannedMinutes
+                          : entries.reduce((sum, [, mins]) => sum + mins, 0);
+                      const ratio =
+                        week.totalCapacityMinutes > 0
+                          ? filteredPlanned / week.totalCapacityMinutes
+                          : week.ratio;
+                      const pct = Math.round(ratio * 100);
+                      const fillWidthPct = Math.min(100, pct);
+                      const tone = getLoadVisualTone(ratio);
+
+                      return (
+                        <button
+                          key={week.weekStart}
+                          type="button"
+                          onClick={() => handleJumpToWeek(week.weekStart)}
+                          aria-label={`跳转到 ${formatWeekShort(week.weekStart)} 周，计划 ${filteredPlanned} / ${week.totalCapacityMinutes} 分钟`}
+                          className="flex w-full flex-col gap-1 rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)]/55 px-2.5 py-2 text-left transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-subtle)]"
+                        >
+                          <div className="gr-v2-nums flex items-center justify-between text-[11.5px]">
+                            <span className="font-medium text-[var(--gr-text)]">
+                              {formatWeekShort(week.weekStart)}
+                            </span>
+                            <span className="font-semibold" style={{ color: tone.textColor }}>
+                              {pct}% · {tone.label}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-border)]">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${fillWidthPct}%`,
+                                backgroundColor: tone.barColor,
+                              }}
+                            />
+                          </div>
+                          <div className="gr-v2-nums text-[10.5px] text-[var(--gr-text-muted)]">
+                            {filteredPlanned} / {week.totalCapacityMinutes} 分钟
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Minimal Segmented View Switcher: 月 / 周 / 清单 */}
+            <div
+              role="tablist"
+              aria-label="日程视图切换"
+              className="inline-flex h-8 items-center rounded-[var(--gr-r-control,8px)] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] p-0.5"
+            >
+              {VIEW_TABS.map((tab) => {
+                const active = activeView === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleChangeView(tab.id)}
+                    className="h-6 whitespace-nowrap rounded-[6px] px-2.5 text-[12px] font-medium transition-colors"
+                    style={{
+                      backgroundColor: active
+                        ? 'var(--bg-surface, var(--gr-surface))'
+                        : 'transparent',
+                      color: active ? 'var(--gr-text)' : 'var(--gr-text-secondary)',
+                      border: active ? '1px solid var(--gr-border)' : '1px solid transparent',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </header>
 
-      {/* Multi-Goal Semantic Color Filter Pills */}
-      <div
-        role="group"
-        aria-label="按目标筛选日历事件"
-        className="flex flex-wrap items-center justify-between gap-2"
-      >
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            aria-pressed={selectedGoalIds.size === 0}
-            onClick={() => setSelectedGoalIds(new Set())}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors"
-            style={{
-              backgroundColor:
-                selectedGoalIds.size === 0
-                  ? 'var(--gr-accent-soft)'
-                  : 'var(--bg-surface, var(--gr-surface))',
-              color:
-                selectedGoalIds.size === 0
-                  ? 'var(--gr-cyan, var(--gr-accent))'
-                  : 'var(--gr-text-secondary)',
-              border:
-                selectedGoalIds.size === 0
-                  ? '1px solid var(--gr-info-border)'
-                  : '1px solid var(--gr-border)',
-            }}
+        {/* Row 2 (32px): Single-Line Horizontally Scrollable Neutral Goal Filter Pills (6px semantic dots) */}
+        <div className="flex h-8 items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="按目标筛选日程"
+            className="gr-cal-filter-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
           >
-            <Layers className="h-3 w-3" />
-            <span>全部目标</span>
-            <span
-              className="gr-v2-nums rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold"
+            <button
+              type="button"
+              aria-pressed={selectedGoalIds.size === 0}
+              onClick={() => setSelectedGoalIds(new Set())}
+              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border px-2.5 text-[12px] font-medium transition-colors"
               style={{
+                backgroundColor:
+                  selectedGoalIds.size === 0
+                    ? 'var(--gr-surface-subtle)'
+                    : 'transparent',
+                borderColor:
+                  selectedGoalIds.size === 0
+                    ? 'var(--gr-border-strong)'
+                    : 'var(--gr-border)',
                 color:
                   selectedGoalIds.size === 0
                     ? 'var(--gr-text)'
                     : 'var(--gr-text-secondary)',
               }}
             >
-              {mergedTasks.length}
-            </span>
-          </button>
+              <span>全部目标</span>
+              <span className="gr-v2-nums text-[11px] text-[var(--gr-text-muted)]">
+                {mergedTasks.length}
+              </span>
+            </button>
 
-          {mergedGoals.map((goal) => {
-            const palette = GOAL_COLOR_CSS[goal.colorKey];
-            const active = selectedGoalIds.has(goal.goalId);
-            const muted = selectedGoalIds.size > 0 && !active;
-            const count = taskCountByGoal.get(goal.goalId) ?? 0;
+            {mergedGoals.map((goal) => {
+              const palette = GOAL_COLOR_CSS[goal.colorKey];
+              const active = selectedGoalIds.has(goal.goalId);
+              const muted = selectedGoalIds.size > 0 && !active;
+              const count = taskCountByGoal.get(goal.goalId) ?? 0;
 
-            return (
-              <button
-                key={goal.goalId}
-                type="button"
-                aria-pressed={active}
-                onClick={() => handleToggleGoalFilter(goal.goalId)}
-                className="inline-flex max-w-[240px] items-center gap-2 rounded-full px-2.5 py-1 text-[12px] font-medium transition-all"
-                style={{
-                  backgroundColor: active
-                    ? palette.tint
-                    : 'var(--bg-surface, var(--gr-surface))',
-                  border: `1px solid ${active ? palette.bar : 'var(--gr-border)'}`,
-                  color: muted ? 'var(--gr-text-muted)' : 'var(--gr-text)',
-                  opacity: muted ? 0.58 : 1,
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2.5 w-1 shrink-0 rounded-full"
-                  style={{ backgroundColor: palette.bar }}
-                />
-                <span className="truncate">{goal.title}</span>
-                <span
-                  className="gr-v2-nums shrink-0 text-[11px] font-semibold"
-                  style={{ color: active ? palette.ink : 'var(--gr-text-muted)' }}
+              return (
+                <button
+                  key={goal.goalId}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleToggleGoalFilter(goal.goalId)}
+                  className="inline-flex h-7 max-w-[220px] shrink-0 items-center gap-1.5 rounded-[var(--gr-r-control,8px)] border px-2.5 text-[12px] font-medium transition-colors hover:bg-[var(--gr-surface-subtle)]"
+                  style={{
+                    backgroundColor: active ? 'var(--gr-surface-subtle)' : 'transparent',
+                    borderColor: active ? 'var(--gr-border-strong)' : 'var(--gr-border)',
+                    color: muted ? 'var(--gr-text-muted)' : 'var(--gr-text)',
+                    opacity: muted ? 0.5 : 1,
+                  }}
                 >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="gr-v2-nums flex items-center gap-1.5 text-[11.5px] text-[var(--gr-text-muted)]">
-          <span>当前筛选</span>
-          <SlidingNumber
-            value={visibleTasks.length}
-            suffix=" 项"
-            className="font-semibold text-[var(--gr-text)]"
-          />
-          <span>·</span>
-          <SlidingNumber
-            value={totalVisiblePlannedMinutes}
-            suffix=" 分钟"
-            className="font-semibold text-[var(--gr-text)]"
-          />
-        </div>
-      </div>
-
-      {/* Weekly Portfolio Load Heatbar Strip */}
-      <div
-        aria-label="周负荷热力柱"
-        className="gr-global-calendar__stage rounded-2xl px-4 py-3"
-      >
-        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Flame
-              className="h-3.5 w-3.5"
-              style={{ color: 'var(--gr-cyan, var(--gr-accent))' }}
-            />
-            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--gr-text-muted)]">
-              周负荷热力柱 · Portfolio Capacity
-            </span>
-          </div>
-          <div className="flex items-center gap-3 text-[11px] text-[var(--gr-text-muted)]">
-            <span className="inline-flex items-center gap-1">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--gr-cyan, var(--gr-accent))' }}
-              />
-              正常 &lt;80%
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--gr-warning)' }}
-              />
-              警戒 80%+
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--gr-danger)' }}
-              />
-              超载 &gt;100%
-            </span>
-          </div>
-        </div>
-
-        <div
-          className={`grid gap-2.5 ${
-            weeklyLoads.length >= 5
-              ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
-              : 'grid-cols-2 lg:grid-cols-4'
-          }`}
-        >
-          {weeklyLoads.map((week) => {
-            const entries = Object.entries(week.byGoal).filter(
-              ([goalId, mins]) => mins > 0 && isGoalVisible(goalId),
-            );
-            const filteredPlanned =
-              selectedGoalIds.size === 0
-                ? week.totalPlannedMinutes
-                : entries.reduce((sum, [, mins]) => sum + mins, 0);
-            const ratio =
-              week.totalCapacityMinutes > 0
-                ? filteredPlanned / week.totalCapacityMinutes
-                : week.ratio;
-            const pct = Math.round(ratio * 100);
-            const fillWidthPct = Math.min(100, pct);
-            const tone = getLoadVisualTone(ratio);
-
-            return (
-              <button
-                key={week.weekStart}
-                type="button"
-                onClick={() => handleJumpToWeek(week.weekStart)}
-                aria-label={`跳转到 ${formatWeekShort(week.weekStart)} 周，计划 ${filteredPlanned} / ${week.totalCapacityMinutes} 分钟`}
-                className="group flex flex-col gap-1.5 rounded-xl border border-[var(--gr-border)] bg-[var(--bg-elevated,var(--gr-surface-subtle))] px-3 py-2 text-left transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)]"
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="gr-v2-nums text-[11.5px] font-medium text-[var(--gr-text)]">
-                    {formatWeekShort(week.weekStart)}
-                  </span>
                   <span
-                    className="gr-v2-nums rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold"
-                    style={{
-                      backgroundColor: tone.badgeBg,
-                      color: tone.badgeColor,
-                    }}
-                  >
-                    {pct}%
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: palette.bar }}
+                  />
+                  <span className="truncate">{goal.title}</span>
+                  <span className="gr-v2-nums shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+                    {count}
                   </span>
-                </div>
+                </button>
+              );
+            })}
+          </div>
 
-                {/* Segmented Goal Load Track + Semantic Cap Indicator */}
-                <div
-                  className="relative h-2 w-full overflow-hidden rounded-full"
-                  style={{ backgroundColor: 'var(--gr-border)' }}
-                >
-                  {entries.length > 0 && filteredPlanned > 0 ? (
-                    <div
-                      className="flex h-full overflow-hidden rounded-full transition-all duration-300"
-                      style={{ width: `${fillWidthPct}%` }}
-                    >
-                      {entries.map(([goalId, mins]) => {
-                        const meta = goalMetaById.get(goalId);
-                        const colorKey = meta?.colorKey ?? 'cyan';
-                        const segPct = (mins / filteredPlanned) * 100;
-                        return (
-                          <span
-                            key={goalId}
-                            style={{
-                              width: `${segPct}%`,
-                              backgroundColor:
-                                ratio > 1
-                                  ? 'var(--gr-danger)'
-                                  : GOAL_COLOR_CSS[colorKey].bar,
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        width: `${fillWidthPct}%`,
-                        backgroundColor: tone.barColor,
-                      }}
-                    />
-                  )}
-                </div>
-
-                <div className="gr-v2-nums flex items-center justify-between text-[10.5px] text-[var(--gr-text-muted)]">
-                  <span>
-                    {filteredPlanned} / {week.totalCapacityMinutes}m
-                  </span>
-                  <span style={{ color: tone.badgeColor }}>{tone.label}</span>
-                </div>
-              </button>
-            );
-          })}
+          <div className="gr-v2-nums hidden shrink-0 items-center gap-1.5 text-[11.5px] text-[var(--gr-text-muted)] md:flex">
+            <SlidingNumber
+              value={visibleTasks.length}
+              suffix=" 项"
+              className="font-medium text-[var(--gr-text-secondary)]"
+            />
+            <span aria-hidden="true">·</span>
+            <SlidingNumber
+              value={totalVisiblePlannedMinutes}
+              suffix=" 分钟"
+              className="font-medium text-[var(--gr-text-secondary)]"
+            />
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Main FullCalendar 7 Stage */}
-      <div className="gr-global-calendar__stage gr-global-calendar__calendar-box shrink-0 flex flex-col rounded-2xl p-2 sm:p-3">
+      {/* Main Calendar Stage — Flex-Fitted for 4-5 Full Weeks in 780px Viewport */}
+      <div className="gr-global-calendar__stage gr-global-calendar__calendar-box flex min-h-[340px] flex-1 flex-col overflow-hidden rounded-[var(--gr-r-card,12px)] p-1.5 sm:p-2">
         <FullCalendar
           ref={calendarRef}
           plugins={CALENDAR_PLUGINS}
@@ -975,10 +949,11 @@ export function GlobalCalendarView({
           initialView={activeView}
           initialDate={initialToday}
           firstDay={1}
+          fixedWeekCount={false}
           headerToolbar={false}
-          height={activeView === 'timeGridWeek' ? 600 : 'auto'}
+          height="100%"
           expandRows
-          dayMaxEvents={3}
+          dayMaxEvents={2}
           nowIndicator
           allDaySlot
           slotMinTime="07:00:00"
@@ -991,7 +966,7 @@ export function GlobalCalendarView({
           dayHeaderContent={renderDayHeader}
           noEventsContent={() => (
             <div className="py-12 text-center text-[13px] text-[var(--gr-text-muted)]">
-              当前周期暂无排期任务，可切换目标筛选或点击上方切换月份。
+              当前周期暂无排期任务，可切换目标筛选或翻看相邻月份。
             </div>
           )}
           datesSet={handleDatesSet}

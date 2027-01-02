@@ -79,13 +79,13 @@ describe('DirectorBar', () => {
     expect(screen.queryByLabelText('答辩导览控制条')).toBeNull();
   });
 
-  it('navigates across all 6 director steps and displays step-specific defense cues', () => {
+  it('navigates across all 6 director steps with jargon-free Chinese copy', () => {
     const onNavigate = vi.fn();
     render(<DirectorBar {...createDefaultProps({ onNavigate })} />);
 
     expect(DIRECTOR_STEPS).toHaveLength(6);
     expect(screen.getByText('01/06')).toBeTruthy();
-    expect(screen.getByText(/自然语言速记捕获、北极星优先行动与主动巡检/)).toBeTruthy();
+    expect(screen.getByText(/自然语言一句话速记、此刻优先行动与主动巡检提醒/)).toBeTruthy();
 
     const expectedTargets: DirectorNavigationTarget[] = [
       { space: 'today' },
@@ -117,16 +117,15 @@ describe('DirectorBar', () => {
 
     expect(screen.getByText('02/06')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: '02 路线星图 & 全局日历' }).getAttribute('aria-current'),
+      screen.getByRole('button', { name: '02 路线星图与全局日程' }).getAttribute('aria-current'),
     ).toBe('step');
 
-    fireEvent.click(screen.getByRole('button', { name: '全局日历' }));
+    fireEvent.click(screen.getByRole('button', { name: '全局日程' }));
     expect(onNavigate).toHaveBeenCalledWith({ space: 'route', subTab: 'calendar' });
 
-    fireEvent.click(screen.getByRole('button', { name: '时间轴' }));
+    fireEvent.click(screen.getByRole('button', { name: '排期时间轴' }));
     expect(onNavigate).toHaveBeenCalledWith({ space: 'route', subTab: 'timeline' });
 
-    // Active sub-view highlights its capsule and offers primary return
     rerender(
       <DirectorBar
         {...createDefaultProps({
@@ -136,11 +135,10 @@ describe('DirectorBar', () => {
         })}
       />,
     );
-    expect(screen.getByRole('button', { name: '全局日历' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '全局日程' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: /返回主视角/ }));
     expect(onNavigate).toHaveBeenLastCalledWith({ space: 'route', subTab: 'graph' });
 
-    // Step 04: Sandbox & MUS X-Ray
     rerender(
       <DirectorBar
         {...createDefaultProps({
@@ -151,11 +149,10 @@ describe('DirectorBar', () => {
       />,
     );
     expect(screen.getByText('04/06')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'MUS 冲突' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'MUS 冲突' }));
+    expect(screen.getByRole('button', { name: '冲突诊断' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '冲突诊断' }));
     expect(onNavigate).toHaveBeenLastCalledWith({ space: 'studio', studioView: 'mus' });
 
-    // Step 05: Timeline & Diff
     rerender(
       <DirectorBar
         {...createDefaultProps({
@@ -166,10 +163,9 @@ describe('DirectorBar', () => {
       />,
     );
     expect(screen.getByText('05/06')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Diff 审查' }));
+    fireEvent.click(screen.getByRole('button', { name: '变更确认' }));
     expect(onNavigate).toHaveBeenLastCalledWith({ space: 'studio', studioView: 'diff' });
 
-    // Step 06: Agent Hub (Memory / WeChat / Telemetry)
     rerender(
       <DirectorBar
         {...createDefaultProps({
@@ -180,9 +176,9 @@ describe('DirectorBar', () => {
       />,
     );
     expect(screen.getByText('06/06')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '微信模拟' }));
+    fireEvent.click(screen.getByRole('button', { name: '微信助手' }));
     expect(onNavigate).toHaveBeenLastCalledWith({ space: 'agent-hub', agentHubTab: 'wechat' });
-    fireEvent.click(screen.getByRole('button', { name: '遥测雷达' }));
+    fireEvent.click(screen.getByRole('button', { name: '外部收件箱' }));
     expect(onNavigate).toHaveBeenLastCalledWith({ space: 'agent-hub', agentHubTab: 'telemetry' });
   });
 
@@ -226,7 +222,6 @@ describe('DirectorBar', () => {
     expect((screen.getByRole('button', { name: '下一步' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: '上一步' }) as HTMLButtonElement).disabled).toBe(false);
 
-    // Non-guided space ('settings') keeps prev disabled and next jumps to step 01
     rerender(
       <DirectorBar
         {...createDefaultProps({
@@ -241,7 +236,7 @@ describe('DirectorBar', () => {
     expect(onNavigate).toHaveBeenLastCalledWith({ space: 'today' });
   });
 
-  it('triggers copilot-linked sub-action on step 03 whitebox topology', () => {
+  it('triggers copilot-linked sub-action on step 03 planning trace', () => {
     const onNavigate = vi.fn();
     render(
       <DirectorBar
@@ -281,23 +276,19 @@ describe('DirectorBar', () => {
     expect(dock.className).toContain('absolute');
     expect(dock.className).not.toContain('fixed');
 
-    // Collapse to compact pill
     fireEvent.click(screen.getByRole('button', { name: '收起为微型药丸' }));
     await waitFor(() => {
       expect(screen.getByText('答辩导览 · 01/06')).toBeTruthy();
     });
 
-    // Next step still works directly from collapsed pill
     fireEvent.click(screen.getByRole('button', { name: '下一步' }));
     expect(onNavigate).toHaveBeenCalledWith({ space: 'route', subTab: 'graph' });
 
-    // Expand back to full dock
     fireEvent.click(screen.getByRole('button', { name: '展开答辩导览控制条' }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: '一键载入 2.0 数据' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: '一键载入演示数据' })).toBeTruthy();
     });
 
-    // Close button calls onClose
     fireEvent.click(screen.getByRole('button', { name: '关闭答辩导览条' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -314,13 +305,13 @@ describe('DirectorBar', () => {
     const onDataSeeded = vi.fn().mockResolvedValue(undefined);
 
     render(<DirectorBar {...createDefaultProps({ onDataSeeded })} />);
-    fireEvent.click(screen.getByRole('button', { name: '一键载入 2.0 数据' }));
+    fireEvent.click(screen.getByRole('button', { name: '一键载入演示数据' }));
 
     await waitFor(() => {
       expect(mockState.seedDemoData).toHaveBeenCalledTimes(1);
       expect(onDataSeeded).toHaveBeenCalledTimes(1);
       expect(mockState.toastSuccess).toHaveBeenCalledWith(
-        '已载入 2.0 演示数据：3 个目标、18 项任务、9 条执行日志',
+        '已载入演示数据：3 个目标、18 项任务、9 条执行日志',
         { position: 'top-right' },
       );
     });
@@ -333,7 +324,7 @@ describe('DirectorBar', () => {
     const onDataSeeded = vi.fn();
 
     render(<DirectorBar {...createDefaultProps({ onDataSeeded })} />);
-    fireEvent.click(screen.getByRole('button', { name: '一键载入 2.0 数据' }));
+    fireEvent.click(screen.getByRole('button', { name: '一键载入演示数据' }));
 
     await waitFor(() => {
       expect(mockState.toastError).toHaveBeenCalledWith(
@@ -349,12 +340,12 @@ describe('DirectorBar', () => {
     const onDataSeeded = vi.fn().mockResolvedValue(undefined);
 
     render(<DirectorBar {...createDefaultProps({ onDataSeeded })} />);
-    fireEvent.click(screen.getByRole('button', { name: '一键载入 2.0 数据' }));
+    fireEvent.click(screen.getByRole('button', { name: '一键载入演示数据' }));
 
     await waitFor(() => {
       expect(mockState.resetMock20State).toHaveBeenCalledTimes(1);
       expect(onDataSeeded).toHaveBeenCalledTimes(1);
-      expect(mockState.toastSuccess).toHaveBeenCalledWith('已载入 2.0 演示数据', {
+      expect(mockState.toastSuccess).toHaveBeenCalledWith('已载入演示数据', {
         position: 'top-right',
       });
     });
