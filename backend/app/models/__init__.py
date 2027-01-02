@@ -24,3 +24,19 @@ __all__ = [
     "WechatBinding",
     "new_public_id",
 ]
+
+# GoalRoute 4.0 B3: open ecosystem (external MCP servers & Personal Access Tokens).
+from app.models import open_ecosystem  # noqa: E402, F401
+from app.models.open_ecosystem import (  # noqa: E402
+    EXTERNAL_MCP_STATUSES,
+    PAT_SCOPES,
+    ExternalMcpServer,
+    PersonalAccessToken,
+)
+
+__all__ += [
+    "EXTERNAL_MCP_STATUSES",
+    "ExternalMcpServer",
+    "PAT_SCOPES",
+    "PersonalAccessToken",
+]

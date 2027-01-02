@@ -77,3 +77,7 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(benchmark_router, prefix="/api/v1")
     # GoalRoute 3.0 B5: real GitHub connector pull, RFC 5545 .ics export, weekly brief.
     app.include_router(connectors_export_router, prefix="/api/v1")
+    # GoalRoute 4.0 B3: open external MCP servers, Personal Access Tokens, mobile quick-capture.
+    from app.api.routes.open_mcp import router as open_mcp_router
+
+    app.include_router(open_mcp_router, prefix="/api/v1")

@@ -15,6 +15,7 @@ Covers:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from typing import Any
@@ -43,6 +44,27 @@ from tests.api._support import (
     require_database,
     stats,
 )
+
+_NATIVE_EMOJI_RE = re.compile(
+    r"[\U0001F1E0-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\uFE0E\uFE0F\u200D\u20E3]"
+)
+_FORBIDDEN_WECHAT_JARGON_RE = re.compile(
+    r"Confirm\s+Apply|单事务落库|单事务生效|原子落库|原子生效|\bCAS\b|加锁CAS|"
+    r"\bULID\b|离线高保真|高保真本地模拟器|本地高保真模拟器|高保真本地|"
+    r"演示微信\s*·\s*个人助手|【模拟回复】|\bKEEP\b|\bsv-\d+\b|业务表",
+    re.IGNORECASE,
+)
+
+
+def _assert_clean_human_wechat_copy(text: str | None, *, context: str) -> None:
+    """Assert ZERO native emojis and ZERO developer jargon in user-facing WeChat copy."""
+
+    if not text:
+        return
+    emojis = _NATIVE_EMOJI_RE.findall(text)
+    assert not emojis, f"Native emoji leaked in {context}: {emojis!r} within {text!r}"
+    jargon = _FORBIDDEN_WECHAT_JARGON_RE.findall(text)
+    assert not jargon, f"Developer jargon leaked in {context}: {jargon!r} within {text!r}"
 
 
 def _assert_strict_camel_case(value: Any, path: str = "$") -> None:
@@ -208,6 +230,8 @@ def test_wechat_status_and_bind_code_graceful_degradation(
     }
     assert status_data["mode"] == "SIMULATOR"
     assert status_data["status"] == "UNBOUND"
+    assert status_data["displayName"] == "微信个人助手"
+    _assert_clean_human_wechat_copy(status_data["displayName"], context="status.displayName")
     assert status_data["recentMessages"] == []
 
     # 2. POST /bind-code for SIMULATOR works cleanly.
@@ -232,7 +256,8 @@ def test_wechat_status_and_bind_code_graceful_degradation(
     assert sim_bind_data["expiresInSec"] > 0
     assert "零公网 IP" in sim_bind_data["note"]
     assert "长轮询" in sim_bind_data["note"]
-    assert "模拟器" in sim_bind_data["note"]
+    assert "本地微信助手对话" in sim_bind_data["note"]
+    _assert_clean_human_wechat_copy(sim_bind_data["note"], context="bind-code(SIMULATOR).note")
 
     # 3. POST /bind-code for ILINK without creds gracefully falls back to SIMULATOR (no crash).
     ilink_bind = client.post(
@@ -254,14 +279,17 @@ def test_wechat_status_and_bind_code_graceful_degradation(
     assert ilink_bind_data["status"] == "BOUND"
     assert ilink_bind_data["qrPayload"]
     assert "零公网 IP" in ilink_bind_data["note"]
-    assert "出向 HTTPS 长轮询" in ilink_bind_data["note"]
-    assert "模拟器" in ilink_bind_data["note"]
+    assert "长轮询" in ilink_bind_data["note"]
+    assert "本地微信助手对话" in ilink_bind_data["note"]
+    _assert_clean_human_wechat_copy(ilink_bind_data["note"], context="bind-code(ILINK).note")
 
-    # Subsequent /status reflects persisted BOUND simulator state.
+    # Subsequent /status reflects persisted BOUND simulator state with clean displayName.
     after_bind = client.get("/api/v1/channels/wechat/status", headers=headers(client)).json()
     _assert_strict_camel_case(after_bind)
     assert after_bind["mode"] == "SIMULATOR"
     assert after_bind["status"] == "BOUND"
+    assert after_bind["displayName"] == "微信个人助手"
+    _assert_clean_human_wechat_copy(after_bind["displayName"], context="status-after-bind.displayName")
     assert after_bind["lastActiveAt"] is not None
 
 
@@ -489,8 +517,9 @@ def _assert_four_stage_confirm_telemetry(
     assert confirm_data["sourceVersion"] == expected_after
 
     reply = confirm_data["replyText"]
-    assert f"{expected_before} → {expected_after}" in reply
-    for stage_label in ("幂等校验", "加锁CAS", "审计留痕", "写后回读", "ms"):
+    _assert_clean_human_wechat_copy(reply, context="confirm_proposal.replyText")
+    assert "已同步更新计划" in reply
+    for stage_label in ("共耗时", "校验", "落库", "记录", "确认", "ms"):
         assert stage_label in reply, f"Missing {stage_label!r} in replyText: {reply!r}"
 
 
@@ -569,6 +598,9 @@ def test_wechat_round2_defense_commands_friction_shift_and_confirm_telemetry(
     assert "受阻任务" in cmd1["replyText"]
     assert blocked_task_title[:12] in cmd1["replyText"]
     assert "5m" in cmd1["replyText"]
+    _assert_clean_human_wechat_copy(cmd1["replyText"], context="friction_break.replyText")
+    _assert_clean_human_wechat_copy(cmd1["actionCard"]["title"], context="friction_break.actionCard.title")
+    _assert_clean_human_wechat_copy(cmd1["actionCard"]["summary"], context="friction_break.actionCard.summary")
 
     # Real PENDING_REVIEW Proposal created; zero premature mutation before confirm!
     prop1 = client.get(f"/api/v1/proposals/{friction_pid}", headers=headers(client)).json()
@@ -629,6 +661,9 @@ def test_wechat_round2_defense_commands_friction_shift_and_confirm_telemetry(
     assert "30 分钟" in cmd2["replyText"]
     assert "+2 天" in cmd2["replyText"]
     assert "→" in cmd2["replyText"]
+    _assert_clean_human_wechat_copy(cmd2["replyText"], context="plan_adjust.replyText")
+    _assert_clean_human_wechat_copy(cmd2["actionCard"]["title"], context="plan_adjust.actionCard.title")
+    _assert_clean_human_wechat_copy(cmd2["actionCard"]["summary"], context="plan_adjust.actionCard.summary")
 
     # Hard invariant: zero premature mutation before confirm!
     prop2 = client.get(f"/api/v1/proposals/{shift_pid}", headers=headers(client)).json()
@@ -805,10 +840,11 @@ def test_wechat_alerts_and_todos_briefing_with_cross_user_isolation(
         assert alice_data["confirmTelemetry"] is None
 
         alice_reply = alice_data["replyText"]
+        _assert_clean_human_wechat_copy(alice_reply, context="status_query.alice_reply")
         assert alice_critical_title in alice_reply
         assert alice_warning_title in alice_reply
-        assert "critical" in alice_reply
-        assert "warning" in alice_reply
+        assert "严重" in alice_reply
+        assert "预警" in alice_reply
         assert alice_dismissed_title not in alice_reply
         assert alice_task_title in alice_reply
         assert bob_warning_title not in alice_reply
@@ -830,6 +866,7 @@ def test_wechat_alerts_and_todos_briefing_with_cross_user_isolation(
         assert bob_data["confirmed"] is False
 
         bob_reply = bob_data["replyText"]
+        _assert_clean_human_wechat_copy(bob_reply, context="status_query.bob_reply")
         assert bob_warning_title in bob_reply
         assert bob_task_title in bob_reply
         assert alice_critical_title not in bob_reply
@@ -909,6 +946,129 @@ def test_wechat_heartbeat_dispatch_chains_into_simulator_reply(
     # 3. GET /status preserves both the proactive heartbeat message and the simulator exchange.
     status_data = client.get("/api/v1/channels/wechat/status", headers=headers(client)).json()
     _assert_strict_camel_case(status_data)
+    _assert_clean_human_wechat_copy(hb["brief"], context="heartbeat.brief")
+    _assert_clean_human_wechat_copy(hb["wechatMessage"]["text"], context="heartbeat.wechatMessage.text")
+    _assert_clean_human_wechat_copy(status_data["displayName"], context="heartbeat.status.displayName")
+    for msg in status_data["recentMessages"]:
+        _assert_clean_human_wechat_copy(msg["text"], context=f"recentMessages[{msg['id']}]")
     msg_ids = [m["id"] for m in status_data["recentMessages"]]
     assert hb_msg_id in msg_ids
     assert any(m["proposalId"] == sim["proposalId"] for m in status_data["recentMessages"])
+
+
+def test_wechat_copy_purification_zero_emoji_zero_jargon_across_all_endpoints(
+    b3_client: tuple[TestClient, list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P1-13 strict regex audit: ZERO native emojis and ZERO dev jargon across OpenAPI, status, bind-code, all 4 intents & heartbeat."""
+
+    client, emails = b3_client
+    monkeypatch.delenv("WECHAT_ILINK_BASE_URL", raising=False)
+    monkeypatch.delenv("WECHAT_ILINK_BOT_TOKEN", raising=False)
+
+    # 1. OpenAPI route summaries for /api/v1/channels/wechat/* must be clean human Chinese.
+    app_any: Any = client.app
+    schema = app_any.openapi()
+    for path in (
+        "/api/v1/channels/wechat/status",
+        "/api/v1/channels/wechat/bind-code",
+        "/api/v1/channels/wechat/simulate",
+    ):
+        path_item = schema["paths"][path]
+        for method_spec in path_item.values():
+            if isinstance(method_spec, dict) and "summary" in method_spec:
+                _assert_clean_human_wechat_copy(
+                    method_spec["summary"],
+                    context=f"openapi.summary[{path}]",
+                )
+
+    email = register(client, emails, prefix="wx-purify")
+    goal_id, initial_tasks, ver0 = _confirmed_goal_with_tasks(
+        client, title="自然语言表达验证目标"
+    )
+    assert (
+        client.patch(
+            f"/api/v1/tasks/{initial_tasks[0]['taskId']}",
+            json={"sourceVersion": ver0, "status": "BLOCKED"},
+            headers=headers(client),
+        ).status_code
+        == 200
+    )
+
+    # 2. Legacy persisted jargon displayName in DB is sanitized on GET /status.
+    for req_mode in ("SIMULATOR", "ILINK"):
+        bind_data = client.post(
+            "/api/v1/channels/wechat/bind-code",
+            json={"mode": req_mode},
+            headers=headers(client),
+        ).json()
+        _assert_clean_human_wechat_copy(bind_data["note"], context=f"bind-code({req_mode}).note")
+        assert "零公网 IP" in bind_data["note"]
+        assert "长轮询" in bind_data["note"]
+
+    with session_scope(app_any.state.session_factory) as session:
+        session.execute(
+            text(
+                "UPDATE wechat_bindings SET display_name = :legacy "
+                "WHERE user_id = (SELECT id FROM users WHERE lower(email) = :email)"
+            ),
+            {"legacy": "演示微信 · 个人助手", "email": email.lower()},
+        )
+        session.commit()
+
+    sanitized_status = client.get(
+        "/api/v1/channels/wechat/status", headers=headers(client)
+    ).json()
+    assert sanitized_status["displayName"] == "微信个人助手"
+    _assert_clean_human_wechat_copy(
+        sanitized_status["displayName"], context="status.sanitized_legacy_displayName"
+    )
+
+    # 3. Heartbeat dispatch (both with alerts and unscoped).
+    hb_data = client.post(
+        "/api/v1/channels/heartbeat/dispatch",
+        json={"goalId": goal_id, "forceTick": True},
+        headers=headers(client),
+    ).json()
+    _assert_clean_human_wechat_copy(hb_data["brief"], context="purify.heartbeat.brief")
+    _assert_clean_human_wechat_copy(
+        hb_data["wechatMessage"]["text"], context="purify.heartbeat.wechatMessage.text"
+    )
+
+    # 4. All 4 simulate intents: status_query, friction_break, confirm_proposal, plan_adjust, confirm_proposal.
+    for label, prompt_text in (
+        ("status_query", "看看今天的告警和待办"),
+        ("friction_break", "帮我把受阻任务拆成5分钟微步"),
+        ("confirm_friction", "确认执行"),
+        ("plan_adjust", "今天只学了30分钟，把后面两天顺延"),
+        ("confirm_adjust", "确认执行"),
+    ):
+        resp = client.post(
+            "/api/v1/channels/wechat/simulate",
+            json={"text": prompt_text, "goalId": goal_id},
+            headers=headers(client),
+        )
+        assert resp.status_code == 200, f"{label} failed: {resp.text}"
+        body = resp.json()
+        _assert_strict_camel_case(body)
+        _assert_clean_human_wechat_copy(body["replyText"], context=f"purify.{label}.replyText")
+        if body["actionCard"] is not None:
+            _assert_clean_human_wechat_copy(
+                body["actionCard"]["title"], context=f"purify.{label}.actionCard.title"
+            )
+            _assert_clean_human_wechat_copy(
+                body["actionCard"]["summary"], context=f"purify.{label}.actionCard.summary"
+            )
+            _assert_clean_human_wechat_copy(
+                body["actionCard"]["confirmPhrase"],
+                context=f"purify.{label}.actionCard.confirmPhrase",
+            )
+
+    # 5. Final status snapshot recentMessages are 100% clean.
+    final_status = client.get(
+        "/api/v1/channels/wechat/status", headers=headers(client)
+    ).json()
+    _assert_clean_human_wechat_copy(final_status["displayName"], context="purify.final.displayName")
+    assert len(final_status["recentMessages"]) >= 6
+    for idx, msg in enumerate(final_status["recentMessages"]):
+        _assert_clean_human_wechat_copy(msg["text"], context=f"purify.recentMessages[{idx}]")

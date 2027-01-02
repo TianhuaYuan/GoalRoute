@@ -42,7 +42,6 @@ from app.models.channels_telemetry import PendingTelemetryRecord, WechatBinding
 from app.models.entities import ExecutionLog, Goal, PlanningAttempt, Proposal, Task, User
 from app.schemas.proposals import ChangeCommandInput, ConfirmRequest
 from app.services.channels.adapters.wechat_ilink import (
-    DEFAULT_SIMULATOR_DISPLAY_NAME,
     WeChatILinkAdapter,
     load_ilink_config,
 )
@@ -74,6 +73,29 @@ WechatIntent = Literal[
 
 CONFIRM_PHRASE = "确认执行"
 MAX_RECENT_MESSAGES = 30
+CLEAN_WECHAT_DISPLAY_NAME = "微信个人助手"
+
+_NATIVE_EMOJI_RE = re.compile(
+    r"[\U0001F1E0-\U0001FAFF\u2600-\u27BF\u2300-\u23FF\uFE0E\uFE0F\u200D\u20E3]"
+)
+_JARGON_DISPLAY_MARKERS = (
+    "演示微信",
+    "模拟器",
+    "高保真",
+    "clawbot",
+)
+
+
+def sanitize_wechat_display_name(raw: str | None) -> str:
+    """Return a warm, human-friendly display name free of simulator jargon or emojis."""
+
+    cleaned = _NATIVE_EMOJI_RE.sub("", (raw or "").strip()).strip()
+    if not cleaned:
+        return CLEAN_WECHAT_DISPLAY_NAME
+    lowered = cleaned.casefold()
+    if any(marker in lowered for marker in _JARGON_DISPLAY_MARKERS):
+        return CLEAN_WECHAT_DISPLAY_NAME
+    return cleaned
 
 _EDGE_CHARS = "。．.!！?？,，、;；:：\"'“”‘’「」『』()（）[]【】"
 _WECHAT_CONFIRM_EXACT = frozenset(
@@ -511,7 +533,7 @@ def _base_keep_commands(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
                 "targetId": task["taskId"],
                 "localRef": None,
                 "after": None,
-                "reason": "保留既有任务（已完成任务严格锁定 KEEP）。",
+                "reason": "保留既有任务（已完成的任务会保持原样）。",
             }
         )
     return commands
@@ -535,7 +557,7 @@ def _build_plan_adjust_commands(
     if not incomplete:
         raw = design_plan(goal, snapshot)
         created_n = len([c for c in raw if c["operation"] == "CREATE"])
-        summary = f"目标下暂无未完成任务，已为你起草 {created_n} 项新推进任务（已完成任务锁定 KEEP）。"
+        summary = f"目标下暂无未完成任务，已为你起草 {created_n} 项新推进任务，已完成的任务会保持原样。"
         return raw, summary, {
             "shiftDays": shift_days,
             "studiedMinutes": studied_minutes,
@@ -605,7 +627,7 @@ def _build_plan_adjust_commands(
                     "localRef": None,
                     "after": None,
                     "reason": (
-                        "已完成任务严格锁定 KEEP。"
+                        "已完成的任务会保持原样。"
                         if task.get("status") == "COMPLETED"
                         else "保持当前任务不变。"
                     ),
@@ -692,11 +714,11 @@ def _build_plan_adjust_commands(
             for item in affected[:3]
         )
         summary = (
-            f"微信排期顺延提案：{studied_prefix}将 {len(affected)} 项未完成任务顺延 +{shift_days} 天"
-            f"（{preview}），已完成任务严格锁定 KEEP。"
+            f"排期顺延方案：{studied_prefix}将 {len(affected)} 项未完成任务顺延 +{shift_days} 天"
+            f"（{preview}），已完成的任务会保持原样。"
         )
     else:
-        summary = f"微信排期顺延提案：{studied_prefix}当前周预算紧张，已生成容量安全微步兜底方案。"
+        summary = f"排期顺延方案：{studied_prefix}当前本周时间预算较紧，已为你准备 5 分钟轻松起步方案。"
 
     return commands, summary, {
         "shiftDays": shift_days,
@@ -850,8 +872,8 @@ def _build_friction_break_commands(
     minute_chain = "/".join(f"{s['plannedMinutes']}m" for s in step_summaries)
     status_label = "受阻任务" if target_status == "BLOCKED" else "目标任务"
     summary = (
-        f"5分钟微步拆解提案：已定位{status_label}「{_clip(subject_label, 28)}」，"
-        f"拆出 {minute_chain} 三步零阻力启动方案（既有与已完成任务严格锁定 KEEP）。"
+        f"5 分钟微步拆解方案：已定位{status_label}「{_clip(subject_label, 28)}」，"
+        f"拆出 {minute_chain} 三步轻松起步安排，已完成的任务会保持原样。"
     )
     return commands, summary, {
         "targetTitle": subject_label,
@@ -921,7 +943,7 @@ def _get_or_create_binding(session: Session, user: User) -> WechatBinding:
         user_id=user.id,
         mode=mode,
         status="BOUND" if mode == "SIMULATOR" else "UNBOUND",
-        display_name=DEFAULT_SIMULATOR_DISPLAY_NAME,
+        display_name=CLEAN_WECHAT_DISPLAY_NAME,
         recent_messages=[],
     )
     session.add(binding)
@@ -962,8 +984,7 @@ def _append_recent_messages(
     binding.last_active_at = now
     if binding.mode == "SIMULATOR" and binding.status == "UNBOUND":
         binding.status = "BOUND"
-    if not binding.display_name:
-        binding.display_name = DEFAULT_SIMULATOR_DISPLAY_NAME
+    binding.display_name = sanitize_wechat_display_name(binding.display_name)
 
 
 def _resolve_goal(
@@ -1138,8 +1159,8 @@ def _build_status_briefing(
 
     if not task_rows and goal is None and not open_alerts:
         return (
-            f"📋 今日简报（{today_iso}）：当前还没有活跃目标、待办任务或巡检告警，"
-            "请先在 GoalRoute 工作台创建一个目标。",
+            f"今日简报（{today_iso}）：当前还没有活跃目标、待办任务或需要留意的提醒，"
+            "可以先在 GoalRoute 工作台创建一个目标。",
             None,
         )
 
@@ -1158,7 +1179,7 @@ def _build_status_briefing(
     lines: list[str] = []
     if explicit_goal_scope and goal is not None:
         lines.append(
-            f"📋 今日告警与待办简报（{today_iso}）· 目标「{_clip(goal.title, 24)}」（sv-{goal.revision}）："
+            f"今日提醒与待办简报（{today_iso}）· 目标「{_clip(goal.title, 24)}」："
             f"共 {total} 项任务，已完成 {completed}，进行中 {in_progress}，受阻 {blocked}，"
             f"今日到期 {due_today_count}，逾期 {overdue_count}。"
         )
@@ -1166,21 +1187,21 @@ def _build_status_briefing(
         distinct_goal_ids = {g.id for _, g in task_rows}
         goal_count = len(distinct_goal_ids) or (1 if goal is not None else 0)
         lines.append(
-            f"📋 今日告警与待办简报（{today_iso}）· 覆盖 {goal_count} 个目标："
+            f"今日提醒与待办简报（{today_iso}）· 覆盖 {goal_count} 个目标："
             f"共 {total} 项任务，已完成 {completed}，进行中 {in_progress}，受阻 {blocked}，"
             f"今日到期 {due_today_count}，逾期 {overdue_count}。"
         )
 
     # Patrol alerts section
     if open_alerts:
-        lines.append(f"【巡检告警（{len(open_alerts)} 条 OPEN）】")
+        lines.append(f"【巡检提醒（{len(open_alerts)} 条待处理）】")
         for alert in open_alerts[:5]:
             sev_cn = _SEVERITY_LABELS.get(alert.severity, alert.severity)
-            lines.append(f"• [{sev_cn}/{alert.severity}] {_clip(alert.title, 60)}")
+            lines.append(f"• [{sev_cn}] {_clip(alert.title, 60)}")
         if len(open_alerts) > 5:
-            lines.append(f"• 另有 {len(open_alerts) - 5} 条未处理巡检告警。")
+            lines.append(f"• 另有 {len(open_alerts) - 5} 条未处理巡检提醒。")
     else:
-        lines.append("【巡检告警】当前无未处理巡检告警（0 条 OPEN）。")
+        lines.append("【巡检提醒】当前没有待处理提醒。")
 
     # Active & today tasks section
     def _task_priority_key(item: tuple[Task, Goal]) -> tuple[int, date, int]:
@@ -1228,9 +1249,9 @@ def _build_status_briefing(
     # Optional pending confirmation queues
     queue_parts: list[str] = []
     if pending_proposals > 0:
-        queue_parts.append(f"待审提案 {pending_proposals} 份（回复「{CONFIRM_PHRASE}」落库）")
+        queue_parts.append(f"待确认调整方案 {pending_proposals} 份（回复「{CONFIRM_PHRASE}」生效）")
     if pending_telemetry > 0:
-        queue_parts.append(f"待确认外部遥测 {pending_telemetry} 条")
+        queue_parts.append(f"待确认外部进度记录 {pending_telemetry} 条")
     if queue_parts:
         lines.append("【待确认队列】" + "；".join(queue_parts) + "。")
 
@@ -1276,7 +1297,7 @@ def _create_staged_proposal(
     if not has_effective_change(commands):
         fallback_raw = _fallback_safe_commands(goal, snapshot, label=goal.title)
         commands = normalize_commands(fallback_raw)
-        summary = f"容量安全提案：为「{_clip(goal.title, 32)}」生成 5 分钟零阻力微步方案，待确认执行。"
+        summary = f"轻松起步方案：为「{_clip(goal.title, 32)}」准备了 5 分钟微步计划，等你确认后生效。"
         meta["fallback"] = True
 
     try:
@@ -1293,7 +1314,7 @@ def _create_staged_proposal(
             snapshot,
             weekly_capacity=goal.weekly_available_minutes,
         )
-        summary = f"容量安全提案：为「{_clip(goal.title, 32)}」生成 5 分钟零阻力微步方案，待确认执行。"
+        summary = f"轻松起步方案：为「{_clip(goal.title, 32)}」准备了 5 分钟微步计划，等你确认后生效。"
         meta["fallback"] = True
 
     client_request_id = str(uuid4())
@@ -1451,20 +1472,20 @@ def _format_staged_reply(
     summary: str,
     meta: dict[str, Any],
 ) -> str:
-    short_pid = proposal_public_id[:8]
+    del proposal_public_id
     if intent == "friction_break" and not meta.get("fallback") and meta.get("steps"):
         target_title = _clip(str(meta.get("targetTitle") or goal.title), 32)
         target_tag = "受阻任务" if meta.get("targetStatus") == "BLOCKED" else "任务"
         step_lines = [
-            f"{idx}. [{s['plannedMinutes']}m{' · 零阻力起步' if idx == 1 else ''}] "
+            f"{idx}. [{s['plannedMinutes']}m{' · 轻松起步' if idx == 1 else ''}] "
             f"{_clip(str(s['title']), 56)}"
             for idx, s in enumerate(meta["steps"], start=1)
         ]
         return (
-            f"已定位{target_tag}「{target_title}」（目标「{_clip(goal.title, 20)}」，sv-{goal.revision}），"
-            f"生成 5 分钟微步提案 #{short_pid}（遵守先审后写红线，确认前不改动业务表）：\n"
+            f"已定位{target_tag}「{target_title}」（目标「{_clip(goal.title, 20)}」），"
+            "为你起草了 5 分钟微步拆解方案（确认前不会改动你现有的计划）：\n"
             + "\n".join(step_lines)
-            + f"\n回复「{CONFIRM_PHRASE}」即可通过 Confirm Apply 单事务落库。"
+            + f"\n已完成的任务会保持原样。回复「{CONFIRM_PHRASE}」即可同步更新计划。"
         )
 
     if intent == "plan_adjust" and not meta.get("fallback") and meta.get("affected"):
@@ -1476,15 +1497,15 @@ def _format_staged_reply(
             for item in meta["affected"]
         ]
         return (
-            f"已识别{studied_note}顺延 +{shift_days} 天，为目标「{_clip(goal.title, 22)}」（sv-{goal.revision}）"
-            f"生成待审提案 #{short_pid}（遵守先审后写红线，确认前不改动业务表）：\n"
+            f"已识别{studied_note}顺延 +{shift_days} 天，为目标「{_clip(goal.title, 22)}」"
+            "起草了排期调整方案（确认前不会改动你现有的计划）：\n"
             + "\n".join(affected_lines)
-            + f"\n（已完成任务保持 KEEP 锁定）回复「{CONFIRM_PHRASE}」即可通过 Confirm Apply 原子落库。"
+            + f"\n已完成的任务会保持原样。回复「{CONFIRM_PHRASE}」即可同步更新计划。"
         )
 
     return (
-        f"已为你生成待审提案 #{short_pid}（业务表尚未改动，遵守先审后写红线）："
-        f"{summary} 回复「{CONFIRM_PHRASE}」或「确认」即可通过 Confirm Apply 原子生效。"
+        f"已为你起草调整方案（确认前不会改动你现有的计划）：{summary}"
+        f" 回复「{CONFIRM_PHRASE}」或「确认」即可同步更新计划。"
     )
 
 
@@ -1632,11 +1653,6 @@ def simulate_wechat_message(
                 version_before = confirm_telemetry["versionBefore"]
                 version_after = confirm_telemetry["versionAfter"]
                 final_source_version = version_after or version_before
-                ver_transition = (
-                    f"{version_before} → {version_after}"
-                    if version_before and version_after
-                    else (final_source_version or "已更新")
-                )
                 applied_count = len(confirm_body.get("appliedEntities") or [])
                 total_ms = (
                     confirm_telemetry["idempotencyMs"]
@@ -1644,25 +1660,23 @@ def simulate_wechat_message(
                     + confirm_telemetry["auditMs"]
                     + confirm_telemetry["readbackMs"]
                 )
-                replay_tag = "（幂等重放）" if confirm_telemetry["replayed"] else ""
+                replay_tag = "（该方案此前已确认生效）" if confirm_telemetry["replayed"] else ""
                 reply = (
-                    f"✅ 已通过 Confirm Apply 单事务生效{replay_tag}（方案 #{proposal_public_id[:8]}，"
-                    f"版本 {ver_transition}，落库变更 {applied_count} 项）：\n"
-                    f"四阶段耗时 {total_ms}ms — "
-                    f"幂等校验 {confirm_telemetry['idempotencyMs']}ms / "
-                    f"加锁CAS {confirm_telemetry['lockAndCasMs']}ms / "
-                    f"审计留痕 {confirm_telemetry['auditMs']}ms / "
-                    f"写后回读 {confirm_telemetry['readbackMs']}ms。\n"
-                    "目标与任务视图已同步刷新。"
+                    f"已同步更新计划{replay_tag}，本次更新 {applied_count} 项安排，"
+                    f"共耗时 {total_ms}ms（校验 {confirm_telemetry['idempotencyMs']}ms / "
+                    f"落库 {confirm_telemetry['lockAndCasMs']}ms / "
+                    f"记录 {confirm_telemetry['auditMs']}ms / "
+                    f"确认 {confirm_telemetry['readbackMs']}ms）。\n"
+                    "目标与任务列表已自动刷新。"
                 )
             else:
                 saved_err = confirm_body.get("savedError") or {}
                 reason = saved_err.get("message") or "确认未能生效，请稍后重试。"
-                reply = f"方案 #{proposal_public_id[:8]} 确认未生效：{reason}"
+                reply = f"该调整方案暂时未能生效：{reason}"
         except ApiError as exc:
             if exc.status_code == 404:
                 raise
-            reply = f"方案 #{proposal_public_id[:8]} 确认受阻（{exc.code}）：{exc.message}"
+            reply = f"该调整方案暂无法直接应用：{exc.message}"
 
         with session_scope(session_factory) as session:
             binding = _get_or_create_binding(session, user)
@@ -1738,9 +1752,9 @@ def simulate_wechat_message(
             today=today,
         )
         card_title = (
-            "5 分钟防拖延微步提案（待确认）"
+            "5 分钟微步拆解方案（待确认）"
             if intent == "friction_break"
-            else "目标排期调整提案（待确认）"
+            else "目标排期调整方案（待确认）"
         )
         prompt = build_approval_prompt(
             pending_id=proposal.public_id,
@@ -1796,7 +1810,7 @@ def get_wechat_status_snapshot(
             return {
                 "mode": "ILINK" if ilink_adapter.is_configured else "SIMULATOR",
                 "status": "UNBOUND",
-                "displayName": DEFAULT_SIMULATOR_DISPLAY_NAME,
+                "displayName": CLEAN_WECHAT_DISPLAY_NAME,
                 "qrUrl": None,
                 "lastActiveAt": None,
                 "recentMessages": [],
@@ -1826,7 +1840,7 @@ def get_wechat_status_snapshot(
         return {
             "mode": effective_mode,
             "status": binding.status,
-            "displayName": binding.display_name or DEFAULT_SIMULATOR_DISPLAY_NAME,
+            "displayName": sanitize_wechat_display_name(binding.display_name),
             "qrUrl": qr_url,
             "lastActiveAt": binding.last_active_at,
             "recentMessages": messages,
@@ -1895,7 +1909,7 @@ def _compose_heartbeat_brief(
     lines: list[str] = []
     if alerts:
         lines.append(
-            f"🔔 {greeting}，刚刚{scope_prefix}帮你完成了一次主动巡检（{today_iso}），"
+            f"{greeting}，刚刚{scope_prefix}帮你完成了一次主动巡检（{today_iso}），"
             f"发现 {len(alerts)} 条需要留意的提醒："
         )
         for alert in alerts[:3]:
@@ -1908,11 +1922,11 @@ def _compose_heartbeat_brief(
             else:
                 lines.append(f"• [{sev_cn}] {title}")
         if len(alerts) > 3:
-            lines.append(f"• 另有 {len(alerts) - 3} 条巡检提醒可在工作台「Agent 中枢」查看。")
+            lines.append(f"• 另有 {len(alerts) - 3} 条巡检提醒可在工作台「个人助手」查看。")
     else:
         lines.append(
-            f"✨ {greeting}，刚刚{scope_prefix}帮你完成了一次主动巡检（{today_iso}），"
-            "目前没有风险告警，整体节奏很稳！"
+            f"{greeting}，刚刚{scope_prefix}帮你完成了一次主动巡检（{today_iso}），"
+            "目前没有风险提醒，整体节奏很稳。"
         )
 
     # Grounded task rhythm summary
@@ -1944,7 +1958,7 @@ def _compose_heartbeat_brief(
             summary_bits.append(f"进行中 {len(in_progress_rows)} 项")
 
         detail_suffix = f"（{'、'.join(summary_bits)}）" if summary_bits else ""
-        lines.append(f"📌 近期任务节奏：当前有 {len(incomplete_rows)} 项未完成任务{detail_suffix}：")
+        lines.append(f"近期任务节奏：当前有 {len(incomplete_rows)} 项未完成任务{detail_suffix}：")
 
         def _focus_sort_key(item: tuple[Task, Goal]) -> tuple[int, date, int]:
             task, _ = item
@@ -1985,9 +1999,9 @@ def _compose_heartbeat_brief(
                 f"• [{tag}] {_clip(task.title, 34)}（{due_part} · {task.planned_minutes}m{goal_part}）"
             )
     elif completed_count > 0:
-        lines.append(f"📌 近期任务节奏：当前 {completed_count} 项任务已全部收官，继续保持这份手感！")
+        lines.append(f"近期任务节奏：当前 {completed_count} 项任务已全部完成，继续保持这份手感。")
     else:
-        lines.append("📌 近期任务节奏：目前还没有进行中的任务，随时可以在工作台新建目标并排期。")
+        lines.append("近期任务节奏：目前还没有进行中的任务，随时可以在工作台新建目标并排期。")
 
     # Cognitive twin insights
     sample_count = int(profile.get("sampleCount") or 0)
@@ -2038,7 +2052,7 @@ def _compose_heartbeat_brief(
         )
 
     if insight_parts:
-        lines.append("🧠 认知洞察：" + "；".join(insight_parts) + "。")
+        lines.append("节奏洞察：" + "；".join(insight_parts) + "。")
 
     # Actionable WeChat simulator reply suggestions
     alert_codes = {str(a.get("ruleCode") or "") for a in alerts}
@@ -2057,18 +2071,18 @@ def _compose_heartbeat_brief(
 
     if has_friction_signal:
         lines.append(
-            "💬 下一步可直接回复：「帮我把受阻任务拆成5分钟微步」或「今天只学了30分钟，把后面两天顺延」"
-            "（调整均先生成待审提案，等你回复「确认执行」才落库）。"
+            "下一步可直接回复：「帮我把受阻任务拆成5分钟微步」或「今天只学了30分钟，把后面两天顺延」"
+            "（调整都会先起草待确认方案，等你回复「确认执行」后才会生效）。"
         )
     elif has_schedule_signal:
         lines.append(
-            "💬 下一步可直接回复：「今天只学了30分钟，把后面两天顺延」或「帮我把受阻任务拆成5分钟微步」"
-            "（调整均先生成待审提案，等你回复「确认执行」才落库）。"
+            "下一步可直接回复：「今天只学了30分钟，把后面两天顺延」或「帮我把受阻任务拆成5分钟微步」"
+            "（调整都会先起草待确认方案，等你回复「确认执行」后才会生效）。"
         )
     else:
         lines.append(
-            "💬 随时可以在这里回复「看看今天的告警和待办」、「今天只学了30分钟，把后面两天顺延」"
-            "或「帮我把受阻任务拆成5分钟微步」，我会先为你拟好待审提案。"
+            "随时可以在这里回复「看看今天的告警和待办」、「今天只学了30分钟，把后面两天顺延」"
+            "或「帮我把受阻任务拆成5分钟微步」，我会先为你拟好待确认方案。"
         )
 
     return _clip("\n".join(lines), 1480)
@@ -2174,7 +2188,7 @@ def dispatch_heartbeat_to_wechat(
             user_id=user.id,
             mode="SIMULATOR",
             status="BOUND",
-            display_name=DEFAULT_SIMULATOR_DISPLAY_NAME,
+            display_name=CLEAN_WECHAT_DISPLAY_NAME,
             recent_messages=[],
             last_active_at=now,
         )
@@ -2183,8 +2197,7 @@ def dispatch_heartbeat_to_wechat(
     else:
         if binding.mode == "SIMULATOR" and binding.status == "UNBOUND":
             binding.status = "BOUND"
-        if not binding.display_name:
-            binding.display_name = DEFAULT_SIMULATOR_DISPLAY_NAME
+        binding.display_name = sanitize_wechat_display_name(binding.display_name)
 
     wechat_message = HeartbeatWechatMessage(
         id=new_public_id(),
@@ -2210,6 +2223,7 @@ def dispatch_heartbeat_to_wechat(
 
 
 __all__ = [
+    "CLEAN_WECHAT_DISPLAY_NAME",
     "CONFIRM_PHRASE",
     "ActionCardResult",
     "HeartbeatDispatchOutcome",
@@ -2220,5 +2234,6 @@ __all__ = [
     "dispatch_heartbeat_to_wechat",
     "get_wechat_status_snapshot",
     "parse_confirmation_utterance",
+    "sanitize_wechat_display_name",
     "simulate_wechat_message",
 ]
