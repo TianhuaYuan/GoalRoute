@@ -143,11 +143,21 @@ def _extract_golden_windows(curve: list[dict[str, Any]]) -> list[str]:
     """Extract top contiguous high-energy windows formatted as HH:00-HH:00."""
     if not curve:
         return []
-    max_score = max(float(entry["score"]) for entry in curve)
+    scores = sorted(float(entry["score"]) for entry in curve)
+    max_score = scores[-1]
     if max_score <= 0.0:
         return []
 
-    threshold = max(0.70, round(max_score * 0.82, 4))
+    mid = len(scores) // 2
+    median = (
+        scores[mid]
+        if len(scores) % 2 == 1
+        else (scores[mid - 1] + scores[mid]) / 2.0
+    )
+    # Anchor threshold on median + 45% of dynamic range so both cold-start
+    # circadian priors (high baseline) and sparse observed dual-peak curves
+    # (low baseline, unequal primary/secondary peaks) surface all real peaks.
+    threshold = max(0.35, round(median + 0.45 * (max_score - median), 4))
     hot_hours = sorted(
         int(entry["hour"]) for entry in curve if float(entry["score"]) >= threshold
     )
@@ -391,6 +401,8 @@ def build_cognitive_profile(
             reason = f"体量达 {task.planned_minutes}m 且临近截止尚无执行记录"
         elif is_overdue_large:
             reason = f"已逾期且计划时长 {task.planned_minutes}m 偏大"
+        elif deferrals >= 1 and task.planned_minutes > 90:
+            reason = f"已顺延 {deferrals} 次且计划时长 {task.planned_minutes}m 偏大，建议拆分为小步"
 
         if reason is None:
             continue

@@ -61,25 +61,75 @@ def _iso_date(value: Any) -> str | None:
     return str(value)
 
 
+def _stage_field_value(raw: dict[str, Any], field: str) -> tuple[bool, Any]:
+    """Read a stage field from an audit/snapshot dict, accepting camelCase & alias keys."""
+    if field == "stageId":
+        for key in ("stageId", "stage_id"):
+            if key in raw:
+                return True, raw[key]
+        return False, None
+    if field == "order":
+        for key in ("order", "orderIndex", "order_index"):
+            if key in raw:
+                return True, raw[key]
+        return False, None
+    if field in raw:
+        return True, raw[field]
+    return False, None
+
+
+_TASK_FIELD_ALIASES: dict[str, tuple[str, ...]] = {
+    "taskId": ("taskId", "task_id"),
+    "title": ("title",),
+    "stageRef": ("stageRef", "stageId", "stage_ref", "stage_id"),
+    "parentTaskRef": ("parentTaskRef", "parentTaskId", "parent_task_ref", "parent_task_id"),
+    "status": ("status",),
+    "dueDate": ("dueDate", "due_date"),
+    "priority": ("priority",),
+    "plannedMinutes": ("plannedMinutes", "planned_minutes"),
+    "completionCriteria": ("completionCriteria", "completion_criteria"),
+}
+
+
+def _task_field_value(raw: dict[str, Any], field: str) -> tuple[bool, Any]:
+    """Read a task field from an audit/snapshot dict, accepting camelCase & alias keys."""
+    for key in _TASK_FIELD_ALIASES.get(field, (field,)):
+        if key in raw:
+            return True, raw[key]
+    return False, None
+
+
 def _normalize_stage(raw: dict[str, Any]) -> dict[str, Any]:
+    _, stage_id = _stage_field_value(raw, "stageId")
+    _, title = _stage_field_value(raw, "title")
+    _, order = _stage_field_value(raw, "order")
     return {
-        "stageId": str(raw["stageId"]),
-        "title": str(raw["title"]),
-        "order": int(raw["order"]),
+        "stageId": str(stage_id),
+        "title": str(title),
+        "order": int(order),
     }
 
 
 def _normalize_task(raw: dict[str, Any]) -> dict[str, Any]:
+    _, task_id = _task_field_value(raw, "taskId")
+    _, title = _task_field_value(raw, "title")
+    _, stage_ref = _task_field_value(raw, "stageRef")
+    _, parent_ref = _task_field_value(raw, "parentTaskRef")
+    _, status = _task_field_value(raw, "status")
+    _, due_date = _task_field_value(raw, "dueDate")
+    _, priority = _task_field_value(raw, "priority")
+    _, planned_minutes = _task_field_value(raw, "plannedMinutes")
+    _, criteria = _task_field_value(raw, "completionCriteria")
     return {
-        "taskId": str(raw["taskId"]),
-        "title": str(raw["title"]),
-        "stageRef": str(raw["stageRef"]),
-        "parentTaskRef": str(raw["parentTaskRef"]) if raw.get("parentTaskRef") is not None else None,
-        "status": str(raw["status"]),
-        "dueDate": _iso_date(raw.get("dueDate")),
-        "priority": str(raw["priority"]),
-        "plannedMinutes": int(raw["plannedMinutes"]),
-        "completionCriteria": str(raw["completionCriteria"]),
+        "taskId": str(task_id),
+        "title": str(title),
+        "stageRef": str(stage_ref),
+        "parentTaskRef": str(parent_ref) if parent_ref is not None else None,
+        "status": str(status),
+        "dueDate": _iso_date(due_date),
+        "priority": str(priority),
+        "plannedMinutes": int(planned_minutes),
+        "completionCriteria": "" if criteria is None else str(criteria),
     }
 
 
@@ -115,23 +165,24 @@ def load_owned_proposal(
 # --------------------------------------------------------------------------- #
 
 
-def _summarize_confirmation_group(
-    group: list[GoalAudit], proposal_meta: dict[int, tuple[str, str | None]]
-) -> tuple[str, str]:
-    proposal_id = next((row.proposal_id for row in group if row.proposal_id is not None), None)
-    mode, prop_summary = proposal_meta.get(proposal_id, ("ADJUSTMENT", None)) if proposal_id else ("ADJUSTMENT", None)
+def _unique_non_empty_reasons(group: list[GoalAudit]) -> list[str]:
+    return list(
+        dict.fromkeys(
+            row.reason.strip()
+            for row in group
+            if isinstance(row.reason, str) and row.reason.strip()
+        )
+    )
 
+
+def _format_change_counts(group: list[GoalAudit]) -> str:
     stage_creates = sum(1 for r in group if r.entity_type == "STAGE" and r.operation == "CREATE")
     stage_updates = sum(1 for r in group if r.entity_type == "STAGE" and r.operation == "UPDATE")
     task_creates = sum(1 for r in group if r.entity_type == "TASK" and r.operation == "CREATE")
-    task_updates = sum(1 for r in group if r.entity_type == "TASK" and r.operation == "UPDATE")
-
-    if mode == "INITIAL":
-        label = "初始蓝图确认"
-    elif prop_summary and ("回滚" in prop_summary or "rollback" in prop_summary.lower()):
-        label = "安全回滚确认"
-    else:
-        label = "方案调整确认"
+    task_updates = sum(
+        1 for r in group if r.entity_type == "TASK" and r.operation in ("UPDATE", "REOPEN")
+    )
+    log_ops = sum(1 for r in group if r.entity_type == "EXECUTION_LOG")
 
     parts: list[str] = []
     if stage_creates:
@@ -142,8 +193,37 @@ def _summarize_confirmation_group(
         parts.append(f"新增 {task_creates} 项任务")
     if task_updates:
         parts.append(f"更新 {task_updates} 项任务")
-    counts_text = "、".join(parts) if parts else f"应用 {len(group)} 项变更"
+    if log_ops:
+        parts.append(f"记录 {log_ops} 条执行日志")
+    return "、".join(parts) if parts else f"应用 {len(group)} 项变更"
 
+
+def _summarize_confirmation_group(
+    group: list[GoalAudit],
+    proposal_meta: dict[int, tuple[str, str | None]],
+    revision: int,
+) -> tuple[str, str]:
+    proposal_id = next((row.proposal_id for row in group if row.proposal_id is not None), None)
+    if proposal_id is not None:
+        mode, prop_summary = proposal_meta.get(proposal_id, ("ADJUSTMENT", None))
+    else:
+        is_initial_seed = revision == 1 or (
+            revision <= 2
+            and all(r.operation == "CREATE" for r in group)
+            and min(r.source_version_before for r in group) <= 1
+        )
+        mode = "INITIAL" if is_initial_seed else "ADJUSTMENT"
+        unique_reasons = _unique_non_empty_reasons(group)
+        prop_summary = unique_reasons[0] if len(unique_reasons) == 1 else None
+
+    if mode == "INITIAL":
+        label = "初始蓝图确认"
+    elif prop_summary and ("回滚" in prop_summary or "rollback" in prop_summary.lower()):
+        label = "安全回滚确认"
+    else:
+        label = "方案调整确认"
+
+    counts_text = _format_change_counts(group)
     if prop_summary:
         summary = f"{prop_summary}（{counts_text}）"
     else:
@@ -151,35 +231,86 @@ def _summarize_confirmation_group(
     return label, summary
 
 
-def _summarize_user_group(group: list[GoalAudit]) -> tuple[str, str]:
-    first = group[0]
-    after = first.after_snapshot if isinstance(first.after_snapshot, dict) else {}
-    before = first.before_snapshot if isinstance(first.before_snapshot, dict) else {}
+def _summarize_user_group(group: list[GoalAudit], revision: int) -> tuple[str, str]:
+    if len(group) == 1:
+        first = group[0]
+        after = first.after_snapshot if isinstance(first.after_snapshot, dict) else {}
+        before = first.before_snapshot if isinstance(first.before_snapshot, dict) else {}
 
-    if first.entity_type == "EXECUTION_LOG":
-        if first.operation == "LOG":
-            minutes = after.get("actualMinutes")
-            summary = f"记录执行耗时 {minutes} 分钟" if minutes is not None else "记录执行日志"
-            return "记录执行日志", summary
-        return "更正执行日志", "更正执行记录耗时或说明"
+        if first.entity_type == "EXECUTION_LOG":
+            if first.operation == "LOG":
+                minutes = after.get("actualMinutes")
+                summary = f"记录执行耗时 {minutes} 分钟" if minutes is not None else "记录执行日志"
+                return "记录执行日志", summary
+            return "更正执行日志", "更正执行记录耗时或说明"
 
-    if first.entity_type == "TASK":
-        title = str(after.get("title") or before.get("title") or first.entity_public_id)
-        if first.operation == "REOPEN":
-            return "重新打开任务", f"任务「{title}」重新打开"
-        old_status = before.get("status")
-        new_status = after.get("status")
-        if new_status == "COMPLETED" and old_status != "COMPLETED":
-            return "完成任务", f"完成任务「{title}」"
-        if new_status and old_status and new_status != old_status:
-            return "更新任务状态", f"任务「{title}」状态变更为 {new_status}"
-        return "编辑任务属性", f"更新任务「{title}」"
+        if first.entity_type == "TASK":
+            title = str(after.get("title") or before.get("title") or first.entity_public_id)
+            if first.operation == "CREATE":
+                return "新增任务", f"新增任务「{title}」"
+            if first.operation == "REOPEN":
+                return "重新打开任务", f"任务「{title}」重新打开"
+            old_status = before.get("status")
+            new_status = after.get("status")
+            if new_status == "COMPLETED" and old_status != "COMPLETED":
+                return "完成任务", f"完成任务「{title}」"
+            if new_status and old_status and new_status != old_status:
+                return "更新任务状态", f"任务「{title}」状态变更为 {new_status}"
+            old_due = _iso_date(before.get("dueDate") if "dueDate" in before else before.get("due_date"))
+            new_due = _iso_date(after.get("dueDate") if "dueDate" in after else after.get("due_date"))
+            if old_due and new_due and new_due > old_due:
+                return "调整任务排期", f"任务「{title}」截止日期顺延至 {new_due}"
+            return "编辑任务属性", f"更新任务「{title}」"
 
-    if first.entity_type == "GOAL":
-        title = str(after.get("title") or before.get("title") or first.entity_public_id)
-        return "更新目标属性", f"更新目标「{title}」配置"
+        if first.entity_type == "STAGE":
+            title = str(after.get("title") or before.get("title") or first.entity_public_id)
+            if first.operation == "CREATE":
+                return "新增阶段", f"新增阶段「{title}」"
+            return "编辑阶段", f"更新阶段「{title}」"
 
-    return "版本变更", f"共变更 {len(group)} 项记录"
+        if first.entity_type == "GOAL":
+            title = str(after.get("title") or before.get("title") or first.entity_public_id)
+            return "更新目标属性", f"更新目标「{title}」配置"
+
+        return "版本变更", f"共变更 {len(group)} 项记录"
+
+    # Multi-item user revision frame
+    counts_text = _format_change_counts(group)
+    unique_reasons = _unique_non_empty_reasons(group)
+    shared_reason = unique_reasons[0] if len(unique_reasons) == 1 else None
+
+    if revision == 1 and all(r.operation == "CREATE" for r in group):
+        label = "初始计划建立"
+    else:
+        has_task_create = any(r.entity_type == "TASK" and r.operation == "CREATE" for r in group)
+        has_task_update = any(
+            r.entity_type == "TASK" and r.operation in ("UPDATE", "REOPEN") for r in group
+        )
+        has_status_progress = False
+        has_deferral = False
+        for r in group:
+            if r.entity_type != "TASK":
+                continue
+            b_snap = r.before_snapshot if isinstance(r.before_snapshot, dict) else {}
+            a_snap = r.after_snapshot if isinstance(r.after_snapshot, dict) else {}
+            if a_snap.get("status") and a_snap.get("status") != b_snap.get("status"):
+                has_status_progress = True
+            b_due = _iso_date(b_snap.get("dueDate") if "dueDate" in b_snap else b_snap.get("due_date"))
+            a_due = _iso_date(a_snap.get("dueDate") if "dueDate" in a_snap else a_snap.get("due_date"))
+            if b_due and a_due and a_due > b_due:
+                has_deferral = True
+
+        if has_task_create and not has_task_update:
+            label = "新增计划任务"
+        elif has_status_progress:
+            label = "推进任务状态"
+        elif has_deferral:
+            label = "调整任务排期"
+        else:
+            label = "批量更新计划"
+
+    summary = f"{shared_reason}（{counts_text}）" if shared_reason else counts_text
+    return label, summary
 
 
 def build_timeline_frames(session: Session, goal: Goal, user: User) -> dict[str, Any]:
@@ -214,54 +345,70 @@ def build_timeline_frames(session: Session, goal: Goal, user: User) -> dict[str,
             proposal_meta[prop_id] = (mode, prop_summary)
 
     frames: list[dict[str, Any]] = []
-    if 1 not in grouped:
-        frames.append(
-            {
-                "revision": 1,
-                "sourceVersion": source_version(1),
-                "actor": "USER",
-                "label": "初始目标创建",
-                "summary": f"创建目标「{goal.title}」",
-                "changedCount": 0,
-                "createdAt": goal.created_at,
-            }
-        )
+    last_created_at = goal.created_at
 
-    for rev in sorted(grouped):
-        group = grouped[rev]
-        actor: TimelineActor = (
-            "CONFIRMATION" if any(row.actor == "CONFIRMATION" for row in group) else "USER"
-        )
-        if actor == "CONFIRMATION":
-            label, summary = _summarize_confirmation_group(group, proposal_meta)
+    for rev in range(1, goal.revision + 1):
+        group = grouped.get(rev)
+        if group:
+            actor: TimelineActor = (
+                "CONFIRMATION" if any(row.actor == "CONFIRMATION" for row in group) else "USER"
+            )
+            if actor == "CONFIRMATION":
+                label, summary = _summarize_confirmation_group(group, proposal_meta, rev)
+            else:
+                label, summary = _summarize_user_group(group, rev)
+            created_at = max(row.created_at for row in group)
+            last_created_at = created_at
+            frames.append(
+                {
+                    "revision": rev,
+                    "sourceVersion": source_version(rev),
+                    "actor": actor,
+                    "label": label,
+                    "summary": summary,
+                    "changedCount": len(group),
+                    "createdAt": created_at,
+                }
+            )
+        elif rev == 1:
+            frames.append(
+                {
+                    "revision": 1,
+                    "sourceVersion": source_version(1),
+                    "actor": "USER",
+                    "label": "初始目标创建",
+                    "summary": f"创建目标「{goal.title}」",
+                    "changedCount": 0,
+                    "createdAt": goal.created_at,
+                }
+            )
+            last_created_at = goal.created_at
+        elif rev == goal.revision:
+            frames.append(
+                {
+                    "revision": goal.revision,
+                    "sourceVersion": source_version(goal.revision),
+                    "actor": "USER",
+                    "label": "当前正式版本",
+                    "summary": f"当前版本 {source_version(goal.revision)}",
+                    "changedCount": 0,
+                    "createdAt": goal.updated_at,
+                }
+            )
+            last_created_at = goal.updated_at
         else:
-            label, summary = _summarize_user_group(group)
-        frames.append(
-            {
-                "revision": rev,
-                "sourceVersion": source_version(rev),
-                "actor": actor,
-                "label": label,
-                "summary": summary,
-                "changedCount": len(group),
-                "createdAt": max(row.created_at for row in group),
-            }
-        )
+            frames.append(
+                {
+                    "revision": rev,
+                    "sourceVersion": source_version(rev),
+                    "actor": "USER",
+                    "label": "历史版本快照",
+                    "summary": f"版本 {source_version(rev)}",
+                    "changedCount": 0,
+                    "createdAt": last_created_at,
+                }
+            )
 
-    if goal.revision > 1 and goal.revision not in grouped:
-        frames.append(
-            {
-                "revision": goal.revision,
-                "sourceVersion": source_version(goal.revision),
-                "actor": "USER",
-                "label": "当前正式版本",
-                "summary": f"当前版本 {source_version(goal.revision)}",
-                "changedCount": 0,
-                "createdAt": goal.updated_at,
-            }
-        )
-
-    frames.sort(key=lambda item: int(item["revision"]))
     return {
         "goalId": goal.public_id,
         "currentVersion": source_version(goal.revision),
@@ -394,16 +541,18 @@ def reconstruct_snapshot(
             if audit.operation == "CREATE":
                 stages_by_id.pop(entity_id, None)
             elif audit.operation == "UPDATE" and before is not None:
+                has_title, before_title = _stage_field_value(before, "title")
+                has_order, before_order = _stage_field_value(before, "order")
                 if entity_id in stages_by_id:
-                    if "title" in before and before["title"] is not None:
-                        stages_by_id[entity_id]["title"] = str(before["title"])
-                    if "order" in before and before["order"] is not None:
-                        stages_by_id[entity_id]["order"] = int(before["order"])
-                elif "title" in before and "order" in before:
+                    if has_title and before_title is not None:
+                        stages_by_id[entity_id]["title"] = str(before_title)
+                    if has_order and before_order is not None:
+                        stages_by_id[entity_id]["order"] = int(before_order)
+                elif has_title and has_order and before_title is not None and before_order is not None:
                     stages_by_id[entity_id] = {
                         "stageId": entity_id,
-                        "title": str(before["title"]),
-                        "order": int(before["order"]),
+                        "title": str(before_title),
+                        "order": int(before_order),
                     }
         elif audit.entity_type == "TASK":
             if audit.operation == "CREATE":
@@ -412,9 +561,9 @@ def reconstruct_snapshot(
                 if entity_id in tasks_by_id:
                     target_task = tasks_by_id[entity_id]
                     for field in TASK_FIELDS:
-                        if field not in before:
+                        found, val = _task_field_value(before, field)
+                        if not found:
                             continue
-                        val = before[field]
                         if field == "dueDate":
                             target_task[field] = _iso_date(val)
                         elif field == "plannedMinutes" and val is not None:
@@ -423,8 +572,14 @@ def reconstruct_snapshot(
                             target_task[field] = str(val) if val is not None else None
                         elif val is not None:
                             target_task[field] = str(val)
-                elif all(k in before for k in ("title", "stageRef", "status", "priority", "plannedMinutes", "completionCriteria")):
-                    tasks_by_id[entity_id] = _normalize_task({"taskId": entity_id, **before})
+                else:
+                    has_title, _ = _task_field_value(before, "title")
+                    has_stage, _ = _task_field_value(before, "stageRef")
+                    has_status, _ = _task_field_value(before, "status")
+                    has_prio, _ = _task_field_value(before, "priority")
+                    has_mins, _ = _task_field_value(before, "plannedMinutes")
+                    if has_title and has_stage and has_status and has_prio and has_mins:
+                        tasks_by_id[entity_id] = _normalize_task({"taskId": entity_id, **before})
 
     stages, tasks = _sort_snapshot(list(stages_by_id.values()), list(tasks_by_id.values()))
     return {
