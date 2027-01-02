@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  ArrowRight,
   ArrowUp,
+  ArrowUpRight,
+  Braces,
+  Check,
+  ChevronRight,
+  Copy,
   MessageSquare,
-  ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   X,
   Zap,
 } from 'lucide-react';
@@ -25,6 +32,7 @@ import {
   ThoughtChainCapsule,
 } from './agui/ChatStreamView';
 import { GenUiCardRenderer } from './agui/GenerativeCards';
+import { useXrayMode } from './agui/useXrayMode';
 import type { GoalRouteWhiteboxEvent } from './agui/wsClient';
 
 export interface AssistantChatWorkspaceProps {
@@ -64,17 +72,102 @@ export interface AssistantChatWorkspaceProps {
   }) => void;
 }
 
-const EMPTY_STARTERS = [
-  '看看我有哪些任务快到期了',
-  '把当前目标里受阻的任务梳理一下',
-  '帮我为当前目标起草一份排期方案',
+interface EmptyStarter {
+  lead: string;
+  tail: string;
+  prompt: string;
+}
+
+const EMPTY_STARTERS_WITH_GOALS: EmptyStarter[] = [
+  {
+    lead: '看看快到期的任务',
+    tail: '按紧迫度排个先后顺序',
+    prompt: '看看我有哪些任务快到期了',
+  },
+  {
+    lead: '把卡住的任务拆成 5 分钟起步',
+    tail: '先迈出零阻力第一步',
+    prompt: '把当前目标里受阻的任务拆成 5 分钟起步',
+  },
+  {
+    lead: '重新理一下这周排期',
+    tail: '不打乱已完成记录，确认后再保存',
+    prompt: '帮我为当前目标起草一份排期方案',
+  },
+];
+
+const EMPTY_STARTERS_ZERO_GOALS: EmptyStarter[] = [
+  {
+    lead: '从零定一个 8 周目标',
+    tail: '先拆成每周可执行的小步',
+    prompt: '帮我从零定一个 8 周可执行的新目标',
+  },
+  {
+    lead: '测算每周可用时长',
+    tail: '每周 5 小时怎么安排最稳妥',
+    prompt: '帮我测算每周可用时长与负荷安排',
+  },
+  {
+    lead: '5 分钟起步防拖延',
+    tail: '把最难开头的事拆成第一步',
+    prompt: '把拖延的任务拆成 5 分钟起步',
+  },
 ];
 
 export type CopilotQuickScenario = 'capacity_tune' | 'friction_break' | 'approval_diff';
 
+interface ProtocolFrameEntry {
+  id: string;
+  seq: number;
+  protocol: 'AG-UI' | 'A2UI';
+  type: 'CUSTOM';
+  name: GoalRouteWhiteboxEvent['name'];
+  timestamp: string;
+  summary: string;
+  value: GoalRouteWhiteboxEvent['value'];
+}
+
+function formatFrameTime(timestamp?: number): string {
+  const date = timestamp ? new Date(timestamp) : new Date();
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  const ms = String(date.getMilliseconds()).padStart(3, '0');
+  return `${hh}:${mm}:${ss}.${ms}`;
+}
+
+function summarizeProtocolEvent(event: GoalRouteWhiteboxEvent): string {
+  switch (event.name) {
+    case 'goalroute.control_step':
+      return `stepKey=${event.value.stepKey} · ${event.value.status}${
+        event.value.durationMs !== undefined ? ` · ${event.value.durationMs}ms` : ''
+      }`;
+    case 'goalroute.memory_recall':
+      return `memories=${event.value.items.length || event.value.memoryIds.length}${
+        event.value.optimismRatio !== undefined
+          ? ` · optimismRatio=${event.value.optimismRatio.toFixed(2)}x`
+          : ' · no-history'
+      }`;
+    case 'goalroute.solver_telemetry':
+      return `CP-SAT ${event.value.solverStatus} · ${event.value.solveTimeMs}ms · variants=${event.value.variantsCount}`;
+    case 'goalroute.critic_eval':
+      return `Critic R${event.value.round}/${event.value.maxRounds} · ${event.value.overallScore}/${event.value.passScore} (${event.value.status})`;
+    case 'goalroute.guardrail_eval': {
+      const tiers = Array.from(new Set(event.value.checks.map((c) => c.tier))).join('/');
+      return `Guardrail ${event.value.overall}${tiers ? ` · ${tiers}` : ''}`;
+    }
+    case 'goalroute.gen_ui_card':
+      return `cardType=${event.value.cardType} · "${event.value.title}"`;
+  }
+}
+
 /**
- * 构造本地高保真白盒事件流（离线 / mock 演示或副驾控制条触发），
- * 严格遵循共享契约 §4 的 6 类 `goalroute.*` 载荷，并经 `onWhiteboxEvent` 向上广播。
+ * 构造本地高保真白盒事件流（离线 / mock 演示或副驾快捷触发），
+ * 严格遵循共享契约 §4 的 `goalroute.*` 载荷，并经 `onWhiteboxEvent` 向上广播。
+ *
+ * 诚实零样本铁律：
+ * - 当 `context.goal` 为空（0 目标新账号）或 `completedTasks === 0` 时，
+ *   绝对不虚构「已锁定 X 项已完成任务」或「1.38× 乐观系数」。
  */
 export function buildDemoWhiteboxSequence(
   scenario: CopilotQuickScenario,
@@ -83,89 +176,114 @@ export function buildDemoWhiteboxSequence(
     task?: V2TaskItem | null;
   } = {},
 ): GoalRouteWhiteboxEvent[] {
-  const goalTitle = context.goal?.title ?? '三个月掌握 Python 与 FastAPI 工程实战';
-  const goalId = context.goal?.id ?? 'goal-python-fastapi';
+  const now = Date.now();
+  const hasRealGoal = Boolean(context.goal);
+  const completedTasks = context.goal?.completedTasks ?? 0;
+  const hasCompletedHistory = hasRealGoal && completedTasks > 0;
+
+  const goalTitle = context.goal?.title ?? '尚未创建目标';
+  const goalId = context.goal?.id ?? 'draft-first-goal';
   const weeklyMinutes = context.goal?.weeklyCapacityMinutes ?? 300;
-  const sourceVersion = context.goal?.sourceVersion ?? 'sv-7';
-  const taskTitle = context.task?.title ?? '排查异步任务闭包捕获与依赖注入问题';
-  const taskId = context.task?.id ?? 'task-closure-debug';
+  const sourceVersion = context.goal?.sourceVersion ?? (hasRealGoal ? 'sv-1' : 'draft-0');
+  const taskTitle = context.task?.title ?? (hasRealGoal ? '当前受阻的关键任务' : '写下你的第一个目标');
+  const taskId = context.task?.id ?? 'draft-first-task';
+
+  const memoryEvent: GoalRouteWhiteboxEvent = hasCompletedHistory
+    ? {
+        name: 'goalroute.memory_recall',
+        timestamp: now + 14,
+        value: {
+          memoryIds: ['mem-habit-01', 'mem-pref-02', 'mem-lesson-03'],
+          optimismRatio: 1.38,
+          items: [
+            {
+              memoryId: 'mem-habit-01',
+              kind: 'HABIT',
+              content: '超过 90 分钟的任务更容易拖延，拆小后完成率更高。',
+            },
+            {
+              memoryId: 'mem-pref-02',
+              kind: 'PREFERENCE',
+              content: '上午与晚间 2 小时专注度更稳，周末适合保留缓冲。',
+            },
+            {
+              memoryId: 'mem-lesson-03',
+              kind: 'LESSON',
+              content: '卡住时先用 5 分钟写最小起步步骤，能明显降低开始阻力。',
+            },
+          ],
+        },
+      }
+    : {
+        name: 'goalroute.memory_recall',
+        timestamp: now + 14,
+        value: {
+          memoryIds: [],
+          items: [],
+        },
+      };
 
   const baseSteps: GoalRouteWhiteboxEvent[] = [
     {
       name: 'goalroute.control_step',
+      timestamp: now,
       value: {
         stepKey: 'snapshot_read',
-        label: '快照读取',
+        label: '读取当前计划',
         status: 'passed',
         durationMs: 14,
-        detail: { sourceVersion, goalId },
+        detail: { sourceVersion, goalId, hasRealGoal, completedTasks },
       },
     },
-    {
-      name: 'goalroute.memory_recall',
-      value: {
-        memoryIds: ['mem-habit-01', 'mem-pref-02', 'mem-lesson-03'],
-        optimismRatio: 1.38,
-        items: [
-          {
-            memoryId: 'mem-habit-01',
-            kind: 'HABIT',
-            content: '历史执行估算平均偏乐观 1.38×，超过 90 分钟的任务顺延率达 62%。',
-          },
-          {
-            memoryId: 'mem-pref-02',
-            kind: 'PREFERENCE',
-            content: '黄金专注时段集中在 09:00–11:30 与 19:30–21:30，周末保留半天缓冲。',
-          },
-          {
-            memoryId: 'mem-lesson-03',
-            kind: 'LESSON',
-            content: '遇到受阻编码任务时，先切出 5 分钟可运行最小脚本可显著提升启动率。',
-          },
-        ],
-      },
-    },
+    memoryEvent,
     {
       name: 'goalroute.control_step',
+      timestamp: now + 36,
       value: {
         stepKey: 'memory_calibrate',
-        label: '记忆校准',
+        label: hasCompletedHistory ? '参考你的习惯节奏' : '按默认 1:1 节奏估算',
         status: 'passed',
         durationMs: 22,
-        detail: { optimismRatio: 1.38 },
+        detail: hasCompletedHistory
+          ? { optimismRatio: 1.38, sampleCount: completedTasks }
+          : { sampleCount: 0, note: '暂无历史完成记录' },
       },
     },
     {
       name: 'goalroute.control_step',
+      timestamp: now + 180,
       value: {
         stepKey: 'llm_draft',
-        label: '方案草案',
+        label: '起草排期建议',
         status: 'passed',
         durationMs: 185,
       },
     },
     {
       name: 'goalroute.solver_telemetry',
+      timestamp: now + 218,
       value: {
         solverStatus: 'OPTIMAL',
         solveTimeMs: 38,
         optimalityGap: 0,
         conflict: null,
-        variantsCount: 3,
+        variantsCount: hasRealGoal ? 3 : 1,
       },
     },
     {
       name: 'goalroute.control_step',
+      timestamp: now + 220,
       value: {
         stepKey: 'cpsat_solve',
-        label: 'CP-SAT 求解',
+        label: '测算时间排布',
         status: 'passed',
         durationMs: 38,
-        detail: { solverStatus: 'OPTIMAL', variantsCount: 3 },
+        detail: { solverStatus: 'OPTIMAL', variantsCount: hasRealGoal ? 3 : 1 },
       },
     },
     {
       name: 'goalroute.critic_eval',
+      timestamp: now + 332,
       value: {
         round: 2,
         maxRounds: 3,
@@ -181,19 +299,24 @@ export function buildDemoWhiteboxSequence(
         },
         findings: [
           {
-            scenario: '周中加班突发挤占',
+            scenario: hasRealGoal ? '周中临时加班挤占' : '新目标首周起步',
             score: 84,
-            vulnerability: '第 2 周单日工时接近 120m 上限',
-            minimumChange: '已为次要任务增加 2 天顺延缓冲并锁定已完成任务',
+            vulnerability: hasRealGoal
+              ? '第 2 周单日投入偏满'
+              : '尚未积累历史完成记录，首周目标不宜排得过满',
+            minimumChange: hasCompletedHistory
+              ? '已为次要任务留出 2 天缓冲并保持已完成任务只读'
+              : '建议先从每周 5 小时起步，完成首批任务后再自动校准节奏',
           },
         ],
       },
     },
     {
       name: 'goalroute.control_step',
+      timestamp: now + 334,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝对抗审稿',
+        label: '复核排期风险',
         status: 'revised',
         durationMs: 112,
         detail: { round: 2, overallScore: 88 },
@@ -201,38 +324,42 @@ export function buildDemoWhiteboxSequence(
     },
     {
       name: 'goalroute.guardrail_eval',
+      timestamp: now + 350,
       value: {
         overall: 'pass',
         checks: [
           {
             id: 'gr-completed-keep',
-            label: '已完成任务锁定 KEEP',
+            label: hasCompletedHistory
+              ? `已完成任务保护（${completedTasks} 项）`
+              : '已完成任务保护（当前 0 项）',
             tier: 'L3',
             status: 'pass',
-            message: '全部已完成任务保持只读',
+            message: hasCompletedHistory ? '全部已完成任务保持只读' : '当前无已完成任务，0 项锁定',
           },
           {
             id: 'gr-capacity-bound',
-            label: '周容量边界校验',
+            label: '每周时长上限校验',
             tier: 'L1',
             status: 'pass',
-            message: '校准后负荷均在可控阈值内',
+            message: '安排均在每周可用时长内',
           },
           {
             id: 'gr-confirm-gate',
-            label: '先审后写事务门禁',
+            label: '先确认再保存',
             tier: 'L2',
             status: 'pass',
-            message: '写入须经 Confirm Apply 单事务落库',
+            message: '需你点击确认后才会写入计划',
           },
         ],
       },
     },
     {
       name: 'goalroute.control_step',
+      timestamp: now + 366,
       value: {
         stepKey: 'proposal_stage',
-        label: '提案暂存',
+        label: '整理变更预览',
         status: 'passed',
         durationMs: 16,
       },
@@ -244,21 +371,25 @@ export function buildDemoWhiteboxSequence(
       ...baseSteps,
       {
         name: 'goalroute.gen_ui_card',
+        timestamp: now + 380,
         value: {
           cardType: 'capacity_tune',
-          title: '周容量沙盘调参',
+          title: '每周投入微调',
           data: {
             goalId,
-            goalTitle,
+            goalTitle: hasRealGoal ? goalTitle : '暂无已创建目标，先设定你的每周投入',
             weeklyAvailableMinutes: weeklyMinutes,
-            optimismRatio: 1.38,
-            calibrationApplied: true,
-            weeklyLoads: [
-              { label: '第 1 周', plannedMinutes: 210 },
-              { label: '第 2 周', plannedMinutes: 270 },
-              { label: '第 3 周', plannedMinutes: 240 },
-              { label: '第 4 周', plannedMinutes: 180 },
-            ],
+            ...(hasCompletedHistory ? { optimismRatio: 1.38 } : { optimismRatio: 1 }),
+            hasHistory: hasCompletedHistory,
+            calibrationApplied: hasCompletedHistory,
+            weeklyLoads: hasRealGoal
+              ? [
+                  { label: '第 1 周', plannedMinutes: 210 },
+                  { label: '第 2 周', plannedMinutes: 270 },
+                  { label: '第 3 周', plannedMinutes: 240 },
+                  { label: '第 4 周', plannedMinutes: 180 },
+                ]
+              : [],
           },
         },
       },
@@ -270,31 +401,52 @@ export function buildDemoWhiteboxSequence(
       ...baseSteps,
       {
         name: 'goalroute.gen_ui_card',
+        timestamp: now + 380,
         value: {
           cardType: 'friction_break',
-          title: '防拖延 5 分钟微步粉碎',
+          title: '5 分钟起步拆解',
           data: {
             taskId,
             goalId,
             taskTitle,
-            diagnosis: `任务「${taskTitle}」体量偏大且存在阻滞风险，建议拆出 5 分钟零阻力起步步并保留验收闭环。`,
-            microSteps: [
-              {
-                title: '新建最小复现脚本并写出 3 个核心函数签名',
-                plannedMinutes: 5,
-                completionCriteria: '文件可被正常导入且终端零语法报错',
-              },
-              {
-                title: '补齐核心状态闭包并打印断言结果',
-                plannedMinutes: 20,
-                completionCriteria: '终端稳定输出 3 组预期断言',
-              },
-              {
-                title: '回填主模块并跑通 1 条自动化单测',
-                plannedMinutes: 35,
-                completionCriteria: '对应测试用例全部通过',
-              },
-            ],
+            diagnosis: hasRealGoal
+              ? `任务「${taskTitle}」起步门槛偏高，先切出一个 5 分钟就能动手的起点，跑通后再推进后续步骤。`
+              : '当前还没有已创建的任务，先花 5 分钟写下你最想推进的第一个目标方向。',
+            microSteps: hasRealGoal
+              ? [
+                  {
+                    title: '新建最小复现脚本并写出 3 个核心步骤标题',
+                    plannedMinutes: 5,
+                    completionCriteria: '文件可打开且列清起步动作',
+                  },
+                  {
+                    title: '补齐核心实现并验证 1 组预期输出',
+                    plannedMinutes: 20,
+                    completionCriteria: '本地跑通关键结果',
+                  },
+                  {
+                    title: '合并回主任务并补充验证记录',
+                    plannedMinutes: 35,
+                    completionCriteria: '验收标准全部达成',
+                  },
+                ]
+              : [
+                  {
+                    title: '写下 1 句话目标与期望完成日期',
+                    plannedMinutes: 5,
+                    completionCriteria: '明确你想达成的结果与截止时间',
+                  },
+                  {
+                    title: '估算每周能稳定投入的小时数',
+                    plannedMinutes: 10,
+                    completionCriteria: '定出一个不透支的每周预算',
+                  },
+                  {
+                    title: '列出本周可落地的第 1 个具体动作',
+                    plannedMinutes: 15,
+                    completionCriteria: '任务拆到 60 分钟内可完成',
+                  },
+                ],
           },
         },
       },
@@ -305,36 +457,60 @@ export function buildDemoWhiteboxSequence(
     ...baseSteps,
     {
       name: 'goalroute.gen_ui_card',
+      timestamp: now + 380,
       value: {
         cardType: 'approval_diff',
-        title: '排期调整提案 Diff 审批',
+        title: hasRealGoal ? '排期调整确认' : '首个目标起步预览',
         data: {
-          proposalId: 'prop-copilot-preview',
+          proposalId: hasRealGoal ? 'prop-copilot-preview' : 'prop-first-goal-preview',
           sourceVersion,
-          summary: `${goalTitle} · 均衡负荷重排与微步补齐`,
+          summary: hasRealGoal
+            ? `${goalTitle} · 平衡负荷并拆出 5 分钟起步`
+            : '暂无历史完成记录，先从创建第一个目标开始',
           guardrailTier: 'L2',
           guardrailStatus: 'pass',
-          guardrailMessage: '已通过 L0–L3 全量护栏检查，Confirm Apply 单事务原子落库。',
-          lockedCompletedCount: context.goal?.completedTasks ?? 3,
-          diffs: [
-            {
-              label: '每周可用容量',
-              before: `${weeklyMinutes}m / 周`,
-              after: `${Math.min(720, weeklyMinutes + 60)}m / 周`,
-              operation: 'UPDATE',
-            },
-            {
-              label: '5 分钟起步微步子任务',
-              after: '新建 3 个微步（共 60m）',
-              operation: 'CREATE',
-            },
-            {
-              label: '已完成里程碑任务',
-              after: '保留原记录与执行日志',
-              operation: 'KEEP',
-              lockedKeep: true,
-            },
-          ],
+          guardrailMessage: hasCompletedHistory
+            ? '确认后将一次写入全部变更，不会改动已完成任务。'
+            : hasRealGoal
+              ? '当前尚无已完成任务（0 项锁定），确认后将保存这份排期调整。'
+              : '当前账号还没有目标与历史完成记录（0 项锁定），先创建第一个目标再开始排期。',
+          lockedCompletedCount: hasCompletedHistory ? completedTasks : 0,
+          diffs: hasRealGoal
+            ? [
+                {
+                  label: '每周可用时长',
+                  before: `${weeklyMinutes}m / 周`,
+                  after: `${Math.min(720, weeklyMinutes + 60)}m / 周`,
+                  operation: 'UPDATE',
+                },
+                {
+                  label: '5 分钟起步小步',
+                  after: '新增 3 个小步（共 60m）',
+                  operation: 'CREATE',
+                },
+                ...(hasCompletedHistory
+                  ? [
+                      {
+                        label: `已完成任务（${completedTasks} 项）`,
+                        after: '保持只读，原样保留',
+                        operation: 'KEEP' as const,
+                        lockedKeep: true,
+                      },
+                    ]
+                  : []),
+              ]
+            : [
+                {
+                  label: '首个目标草案',
+                  after: '待创建（每周建议 300m 起步）',
+                  operation: 'CREATE',
+                },
+                {
+                  label: '历史节奏校准',
+                  after: '暂无历史完成记录，默认 1:1 估算',
+                  operation: 'CREATE',
+                },
+              ],
         },
       },
     },
@@ -342,10 +518,45 @@ export function buildDemoWhiteboxSequence(
 }
 
 function inferScenarioFromPrompt(content: string): CopilotQuickScenario | null {
-  if (/拖延|微步|受阻|卡住|启动/.test(content)) return 'friction_break';
-  if (/容量|时长|负荷|周投入|调参/.test(content)) return 'capacity_tune';
+  if (/拖延|微步|受阻|卡住|启动|起步/.test(content)) return 'friction_break';
+  if (/容量|时长|负荷|周投入|调参|小时/.test(content)) return 'capacity_tune';
   if (/方案|排期|审批|对比|diff/i.test(content)) return 'approval_diff';
   return null;
+}
+
+/**
+ * 模块级弱引用集合：记录本组件广播给父级的本地演示事件对象。
+ * 即使右侧 AI 副驾分屏卸载后重新挂载，也能精准过滤父级 `whiteboxEvents` 里残留的旧本地事件，
+ * 彻底杜绝关闭重开或新建对话时旧卡与帧数回流叠加。
+ */
+const EMITTED_LOCAL_WHITEBOX_EVENTS = new WeakSet<GoalRouteWhiteboxEvent>();
+
+function synthesizeFramesFromState(state: ChatState): GoalRouteWhiteboxEvent[] {
+  const frames: GoalRouteWhiteboxEvent[] = [];
+  for (const step of state.controlSteps) {
+    frames.push({ name: 'goalroute.control_step', value: step });
+  }
+  for (const recall of state.memoryRecalls) {
+    frames.push({ name: 'goalroute.memory_recall', value: recall });
+  }
+  if (state.latestSolverTelemetry) {
+    frames.push({ name: 'goalroute.solver_telemetry', value: state.latestSolverTelemetry });
+  }
+  if (state.latestCriticEval) {
+    frames.push({ name: 'goalroute.critic_eval', value: state.latestCriticEval });
+  }
+  if (state.latestGuardrailEval) {
+    frames.push({ name: 'goalroute.guardrail_eval', value: state.latestGuardrailEval });
+  }
+  for (const item of state.items) {
+    if (item.kind === 'gen_ui_card') {
+      frames.push({
+        name: 'goalroute.gen_ui_card',
+        value: { cardType: item.cardType, title: item.title, data: item.data },
+      });
+    }
+  }
+  return frames;
 }
 
 export function AssistantChatWorkspace({
@@ -370,55 +581,174 @@ export function AssistantChatWorkspace({
   streamState,
   onGenUiAction,
 }: AssistantChatWorkspaceProps) {
+  const reduceMotion = useReducedMotion();
+  const docXray = useXrayMode();
+  const [manualXray, setManualXray] = useState<boolean | null>(null);
+  const [copiedFrames, setCopiedFrames] = useState(false);
+
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [deferredActionIds, setDeferredActionIds] = useState<Set<string>>(() => new Set());
   const [activeScenario, setActiveScenario] = useState<CopilotQuickScenario | null>(null);
   const [localWhiteboxEvents, setLocalWhiteboxEvents] = useState<GoalRouteWhiteboxEvent[]>([]);
   const [lastGenUiNotice, setLastGenUiNotice] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+
   const boundGoal = goals.find((g) => g.id === session?.goalId) ?? goals[0] ?? null;
   const messageCount = session?.messages.length ?? 0;
+  const currentSessionId = session?.id ?? null;
 
-  // 合并外部流状态、外部白盒事件与本地演示白盒事件（避免父级回传或双源并行时重复渲染）
-  const effectiveWhiteboxState = useMemo<ChatState>(() => {
-    const streamHasWhitebox = Boolean(
-      streamState &&
-        (streamState.controlSteps.length > 0 ||
-          streamState.memoryRecalls.length > 0 ||
-          streamState.latestCriticEval !== null ||
-          streamState.latestSolverTelemetry !== null ||
-          streamState.latestGuardrailEval !== null ||
-          streamState.items.some((item) => item.kind === 'gen_ui_card')),
-    );
-    const base = streamState ?? initialState;
-    const applyExternalEvents =
-      !streamHasWhitebox && Boolean(whiteboxEvents && whiteboxEvents.length > 0);
-    const withExternal = applyExternalEvents
-      ? reduceWhiteboxEvents(whiteboxEvents!, base)
-      : base;
-    if (localWhiteboxEvents.length === 0) return withExternal;
-    const reflectedSet = applyExternalEvents ? new Set(whiteboxEvents) : null;
-    const unreflectedLocal = reflectedSet
-      ? localWhiteboxEvents.filter((event) => !reflectedSet.has(event))
-      : localWhiteboxEvents;
-    return unreflectedLocal.length > 0
-      ? reduceWhiteboxEvents(unreflectedLocal, withExternal)
-      : withExternal;
-  }, [streamState, whiteboxEvents, localWhiteboxEvents]);
+  // 全局 `data-xray` 变更时重置手动覆盖，确保快捷键 ⇧X 始终即时生效
+  useEffect(() => {
+    setManualXray(null);
+  }, [docXray]);
 
-  const genUiItems = useMemo(
-    () =>
-      effectiveWhiteboxState.items.filter(
-        (item): item is Extract<ChatState['items'][number], { kind: 'gen_ui_card' }> =>
-          item.kind === 'gen_ui_card',
-      ),
-    [effectiveWhiteboxState.items],
+  const xrayOpen = manualXray ?? docXray;
+
+  // 切换会话时清理本地演示事件与提示，防止跨会话串卡
+  useEffect(() => {
+    setLocalWhiteboxEvents([]);
+    setActiveScenario(null);
+    setLastGenUiNotice(null);
+    setDeferredActionIds(new Set());
+  }, [currentSessionId]);
+
+  // 1) 用模块级 WeakSet 剥离父级回传的旧本地演示事件（跨分屏开关卸载/重挂依然生效）
+  const filteredExternalEvents = useMemo(
+    () => (whiteboxEvents ?? []).filter((ev) => !EMITTED_LOCAL_WHITEBOX_EVENTS.has(ev)),
+    [whiteboxEvents],
   );
+
+  // 2) 切换/新建 session?.id 时记录外部事件基线偏移，严格隔离上一会话残留白盒事件
+  const [externalBaseline, setExternalBaseline] = useState<{
+    sessionId: string | null;
+    offset: number;
+  }>({ sessionId: currentSessionId, offset: 0 });
+
+  if (externalBaseline.sessionId !== currentSessionId) {
+    setExternalBaseline({
+      sessionId: currentSessionId,
+      offset: filteredExternalEvents.length,
+    });
+  } else if (filteredExternalEvents.length < externalBaseline.offset) {
+    setExternalBaseline({
+      sessionId: currentSessionId,
+      offset: filteredExternalEvents.length,
+    });
+  }
+
+  const effectiveExternalOffset =
+    externalBaseline.sessionId === currentSessionId
+      ? Math.min(externalBaseline.offset, filteredExternalEvents.length)
+      : filteredExternalEvents.length;
+
+  const externalWhiteboxEvents = useMemo(
+    () => filteredExternalEvents.slice(effectiveExternalOffset),
+    [filteredExternalEvents, effectiveExternalOffset],
+  );
+
+  const streamHasWhitebox = useMemo(
+    () =>
+      Boolean(
+        streamState &&
+          (streamState.controlSteps.length > 0 ||
+            streamState.memoryRecalls.length > 0 ||
+            streamState.latestCriticEval !== null ||
+            streamState.latestSolverTelemetry !== null ||
+            streamState.latestGuardrailEval !== null ||
+            streamState.items.some((item) => item.kind === 'gen_ui_card')),
+      ),
+    [streamState],
+  );
+
+  // 3) 本地快捷场景触发时从 initialState 独立归约，绝不叠加上一场景或旧会话卡片
+  const effectiveWhiteboxState = useMemo<ChatState>(() => {
+    if (localWhiteboxEvents.length > 0) {
+      return reduceWhiteboxEvents(localWhiteboxEvents, initialState);
+    }
+    const base = streamState ?? initialState;
+    if (!streamHasWhitebox && externalWhiteboxEvents.length > 0) {
+      return reduceWhiteboxEvents(externalWhiteboxEvents, base);
+    }
+    return base;
+  }, [streamState, streamHasWhitebox, externalWhiteboxEvents, localWhiteboxEvents]);
+
+  // 检查最新一轮助手回复是否已自带 msg.actionCard（如 plan_review 或变更审批卡）
+  const latestTurnHasActionCard = useMemo(() => {
+    const msgs = session?.messages ?? [];
+    if (msgs.length === 0) return false;
+    let lastUserIdx = -1;
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      if (msgs[i].role === 'user') {
+        lastUserIdx = i;
+        break;
+      }
+    }
+    const trailingAssistants = msgs
+      .slice(lastUserIdx + 1)
+      .filter((msg) => msg.role === 'assistant');
+    return trailingAssistants.some((msg) => Boolean(msg.actionCard));
+  }, [session?.messages]);
+
+  // 根治重复渲染两张 Diff 审批卡：
+  // 1) 同一回复周期内按 cardType 严格去重，同类型最多保留最新 1 张；
+  // 2) 当最新助手消息已自带 msg.actionCard 时，严禁同时再渲染第二张 approval_diff 微卡。
+  const genUiItems = useMemo(() => {
+    const byType = new Map<
+      string,
+      Extract<ChatState['items'][number], { kind: 'gen_ui_card' }>
+    >();
+    for (const item of effectiveWhiteboxState.items) {
+      if (item.kind === 'gen_ui_card') {
+        byType.set(item.cardType, item);
+      }
+    }
+    const deduped = Array.from(byType.values());
+    if (latestTurnHasActionCard) {
+      return deduped.filter((item) => item.cardType !== 'approval_diff');
+    }
+    return deduped;
+  }, [effectiveWhiteboxState.items, latestTurnHasActionCard]);
+
+  // 汇总原始 AG-UI / A2UI 协议帧，供 `⇧X` 引擎盖透视抽屉实时查看与复制
+  const protocolFrames = useMemo<ProtocolFrameEntry[]>(() => {
+    const raw: GoalRouteWhiteboxEvent[] = [];
+    const seenRefs = new Set<GoalRouteWhiteboxEvent>();
+    const pushUnique = (event: GoalRouteWhiteboxEvent) => {
+      if (seenRefs.has(event)) return;
+      seenRefs.add(event);
+      raw.push(event);
+    };
+
+    if (localWhiteboxEvents.length > 0) {
+      for (const ev of localWhiteboxEvents) pushUnique(ev);
+    } else {
+      for (const ev of externalWhiteboxEvents) pushUnique(ev);
+      if (raw.length === 0 && streamState) {
+        for (const ev of synthesizeFramesFromState(streamState)) {
+          pushUnique(ev);
+        }
+      }
+    }
+
+    return raw.map((ev, index) => ({
+      id: `${ev.name}-${index}`,
+      seq: index + 1,
+      protocol: ev.name === 'goalroute.gen_ui_card' ? 'A2UI' : 'AG-UI',
+      type: 'CUSTOM',
+      name: ev.name,
+      timestamp: formatFrameTime(ev.timestamp),
+      summary: summarizeProtocolEvent(ev),
+      value: ev.value,
+    }));
+  }, [externalWhiteboxEvents, localWhiteboxEvents, streamState]);
 
   const hasWhiteboxPanel =
     effectiveWhiteboxState.controlSteps.length > 0 ||
-    effectiveWhiteboxState.memoryRecalls.length > 0 ||
+    effectiveWhiteboxState.memoryRecalls.some(
+      (recall) => recall.items.length > 0 || recall.memoryIds.length > 0,
+    ) ||
     effectiveWhiteboxState.latestCriticEval !== null ||
     effectiveWhiteboxState.latestSolverTelemetry !== null ||
     effectiveWhiteboxState.latestGuardrailEval !== null;
@@ -434,9 +764,16 @@ export function AssistantChatWorkspace({
       goal: boundGoal,
       task: attachedTask,
     });
+    for (const event of sequence) {
+      EMITTED_LOCAL_WHITEBOX_EVENTS.add(event);
+    }
     setActiveScenario(scenario);
     setLocalWhiteboxEvents(sequence);
-    setLastGenUiNotice(null);
+    setLastGenUiNotice(
+      scenario === 'approval_diff' && latestTurnHasActionCard
+        ? '当前对话已有待确认变更卡，请直接核对上方卡片。'
+        : null,
+    );
     for (const event of sequence) {
       onWhiteboxEvent?.(event);
     }
@@ -453,32 +790,57 @@ export function AssistantChatWorkspace({
         typeof payload.data?.weeklyMinutes === 'number' ? payload.data.weeklyMinutes : null;
       setLastGenUiNotice(
         mins !== null
-          ? `已将 ${mins}m/周 投射至路线图沙盘试算`
-          : '已投射容量参数至路线图沙盘试算',
+          ? `已将每周 ${mins}m 同步到路线图试算`
+          : '已同步容量参数到路线图试算',
       );
       if (!onGenUiAction) onOpenRoutePreview();
     } else if (payload.action === 'preview_diff') {
-      setLastGenUiNotice('已打开路线图 Diff 预览');
+      setLastGenUiNotice('已打开路线图差异预览');
       onOpenRoutePreview();
     } else if (payload.action === 'create_micro_step_proposal') {
-      setLastGenUiNotice('微步拆解提案已暂存，等待确认执行');
+      setLastGenUiNotice('微步拆解已暂存，确认后才会保存');
     } else if (payload.action === 'confirm_proposal') {
-      setLastGenUiNotice('已提交单事务 Confirm Apply 审批指令');
+      setLastGenUiNotice('已提交确认指令');
     } else if (payload.action === 'defer_proposal') {
-      setLastGenUiNotice('提案已暂缓，保留于待审列表');
+      setLastGenUiNotice('已暂缓本次调整，稍后可继续核对');
     }
   };
 
-  const submit = async () => {
-    const clean = draft.trim();
+  const handleCopyProtocolFrames = async () => {
+    const payload = JSON.stringify(
+      protocolFrames.map((frame) => ({
+        seq: frame.seq,
+        protocol: frame.protocol,
+        type: frame.type,
+        name: frame.name,
+        timestamp: frame.timestamp,
+        value: frame.value,
+      })),
+      null,
+      2,
+    );
+    try {
+      await navigator.clipboard?.writeText(payload);
+      setCopiedFrames(true);
+      window.setTimeout(() => setCopiedFrames(false), 1800);
+    } catch {
+      setCopiedFrames(false);
+    }
+  };
+
+  const sendPrompt = async (prompt: string, shouldClearDraft = false) => {
+    const clean = prompt.trim();
     if (!clean || sending || replying) return;
     setSending(true);
+    setLocalWhiteboxEvents([]);
+    setActiveScenario(null);
+    setLastGenUiNotice(null);
     try {
       const sent = await onSendMessage(clean);
       if (sent !== false) {
-        setDraft('');
+        if (shouldClearDraft) setDraft('');
         const inferred = inferScenarioFromPrompt(clean);
-        if (inferred && !streamState && !(whiteboxEvents && whiteboxEvents.length > 0)) {
+        if (inferred && !streamHasWhitebox && externalWhiteboxEvents.length === 0) {
           emitWhiteboxScenario(inferred);
         }
       }
@@ -497,31 +859,47 @@ export function AssistantChatWorkspace({
     }
   };
 
+  const emptyStarters = goals.length > 0 ? EMPTY_STARTERS_WITH_GOALS : EMPTY_STARTERS_ZERO_GOALS;
+  const visibleSessions = sessions.slice(0, compact ? 5 : 6);
+
   return (
     <div
       data-compact={compact || undefined}
+      data-xray-active={xrayOpen ? 'true' : undefined}
       className="flex h-full min-h-0 flex-col bg-[var(--gr-bg)] text-[var(--gr-text)]"
     >
-      <div
-        ref={scrollRef}
-        className={`gr-v2-scroll flex-1 overflow-y-auto ${
-          compact ? 'px-3 py-3.5' : 'px-5 py-7 sm:px-10'
+      {/* Dia 风格单行 44px（h-11）极简顶栏：compact 模式绝不重复渲染第二枚「+ 新对话」 */}
+      <header
+        data-testid="copilot-header"
+        className={`flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--gr-border)] ${
+          compact ? 'px-3.5' : 'px-5 sm:px-8'
         }`}
       >
-        <div className={`mx-auto ${compact ? 'max-w-full space-y-3.5' : 'max-w-[740px] space-y-5'}`}>
-          {sessions.length > 0 && (
-            <div className="flex items-center gap-1 overflow-x-auto rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] p-1">
-              {!compact && (
-                <button
-                  type="button"
-                  onClick={onNewSession}
-                  aria-label="新建规划对话"
-                  className="gr-v2-nums shrink-0 rounded-[8px] px-2.5 py-1 text-xs font-medium text-[var(--gr-accent-ink)] transition-all hover:bg-[var(--gr-surface-hover)] active:scale-[0.98]"
-                >
-                  + 新对话
-                </button>
-              )}
-              {sessions.slice(0, 6).map((item) => {
+        <div
+          data-testid="copilot-session-strip"
+          className={`gr-v2-scroll flex min-w-0 flex-1 items-center overflow-x-auto ${
+            compact
+              ? 'mr-1 gap-2.5 border-r border-[var(--gr-border)] pr-2'
+              : 'mr-1 gap-3 border-r border-[var(--gr-border)] pr-2'
+          }`}
+        >
+          {!compact && (
+            <button
+              type="button"
+              onClick={onNewSession}
+              aria-label="新建规划对话"
+              className="shrink-0 text-[12px] font-medium text-[var(--gr-text)] transition-opacity hover:opacity-75"
+            >
+              + 新对话
+            </button>
+          )}
+
+          {visibleSessions.length > 0 ? (
+            <nav
+              aria-label="对话列表"
+              className={`flex min-w-0 items-center ${compact ? 'gap-2.5' : 'gap-3'}`}
+            >
+              {visibleSessions.map((item) => {
                 const active = item.id === session?.id;
                 return (
                   <button
@@ -530,209 +908,266 @@ export function AssistantChatWorkspace({
                     onClick={() => onSelectSession(item.id)}
                     aria-pressed={active}
                     className={`${
-                      compact ? 'max-w-[168px]' : 'max-w-[200px]'
-                    } shrink-0 truncate rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
+                      compact ? 'max-w-[104px]' : 'max-w-[180px]'
+                    } relative shrink-0 truncate py-2.5 text-[12px] transition-colors ${
                       active
-                        ? 'bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)]'
-                        : 'text-[var(--gr-text-secondary)] hover:text-[var(--gr-text)]'
+                        ? 'font-medium text-[var(--gr-text)]'
+                        : 'text-[var(--gr-text-muted)] hover:text-[var(--gr-text-secondary)]'
                     }`}
                   >
                     {item.title}
+                    {active && (
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[var(--gr-text)]"
+                      />
+                    )}
                   </button>
                 );
               })}
-            </div>
+            </nav>
+          ) : (
+            <span className="truncate text-[12px] text-[var(--gr-text-muted)]">
+              {boundGoal ? boundGoal.title : '新对话'}
+            </span>
           )}
+        </div>
 
+        <div className="flex shrink-0 items-center gap-1.5">
           {boundGoal && (
-            <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-2 text-xs">
-              <span className="truncate text-[var(--gr-text-secondary)]">
-                当前讨论路线：
-                <strong className="font-medium text-[var(--gr-text)]">{boundGoal.title}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={onOpenRoutePreview}
-                className="shrink-0 font-medium text-[var(--gr-accent-ink)] hover:underline"
-              >
-                回到路线图
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onOpenRoutePreview}
+              className="inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-1 text-[11.5px] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+            >
+              <span>{compact ? '路线图' : '回到路线图'}</span>
+              <ArrowUpRight className="size-3" aria-hidden />
+            </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => setManualXray(!xrayOpen)}
+            aria-label="切换协议透视"
+            aria-pressed={xrayOpen}
+            className={`inline-flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] transition-colors ${
+              xrayOpen
+                ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
+            }`}
+          >
+            <Braces className="size-3.5" aria-hidden />
+            {!compact && <span>协议帧</span>}
+          </button>
+        </div>
+      </header>
+
+      {/* 主消息流区域：24px 垂直留白 + 1px 细线，AI 回复无气泡套框 */}
+      <div
+        ref={scrollRef}
+        className={`gr-v2-scroll flex-1 overflow-y-auto ${
+          compact ? 'px-4 py-5' : 'px-5 py-8 sm:px-10'
+        }`}
+      >
+        <div className={`mx-auto ${compact ? 'max-w-full' : 'max-w-[700px]'}`}>
           {loading && messageCount === 0 ? (
             <div
               role="status"
-              className="flex items-center justify-center gap-2 py-16 text-[13px] text-[var(--gr-text-secondary)]"
+              className="flex items-center justify-center gap-2 py-16 text-[13px] text-[var(--gr-text-muted)]"
             >
-              <MessageSquare className="h-4 w-4 animate-pulse" />
+              <MessageSquare className="size-4 animate-pulse" aria-hidden />
               正在读取对话记录…
             </div>
           ) : messageCount === 0 && !hasWhiteboxPanel && genUiItems.length === 0 ? (
-            <div className={compact ? 'space-y-4 py-6' : 'space-y-7 py-14'}>
-              <div>
+            /* Claude 风格极简空态：1 句克制问候 + 3 条无卡片 `>` 引导语 */
+            <div className={compact ? 'space-y-6 py-8' : 'space-y-8 py-16'}>
+              <div className="space-y-1.5">
                 <h1
                   className={`${
-                    compact ? 'text-[20px]' : 'text-[30px]'
+                    compact ? 'text-[19px]' : 'text-[26px]'
                   } font-semibold tracking-[-0.02em] text-[var(--gr-text)]`}
                 >
                   你好，{userLabel}
                 </h1>
-                <p
-                  className={`mt-1.5 font-normal text-[var(--gr-text-muted)] ${
-                    compact ? 'text-[14px]' : 'text-[20px]'
-                  }`}
-                >
-                  {session ? '想和规划助手聊些什么？' : '还没有对话，发一条消息开始。'}
-                </p>
-                <p className="mt-2.5 max-w-[560px] text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
-                  助手可以查看你的目标与任务、记录投入，或为排期起草方案。任何修改都会先出现在对话里，由你确认后才会保存。
+                <p className="text-[13px] leading-relaxed text-[var(--gr-text-muted)]">
+                  {goals.length > 0
+                    ? '想先理顺哪件事？所有改动都会先给你确认。'
+                    : '还没有创建目标，随时可以从一句想法开始。'}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {EMPTY_STARTERS.map((starter) => (
+
+              <div className="divide-y divide-[var(--gr-border)] border-y border-[var(--gr-border)]">
+                {emptyStarters.map((starter) => (
                   <button
-                    key={starter}
+                    key={starter.prompt}
                     type="button"
                     disabled={sending || replying}
-                    onClick={() =>
-                      void (async () => {
-                        setSending(true);
-                        try {
-                          const sent = await onSendMessage(starter);
-                          if (sent !== false) {
-                            const inferred = inferScenarioFromPrompt(starter);
-                            if (
-                              inferred &&
-                              !streamState &&
-                              !(whiteboxEvents && whiteboxEvents.length > 0)
-                            ) {
-                              emitWhiteboxScenario(inferred);
-                            }
-                          }
-                        } finally {
-                          setSending(false);
-                        }
-                      })()
-                    }
-                    className={`rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] text-left text-[var(--gr-text)] shadow-[var(--gr-specular-top)] transition-all hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] active:scale-[0.98] disabled:opacity-50 ${
-                      compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-[13px]'
-                    }`}
+                    onClick={() => void sendPrompt(starter.prompt)}
+                    className="group flex w-full items-start gap-2.5 py-3 text-left transition-colors hover:bg-[var(--gr-row-hover)] disabled:opacity-45"
                   >
-                    {starter}
+                    <ChevronRight
+                      className="mt-0.5 size-3.5 shrink-0 text-[var(--gr-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--gr-text)]"
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1 text-[13px] leading-snug">
+                      <span className="font-medium text-[var(--gr-text)]">{starter.lead}</span>
+                      <span className="ml-1.5 text-[var(--gr-text-muted)]">{starter.tail}</span>
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
           ) : (
-            <div className={compact ? 'space-y-3.5' : 'space-y-5'}>
-              {session?.messages.map((msg) => (
-                <article key={msg.id} className={msg.role === 'user' ? 'flex justify-end' : 'space-y-3'}>
-                  {msg.role === 'user' ? (
-                    <div
-                      className={`max-w-[85%] whitespace-pre-wrap rounded-[14px] rounded-tr-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] leading-relaxed ${
-                        compact ? 'px-3.5 py-2 text-[13px]' : 'px-4 py-2.5 text-[14.5px]'
-                      }`}
-                    >
-                      {msg.content}
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {msg.content.trim() && (
-                        <div
-                          className={`space-y-2.5 leading-[1.7] text-[var(--gr-text)] [&_code]:rounded-[6px] [&_code]:bg-[var(--gr-surface-subtle)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[12px] [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_strong]:font-semibold ${
-                            compact ? 'text-[13px]' : 'text-[14.5px]'
-                          }`}
-                        >
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
-                        </div>
-                      )}
-
-                      {msg.actionCard && (
-                        <div
-                          className="overflow-hidden rounded-[14px] border bg-[var(--gr-surface)] shadow-[var(--gr-shadow-card)]"
-                          style={
-                            msg.actionCard.applied
-                              ? { borderColor: 'var(--gr-success-border)' }
-                              : { borderColor: 'var(--gr-border-strong)' }
-                          }
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3.5 py-2.5">
-                            <div className="min-w-0">
-                              <p className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-                                {msg.actionCard.title}
-                              </p>
-                              {msg.actionCard.subtitle && (
-                                <p className="mt-0.5 text-[11px] text-[var(--gr-text-secondary)]">
-                                  {msg.actionCard.subtitle}
-                                </p>
-                              )}
-                            </div>
-                            {msg.actionCard.applied ? (
-                              <span className="gr-v2-nums shrink-0 rounded-[8px] border border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--gr-success)]">
-                                {msg.actionCard.appliedVersion ?? '已生效'}
-                              </span>
-                            ) : msg.actionCard.kind === 'plan_review' ? (
-                              <button
-                                type="button"
-                                onClick={onOpenRoutePreview}
-                                className="shrink-0 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.98]"
-                              >
-                                在路线图上预览差异
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={confirming !== null}
-                                onClick={() => void handleConfirmCard(msg.id, msg.actionCard!)}
-                                className="shrink-0 rounded-[8px] border border-[var(--gr-info-border)] bg-[var(--gr-accent-soft)] px-3 py-1.5 text-xs font-medium text-[var(--gr-accent-ink)] transition-all hover:bg-[var(--gr-accent)] hover:text-[var(--gr-on-accent)] active:scale-[0.98] disabled:opacity-50"
-                              >
-                                {confirming === msg.id ? '正在保存…' : '确认保存'}
-                              </button>
-                            )}
+            <div className="space-y-6">
+              {session?.messages.map((msg) => {
+                const isDeferred = deferredActionIds.has(msg.id);
+                return (
+                  <article
+                    key={msg.id}
+                    className={msg.role === 'user' ? 'flex justify-end' : 'space-y-4'}
+                  >
+                    {msg.role === 'user' ? (
+                      <div
+                        className={`max-w-[85%] whitespace-pre-wrap rounded-[14px] bg-[var(--gr-surface-subtle)] leading-relaxed text-[var(--gr-text)] ${
+                          compact ? 'px-3.5 py-2 text-[13px]' : 'px-4 py-2.5 text-[14px]'
+                        }`}
+                      >
+                        {msg.content}
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {msg.content.trim() && (
+                          <div
+                            className={`space-y-2.5 leading-[1.72] text-[var(--gr-text)] [&_code]:rounded-[4px] [&_code]:bg-[var(--gr-surface-subtle)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[12px] [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 ${
+                              compact ? 'text-[13.5px]' : 'text-[14.5px]'
+                            }`}
+                          >
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                           </div>
-                          {/* 变更明细：确认前让用户看清会写入什么 */}
-                          {msg.actionCard.fields.length > 0 && (
-                            <dl className="space-y-1.5 p-3 text-xs">
-                              {msg.actionCard.fields.map((item) => (
-                                <div key={item.label} className="flex items-start justify-between gap-4">
-                                  <dt className="shrink-0 text-[var(--gr-text-muted)]">{item.label}</dt>
-                                  <dd className="min-w-0 text-right text-[var(--gr-text)]">
-                                    {item.before !== undefined && (
-                                      <span className="gr-v2-nums mr-1.5 text-[var(--gr-text-muted)] line-through">
-                                        {item.before}
-                                      </span>
-                                    )}
-                                    <span className="gr-v2-nums">{item.after}</span>
-                                  </dd>
-                                </div>
-                              ))}
-                            </dl>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </article>
-              ))}
+                        )}
 
-              {/* GoalRoute 2.0 神经符号白盒思维链、记忆溯源与生成式内嵌微组件 */}
+                        {msg.actionCard && (
+                          <section
+                            aria-label={msg.actionCard.title}
+                            data-testid="inline-action-approval-card"
+                            className="overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)]"
+                          >
+                            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-4 py-3">
+                              <div className="min-w-0">
+                                <p className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+                                  {msg.actionCard.title}
+                                </p>
+                                {msg.actionCard.subtitle && (
+                                  <p className="mt-0.5 text-[11.5px] text-[var(--gr-text-muted)]">
+                                    {msg.actionCard.subtitle}
+                                  </p>
+                                )}
+                              </div>
+                              {msg.actionCard.applied && (
+                                <span className="gr-v2-nums inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)]">
+                                  <Check className="size-3.5" aria-hidden />
+                                  {msg.actionCard.appliedVersion ?? '已生效'}
+                                </span>
+                              )}
+                            </header>
+
+                            {msg.actionCard.fields.length > 0 && (
+                              <dl className="divide-y divide-[var(--gr-border)] px-4 text-xs">
+                                {msg.actionCard.fields.map((item) => (
+                                  <div
+                                    key={item.label}
+                                    className="flex flex-wrap items-baseline justify-between gap-3 py-2.5"
+                                  >
+                                    <dt className="shrink-0 text-[var(--gr-text-muted)]">
+                                      {item.label}
+                                    </dt>
+                                    <dd className="gr-v2-mono ml-auto flex items-center gap-1.5 text-right text-[11.5px] text-[var(--gr-text)]">
+                                      {item.before !== undefined && (
+                                        <>
+                                          <span className="text-[var(--gr-text-muted)] line-through">
+                                            {item.before}
+                                          </span>
+                                          <ArrowRight
+                                            className="size-3 text-[var(--gr-text-muted)]"
+                                            aria-hidden
+                                          />
+                                        </>
+                                      )}
+                                      <span className="font-medium">{item.after}</span>
+                                    </dd>
+                                  </div>
+                                ))}
+                              </dl>
+                            )}
+
+                            {!msg.actionCard.applied && (
+                              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] px-4 py-2.5">
+                                {isDeferred ? (
+                                  <span className="text-xs text-[var(--gr-text-muted)]">
+                                    已暂缓，稍后仍可确认保存
+                                  </span>
+                                ) : msg.actionCard.kind === 'plan_review' ? (
+                                  <button
+                                    type="button"
+                                    onClick={onOpenRoutePreview}
+                                    className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
+                                  >
+                                    在路线图上预览差异
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={confirming !== null}
+                                    onClick={() => void handleConfirmCard(msg.id, msg.actionCard!)}
+                                    className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
+                                  >
+                                    {confirming === msg.id ? '正在保存…' : '确认保存'}
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDeferredActionIds((prev) => {
+                                      const next = new Set(prev);
+                                      if (next.has(msg.id)) next.delete(msg.id);
+                                      else next.add(msg.id);
+                                      return next;
+                                    })
+                                  }
+                                  className="inline-flex shrink-0 items-center justify-center rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)] active:scale-[0.98]"
+                                >
+                                  {isDeferred ? '恢复确认' : '暂缓'}
+                                </button>
+                              </footer>
+                            )}
+                          </section>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+
+              {/* 思考过程幽灵折叠条 + 参考记忆细行 + 去重后的单层中性微卡 */}
               {(hasWhiteboxPanel || genUiItems.length > 0) && (
-                <div className="space-y-2.5" data-testid="copilot-whitebox-stream">
+                <div className="space-y-3" data-testid="copilot-whitebox-stream">
                   {hasWhiteboxPanel && (
-                    <>
+                    <div className="space-y-1">
                       <ThoughtChainCapsule
                         controlSteps={effectiveWhiteboxState.controlSteps}
                         latestSolverTelemetry={effectiveWhiteboxState.latestSolverTelemetry}
                         latestCriticEval={effectiveWhiteboxState.latestCriticEval}
                         latestGuardrailEval={effectiveWhiteboxState.latestGuardrailEval}
                         compact={compact}
+                        xray={xrayOpen}
                       />
                       <MemoryRecallBadges
                         recalls={effectiveWhiteboxState.memoryRecalls}
                         compact={compact}
+                        xray={xrayOpen}
                       />
-                    </>
+                    </div>
                   )}
                   {genUiItems.map((card) => (
                     <GenUiCardRenderer
@@ -740,13 +1175,14 @@ export function AssistantChatWorkspace({
                       cardType={card.cardType}
                       title={card.title}
                       data={card.data}
+                      xray={xrayOpen}
                       onAction={handleGenUiAction}
                     />
                   ))}
                   {lastGenUiNotice && (
                     <p
                       role="status"
-                      className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-1.5 text-[11px] text-[var(--gr-text-secondary)]"
+                      className="text-[12px] text-[var(--gr-text-muted)]"
                     >
                       {lastGenUiNotice}
                     </p>
@@ -757,41 +1193,168 @@ export function AssistantChatWorkspace({
           )}
 
           {streamingText !== null && (
-            <article className="space-y-3" aria-live="polite" data-streaming="true">
+            <article className="mt-6 space-y-2" aria-live="polite" data-streaming="true">
               <div
-                className={`whitespace-pre-wrap leading-[1.7] text-[var(--gr-text)] ${
-                  compact ? 'text-[13px]' : 'text-[14.5px]'
+                className={`whitespace-pre-wrap leading-[1.72] text-[var(--gr-text)] ${
+                  compact ? 'text-[13.5px]' : 'text-[14.5px]'
                 }`}
               >
                 {streamingText}
                 <span
                   aria-hidden
-                  className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-[var(--gr-accent)] align-[-2px]"
+                  className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-[var(--gr-text-secondary)] align-[-2px]"
                 />
               </div>
             </article>
           )}
+
           {replying && (
-            <div role="status" className="flex items-center gap-2 text-[12.5px] text-[var(--gr-text-secondary)]">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--gr-accent)]" />
-              规划助手正在思考…
+            <div
+              role="status"
+              className="mt-4 flex items-center gap-2 text-[12px] text-[var(--gr-text-muted)]"
+            >
+              <span className="size-1.5 animate-pulse rounded-full bg-[var(--gr-text-secondary)]" />
+              正在思考…
             </div>
           )}
         </div>
       </div>
 
-      {/* kokonutui / Raycast 级双层 AI 输入舱 */}
-      <div className={`shrink-0 ${compact ? 'px-3 pb-3 pt-2' : 'px-5 pb-5 pt-2 sm:px-10'}`}>
-        <div className={`mx-auto space-y-2 ${compact ? 'max-w-full' : 'max-w-[740px]'}`}>
-          {/* 回复没有生成时，用户消息已保留，可以直接重试 */}
+      {/* 引擎盖协议透视抽屉（监听 `document.documentElement.dataset.xray === 'true'` 或顶栏按钮开启） */}
+      <AnimatePresence initial={false}>
+        {xrayOpen && (
+          <motion.section
+            key="copilot-xray-drawer"
+            data-testid="copilot-xray-drawer"
+            aria-label="AG-UI / A2UI 实时协议帧透视"
+            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
+            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            transition={
+              reduceMotion ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="shrink-0 overflow-hidden border-t border-[var(--gr-border-strong)] bg-[var(--gr-surface)]"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Braces className="size-3.5 shrink-0 text-[var(--gr-text-secondary)]" aria-hidden />
+                <span className="truncate text-[11.5px] font-semibold text-[var(--gr-text)]">
+                  AG-UI / A2UI 实时协议帧
+                </span>
+                <span className="gr-v2-mono shrink-0 text-[10.5px] text-[var(--gr-text-muted)]">
+                  {protocolFrames.length} frames
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  disabled={protocolFrames.length === 0}
+                  onClick={() => void handleCopyProtocolFrames()}
+                  className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gr-border)] px-2 py-1 text-[10.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] disabled:opacity-35"
+                >
+                  {copiedFrames ? (
+                    <>
+                      <Check className="size-3" aria-hidden />
+                      已复制 JSON
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-3" aria-hidden />
+                      复制 JSON
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManualXray(false)}
+                  aria-label="关闭协议透视抽屉"
+                  className="rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            </div>
+
+            {/* 底层遥测摘要条：CP-SAT / optimismRatio / Critic / Guardrail */}
+            {(effectiveWhiteboxState.latestSolverTelemetry ||
+              effectiveWhiteboxState.latestCriticEval ||
+              effectiveWhiteboxState.latestGuardrailEval) && (
+              <div className="gr-v2-mono flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--gr-border)] px-3.5 py-1.5 text-[10.5px] text-[var(--gr-text-muted)]">
+                {effectiveWhiteboxState.latestSolverTelemetry && (
+                  <span>
+                    CP-SAT={effectiveWhiteboxState.latestSolverTelemetry.solverStatus} (
+                    {effectiveWhiteboxState.latestSolverTelemetry.solveTimeMs}ms)
+                  </span>
+                )}
+                {effectiveWhiteboxState.latestCriticEval && (
+                  <span>
+                    Critic={effectiveWhiteboxState.latestCriticEval.overallScore}/
+                    {effectiveWhiteboxState.latestCriticEval.passScore}
+                  </span>
+                )}
+                {effectiveWhiteboxState.latestGuardrailEval && (
+                  <span>
+                    Guardrail={effectiveWhiteboxState.latestGuardrailEval.overall}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="gr-v2-scroll max-h-56 overflow-y-auto divide-y divide-[var(--gr-border)] px-3.5">
+              {protocolFrames.length === 0 ? (
+                <div className="py-4 text-[11.5px] text-[var(--gr-text-muted)]">
+                  暂未捕获到协议帧。发送消息或触发下方快捷操作，即可实时查看 EventType.CUSTOM
+                  （goalroute.*）原始 JSON 载荷。
+                </div>
+              ) : (
+                protocolFrames.map((frame) => (
+                  <div key={frame.id} className="space-y-1.5 py-2.5">
+                    <div className="gr-v2-mono flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="text-[var(--gr-text-muted)]">
+                          #{String(frame.seq).padStart(2, '0')}
+                        </span>
+                        <span className="font-semibold text-[var(--gr-text)]">
+                          {frame.protocol}
+                        </span>
+                        <span className="truncate text-[var(--gr-accent-ink)]">{frame.name}</span>
+                      </div>
+                      <span className="shrink-0 text-[var(--gr-text-muted)]">
+                        {frame.timestamp}
+                      </span>
+                    </div>
+                    <p className="gr-v2-mono text-[10.5px] text-[var(--gr-text-secondary)]">
+                      {frame.summary}
+                    </p>
+                    <pre className="gr-v2-mono overflow-x-auto whitespace-pre-wrap break-all border-l border-[var(--gr-border)] pl-2.5 text-[10.5px] leading-relaxed text-[var(--gr-text-muted)]">
+                      {JSON.stringify(
+                        {
+                          type: frame.type,
+                          name: frame.name,
+                          value: frame.value,
+                        },
+                        null,
+                        2,
+                      )}
+                    </pre>
+                  </div>
+                ))
+              )}
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      {/* Kokonut 风格克制单层输入舱：去掉双层叠箱，保留清晰人话快捷入口 + 雾白发送键 */}
+      <div className={`shrink-0 ${compact ? 'px-3.5 pb-3.5 pt-2' : 'px-5 pb-5 pt-2 sm:px-10'}`}>
+        <div className={`mx-auto space-y-2 ${compact ? 'max-w-full' : 'max-w-[700px]'}`}>
           {!replying &&
             !loading &&
             messageCount > 0 &&
             session?.messages[messageCount - 1]?.role === 'user' && (
               <div
                 role="status"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--gr-warning-border)] px-3 py-2 text-xs text-[var(--gr-text-secondary)]"
-                style={{ backgroundColor: 'var(--gr-warning-soft)' }}
+                className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--gr-warning)] pl-3 py-1 text-xs text-[var(--gr-text-secondary)]"
               >
                 <span>上一条消息还没有收到回复。</span>
                 <button
@@ -804,25 +1367,25 @@ export function AssistantChatWorkspace({
               </div>
             )}
 
-          <div className="overflow-hidden rounded-[14px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] shadow-[var(--gr-shadow-control)] transition-all focus-within:border-[var(--gr-ai-border,var(--gr-cyan-border,var(--gr-accent)))] focus-within:ring-2 focus-within:ring-[var(--gr-ai-soft,var(--gr-accent-soft))]">
+          <div className="overflow-hidden rounded-xl border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] transition-colors focus-within:border-[var(--gr-text-muted)]">
             {attachedTask && (
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-1.5 text-[11px]">
-                <span className="truncate text-[var(--gr-text-secondary)]">
-                  关联任务：
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2 text-[11.5px]">
+                <span className="truncate text-[var(--gr-text-muted)]">
+                  围绕任务：
                   <strong className="font-medium text-[var(--gr-text)]">{attachedTask.title}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={onClearAttachedTask}
                   aria-label="取消关联任务"
-                  className="rounded-[6px] p-0.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                  className="rounded-[6px] p-0.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
                 >
                   <X className="size-3.5" aria-hidden />
                 </button>
               </div>
             )}
 
-            <div className="px-3.5 pt-2.5 pb-2">
+            <div className="px-3.5 pt-3 pb-1.5">
               <textarea
                 rows={1}
                 value={draft}
@@ -840,73 +1403,73 @@ export function AssistantChatWorkspace({
                     e.nativeEvent.keyCode !== 229
                   ) {
                     e.preventDefault();
-                    void submit();
+                    void sendPrompt(draft, true);
                   }
                 }}
                 placeholder={
                   compact
-                    ? '让副驾调参、拆解微步或审阅提案…'
-                    : '问 GoalRoute 规划新目标或调整现有路线…'
+                    ? '问点什么，或让我帮你理一下排期…'
+                    : '说说你想推进的目标或需要调整的安排…'
                 }
                 className={`block max-h-28 w-full resize-none bg-transparent leading-relaxed text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none disabled:opacity-60 ${
-                  compact ? 'text-[13px]' : 'text-[14.5px]'
+                  compact ? 'text-[13px]' : 'text-[14px]'
                 }`}
               />
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-1">
               <div
                 role="toolbar"
-                aria-label="副驾神经符号快捷操作"
-                className="flex min-w-0 flex-wrap items-center gap-1"
+                aria-label="快捷指令"
+                className="flex min-w-0 flex-wrap items-center gap-0.5"
               >
                 <button
                   type="button"
                   aria-pressed={activeScenario === 'capacity_tune'}
                   onClick={() => emitWhiteboxScenario('capacity_tune')}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.97] ${
+                  className={`inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11.5px] transition-colors ${
                     activeScenario === 'capacity_tune'
-                      ? 'border-[var(--gr-info-border)] bg-[var(--gr-accent-soft)] text-[var(--gr-accent-ink)]'
-                      : 'border-[var(--gr-border)] bg-[var(--gr-surface)]/70 text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
+                      ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                      : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
                   }`}
                 >
                   <SlidersHorizontal className="size-3" aria-hidden />
-                  容量调参
+                  每周投入
                 </button>
                 <button
                   type="button"
                   aria-pressed={activeScenario === 'friction_break'}
                   onClick={() => emitWhiteboxScenario('friction_break')}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.97] ${
+                  className={`inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11.5px] transition-colors ${
                     activeScenario === 'friction_break'
-                      ? 'border-[var(--gr-warning-border)] bg-[var(--gr-warning-soft)] text-[var(--gr-warning)]'
-                      : 'border-[var(--gr-border)] bg-[var(--gr-surface)]/70 text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
+                      ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                      : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
                   }`}
                 >
                   <Zap className="size-3" aria-hidden />
-                  5m 微步粉碎
+                  5 分钟起步
                 </button>
                 <button
                   type="button"
                   aria-pressed={activeScenario === 'approval_diff'}
                   onClick={() => emitWhiteboxScenario('approval_diff')}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.97] ${
+                  className={`inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11.5px] transition-colors ${
                     activeScenario === 'approval_diff'
-                      ? 'border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] text-[var(--gr-success)]'
-                      : 'border-[var(--gr-border)] bg-[var(--gr-surface)]/70 text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
+                      ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                      : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
                   }`}
                 >
-                  <ShieldCheck className="size-3" aria-hidden />
-                  Diff 审批预演
+                  <Sparkles className="size-3" aria-hidden />
+                  排期微调
                 </button>
               </div>
 
               <button
                 type="button"
-                onClick={() => void submit()}
+                onClick={() => void sendPrompt(draft, true)}
                 disabled={!draft.trim() || sending || replying || loading}
                 aria-label="发送消息"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--gr-accent)] text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.96] disabled:opacity-35"
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--gr-text)] text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.96] disabled:opacity-25"
               >
                 <ArrowUp className="size-3.5" aria-hidden />
               </button>

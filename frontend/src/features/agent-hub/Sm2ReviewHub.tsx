@@ -4,7 +4,6 @@ import dayjs from 'dayjs';
 import {
   ArrowRight,
   BookOpen,
-  Brain,
   Calendar,
   CheckCircle2,
   Flame,
@@ -85,6 +84,29 @@ const TONE_STYLES: Record<
   },
 };
 
+function readXrayMode(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.dataset.xray === 'true';
+}
+
+function useXrayMode(): boolean {
+  const [xray, setXray] = useState<boolean>(() => readXrayMode());
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const sync = () => setXray(readXrayMode());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-xray'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return xray;
+}
+
 function toSm2Card(card: ReviewCardDto): ReviewCard {
   return {
     id: card.cardId,
@@ -119,6 +141,7 @@ function triggerCelebrationConfetti(prefersReducedMotion: boolean | null) {
 
 export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
   const prefersReducedMotion = useReducedMotion();
+  const xrayMode = useXrayMode();
 
   const [cards, setCards] = useState<ReviewCardDto[]>([]);
   const [dataSource, setDataSource] = useState<'api' | 'demo'>('demo');
@@ -258,7 +281,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
         setCurrentIndex(nextIdx);
 
         toast.success(
-          `间隔已更新：${formatInterval(prevIntervalDays)} → ${formatInterval(graded.intervalDays)}（下次 ${graded.nextDueDate}）`,
+          `下次复习已安排在 ${formatInterval(graded.intervalDays)} 后（${graded.nextDueDate}）`,
         );
 
         if (nextIdx >= cards.length) {
@@ -299,7 +322,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
       setNewFront('');
       setNewBack('');
       setShowCreateForm(false);
-      toast.success('已新增 SM-2 复习卡并加入今日队列');
+      toast.success('已新增复习卡片并加入今日复习队列');
     } catch {
       setCreateError('创建复习卡失败，请稍后重试。');
     } finally {
@@ -311,64 +334,53 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
 
   return (
     <section
-      aria-label="SM-2 间隔重复防遗忘中心"
-      className="flex flex-col gap-4 text-[var(--gr-text)]"
+      aria-label="知识复习"
+      className="flex flex-col space-y-5 text-[var(--gr-text)]"
     >
-      {/* 顶部进度与操作栏 */}
-      <div
-        className="rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--gr-border-strong)]"
-        style={{ boxShadow: 'var(--gr-shadow-card)' }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-8 w-8 items-center justify-center rounded-[var(--gr-r-md)] border"
-              style={{
-                backgroundColor: 'var(--gr-ai-soft)',
-                borderColor: 'var(--gr-ai-border)',
-                color: 'var(--gr-ai)',
-              }}
-            >
-              <Brain className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-[14px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
-                  SM-2 防遗忘每日复习
-                </h3>
+      {/* 极简平铺标题与进度条（无外框套娃） */}
+      <div className="space-y-3 border-b border-[var(--gr-border)] pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <BookOpen
+                className="h-4 w-4 shrink-0 text-[var(--gr-ai)]"
+                aria-hidden="true"
+              />
+              <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
+                知识复习 · 趁遗忘前巩固
+              </h3>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium"
+                style={
+                  dataSource === 'api'
+                    ? {
+                        backgroundColor: 'var(--gr-emerald-soft)',
+                        borderColor: 'var(--gr-emerald-border)',
+                        color: 'var(--gr-emerald)',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--gr-border)',
+                        color: 'var(--gr-text-secondary)',
+                      }
+                }
+              >
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium"
-                  style={
-                    dataSource === 'api'
-                      ? {
-                          backgroundColor: 'var(--gr-emerald-soft)',
-                          borderColor: 'var(--gr-emerald-border)',
-                          color: 'var(--gr-emerald)',
-                        }
-                      : {
-                          backgroundColor: 'var(--bg-elevated)',
-                          borderColor: 'var(--gr-border)',
-                          color: 'var(--gr-text-secondary)',
-                        }
-                  }
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{
-                      backgroundColor:
-                        dataSource === 'api'
-                          ? 'var(--gr-emerald)'
-                          : 'var(--gr-text-muted)',
-                    }}
-                    aria-hidden="true"
-                  />
-                  <span>{dataSource === 'api' ? '实时接口' : '本地演示'}</span>
-                </span>
-              </div>
-              <p className="text-[12px] text-[var(--gr-text-secondary)]">
-                SuperMemo SM-2 记忆调度 · 0–5 熟练度动态调整 EF 难度因子与下次间隔
-              </p>
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{
+                    backgroundColor:
+                      dataSource === 'api'
+                        ? 'var(--gr-emerald)'
+                        : 'var(--gr-text-muted)',
+                  }}
+                  aria-hidden="true"
+                />
+                <span>{dataSource === 'api' ? '实时接口' : '本地演示'}</span>
+              </span>
             </div>
+            <p className="text-[12.5px] text-[var(--gr-text-secondary)]">
+              先回想再翻面核对答案，选一下掌握程度，系统会自动算好下一次最省力的复习时间。
+            </p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -378,18 +390,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                 setShowCreateForm((v) => !v);
                 setCreateError(null);
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--gr-r-md)] border px-3 py-1.5 text-[12.5px] font-medium transition-all active:scale-[0.98]"
-              style={{
-                backgroundColor: showCreateForm
-                  ? 'var(--gr-cyan-soft)'
-                  : 'var(--bg-elevated)',
-                borderColor: showCreateForm
-                  ? 'var(--gr-cyan-border)'
-                  : 'var(--gr-border-strong)',
-                color: showCreateForm
-                  ? 'var(--gr-accent-ink)'
-                  : 'var(--gr-text)',
-              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] active:scale-[0.98]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>新增复习卡</span>
@@ -400,11 +401,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
               aria-label="刷新到期复习卡"
               disabled={loading || refreshing}
               onClick={() => void loadDueCards(true)}
-              className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--gr-r-md)] border px-2.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-all hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--gr-border)',
-              }}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${(loading || refreshing) && !prefersReducedMotion ? 'animate-spin' : ''}`}
@@ -415,24 +412,21 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
           </div>
         </div>
 
-        {/* 进度条 */}
-        <div className="mt-3.5 space-y-1.5">
+        {/* 轻量进度条 */}
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="font-medium text-[var(--gr-text-secondary)]">
-              今日到期进度
-            </span>
+            <span className="text-[var(--gr-text-secondary)]">今日到期进度</span>
             <span className="gr-v2-nums font-medium text-[var(--gr-text)]">
               已完成 {reviewedCount} / {totalCount} 张 · {progressPct}%
             </span>
           </div>
           <div
             role="progressbar"
-            aria-label="今日 SM-2 到期复习进度"
+            aria-label="今日到期复习进度"
             aria-valuenow={progressPct}
             aria-valuemin={0}
             aria-valuemax={100}
-            className="h-2 overflow-hidden rounded-[var(--gr-r-full)] border border-[var(--gr-border)]"
-            style={{ backgroundColor: 'var(--bg-elevated)' }}
+            className="h-1.5 overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--bg-elevated)]"
           >
             <motion.div
               className="h-full rounded-[var(--gr-r-full)]"
@@ -446,11 +440,26 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
               style={{
                 backgroundColor: allCompleted
                   ? 'var(--gr-emerald)'
-                  : 'var(--gr-accent)',
+                  : 'var(--gr-text)',
               }}
             />
           </div>
         </div>
+
+        {xrayMode && currentCard ? (
+          <div
+            data-testid="sm2-xray-bar"
+            className="gr-v2-mono flex flex-wrap items-center gap-3 rounded-[8px] border border-dashed border-[var(--gr-cyan-border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] text-[var(--gr-text-secondary)]"
+          >
+            <span className="font-semibold text-[var(--gr-accent-ink)]">
+              SM-2 调度参数
+            </span>
+            <span>EF={currentCard.easinessFactor.toFixed(2)}</span>
+            <span>intervalDays={currentCard.intervalDays}</span>
+            <span>repetitions={currentCard.repetitions}</span>
+            <span>dueDate={currentCard.dueDate}</span>
+          </div>
+        ) : null}
       </div>
 
       {/* 内联新增复习卡面板 */}
@@ -469,8 +478,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                 ? { duration: 0 }
                 : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
             }
-            className="rounded-[14px] border border-[var(--gr-cyan-border)] bg-[var(--bg-surface)] p-4"
-            style={{ boxShadow: 'var(--gr-shadow-card)' }}
+            className="rounded-[12px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] p-4"
           >
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -479,14 +487,14 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                   aria-hidden="true"
                 />
                 <h4 className="text-[13px] font-semibold text-[var(--gr-text)]">
-                  新增 SM-2 复习卡片
+                  新增复习卡片
                 </h4>
               </div>
               <button
                 type="button"
                 aria-label="关闭新增复习卡表单"
                 onClick={() => setShowCreateForm(false)}
-                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--gr-r-xs)] text-[var(--gr-text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
+                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[6px] text-[var(--gr-text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--gr-text)]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -499,8 +507,8 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                   rows={3}
                   value={newFront}
                   onChange={(e) => setNewFront(e.target.value)}
-                  placeholder="例如：PostgreSQL 事务中为何需要 Advisory Lock 配合 CAS？"
-                  className="w-full resize-none rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-cyan-border)] focus:outline-none focus:ring-2 focus:ring-[var(--gr-cyan-soft)]"
+                  placeholder="例如：写异步代码时，怎样避免重复提交把数据写乱？"
+                  className="w-full resize-none rounded-[9px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-cyan-border)] focus:outline-none focus:ring-2 focus:ring-[var(--gr-cyan-soft)]"
                 />
               </label>
 
@@ -510,8 +518,8 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                   rows={3}
                   value={newBack}
                   onChange={(e) => setNewBack(e.target.value)}
-                  placeholder="例如：按目标维度串行化并发确认并校对 revision，防止双提交写穿。"
-                  className="w-full resize-none rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-cyan-border)] focus:outline-none focus:ring-2 focus:ring-[var(--gr-cyan-soft)]"
+                  placeholder="例如：加上幂等键去重，并在更新前校对版本号。"
+                  className="w-full resize-none rounded-[9px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-[13px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-cyan-border)] focus:outline-none focus:ring-2 focus:ring-[var(--gr-cyan-soft)]"
                 />
               </label>
             </div>
@@ -530,22 +538,14 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
               <button
                 type="button"
                 onClick={() => setShowCreateForm(false)}
-                className="cursor-pointer rounded-[var(--gr-r-md)] border px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:text-[var(--gr-text)]"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--gr-border)',
-                }}
+                className="cursor-pointer rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:text-[var(--gr-text)]"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={creating}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--gr-r-md)] px-3.5 py-1.5 text-[12.5px] font-semibold shadow-[var(--gr-shadow-control)] transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                style={{
-                  backgroundColor: 'var(--gr-accent)',
-                  color: 'var(--gr-on-accent)',
-                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{creating ? '保存中...' : '保存复习卡'}</span>
@@ -572,7 +572,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                 ? { duration: 0 }
                 : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
             }
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--gr-r-lg)] border px-3.5 py-2.5 text-[12.5px]"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-3.5 py-2.5 text-[12.5px]"
             style={{
               backgroundColor: 'var(--gr-emerald-soft)',
               borderColor: 'var(--gr-emerald-border)',
@@ -588,8 +588,10 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
               <span className="gr-v2-nums font-medium">
                 间隔已更新：{formatInterval(lastFeedback.prevIntervalDays)} →{' '}
                 {formatInterval(lastFeedback.nextIntervalDays)} · 下次复习{' '}
-                {lastFeedback.nextDueDate} · EF {lastFeedback.prevEf.toFixed(2)}{' '}
-                → {lastFeedback.nextEf.toFixed(2)}
+                {lastFeedback.nextDueDate}
+                {xrayMode
+                  ? ` · EF ${lastFeedback.prevEf.toFixed(2)} → ${lastFeedback.nextEf.toFixed(2)}`
+                  : ''}
               </span>
             </div>
             <span
@@ -600,17 +602,17 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                 color: 'var(--gr-emerald)',
               }}
             >
-              评分 {lastFeedback.quality} · {lastFeedback.qualityLabel}
+              熟练度 {lastFeedback.quality} · {lastFeedback.qualityLabel}
             </span>
           </motion.div>
         ) : null}
       </AnimatePresence>
 
-      {/* 主舞台：错误 / 加载 / 完成欢庆 / 空态 / 卡片复习 */}
+      {/* 主舞台：单层净面复习卡 */}
       {errorText ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-[var(--gr-r-lg)] border px-4 py-3 text-[13px]"
+          className="flex items-center justify-between gap-3 rounded-[10px] border px-4 py-3 text-[13px]"
           style={{
             backgroundColor: 'var(--gr-danger-soft)',
             borderColor: 'var(--gr-danger-border)',
@@ -621,12 +623,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
           <button
             type="button"
             onClick={() => void loadDueCards(false)}
-            className="cursor-pointer rounded-[var(--gr-r-sm)] border px-2.5 py-1 text-[12px] font-medium"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--gr-danger-border)',
-              color: 'var(--gr-text)',
-            }}
+            className="cursor-pointer rounded-[8px] border border-[var(--gr-danger-border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-text)]"
           >
             重试
           </button>
@@ -635,43 +632,25 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
         <div
           aria-busy="true"
           aria-label="加载到期复习卡"
-          className="h-64 animate-pulse rounded-[var(--gr-r-xl)] border"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--gr-border)',
-          }}
+          className="h-60 animate-pulse rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-elevated)]"
         />
       ) : totalCount === 0 ? (
-        <div
-          className="flex flex-col items-center justify-center rounded-[var(--gr-r-xl)] border border-dashed px-6 py-12 text-center"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--gr-border-strong)',
-          }}
-        >
-          <span
-            className="flex h-11 w-11 items-center justify-center rounded-[var(--gr-r-lg)] border"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--gr-border)',
-              color: 'var(--gr-text-muted)',
-            }}
-          >
-            <BookOpen className="h-5 w-5" aria-hidden="true" />
-          </span>
+        <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[var(--gr-border-strong)] px-6 py-12 text-center">
+          <BookOpen
+            className="h-6 w-6 text-[var(--gr-text-muted)]"
+            aria-hidden="true"
+          />
           <p className="mt-3 text-[14px] font-semibold text-[var(--gr-text)]">
             今日暂无到期复习卡片
           </p>
           <p className="mt-1 text-[12.5px] text-[var(--gr-text-secondary)]">
-            点击上方「新增复习卡」把关键知识点纳入 SM-2 间隔重复日程。
+            点击上方「新增复习卡」，把容易忘的关键知识点交给系统按节奏提醒你复习。
           </p>
         </div>
       ) : allCompleted ? (
         <motion.div
           initial={
-            prefersReducedMotion
-              ? { opacity: 1 }
-              : { opacity: 0, scale: 0.98 }
+            prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.98 }
           }
           animate={{ opacity: 1, scale: 1 }}
           transition={
@@ -679,22 +658,17 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
               ? { duration: 0 }
               : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
           }
-          className="flex flex-col items-center justify-center rounded-[var(--gr-r-xl)] border px-6 py-10 text-center"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--gr-emerald-border)',
-            boxShadow: 'var(--gr-shadow-card)',
-          }}
+          className="flex flex-col items-center justify-center rounded-[12px] border border-[var(--gr-emerald-border)] bg-[var(--bg-surface)] px-6 py-10 text-center"
         >
           <span
-            className="flex h-12 w-12 items-center justify-center rounded-[var(--gr-r-xl)] border"
+            className="flex h-11 w-11 items-center justify-center rounded-[12px] border"
             style={{
               backgroundColor: 'var(--gr-emerald-soft)',
               borderColor: 'var(--gr-emerald-border)',
               color: 'var(--gr-emerald)',
             }}
           >
-            <Trophy className="h-6 w-6" aria-hidden="true" />
+            <Trophy className="h-5 w-5" aria-hidden="true" />
           </span>
           <h4 className="mt-3.5 text-[16px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
             今日到期复习全部完成
@@ -704,18 +678,14 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
             <span className="gr-v2-nums font-semibold text-[var(--gr-text)]">
               {avgScore} / 5.0
             </span>
-            ，所有卡片已按 SM-2 排入下轮复习窗口。
+            ，下一次复习日期已自动排好。
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => void loadDueCards(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--gr-r-md)] border px-3.5 py-2 text-[12.5px] font-medium text-[var(--gr-text)] transition-all hover:bg-[var(--gr-surface-hover)] active:scale-[0.98]"
-              style={{
-                backgroundColor: 'var(--bg-elevated)',
-                borderColor: 'var(--gr-border-strong)',
-              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3.5 py-2 text-[12.5px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] active:scale-[0.98]"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>重新检查到期卡片</span>
@@ -723,11 +693,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
             <button
               type="button"
               onClick={() => setShowCreateForm(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--gr-r-md)] px-3.5 py-2 text-[12.5px] font-semibold shadow-[var(--gr-shadow-control)] transition-all active:scale-[0.98]"
-              style={{
-                backgroundColor: 'var(--gr-accent)',
-                color: 'var(--gr-on-accent)',
-              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>再加一张新卡</span>
@@ -735,56 +701,35 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
           </div>
         </motion.div>
       ) : currentCard ? (
-        <div
-          className="rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 transition-colors hover:border-[var(--gr-border-strong)]"
-          style={{ boxShadow: 'var(--gr-shadow-card)' }}
-        >
+        <div className="rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 sm:p-6">
           {/* 卡片状态指标栏 */}
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="gr-v2-mono gr-nums text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--gr-text-muted)]">
-              CARD {currentIndex + 1} / {totalCount}
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] pb-3">
+            <span className="gr-v2-nums text-[12px] font-medium text-[var(--gr-text-secondary)]">
+              第 {currentIndex + 1} / {totalCount} 张
             </span>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span
-                className="gr-v2-nums inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2.5 py-0.5 text-[11px] font-medium"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--gr-border)',
-                  color: 'var(--gr-text-secondary)',
-                }}
-              >
-                <Sparkles className="h-3 w-3 text-[var(--gr-ai)]" aria-hidden="true" />
-                <span>EF 难度因子 {currentCard.easinessFactor.toFixed(2)}</span>
-              </span>
-
-              <span
-                className="gr-v2-nums inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2.5 py-0.5 text-[11px] font-medium"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--gr-border)',
-                  color: 'var(--gr-text-secondary)',
-                }}
-              >
-                <Calendar className="h-3 w-3 text-[var(--gr-cyan)]" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--gr-text-secondary)]">
+              <span className="gr-v2-nums inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5 text-[var(--gr-cyan)]" aria-hidden="true" />
                 <span>当前间隔 {formatInterval(currentCard.intervalDays)}</span>
               </span>
-
-              <span
-                className="gr-v2-nums inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2.5 py-0.5 text-[11px] font-medium"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--gr-border)',
-                  color: 'var(--gr-text-secondary)',
-                }}
-              >
-                <Flame className="h-3 w-3 text-[var(--gr-amber)]" aria-hidden="true" />
-                <span>连续熟练 {currentCard.repetitions} 次</span>
+              <span className="text-[var(--gr-border-strong)]">·</span>
+              <span className="gr-v2-nums inline-flex items-center gap-1">
+                <Flame className="h-3.5 w-3.5 text-[var(--gr-amber)]" aria-hidden="true" />
+                <span>已巩固 {currentCard.repetitions} 次</span>
               </span>
+              {xrayMode ? (
+                <>
+                  <span className="text-[var(--gr-border-strong)]">·</span>
+                  <span className="gr-v2-mono text-[11px] text-[var(--gr-accent-ink)]">
+                    EF {currentCard.easinessFactor.toFixed(2)}
+                  </span>
+                </>
+              ) : null}
             </div>
           </div>
 
-          {/* 翻卡主舞台 */}
+          {/* 翻卡主舞台（直接内容区，告别内层套盒） */}
           <AnimatePresence mode="wait" initial={false}>
             {!flipped ? (
               <motion.div
@@ -792,27 +737,23 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                 initial={
                   prefersReducedMotion
                     ? { opacity: 1 }
-                    : { opacity: 0, y: 8, scale: 0.99 }
+                    : { opacity: 0, y: 6 }
                 }
-                animate={{ opacity: 1, y: 0, scale: 1 }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={
                   prefersReducedMotion
                     ? { opacity: 0 }
-                    : { opacity: 0, y: -8, scale: 0.99 }
+                    : { opacity: 0, y: -6 }
                 }
                 transition={
                   prefersReducedMotion
                     ? { duration: 0 }
                     : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
                 }
-                className="flex min-h-[196px] flex-col items-center justify-between rounded-[var(--gr-r-lg)] border p-6 text-center"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  borderColor: 'var(--gr-border-strong)',
-                }}
+                className="flex min-h-[168px] flex-col items-center justify-center py-4 text-center"
               >
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--gr-text-secondary)]">
-                  正面问题 · 先主动回忆
+                <span className="text-[11px] font-medium text-[var(--gr-text-muted)]">
+                  先在脑海里回想一下答案
                 </span>
 
                 <p className="my-5 max-w-2xl whitespace-pre-wrap text-[17px] font-semibold leading-[1.6] tracking-[-0.015em] text-[var(--gr-text)]">
@@ -822,12 +763,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                 <button
                   type="button"
                   onClick={() => setFlipped(true)}
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--gr-r-md)] px-4 py-2 text-[13px] font-semibold transition-all hover:opacity-95 active:scale-[0.98]"
-                  style={{
-                    backgroundColor: 'var(--gr-accent)',
-                    color: 'var(--gr-on-accent)',
-                    boxShadow: 'var(--gr-shadow-control)',
-                  }}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-[9px] bg-[var(--gr-text)] px-4 py-2 text-[13px] font-semibold text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
                 >
                   <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>翻转查看答案</span>
@@ -839,76 +775,59 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                 initial={
                   prefersReducedMotion
                     ? { opacity: 1 }
-                    : { opacity: 0, y: 8, scale: 0.99 }
+                    : { opacity: 0, y: 6 }
                 }
-                animate={{ opacity: 1, y: 0, scale: 1 }}
+                animate={{ opacity: 1, y: 0 }}
                 exit={
                   prefersReducedMotion
                     ? { opacity: 0 }
-                    : { opacity: 0, y: -8, scale: 0.99 }
+                    : { opacity: 0, y: -6 }
                 }
                 transition={
                   prefersReducedMotion
                     ? { duration: 0 }
                     : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
                 }
-                className="flex min-h-[196px] flex-col justify-between rounded-[var(--gr-r-lg)] border p-5"
-                style={{
-                  backgroundColor: 'var(--gr-cyan-soft)',
-                  borderColor: 'var(--gr-cyan-border)',
-                }}
+                className="flex min-h-[168px] flex-col justify-between space-y-3 py-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="text-[11px] font-semibold uppercase tracking-[0.06em]"
-                    style={{ color: 'var(--gr-accent-ink)' }}
-                  >
-                    背面答案解析
+                  <span className="text-[11.5px] font-semibold text-[var(--gr-accent-ink)]">
+                    参考答案
                   </span>
                   <button
                     type="button"
                     onClick={() => setFlipped(false)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--gr-r-xs)] border px-2 py-0.5 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:text-[var(--gr-text)]"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      borderColor: 'var(--gr-border-strong)',
-                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-[7px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 py-1 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:text-[var(--gr-text)]"
                   >
                     <RotateCw className="h-3 w-3" aria-hidden="true" />
                     <span>翻回正面</span>
                   </button>
                 </div>
 
-                <div
-                  className="mt-3 rounded-[var(--gr-r-md)] border px-3 py-2 text-[12.5px] text-[var(--gr-text-secondary)]"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--gr-border)',
-                  }}
-                >
-                  <span className="font-medium text-[var(--gr-text)]">
+                <p className="text-[12.5px] text-[var(--gr-text-secondary)]">
+                  <span className="font-medium text-[var(--gr-text-muted)]">
                     原问题：
                   </span>
                   {currentCard.front}
-                </div>
+                </p>
 
-                <p className="mt-3.5 whitespace-pre-wrap text-[14.5px] leading-[1.7] text-[var(--gr-text)]">
+                <p className="whitespace-pre-wrap border-l-2 border-[var(--gr-cyan-border)] pl-3.5 text-[14.5px] leading-[1.7] text-[var(--gr-text)]">
                   {currentCard.back}
                 </p>
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* 0-5 六档熟练度评分 */}
-          <div className="mt-4">
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-[var(--gr-text)]">
-                0–5 熟练度打分
+          {/* 0-5 熟练度评分 */}
+          <div className="mt-5 border-t border-[var(--gr-border)] pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[12.5px] font-semibold text-[var(--gr-text)]">
+                评估掌握程度
               </span>
               <span className="text-[11.5px] text-[var(--gr-text-secondary)]">
                 {flipped
-                  ? '点击对应档位提交评分并立即更新下次复习间隔'
-                  : '先点击「翻转查看答案」核对解析后进行打分'}
+                  ? '点选对应档位，系统会自动安排下次复习时间'
+                  : '先点击「翻转查看答案」核对后再评估'}
               </span>
             </div>
 
@@ -926,7 +845,7 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                     disabled={isDisabled}
                     onClick={() => void handleGrade(opt.quality)}
                     aria-label={`${opt.quality} ${opt.label}，下次间隔 ${nextIntervalLabel}`}
-                    className={`group flex flex-col items-start gap-1 rounded-[10px] border p-2.5 text-left transition-all duration-150 ${
+                    className={`group flex flex-col items-start gap-1 rounded-[9px] border p-2.5 text-left transition-all duration-150 ${
                       isDisabled
                         ? 'cursor-not-allowed'
                         : 'cursor-pointer hover:-translate-y-0.5 active:scale-[0.98]'
@@ -938,12 +857,11 @@ export function Sm2ReviewHub({ goalId = null }: Sm2ReviewHubProps) {
                       borderColor: flipped
                         ? tone.border
                         : 'var(--gr-disabled-border)',
-                      boxShadow: flipped ? 'var(--gr-shadow-card)' : 'none',
                     }}
                   >
                     <div className="flex w-full items-center justify-between gap-1">
                       <span
-                        className="gr-v2-mono gr-nums inline-flex h-5 w-5 items-center justify-center rounded-[6px] border text-[11.5px] font-bold"
+                        className="gr-v2-mono gr-nums inline-flex h-5 w-5 items-center justify-center rounded-[5px] border text-[11px] font-bold"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           borderColor: flipped

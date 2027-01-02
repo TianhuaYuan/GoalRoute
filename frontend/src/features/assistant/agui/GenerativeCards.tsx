@@ -3,40 +3,29 @@
 // frontend/src/components/canvas/genUi/GenUiChart.tsx（props 形状：chart / categories / series /
 // height / showLegend，以及从 CSS 变量取图表配色的 `useChartCss`），然后按 GoalRoute 适配。
 //
-// GoalRoute 2.0 扩展：
+// GoalRoute 3.0 重铸：
 // - 100% 保留原有导出与契约（MetricCard / KpiBoard / MiniChart / InvestmentCompareChart / PomodoroCard / toChartRows / POMODORO_MINUTES）。
-// - 新增面向 380px AI 副驾流的生成式内嵌微组件：CapacityTuneCard、FrictionBreakCard、InlineApprovalDiffCard、
-//   ParetoCompareCard、MusXrayCard 与统一分发器 GenUiCardRenderer。
-// - 曜石四阶冷灰 + 1px 顶沿发丝线高光 + 同心圆角阶梯（14px/10px/8px）+ motion 滚轮数值跳变（尊重 useReducedMotion）。
-// - 全量复用 --gr-* / --m3-* 设计令牌，零硬编码裸色值、零原生控件与原生提示属性、零 emoji 图标。
+// - 生成式内嵌微组件（CapacityTuneCard / FrictionBreakCard / InlineApprovalDiffCard / ParetoCompareCard / MusXrayCard / GenUiCardRenderer）
+//   全面去套娃：单层中性净面容器（bg-[var(--gr-surface)] border border-[var(--gr-border)]）+ 1px 横线分区 + 雾白高对比主确认钮 + 幽灵次钮。
+// - 默认视图全人话、零研发黑话、0 历史样本诚实标注；技术参数（护栏等级 L0–L3、版本号、OPTIMAL/INFEASIBLE、乐观系数）随 `data-xray="true"` 渐进披露。
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowRight,
   ArrowUp,
   Check,
   CheckCircle2,
   Circle,
-  Compass,
-  Eye,
-  Flame,
-  Gauge,
-  GitCompare,
   Lock,
   Pause,
   Play,
   RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { getChartPalette, readCssToken } from '../../../shared/styles/themeTokens';
+import { useXrayMode } from './useXrayMode';
 import type { GenUiCardType, GuardrailStatus, GuardrailTier } from './wsClient';
 
 export type Trend = 'up' | 'down' | 'flat';
@@ -395,18 +384,24 @@ export function PomodoroCard({ minutes = POMODORO_MINUTES, onComplete }: Pomodor
 }
 
 /* ============================================================================
- * GoalRoute 2.0 Copilot Stream Generative UI Micro-Components (380px-ready)
- * Obsidian 4-tier surfaces · 1px top specular hairline · concentric 14/10/8 radii
+ * GoalRoute 3.0 Copilot Stream Micro-Cards (Zero-Nesting Flat Neutral Craft)
+ * Single surface · 1px hairline partitions · Foggy-white primary + Ghost secondary
  * ============================================================================ */
 
-const OBSIDIAN_CARD_CLASS =
-  'w-full min-w-0 overflow-hidden rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] transition-colors hover:border-[var(--gr-border-strong)]';
+const NEUTRAL_CARD_CLASS =
+  'w-full min-w-0 overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)]';
 
-const OBSIDIAN_HEADER_BAR_CLASS =
-  'flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-2';
+const NEUTRAL_HEADER_CLASS =
+  'flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-4 py-3';
 
-const PRIMARY_BTN_CLASS =
-  'inline-flex shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45';
+const NEUTRAL_FOOTER_CLASS =
+  'flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] px-4 py-2.5';
+
+const FOGGY_PRIMARY_BTN_CLASS =
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35';
+
+const GHOST_SECONDARY_BTN_CLASS =
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40';
 
 export interface GenUiActionPayload {
   cardType: GenUiCardType;
@@ -429,7 +424,10 @@ export interface CapacityTuneCardProps {
   stepMinutes?: number;
   optimismRatio?: number;
   calibrationApplied?: boolean;
+  /** 是否有真实历史完成记录；无历史样本时严禁虚构 1.38× 乐观校准 */
+  hasHistory?: boolean;
   weeklyLoads?: WeeklyLoadBar[];
+  xray?: boolean;
   onProjectToRoadmap?: (payload: {
     weeklyMinutes: number;
     effectiveMinutes: number;
@@ -458,40 +456,49 @@ function formatHours(minutes: number): string {
 }
 
 /**
- * 周容量神经符号调参微组件（cardType: 'capacity_tune'）
- * 适配 380px 副驾窄栏：2h–12h 滑块、等宽跳变读数、个人乐观系数校准徽章、4 周负荷水位条。
+ * 每周投入调参微卡（cardType: 'capacity_tune'）
+ * 单层中性净面 + 1px 横线分区 + 诚实零样本处理（无历史记录不虚构 1.38×）+ 雾白主确认钮。
  */
 export function CapacityTuneCard({
-  title = '周容量沙盘调参',
+  title = '每周投入微调',
   goalId,
   goalTitle,
   initialWeeklyMinutes = 300,
   minMinutes = 120,
   maxMinutes = 720,
   stepMinutes = 30,
-  optimismRatio = 1.38,
-  calibrationApplied: initialCalibration = true,
+  optimismRatio = 1,
+  calibrationApplied,
+  hasHistory,
   weeklyLoads = DEFAULT_WEEKLY_LOADS,
+  xray: xrayProp,
   onProjectToRoadmap,
 }: CapacityTuneCardProps) {
+  const docXray = useXrayMode();
+  const xray = xrayProp ?? docXray;
   const reduceMotion = useReducedMotion();
   const safeMin = Math.min(minMinutes, maxMinutes);
   const safeMax = Math.max(minMinutes, maxMinutes);
+  const ratioValue = optimismRatio > 0 ? optimismRatio : 1;
+  const historyAvailable = hasHistory ?? ratioValue > 1.01;
+  const defaultCalibration = calibrationApplied ?? historyAvailable;
+
   const [weeklyMinutes, setWeeklyMinutes] = useState(() => clamp(initialWeeklyMinutes, safeMin, safeMax));
-  const [calibrationOn, setCalibrationOn] = useState(initialCalibration);
+  const [calibrationOn, setCalibrationOn] = useState(historyAvailable ? defaultCalibration : false);
   const [projectedAt, setProjectedAt] = useState<number | null>(null);
 
   useEffect(() => {
     setWeeklyMinutes(clamp(initialWeeklyMinutes, safeMin, safeMax));
+    setCalibrationOn(historyAvailable ? defaultCalibration : false);
     setProjectedAt(null);
-  }, [goalId, initialWeeklyMinutes, safeMin, safeMax]);
+  }, [goalId, initialWeeklyMinutes, safeMin, safeMax, historyAvailable, defaultCalibration]);
 
-  const ratioValue = optimismRatio > 0 ? optimismRatio : 1;
-  const effectiveMinutes = calibrationOn ? Math.round(weeklyMinutes / ratioValue) : weeklyMinutes;
+  const effectiveRatio = historyAvailable && calibrationOn ? ratioValue : 1;
+  const effectiveMinutes = Math.round(weeklyMinutes / effectiveRatio);
 
   const loadRows = useMemo(() => {
     return weeklyLoads.slice(0, 4).map((week) => {
-      const calibratedDemand = calibrationOn ? Math.round(week.plannedMinutes * ratioValue) : week.plannedMinutes;
+      const calibratedDemand = Math.round(week.plannedMinutes * effectiveRatio);
       const ratio = weeklyMinutes > 0 ? calibratedDemand / weeklyMinutes : 0;
       const percent = Math.round(ratio * 100);
       const level: 'safe' | 'warn' | 'overload' =
@@ -504,8 +511,9 @@ export function CapacityTuneCard({
         level,
       };
     });
-  }, [weeklyLoads, weeklyMinutes, calibrationOn, ratioValue]);
+  }, [weeklyLoads, weeklyMinutes, effectiveRatio]);
 
+  const hasPlannedLoad = loadRows.some((row) => row.plannedMinutes > 0);
   const overloadCount = loadRows.filter((row) => row.level === 'overload').length;
 
   const handleProject = () => {
@@ -514,60 +522,55 @@ export function CapacityTuneCard({
       weeklyMinutes,
       effectiveMinutes,
       optimismRatio: ratioValue,
-      calibrationApplied: calibrationOn,
+      calibrationApplied: historyAvailable ? calibrationOn : false,
       ...(goalId ? { goalId } : {}),
     });
   };
 
   return (
-    <section aria-label={title} className={OBSIDIAN_CARD_CLASS}>
-      <header className={OBSIDIAN_HEADER_BAR_CLASS}>
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] border border-[var(--gr-info-border)] bg-[var(--gr-accent-soft)] text-[var(--gr-accent-ink)]">
-            <SlidersHorizontal className="size-3.5" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-              {title}
-            </h3>
-            {goalTitle && (
-              <p className="truncate text-[11px] text-[var(--gr-text-muted)]">{goalTitle}</p>
-            )}
-          </div>
+    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
+      <header className={NEUTRAL_HEADER_CLASS}>
+        <div className="min-w-0">
+          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+            {title}
+          </h3>
+          {goalTitle && (
+            <p className="mt-0.5 truncate text-[11.5px] text-[var(--gr-text-muted)]">{goalTitle}</p>
+          )}
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={calibrationOn}
-          onClick={() => setCalibrationOn((prev) => !prev)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[11px] font-medium transition-colors"
-          style={
-            calibrationOn
-              ? {
-                  backgroundColor: 'var(--gr-violet-soft)',
-                  borderColor: 'var(--gr-violet-border, var(--gr-border-strong))',
-                  color: 'var(--gr-violet)',
-                }
-              : {
-                  backgroundColor: 'var(--gr-surface)',
-                  borderColor: 'var(--gr-border)',
-                  color: 'var(--gr-text-muted)',
-                }
-          }
-        >
-          <Gauge className="size-3" aria-hidden />
-          <span className="gr-v2-mono">乐观系数 {ratioValue.toFixed(2)}×</span>
-          <span>{calibrationOn ? '已校准' : '未校准'}</span>
-        </button>
+
+        {historyAvailable ? (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={calibrationOn}
+            onClick={() => setCalibrationOn((prev) => !prev)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-[var(--gr-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+          >
+            <span
+              aria-hidden
+              className="size-1.5 rounded-full"
+              style={{
+                backgroundColor: calibrationOn ? 'var(--gr-text)' : 'var(--gr-border-strong)',
+              }}
+            />
+            <span>{xray ? `乐观系数 ${ratioValue.toFixed(2)}×` : '按历史节奏校准'}</span>
+            <span className="text-[var(--gr-text-muted)]">{calibrationOn ? '开' : '关'}</span>
+          </button>
+        ) : (
+          <span className="shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+            暂无历史完成记录
+          </span>
+        )}
       </header>
 
-      <div className="space-y-3 p-3">
-        <div className="flex items-baseline justify-between gap-2 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-2">
+      <div className="space-y-4 px-4 py-3.5">
+        <div className="flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <motion.span
               key={weeklyMinutes}
               data-testid="capacity-hours-readout"
-              initial={reduceMotion ? false : { opacity: 0.55, y: -3 }}
+              initial={reduceMotion ? false : { opacity: 0.55, y: -2 }}
               animate={{ opacity: 1, y: 0 }}
               transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
               className="gr-v2-mono inline-block text-[22px] font-semibold tracking-tight text-[var(--gr-text)]"
@@ -576,30 +579,32 @@ export function CapacityTuneCard({
             </motion.span>
             <span
               data-testid="capacity-minutes-readout"
-              className="gr-v2-mono text-xs text-[var(--gr-text-secondary)]"
+              className="gr-v2-mono text-xs text-[var(--gr-text-muted)]"
             >
               {weeklyMinutes}m / 周
             </span>
           </div>
-          <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
-            有效预算 {effectiveMinutes}m
+          <span className="gr-v2-mono text-[11.5px] text-[var(--gr-text-muted)]">
+            {historyAvailable && calibrationOn ? `折算预算 ${effectiveMinutes}m` : '按 1:1 估算'}
           </span>
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-[var(--gr-text-muted)]">
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between text-[11.5px] text-[var(--gr-text-muted)]">
             <label
               htmlFor={`capacity-slider-${goalId ?? 'default'}`}
-              className="font-medium text-[var(--gr-text-secondary)]"
+              className="text-[var(--gr-text-secondary)]"
             >
-              每周可用时长（2h–12h）
+              每周可用时长
             </label>
-            <span
-              className="gr-v2-mono font-medium"
-              style={{ color: overloadCount > 0 ? 'var(--gr-danger)' : 'var(--gr-success)' }}
-            >
-              {overloadCount > 0 ? `${overloadCount} 周超载` : '负荷均衡'}
-            </span>
+            {hasPlannedLoad && (
+              <span
+                className="font-medium"
+                style={{ color: overloadCount > 0 ? 'var(--gr-danger)' : 'var(--gr-text-secondary)' }}
+              >
+                {overloadCount > 0 ? `${overloadCount} 周偏紧` : '节奏稳妥'}
+              </span>
+            )}
           </div>
           <input
             id={`capacity-slider-${goalId ?? 'default'}`}
@@ -610,9 +615,9 @@ export function CapacityTuneCard({
             value={weeklyMinutes}
             aria-label="每周可用时长"
             onChange={(event) => setWeeklyMinutes(Number(event.target.value))}
-            className="h-1.5 w-full cursor-pointer appearance-none rounded-[var(--gr-r-full)] bg-[var(--gr-surface-hover)] accent-[var(--gr-accent)]"
+            className="h-1 w-full cursor-pointer appearance-none rounded-[var(--gr-r-full)] bg-[var(--gr-border-strong)] accent-[var(--gr-text)]"
           />
-          <div className="grid grid-cols-4 gap-1 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] p-1">
+          <div className="flex items-center gap-1.5">
             {CAPACITY_PRESETS.map((preset) => {
               const active = weeklyMinutes === preset;
               return (
@@ -620,10 +625,10 @@ export function CapacityTuneCard({
                   key={preset}
                   type="button"
                   onClick={() => setWeeklyMinutes(preset)}
-                  className={`gr-v2-mono rounded-[8px] py-1 text-[11px] font-medium transition-colors ${
+                  className={`gr-v2-mono flex-1 rounded-[6px] border py-1 text-[11px] font-medium transition-colors ${
                     active
-                      ? 'bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)]'
-                      : 'text-[var(--gr-text-muted)] hover:text-[var(--gr-text)]'
+                      ? 'border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] text-[var(--gr-text)]'
+                      : 'border-transparent text-[var(--gr-text-muted)] hover:border-[var(--gr-border)] hover:text-[var(--gr-text-secondary)]'
                   }`}
                 >
                   {preset / 60}h
@@ -633,51 +638,68 @@ export function CapacityTuneCard({
           </div>
         </div>
 
-        <div className="space-y-1.5" role="group" aria-label="四周负荷水位">
-          {loadRows.map((row) => {
-            const barColor =
-              row.level === 'overload'
-                ? 'var(--gr-danger)'
-                : row.level === 'warn'
-                  ? 'var(--gr-warning)'
-                  : 'var(--gr-success)';
-            const statusText =
-              row.level === 'overload' ? '过载' : row.level === 'warn' ? '紧绷' : '稳健';
-            return (
-              <div key={row.label} className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-[var(--gr-text-secondary)]">{row.label}</span>
-                  <span className="gr-v2-mono text-[var(--gr-text-muted)]">
-                    {row.calibratedDemand}m / {weeklyMinutes}m ·{' '}
-                    <strong style={{ color: barColor }}>{row.percent}%</strong> · {statusText}
-                  </span>
+        {hasPlannedLoad ? (
+          <div
+            className="space-y-2 border-t border-[var(--gr-border)] pt-3"
+            role="group"
+            aria-label="四周负荷水位"
+          >
+            {loadRows.map((row) => {
+              const barColor =
+                row.level === 'overload'
+                  ? 'var(--gr-danger)'
+                  : row.level === 'warn'
+                    ? 'var(--gr-warning)'
+                    : 'var(--gr-text-secondary)';
+              const statusText =
+                row.level === 'overload' ? '偏紧' : row.level === 'warn' ? '饱满' : '稳妥';
+              return (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                    <span className="text-[var(--gr-text-secondary)]">{row.label}</span>
+                    <span className="gr-v2-mono text-[var(--gr-text-muted)]">
+                      {row.calibratedDemand}m / {weeklyMinutes}m ·{' '}
+                      <span
+                        className="font-medium"
+                        style={{
+                          color: row.level === 'overload' ? 'var(--gr-danger)' : 'var(--gr-text)',
+                        }}
+                      >
+                        {row.percent}%
+                      </span>{' '}
+                      · {statusText}
+                    </span>
+                  </div>
+                  <div className="h-1 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-border)]">
+                    <div
+                      className="h-full rounded-[var(--gr-r-full)] transition-[width] duration-150"
+                      style={{ width: `${row.barWidth}%`, backgroundColor: barColor }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-surface-hover)]">
-                  <div
-                    className="h-full rounded-[var(--gr-r-full)] transition-[width] duration-150"
-                    style={{ width: `${row.barWidth}%`, backgroundColor: barColor }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-2.5">
-          {projectedAt === weeklyMinutes ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--gr-success)]">
-              <CheckCircle2 className="size-3.5" aria-hidden />
-              已投射 {formatHours(weeklyMinutes)} 至试算
-            </span>
-          ) : (
-            <span className="text-[11px] text-[var(--gr-text-muted)]">只读沙盘试算 · 零写库</span>
-          )}
-          <button type="button" onClick={handleProject} className={PRIMARY_BTN_CLASS}>
-            <Compass className="size-3.5" aria-hidden />
-            投射到路线图试算
-          </button>
-        </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="border-t border-[var(--gr-border)] pt-3 text-[12px] text-[var(--gr-text-muted)]">
+            暂无已排任务，先从创建第一个目标开始，我会按每周 {formatHours(weeklyMinutes)} 帮你安排节奏。
+          </p>
+        )}
       </div>
+
+      <footer className={NEUTRAL_FOOTER_CLASS}>
+        {projectedAt === weeklyMinutes ? (
+          <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--gr-text-secondary)]">
+            <Check className="size-3.5" aria-hidden />
+            已同步 {formatHours(weeklyMinutes)} 到路线图试算
+          </span>
+        ) : (
+          <span className="text-[11.5px] text-[var(--gr-text-muted)]">仅试算预览，不会直接修改计划</span>
+        )}
+        <button type="button" onClick={handleProject} className={FOGGY_PRIMARY_BTN_CLASS}>
+          投射到路线图试算
+        </button>
+      </footer>
     </section>
   );
 }
@@ -705,11 +727,11 @@ export interface FrictionBreakCardProps {
 }
 
 /**
- * 防拖延 5 分钟微步粉碎卡（cardType: 'friction_break'）
- * 诊断条 + 5 分钟零阻力起步微步 + 后续微步与验收标准 + 可勾选模拟进度按钮 + 「生成微步提案」回调。
+ * 5 分钟起步微步拆解卡（cardType: 'friction_break'）
+ * 去除多层彩框与警告盒，用 1px 横线与清晰复选按钮呈现起步小步。
  */
 export function FrictionBreakCard({
-  title = '5 分钟微步粉碎器',
+  title = '5 分钟起步拆解',
   taskId,
   goalId,
   taskTitle,
@@ -754,51 +776,29 @@ export function FrictionBreakCard({
   };
 
   return (
-    <section aria-label={title} className={OBSIDIAN_CARD_CLASS}>
-      <header className={OBSIDIAN_HEADER_BAR_CLASS}>
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] border"
-            style={{
-              backgroundColor: 'var(--gr-warning-soft)',
-              borderColor: 'var(--gr-warning-border)',
-              color: 'var(--gr-warning)',
-            }}
-          >
-            <Zap className="size-3.5" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-              {title}
-            </h3>
-            {taskTitle && (
-              <p className="truncate text-[11px] text-[var(--gr-text-muted)]">目标任务：{taskTitle}</p>
-            )}
-          </div>
+    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
+      <header className={NEUTRAL_HEADER_CLASS}>
+        <div className="min-w-0">
+          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+            {title}
+          </h3>
+          {taskTitle && (
+            <p className="mt-0.5 truncate text-[11.5px] text-[var(--gr-text-muted)]">{taskTitle}</p>
+          )}
         </div>
-        <span className="gr-v2-mono shrink-0 rounded-[8px] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2 py-0.5 text-[11px] text-[var(--gr-text-secondary)]">
+        <span className="gr-v2-mono shrink-0 text-[11.5px] text-[var(--gr-text-muted)]">
           共 {totalMinutes}m
         </span>
       </header>
 
-      <div className="space-y-3 p-3">
-        <div
-          className="flex items-start gap-2 rounded-[10px] border px-2.5 py-2 text-[12px] leading-relaxed"
-          style={{
-            backgroundColor: 'var(--gr-warning-soft)',
-            borderColor: 'var(--gr-warning-border)',
-            color: 'var(--gr-text)',
-          }}
-        >
-          <Flame className="mt-0.5 size-3.5 shrink-0" style={{ color: 'var(--gr-warning)' }} aria-hidden />
-          <span>{diagnosis}</span>
-        </div>
+      <div className="px-4 py-3">
+        <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">{diagnosis}</p>
 
-        <div className="space-y-1.5">
+        <div className="mt-3 space-y-1.5">
           <div className="flex items-center justify-between text-[11px] text-[var(--gr-text-muted)]">
-            <span>模拟起步进度</span>
-            <span className="gr-v2-mono font-medium text-[var(--gr-text-secondary)]">
-              已完成 {doneCount}/{microSteps.length} 步（{progressPercent}%）
+            <span>试走进度</span>
+            <span className="gr-v2-mono">
+              {doneCount}/{microSteps.length}（{progressPercent}%）
             </span>
           </div>
           <div
@@ -807,93 +807,76 @@ export function FrictionBreakCard({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progressPercent}
-            className="h-1.5 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-surface-hover)]"
+            className="h-1 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-border)]"
           >
             <div
-              className="h-full rounded-[var(--gr-r-full)] bg-[var(--gr-success)] transition-[width] duration-150"
+              className="h-full rounded-[var(--gr-r-full)] bg-[var(--gr-text)] transition-[width] duration-150"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
-
-        <ol className="space-y-2">
-          {microSteps.map((step, index) => {
-            const checked = checkedSet.has(index);
-            const isStarter = index === 0;
-            return (
-              <li key={`${step.title}-${index}`}>
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={checked}
-                  aria-label={`标记微步 ${index + 1}：${step.title}`}
-                  onClick={() => toggleStep(index)}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-[10px] border px-2.5 py-2 text-left transition-all hover:border-[var(--gr-border-strong)] active:scale-[0.99]"
-                  style={{
-                    backgroundColor: isStarter ? 'var(--gr-accent-soft)' : 'var(--gr-surface-subtle)',
-                    borderColor: checked
-                      ? 'var(--gr-success-border)'
-                      : isStarter
-                        ? 'var(--gr-info-border)'
-                        : 'var(--gr-border)',
-                  }}
-                >
-                  <span
-                    className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-[6px] transition-colors"
-                    style={{ color: checked ? 'var(--gr-success)' : 'var(--gr-text-muted)' }}
-                  >
-                    {checked ? (
-                      <CheckCircle2 className="size-4" aria-hidden />
-                    ) : (
-                      <Circle className="size-4" aria-hidden />
-                    )}
-                  </span>
-                  <span className="min-w-0 flex-1 space-y-1">
-                    <span className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span
-                        className={`text-[12px] font-medium leading-snug ${
-                          checked ? 'text-[var(--gr-text-muted)] line-through' : 'text-[var(--gr-text)]'
-                        }`}
-                      >
-                        {step.title}
-                      </span>
-                      <span className="gr-v2-mono shrink-0 rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--gr-text-secondary)]">
-                        {step.plannedMinutes}m
-                      </span>
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {isStarter && (
-                        <span
-                          className="rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold"
-                          style={{
-                            backgroundColor: 'var(--gr-accent)',
-                            color: 'var(--gr-on-accent)',
-                          }}
-                        >
-                          5 分钟零阻力起步
-                        </span>
-                      )}
-                      <span className="text-[11px] leading-relaxed text-[var(--gr-text-secondary)]">
-                        验收标准：{step.completionCriteria}
-                      </span>
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-2.5">
-          <span className="text-[11px] text-[var(--gr-text-muted)]">
-            {proposalCreated ? `微步提案已暂存${proposalId ? ` (${proposalId})` : ''}` : '拆解后仍须确认落库'}
-          </span>
-          <button type="button" onClick={handleCreateProposal} className={PRIMARY_BTN_CLASS}>
-            <Sparkles className="size-3.5" aria-hidden />
-            {proposalCreated ? '重新生成微步提案' : '生成微步提案'}
-          </button>
-        </div>
       </div>
+
+      <ol className="divide-y divide-[var(--gr-border)] border-t border-[var(--gr-border)]">
+        {microSteps.map((step, index) => {
+          const checked = checkedSet.has(index);
+          const isStarter = index === 0;
+          return (
+            <li key={`${step.title}-${index}`}>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={checked}
+                aria-label={`标记微步 ${index + 1}：${step.title}`}
+                onClick={() => toggleStep(index)}
+                className="flex w-full cursor-pointer items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-[var(--gr-row-hover)]"
+              >
+                <span
+                  className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center transition-colors"
+                  style={{ color: checked ? 'var(--gr-text)' : 'var(--gr-text-muted)' }}
+                >
+                  {checked ? (
+                    <CheckCircle2 className="size-4" aria-hidden />
+                  ) : (
+                    <Circle className="size-4" aria-hidden />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 space-y-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span
+                      className={`text-[12.5px] font-medium leading-snug ${
+                        checked ? 'text-[var(--gr-text-muted)] line-through' : 'text-[var(--gr-text)]'
+                      }`}
+                    >
+                      {step.title}
+                    </span>
+                    <span className="gr-v2-mono shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+                      {step.plannedMinutes}m
+                    </span>
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--gr-text-muted)]">
+                    {isStarter && (
+                      <span className="font-medium text-[var(--gr-text-secondary)]">
+                        5 分钟起步
+                      </span>
+                    )}
+                    <span>完成标志：{step.completionCriteria}</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <footer className={NEUTRAL_FOOTER_CLASS}>
+        <span className="text-[11.5px] text-[var(--gr-text-muted)]">
+          {proposalCreated ? `已暂存待确认${proposalId ? ` · ${proposalId}` : ''}` : '拆解后由你确认再写入'}
+        </span>
+        <button type="button" onClick={handleCreateProposal} className={FOGGY_PRIMARY_BTN_CLASS}>
+          {proposalCreated ? '重新生成微步提案' : '生成微步提案'}
+        </button>
+      </footer>
     </section>
   );
 }
@@ -917,6 +900,7 @@ export interface InlineApprovalDiffCardProps {
   lockedCompletedCount?: number;
   diffs: ApprovalDiffRow[];
   resolvedStatus?: 'confirmed' | 'deferred' | null;
+  xray?: boolean;
   onConfirm?: (payload: { proposalId?: string; sourceVersion?: string }) => void;
   onPreviewDiff?: (payload: { proposalId?: string; sourceVersion?: string }) => void;
   onDefer?: (payload: { proposalId?: string; sourceVersion?: string }) => void;
@@ -924,40 +908,39 @@ export interface InlineApprovalDiffCardProps {
 
 const GUARDRAIL_STATUS_META: Record<
   GuardrailStatus,
-  { label: string; color: string; bg: string; border: string }
+  { humanLabel: string; techLabel: string; color: string }
 > = {
   pass: {
-    label: '护栏通过',
-    color: 'var(--gr-success)',
-    bg: 'var(--gr-success-soft)',
-    border: 'var(--gr-success-border)',
+    humanLabel: '待确认',
+    techLabel: 'pass',
+    color: 'var(--gr-text-muted)',
   },
   warn: {
-    label: '需人工复核',
+    humanLabel: '需人工复核',
+    techLabel: 'warn',
     color: 'var(--gr-warning)',
-    bg: 'var(--gr-warning-soft)',
-    border: 'var(--gr-warning-border)',
   },
   blocked: {
-    label: '硬拦截',
+    humanLabel: '已拦截',
+    techLabel: 'blocked',
     color: 'var(--gr-danger)',
-    bg: 'var(--gr-danger-soft)',
-    border: 'var(--gr-danger-border)',
   },
 };
 
-const DIFF_OP_META: Record<'CREATE' | 'UPDATE' | 'KEEP', { label: string; color: string; bg: string }> = {
-  CREATE: { label: '新增', color: 'var(--gr-accent-ink)', bg: 'var(--gr-accent-soft)' },
-  UPDATE: { label: '调整', color: 'var(--gr-warning)', bg: 'var(--gr-warning-soft)' },
-  KEEP: { label: '锁定', color: 'var(--gr-success)', bg: 'var(--gr-success-soft)' },
+const DIFF_OP_META: Record<'CREATE' | 'UPDATE' | 'KEEP', { label: string; tone: string }> = {
+  CREATE: { label: '新增', tone: 'var(--gr-text)' },
+  UPDATE: { label: '调整', tone: 'var(--gr-text-secondary)' },
+  KEEP: { label: '保留', tone: 'var(--gr-text-muted)' },
 };
 
 /**
- * 内嵌结构化 Diff 审批卡（cardType: 'approval_diff'）
- * 变更前后对比 + L0–L3 护栏红绿灯徽章 + 已完成任务锁定标识 + 确认执行/预览差异/暂缓动作。
+ * 中性净面审批微卡（cardType: 'approval_diff'）
+ * - 统一中性底色（bg-[var(--gr-surface)] border border-[var(--gr-border)]），零花哨彩框；
+ * - 1px 横线清晰区分变更前后差异；0 项已完成任务时绝不谎报锁定数量；
+ * - 雾白主确认钮（bg-[var(--gr-text)] text-[var(--gr-bg)]）+ 幽灵次钮（透明底 + 1px border）。
  */
 export function InlineApprovalDiffCard({
-  title = '提案结构化 Diff 审批',
+  title = '排期调整确认',
   proposalId,
   sourceVersion,
   summary,
@@ -967,10 +950,13 @@ export function InlineApprovalDiffCard({
   lockedCompletedCount = 0,
   diffs,
   resolvedStatus = null,
+  xray: xrayProp,
   onConfirm,
   onPreviewDiff,
   onDefer,
 }: InlineApprovalDiffCardProps) {
+  const docXray = useXrayMode();
+  const xray = xrayProp ?? docXray;
   const [localStatus, setLocalStatus] = useState<'confirmed' | 'deferred' | null>(resolvedStatus);
 
   useEffect(() => {
@@ -1004,161 +990,131 @@ export function InlineApprovalDiffCard({
   return (
     <section
       aria-label={title}
-      className={OBSIDIAN_CARD_CLASS}
-      style={{
-        borderColor: isBlocked ? 'var(--gr-danger-border)' : undefined,
-      }}
+      data-testid="approval-diff-card"
+      className={NEUTRAL_CARD_CLASS}
     >
-      <header className={OBSIDIAN_HEADER_BAR_CLASS}>
-        <div className="flex min-w-0 items-start gap-2">
-          <span
-            className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] border"
-            style={{
-              backgroundColor: guardrailMeta.bg,
-              borderColor: guardrailMeta.border,
-              color: guardrailMeta.color,
-            }}
-          >
-            {isBlocked ? (
-              <ShieldAlert className="size-3.5" aria-hidden />
-            ) : (
-              <ShieldCheck className="size-3.5" aria-hidden />
-            )}
-          </span>
-          <div className="min-w-0">
-            <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-              {title}
-            </h3>
-            {summary && <p className="mt-0.5 text-[11px] text-[var(--gr-text-secondary)]">{summary}</p>}
-          </div>
+      <header className={NEUTRAL_HEADER_CLASS}>
+        <div className="min-w-0">
+          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+            {title}
+          </h3>
+          {summary && (
+            <p className="mt-0.5 text-[11.5px] text-[var(--gr-text-muted)]">{summary}</p>
+          )}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {sourceVersion && (
-            <span className="gr-v2-mono rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-1.5 py-0.5 text-[10px] text-[var(--gr-text-muted)]">
-              {sourceVersion}
-            </span>
+
+        <div className="flex shrink-0 items-center gap-2 text-[11px]">
+          {xray && sourceVersion && (
+            <span className="gr-v2-mono text-[var(--gr-text-muted)]">{sourceVersion}</span>
           )}
           <span
-            className="gr-v2-mono inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[10px] font-semibold"
-            style={{
-              backgroundColor: guardrailMeta.bg,
-              borderColor: guardrailMeta.border,
-              color: guardrailMeta.color,
-            }}
+            className="font-medium"
+            style={{ color: guardrailMeta.color }}
           >
-            <span>{guardrailTier}</span>
-            <span>·</span>
-            <span>{guardrailMeta.label}</span>
+            {xray ? `${guardrailTier} · ${guardrailMeta.humanLabel}` : guardrailMeta.humanLabel}
           </span>
         </div>
       </header>
 
-      <div className="space-y-2.5 p-3">
-        {guardrailMessage && (
-          <p className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--gr-text-secondary)]">
-            {guardrailMessage}
-          </p>
-        )}
-
-        {totalLocked > 0 && (
-          <div
-            className="flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-[11px] font-medium"
-            style={{
-              backgroundColor: 'var(--gr-success-soft)',
-              borderColor: 'var(--gr-success-border)',
-              color: 'var(--gr-success)',
-            }}
-          >
-            <Lock className="size-3.5 shrink-0" aria-hidden />
-            <span>已锁定 {totalLocked} 项已完成任务（强制 KEEP，不可覆盖）</span>
-          </div>
-        )}
-
-        {diffs.length > 0 && (
-          <dl className="space-y-1.5 text-xs">
-            {diffs.map((row, idx) => {
-              const op = row.operation ?? (row.lockedKeep ? 'KEEP' : 'UPDATE');
-              const opMeta = DIFF_OP_META[op];
-              return (
-                <div
-                  key={`${row.label}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2.5 py-1.5"
-                >
-                  <dt className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--gr-text-secondary)]">
-                    <span
-                      className="shrink-0 rounded-[6px] px-1.5 py-0.5 text-[10px] font-medium"
-                      style={{ backgroundColor: opMeta.bg, color: opMeta.color }}
-                    >
-                      {opMeta.label}
-                    </span>
-                    <span className="truncate font-medium text-[var(--gr-text)]">{row.label}</span>
-                    {(row.lockedKeep || op === 'KEEP') && (
-                      <Lock className="size-3 shrink-0 text-[var(--gr-success)]" aria-hidden />
-                    )}
-                  </dt>
-                  <dd className="gr-v2-mono ml-auto flex items-center gap-1.5 text-[11px]">
-                    {row.before !== undefined && (
-                      <>
-                        <span className="text-[var(--gr-text-muted)] line-through">{row.before}</span>
-                        <ArrowRight className="size-3 text-[var(--gr-text-muted)]" aria-hidden />
-                      </>
-                    )}
-                    <span className="font-medium text-[var(--gr-text)]">{row.after}</span>
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        )}
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-2.5">
-          {effectiveStatus === 'confirmed' ? (
-            <span className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--gr-success)]">
-              <Check className="size-3.5" aria-hidden />
-              已提交确认执行
-            </span>
-          ) : effectiveStatus === 'deferred' ? (
-            <span className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--gr-text-secondary)]">
-              已暂缓，保留在待审队列
-            </span>
-          ) : (
-            <button
-              type="button"
-              disabled={isBlocked}
-              onClick={handleConfirm}
-              className={PRIMARY_BTN_CLASS}
-            >
-              <ShieldCheck className="size-3.5" aria-hidden />
-              确认执行
-            </button>
+      {(guardrailMessage || totalLocked > 0 || diffs.length > 0) && (
+        <div className="divide-y divide-[var(--gr-border)]">
+          {guardrailMessage && (
+            <p className="px-4 py-2.5 text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
+              {guardrailMessage}
+            </p>
           )}
 
-          <div className="flex items-center gap-1.5">
+          {totalLocked > 0 && (
+            <div className="flex items-center gap-1.5 px-4 py-2 text-[11.5px] text-[var(--gr-text-muted)]">
+              <Lock className="size-3 shrink-0" aria-hidden />
+              <span>已保护 {totalLocked} 项已完成任务，本次调整不会改动</span>
+            </div>
+          )}
+
+          {diffs.length > 0 && (
+            <dl className="divide-y divide-[var(--gr-border)] px-4">
+              {diffs.map((row, idx) => {
+                const op = row.operation ?? (row.lockedKeep ? 'KEEP' : 'UPDATE');
+                const opMeta = DIFF_OP_META[op];
+                return (
+                  <div
+                    key={`${row.label}-${idx}`}
+                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2.5 text-xs"
+                  >
+                    <dt className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="shrink-0 text-[11px] font-medium"
+                        style={{ color: opMeta.tone }}
+                      >
+                        {opMeta.label}
+                      </span>
+                      <span className="truncate text-[var(--gr-text)]">{row.label}</span>
+                      {(row.lockedKeep || op === 'KEEP') && (
+                        <Lock className="size-3 shrink-0 text-[var(--gr-text-muted)]" aria-hidden />
+                      )}
+                    </dt>
+                    <dd className="gr-v2-mono ml-auto flex items-center gap-1.5 text-[11.5px]">
+                      {row.before !== undefined && (
+                        <>
+                          <span className="text-[var(--gr-text-muted)] line-through">{row.before}</span>
+                          <ArrowRight className="size-3 text-[var(--gr-text-muted)]" aria-hidden />
+                        </>
+                      )}
+                      <span className="font-medium text-[var(--gr-text)]">{row.after}</span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          )}
+        </div>
+      )}
+
+      <footer className={NEUTRAL_FOOTER_CLASS}>
+        {effectiveStatus === 'confirmed' ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--gr-text-secondary)]">
+            <Check className="size-3.5" aria-hidden />
+            已提交确认
+          </span>
+        ) : effectiveStatus === 'deferred' ? (
+          <span className="text-xs text-[var(--gr-text-muted)]">已暂缓，保留在待确认列表中</span>
+        ) : (
+          <button
+            type="button"
+            disabled={isBlocked}
+            onClick={handleConfirm}
+            className={FOGGY_PRIMARY_BTN_CLASS}
+          >
+            确认执行
+          </button>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          {onPreviewDiff && (
             <button
               type="button"
               onClick={() =>
-                onPreviewDiff?.({
+                onPreviewDiff({
                   ...(proposalId ? { proposalId } : {}),
                   ...(sourceVersion ? { sourceVersion } : {}),
                 })
               }
-              className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
+              className={GHOST_SECONDARY_BTN_CLASS}
             >
-              <Eye className="size-3.5" aria-hidden />
               预览差异
             </button>
-            {effectiveStatus !== 'confirmed' && (
-              <button
-                type="button"
-                onClick={handleDefer}
-                className="inline-flex items-center rounded-[8px] px-2.5 py-1.5 text-xs font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)]"
-              >
-                暂缓
-              </button>
-            )}
-          </div>
+          )}
+          {effectiveStatus !== 'confirmed' && (
+            <button
+              type="button"
+              onClick={handleDefer}
+              className={GHOST_SECONDARY_BTN_CLASS}
+            >
+              暂缓
+            </button>
+          )}
         </div>
-      </div>
+      </footer>
     </section>
   );
 }
@@ -1178,105 +1134,95 @@ export interface ParetoCompareCardProps {
   solverStatus?: string;
   solveTimeMs?: number;
   variants: ParetoVariantSummary[];
+  xray?: boolean;
   onSelectVariant?: (variant: ParetoVariantSummary) => void;
 }
 
-/** 帕累托多方案紧凑预览卡（cardType: 'pareto_compare'） */
+/** 候选排期方案对比微卡（cardType: 'pareto_compare'） */
 export function ParetoCompareCard({
-  title = '帕累托候选方案对比',
+  title = '候选排期方案',
   solverStatus = 'OPTIMAL',
   solveTimeMs,
   variants,
+  xray: xrayProp,
   onSelectVariant,
 }: ParetoCompareCardProps) {
+  const docXray = useXrayMode();
+  const xray = xrayProp ?? docXray;
   const [selectedKey, setSelectedKey] = useState(variants[0]?.key ?? '');
   const selected = variants.find((v) => v.key === selectedKey) ?? variants[0];
 
   return (
-    <section aria-label={title} className={OBSIDIAN_CARD_CLASS}>
-      <header className={OBSIDIAN_HEADER_BAR_CLASS}>
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] border border-[var(--gr-info-border)] bg-[var(--gr-accent-soft)] text-[var(--gr-accent-ink)]">
-            <GitCompare className="size-3.5" aria-hidden />
-          </span>
-          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-            {title}
-          </h3>
-        </div>
-        <span
-          className="gr-v2-mono shrink-0 rounded-[8px] border px-2 py-0.5 text-[10px] font-semibold"
-          style={{
-            backgroundColor: 'var(--gr-success-soft)',
-            borderColor: 'var(--gr-success-border)',
-            color: 'var(--gr-success)',
-          }}
-        >
-          {solverStatus}
-          {solveTimeMs !== undefined ? ` · ${solveTimeMs}ms` : ''}
+    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
+      <header className={NEUTRAL_HEADER_CLASS}>
+        <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+          {title}
+        </h3>
+        <span className="gr-v2-mono shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+          {xray
+            ? `${solverStatus}${solveTimeMs !== undefined ? ` · ${solveTimeMs}ms` : ''}`
+            : `${variants.length} 套可选方案`}
         </span>
       </header>
 
-      <div className="space-y-2.5 p-3">
-        <div className="space-y-1.5">
-          {variants.map((variant) => {
-            const active = variant.key === selected?.key;
-            return (
-              <button
-                key={variant.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setSelectedKey(variant.key)}
-                className="w-full rounded-[10px] border px-2.5 py-2 text-left transition-colors"
-                style={
-                  active
-                    ? {
-                        backgroundColor: 'var(--gr-accent-soft)',
-                        borderColor: 'var(--gr-accent)',
-                      }
-                    : {
-                        backgroundColor: 'var(--gr-surface-subtle)',
-                        borderColor: 'var(--gr-border)',
-                      }
-                }
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-[var(--gr-text)]">{variant.label}</span>
-                  {variant.estimatedFinishDate && (
-                    <span className="gr-v2-mono text-[11px] text-[var(--gr-text-secondary)]">
-                      预计 {variant.estimatedFinishDate}
-                    </span>
-                  )}
-                </div>
-                {variant.summary && (
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--gr-text-secondary)]">
-                    {variant.summary}
-                  </p>
-                )}
-                <div className="gr-v2-mono mt-1.5 flex flex-wrap gap-2 text-[10px] text-[var(--gr-text-muted)]">
-                  {variant.peakWeeklyMinutes !== undefined && (
-                    <span>峰值 {variant.peakWeeklyMinutes}m/周</span>
-                  )}
-                  {variant.bufferDays !== undefined && <span>缓冲 {variant.bufferDays} 天</span>}
-                  {variant.riskScore !== undefined && <span>风险分 {variant.riskScore}</span>}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {selected && (
-          <div className="flex justify-end border-t border-[var(--gr-border)] pt-2.5">
+      <div className="divide-y divide-[var(--gr-border)]">
+        {variants.map((variant) => {
+          const active = variant.key === selected?.key;
+          return (
             <button
+              key={variant.key}
               type="button"
-              onClick={() => onSelectVariant?.(selected)}
-              className={PRIMARY_BTN_CLASS}
+              aria-pressed={active}
+              onClick={() => setSelectedKey(variant.key)}
+              className={`block w-full px-4 py-3 text-left transition-colors ${
+                active ? 'bg-[var(--gr-surface-subtle)]' : 'hover:bg-[var(--gr-row-hover)]'
+              }`}
             >
-              <Compass className="size-3.5" aria-hidden />
-              选用「{selected.label}」试算
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-xs font-semibold text-[var(--gr-text)]">
+                  <span
+                    aria-hidden
+                    className="size-1.5 rounded-full"
+                    style={{
+                      backgroundColor: active ? 'var(--gr-text)' : 'var(--gr-border-strong)',
+                    }}
+                  />
+                  {variant.label}
+                </span>
+                {variant.estimatedFinishDate && (
+                  <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
+                    预计 {variant.estimatedFinishDate}
+                  </span>
+                )}
+              </div>
+              {variant.summary && (
+                <p className="mt-1 pl-3.5 text-[11.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+                  {variant.summary}
+                </p>
+              )}
+              <div className="gr-v2-mono mt-1.5 flex flex-wrap gap-3 pl-3.5 text-[10.5px] text-[var(--gr-text-muted)]">
+                {variant.peakWeeklyMinutes !== undefined && (
+                  <span>每周峰值 {variant.peakWeeklyMinutes}m</span>
+                )}
+                {variant.bufferDays !== undefined && <span>预留缓冲 {variant.bufferDays} 天</span>}
+                {xray && variant.riskScore !== undefined && <span>riskScore {variant.riskScore}</span>}
+              </div>
             </button>
-          </div>
-        )}
+          );
+        })}
       </div>
+
+      {selected && (
+        <footer className={`${NEUTRAL_FOOTER_CLASS} justify-end`}>
+          <button
+            type="button"
+            onClick={() => onSelectVariant?.(selected)}
+            className={FOGGY_PRIMARY_BTN_CLASS}
+          >
+            选用「{selected.label}」试算
+          </button>
+        </footer>
+      )}
     </section>
   );
 }
@@ -1300,66 +1246,54 @@ export interface MusXrayCardProps {
   coreSize?: number;
   involves?: MusConflictAssumption[];
   counterfactuals?: MusCounterfactualOption[];
+  xray?: boolean;
   onApplyCounterfactual?: (option: MusCounterfactualOption) => void;
 }
 
-/** 不可行排期 MUS 冲突 X-Ray 紧凑预览卡（cardType: 'mus_xray'） */
+/** 排期冲突诊断微卡（cardType: 'mus_xray'） */
 export function MusXrayCard({
-  title = 'MUS 冲突 X-Ray 诊断',
+  title = '排期冲突说明',
   summary,
   coreSize,
   involves = [],
   counterfactuals = [],
+  xray: xrayProp,
   onApplyCounterfactual,
 }: MusXrayCardProps) {
+  const docXray = useXrayMode();
+  const xray = xrayProp ?? docXray;
+
   return (
-    <section
-      aria-label={title}
-      className={OBSIDIAN_CARD_CLASS}
-      style={{ borderColor: 'var(--gr-danger-border)' }}
-    >
-      <header className={OBSIDIAN_HEADER_BAR_CLASS}>
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] border"
-            style={{
-              backgroundColor: 'var(--gr-danger-soft)',
-              borderColor: 'var(--gr-danger-border)',
-              color: 'var(--gr-danger)',
-            }}
-          >
-            <AlertTriangle className="size-3.5" aria-hidden />
-          </span>
-          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-            {title}
-          </h3>
-        </div>
-        <span
-          className="gr-v2-mono shrink-0 rounded-[8px] border px-2 py-0.5 text-[10px] font-semibold"
-          style={{
-            backgroundColor: 'var(--gr-danger-soft)',
-            borderColor: 'var(--gr-danger-border)',
-            color: 'var(--gr-danger)',
-          }}
-        >
-          INFEASIBLE{coreSize !== undefined ? ` · ${coreSize} 条冲突` : ''}
+    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
+      <header className={NEUTRAL_HEADER_CLASS}>
+        <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+          {title}
+        </h3>
+        <span className="gr-v2-mono shrink-0 text-[11px] font-medium text-[var(--gr-danger)]">
+          {xray
+            ? `INFEASIBLE${coreSize !== undefined ? ` · ${coreSize} 条冲突` : ''}`
+            : coreSize !== undefined
+              ? `${coreSize} 处时间冲突`
+              : '存在时间冲突'}
         </span>
       </header>
 
-      <div className="space-y-2.5 p-3">
-        <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">{summary}</p>
+      <div className="divide-y divide-[var(--gr-border)]">
+        <p className="px-4 py-3 text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+          {summary}
+        </p>
 
         {involves.length > 0 && (
-          <ul className="space-y-1">
+          <ul className="divide-y divide-[var(--gr-border)] px-4">
             {involves.map((item) => (
               <li
                 key={item.assumptionId}
-                className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2.5 py-1.5 text-[11px]"
+                className="flex items-center justify-between gap-2 py-2.5 text-[12px]"
               >
                 <span className="min-w-0 text-[var(--gr-text)]">{item.descriptor}</span>
                 {item.relaxLabel && (
-                  <span className="shrink-0 font-medium text-[var(--gr-accent-ink)]">
-                    {item.relaxLabel}
+                  <span className="shrink-0 text-[11.5px] text-[var(--gr-text-muted)]">
+                    建议：{item.relaxLabel}
                   </span>
                 )}
               </li>
@@ -1368,24 +1302,26 @@ export function MusXrayCard({
         )}
 
         {counterfactuals.length > 0 && (
-          <div className="space-y-1.5 border-t border-[var(--gr-border)] pt-2.5">
-            <p className="text-[11px] font-medium text-[var(--gr-text-muted)]">一键反事实松弛方案</p>
+          <div className="divide-y divide-[var(--gr-border)]">
+            <p className="px-4 py-2 text-[11px] font-medium text-[var(--gr-text-muted)]">
+              可选缓解方式
+            </p>
             {counterfactuals.map((option) => (
               <button
                 key={option.key}
                 type="button"
                 onClick={() => onApplyCounterfactual?.(option)}
-                className="flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] px-2.5 py-2 text-left text-xs transition-colors hover:bg-[var(--gr-surface-subtle)]"
+                className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs transition-colors hover:bg-[var(--gr-row-hover)]"
               >
                 <span className="min-w-0">
                   <span className="block font-medium text-[var(--gr-text)]">{option.label}</span>
                   {option.summary && (
-                    <span className="block text-[11px] text-[var(--gr-text-secondary)]">
+                    <span className="mt-0.5 block text-[11.5px] text-[var(--gr-text-muted)]">
                       {option.summary}
                     </span>
                   )}
                 </span>
-                <ArrowRight className="size-3.5 shrink-0 text-[var(--gr-accent)]" aria-hidden />
+                <ArrowRight className="size-3.5 shrink-0 text-[var(--gr-text-muted)]" aria-hidden />
               </button>
             ))}
           </div>
@@ -1399,6 +1335,7 @@ export interface GenUiCardRendererProps {
   cardType: GenUiCardType;
   title: string;
   data: Record<string, unknown>;
+  xray?: boolean;
   onAction?: (payload: GenUiActionPayload) => void;
 }
 
@@ -1423,10 +1360,10 @@ function parseWeeklyLoads(raw: unknown): WeeklyLoadBar[] {
     const rec = asRecord(item);
     if (!rec) continue;
     const label = asString(rec.label || rec.weekStart, `第 ${parsed.length + 1} 周`);
-    const plannedMinutes = asNumber(rec.plannedMinutes, 200);
+    const plannedMinutes = asNumber(rec.plannedMinutes, 0);
     parsed.push({ label, plannedMinutes });
   }
-  return parsed.length > 0 ? parsed : DEFAULT_WEEKLY_LOADS;
+  return parsed;
 }
 
 function parseMicroSteps(raw: unknown): FrictionMicroStep[] {
@@ -1440,7 +1377,7 @@ function parseMicroSteps(raw: unknown): FrictionMicroStep[] {
     steps.push({
       title,
       plannedMinutes: asNumber(rec.plannedMinutes, 15),
-      completionCriteria: asString(rec.completionCriteria, '完成该微步并验证输出'),
+      completionCriteria: asString(rec.completionCriteria, '完成该小步并确认结果'),
     });
   }
   return steps;
@@ -1502,21 +1439,36 @@ function parseParetoVariants(raw: unknown): ParetoVariantSummary[] {
 }
 
 /** 统一分发器：按 `goalroute.gen_ui_card` 的 `cardType` 渲染对应生成式微组件。 */
-export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCardRendererProps) {
+export function GenUiCardRenderer({
+  cardType,
+  title,
+  data,
+  xray,
+  onAction,
+}: GenUiCardRendererProps) {
   switch (cardType) {
     case 'capacity_tune': {
+      const hasExplicitRatio =
+        typeof data.optimismRatio === 'number' && Number.isFinite(data.optimismRatio);
+      const ratio = hasExplicitRatio ? (data.optimismRatio as number) : 1;
+      const hasHistory =
+        typeof data.hasHistory === 'boolean' ? data.hasHistory : hasExplicitRatio && ratio > 1.01;
+      const rawLoads = data.weeklyLoads ?? data.weeklyLoad;
+      const parsedLoads = rawLoads !== undefined ? parseWeeklyLoads(rawLoads) : DEFAULT_WEEKLY_LOADS;
       return (
         <CapacityTuneCard
-          title={title || '周容量沙盘调参'}
+          title={title || '每周投入微调'}
           goalId={typeof data.goalId === 'string' ? data.goalId : undefined}
           goalTitle={typeof data.goalTitle === 'string' ? data.goalTitle : undefined}
           initialWeeklyMinutes={asNumber(
             data.weeklyAvailableMinutes ?? data.weeklyCapacityMinutes ?? data.initialWeeklyMinutes,
             300,
           )}
-          optimismRatio={asNumber(data.optimismRatio, 1.38)}
-          calibrationApplied={data.calibrationApplied !== false}
-          weeklyLoads={parseWeeklyLoads(data.weeklyLoads ?? data.weeklyLoad)}
+          optimismRatio={ratio}
+          hasHistory={hasHistory}
+          calibrationApplied={hasHistory && data.calibrationApplied !== false}
+          weeklyLoads={parsedLoads}
+          xray={xray}
           onProjectToRoadmap={(payload) =>
             onAction?.({
               cardType: 'capacity_tune',
@@ -1537,22 +1489,22 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
           ? steps
           : [
               {
-                title: '新建最小验证文件并跑通 1 行起步脚本',
+                title: '新建最小验证文件并写出起步清单',
                 plannedMinutes: 5,
-                completionCriteria: '终端零报错输出预期结果',
+                completionCriteria: '花 5 分钟迈出第一步并留下可运行起点',
               },
               {
-                title: '补全核心子步骤并保存执行记录',
+                title: '推进核心步骤并记录进展',
                 plannedMinutes: 25,
-                completionCriteria: '通过至少 1 条自测校验',
+                completionCriteria: '完成主要部分并验证结果',
               },
             ];
       const fallbackDiagnosis = taskTitle
-        ? `任务「${taskTitle}」${plannedMinutes ? `预计 ${plannedMinutes}m，` : ''}启动阻力偏高，建议先切出 5 分钟零阻力起步步。`
-        : '任务体量偏大导致启动阻力升高，建议先切出 5 分钟零阻力起步步。';
+        ? `任务「${taskTitle}」${plannedMinutes ? `预计 ${plannedMinutes} 分钟，` : ''}起步门槛偏高，先切出一个 5 分钟就能动手的起点。`
+        : '这项任务起步门槛偏高，建议先切出一个 5 分钟就能动手的起点。';
       return (
         <FrictionBreakCard
-          title={title || '5 分钟微步粉碎器'}
+          title={title || '5 分钟起步拆解'}
           taskId={typeof data.taskId === 'string' ? data.taskId : undefined}
           goalId={typeof data.goalId === 'string' ? data.goalId : undefined}
           taskTitle={taskTitle}
@@ -1602,7 +1554,7 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
             ];
       return (
         <InlineApprovalDiffCard
-          title={title || '提案结构化 Diff 审批'}
+          title={title || '排期调整确认'}
           proposalId={typeof data.proposalId === 'string' ? data.proposalId : undefined}
           sourceVersion={typeof data.sourceVersion === 'string' ? data.sourceVersion : undefined}
           summary={typeof data.summary === 'string' ? data.summary : undefined}
@@ -1611,6 +1563,7 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
           guardrailMessage={typeof data.guardrailMessage === 'string' ? data.guardrailMessage : undefined}
           lockedCompletedCount={asNumber(data.lockedCompletedCount, 0)}
           diffs={fallbackDiffs}
+          xray={xray}
           onConfirm={(payload) =>
             onAction?.({ cardType: 'approval_diff', action: 'confirm_proposal', data: payload })
           }
@@ -1633,7 +1586,7 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
               {
                 key: 'conservative',
                 label: '稳健保底',
-                summary: '峰值负荷压至 75%，预留 3 天缓冲',
+                summary: '每周负荷控制在 75% 以内，预留 3 天缓冲',
                 estimatedFinishDate: '2027-02-14',
                 peakWeeklyMinutes: 225,
                 bufferDays: 3,
@@ -1642,7 +1595,7 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
               {
                 key: 'balanced',
                 label: '均衡推进',
-                summary: '按期交付核心里程碑，周负荷 85%',
+                summary: '按期推进关键节点，每周负荷约 85%',
                 estimatedFinishDate: '2027-02-10',
                 peakWeeklyMinutes: 255,
                 bufferDays: 2,
@@ -1651,10 +1604,11 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
             ];
       return (
         <ParetoCompareCard
-          title={title || '帕累托候选方案对比'}
+          title={title || '候选排期方案'}
           solverStatus={asString(data.solverStatus, 'OPTIMAL')}
           solveTimeMs={typeof data.solveTimeMs === 'number' ? data.solveTimeMs : undefined}
           variants={safeVariants}
+          xray={xray}
           onSelectVariant={(variant) =>
             onAction?.({
               cardType: 'pareto_compare',
@@ -1679,7 +1633,7 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
         if (!rec) continue;
         involves.push({
           assumptionId: asString(rec.assumptionId, `assumption-${involves.length}`),
-          descriptor: asString(rec.descriptor, '硬约束冲突'),
+          descriptor: asString(rec.descriptor, '时间安排冲突'),
           ...(typeof rec.relaxLabel === 'string' ? { relaxLabel: rec.relaxLabel } : {}),
         });
       }
@@ -1694,7 +1648,7 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
         if (!rec) continue;
         counterfactuals.push({
           key: asString(rec.key, `cf-${counterfactuals.length}`),
-          label: asString(rec.label, '松弛冲突约束'),
+          label: asString(rec.label, '放宽冲突条件'),
           ...(typeof rec.summary === 'string' ? { summary: rec.summary } : {}),
           ...(Array.isArray(rec.relaxedAssumptions)
             ? {
@@ -1713,14 +1667,15 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
             : involves.length || undefined;
       return (
         <MusXrayCard
-          title={title || 'MUS 冲突 X-Ray 诊断'}
+          title={title || '排期冲突说明'}
           summary={asString(
             data.summary ?? conflict?.summary,
-            '存在硬约束冲突，需要松弛至少 1 条容量或截止日约束。',
+            '当前时间安排存在冲突，需要放宽至少一项时长或截止日限制。',
           )}
           coreSize={resolvedCoreSize}
           involves={involves}
           counterfactuals={counterfactuals}
+          xray={xray}
           onApplyCounterfactual={(option) =>
             onAction?.({
               cardType: 'mus_xray',

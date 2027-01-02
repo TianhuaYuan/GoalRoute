@@ -8,8 +8,14 @@ export type {
 export { CognitiveTwinPanel } from './CognitiveTwinPanel';
 export type { CognitiveTwinPanelProps } from './CognitiveTwinPanel';
 
+export { DreamSkillsPanel } from './DreamSkillsPanel';
+export type { DreamSkillsPanelProps } from './DreamSkillsPanel';
+
 export { EpisodicMemoryGraph } from './EpisodicMemoryGraph';
 export type { EpisodicMemoryGraphProps } from './EpisodicMemoryGraph';
+
+export { McpConnectPanel } from './McpConnectPanel';
+export type { McpConnectPanelProps } from './McpConnectPanel';
 
 export { WeChatAgentDrawer } from './WeChatAgentDrawer';
 export type { WeChatAgentDrawerProps } from './WeChatAgentDrawer';
@@ -29,6 +35,14 @@ export {
   getMemoryGraph,
   createMemoryEvent,
   deleteMemoryEvent,
+  runDreamConsolidate,
+  listPersonalSkills,
+  updatePersonalSkill,
+  deletePersonalSkill,
+  getA2aAgentCard,
+  getMcpManifest,
+  invokeMcpRpc,
+  dispatchWeChatHeartbeat,
   getWeChatStatus,
   requestWeChatBindCode,
   sendWeChatSimulation,
@@ -57,6 +71,15 @@ export type {
   MemoryEdgeDto,
   MemoryGraphDto,
   CreateMemoryEventPayload,
+  PersonalSkillDto,
+  DreamConsolidateResultDto,
+  UpdatePersonalSkillPayload,
+  A2aAgentCardDto,
+  McpToolSchemaDto,
+  McpClientSnippetsDto,
+  McpManifestDto,
+  McpJsonRpcResponseDto,
+  HeartbeatDispatchResultDto,
   WeChatMode,
   WeChatBindStatus,
   WeChatActionCard,

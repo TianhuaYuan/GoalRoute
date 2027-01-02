@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import { INITIAL_EASINESS, schedule, type ReviewCard, type ReviewGrade } from '../learning/sm2';
 
 const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1').replace(/\/$/, '');
+const ROOT_URL = BASE_URL.replace(/\/api\/v1$/i, '');
 const CSRF_COOKIE = 'XSRF-TOKEN';
 const CSRF_HEADER = 'X-XSRF-TOKEN';
 
@@ -228,6 +229,92 @@ export interface ReviewGradeResultDto {
 }
 
 // ---------------------------------------------------------------------------
+// 夜间复盘整理（Sleep-Time Compute）与个人方法卡（§6.2）
+// ---------------------------------------------------------------------------
+
+export interface PersonalSkillDto {
+  skillId: string;
+  slug: string;
+  title: string;
+  triggerCondition: string;
+  strategy: string;
+  markdownBody: string;
+  enabled: boolean;
+  confidence: number;
+  sourceLogCount: number;
+  updatedAt: string;
+}
+
+export interface DreamConsolidateResultDto {
+  durationMs: number;
+  optimismRatio: number | null;
+  consolidatedMemories: number;
+  supersededMemories: number;
+  morningBrief: string;
+  distilledSkills: PersonalSkillDto[];
+}
+
+export interface UpdatePersonalSkillPayload {
+  enabled?: boolean;
+  title?: string;
+  triggerCondition?: string;
+  strategy?: string;
+  markdownBody?: string;
+}
+
+// ---------------------------------------------------------------------------
+// 原生对外双协议：MCP Server + A2A Agent Card + 主动心跳推微信（§6.3）
+// ---------------------------------------------------------------------------
+
+export interface A2aAgentCardDto {
+  name: string;
+  version: string;
+  protocol: string;
+  mcpEndpoint: string;
+  capabilities: string[];
+  skills: Array<{ id?: string; name: string; description: string }>;
+}
+
+export interface McpToolSchemaDto {
+  name: string;
+  description: string;
+  mode?: 'read' | 'proposal';
+  inputSchema?: Record<string, unknown>;
+}
+
+export interface McpClientSnippetsDto {
+  cursor: string;
+  claudeDesktop: string;
+  openClaw: string;
+  [key: string]: string;
+}
+
+export interface McpManifestDto {
+  serverName: string;
+  version: string;
+  protocolVersion: string;
+  mcpEndpoint: string;
+  a2aCardUrl: string;
+  status: 'ready' | 'offline' | 'demo';
+  tools: McpToolSchemaDto[];
+  clientSnippets: McpClientSnippetsDto;
+}
+
+export interface McpJsonRpcResponseDto {
+  jsonrpc: '2.0';
+  id: string | number;
+  result?: unknown;
+  error?: { code: number; message: string; data?: unknown };
+}
+
+export interface HeartbeatDispatchResultDto {
+  dispatched: boolean;
+  alertCount: number;
+  wechatMessage: WeChatMessageDto;
+  brief: string;
+}
+
+// ---------------------------------------------------------------------------
 // 轻量请求层（CSRF + 404/501/503/网络异常自动平滑降级演示态）
 // ---------------------------------------------------------------------------
 
@@ -302,10 +389,23 @@ function normalizeMemoryGraph(raw: Partial<MemoryGraphDto> | null | undefined): 
 }
 
 function normalizeCognitiveProfile(raw: Partial<CognitiveProfileDto> | null | undefined): CognitiveProfileDto {
+  const sampleCount =
+    typeof raw?.sampleCount === 'number' && !Number.isNaN(raw.sampleCount)
+      ? Math.max(0, Math.floor(raw.sampleCount))
+      : 0;
+  const rawOptimismRatio =
+    typeof raw?.optimismRatio === 'number' && !Number.isNaN(raw.optimismRatio)
+      ? raw.optimismRatio
+      : 1;
   return {
-    sampleCount: typeof raw?.sampleCount === 'number' && !Number.isNaN(raw.sampleCount) ? raw.sampleCount : 0,
-    confidence: raw?.confidence === 'high' || raw?.confidence === 'medium' ? raw.confidence : 'low',
-    optimismRatio: typeof raw?.optimismRatio === 'number' && !Number.isNaN(raw.optimismRatio) ? raw.optimismRatio : 1,
+    sampleCount,
+    confidence:
+      sampleCount === 0
+        ? 'low'
+        : raw?.confidence === 'high' || raw?.confidence === 'medium'
+          ? raw.confidence
+          : 'low',
+    optimismRatio: rawOptimismRatio,
     completionRate30d:
       typeof raw?.completionRate30d === 'number' && !Number.isNaN(raw.completionRate30d) ? raw.completionRate30d : 0,
     deferralRateOver90m:
@@ -445,6 +545,249 @@ function normalizeDueReviewCards(raw: Partial<DueReviewCardsDto> | null | undefi
   };
 }
 
+function buildSkillMarkdown(skill: {
+  slug: string;
+  title: string;
+  triggerCondition: string;
+  strategy: string;
+  confidence: number;
+  sourceLogCount: number;
+}): string {
+  return [
+    '---',
+    `name: ${skill.slug}`,
+    `description: ${skill.title}`,
+    `trigger: ${skill.triggerCondition}`,
+    `confidence: ${skill.confidence.toFixed(2)}`,
+    `source_logs: ${skill.sourceLogCount}`,
+    '---',
+    '',
+    `# ${skill.title}`,
+    '',
+    '## 什么时候生效',
+    skill.triggerCondition,
+    '',
+    '## 具体怎么做',
+    skill.strategy,
+    '',
+  ].join('\n');
+}
+
+function normalizePersonalSkill(raw: Partial<PersonalSkillDto>): PersonalSkillDto {
+  const slug = raw.slug ? String(raw.slug) : `skill-${String(raw.skillId ?? 'custom')}`;
+  const title = String(raw.title ?? '未命名个人方法');
+  const triggerCondition = String(raw.triggerCondition ?? '在相似任务情境下触发');
+  const strategy = String(raw.strategy ?? '');
+  const confidence =
+    typeof raw.confidence === 'number' && !Number.isNaN(raw.confidence)
+      ? Math.max(0, Math.min(1, raw.confidence))
+      : 0.82;
+  const sourceLogCount =
+    typeof raw.sourceLogCount === 'number' && !Number.isNaN(raw.sourceLogCount)
+      ? Math.max(0, Math.floor(raw.sourceLogCount))
+      : 0;
+  const markdownBody =
+    typeof raw.markdownBody === 'string' && raw.markdownBody.trim().length > 0
+      ? raw.markdownBody
+      : buildSkillMarkdown({
+          slug,
+          title,
+          triggerCondition,
+          strategy,
+          confidence,
+          sourceLogCount,
+        });
+
+  return {
+    skillId: String(raw.skillId ?? ''),
+    slug,
+    title,
+    triggerCondition,
+    strategy,
+    markdownBody,
+    enabled: raw.enabled !== false,
+    confidence,
+    sourceLogCount,
+    updatedAt: raw.updatedAt ? String(raw.updatedAt) : new Date().toISOString(),
+  };
+}
+
+function normalizeDreamConsolidateResult(
+  raw: Partial<DreamConsolidateResultDto> | null | undefined,
+): DreamConsolidateResultDto {
+  const rawRatio = raw?.optimismRatio;
+  const optimismRatio =
+    typeof rawRatio === 'number' && !Number.isNaN(rawRatio) ? rawRatio : null;
+  return {
+    durationMs:
+      typeof raw?.durationMs === 'number' && !Number.isNaN(raw.durationMs)
+        ? Math.max(0, Math.round(raw.durationMs))
+        : 0,
+    optimismRatio,
+    consolidatedMemories:
+      typeof raw?.consolidatedMemories === 'number' && !Number.isNaN(raw.consolidatedMemories)
+        ? Math.max(0, Math.floor(raw.consolidatedMemories))
+        : 0,
+    supersededMemories:
+      typeof raw?.supersededMemories === 'number' && !Number.isNaN(raw.supersededMemories)
+        ? Math.max(0, Math.floor(raw.supersededMemories))
+        : 0,
+    morningBrief: String(raw?.morningBrief ?? ''),
+    distilledSkills: Array.isArray(raw?.distilledSkills)
+      ? raw.distilledSkills.map(normalizePersonalSkill)
+      : [],
+  };
+}
+
+function resolveDefaultMcpOrigin(): string {
+  if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+    return window.location.origin;
+  }
+  return 'http://localhost:8000';
+}
+
+function buildDefaultClientSnippets(mcpEndpoint = '/mcp'): McpClientSnippetsDto {
+  const fullUrl = mcpEndpoint.startsWith('http')
+    ? mcpEndpoint
+    : `${resolveDefaultMcpOrigin()}${mcpEndpoint.startsWith('/') ? mcpEndpoint : `/${mcpEndpoint}`}`;
+
+  return {
+    cursor: JSON.stringify(
+      {
+        mcpServers: {
+          goalroute: {
+            url: fullUrl,
+            headers: {
+              'X-MCP-Token': '<YOUR_GOALROUTE_MCP_TOKEN>',
+            },
+          },
+        },
+      },
+      null,
+      2,
+    ),
+    claudeDesktop: JSON.stringify(
+      {
+        mcpServers: {
+          goalroute: {
+            command: 'npx',
+            args: [
+              '-y',
+              'mcp-remote',
+              fullUrl,
+              '--header',
+              'X-MCP-Token:<YOUR_GOALROUTE_MCP_TOKEN>',
+            ],
+          },
+        },
+      },
+      null,
+      2,
+    ),
+    openClaw: JSON.stringify(
+      {
+        agent: 'goalroute',
+        protocol: 'mcp-streamable-http',
+        endpoint: fullUrl,
+        discoveryCard: `${resolveDefaultMcpOrigin()}/.well-known/agent.json`,
+        authHeader: 'X-MCP-Token',
+      },
+      null,
+      2,
+    ),
+  };
+}
+
+function normalizeA2aAgentCard(raw: Partial<A2aAgentCardDto> | null | undefined): A2aAgentCardDto {
+  return {
+    name: raw?.name ? String(raw.name) : 'GoalRoute Personal Execution OS',
+    version: raw?.version ? String(raw.version) : '3.0.0',
+    protocol: raw?.protocol ? String(raw.protocol) : 'a2a/1.0',
+    mcpEndpoint: raw?.mcpEndpoint ? String(raw.mcpEndpoint) : '/mcp',
+    capabilities: Array.isArray(raw?.capabilities) ? raw.capabilities.map((c) => String(c)) : [],
+    skills: Array.isArray(raw?.skills)
+      ? raw.skills.map((item) => ({
+          ...(item.id ? { id: String(item.id) } : {}),
+          name: String(item.name ?? ''),
+          description: String(item.description ?? ''),
+        }))
+      : [],
+  };
+}
+
+function normalizeMcpManifest(raw: Partial<McpManifestDto> | null | undefined): McpManifestDto {
+  const mcpEndpoint = raw?.mcpEndpoint ? String(raw.mcpEndpoint) : '/mcp';
+  const defaults = buildDefaultClientSnippets(mcpEndpoint);
+  const rawSnippets: Partial<McpClientSnippetsDto> =
+    raw?.clientSnippets && typeof raw.clientSnippets === 'object' ? raw.clientSnippets : {};
+  const extraSnippets: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawSnippets)) {
+    if (typeof value === 'string' && value.trim()) {
+      extraSnippets[key] = value;
+    }
+  }
+  const clientSnippets: McpClientSnippetsDto = {
+    ...defaults,
+    ...extraSnippets,
+    cursor: typeof rawSnippets.cursor === 'string' && rawSnippets.cursor.trim() ? rawSnippets.cursor : defaults.cursor,
+    claudeDesktop:
+      typeof rawSnippets.claudeDesktop === 'string' && rawSnippets.claudeDesktop.trim()
+        ? rawSnippets.claudeDesktop
+        : defaults.claudeDesktop,
+    openClaw:
+      typeof rawSnippets.openClaw === 'string' && rawSnippets.openClaw.trim()
+        ? rawSnippets.openClaw
+        : defaults.openClaw,
+  };
+
+  const tools: McpToolSchemaDto[] = Array.isArray(raw?.tools)
+    ? raw.tools.map((tool) => ({
+        name: String(tool.name ?? ''),
+        description: String(tool.description ?? ''),
+        mode: tool.mode === 'proposal' ? 'proposal' : tool.mode === 'read' ? 'read' : undefined,
+        ...(tool.inputSchema && typeof tool.inputSchema === 'object'
+          ? { inputSchema: tool.inputSchema }
+          : {}),
+      }))
+    : [];
+
+  return {
+    serverName: raw?.serverName ? String(raw.serverName) : 'GoalRoute Personal Execution OS',
+    version: raw?.version ? String(raw.version) : '3.0.0',
+    protocolVersion: raw?.protocolVersion ? String(raw.protocolVersion) : '2025-03-26',
+    mcpEndpoint,
+    a2aCardUrl: raw?.a2aCardUrl ? String(raw.a2aCardUrl) : '/.well-known/agent.json',
+    status: raw?.status === 'offline' || raw?.status === 'demo' ? raw.status : 'ready',
+    tools,
+    clientSnippets,
+  };
+}
+
+function normalizeHeartbeatDispatchResult(
+  raw: Partial<HeartbeatDispatchResultDto> | null | undefined,
+): HeartbeatDispatchResultDto {
+  const rawMsg = raw?.wechatMessage;
+  const wechatMessage: WeChatMessageDto = {
+    id: rawMsg?.id ? String(rawMsg.id) : `wx_hb_${Date.now()}`,
+    direction: rawMsg?.direction === 'in' ? 'in' : 'out',
+    text: String(rawMsg?.text ?? raw?.brief ?? '主动巡检已完成，暂无新增高风险项。'),
+    proposalId: rawMsg?.proposalId ?? null,
+    actionCard: rawMsg?.actionCard ?? null,
+    confirmed: Boolean(rawMsg?.confirmed),
+    createdAt: rawMsg?.createdAt ? String(rawMsg.createdAt) : new Date().toISOString(),
+  };
+
+  return {
+    dispatched: raw?.dispatched !== false,
+    alertCount:
+      typeof raw?.alertCount === 'number' && !Number.isNaN(raw.alertCount)
+        ? Math.max(0, Math.floor(raw.alertCount))
+        : 0,
+    wechatMessage,
+    brief: String(raw?.brief ?? wechatMessage.text),
+  };
+}
+
 function isMockMode(): boolean {
   const envMode = import.meta.env.VITE_DATA_SOURCE as string | undefined;
   if (envMode === 'mock') return true;
@@ -483,7 +826,11 @@ interface HubRequestOptions {
   headers?: Record<string, string>;
 }
 
-async function requestJson<T>(path: string, options: HubRequestOptions = {}): Promise<T> {
+async function requestJsonAt<T>(
+  baseUrl: string,
+  path: string,
+  options: HubRequestOptions = {},
+): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -497,7 +844,7 @@ async function requestJson<T>(path: string, options: HubRequestOptions = {}): Pr
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(`${BASE_URL}${path}`, {
+  const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers,
     credentials: 'include',
@@ -523,6 +870,14 @@ async function requestJson<T>(path: string, options: HubRequestOptions = {}): Pr
   }
 
   return parsed as T;
+}
+
+async function requestJson<T>(path: string, options: HubRequestOptions = {}): Promise<T> {
+  return requestJsonAt<T>(BASE_URL, path, options);
+}
+
+async function requestRootJson<T>(path: string, options: HubRequestOptions = {}): Promise<T> {
+  return requestJsonAt<T>(ROOT_URL, path, options);
 }
 
 function shouldFallbackToDemo(error: unknown): boolean {
@@ -579,6 +934,8 @@ interface DemoStore {
   patrolGeneratedAt: string;
   patrolExtraAdded: boolean;
   memories: MemoryNodeDto[];
+  personalSkills: PersonalSkillDto[];
+  dreamRunCount: number;
   wechat: WeChatStatusDto;
   pendingWeChatProposalId: string | null;
   telemetryRecords: PendingTelemetryDto[];
@@ -741,6 +1098,66 @@ function buildInitialDemoStore(): DemoStore {
         validFrom: now.subtract(5, 'day').toISOString(),
         validTo: null,
         recallCount: 4,
+      },
+    ],
+    dreamRunCount: 0,
+    personalSkills: [
+      {
+        skillId: 'skill_split_90m',
+        slug: 'split-over-90m-tasks',
+        title: '超过 90 分钟的任务，先拆 5 分钟微步再开工',
+        triggerCondition: '单次待办预计时长超过 90 分钟，或已连续顺延 2 次以上时',
+        strategy: '先写下 5 分钟内可完成的零阻力起点（建文件 / 列骨架 / 跑通最小示例），再把主体切分为 30–45 分钟可独立验收的小段。',
+        markdownBody: buildSkillMarkdown({
+          slug: 'split-over-90m-tasks',
+          title: '超过 90 分钟的任务，先拆 5 分钟微步再开工',
+          triggerCondition: '单次待办预计时长超过 90 分钟，或已连续顺延 2 次以上时',
+          strategy: '先写下 5 分钟内可完成的零阻力起点（建文件 / 列骨架 / 跑通最小示例），再把主体切分为 30–45 分钟可独立验收的小段。',
+          confidence: 0.92,
+          sourceLogCount: 9,
+        }),
+        enabled: true,
+        confidence: 0.92,
+        sourceLogCount: 9,
+        updatedAt: now.subtract(14, 'hour').toISOString(),
+      },
+      {
+        skillId: 'skill_morning_deep',
+        slug: 'morning-golden-deep-work',
+        title: '上午 09:00–11:30 专留给高难开发与核心架构',
+        triggerCondition: '安排核心代码实现、排错或系统设计类任务时',
+        strategy: '优先把最需要专注力的硬骨头放进上午 09:00–11:30，把资料整理、文档润色和轻度复习留到下午或晚间。',
+        markdownBody: buildSkillMarkdown({
+          slug: 'morning-golden-deep-work',
+          title: '上午 09:00–11:30 专留给高难开发与核心架构',
+          triggerCondition: '安排核心代码实现、排错或系统设计类任务时',
+          strategy: '优先把最需要专注力的硬骨头放进上午 09:00–11:30，把资料整理、文档润色和轻度复习留到下午或晚间。',
+          confidence: 0.89,
+          sourceLogCount: 11,
+        }),
+        enabled: true,
+        confidence: 0.89,
+        sourceLogCount: 11,
+        updatedAt: now.subtract(1, 'day').toISOString(),
+      },
+      {
+        skillId: 'skill_buffer_coding',
+        slug: 'buffer-coding-estimates',
+        title: '编程实战类任务自动多留约四成缓冲时间',
+        triggerCondition: '估算编程实战或联调排错任务的完成时间时',
+        strategy: '按个人历史实际耗时为参考，在直觉预估上多留约 35%–45% 的调试与验收缓冲，避免连锁挤占第二天日程。',
+        markdownBody: buildSkillMarkdown({
+          slug: 'buffer-coding-estimates',
+          title: '编程实战类任务自动多留约四成缓冲时间',
+          triggerCondition: '估算编程实战或联调排错任务的完成时间时',
+          strategy: '按个人历史实际耗时为参考，在直觉预估上多留约 35%–45% 的调试与验收缓冲，避免连锁挤占第二天日程。',
+          confidence: 0.86,
+          sourceLogCount: 6,
+        }),
+        enabled: true,
+        confidence: 0.86,
+        sourceLogCount: 6,
+        updatedAt: now.subtract(2, 'day').toISOString(),
       },
     ],
     wechat: {
@@ -1530,6 +1947,528 @@ export function gradeReviewCard(
         intervalDays: updated.intervalDays,
         repetitions: updated.repetitions,
         nextDueDate,
+      };
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. 夜间复盘整理与个人方法卡 API（§6.2）
+// ---------------------------------------------------------------------------
+
+export function runDreamConsolidate(): Promise<AgentHubResult<DreamConsolidateResultDto>> {
+  return callWithDemoFallback(
+    async () =>
+      normalizeDreamConsolidateResult(
+        await requestJson<DreamConsolidateResultDto>('/assistant/dream-consolidate', {
+          method: 'POST',
+        }),
+      ),
+    () => {
+      const nowIso = new Date().toISOString();
+      demoStore.dreamRunCount += 1;
+
+      const hasEveningSkill = demoStore.personalSkills.some(
+        (item) => item.slug === 'evening-light-review-guard',
+      );
+
+      if (!hasEveningSkill) {
+        const distilled: PersonalSkillDto = {
+          skillId: `skill_dream_${nextDemoSeq()}`,
+          slug: 'evening-light-review-guard',
+          title: '晚间 19:30 后以复盘与巩固为主，不开新坑',
+          triggerCondition: '晚间 19:30–21:30 规划学习或开发收尾事项时',
+          strategy: '优先安排代码复查、当日笔记整理与间隔复习卡片，把陌生模块排错顺延到次日上午黄金专注窗。',
+          markdownBody: buildSkillMarkdown({
+            slug: 'evening-light-review-guard',
+            title: '晚间 19:30 后以复盘与巩固为主，不开新坑',
+            triggerCondition: '晚间 19:30–21:30 规划学习或开发收尾事项时',
+            strategy: '优先安排代码复查、当日笔记整理与间隔复习卡片，把陌生模块排错顺延到次日上午黄金专注窗。',
+            confidence: 0.87,
+            sourceLogCount: 5,
+          }),
+          enabled: true,
+          confidence: 0.87,
+          sourceLogCount: 5,
+          updatedAt: nowIso,
+        };
+        demoStore.personalSkills.unshift(distilled);
+      } else {
+        demoStore.personalSkills = demoStore.personalSkills.map((item, idx) => {
+          if (idx !== 0) return item;
+          const nextLogs = item.sourceLogCount + 1;
+          const nextConfidence = Math.min(0.98, Number((item.confidence + 0.01).toFixed(2)));
+          return {
+            ...item,
+            sourceLogCount: nextLogs,
+            confidence: nextConfidence,
+            updatedAt: nowIso,
+            markdownBody: buildSkillMarkdown({
+              slug: item.slug,
+              title: item.title,
+              triggerCondition: item.triggerCondition,
+              strategy: item.strategy,
+              confidence: nextConfidence,
+              sourceLogCount: nextLogs,
+            }),
+          };
+        });
+      }
+
+      const nextOptimism =
+        demoStore.profile.sampleCount > 0
+          ? Number(Math.max(1.05, demoStore.profile.optimismRatio - 0.02).toFixed(2))
+          : null;
+
+      return {
+        durationMs: 42 + demoStore.dreamRunCount * 6,
+        optimismRatio: nextOptimism,
+        consolidatedMemories: Math.max(3, Math.min(demoStore.memories.length, 5)),
+        supersededMemories: 1,
+        morningBrief:
+          '明日晨报：上午 09:00–11:30 建议先推进「重构异步任务调度与闭包状态机」的 5 分钟起步切片；本周跨目标安排偏紧，可将非紧急文档整理平滑后移 1 天，晚间仅保留 20 分钟轻复盘。',
+        distilledSkills: clone(demoStore.personalSkills),
+      };
+    },
+  );
+}
+
+export function listPersonalSkills(): Promise<AgentHubResult<{ items: PersonalSkillDto[] }>> {
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<{ items?: PersonalSkillDto[] }>('/assistant/skills');
+      const items = Array.isArray(raw?.items) ? raw.items.map(normalizePersonalSkill) : [];
+      return { items };
+    },
+    () => ({
+      items: clone(demoStore.personalSkills),
+    }),
+  );
+}
+
+export function updatePersonalSkill(
+  skillId: string,
+  payload: UpdatePersonalSkillPayload,
+): Promise<AgentHubResult<PersonalSkillDto>> {
+  const sanitizedPayload: UpdatePersonalSkillPayload = {
+    ...(payload.enabled !== undefined ? { enabled: payload.enabled } : {}),
+    ...(payload.title !== undefined ? { title: payload.title.trim() } : {}),
+    ...(payload.triggerCondition !== undefined
+      ? { triggerCondition: payload.triggerCondition.trim() }
+      : {}),
+    ...(payload.strategy !== undefined ? { strategy: payload.strategy.trim() } : {}),
+    ...(payload.markdownBody !== undefined ? { markdownBody: payload.markdownBody } : {}),
+  };
+
+  return callWithDemoFallback(
+    async () =>
+      normalizePersonalSkill(
+        await requestJson<PersonalSkillDto>(`/assistant/skills/${encodeURIComponent(skillId)}`, {
+          method: 'PATCH',
+          body: sanitizedPayload,
+        }),
+      ),
+    () => {
+      const nowIso = new Date().toISOString();
+      const target = demoStore.personalSkills.find((item) => item.skillId === skillId);
+      if (!target) {
+        const created = normalizePersonalSkill({
+          skillId,
+          slug: skillId,
+          title: sanitizedPayload.title || '个人方法卡',
+          triggerCondition: sanitizedPayload.triggerCondition || '在相似任务场景触发',
+          strategy: sanitizedPayload.strategy || '',
+          enabled: sanitizedPayload.enabled ?? true,
+          markdownBody: sanitizedPayload.markdownBody,
+          updatedAt: nowIso,
+        });
+        demoStore.personalSkills.unshift(created);
+        return clone(created);
+      }
+
+      if (sanitizedPayload.enabled !== undefined) target.enabled = sanitizedPayload.enabled;
+      if (sanitizedPayload.title !== undefined && sanitizedPayload.title.length > 0) {
+        target.title = sanitizedPayload.title;
+      }
+      if (sanitizedPayload.triggerCondition !== undefined) {
+        target.triggerCondition = sanitizedPayload.triggerCondition;
+      }
+      if (sanitizedPayload.strategy !== undefined) {
+        target.strategy = sanitizedPayload.strategy;
+      }
+      target.updatedAt = nowIso;
+      target.markdownBody =
+        sanitizedPayload.markdownBody !== undefined
+          ? sanitizedPayload.markdownBody
+          : buildSkillMarkdown({
+              slug: target.slug,
+              title: target.title,
+              triggerCondition: target.triggerCondition,
+              strategy: target.strategy,
+              confidence: target.confidence,
+              sourceLogCount: target.sourceLogCount,
+            });
+
+      return clone(target);
+    },
+  );
+}
+
+export function deletePersonalSkill(
+  skillId: string,
+): Promise<AgentHubResult<{ deletedId: string }>> {
+  return callWithDemoFallback(
+    async () => {
+      const res = await requestJson<{ deletedId?: string } | undefined>(
+        `/assistant/skills/${encodeURIComponent(skillId)}`,
+        { method: 'DELETE' },
+      );
+      return { deletedId: res?.deletedId ?? skillId };
+    },
+    () => {
+      demoStore.personalSkills = demoStore.personalSkills.filter((item) => item.skillId !== skillId);
+      return { deletedId: skillId };
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 7. 原生对外双协议：MCP Server + A2A Agent Card + 主动心跳推微信 API（§6.3）
+// ---------------------------------------------------------------------------
+
+const DEMO_MCP_TOOLS: McpToolSchemaDto[] = [
+  {
+    name: 'get_today_focus',
+    description: '读取今日最值得优先推进的任务列表、剩余可用时长与黄金专注时段',
+    mode: 'read',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        goalId: { type: 'string', description: '可选，按指定目标过滤' },
+      },
+    },
+  },
+  {
+    name: 'get_cognitive_profile',
+    description: '读取个人 24 小时精力节律、时间预估偏差与历史完成率画像',
+    mode: 'read',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_patrol_alerts',
+    description: '查看主动巡检检出的跨目标过载、临期与反复顺延提醒',
+    mode: 'read',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        onlyOpen: { type: 'boolean', default: true },
+      },
+    },
+  },
+  {
+    name: 'simulate_replan',
+    description: '在不修改正式计划的前提下试算重排方案，并生成待你确认的调整提案',
+    mode: 'proposal',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        goalId: { type: 'string' },
+        weeklyAvailableMinutes: { type: 'number', default: 240 },
+      },
+      required: ['goalId'],
+    },
+  },
+  {
+    name: 'create_friction_break_proposal',
+    description: '针对反复顺延的大任务生成 5 分钟零阻力起步微步待审提案（先审后写）',
+    mode: 'proposal',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string' },
+        reason: { type: 'string' },
+      },
+      required: ['taskId'],
+    },
+  },
+];
+
+function buildDemoA2aAgentCard(): A2aAgentCardDto {
+  return {
+    name: 'GoalRoute Personal Execution OS',
+    version: '3.0.0',
+    protocol: 'a2a/1.0',
+    mcpEndpoint: '/mcp',
+    capabilities: [
+      'mcp-jsonrpc-2.0',
+      'read-only-context-query',
+      'proposal-confirm-apply-guardrail',
+      'sleep-time-skill-distillation',
+      'proactive-heartbeat-dispatch',
+    ],
+    skills: [
+      {
+        id: 'get_today_focus',
+        name: '今日聚焦查询',
+        description: '读取今日最值得优先推进的任务与黄金专注时段',
+      },
+      {
+        id: 'get_cognitive_profile',
+        name: '个人精力与时间画像',
+        description: '返回历史预估偏差、完成率与 24 小时精力节律',
+      },
+      {
+        id: 'list_patrol_alerts',
+        name: '主动风险与过载提醒',
+        description: '拉取跨目标过载、截止临近与反复顺延提醒',
+      },
+      {
+        id: 'simulate_replan',
+        name: '排期重算待审提案',
+        description: '只读试算重排并生成待确认提案，不绕过审批直接改库',
+      },
+      {
+        id: 'create_friction_break_proposal',
+        name: '5 分钟微步起步提案',
+        description: '将卡住的大任务拆成零阻力起步微步并进入待审清单',
+      },
+    ],
+  };
+}
+
+function buildDemoMcpManifest(): McpManifestDto {
+  return {
+    serverName: 'GoalRoute Personal Execution OS',
+    version: '3.0.0',
+    protocolVersion: '2025-03-26',
+    mcpEndpoint: '/mcp',
+    a2aCardUrl: '/.well-known/agent.json',
+    status: 'demo',
+    tools: clone(DEMO_MCP_TOOLS),
+    clientSnippets: buildDefaultClientSnippets('/mcp'),
+  };
+}
+
+export function getA2aAgentCard(): Promise<AgentHubResult<A2aAgentCardDto>> {
+  return callWithDemoFallback(
+    async () => normalizeA2aAgentCard(await requestRootJson<A2aAgentCardDto>('/.well-known/agent.json')),
+    () => buildDemoA2aAgentCard(),
+  );
+}
+
+export function getMcpManifest(): Promise<AgentHubResult<McpManifestDto>> {
+  return callWithDemoFallback(
+    async () => normalizeMcpManifest(await requestJson<McpManifestDto>('/integrations/mcp/manifest')),
+    () => buildDemoMcpManifest(),
+  );
+}
+
+export function invokeMcpRpc(
+  method: 'initialize' | 'tools/list' | 'tools/call',
+  params?: Record<string, unknown>,
+): Promise<AgentHubResult<McpJsonRpcResponseDto>> {
+  const rpcId = `gr_rpc_${nextDemoSeq()}`;
+  const rpcPayload: Record<string, unknown> = {
+    jsonrpc: '2.0',
+    id: rpcId,
+    method,
+    ...(params !== undefined ? { params } : {}),
+  };
+
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestRootJson<Partial<McpJsonRpcResponseDto>>('/mcp', {
+        method: 'POST',
+        body: rpcPayload,
+      });
+      return {
+        jsonrpc: '2.0' as const,
+        id: raw?.id ?? rpcId,
+        ...(raw?.result !== undefined ? { result: raw.result } : {}),
+        ...(raw?.error !== undefined ? { error: raw.error } : {}),
+      };
+    },
+    () => {
+      if (method === 'initialize') {
+        return {
+          jsonrpc: '2.0' as const,
+          id: rpcId,
+          result: {
+            protocolVersion: '2025-03-26',
+            serverInfo: {
+              name: 'GoalRoute Personal Execution OS',
+              version: '3.0.0',
+            },
+            capabilities: {
+              tools: { listChanged: false },
+            },
+          },
+        };
+      }
+
+      if (method === 'tools/list') {
+        return {
+          jsonrpc: '2.0' as const,
+          id: rpcId,
+          result: {
+            tools: clone(DEMO_MCP_TOOLS),
+          },
+        };
+      }
+
+      const toolName = typeof params?.name === 'string' ? params.name : 'get_today_focus';
+      const args =
+        params?.arguments && typeof params.arguments === 'object'
+          ? (params.arguments as Record<string, unknown>)
+          : {};
+
+      let structuredContent: Record<string, unknown>;
+      let summaryText: string;
+
+      switch (toolName) {
+        case 'get_today_focus': {
+          const openCount = demoStore.patrolAlerts.filter((a) => a.status === 'OPEN').length;
+          structuredContent = {
+            date: dayjs().format('YYYY-MM-DD'),
+            goldenWindows: clone(demoStore.profile.goldenWindows),
+            openAlertCount: openCount,
+            focusTasks: [
+              {
+                taskId: 'task_closure_refactor',
+                goalId: String(args.goalId ?? 'goal_python_8w'),
+                title: '重构异步任务调度与闭包状态机（建议先做 5 分钟起步）',
+                plannedMinutes: 45,
+                priority: '高',
+              },
+              {
+                taskId: 'task_async_tests',
+                goalId: String(args.goalId ?? 'goal_python_8w'),
+                title: '补全异步调度边界测试用例',
+                plannedMinutes: 35,
+                priority: '中',
+              },
+            ],
+          };
+          summaryText = `今日聚焦 2 项核心任务，推荐在 ${demoStore.profile.goldenWindows[0] ?? '09:00-11:30'} 黄金时段优先推进，当前有 ${openCount} 条待留意提醒。`;
+          break;
+        }
+        case 'get_cognitive_profile': {
+          structuredContent = clone(demoStore.profile) as unknown as Record<string, unknown>;
+          summaryText = `已读取个人画像（样本 ${demoStore.profile.sampleCount} 条，30 天完成率 ${Math.round(demoStore.profile.completionRate30d * 100)}%，黄金专注窗 ${demoStore.profile.goldenWindows.join(' / ')}）。`;
+          break;
+        }
+        case 'list_patrol_alerts': {
+          const openItems = demoStore.patrolAlerts.filter((a) => a.status === 'OPEN');
+          structuredContent = {
+            generatedAt: demoStore.patrolGeneratedAt,
+            openCount: openItems.length,
+            items: clone(openItems),
+          };
+          summaryText = `当前检出 ${openItems.length} 条待留意提醒：${openItems[0]?.title ?? '各目标节奏健康'}。`;
+          break;
+        }
+        case 'simulate_replan': {
+          const proposalId = `prop_mcp_sim_${nextDemoSeq()}`;
+          structuredContent = {
+            goalId: String(args.goalId ?? 'goal_python_8w'),
+            weeklyAvailableMinutes: Number(args.weeklyAvailableMinutes ?? 240),
+            proposalId,
+            status: 'PENDING_REVIEW',
+            peakLoadAfterRatio: 0.82,
+            guardrail: '先审后写 · 仅生成待确认提案，不会静默改写现有计划',
+          };
+          summaryText = `已试算均衡重排方案并生成待审提案 ${proposalId}（周负荷压至 82%，等待用户在工作台确认落库）。`;
+          break;
+        }
+        case 'create_friction_break_proposal': {
+          const proposalId = `prop_mcp_fb_${nextDemoSeq()}`;
+          structuredContent = {
+            taskId: String(args.taskId ?? 'task_closure_refactor'),
+            proposalId,
+            status: 'PENDING_REVIEW',
+            microSteps: [
+              { title: '打开目标文件并列出 3 个核心函数骨架', plannedMinutes: 5 },
+              { title: '跑通最小闭环示例并打印结果', plannedMinutes: 20 },
+              { title: '补全 1 条关键边界测试', plannedMinutes: 30 },
+            ],
+            guardrail: '先审后写 · 仅生成待确认提案，不直接修改任务表',
+          };
+          summaryText = `已拆出 3 条零阻力微步并生成待审提案 ${proposalId}（首步 5 分钟起步，等待用户确认）。`;
+          break;
+        }
+        default: {
+          return {
+            jsonrpc: '2.0' as const,
+            id: rpcId,
+            error: {
+              code: -32602,
+              message: `未找到名为 ${toolName} 的开放工具`,
+            },
+          };
+        }
+      }
+
+      return {
+        jsonrpc: '2.0' as const,
+        id: rpcId,
+        result: {
+          content: [{ type: 'text', text: summaryText }],
+          structuredContent,
+          isError: false,
+        },
+      };
+    },
+  );
+}
+
+export function dispatchWeChatHeartbeat(): Promise<AgentHubResult<HeartbeatDispatchResultDto>> {
+  return callWithDemoFallback(
+    async () =>
+      normalizeHeartbeatDispatchResult(
+        await requestJson<HeartbeatDispatchResultDto>('/channels/heartbeat/dispatch', {
+          method: 'POST',
+        }),
+      ),
+    () => {
+      const nowIso = new Date().toISOString();
+      const openAlerts = demoStore.patrolAlerts.filter((a) => a.status === 'OPEN');
+      const alertCount = openAlerts.length;
+      const topAlert = openAlerts[0];
+      const brief =
+        alertCount > 0
+          ? `主动提醒：当前检测到 ${alertCount} 条需要留意的节奏信号，最紧急的是「${topAlert.title}」。建议先在上午黄金窗推进核心任务，或回复我帮你顺延次要安排。`
+          : '主动提醒：刚刚完成一次全目标巡检，各目标进度与时间负荷都在舒适区间内，可以按原计划轻松推进。';
+
+      const proposalId = alertCount > 0 ? `prop_wx_hb_${nextDemoSeq()}` : null;
+      if (proposalId) {
+        demoStore.pendingWeChatProposalId = proposalId;
+      }
+
+      const wechatMessage: WeChatMessageDto = {
+        id: `wx_hb_${nextDemoSeq()}`,
+        direction: 'out',
+        text: brief,
+        proposalId,
+        actionCard:
+          alertCount > 0
+            ? {
+                title: '主动巡检 · 一键平滑排期建议',
+                summary: `${topAlert.summary} 回复「确认执行」即可按安全提案平滑调整。`,
+                confirmPhrase: '确认执行',
+              }
+            : null,
+        confirmed: false,
+        createdAt: nowIso,
+      };
+
+      demoStore.wechat.lastActiveAt = nowIso;
+      demoStore.wechat.recentMessages.push(wechatMessage);
+
+      return {
+        dispatched: true,
+        alertCount,
+        wechatMessage: clone(wechatMessage),
+        brief,
       };
     },
   );
