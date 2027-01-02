@@ -10,17 +10,21 @@ from starlette.routing import WebSocketRoute
 from app.api.routes.agent_sessions import router as agent_sessions_router
 from app.api.routes.assistant import router as assistant_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.calendar_global import router as calendar_global_router
+from app.api.routes.cognitive import router as cognitive_router
 from app.api.routes.confirm import router as confirm_router
 from app.api.routes.demo import router as demo_router
 from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.execution_logs import router as execution_logs_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
+from app.api.routes.memory import router as memory_router
 from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.planning_quality import router as planning_quality_router
 from app.api.routes.proposals import router as proposals_router
 from app.api.routes.tasks import router as tasks_router
+from app.api.routes.timeline import router as timeline_router
 from app.api.routes.webhooks import router as webhooks_router
 from app.services.ag_ui import build_consumer, setup_layers
 
@@ -45,3 +49,8 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(planning_quality_router, prefix="/api/v1")
     # AG-UI over WebSocket: one agent session per connection (ADR-0014 follow-up).
     app.router.routes.append(WebSocketRoute("/api/v1/agent-sessions/{thread_id}/ws", build_consumer().as_asgi(), name="agent-session-ws"))
+    # GoalRoute 2.0 B2: personal memory, cognitive twin/patrol, plan timeline/rebase, global calendar.
+    app.include_router(memory_router, prefix="/api/v1")
+    app.include_router(cognitive_router, prefix="/api/v1")
+    app.include_router(timeline_router, prefix="/api/v1")
+    app.include_router(calendar_global_router, prefix="/api/v1")
