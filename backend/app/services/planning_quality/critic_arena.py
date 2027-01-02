@@ -1344,7 +1344,7 @@ def _apply_round_resolver_repair(
         # 第 2 轮修复：周预算挤兑平滑与恢复缓冲预留
         soft_weekly = max(daily_cap, int(effective_weekly * 0.85))
         weekly_used: dict[date, int] = {}
-        daily_used: dict[date, int] = {}
+        daily_used = {}
         for task in revised:
             if str(task.get("status", "TODO")).upper() == "COMPLETED":
                 continue

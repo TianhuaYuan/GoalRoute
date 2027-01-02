@@ -1504,9 +1504,9 @@ def test_simulate_pareto_personal_skills_soft_query_missing_table_and_user_isola
             insert_sql = text(
                 """
                 INSERT INTO public.personal_skills
-                    (public_id, user_id, slug, title, trigger_condition, strategy, enabled, confidence)
+                    (public_id, user_id, slug, title, trigger_condition, strategy, markdown_body, enabled, confidence, source_log_count)
                 VALUES
-                    (:pid, :uid, :slug, :title, :trigger_cond, :strategy, :enabled, :confidence)
+                    (:pid, :uid, :slug, :title, :trigger_cond, :strategy, :md, :enabled, :confidence, :log_cnt)
                 """
             )
             session.execute(
@@ -1518,8 +1518,10 @@ def test_simulate_pareto_personal_skills_soft_query_missing_table_and_user_isola
                     "title": owner_enabled_title,
                     "trigger_cond": "单任务大于90分钟",
                     "strategy": owner_enabled_strategy,
+                    "md": f"# {owner_enabled_title}\n\n{owner_enabled_strategy}\n",
                     "enabled": True,
                     "confidence": 0.93,
+                    "log_cnt": 4,
                 },
             )
             session.execute(
@@ -1531,8 +1533,10 @@ def test_simulate_pareto_personal_skills_soft_query_missing_table_and_user_isola
                     "title": owner_disabled_title,
                     "trigger_cond": "测试停用隔离",
                     "strategy": owner_disabled_strategy,
+                    "md": f"# {owner_disabled_title}\n",
                     "enabled": False,
                     "confidence": 0.99,
+                    "log_cnt": 2,
                 },
             )
             session.execute(
@@ -1544,8 +1548,10 @@ def test_simulate_pareto_personal_skills_soft_query_missing_table_and_user_isola
                     "title": other_secret_title,
                     "trigger_cond": "测试跨用户隔离",
                     "strategy": other_secret_strategy,
+                    "md": f"# {other_secret_title}\n",
                     "enabled": True,
                     "confidence": 0.99,
+                    "log_cnt": 3,
                 },
             )
             session.commit()

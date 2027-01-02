@@ -175,7 +175,7 @@ def load_enabled_personal_skills(
                 "confidence": confidence,
                 "updatedAt": (
                     updated_raw.isoformat()
-                    if hasattr(updated_raw, "isoformat")
+                    if updated_raw is not None and hasattr(updated_raw, "isoformat")
                     else (str(updated_raw) if updated_raw is not None else None)
                 ),
             }

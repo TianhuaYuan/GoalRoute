@@ -102,6 +102,20 @@ EXPECTED_OPERATIONS: set[tuple[str, str]] = {
     ("GET", "/api/v1/learning/review-cards/due"),
     ("POST", "/api/v1/learning/review-cards"),
     ("POST", "/api/v1/learning/review-cards/{cardId}/grade"),
+    # GoalRoute 3.0 Round 3: Dream/Skills (B2), MCP/A2A/Heartbeat (B3), Benchmark (B4), Connectors/Export (B5)
+    ("GET", "/.well-known/agent.json"),
+    ("POST", "/mcp"),
+    ("POST", "/api/v1/assistant/dream-consolidate"),
+    ("GET", "/api/v1/assistant/skills"),
+    ("PATCH", "/api/v1/assistant/skills/{skillId}"),
+    ("DELETE", "/api/v1/assistant/skills/{skillId}"),
+    ("GET", "/api/v1/integrations/mcp/manifest"),
+    ("POST", "/api/v1/channels/heartbeat/dispatch"),
+    ("POST", "/api/v1/benchmark/run-ab"),
+    ("POST", "/api/v1/benchmark/voice-capture"),
+    ("POST", "/api/v1/connectors/github/pull"),
+    ("GET", "/api/v1/export/calendar.ics"),
+    ("GET", "/api/v1/export/weekly-brief"),
 }
 
 
