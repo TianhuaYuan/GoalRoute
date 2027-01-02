@@ -1,13 +1,13 @@
 // Copied from vixues/LeAgent (Apache-2.0)，frontend/src/components/canvas/genUi/proComponents.tsx
 // 的 `renderKpiBoard`、components/canvas/GenUiRegistry.tsx 的 `MetricCard` / `Stat` 分支，以及
 // frontend/src/components/canvas/genUi/GenUiChart.tsx（props 形状：chart / categories / series /
-// height / showLegend，以及从 CSS 变量取图表配色的 `useChartCss`），然后按 GoalRoute 适配。
+// height / showLegend，以及从 CSS 变量取图表配色的 `useChartCss`），然后按 GoalRoute 4.0 适配。
 //
-// GoalRoute 3.0 重铸：
+// GoalRoute 4.0 重铸：
 // - 100% 保留原有导出与契约（MetricCard / KpiBoard / MiniChart / InvestmentCompareChart / PomodoroCard / toChartRows / POMODORO_MINUTES）。
-// - 生成式内嵌微组件（CapacityTuneCard / FrictionBreakCard / InlineApprovalDiffCard / ParetoCompareCard / MusXrayCard / GenUiCardRenderer）
-//   全面去套娃：单层中性净面容器（bg-[var(--gr-surface)] border border-[var(--gr-border)]）+ 1px 横线分区 + 雾白高对比主确认钮 + 幽灵次钮。
-// - 默认视图全人话、零研发黑话、0 历史样本诚实标注；技术参数（护栏等级 L0–L3、版本号、OPTIMAL/INFEASIBLE、乐观系数）随 `data-xray="true"` 渐进披露。
+// - 所有生成式内嵌微卡支持 Container Query (`@container`) + `ResizeObserver` 容器宽度感知（`< 480px` 强制纵向优雅堆叠，380px 侧栏 0 横向溢出）。
+// - 全面对齐 Midnight Atelier（暗夜）与 Editorial Warm Ivory（暖瓷浅色）双主题令牌，一卡最多 1 种语义色，中文硬底线 >= 13px，数字 tabular-nums。
+// - 卡片确认/落库操作立即派发 `goalroute:data-mutated`。
 import {
   ArrowDown,
   ArrowRight,
@@ -25,6 +25,8 @@ import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as echarts from 'echarts';
 import { getChartPalette, readCssToken } from '../../../shared/styles/themeTokens';
+import { dispatchDataMutated } from './mutationSync';
+import { useNarrowContainer } from './useNarrowContainer';
 import { useXrayMode } from './useXrayMode';
 import type { GenUiCardType, GuardrailStatus, GuardrailTier } from './wsClient';
 
@@ -39,6 +41,7 @@ export interface MetricCardProps {
   /** 统计周期，如「本周」。 */
   period?: string;
   icon?: LucideIcon;
+  narrow?: boolean;
 }
 
 const TREND = {
@@ -47,51 +50,81 @@ const TREND = {
   flat: { icon: ArrowRight, label: '持平' },
 } as const satisfies Record<Trend, { icon: LucideIcon; label: string }>;
 
-export function MetricCard({ title, value, delta, trend = 'flat', period, icon: Icon }: MetricCardProps) {
+export function MetricCard({
+  title,
+  value,
+  delta,
+  trend = 'flat',
+  period,
+  icon: Icon,
+  narrow,
+}: MetricCardProps) {
   const TrendIcon = TREND[trend].icon;
+  const { ref, isNarrow } = useNarrowContainer(narrow);
   return (
-    <div className="min-w-0 rounded-lg border border-[var(--m3-hairline)] bg-[var(--m3-card)] p-4">
+    <div
+      ref={ref}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className="@container min-w-0 rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)] p-4 text-[var(--gr-text)]"
+    >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium tracking-wide text-[var(--m3-on-surface-muted)]">{title}</span>
+        <span className="min-w-0 break-words text-[13px] font-medium text-[var(--gr-text-muted)]">
+          {title}
+        </span>
         {Icon && (
-          <span className="inline-flex text-[var(--m3-on-surface-muted)]">
-            <Icon className="size-5" aria-hidden />
+          <span className="inline-flex shrink-0 text-[var(--gr-text-muted)]">
+            <Icon className="size-4" strokeWidth={1.5} aria-hidden />
           </span>
         )}
       </div>
-      <div className="mt-2 flex items-baseline gap-2">
-        <span className="font-mono text-2xl font-bold tabular-nums text-[var(--m3-on-surface)]">{value}</span>
+      <div className="mt-2 flex flex-wrap items-baseline gap-2">
+        <span className="gr-v2-mono text-[22px] font-semibold tabular-nums text-[var(--gr-text)]">
+          {value}
+        </span>
         {delta && (
-          <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--m3-surface-container)] px-1.5 py-0.5 text-xs text-[var(--m3-on-surface)]">
-            <TrendIcon className="size-3" aria-hidden />
+          <span className="gr-v2-nums inline-flex items-center gap-1 rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2 py-0.5 text-[13px] text-[var(--gr-text-secondary)]">
+            <TrendIcon className="size-3.5" strokeWidth={1.5} aria-hidden />
             <span className="sr-only">{TREND[trend].label}</span>
             {delta}
           </span>
         )}
       </div>
-      {period && <p className="mt-1 text-[11px] text-[var(--m3-on-surface-muted)]">{period}</p>}
+      {period && (
+        <p className="mt-1.5 text-[13px] text-[var(--gr-text-muted)]">{period}</p>
+      )}
     </div>
   );
 }
 
-/** KPI 看板：一行指标卡。窄屏自动折成一列。 */
-export function KpiBoard({ metrics, columns = 3 }: { metrics: MetricCardProps[]; columns?: 1 | 2 | 3 | 4 }) {
+/** KPI 看板：一行指标卡。窄容器（<480px）强制折成单列。 */
+export function KpiBoard({
+  metrics,
+  columns = 3,
+  narrow,
+}: {
+  metrics: MetricCardProps[];
+  columns?: 1 | 2 | 3 | 4;
+  narrow?: boolean;
+}) {
+  const { ref, isNarrow } = useNarrowContainer(narrow);
+  const gridClass =
+    isNarrow || columns === 1
+      ? 'grid-cols-1'
+      : columns === 2
+        ? 'grid-cols-1 @[480px]:grid-cols-2'
+        : columns === 3
+          ? 'grid-cols-1 @[480px]:grid-cols-3'
+          : 'grid-cols-1 @[480px]:grid-cols-2 @[720px]:grid-cols-4';
   return (
     <div
-      className={`grid gap-3 ${
-        columns === 1
-          ? 'grid-cols-1'
-          : columns === 2
-            ? 'grid-cols-1 sm:grid-cols-2'
-            : columns === 3
-              ? 'grid-cols-1 sm:grid-cols-3'
-              : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
-      }`}
+      ref={ref}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className={`@container grid gap-3 ${gridClass}`}
       role="group"
       aria-label="指标看板"
     >
       {metrics.map((metric) => (
-        <MetricCard key={metric.title} {...metric} />
+        <MetricCard key={metric.title} {...metric} narrow={isNarrow} />
       ))}
     </div>
   );
@@ -184,7 +217,10 @@ export function MiniChart({ title, categories, series, kind = 'line', height = 2
   const css = useChartCss();
   const rows = useMemo(() => toChartRows(categories, series), [categories, series]);
   const option = useMemo<echarts.EChartsOption>(() => {
-    const axis = { axisLabel: { color: css.textMuted, fontSize: 11 }, axisLine: { lineStyle: { color: css.border } } };
+    const axis = {
+      axisLabel: { color: css.textMuted, fontSize: 13 },
+      axisLine: { lineStyle: { color: css.border } },
+    };
     const seriesOptions: echarts.SeriesOption[] = series.map((item, index) => ({
       name: item.name || `序列 ${index + 1}`,
       type: kind === 'bar' ? ('bar' as const) : ('line' as const),
@@ -195,9 +231,14 @@ export function MiniChart({ title, categories, series, kind = 'line', height = 2
     }));
     return {
       animation: false,
-      grid: { left: 8, right: 8, top: showLegend ? 36 : 12, bottom: 8, containLabel: true },
-      legend: showLegend ? { top: 0, textStyle: { color: css.textMuted, fontSize: 12 } } : undefined,
-      tooltip: { trigger: 'axis', backgroundColor: css.surface, borderColor: css.border, textStyle: { color: css.text } },
+      grid: { left: 8, right: 8, top: showLegend ? 40 : 12, bottom: 8, containLabel: true },
+      legend: showLegend ? { top: 0, textStyle: { color: css.textMuted, fontSize: 13 } } : undefined,
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: css.surface,
+        borderColor: css.border,
+        textStyle: { color: css.text, fontSize: 13 },
+      },
       xAxis: { type: 'category', data: rows.map((row) => row.name), ...axis },
       yAxis: { type: 'value', ...axis },
       series: seriesOptions,
@@ -207,8 +248,8 @@ export function MiniChart({ title, categories, series, kind = 'line', height = 2
 
   if (series.length === 0 || rows.length === 0) {
     return (
-      <figure className="w-full min-w-0 rounded-lg border border-dashed border-[var(--m3-hairline-strong)] bg-[var(--m3-surface-low)] px-4 py-8 text-center text-sm text-[var(--m3-on-surface-muted)]">
-        {title && <figcaption className="mb-2 font-medium text-[var(--m3-on-surface)]">{title}</figcaption>}
+      <figure className="w-full min-w-0 rounded-[12px] border border-dashed border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-4 py-8 text-center text-[14.5px] leading-[1.65] text-[var(--gr-text-muted)]">
+        {title && <figcaption className="mb-2 font-medium text-[var(--gr-text)]">{title}</figcaption>}
         暂无图表数据
       </figure>
     );
@@ -216,7 +257,7 @@ export function MiniChart({ title, categories, series, kind = 'line', height = 2
 
   return (
     <figure className="w-full min-w-0 space-y-2" aria-label={title ?? '趋势图'}>
-      {title && <figcaption className="text-sm font-medium text-[var(--m3-on-surface)]">{title}</figcaption>}
+      {title && <figcaption className="text-[14.5px] font-medium text-[var(--gr-text)]">{title}</figcaption>}
       <div ref={ref} style={{ height }} className="w-full" />
       <table className="sr-only">
         <caption>{title ?? '趋势图'}</caption>
@@ -276,6 +317,7 @@ export interface PomodoroCardProps {
   minutes?: number;
   /** 本轮计时结束时调用一次；暂停、重置不会触发。 */
   onComplete?: () => void;
+  narrow?: boolean;
 }
 
 function formatClock(seconds: number): string {
@@ -287,11 +329,11 @@ function formatClock(seconds: number): string {
 
 /**
  * 25 分钟番茄钟卡片。
- *
  * 计时用 setInterval 每秒对齐一次；剩余时间按截止时刻计算而不是逐秒减一，
  * 这样标签页被节流后回来仍显示正确时间。
  */
-export function PomodoroCard({ minutes = POMODORO_MINUTES, onComplete }: PomodoroCardProps) {
+export function PomodoroCard({ minutes = POMODORO_MINUTES, onComplete, narrow }: PomodoroCardProps) {
+  const { ref, isNarrow } = useNarrowContainer(narrow);
   const total = Math.round(minutes * 60);
   const [remaining, setRemaining] = useState(total);
   const [running, setRunning] = useState(false);
@@ -337,12 +379,24 @@ export function PomodoroCard({ minutes = POMODORO_MINUTES, onComplete }: Pomodor
 
   return (
     <section
-      className="flex items-center gap-4 rounded-lg border border-[var(--m3-hairline)] bg-[var(--m3-card)] p-4"
+      ref={ref}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className={`@container flex w-full min-w-0 gap-4 rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)] p-4 text-[var(--gr-text)] ${
+        isNarrow
+          ? 'flex-col items-stretch'
+          : 'flex-row items-center @max-[479px]:flex-col @max-[479px]:items-stretch'
+      }`}
       aria-label="番茄钟"
     >
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium tracking-wide text-[var(--m3-on-surface-muted)]">专注一轮 · {minutes} 分钟</p>
-        <p role="timer" aria-live="off" className="font-mono text-3xl font-bold tabular-nums text-[var(--m3-on-surface)]">
+        <p className="gr-v2-nums text-[13px] font-medium text-[var(--gr-text-muted)]">
+          专注一轮 · {minutes} 分钟
+        </p>
+        <p
+          role="timer"
+          aria-live="off"
+          className="gr-v2-mono mt-0.5 text-[28px] font-semibold tabular-nums leading-tight text-[var(--gr-text)]"
+        >
           {formatClock(remaining)}
         </p>
         <div
@@ -351,31 +405,46 @@ export function PomodoroCard({ minutes = POMODORO_MINUTES, onComplete }: Pomodor
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--m3-surface-container)]"
+          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--gr-border)]"
         >
-          <div className="h-full rounded-full bg-[var(--m3-primary)]" style={{ width: `${percent}%` }} />
+          <div
+            className="h-full rounded-full bg-[var(--gr-cta-bg)] transition-[width] duration-150"
+            style={{ width: `${percent}%` }}
+          />
         </div>
         <p className="sr-only" role="status">
           {remaining === 0 ? '本轮计时已结束' : running ? '计时中' : '已暂停'}
         </p>
       </div>
-      <div className="flex shrink-0 gap-2">
+      <div
+        className={`flex shrink-0 gap-2 ${
+          isNarrow ? 'flex-row items-stretch' : '@max-[479px]:w-full'
+        }`}
+      >
         <button
           type="button"
           onClick={toggle}
           aria-label={running ? '暂停计时' : '开始计时'}
-          className="inline-flex items-center gap-1 rounded-md bg-[var(--m3-primary)] px-3 py-1.5 text-xs text-[var(--m3-on-primary)] hover:bg-[var(--m3-primary-hover)] focus-visible:outline-2 focus-visible:outline-[var(--m3-on-surface)]"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-3.5 py-2 text-[13px] font-medium text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] focus-visible:outline-2 focus-visible:outline-[var(--gr-border-strong)] ${
+            isNarrow ? 'flex-1' : '@max-[479px]:flex-1'
+          }`}
         >
-          {running ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+          {running ? (
+            <Pause className="size-4" strokeWidth={1.5} aria-hidden />
+          ) : (
+            <Play className="size-4" strokeWidth={1.5} aria-hidden />
+          )}
           {running ? '暂停' : remaining === 0 ? '再来一轮' : '开始'}
         </button>
         <button
           type="button"
           onClick={reset}
           aria-label="重置计时"
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--m3-hairline-strong)] px-3 py-1.5 text-xs text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+          className={`inline-flex items-center justify-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3.5 py-2 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)] focus-visible:outline-2 focus-visible:outline-[var(--gr-border-strong)] ${
+            isNarrow ? 'flex-1' : '@max-[479px]:flex-1'
+          }`}
         >
-          <RotateCcw className="size-4" aria-hidden />
+          <RotateCcw className="size-4" strokeWidth={1.5} aria-hidden />
           重置
         </button>
       </div>
@@ -384,24 +453,35 @@ export function PomodoroCard({ minutes = POMODORO_MINUTES, onComplete }: Pomodor
 }
 
 /* ============================================================================
- * GoalRoute 3.0 Copilot Stream Micro-Cards (Zero-Nesting Flat Neutral Craft)
+ * GoalRoute 4.0 Copilot Stream Micro-Cards (Zero-Nesting Flat Neutral Craft)
  * Single surface · 1px hairline partitions · Foggy-white primary + Ghost secondary
+ * Container-aware (< 480px forces vertical stacking with zero horizontal overflow)
  * ============================================================================ */
 
 const NEUTRAL_CARD_CLASS =
-  'w-full min-w-0 overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)]';
+  '@container w-full min-w-0 overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)]';
 
-const NEUTRAL_HEADER_CLASS =
-  'flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-4 py-3';
+function cardHeaderClass(isNarrow: boolean): string {
+  return `flex border-b border-[var(--gr-border)] ${
+    isNarrow
+      ? 'flex-col items-start gap-2 px-3.5 py-3'
+      : 'flex-row flex-wrap items-center justify-between gap-2 px-4 py-3 @max-[479px]:flex-col @max-[479px]:items-start @max-[479px]:px-3.5'
+  }`;
+}
 
-const NEUTRAL_FOOTER_CLASS =
-  'flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] px-4 py-2.5';
+function cardFooterClass(isNarrow: boolean): string {
+  return `flex border-t border-[var(--gr-border)] ${
+    isNarrow
+      ? 'flex-col items-stretch gap-2.5 px-3.5 py-3'
+      : 'flex-row flex-wrap items-center justify-between gap-2.5 px-4 py-3 @max-[479px]:flex-col @max-[479px]:items-stretch @max-[479px]:px-3.5'
+  }`;
+}
 
 const FOGGY_PRIMARY_BTN_CLASS =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-35';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-2 text-[13px] font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45';
 
 const GHOST_SECONDARY_BTN_CLASS =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3.5 py-2 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45';
 
 export interface GenUiActionPayload {
   cardType: GenUiCardType;
@@ -428,6 +508,7 @@ export interface CapacityTuneCardProps {
   hasHistory?: boolean;
   weeklyLoads?: WeeklyLoadBar[];
   xray?: boolean;
+  narrow?: boolean;
   onProjectToRoadmap?: (payload: {
     weeklyMinutes: number;
     effectiveMinutes: number;
@@ -457,7 +538,7 @@ function formatHours(minutes: number): string {
 
 /**
  * 每周投入调参微卡（cardType: 'capacity_tune'）
- * 单层中性净面 + 1px 横线分区 + 诚实零样本处理（无历史记录不虚构 1.38×）+ 雾白主确认钮。
+ * 单层中性净面 + 1px 横线分区 + 380px 纵向堆叠 + 诚实零样本处理 + 雾白主确认钮。
  */
 export function CapacityTuneCard({
   title = '每周投入微调',
@@ -472,10 +553,12 @@ export function CapacityTuneCard({
   hasHistory,
   weeklyLoads = DEFAULT_WEEKLY_LOADS,
   xray: xrayProp,
+  narrow,
   onProjectToRoadmap,
 }: CapacityTuneCardProps) {
   const docXray = useXrayMode();
   const xray = xrayProp ?? docXray;
+  const { ref, isNarrow } = useNarrowContainer(narrow);
   const reduceMotion = useReducedMotion();
   const safeMin = Math.min(minMinutes, maxMinutes);
   const safeMax = Math.max(minMinutes, maxMinutes);
@@ -528,14 +611,21 @@ export function CapacityTuneCard({
   };
 
   return (
-    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
-      <header className={NEUTRAL_HEADER_CLASS}>
-        <div className="min-w-0">
-          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+    <section
+      ref={ref}
+      aria-label={title}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className={NEUTRAL_CARD_CLASS}
+    >
+      <header className={cardHeaderClass(isNarrow)}>
+        <div className="min-w-0 max-w-full">
+          <h3 className="break-words text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
             {title}
           </h3>
           {goalTitle && (
-            <p className="mt-0.5 truncate text-[11.5px] text-[var(--gr-text-muted)]">{goalTitle}</p>
+            <p className="mt-0.5 break-words text-[13px] leading-[1.5] text-[var(--gr-text-muted)]">
+              {goalTitle}
+            </p>
           )}
         </div>
 
@@ -545,52 +635,62 @@ export function CapacityTuneCard({
             role="switch"
             aria-checked={calibrationOn}
             onClick={() => setCalibrationOn((prev) => !prev)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-[var(--gr-border)] px-2.5 py-1 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+            className={`inline-flex shrink-0 items-center justify-between gap-2 rounded-[8px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] ${
+              isNarrow ? 'w-full' : '@max-[479px]:w-full'
+            }`}
           >
-            <span
-              aria-hidden
-              className="size-1.5 rounded-full"
-              style={{
-                backgroundColor: calibrationOn ? 'var(--gr-text)' : 'var(--gr-border-strong)',
-              }}
-            />
-            <span>{xray ? `乐观系数 ${ratioValue.toFixed(2)}×` : '按历史节奏校准'}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className="size-1.5 rounded-full"
+                style={{
+                  backgroundColor: calibrationOn ? 'var(--gr-text)' : 'var(--gr-border-strong)',
+                }}
+              />
+              <span>{xray ? `乐观系数 ${ratioValue.toFixed(2)}×` : '按历史节奏校准'}</span>
+            </span>
             <span className="text-[var(--gr-text-muted)]">{calibrationOn ? '开' : '关'}</span>
           </button>
         ) : (
-          <span className="shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+          <span className="shrink-0 text-[13px] text-[var(--gr-text-muted)]">
             暂无历史完成记录
           </span>
         )}
       </header>
 
-      <div className="space-y-4 px-4 py-3.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="flex items-baseline gap-2">
+      <div className={`space-y-4 py-3.5 ${isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'}`}>
+        <div
+          className={`flex gap-1.5 ${
+            isNarrow
+              ? 'flex-col items-start'
+              : 'flex-row flex-wrap items-baseline justify-between @max-[479px]:flex-col @max-[479px]:items-start'
+          }`}
+        >
+          <div className="flex flex-wrap items-baseline gap-2">
             <motion.span
               key={weeklyMinutes}
               data-testid="capacity-hours-readout"
               initial={reduceMotion ? false : { opacity: 0.55, y: -2 }}
               animate={{ opacity: 1, y: 0 }}
               transition={reduceMotion ? { duration: 0 } : { duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-              className="gr-v2-mono inline-block text-[22px] font-semibold tracking-tight text-[var(--gr-text)]"
+              className="gr-v2-mono inline-block text-[22px] font-semibold tabular-nums tracking-tight text-[var(--gr-text)]"
             >
               {formatHours(weeklyMinutes)}
             </motion.span>
             <span
               data-testid="capacity-minutes-readout"
-              className="gr-v2-mono text-xs text-[var(--gr-text-muted)]"
+              className="gr-v2-mono text-[13px] tabular-nums text-[var(--gr-text-muted)]"
             >
               {weeklyMinutes}m / 周
             </span>
           </div>
-          <span className="gr-v2-mono text-[11.5px] text-[var(--gr-text-muted)]">
+          <span className="gr-v2-mono text-[13px] tabular-nums text-[var(--gr-text-muted)]">
             {historyAvailable && calibrationOn ? `折算预算 ${effectiveMinutes}m` : '按 1:1 估算'}
           </span>
         </div>
 
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-[11.5px] text-[var(--gr-text-muted)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--gr-text-muted)]">
             <label
               htmlFor={`capacity-slider-${goalId ?? 'default'}`}
               className="text-[var(--gr-text-secondary)]"
@@ -599,7 +699,7 @@ export function CapacityTuneCard({
             </label>
             {hasPlannedLoad && (
               <span
-                className="font-medium"
+                className="gr-v2-nums font-medium"
                 style={{ color: overloadCount > 0 ? 'var(--gr-danger)' : 'var(--gr-text-secondary)' }}
               >
                 {overloadCount > 0 ? `${overloadCount} 周偏紧` : '节奏稳妥'}
@@ -615,9 +715,9 @@ export function CapacityTuneCard({
             value={weeklyMinutes}
             aria-label="每周可用时长"
             onChange={(event) => setWeeklyMinutes(Number(event.target.value))}
-            className="h-1 w-full cursor-pointer appearance-none rounded-[var(--gr-r-full)] bg-[var(--gr-border-strong)] accent-[var(--gr-text)]"
+            className="h-1.5 w-full cursor-pointer appearance-none rounded-[var(--gr-r-full)] bg-[var(--gr-border-strong)] accent-[var(--gr-text)]"
           />
-          <div className="flex items-center gap-1.5">
+          <div className="grid grid-cols-4 gap-1.5">
             {CAPACITY_PRESETS.map((preset) => {
               const active = weeklyMinutes === preset;
               return (
@@ -625,10 +725,10 @@ export function CapacityTuneCard({
                   key={preset}
                   type="button"
                   onClick={() => setWeeklyMinutes(preset)}
-                  className={`gr-v2-mono flex-1 rounded-[6px] border py-1 text-[11px] font-medium transition-colors ${
+                  className={`gr-v2-mono rounded-[8px] border py-1.5 text-[13px] font-medium tabular-nums transition-colors ${
                     active
                       ? 'border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] text-[var(--gr-text)]'
-                      : 'border-transparent text-[var(--gr-text-muted)] hover:border-[var(--gr-border)] hover:text-[var(--gr-text-secondary)]'
+                      : 'border-[var(--gr-border)] text-[var(--gr-text-muted)] hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text-secondary)]'
                   }`}
                 >
                   {preset / 60}h
@@ -640,14 +740,17 @@ export function CapacityTuneCard({
 
         {hasPlannedLoad ? (
           <div
-            className="space-y-2 border-t border-[var(--gr-border)] pt-3"
+            className="space-y-2.5 border-t border-[var(--gr-border)] pt-3"
             role="group"
             aria-label="四周负荷水位"
           >
             {loadRows.map((row) => {
+              // 严守「一卡最多 1 种语义色」：存在超载周时仅以危险色标超载，否则仅以警示色标饱满
               const barColor =
-                row.level === 'overload'
-                  ? 'var(--gr-danger)'
+                overloadCount > 0
+                  ? row.level === 'overload'
+                    ? 'var(--gr-danger)'
+                    : 'var(--gr-text-secondary)'
                   : row.level === 'warn'
                     ? 'var(--gr-warning)'
                     : 'var(--gr-text-secondary)';
@@ -655,9 +758,15 @@ export function CapacityTuneCard({
                 row.level === 'overload' ? '偏紧' : row.level === 'warn' ? '饱满' : '稳妥';
               return (
                 <div key={row.label} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                  <div
+                    className={`flex gap-x-2 gap-y-0.5 text-[13px] ${
+                      isNarrow
+                        ? 'flex-col items-start'
+                        : 'flex-row flex-wrap items-center justify-between @max-[479px]:flex-col @max-[479px]:items-start'
+                    }`}
+                  >
                     <span className="text-[var(--gr-text-secondary)]">{row.label}</span>
-                    <span className="gr-v2-mono text-[var(--gr-text-muted)]">
+                    <span className="gr-v2-mono tabular-nums text-[var(--gr-text-muted)]">
                       {row.calibratedDemand}m / {weeklyMinutes}m ·{' '}
                       <span
                         className="font-medium"
@@ -670,7 +779,7 @@ export function CapacityTuneCard({
                       · {statusText}
                     </span>
                   </div>
-                  <div className="h-1 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-border)]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-border)]">
                     <div
                       className="h-full rounded-[var(--gr-r-full)] transition-[width] duration-150"
                       style={{ width: `${row.barWidth}%`, backgroundColor: barColor }}
@@ -681,22 +790,26 @@ export function CapacityTuneCard({
             })}
           </div>
         ) : (
-          <p className="border-t border-[var(--gr-border)] pt-3 text-[12px] text-[var(--gr-text-muted)]">
+          <p className="break-words border-t border-[var(--gr-border)] pt-3 text-[13px] leading-[1.6] text-[var(--gr-text-muted)]">
             暂无已排任务，先从创建第一个目标开始，我会按每周 {formatHours(weeklyMinutes)} 帮你安排节奏。
           </p>
         )}
       </div>
 
-      <footer className={NEUTRAL_FOOTER_CLASS}>
+      <footer className={cardFooterClass(isNarrow)}>
         {projectedAt === weeklyMinutes ? (
-          <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--gr-text-secondary)]">
-            <Check className="size-3.5" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 text-[13px] text-[var(--gr-text-secondary)]">
+            <Check className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
             已同步 {formatHours(weeklyMinutes)} 到路线图试算
           </span>
         ) : (
-          <span className="text-[11.5px] text-[var(--gr-text-muted)]">仅试算预览，不会直接修改计划</span>
+          <span className="text-[13px] text-[var(--gr-text-muted)]">仅试算预览，不会直接修改计划</span>
         )}
-        <button type="button" onClick={handleProject} className={FOGGY_PRIMARY_BTN_CLASS}>
+        <button
+          type="button"
+          onClick={handleProject}
+          className={`${FOGGY_PRIMARY_BTN_CLASS} ${isNarrow ? 'w-full' : '@max-[479px]:w-full'}`}
+        >
           投射到路线图试算
         </button>
       </footer>
@@ -718,6 +831,7 @@ export interface FrictionBreakCardProps {
   diagnosis: string;
   microSteps: FrictionMicroStep[];
   proposalId?: string | null;
+  narrow?: boolean;
   onCreateProposal?: (payload: {
     taskId?: string;
     goalId?: string;
@@ -728,7 +842,7 @@ export interface FrictionBreakCardProps {
 
 /**
  * 5 分钟起步微步拆解卡（cardType: 'friction_break'）
- * 去除多层彩框与警告盒，用 1px 横线与清晰复选按钮呈现起步小步。
+ * 单层净面 + 380px 纵向堆叠 + 清晰复选与全宽主按钮。
  */
 export function FrictionBreakCard({
   title = '5 分钟起步拆解',
@@ -738,8 +852,10 @@ export function FrictionBreakCard({
   diagnosis,
   microSteps,
   proposalId = null,
+  narrow,
   onCreateProposal,
 }: FrictionBreakCardProps) {
+  const { ref, isNarrow } = useNarrowContainer(narrow);
   const [checkedSet, setCheckedSet] = useState<Set<number>>(() => new Set());
   const [proposalCreated, setProposalCreated] = useState(Boolean(proposalId));
 
@@ -773,31 +889,41 @@ export function FrictionBreakCard({
       microSteps,
       checkedStepIndices: Array.from(checkedSet).sort((a, b) => a - b),
     });
+    dispatchDataMutated({ source: 'assistant-friction-break', action: 'create_micro_step_proposal' });
   };
 
   return (
-    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
-      <header className={NEUTRAL_HEADER_CLASS}>
-        <div className="min-w-0">
-          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+    <section
+      ref={ref}
+      aria-label={title}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className={NEUTRAL_CARD_CLASS}
+    >
+      <header className={cardHeaderClass(isNarrow)}>
+        <div className="min-w-0 max-w-full">
+          <h3 className="break-words text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
             {title}
           </h3>
           {taskTitle && (
-            <p className="mt-0.5 truncate text-[11.5px] text-[var(--gr-text-muted)]">{taskTitle}</p>
+            <p className="mt-0.5 break-words text-[13px] leading-[1.5] text-[var(--gr-text-muted)]">
+              {taskTitle}
+            </p>
           )}
         </div>
-        <span className="gr-v2-mono shrink-0 text-[11.5px] text-[var(--gr-text-muted)]">
+        <span className="gr-v2-mono shrink-0 text-[13px] tabular-nums text-[var(--gr-text-muted)]">
           共 {totalMinutes}m
         </span>
       </header>
 
-      <div className="px-4 py-3">
-        <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">{diagnosis}</p>
+      <div className={`py-3.5 ${isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'}`}>
+        <p className="break-words text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
+          {diagnosis}
+        </p>
 
-        <div className="mt-3 space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-[var(--gr-text-muted)]">
+        <div className="mt-3.5 space-y-1.5">
+          <div className="flex items-center justify-between text-[13px] text-[var(--gr-text-muted)]">
             <span>试走进度</span>
-            <span className="gr-v2-mono">
+            <span className="gr-v2-mono tabular-nums">
               {doneCount}/{microSteps.length}（{progressPercent}%）
             </span>
           </div>
@@ -807,7 +933,7 @@ export function FrictionBreakCard({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progressPercent}
-            className="h-1 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-border)]"
+            className="h-1.5 w-full overflow-hidden rounded-[var(--gr-r-full)] bg-[var(--gr-border)]"
           >
             <div
               className="h-full rounded-[var(--gr-r-full)] bg-[var(--gr-text)] transition-[width] duration-150"
@@ -829,38 +955,46 @@ export function FrictionBreakCard({
                 aria-checked={checked}
                 aria-label={`标记微步 ${index + 1}：${step.title}`}
                 onClick={() => toggleStep(index)}
-                className="flex w-full cursor-pointer items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-[var(--gr-row-hover)]"
+                className={`flex w-full cursor-pointer items-start gap-2.5 py-3 text-left transition-colors hover:bg-[var(--gr-row-hover)] ${
+                  isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+                }`}
               >
                 <span
                   className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center transition-colors"
                   style={{ color: checked ? 'var(--gr-text)' : 'var(--gr-text-muted)' }}
                 >
                   {checked ? (
-                    <CheckCircle2 className="size-4" aria-hidden />
+                    <CheckCircle2 className="size-4" strokeWidth={1.5} aria-hidden />
                   ) : (
-                    <Circle className="size-4" aria-hidden />
+                    <Circle className="size-4" strokeWidth={1.5} aria-hidden />
                   )}
                 </span>
                 <span className="min-w-0 flex-1 space-y-1">
-                  <span className="flex items-baseline justify-between gap-2">
+                  <span
+                    className={`flex gap-1.5 ${
+                      isNarrow
+                        ? 'flex-col items-start'
+                        : 'flex-row items-baseline justify-between @max-[479px]:flex-col @max-[479px]:items-start'
+                    }`}
+                  >
                     <span
-                      className={`text-[12.5px] font-medium leading-snug ${
+                      className={`break-words text-[14.5px] font-medium leading-[1.55] ${
                         checked ? 'text-[var(--gr-text-muted)] line-through' : 'text-[var(--gr-text)]'
                       }`}
                     >
                       {step.title}
                     </span>
-                    <span className="gr-v2-mono shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+                    <span className="gr-v2-mono shrink-0 text-[13px] tabular-nums text-[var(--gr-text-muted)]">
                       {step.plannedMinutes}m
                     </span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--gr-text-muted)]">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-[1.55] text-[var(--gr-text-muted)]">
                     {isStarter && (
                       <span className="font-medium text-[var(--gr-text-secondary)]">
                         5 分钟起步
                       </span>
                     )}
-                    <span>完成标志：{step.completionCriteria}</span>
+                    <span className="break-words">完成标志：{step.completionCriteria}</span>
                   </span>
                 </span>
               </button>
@@ -869,11 +1003,15 @@ export function FrictionBreakCard({
         })}
       </ol>
 
-      <footer className={NEUTRAL_FOOTER_CLASS}>
-        <span className="text-[11.5px] text-[var(--gr-text-muted)]">
+      <footer className={cardFooterClass(isNarrow)}>
+        <span className="text-[13px] text-[var(--gr-text-muted)]">
           {proposalCreated ? `已暂存待确认${proposalId ? ` · ${proposalId}` : ''}` : '拆解后由你确认再写入'}
         </span>
-        <button type="button" onClick={handleCreateProposal} className={FOGGY_PRIMARY_BTN_CLASS}>
+        <button
+          type="button"
+          onClick={handleCreateProposal}
+          className={`${FOGGY_PRIMARY_BTN_CLASS} ${isNarrow ? 'w-full' : '@max-[479px]:w-full'}`}
+        >
           {proposalCreated ? '重新生成微步提案' : '生成微步提案'}
         </button>
       </footer>
@@ -901,6 +1039,7 @@ export interface InlineApprovalDiffCardProps {
   diffs: ApprovalDiffRow[];
   resolvedStatus?: 'confirmed' | 'deferred' | null;
   xray?: boolean;
+  narrow?: boolean;
   onConfirm?: (payload: { proposalId?: string; sourceVersion?: string }) => void;
   onPreviewDiff?: (payload: { proposalId?: string; sourceVersion?: string }) => void;
   onDefer?: (payload: { proposalId?: string; sourceVersion?: string }) => void;
@@ -935,9 +1074,9 @@ const DIFF_OP_META: Record<'CREATE' | 'UPDATE' | 'KEEP', { label: string; tone: 
 
 /**
  * 中性净面审批微卡（cardType: 'approval_diff'）
- * - 统一中性底色（bg-[var(--gr-surface)] border border-[var(--gr-border)]），零花哨彩框；
- * - 1px 横线清晰区分变更前后差异；0 项已完成任务时绝不谎报锁定数量；
- * - 雾白主确认钮（bg-[var(--gr-text)] text-[var(--gr-bg)]）+ 幽灵次钮（透明底 + 1px border）。
+ * - 统一中性底色，零花哨彩框，一卡最多 1 种语义色；
+ * - `< 480px` 窄栏下所有元信息、前后差异行与底部按钮条强制纵向堆叠，0 横向溢出；
+ * - 雾白主确认钮（bg-[var(--gr-text)] text-[var(--gr-bg)]）+ 幽灵次钮；确认后立即派发 `goalroute:data-mutated`。
  */
 export function InlineApprovalDiffCard({
   title = '排期调整确认',
@@ -951,12 +1090,14 @@ export function InlineApprovalDiffCard({
   diffs,
   resolvedStatus = null,
   xray: xrayProp,
+  narrow,
   onConfirm,
   onPreviewDiff,
   onDefer,
 }: InlineApprovalDiffCardProps) {
   const docXray = useXrayMode();
   const xray = xrayProp ?? docXray;
+  const { ref, isNarrow } = useNarrowContainer(narrow);
   const [localStatus, setLocalStatus] = useState<'confirmed' | 'deferred' | null>(resolvedStatus);
 
   useEffect(() => {
@@ -976,6 +1117,7 @@ export function InlineApprovalDiffCard({
       ...(proposalId ? { proposalId } : {}),
       ...(sourceVersion ? { sourceVersion } : {}),
     });
+    dispatchDataMutated({ source: 'assistant-approval-diff', action: 'confirm_proposal' });
   };
 
   const handleDefer = () => {
@@ -989,28 +1131,29 @@ export function InlineApprovalDiffCard({
 
   return (
     <section
+      ref={ref}
       aria-label={title}
       data-testid="approval-diff-card"
+      data-narrow={isNarrow ? 'true' : 'false'}
       className={NEUTRAL_CARD_CLASS}
     >
-      <header className={NEUTRAL_HEADER_CLASS}>
-        <div className="min-w-0">
-          <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+      <header className={cardHeaderClass(isNarrow)}>
+        <div className="min-w-0 max-w-full">
+          <h3 className="break-words text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
             {title}
           </h3>
           {summary && (
-            <p className="mt-0.5 text-[11.5px] text-[var(--gr-text-muted)]">{summary}</p>
+            <p className="mt-0.5 break-words text-[13px] leading-[1.55] text-[var(--gr-text-muted)]">
+              {summary}
+            </p>
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 text-[11px]">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 text-[13px]">
           {xray && sourceVersion && (
             <span className="gr-v2-mono text-[var(--gr-text-muted)]">{sourceVersion}</span>
           )}
-          <span
-            className="font-medium"
-            style={{ color: guardrailMeta.color }}
-          >
+          <span className="font-medium" style={{ color: guardrailMeta.color }}>
             {xray ? `${guardrailTier} · ${guardrailMeta.humanLabel}` : guardrailMeta.humanLabel}
           </span>
         </div>
@@ -1019,45 +1162,75 @@ export function InlineApprovalDiffCard({
       {(guardrailMessage || totalLocked > 0 || diffs.length > 0) && (
         <div className="divide-y divide-[var(--gr-border)]">
           {guardrailMessage && (
-            <p className="px-4 py-2.5 text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
+            <p
+              className={`break-words py-2.5 text-[13px] leading-[1.6] text-[var(--gr-text-secondary)] ${
+                isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+              }`}
+            >
               {guardrailMessage}
             </p>
           )}
 
           {totalLocked > 0 && (
-            <div className="flex items-center gap-1.5 px-4 py-2 text-[11.5px] text-[var(--gr-text-muted)]">
-              <Lock className="size-3 shrink-0" aria-hidden />
-              <span>已保护 {totalLocked} 项已完成任务，本次调整不会改动</span>
+            <div
+              className={`flex items-start gap-2 py-2.5 text-[13px] leading-[1.55] text-[var(--gr-text-muted)] ${
+                isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+              }`}
+            >
+              <Lock className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+              <span className="gr-v2-nums break-words">
+                已保护 {totalLocked} 项已完成任务，本次调整不会改动
+              </span>
             </div>
           )}
 
           {diffs.length > 0 && (
-            <dl className="divide-y divide-[var(--gr-border)] px-4">
+            <dl
+              className={`divide-y divide-[var(--gr-border)] ${
+                isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+              }`}
+            >
               {diffs.map((row, idx) => {
                 const op = row.operation ?? (row.lockedKeep ? 'KEEP' : 'UPDATE');
                 const opMeta = DIFF_OP_META[op];
                 return (
                   <div
                     key={`${row.label}-${idx}`}
-                    className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2.5 text-xs"
+                    className={`flex py-3 text-[13px] ${
+                      isNarrow
+                        ? 'flex-col items-start gap-1.5'
+                        : 'flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 @max-[479px]:flex-col @max-[479px]:items-start'
+                    }`}
                   >
-                    <dt className="flex min-w-0 items-center gap-2">
+                    <dt className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                       <span
-                        className="shrink-0 text-[11px] font-medium"
+                        className="shrink-0 text-[13px] font-medium"
                         style={{ color: opMeta.tone }}
                       >
                         {opMeta.label}
                       </span>
-                      <span className="truncate text-[var(--gr-text)]">{row.label}</span>
+                      <span className="min-w-0 break-words text-[var(--gr-text)]">{row.label}</span>
                       {(row.lockedKeep || op === 'KEEP') && (
-                        <Lock className="size-3 shrink-0 text-[var(--gr-text-muted)]" aria-hidden />
+                        <Lock
+                          className="size-4 shrink-0 text-[var(--gr-text-muted)]"
+                          strokeWidth={1.5}
+                          aria-hidden
+                        />
                       )}
                     </dt>
-                    <dd className="gr-v2-mono ml-auto flex items-center gap-1.5 text-[11.5px]">
+                    <dd
+                      className={`gr-v2-mono flex flex-wrap items-center gap-1.5 break-words text-[13px] tabular-nums ${
+                        isNarrow ? 'text-left' : 'ml-auto text-right @max-[479px]:ml-0 @max-[479px]:text-left'
+                      }`}
+                    >
                       {row.before !== undefined && (
                         <>
                           <span className="text-[var(--gr-text-muted)] line-through">{row.before}</span>
-                          <ArrowRight className="size-3 text-[var(--gr-text-muted)]" aria-hidden />
+                          <ArrowRight
+                            className="size-4 shrink-0 text-[var(--gr-text-muted)]"
+                            strokeWidth={1.5}
+                            aria-hidden
+                          />
                         </>
                       )}
                       <span className="font-medium text-[var(--gr-text)]">{row.after}</span>
@@ -1070,26 +1243,32 @@ export function InlineApprovalDiffCard({
         </div>
       )}
 
-      <footer className={NEUTRAL_FOOTER_CLASS}>
+      <footer className={cardFooterClass(isNarrow)}>
         {effectiveStatus === 'confirmed' ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--gr-text-secondary)]">
-            <Check className="size-3.5" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)]">
+            <Check className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
             已提交确认
           </span>
         ) : effectiveStatus === 'deferred' ? (
-          <span className="text-xs text-[var(--gr-text-muted)]">已暂缓，保留在待确认列表中</span>
+          <span className="text-[13px] text-[var(--gr-text-muted)]">已暂缓，保留在待确认列表中</span>
         ) : (
           <button
             type="button"
             disabled={isBlocked}
             onClick={handleConfirm}
-            className={FOGGY_PRIMARY_BTN_CLASS}
+            className={`${FOGGY_PRIMARY_BTN_CLASS} ${isNarrow ? 'w-full' : '@max-[479px]:w-full'}`}
           >
             确认执行
           </button>
         )}
 
-        <div className="flex items-center gap-1.5">
+        <div
+          className={`flex gap-2 ${
+            isNarrow
+              ? 'flex-col items-stretch'
+              : 'flex-row items-center @max-[479px]:flex-col @max-[479px]:items-stretch'
+          }`}
+        >
           {onPreviewDiff && (
             <button
               type="button"
@@ -1099,7 +1278,7 @@ export function InlineApprovalDiffCard({
                   ...(sourceVersion ? { sourceVersion } : {}),
                 })
               }
-              className={GHOST_SECONDARY_BTN_CLASS}
+              className={`${GHOST_SECONDARY_BTN_CLASS} ${isNarrow ? 'w-full' : '@max-[479px]:w-full'}`}
             >
               预览差异
             </button>
@@ -1108,7 +1287,7 @@ export function InlineApprovalDiffCard({
             <button
               type="button"
               onClick={handleDefer}
-              className={GHOST_SECONDARY_BTN_CLASS}
+              className={`${GHOST_SECONDARY_BTN_CLASS} ${isNarrow ? 'w-full' : '@max-[479px]:w-full'}`}
             >
               暂缓
             </button>
@@ -1135,6 +1314,7 @@ export interface ParetoCompareCardProps {
   solveTimeMs?: number;
   variants: ParetoVariantSummary[];
   xray?: boolean;
+  narrow?: boolean;
   onSelectVariant?: (variant: ParetoVariantSummary) => void;
 }
 
@@ -1145,20 +1325,27 @@ export function ParetoCompareCard({
   solveTimeMs,
   variants,
   xray: xrayProp,
+  narrow,
   onSelectVariant,
 }: ParetoCompareCardProps) {
   const docXray = useXrayMode();
   const xray = xrayProp ?? docXray;
+  const { ref, isNarrow } = useNarrowContainer(narrow);
   const [selectedKey, setSelectedKey] = useState(variants[0]?.key ?? '');
   const selected = variants.find((v) => v.key === selectedKey) ?? variants[0];
 
   return (
-    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
-      <header className={NEUTRAL_HEADER_CLASS}>
-        <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+    <section
+      ref={ref}
+      aria-label={title}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className={NEUTRAL_CARD_CLASS}
+    >
+      <header className={cardHeaderClass(isNarrow)}>
+        <h3 className="break-words text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
           {title}
         </h3>
-        <span className="gr-v2-mono shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+        <span className="gr-v2-mono shrink-0 text-[13px] tabular-nums text-[var(--gr-text-muted)]">
           {xray
             ? `${solverStatus}${solveTimeMs !== undefined ? ` · ${solveTimeMs}ms` : ''}`
             : `${variants.length} 套可选方案`}
@@ -1174,33 +1361,39 @@ export function ParetoCompareCard({
               type="button"
               aria-pressed={active}
               onClick={() => setSelectedKey(variant.key)}
-              className={`block w-full px-4 py-3 text-left transition-colors ${
-                active ? 'bg-[var(--gr-surface-subtle)]' : 'hover:bg-[var(--gr-row-hover)]'
-              }`}
+              className={`block w-full py-3 text-left transition-colors ${
+                isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+              } ${active ? 'bg-[var(--gr-surface-subtle)]' : 'hover:bg-[var(--gr-row-hover)]'}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-xs font-semibold text-[var(--gr-text)]">
+              <div
+                className={`flex gap-1.5 ${
+                  isNarrow
+                    ? 'flex-col items-start'
+                    : 'flex-row items-center justify-between @max-[479px]:flex-col @max-[479px]:items-start'
+                }`}
+              >
+                <span className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--gr-text)]">
                   <span
                     aria-hidden
-                    className="size-1.5 rounded-full"
+                    className="size-1.5 shrink-0 rounded-full"
                     style={{
                       backgroundColor: active ? 'var(--gr-text)' : 'var(--gr-border-strong)',
                     }}
                   />
-                  {variant.label}
+                  <span className="break-words">{variant.label}</span>
                 </span>
                 {variant.estimatedFinishDate && (
-                  <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
+                  <span className="gr-v2-mono text-[13px] tabular-nums text-[var(--gr-text-muted)]">
                     预计 {variant.estimatedFinishDate}
                   </span>
                 )}
               </div>
               {variant.summary && (
-                <p className="mt-1 pl-3.5 text-[11.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+                <p className="mt-1 break-words pl-3.5 text-[13px] leading-[1.6] text-[var(--gr-text-secondary)]">
                   {variant.summary}
                 </p>
               )}
-              <div className="gr-v2-mono mt-1.5 flex flex-wrap gap-3 pl-3.5 text-[10.5px] text-[var(--gr-text-muted)]">
+              <div className="gr-v2-mono mt-1.5 flex flex-wrap gap-x-3 gap-y-1 pl-3.5 text-[13px] tabular-nums text-[var(--gr-text-muted)]">
                 {variant.peakWeeklyMinutes !== undefined && (
                   <span>每周峰值 {variant.peakWeeklyMinutes}m</span>
                 )}
@@ -1213,11 +1406,13 @@ export function ParetoCompareCard({
       </div>
 
       {selected && (
-        <footer className={`${NEUTRAL_FOOTER_CLASS} justify-end`}>
+        <footer
+          className={`${cardFooterClass(isNarrow)} ${isNarrow ? '' : 'justify-end'}`}
+        >
           <button
             type="button"
             onClick={() => onSelectVariant?.(selected)}
-            className={FOGGY_PRIMARY_BTN_CLASS}
+            className={`${FOGGY_PRIMARY_BTN_CLASS} ${isNarrow ? 'w-full' : '@max-[479px]:w-full'}`}
           >
             选用「{selected.label}」试算
           </button>
@@ -1247,6 +1442,7 @@ export interface MusXrayCardProps {
   involves?: MusConflictAssumption[];
   counterfactuals?: MusCounterfactualOption[];
   xray?: boolean;
+  narrow?: boolean;
   onApplyCounterfactual?: (option: MusCounterfactualOption) => void;
 }
 
@@ -1258,18 +1454,30 @@ export function MusXrayCard({
   involves = [],
   counterfactuals = [],
   xray: xrayProp,
+  narrow,
   onApplyCounterfactual,
 }: MusXrayCardProps) {
   const docXray = useXrayMode();
   const xray = xrayProp ?? docXray;
+  const { ref, isNarrow } = useNarrowContainer(narrow);
+
+  const handleApply = (option: MusCounterfactualOption) => {
+    onApplyCounterfactual?.(option);
+    dispatchDataMutated({ source: 'assistant-mus-xray', action: 'apply_counterfactual' });
+  };
 
   return (
-    <section aria-label={title} className={NEUTRAL_CARD_CLASS}>
-      <header className={NEUTRAL_HEADER_CLASS}>
-        <h3 className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+    <section
+      ref={ref}
+      aria-label={title}
+      data-narrow={isNarrow ? 'true' : 'false'}
+      className={NEUTRAL_CARD_CLASS}
+    >
+      <header className={cardHeaderClass(isNarrow)}>
+        <h3 className="break-words text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
           {title}
         </h3>
-        <span className="gr-v2-mono shrink-0 text-[11px] font-medium text-[var(--gr-danger)]">
+        <span className="gr-v2-mono shrink-0 text-[13px] font-medium tabular-nums text-[var(--gr-danger)]">
           {xray
             ? `INFEASIBLE${coreSize !== undefined ? ` · ${coreSize} 条冲突` : ''}`
             : coreSize !== undefined
@@ -1279,20 +1487,32 @@ export function MusXrayCard({
       </header>
 
       <div className="divide-y divide-[var(--gr-border)]">
-        <p className="px-4 py-3 text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+        <p
+          className={`break-words py-3 text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)] ${
+            isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+          }`}
+        >
           {summary}
         </p>
 
         {involves.length > 0 && (
-          <ul className="divide-y divide-[var(--gr-border)] px-4">
+          <ul
+            className={`divide-y divide-[var(--gr-border)] ${
+              isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+            }`}
+          >
             {involves.map((item) => (
               <li
                 key={item.assumptionId}
-                className="flex items-center justify-between gap-2 py-2.5 text-[12px]"
+                className={`flex gap-1.5 py-2.5 text-[13px] leading-[1.55] ${
+                  isNarrow
+                    ? 'flex-col items-start'
+                    : 'flex-row items-center justify-between @max-[479px]:flex-col @max-[479px]:items-start'
+                }`}
               >
-                <span className="min-w-0 text-[var(--gr-text)]">{item.descriptor}</span>
+                <span className="min-w-0 break-words text-[var(--gr-text)]">{item.descriptor}</span>
                 {item.relaxLabel && (
-                  <span className="shrink-0 text-[11.5px] text-[var(--gr-text-muted)]">
+                  <span className="shrink-0 text-[13px] text-[var(--gr-text-muted)]">
                     建议：{item.relaxLabel}
                   </span>
                 )}
@@ -1303,25 +1523,37 @@ export function MusXrayCard({
 
         {counterfactuals.length > 0 && (
           <div className="divide-y divide-[var(--gr-border)]">
-            <p className="px-4 py-2 text-[11px] font-medium text-[var(--gr-text-muted)]">
+            <p
+              className={`py-2 text-[13px] font-medium text-[var(--gr-text-muted)] ${
+                isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+              }`}
+            >
               可选缓解方式
             </p>
             {counterfactuals.map((option) => (
               <button
                 key={option.key}
                 type="button"
-                onClick={() => onApplyCounterfactual?.(option)}
-                className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs transition-colors hover:bg-[var(--gr-row-hover)]"
+                onClick={() => handleApply(option)}
+                className={`flex w-full items-center justify-between gap-2.5 py-3 text-left text-[13px] transition-colors hover:bg-[var(--gr-row-hover)] ${
+                  isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+                }`}
               >
                 <span className="min-w-0">
-                  <span className="block font-medium text-[var(--gr-text)]">{option.label}</span>
+                  <span className="block break-words font-medium text-[var(--gr-text)]">
+                    {option.label}
+                  </span>
                   {option.summary && (
-                    <span className="mt-0.5 block text-[11.5px] text-[var(--gr-text-muted)]">
+                    <span className="mt-0.5 block break-words text-[13px] leading-[1.55] text-[var(--gr-text-muted)]">
                       {option.summary}
                     </span>
                   )}
                 </span>
-                <ArrowRight className="size-3.5 shrink-0 text-[var(--gr-text-muted)]" aria-hidden />
+                <ArrowRight
+                  className="size-4 shrink-0 text-[var(--gr-text-muted)]"
+                  strokeWidth={1.5}
+                  aria-hidden
+                />
               </button>
             ))}
           </div>
@@ -1336,6 +1568,7 @@ export interface GenUiCardRendererProps {
   title: string;
   data: Record<string, unknown>;
   xray?: boolean;
+  narrow?: boolean;
   onAction?: (payload: GenUiActionPayload) => void;
 }
 
@@ -1444,6 +1677,7 @@ export function GenUiCardRenderer({
   title,
   data,
   xray,
+  narrow,
   onAction,
 }: GenUiCardRendererProps) {
   switch (cardType) {
@@ -1469,6 +1703,7 @@ export function GenUiCardRenderer({
           calibrationApplied={hasHistory && data.calibrationApplied !== false}
           weeklyLoads={parsedLoads}
           xray={xray}
+          narrow={narrow}
           onProjectToRoadmap={(payload) =>
             onAction?.({
               cardType: 'capacity_tune',
@@ -1511,6 +1746,7 @@ export function GenUiCardRenderer({
           diagnosis={asString(data.diagnosis, fallbackDiagnosis)}
           microSteps={fallbackSteps}
           proposalId={typeof data.proposalId === 'string' ? data.proposalId : null}
+          narrow={narrow}
           onCreateProposal={(payload) =>
             onAction?.({
               cardType: 'friction_break',
@@ -1564,6 +1800,7 @@ export function GenUiCardRenderer({
           lockedCompletedCount={asNumber(data.lockedCompletedCount, 0)}
           diffs={fallbackDiffs}
           xray={xray}
+          narrow={narrow}
           onConfirm={(payload) =>
             onAction?.({ cardType: 'approval_diff', action: 'confirm_proposal', data: payload })
           }
@@ -1609,6 +1846,7 @@ export function GenUiCardRenderer({
           solveTimeMs={typeof data.solveTimeMs === 'number' ? data.solveTimeMs : undefined}
           variants={safeVariants}
           xray={xray}
+          narrow={narrow}
           onSelectVariant={(variant) =>
             onAction?.({
               cardType: 'pareto_compare',
@@ -1676,6 +1914,7 @@ export function GenUiCardRenderer({
           involves={involves}
           counterfactuals={counterfactuals}
           xray={xray}
+          narrow={narrow}
           onApplyCounterfactual={(option) =>
             onAction?.({
               cardType: 'mus_xray',

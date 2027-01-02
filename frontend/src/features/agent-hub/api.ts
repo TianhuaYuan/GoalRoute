@@ -3,8 +3,30 @@ import { INITIAL_EASINESS, schedule, type ReviewCard, type ReviewGrade } from '.
 
 const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1').replace(/\/$/, '');
 const ROOT_URL = BASE_URL.replace(/\/api\/v1$/i, '');
-const CSRF_COOKIE = 'XSRF-TOKEN';
+const CSRF_COOKIES = ['XSRF-TOKEN', 'gr_csrf'] as const;
 const CSRF_HEADER = 'X-XSRF-TOKEN';
+
+export function emitDataMutated(): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') {
+    return;
+  }
+  try {
+    window.dispatchEvent(new CustomEvent('goalroute:data-mutated'));
+  } catch {
+    // Ignore in environments without CustomEvent support
+  }
+}
+
+export function getCanonicalApiOrigin(): string {
+  if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+    return window.location.origin.replace(/\/$/, '');
+  }
+  return 'http://localhost:8080';
+}
+
+export function getCanonicalMcpEndpoint(): string {
+  return `${getCanonicalApiOrigin()}/mcp`;
+}
 
 export interface AgentHubResult<T> {
   data: T;
@@ -315,6 +337,133 @@ export interface HeartbeatDispatchResultDto {
 }
 
 // ---------------------------------------------------------------------------
+// 定时例行守护（§7.5）
+// ---------------------------------------------------------------------------
+
+export type AgentRoutineKind =
+  | 'morning_brief'
+  | 'overload_patrol'
+  | 'dream_consolidate'
+  | 'review_nudge';
+
+export interface AgentRoutineDto {
+  routineId: string;
+  slug: string;
+  title: string;
+  description: string;
+  scheduleLabel: string;
+  kind: AgentRoutineKind;
+  enabled: boolean;
+  pushToWechat: boolean;
+  lastRunAt: string | null;
+  lastSummary: string | null;
+  runCount: number;
+  updatedAt: string;
+}
+
+export interface UpdateAgentRoutinePayload {
+  enabled?: boolean;
+  scheduleLabel?: string;
+  pushToWechat?: boolean;
+}
+
+export interface RunAgentRoutineResultDto {
+  routine: AgentRoutineDto;
+  summary: string;
+  highlights: string[];
+  pushedToWechat: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// 自由外部 MCP Server 管理（§7.2）
+// ---------------------------------------------------------------------------
+
+export type ExternalMcpStatus = 'UNKNOWN' | 'CONNECTED' | 'DEGRADED' | 'ERROR';
+
+export interface ExternalMcpToolDto {
+  name: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+}
+
+export interface ExternalMcpServerDto {
+  serverId: string;
+  name: string;
+  endpointUrl: string;
+  authHeaderName: string | null;
+  hasAuthToken: boolean;
+  enabled: boolean;
+  cachedTools: ExternalMcpToolDto[];
+  lastStatus: ExternalMcpStatus;
+  lastCheckedAt: string | null;
+}
+
+export interface CreateExternalMcpServerPayload {
+  name: string;
+  endpointUrl: string;
+  authHeaderName?: string | null;
+  authToken?: string | null;
+  enabled?: boolean;
+}
+
+export interface UpdateExternalMcpServerPayload {
+  name?: string;
+  endpointUrl?: string;
+  authHeaderName?: string | null;
+  authToken?: string | null;
+  enabled?: boolean;
+}
+
+export interface DiscoverExternalMcpResultDto {
+  serverId: string;
+  status: ExternalMcpStatus;
+  latencyMs: number;
+  tools: ExternalMcpToolDto[];
+  note: string;
+}
+
+export interface CallExternalMcpResultDto {
+  serverId: string;
+  toolName: string;
+  ok: boolean;
+  latencyMs: number;
+  result: unknown;
+  error?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// 个人专属访问令牌（gr_pat_...）与手机端速记（§7.3）
+// ---------------------------------------------------------------------------
+
+export type PersonalAccessTokenScope = 'all' | 'mcp' | 'mobile_shortcut' | 'calendar_ics';
+
+export interface PersonalAccessTokenDto {
+  tokenId: string;
+  name: string;
+  scope: PersonalAccessTokenScope;
+  tokenPrefix: string;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface CreatedPersonalAccessTokenDto extends PersonalAccessTokenDto {
+  plainToken: string;
+}
+
+export interface MobileQuickCapturePayload {
+  text: string;
+  source?: 'ios_shortcut' | 'android' | 'mobile_web';
+  goalId?: string | null;
+}
+
+export interface MobileQuickCaptureResultDto {
+  captured: boolean;
+  recordId: string;
+  summary: string;
+  parsedTasks: Array<{ title: string; plannedMinutes?: number; dueDate?: string | null }>;
+}
+
+// ---------------------------------------------------------------------------
 // 轻量请求层（CSRF + 404/501/503/网络异常自动平滑降级演示态）
 // ---------------------------------------------------------------------------
 
@@ -339,6 +488,26 @@ const KNOWN_TELEMETRY_SOURCES: ReadonlySet<TelemetrySource> = new Set([
   'webhook',
 ]);
 
+const DREAM_SLUG_TAG_RE = /^#?dream[-_][a-z0-9-]+$/i;
+const INLINE_DREAM_SLUG_RE = /#?dream[-_][a-z0-9-]+/gi;
+
+let lastKnownApiSampleCount: number | null = null;
+
+function stripDreamSlugText(text: string): string {
+  return text
+    .replace(INLINE_DREAM_SLUG_RE, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s·\-—:：]+|[\s·\-—]+$/g, '')
+    .trim();
+}
+
+function sanitizeTags(tags: unknown): string[] {
+  if (!Array.isArray(tags)) return [];
+  return tags
+    .map((t) => String(t).trim())
+    .filter((t) => t.length > 0 && !DREAM_SLUG_TAG_RE.test(t));
+}
+
 function normalizeOptionalId(value?: string | null): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -350,8 +519,8 @@ function normalizeMemoryNode(raw: Partial<MemoryNodeDto>): MemoryNodeDto {
     memoryId: String(raw.memoryId ?? ''),
     goalId: raw.goalId ?? null,
     kind: raw.kind ?? 'FACT',
-    content: String(raw.content ?? ''),
-    tags: Array.isArray(raw.tags) ? raw.tags.map((t) => String(t)) : [],
+    content: stripDreamSlugText(String(raw.content ?? '')),
+    tags: sanitizeTags(raw.tags),
     confidence: typeof raw.confidence === 'number' && !Number.isNaN(raw.confidence) ? raw.confidence : 0.8,
     validFrom: raw.validFrom ? String(raw.validFrom) : new Date().toISOString(),
     validTo: raw.validTo ?? null,
@@ -448,7 +617,7 @@ function normalizeWeChatStatus(raw: Partial<WeChatStatusDto> | null | undefined)
   const rawMessages = Array.isArray(raw?.recentMessages) ? raw.recentMessages : [];
   const confirmedProposals = new Set<string>();
   for (const msg of rawMessages) {
-    if (msg.proposalId && (msg.confirmed || (msg.direction === 'out' && /已通过 Confirm Apply|已确认|原子落库/.test(msg.text ?? '')))) {
+    if (msg.proposalId && (msg.confirmed || (msg.direction === 'out' && /已确认|原子落库|已正式生效|已落库/.test(msg.text ?? '')))) {
       confirmedProposals.add(msg.proposalId);
     }
   }
@@ -575,20 +744,25 @@ function buildSkillMarkdown(skill: {
 
 function normalizePersonalSkill(raw: Partial<PersonalSkillDto>): PersonalSkillDto {
   const slug = raw.slug ? String(raw.slug) : `skill-${String(raw.skillId ?? 'custom')}`;
-  const title = String(raw.title ?? '未命名个人方法');
-  const triggerCondition = String(raw.triggerCondition ?? '在相似任务情境下触发');
-  const strategy = String(raw.strategy ?? '');
+  const title = stripDreamSlugText(String(raw.title ?? '')) || '未命名个人方法';
+  const triggerCondition =
+    stripDreamSlugText(String(raw.triggerCondition ?? '')) || '在相似任务情境下触发';
+  const strategy = stripDreamSlugText(String(raw.strategy ?? ''));
   const confidence =
     typeof raw.confidence === 'number' && !Number.isNaN(raw.confidence)
       ? Math.max(0, Math.min(1, raw.confidence))
       : 0.82;
-  const sourceLogCount =
+  const rawCount =
     typeof raw.sourceLogCount === 'number' && !Number.isNaN(raw.sourceLogCount)
       ? Math.max(0, Math.floor(raw.sourceLogCount))
       : 0;
-  const markdownBody =
+  const sourceLogCount =
+    lastKnownApiSampleCount !== null && rawCount > lastKnownApiSampleCount
+      ? lastKnownApiSampleCount
+      : rawCount;
+  const rawMarkdown =
     typeof raw.markdownBody === 'string' && raw.markdownBody.trim().length > 0
-      ? raw.markdownBody
+      ? raw.markdownBody.replace(/#dream-[a-z0-9-]+/gi, '')
       : buildSkillMarkdown({
           slug,
           title,
@@ -604,7 +778,7 @@ function normalizePersonalSkill(raw: Partial<PersonalSkillDto>): PersonalSkillDt
     title,
     triggerCondition,
     strategy,
-    markdownBody,
+    markdownBody: rawMarkdown,
     enabled: raw.enabled !== false,
     confidence,
     sourceLogCount,
@@ -639,17 +813,21 @@ function normalizeDreamConsolidateResult(
   };
 }
 
-function resolveDefaultMcpOrigin(): string {
-  if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
-    return window.location.origin;
-  }
-  return 'http://localhost:8000';
+function alignSnippetMcpUrls(snippet: string, canonicalEndpoint: string, canonicalOrigin: string): string {
+  return snippet
+    .replace(/https?:\/\/[^\s"'`]+?\/mcp(?=["'\s`,}]|$)/g, canonicalEndpoint)
+    .replace(/(["'])\/mcp\1/g, `$1${canonicalEndpoint}$1`)
+    .replace(
+      /https?:\/\/[^\s"'`]+?\/\.well-known\/agent\.json(?=["'\s`,}]|$)/g,
+      `${canonicalOrigin}/.well-known/agent.json`,
+    )
+    .replace(/<YOUR_GOALROUTE_MCP_TOKEN>|<YOUR_TOKEN>/g, '请先在上方签发个人专属令牌');
 }
 
-function buildDefaultClientSnippets(mcpEndpoint = '/mcp'): McpClientSnippetsDto {
-  const fullUrl = mcpEndpoint.startsWith('http')
-    ? mcpEndpoint
-    : `${resolveDefaultMcpOrigin()}${mcpEndpoint.startsWith('/') ? mcpEndpoint : `/${mcpEndpoint}`}`;
+function buildDefaultClientSnippets(): McpClientSnippetsDto {
+  const fullUrl = getCanonicalMcpEndpoint();
+  const origin = getCanonicalApiOrigin();
+  const tokenHint = '请先在上方签发个人专属令牌';
 
   return {
     cursor: JSON.stringify(
@@ -658,7 +836,7 @@ function buildDefaultClientSnippets(mcpEndpoint = '/mcp'): McpClientSnippetsDto 
           goalroute: {
             url: fullUrl,
             headers: {
-              'X-MCP-Token': '<YOUR_GOALROUTE_MCP_TOKEN>',
+              Authorization: `Bearer ${tokenHint}`,
             },
           },
         },
@@ -671,13 +849,22 @@ function buildDefaultClientSnippets(mcpEndpoint = '/mcp'): McpClientSnippetsDto 
         mcpServers: {
           goalroute: {
             command: 'npx',
-            args: [
-              '-y',
-              'mcp-remote',
-              fullUrl,
-              '--header',
-              'X-MCP-Token:<YOUR_GOALROUTE_MCP_TOKEN>',
-            ],
+            args: ['-y', 'mcp-remote', fullUrl, '--header', `Authorization:Bearer ${tokenHint}`],
+          },
+        },
+      },
+      null,
+      2,
+    ),
+    cherryStudio: JSON.stringify(
+      {
+        mcpServers: {
+          goalroute: {
+            type: 'streamableHttp',
+            url: fullUrl,
+            headers: {
+              Authorization: `Bearer ${tokenHint}`,
+            },
           },
         },
       },
@@ -689,8 +876,9 @@ function buildDefaultClientSnippets(mcpEndpoint = '/mcp'): McpClientSnippetsDto 
         agent: 'goalroute',
         protocol: 'mcp-streamable-http',
         endpoint: fullUrl,
-        discoveryCard: `${resolveDefaultMcpOrigin()}/.well-known/agent.json`,
-        authHeader: 'X-MCP-Token',
+        discoveryCard: `${origin}/.well-known/agent.json`,
+        authHeader: 'Authorization',
+        authPrefix: 'Bearer ',
       },
       null,
       2,
@@ -701,9 +889,9 @@ function buildDefaultClientSnippets(mcpEndpoint = '/mcp'): McpClientSnippetsDto 
 function normalizeA2aAgentCard(raw: Partial<A2aAgentCardDto> | null | undefined): A2aAgentCardDto {
   return {
     name: raw?.name ? String(raw.name) : 'GoalRoute Personal Execution OS',
-    version: raw?.version ? String(raw.version) : '3.0.0',
+    version: raw?.version ? String(raw.version) : '4.0.0',
     protocol: raw?.protocol ? String(raw.protocol) : 'a2a/1.0',
-    mcpEndpoint: raw?.mcpEndpoint ? String(raw.mcpEndpoint) : '/mcp',
+    mcpEndpoint: getCanonicalMcpEndpoint(),
     capabilities: Array.isArray(raw?.capabilities) ? raw.capabilities.map((c) => String(c)) : [],
     skills: Array.isArray(raw?.skills)
       ? raw.skills.map((item) => ({
@@ -716,27 +904,35 @@ function normalizeA2aAgentCard(raw: Partial<A2aAgentCardDto> | null | undefined)
 }
 
 function normalizeMcpManifest(raw: Partial<McpManifestDto> | null | undefined): McpManifestDto {
-  const mcpEndpoint = raw?.mcpEndpoint ? String(raw.mcpEndpoint) : '/mcp';
-  const defaults = buildDefaultClientSnippets(mcpEndpoint);
+  const canonicalEndpoint = getCanonicalMcpEndpoint();
+  const canonicalOrigin = getCanonicalApiOrigin();
+  const defaults = buildDefaultClientSnippets();
   const rawSnippets: Partial<McpClientSnippetsDto> =
     raw?.clientSnippets && typeof raw.clientSnippets === 'object' ? raw.clientSnippets : {};
   const extraSnippets: Record<string, string> = {};
   for (const [key, value] of Object.entries(rawSnippets)) {
     if (typeof value === 'string' && value.trim()) {
-      extraSnippets[key] = value;
+      extraSnippets[key] = alignSnippetMcpUrls(value, canonicalEndpoint, canonicalOrigin);
     }
   }
   const clientSnippets: McpClientSnippetsDto = {
     ...defaults,
     ...extraSnippets,
-    cursor: typeof rawSnippets.cursor === 'string' && rawSnippets.cursor.trim() ? rawSnippets.cursor : defaults.cursor,
+    cursor:
+      typeof extraSnippets.cursor === 'string' && extraSnippets.cursor.trim()
+        ? extraSnippets.cursor
+        : defaults.cursor,
     claudeDesktop:
-      typeof rawSnippets.claudeDesktop === 'string' && rawSnippets.claudeDesktop.trim()
-        ? rawSnippets.claudeDesktop
+      typeof extraSnippets.claudeDesktop === 'string' && extraSnippets.claudeDesktop.trim()
+        ? extraSnippets.claudeDesktop
         : defaults.claudeDesktop,
+    cherryStudio:
+      typeof extraSnippets.cherryStudio === 'string' && extraSnippets.cherryStudio.trim()
+        ? extraSnippets.cherryStudio
+        : defaults.cherryStudio,
     openClaw:
-      typeof rawSnippets.openClaw === 'string' && rawSnippets.openClaw.trim()
-        ? rawSnippets.openClaw
+      typeof extraSnippets.openClaw === 'string' && extraSnippets.openClaw.trim()
+        ? extraSnippets.openClaw
         : defaults.openClaw,
   };
 
@@ -753,10 +949,10 @@ function normalizeMcpManifest(raw: Partial<McpManifestDto> | null | undefined): 
 
   return {
     serverName: raw?.serverName ? String(raw.serverName) : 'GoalRoute Personal Execution OS',
-    version: raw?.version ? String(raw.version) : '3.0.0',
+    version: raw?.version ? String(raw.version) : '4.0.0',
     protocolVersion: raw?.protocolVersion ? String(raw.protocolVersion) : '2025-03-26',
-    mcpEndpoint,
-    a2aCardUrl: raw?.a2aCardUrl ? String(raw.a2aCardUrl) : '/.well-known/agent.json',
+    mcpEndpoint: canonicalEndpoint,
+    a2aCardUrl: `${canonicalOrigin}/.well-known/agent.json`,
     status: raw?.status === 'offline' || raw?.status === 'demo' ? raw.status : 'ready',
     tools,
     clientSnippets,
@@ -806,8 +1002,16 @@ function readCookie(name: string): string | null {
   return null;
 }
 
+function readCsrfCookie(): string | null {
+  for (const name of CSRF_COOKIES) {
+    const val = readCookie(name);
+    if (val) return val;
+  }
+  return null;
+}
+
 async function ensureCsrfToken(): Promise<string | null> {
-  const existing = readCookie(CSRF_COOKIE);
+  const existing = readCsrfCookie();
   if (existing) return existing;
   try {
     await fetch(`${BASE_URL}/auth/csrf`, {
@@ -817,7 +1021,7 @@ async function ensureCsrfToken(): Promise<string | null> {
   } catch {
     return null;
   }
-  return readCookie(CSRF_COOKIE);
+  return readCsrfCookie();
 }
 
 interface HubRequestOptions {
@@ -890,11 +1094,11 @@ function shouldFallbackToDemo(error: unknown): boolean {
 function fallbackNotice(error: unknown): string {
   if (error instanceof AgentHubHttpError) {
     if (error.status === 401) {
-      return '未登录或会话已过期（HTTP 401），已切换本地高保真演示态';
+      return '未登录或会话已过期（HTTP 401），已切换本地演示数据';
     }
-    return `接口暂未就绪（HTTP ${error.status}），已切换本地高保真演示态`;
+    return `接口暂未就绪（HTTP ${error.status}），已切换本地演示数据`;
   }
-  return '离线演示模式：当前使用本地状态演示数据';
+  return '当前使用本地状态演示数据';
 }
 
 async function callWithDemoFallback<T>(
@@ -941,6 +1145,9 @@ interface DemoStore {
   telemetryRecords: PendingTelemetryDto[];
   telemetrySampleCursor: Record<'github' | 'leetcode' | 'anki' | 'wakatime', number>;
   reviewCards: ReviewCardDto[];
+  routines: AgentRoutineDto[];
+  externalMcpServers: ExternalMcpServerDto[];
+  personalAccessTokens: PersonalAccessTokenDto[];
 }
 
 function createEnergyCurve24h(): EnergyCurvePoint[] {
@@ -949,8 +1156,8 @@ function createEnergyCurve24h(): EnergyCurvePoint[] {
     0.58, 0.44, 0.49, 0.64, 0.71, 0.66, 0.62, 0.84, 0.9, 0.82, 0.54, 0.3,
   ];
   const counts = [
-    0, 0, 0, 0, 0, 0, 0, 1, 2, 5, 6, 4,
-    1, 1, 1, 2, 3, 2, 1, 4, 5, 3, 1, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 1, 3, 4, 2,
+    1, 0, 0, 1, 1, 1, 0, 2, 1, 1, 0, 0,
   ];
   return scores.map((score, hour) => ({
     hour,
@@ -1163,14 +1370,14 @@ function buildInitialDemoStore(): DemoStore {
     wechat: {
       mode: 'SIMULATOR',
       status: 'BOUND',
-      displayName: 'GoalRoute 个人助手 · 演示微信',
+      displayName: 'GoalRoute 个人助手 · 微信通道',
       qrUrl: null,
       lastActiveAt: now.subtract(4, 'minute').toISOString(),
       recentMessages: [
         {
           id: 'wx_msg_welcome',
           direction: 'out',
-          text: '你好！主动巡检检测到本周多目标负荷达 118%，「重构异步任务调度与闭包状态机」已顺延 3 次。你可以直接发消息让我顺延排期或拆成 5 分钟微步。',
+          text: '你好！本周多目标安排偏紧（总负荷 118%），「重构异步任务调度与闭包状态机」已顺延 3 次。你可以直接发消息让我顺延排期，或者先拆成 5 分钟起步微步。',
           proposalId: null,
           actionCard: null,
           confirmed: false,
@@ -1247,12 +1454,140 @@ function buildInitialDemoStore(): DemoStore {
         cardId: 'card_sm2_3',
         goalId: null,
         taskId: null,
-        front: 'GoalRoute 的 Confirm Apply 为什么必须同时校验 sourceVersion 与 Idempotency-Key？',
-        back: 'sourceVersion 执行乐观锁 CAS 校验以防止覆盖并发更新（冲突返回 409 并支持三方 Rebase）；Idempotency-Key 确保网络重试时仅单事务落库一次。',
+        front: '为什么超过 90 分钟的大任务需要拆成 5 分钟起步步与小段验收？',
+        back: '大任务启动心理阻力高、易反复拖延；先定义 5 分钟零阻力起步动作并按 30–45 分钟拆分验收节点，能显著降低切换损耗并提高完成率。',
         easinessFactor: 2.4,
         intervalDays: 3,
         repetitions: 2,
         dueDate: todayStr,
+      },
+    ],
+    routines: [
+      {
+        routineId: 'rtn_morning_brief',
+        slug: 'morning-brief',
+        title: '晨间规划简报',
+        description: '每天清晨梳理今日核心待办、黄金专注时段与待处理提醒，帮你从容开启一天。',
+        scheduleLabel: '每天 08:30',
+        kind: 'morning_brief',
+        enabled: true,
+        pushToWechat: true,
+        lastRunAt: now.subtract(3, 'hour').toISOString(),
+        lastSummary: '今日推荐在 09:00–11:30 优先完成「重构异步任务调度与闭包状态机」的 5 分钟起步步，其余两项核心任务已预留缓冲。',
+        runCount: 6,
+        updatedAt: now.subtract(3, 'hour').toISOString(),
+      },
+      {
+        routineId: 'rtn_overload_patrol',
+        slug: 'overload-patrol',
+        title: '过载与临期守护',
+        description: '定期检查多目标时间冲突、临近截止日期与反复顺延任务，提前给出温和调整建议。',
+        scheduleLabel: '每天 12:30',
+        kind: 'overload_patrol',
+        enabled: true,
+        pushToWechat: false,
+        lastRunAt: now.subtract(1, 'hour').toISOString(),
+        lastSummary: '发现 3 条需要留意的节奏信号：本周跨目标总负荷 118%，建议将非紧急文档整理平滑顺延 2 天。',
+        runCount: 5,
+        updatedAt: now.subtract(1, 'hour').toISOString(),
+      },
+      {
+        routineId: 'rtn_dream_consolidate',
+        slug: 'dream-consolidate',
+        title: '晚间复盘与方法卡提炼',
+        description: '夜间静心回顾当日专注记录，自动提炼顺手的个人方法卡并刷新明日行动简报。',
+        scheduleLabel: '每晚 22:00',
+        kind: 'dream_consolidate',
+        enabled: true,
+        pushToWechat: false,
+        lastRunAt: now.subtract(14, 'hour').toISOString(),
+        lastSummary: '整理 4 条有效执行记录，保持 3 张个人方法卡启用状态，已为你更新明日晨间行动建议。',
+        runCount: 4,
+        updatedAt: now.subtract(14, 'hour').toISOString(),
+      },
+      {
+        routineId: 'rtn_review_nudge',
+        slug: 'review-nudge',
+        title: '知识防遗忘提醒',
+        description: '在记忆曲线临界点前温柔提醒你复习到期卡片，每天 5 分钟稳住长期掌握度。',
+        scheduleLabel: '每天 20:00',
+        kind: 'review_nudge',
+        enabled: false,
+        pushToWechat: true,
+        lastRunAt: null,
+        lastSummary: null,
+        runCount: 0,
+        updatedAt: now.subtract(2, 'day').toISOString(),
+      },
+    ],
+    externalMcpServers: [
+      {
+        serverId: 'ext_mcp_modelscope',
+        name: '魔搭文档检索服务',
+        endpointUrl: 'https://mcp.modelscope.cn/sse/docs-search',
+        authHeaderName: 'Authorization',
+        hasAuthToken: true,
+        enabled: true,
+        cachedTools: [
+          {
+            name: 'search_docs',
+            description: '检索技术文档与代码示例',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                query: { type: 'string', description: '搜索关键词' },
+                limit: { type: 'number', default: 5 },
+              },
+              required: ['query'],
+            },
+          },
+          {
+            name: 'fetch_summary',
+            description: '提取指定文档页面的结构化要点摘要',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', description: '文档地址' },
+              },
+              required: ['url'],
+            },
+          },
+        ],
+        lastStatus: 'CONNECTED',
+        lastCheckedAt: now.subtract(22, 'minute').toISOString(),
+      },
+      {
+        serverId: 'ext_mcp_notes',
+        name: '本地笔记库检索',
+        endpointUrl: 'http://127.0.0.1:8787/mcp',
+        authHeaderName: null,
+        hasAuthToken: false,
+        enabled: true,
+        cachedTools: [
+          {
+            name: 'search_notes',
+            description: '按关键词检索个人笔记与摘录',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                keyword: { type: 'string', description: '笔记关键词' },
+              },
+              required: ['keyword'],
+            },
+          },
+        ],
+        lastStatus: 'CONNECTED',
+        lastCheckedAt: now.subtract(2, 'hour').toISOString(),
+      },
+    ],
+    personalAccessTokens: [
+      {
+        tokenId: 'pat_main_device',
+        name: '我的主力开发设备',
+        scope: 'all',
+        tokenPrefix: 'gr_pat_8f3a9c...',
+        lastUsedAt: now.subtract(26, 'minute').toISOString(),
+        createdAt: now.subtract(5, 'day').toISOString(),
       },
     ],
   };
@@ -1261,6 +1596,7 @@ function buildInitialDemoStore(): DemoStore {
 let demoStore: DemoStore = buildInitialDemoStore();
 
 export function resetAgentHubDemoState(): void {
+  lastKnownApiSampleCount = null;
   demoStore = buildInitialDemoStore();
 }
 
@@ -1377,7 +1713,13 @@ const TELEMETRY_SAMPLE_TEMPLATES: Record<
 
 export function getCognitiveProfile(): Promise<AgentHubResult<CognitiveProfileDto>> {
   return callWithDemoFallback(
-    async () => normalizeCognitiveProfile(await requestJson<CognitiveProfileDto>('/assistant/cognitive-profile')),
+    async () => {
+      const normalized = normalizeCognitiveProfile(
+        await requestJson<CognitiveProfileDto>('/assistant/cognitive-profile'),
+      );
+      lastKnownApiSampleCount = normalized.sampleCount;
+      return normalized;
+    },
     () => clone(demoStore.profile),
   );
 }
@@ -1601,7 +1943,7 @@ export function requestWeChatBindCode(
           mode: 'ILINK' as const,
           qrPayload,
           expiresInSec: 180,
-          note: '未检测到本地微信 iLink 凭证，已生成高保真演示绑定二维码；也可随时切换至本地模拟器体验完整闭环。',
+          note: '已生成微信扫码绑定二维码；暂未配置外部凭证时，也可随时切到本地微信工作台体验完整交互。',
         };
       }
       demoStore.wechat.status = 'BOUND';
@@ -1611,7 +1953,7 @@ export function requestWeChatBindCode(
         mode: 'SIMULATOR' as const,
         qrPayload: `simulator://goalroute.local/session_${nextDemoSeq()}`,
         expiresInSec: 3600,
-        note: '已切换至离线高保真微信模拟器模式，所有指令均走先审后写提案闭环。',
+        note: '已切换至本地微信工作台，所有计划变更都会生成确认卡片，经你同意后才正式生效。',
       };
     },
   );
@@ -1659,7 +2001,7 @@ export function sendWeChatSimulation(
           }
         }
         reply = {
-          replyText: `已收到确认口令！提案 ${proposalId} 已通过版本锁与护栏校验并原子落库，相关任务排期已同步更新。`,
+          replyText: `已收到你的确认！调整方案 ${proposalId} 已正式生效，相关任务排期已同步更新。`,
           intent: 'confirm_proposal',
           proposalId,
           actionCard: null,
@@ -1669,12 +2011,12 @@ export function sendWeChatSimulation(
         const proposalId = `prop_wx_fb_${nextDemoSeq()}`;
         demoStore.pendingWeChatProposalId = proposalId;
         reply = {
-          replyText: '已为卡住的任务生成 5 分钟零阻力起步微步提案（先审后写，确认前不改表）：',
+          replyText: '已为这个容易卡住的任务生成 5 分钟零阻力起步方案，确认前不会改动你的现有计划：',
           intent: 'friction_break',
           proposalId,
           actionCard: {
             title: '5 分钟防拖延微步拆分提案',
-            summary: '拆为 3 步：5m 空函数骨架 → 20m 最小闭环运行 → 35m 补齐单测。回复「确认执行」即可落库。',
+            summary: '拆为 3 步：5m 空函数骨架 → 20m 最小闭环运行 → 35m 补齐单测。回复「确认执行」即可生效。',
             confirmPhrase: '确认执行',
           },
           confirmed: false,
@@ -1682,7 +2024,7 @@ export function sendWeChatSimulation(
       } else if (/(快到期|本周|进度|状态|查看|看看|总结)/.test(trimmed)) {
         reply = {
           replyText:
-            '本周快到期清单：①「异步测试全绿」距截止 4 天（进度 68%）；②「重构异步任务调度与闭包状态机」已顺延 3 次；③ 跨目标周负荷 118%，建议顺延 1 项次要文档任务。',
+            '本周快到期清单：①「异步测试全绿」距截止 4 天（进度 68%）；②「重构异步任务调度与闭包状态机」已顺延 3 次；③ 多目标周负荷 118%，建议顺延 1 项次要文档任务。',
           intent: 'status_query',
           proposalId: null,
           actionCard: null,
@@ -1693,13 +2035,13 @@ export function sendWeChatSimulation(
         demoStore.pendingWeChatProposalId = proposalId;
         reply = {
           replyText:
-            '收到！已记录今日有效学习进度，并按 1.38x 个人乐观系数重算后续排期，生成待审变更提案：',
+            '收到！已记录今日有效学习进度，并结合你的历史节奏重算后续排期，生成待确认调整方案：',
           intent: 'plan_adjust',
           proposalId,
           actionCard: {
             title: '排期顺延与周负荷再平衡提案',
             summary:
-              '登记今日学习 30m，将后两天未完成任务平滑顺延 +2 天（已完成任务保持 KEEP 锁定，本周峰值负荷回落至 82%）。',
+              '登记今日学习 30m，将后两天未完成任务平滑顺延 +2 天（已完成任务保持原样锁定，本周峰值负荷回落至 82%）。',
             confirmPhrase: '确认执行',
           },
           confirmed: false,
@@ -1996,7 +2338,8 @@ export function runDreamConsolidate(): Promise<AgentHubResult<DreamConsolidateRe
       } else {
         demoStore.personalSkills = demoStore.personalSkills.map((item, idx) => {
           if (idx !== 0) return item;
-          const nextLogs = item.sourceLogCount + 1;
+          const maxRealLogs = Math.max(1, demoStore.profile.sampleCount);
+          const nextLogs = Math.min(maxRealLogs, item.sourceLogCount + 1);
           const nextConfidence = Math.min(0.98, Number((item.confidence + 0.01).toFixed(2)));
           return {
             ...item,
@@ -2180,7 +2523,7 @@ const DEMO_MCP_TOOLS: McpToolSchemaDto[] = [
   },
   {
     name: 'create_friction_break_proposal',
-    description: '针对反复顺延的大任务生成 5 分钟零阻力起步微步待审提案（先审后写）',
+    description: '针对反复顺延的大任务生成 5 分钟零阻力起步微步待审方案（确认后生效）',
     mode: 'proposal',
     inputSchema: {
       type: 'object',
@@ -2196,13 +2539,13 @@ const DEMO_MCP_TOOLS: McpToolSchemaDto[] = [
 function buildDemoA2aAgentCard(): A2aAgentCardDto {
   return {
     name: 'GoalRoute Personal Execution OS',
-    version: '3.0.0',
+    version: '4.0.0',
     protocol: 'a2a/1.0',
-    mcpEndpoint: '/mcp',
+    mcpEndpoint: getCanonicalMcpEndpoint(),
     capabilities: [
       'mcp-jsonrpc-2.0',
       'read-only-context-query',
-      'proposal-confirm-apply-guardrail',
+      'proposal-review-guardrail',
       'sleep-time-skill-distillation',
       'proactive-heartbeat-dispatch',
     ],
@@ -2239,13 +2582,13 @@ function buildDemoA2aAgentCard(): A2aAgentCardDto {
 function buildDemoMcpManifest(): McpManifestDto {
   return {
     serverName: 'GoalRoute Personal Execution OS',
-    version: '3.0.0',
+    version: '4.0.0',
     protocolVersion: '2025-03-26',
-    mcpEndpoint: '/mcp',
-    a2aCardUrl: '/.well-known/agent.json',
+    mcpEndpoint: getCanonicalMcpEndpoint(),
+    a2aCardUrl: `${getCanonicalApiOrigin()}/.well-known/agent.json`,
     status: 'demo',
     tools: clone(DEMO_MCP_TOOLS),
-    clientSnippets: buildDefaultClientSnippets('/mcp'),
+    clientSnippets: buildDefaultClientSnippets(),
   };
 }
 
@@ -2375,9 +2718,9 @@ export function invokeMcpRpc(
             proposalId,
             status: 'PENDING_REVIEW',
             peakLoadAfterRatio: 0.82,
-            guardrail: '先审后写 · 仅生成待确认提案，不会静默改写现有计划',
+            guardrail: '仅生成待确认方案，不会静默改写现有计划',
           };
-          summaryText = `已试算均衡重排方案并生成待审提案 ${proposalId}（周负荷压至 82%，等待用户在工作台确认落库）。`;
+          summaryText = `已试算均衡重排方案并生成待审提案 ${proposalId}（周负荷压至 82%，等待你在工作台确认生效）。`;
           break;
         }
         case 'create_friction_break_proposal': {
@@ -2391,7 +2734,7 @@ export function invokeMcpRpc(
               { title: '跑通最小闭环示例并打印结果', plannedMinutes: 20 },
               { title: '补全 1 条关键边界测试', plannedMinutes: 30 },
             ],
-            guardrail: '先审后写 · 仅生成待确认提案，不直接修改任务表',
+            guardrail: '仅生成待确认方案，不直接修改任务清单',
           };
           summaryText = `已拆出 3 条零阻力微步并生成待审提案 ${proposalId}（首步 5 分钟起步，等待用户确认）。`;
           break;
@@ -2469,6 +2812,699 @@ export function dispatchWeChatHeartbeat(): Promise<AgentHubResult<HeartbeatDispa
         alertCount,
         wechatMessage: clone(wechatMessage),
         brief,
+      };
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 8. 定时例行守护 API（§7.5）
+// ---------------------------------------------------------------------------
+
+const VALID_ROUTINE_KINDS: ReadonlySet<AgentRoutineKind> = new Set([
+  'morning_brief',
+  'overload_patrol',
+  'dream_consolidate',
+  'review_nudge',
+]);
+
+function normalizeAgentRoutine(raw: Partial<AgentRoutineDto>): AgentRoutineDto {
+  const rawKind = String(raw.kind ?? 'morning_brief') as AgentRoutineKind;
+  const kind: AgentRoutineKind = VALID_ROUTINE_KINDS.has(rawKind) ? rawKind : 'morning_brief';
+  return {
+    routineId: String(raw.routineId ?? ''),
+    slug: String(raw.slug ?? kind.replace(/_/g, '-')),
+    title: String(raw.title ?? '例行守护'),
+    description: String(raw.description ?? ''),
+    scheduleLabel: String(raw.scheduleLabel ?? '每天 08:30'),
+    kind,
+    enabled: raw.enabled !== false,
+    pushToWechat: Boolean(raw.pushToWechat),
+    lastRunAt: raw.lastRunAt ? String(raw.lastRunAt) : null,
+    lastSummary: raw.lastSummary ? String(raw.lastSummary) : null,
+    runCount:
+      typeof raw.runCount === 'number' && !Number.isNaN(raw.runCount)
+        ? Math.max(0, Math.floor(raw.runCount))
+        : 0,
+    updatedAt: raw.updatedAt ? String(raw.updatedAt) : new Date().toISOString(),
+  };
+}
+
+export function listAgentRoutines(): Promise<AgentHubResult<{ items: AgentRoutineDto[] }>> {
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<{ items?: AgentRoutineDto[] }>('/agent/routines');
+      const items = Array.isArray(raw?.items) ? raw.items.map(normalizeAgentRoutine) : [];
+      return { items };
+    },
+    () => ({
+      items: clone(demoStore.routines),
+    }),
+  );
+}
+
+export function updateAgentRoutine(
+  routineId: string,
+  payload: UpdateAgentRoutinePayload,
+): Promise<AgentHubResult<AgentRoutineDto>> {
+  const sanitized: UpdateAgentRoutinePayload = {
+    ...(payload.enabled !== undefined ? { enabled: payload.enabled } : {}),
+    ...(payload.scheduleLabel !== undefined ? { scheduleLabel: payload.scheduleLabel.trim() } : {}),
+    ...(payload.pushToWechat !== undefined ? { pushToWechat: payload.pushToWechat } : {}),
+  };
+  return callWithDemoFallback(
+    async () =>
+      normalizeAgentRoutine(
+        await requestJson<AgentRoutineDto>(`/agent/routines/${encodeURIComponent(routineId)}`, {
+          method: 'PATCH',
+          body: sanitized,
+        }),
+      ),
+    () => {
+      const nowIso = new Date().toISOString();
+      const target = demoStore.routines.find((item) => item.routineId === routineId);
+      if (!target) {
+        const fallback = normalizeAgentRoutine({
+          routineId,
+          enabled: sanitized.enabled ?? true,
+          scheduleLabel: sanitized.scheduleLabel || '每天 08:30',
+          pushToWechat: sanitized.pushToWechat ?? false,
+          updatedAt: nowIso,
+        });
+        demoStore.routines.push(fallback);
+        return clone(fallback);
+      }
+      if (sanitized.enabled !== undefined) target.enabled = sanitized.enabled;
+      if (sanitized.scheduleLabel && sanitized.scheduleLabel.length > 0) {
+        target.scheduleLabel = sanitized.scheduleLabel;
+      }
+      if (sanitized.pushToWechat !== undefined) target.pushToWechat = sanitized.pushToWechat;
+      target.updatedAt = nowIso;
+      return clone(target);
+    },
+  );
+}
+
+export function runAgentRoutineNow(
+  routineId: string,
+): Promise<AgentHubResult<RunAgentRoutineResultDto>> {
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<Partial<RunAgentRoutineResultDto>>(
+        `/agent/routines/${encodeURIComponent(routineId)}/run`,
+        { method: 'POST' },
+      );
+      const routine = normalizeAgentRoutine(raw?.routine ?? { routineId });
+      return {
+        routine,
+        summary: String(raw?.summary ?? routine.lastSummary ?? '例行守护已完成一次试跑。'),
+        highlights: Array.isArray(raw?.highlights) ? raw.highlights.map((h) => String(h)) : [],
+        pushedToWechat: Boolean(raw?.pushedToWechat),
+      };
+    },
+    () => {
+      const nowIso = new Date().toISOString();
+      const target =
+        demoStore.routines.find((item) => item.routineId === routineId) ?? demoStore.routines[0];
+      const openAlerts = demoStore.patrolAlerts.filter((a) => a.status === 'OPEN');
+      const dueCardsCount = demoStore.reviewCards.filter(
+        (c) => c.dueDate <= dayjs().format('YYYY-MM-DD'),
+      ).length;
+      const enabledSkillsCount = demoStore.personalSkills.filter((s) => s.enabled).length;
+
+      let summary = '';
+      let highlights: string[] = [];
+
+      switch (target.kind) {
+        case 'morning_brief': {
+          const golden = demoStore.profile.goldenWindows[0] ?? '09:00-11:30';
+          summary = `今日晨间简报已生成：建议在 ${golden} 高专注时段先推进核心攻坚，并留意 ${openAlerts.length} 条节奏提醒。`;
+          highlights = [
+            `黄金专注窗 ${golden} 优先安排「重构异步任务调度与闭包状态机」的 5 分钟起步动作`,
+            `已自动应用 ${enabledSkillsCount} 张已启用的个人方法卡进行时间预估校准`,
+            `本周多目标总安排略偏满，午后可优先收口 1 项小颗粒任务减压`,
+          ];
+          break;
+        }
+        case 'overload_patrol': {
+          summary = `过载与临期守护巡检完成：检出 ${openAlerts.length} 条需要留意的提醒，已完成任务全部保持原样锁定。`;
+          highlights = [
+            openAlerts[0]?.title ?? '本周各目标时间负荷处于安全区间',
+            `高阻力大任务候选共 ${demoStore.profile.frictionCandidates.length} 项，可随时拆成 5 分钟起步`,
+            '所有调整均以温和建议呈现，确认前绝不擅自改动你的计划',
+          ];
+          break;
+        }
+        case 'dream_consolidate': {
+          summary = `晚间复盘与方法卡提炼完成：汇总最近 ${demoStore.profile.sampleCount} 次专注记录，同步更新 ${enabledSkillsCount} 张个人方法卡。`;
+          highlights = [
+            `综合近期 ${demoStore.profile.sampleCount} 条完成记录，验证时间校准系数 ${demoStore.profile.optimismRatio.toFixed(2)}x`,
+            `当前共有 ${demoStore.memories.length} 条长期习惯记忆保持清晰稳定`,
+            '已自动备好明日晨间推进建议，早起可直接按节奏开始',
+          ];
+          break;
+        }
+        case 'review_nudge': {
+          summary =
+            dueCardsCount > 0
+              ? `知识防遗忘提醒已就绪：今日共有 ${dueCardsCount} 张卡片进入复习临界点，预计 5 分钟可全部巩固。`
+              : '知识防遗忘提醒已完成检查：今日暂无到期卡片，长期记忆保持稳固。';
+          highlights =
+            dueCardsCount > 0
+              ? [
+                  `到期优先卡片：「${demoStore.reviewCards[0]?.front ?? '核心概念复习'}」`,
+                  `本批共 ${dueCardsCount} 张待复习卡片，建议放在晚间 19:30 后轻松完成`,
+                  '完成后将自动按记忆熟练度延长下次复习间隔',
+                ]
+              : ['今日所有到期知识卡片已完成巩固', '下次复习提醒将在新卡片到期当天准时送达'];
+          break;
+        }
+      }
+
+      target.lastRunAt = nowIso;
+      target.lastSummary = summary;
+      target.runCount += 1;
+      target.updatedAt = nowIso;
+
+      let pushedToWechat = false;
+      if (target.pushToWechat) {
+        pushedToWechat = true;
+        demoStore.wechat.lastActiveAt = nowIso;
+        demoStore.wechat.recentMessages.push({
+          id: `wx_rtn_${nextDemoSeq()}`,
+          direction: 'out',
+          text: `【${target.title}】${summary}`,
+          proposalId: null,
+          actionCard: null,
+          confirmed: false,
+          createdAt: nowIso,
+        });
+      }
+
+      return {
+        routine: clone(target),
+        summary,
+        highlights,
+        pushedToWechat,
+      };
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 9. 自由外部 MCP Server 管理 API（§7.2）
+// ---------------------------------------------------------------------------
+
+const VALID_EXT_MCP_STATUSES: ReadonlySet<ExternalMcpStatus> = new Set([
+  'UNKNOWN',
+  'CONNECTED',
+  'DEGRADED',
+  'ERROR',
+]);
+
+function normalizeExternalMcpTool(raw: Partial<ExternalMcpToolDto>): ExternalMcpToolDto {
+  return {
+    name: String(raw.name ?? ''),
+    ...(raw.description ? { description: String(raw.description) } : {}),
+    ...(raw.inputSchema && typeof raw.inputSchema === 'object'
+      ? { inputSchema: raw.inputSchema }
+      : {}),
+  };
+}
+
+function normalizeExternalMcpServer(
+  raw: Partial<ExternalMcpServerDto>,
+): ExternalMcpServerDto {
+  const rawStatus = String(raw.lastStatus ?? 'UNKNOWN').toUpperCase() as ExternalMcpStatus;
+  const lastStatus: ExternalMcpStatus = VALID_EXT_MCP_STATUSES.has(rawStatus)
+    ? rawStatus
+    : 'UNKNOWN';
+  return {
+    serverId: String(raw.serverId ?? ''),
+    name: String(raw.name ?? '未命名外部 MCP 服务'),
+    endpointUrl: String(raw.endpointUrl ?? ''),
+    authHeaderName: raw.authHeaderName ? String(raw.authHeaderName) : null,
+    hasAuthToken: Boolean(raw.hasAuthToken),
+    enabled: raw.enabled !== false,
+    cachedTools: Array.isArray(raw.cachedTools)
+      ? raw.cachedTools.map(normalizeExternalMcpTool)
+      : [],
+    lastStatus,
+    lastCheckedAt: raw.lastCheckedAt ? String(raw.lastCheckedAt) : null,
+  };
+}
+
+export function listExternalMcpServers(): Promise<
+  AgentHubResult<{ items: ExternalMcpServerDto[] }>
+> {
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<{ items?: ExternalMcpServerDto[] }>(
+        '/integrations/mcp/servers',
+      );
+      const items = Array.isArray(raw?.items)
+        ? raw.items.map(normalizeExternalMcpServer)
+        : [];
+      return { items };
+    },
+    () => ({
+      items: clone(demoStore.externalMcpServers),
+    }),
+  );
+}
+
+export function createExternalMcpServer(
+  payload: CreateExternalMcpServerPayload,
+): Promise<AgentHubResult<ExternalMcpServerDto>> {
+  const sanitized: CreateExternalMcpServerPayload = {
+    name: payload.name.trim(),
+    endpointUrl: payload.endpointUrl.trim(),
+    authHeaderName: normalizeOptionalId(payload.authHeaderName),
+    authToken: normalizeOptionalId(payload.authToken),
+    enabled: payload.enabled !== false,
+  };
+  return callWithDemoFallback(
+    async () =>
+      normalizeExternalMcpServer(
+        await requestJson<ExternalMcpServerDto>('/integrations/mcp/servers', {
+          method: 'POST',
+          body: sanitized,
+        }),
+      ),
+    () => {
+      const server: ExternalMcpServerDto = {
+        serverId: `ext_mcp_${nextDemoSeq()}`,
+        name: sanitized.name || '自定义 MCP 服务',
+        endpointUrl: sanitized.endpointUrl,
+        authHeaderName: sanitized.authHeaderName ?? null,
+        hasAuthToken: Boolean(sanitized.authToken),
+        enabled: sanitized.enabled !== false,
+        cachedTools: [],
+        lastStatus: 'UNKNOWN',
+        lastCheckedAt: null,
+      };
+      demoStore.externalMcpServers.unshift(server);
+      return clone(server);
+    },
+  );
+}
+
+export function updateExternalMcpServer(
+  serverId: string,
+  payload: UpdateExternalMcpServerPayload,
+): Promise<AgentHubResult<ExternalMcpServerDto>> {
+  const sanitized: UpdateExternalMcpServerPayload = {
+    ...(payload.name !== undefined ? { name: payload.name.trim() } : {}),
+    ...(payload.endpointUrl !== undefined ? { endpointUrl: payload.endpointUrl.trim() } : {}),
+    ...(payload.authHeaderName !== undefined
+      ? { authHeaderName: normalizeOptionalId(payload.authHeaderName) }
+      : {}),
+    ...(payload.authToken !== undefined
+      ? { authToken: normalizeOptionalId(payload.authToken) }
+      : {}),
+    ...(payload.enabled !== undefined ? { enabled: payload.enabled } : {}),
+  };
+  return callWithDemoFallback(
+    async () =>
+      normalizeExternalMcpServer(
+        await requestJson<ExternalMcpServerDto>(
+          `/integrations/mcp/servers/${encodeURIComponent(serverId)}`,
+          {
+            method: 'PATCH',
+            body: sanitized,
+          },
+        ),
+      ),
+    () => {
+      const target = demoStore.externalMcpServers.find((item) => item.serverId === serverId);
+      if (!target) {
+        const created = normalizeExternalMcpServer({
+          serverId,
+          name: sanitized.name ?? '外部 MCP 服务',
+          endpointUrl: sanitized.endpointUrl ?? '',
+          authHeaderName: sanitized.authHeaderName ?? null,
+          hasAuthToken: Boolean(sanitized.authToken),
+          enabled: sanitized.enabled ?? true,
+        });
+        demoStore.externalMcpServers.unshift(created);
+        return clone(created);
+      }
+      if (sanitized.name) target.name = sanitized.name;
+      if (sanitized.endpointUrl) target.endpointUrl = sanitized.endpointUrl;
+      if (sanitized.authHeaderName !== undefined) target.authHeaderName = sanitized.authHeaderName;
+      if (sanitized.authToken !== undefined) target.hasAuthToken = Boolean(sanitized.authToken);
+      if (sanitized.enabled !== undefined) target.enabled = sanitized.enabled;
+      return clone(target);
+    },
+  );
+}
+
+export function deleteExternalMcpServer(
+  serverId: string,
+): Promise<AgentHubResult<{ deletedId: string }>> {
+  return callWithDemoFallback(
+    async () => {
+      const res = await requestJson<{ deletedId?: string } | undefined>(
+        `/integrations/mcp/servers/${encodeURIComponent(serverId)}`,
+        { method: 'DELETE' },
+      );
+      return { deletedId: res?.deletedId ?? serverId };
+    },
+    () => {
+      demoStore.externalMcpServers = demoStore.externalMcpServers.filter(
+        (item) => item.serverId !== serverId,
+      );
+      return { deletedId: serverId };
+    },
+  );
+}
+
+export function discoverExternalMcpTools(
+  serverId: string,
+): Promise<AgentHubResult<DiscoverExternalMcpResultDto>> {
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<Partial<DiscoverExternalMcpResultDto>>(
+        `/integrations/mcp/servers/${encodeURIComponent(serverId)}/discover`,
+        { method: 'POST' },
+      );
+      const rawStatus = String(raw?.status ?? 'CONNECTED').toUpperCase() as ExternalMcpStatus;
+      return {
+        serverId: String(raw?.serverId ?? serverId),
+        status: VALID_EXT_MCP_STATUSES.has(rawStatus) ? rawStatus : 'CONNECTED',
+        latencyMs:
+          typeof raw?.latencyMs === 'number' && !Number.isNaN(raw.latencyMs)
+            ? Math.max(0, Math.round(raw.latencyMs))
+            : 0,
+        tools: Array.isArray(raw?.tools) ? raw.tools.map(normalizeExternalMcpTool) : [],
+        note: String(raw?.note ?? '工具清单同步完成'),
+      };
+    },
+    () => {
+      const nowIso = new Date().toISOString();
+      const target = demoStore.externalMcpServers.find((item) => item.serverId === serverId);
+      const discoveredTools: ExternalMcpToolDto[] =
+        target && target.cachedTools.length > 0
+          ? clone(target.cachedTools)
+          : [
+              {
+                name: 'query_context',
+                description: '按关键词检索该服务中的最新上下文条目',
+                inputSchema: {
+                  type: 'object',
+                  properties: {
+                    query: { type: 'string', description: '查询内容' },
+                    limit: { type: 'number', default: 5 },
+                  },
+                  required: ['query'],
+                },
+              },
+              {
+                name: 'health_ping',
+                description: '检查远程服务的连通状态与响应延迟',
+                inputSchema: { type: 'object', properties: {} },
+              },
+            ];
+      if (target) {
+        target.cachedTools = clone(discoveredTools);
+        target.lastStatus = 'CONNECTED';
+        target.lastCheckedAt = nowIso;
+      }
+      return {
+        serverId,
+        status: 'CONNECTED' as const,
+        latencyMs: 68,
+        tools: discoveredTools,
+        note: `已发现 ${discoveredTools.length} 个可用工具，现在可以直接在线试调。`,
+      };
+    },
+  );
+}
+
+export function callExternalMcpTool(
+  serverId: string,
+  toolName: string,
+  args?: Record<string, unknown>,
+): Promise<AgentHubResult<CallExternalMcpResultDto>> {
+  const safeArgs = args && typeof args === 'object' ? args : {};
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<Partial<CallExternalMcpResultDto>>(
+        `/integrations/mcp/servers/${encodeURIComponent(serverId)}/call`,
+        {
+          method: 'POST',
+          body: { toolName, arguments: safeArgs },
+        },
+      );
+      return {
+        serverId: String(raw?.serverId ?? serverId),
+        toolName: String(raw?.toolName ?? toolName),
+        ok: raw?.ok !== false,
+        latencyMs:
+          typeof raw?.latencyMs === 'number' && !Number.isNaN(raw.latencyMs)
+            ? Math.max(0, Math.round(raw.latencyMs))
+            : 0,
+        result: raw?.result ?? null,
+        error: raw?.error ?? null,
+      };
+    },
+    () => {
+      const target = demoStore.externalMcpServers.find((item) => item.serverId === serverId);
+      return {
+        serverId,
+        toolName,
+        ok: true,
+        latencyMs: 84,
+        result: {
+          serverName: target?.name ?? '外部 MCP 服务',
+          toolName,
+          receivedArguments: safeArgs,
+          summary: `工具 ${toolName} 试调成功，已返回结构化响应。`,
+          items: [
+            {
+              title: '匹配结果 1',
+              excerpt: `针对参数 ${JSON.stringify(safeArgs)} 返回的最新上下文摘要`,
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+        },
+        error: null,
+      };
+    },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 10. 个人专属访问令牌（gr_pat_...）与手机端速记 API（§7.3）
+// ---------------------------------------------------------------------------
+
+const VALID_PAT_SCOPES: ReadonlySet<PersonalAccessTokenScope> = new Set([
+  'all',
+  'mcp',
+  'mobile_shortcut',
+  'calendar_ics',
+]);
+
+function normalizePersonalAccessToken(
+  raw: Partial<PersonalAccessTokenDto>,
+): PersonalAccessTokenDto {
+  const rawScope = String(raw.scope ?? 'all') as PersonalAccessTokenScope;
+  const scope: PersonalAccessTokenScope = VALID_PAT_SCOPES.has(rawScope) ? rawScope : 'all';
+  return {
+    tokenId: String(raw.tokenId ?? ''),
+    name: String(raw.name ?? '个人专属令牌'),
+    scope,
+    tokenPrefix: String(raw.tokenPrefix ?? 'gr_pat_...'),
+    lastUsedAt: raw.lastUsedAt ? String(raw.lastUsedAt) : null,
+    createdAt: raw.createdAt ? String(raw.createdAt) : new Date().toISOString(),
+  };
+}
+
+function generateDemoPlainToken(seq: number): string {
+  const suffix = `${seq.toString(36).padStart(4, '0')}k9m4x2p7q8r5v3n6w1z`;
+  return `gr_pat_${suffix.slice(0, 24)}`;
+}
+
+export function listPersonalAccessTokens(): Promise<
+  AgentHubResult<{ items: PersonalAccessTokenDto[] }>
+> {
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<{ items?: PersonalAccessTokenDto[] }>('/integrations/tokens');
+      const items = Array.isArray(raw?.items)
+        ? raw.items.map(normalizePersonalAccessToken)
+        : [];
+      return { items };
+    },
+    () => ({
+      items: clone(demoStore.personalAccessTokens),
+    }),
+  );
+}
+
+export function createPersonalAccessToken(payload: {
+  name: string;
+  scope: PersonalAccessTokenScope;
+}): Promise<AgentHubResult<CreatedPersonalAccessTokenDto>> {
+  const sanitized = {
+    name: payload.name.trim() || '我的专属访问令牌',
+    scope: VALID_PAT_SCOPES.has(payload.scope) ? payload.scope : ('all' as const),
+  };
+  return callWithDemoFallback(
+    async () => {
+      const raw = await requestJson<Partial<CreatedPersonalAccessTokenDto>>('/integrations/tokens', {
+        method: 'POST',
+        body: sanitized,
+      });
+      const base = normalizePersonalAccessToken(raw ?? {});
+      return {
+        ...base,
+        plainToken: String(raw?.plainToken ?? ''),
+      };
+    },
+    () => {
+      const seq = nextDemoSeq();
+      const plainToken = generateDemoPlainToken(seq);
+      const nowIso = new Date().toISOString();
+      const tokenMeta: PersonalAccessTokenDto = {
+        tokenId: `pat_${seq}`,
+        name: sanitized.name,
+        scope: sanitized.scope,
+        tokenPrefix: `${plainToken.slice(0, 14)}...`,
+        lastUsedAt: null,
+        createdAt: nowIso,
+      };
+      demoStore.personalAccessTokens.unshift(tokenMeta);
+      return {
+        ...clone(tokenMeta),
+        plainToken,
+      };
+    },
+  );
+}
+
+export function revokePersonalAccessToken(
+  tokenId: string,
+): Promise<AgentHubResult<{ revokedId: string }>> {
+  return callWithDemoFallback(
+    async () => {
+      const res = await requestJson<{ revokedId?: string } | undefined>(
+        `/integrations/tokens/${encodeURIComponent(tokenId)}`,
+        { method: 'DELETE' },
+      );
+      return { revokedId: res?.revokedId ?? tokenId };
+    },
+    () => {
+      demoStore.personalAccessTokens = demoStore.personalAccessTokens.filter(
+        (item) => item.tokenId !== tokenId,
+      );
+      return { revokedId: tokenId };
+    },
+  );
+}
+
+function parseQuickCaptureTasks(
+  text: string,
+): Array<{ title: string; plannedMinutes?: number; dueDate?: string | null }> {
+  const segments = text
+    .split(/[，,、；;\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  const rawItems = segments.length > 0 ? segments.slice(0, 4) : [text.trim() || '手机速记灵感'];
+  const tomorrow = dayjs().add(1, 'day').format('YYYY-MM-DD');
+  const today = dayjs().format('YYYY-MM-DD');
+
+  return rawItems.map((seg) => {
+    const minMatch = seg.match(/(\d+)\s*(?:分钟|min|m)/i);
+    const hourMatch = seg.match(/(\d+(?:\.\d+)?)\s*(?:小时|h)/i);
+    const plannedMinutes = minMatch
+      ? Number(minMatch[1])
+      : hourMatch
+        ? Math.round(Number(hourMatch[1]) * 60)
+        : 30;
+    const dueDate = /明天|次日/.test(seg) ? tomorrow : /今天|今晚|本日/.test(seg) ? today : null;
+    return {
+      title: seg,
+      plannedMinutes,
+      dueDate,
+    };
+  });
+}
+
+export function sendMobileQuickCapture(
+  payload: MobileQuickCapturePayload,
+  bearerToken?: string | null,
+): Promise<AgentHubResult<MobileQuickCaptureResultDto>> {
+  const sanitized: MobileQuickCapturePayload = {
+    text: payload.text.trim(),
+    source: payload.source ?? 'ios_shortcut',
+    goalId: normalizeOptionalId(payload.goalId),
+  };
+  const extraHeaders: Record<string, string> = {};
+  const trimmedBearer = normalizeOptionalId(bearerToken);
+  if (trimmedBearer) {
+    extraHeaders.Authorization = trimmedBearer.startsWith('Bearer ')
+      ? trimmedBearer
+      : `Bearer ${trimmedBearer}`;
+  }
+
+  return callWithDemoFallback<MobileQuickCaptureResultDto>(
+    async () => {
+      const raw = await requestJson<Partial<MobileQuickCaptureResultDto>>(
+        '/integrations/mobile/quick-capture',
+        {
+          method: 'POST',
+          body: sanitized,
+          headers: extraHeaders,
+        },
+      );
+      return {
+        captured: raw?.captured !== false,
+        recordId: String(raw?.recordId ?? ''),
+        summary: String(raw?.summary ?? '已安全收入待确认收件箱'),
+        parsedTasks: Array.isArray(raw?.parsedTasks)
+          ? raw.parsedTasks.map((t) => ({
+              title: String(t.title ?? ''),
+              ...(typeof t.plannedMinutes === 'number' ? { plannedMinutes: t.plannedMinutes } : {}),
+              dueDate: t.dueDate ?? null,
+            }))
+          : [],
+      };
+    },
+    () => {
+      const nowIso = new Date().toISOString();
+      const parsedTasks = parseQuickCaptureTasks(sanitized.text);
+      const recordId = `tel_mobile_${nextDemoSeq()}`;
+      const totalMinutes = parsedTasks.reduce((sum, item) => sum + (item.plannedMinutes ?? 30), 0);
+
+      demoStore.telemetryRecords.unshift({
+        recordId,
+        source: 'webhook',
+        goalId: sanitized.goalId ?? 'goal_python_8w',
+        taskId: null,
+        title: `手机速记 · ${parsedTasks[0]?.title.slice(0, 28) ?? '新待办捕捉'}`,
+        summary: `来源 ${sanitized.source ?? 'ios_shortcut'} · 已拆出 ${parsedTasks.length} 条待确认事项，等你确认后再写入正式日程`,
+        observedMinutes: totalMinutes,
+        status: 'PENDING',
+        createdAt: nowIso,
+      });
+
+      if (trimmedBearer) {
+        const cleanToken = trimmedBearer.replace(/^Bearer\s+/i, '');
+        const prefix = cleanToken.slice(0, 14);
+        const matched = demoStore.personalAccessTokens.find((t) =>
+          t.tokenPrefix.startsWith(prefix.slice(0, 10)),
+        );
+        if (matched) {
+          matched.lastUsedAt = nowIso;
+        }
+      }
+
+      return {
+        captured: true,
+        recordId,
+        summary: `已捕捉并解析出 ${parsedTasks.length} 条待确认事项，已安全放入收件箱等待你确认。`,
+        parsedTasks,
       };
     },
   );

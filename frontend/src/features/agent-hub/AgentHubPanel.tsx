@@ -7,17 +7,14 @@ import {
 } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
-  Activity,
-  BookOpen,
+  Clock,
   Cpu,
-  Inbox,
   MessageSquareText,
-  Network,
   Plug,
-  ShieldCheck,
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
+import { AgentRoutinesPanel } from './AgentRoutinesPanel';
 import { CognitiveTwinPanel } from './CognitiveTwinPanel';
 import { DreamSkillsPanel } from './DreamSkillsPanel';
 import { EpisodicMemoryGraph } from './EpisodicMemoryGraph';
@@ -25,25 +22,48 @@ import { McpConnectPanel } from './McpConnectPanel';
 import { Sm2ReviewHub } from './Sm2ReviewHub';
 import { TelemetryRadarInbox } from './TelemetryRadarInbox';
 import { WeChatAgentDrawer } from './WeChatAgentDrawer';
+import type { RunAgentRoutineResultDto } from './api';
 
 export type AgentHubTab =
   | 'twin'
   | 'skills'
+  | 'routines'
   | 'wechat'
-  | 'telemetry'
   | 'mcp'
+  | 'telemetry'
   | 'memory'
   | 'review';
 
-type PrimaryHubTab = 'twin' | 'skills' | 'wechat' | 'telemetry' | 'mcp';
-type TwinSubTab = 'energy' | 'memory';
-type TelemetrySubTab = 'inbox' | 'review';
+export type AgentHubSpace =
+  | 'memory_skills'
+  | 'routines'
+  | 'wechat'
+  | 'open_mcp';
 
 export interface AgentHubSuggestedAction {
   type: string;
   goalId?: string | null;
   taskId?: string | null;
   payload?: Record<string, unknown>;
+}
+
+export interface MemorySkillsSpaceViewProps {
+  goalId?: string | null;
+  calibrationEnabled?: boolean;
+  onCalibrationChange?: (enabled: boolean) => void;
+  onSuggestedAction?: (action: AgentHubSuggestedAction) => void;
+  onMemoryForgotten?: () => void;
+  focusSection?: 'twin' | 'skills' | 'memory' | 'review';
+}
+
+export interface WeChatChannelViewProps {
+  goalId?: string | null;
+  onProposalConfirmed?: (proposalId: string) => void;
+}
+
+export interface OpenMcpConsoleViewProps {
+  goalId?: string | null;
+  onLogConfirmed?: (recordId: string) => void;
 }
 
 export interface AgentHubPanelProps {
@@ -54,70 +74,68 @@ export interface AgentHubPanelProps {
   onSuggestedAction?: (action: AgentHubSuggestedAction) => void;
   onProposalConfirmed?: (proposalId: string) => void;
   onLogConfirmed?: (recordId: string) => void;
+  onRoutineRun?: (result: RunAgentRoutineResultDto) => void;
 }
 
-interface HubNavItem {
-  id: PrimaryHubTab;
+interface HubSpaceItem {
+  id: AgentHubSpace;
   label: string;
   subtitle: string;
   icon: LucideIcon;
 }
 
-const HUB_NAV_ITEMS: readonly HubNavItem[] = [
+const HUB_SPACE_ITEMS: readonly HubSpaceItem[] = [
   {
-    id: 'twin',
-    label: '认知与复盘',
-    subtitle: '精力节律、主动提醒与个人记忆图谱',
-    icon: Activity,
+    id: 'memory_skills',
+    label: '记忆与方法',
+    subtitle: '精力节律校准、夜间复盘方法卡、情景记忆与每日复习一页贯通',
+    icon: Sparkles,
   },
   {
-    id: 'skills',
-    label: '个人方法卡',
-    subtitle: '从近期执行中自动提炼你的专属高效方法',
-    icon: Sparkles,
+    id: 'routines',
+    label: '例行守护',
+    subtitle: '按你设定的时间自动巡检、提炼方法与轻声提醒',
+    icon: Clock,
   },
   {
     id: 'wechat',
     label: '微信助手',
-    subtitle: '在微信里汇报进展、收主动提醒与确认调整',
+    subtitle: '在微信对话里汇报进展、接收主动提醒并确认排期调整',
     icon: MessageSquareText,
   },
   {
-    id: 'telemetry',
-    label: '外部进展与复习',
-    subtitle: '外部进展先确认再入账，趁遗忘前巩固知识点',
-    icon: Inbox,
-  },
-  {
-    id: 'mcp',
-    label: '连接其他 AI',
-    subtitle: '让 Cursor、Claude Desktop 等工具安全访问你的目标',
+    id: 'open_mcp',
+    label: '开放连接',
+    subtitle: '个人访问令牌、双向 MCP 工具、iPhone 速记与外部进展收件箱',
     icon: Plug,
   },
 ] as const;
 
-function resolveInitialNavigation(tab: AgentHubTab): {
-  primary: PrimaryHubTab;
-  twinSub: TwinSubTab;
-  telemetrySub: TelemetrySubTab;
-} {
+function mapLegacyTabToSpace(tab: AgentHubTab): AgentHubSpace {
   switch (tab) {
-    case 'memory':
-      return { primary: 'twin', twinSub: 'memory', telemetrySub: 'inbox' };
-    case 'review':
-      return { primary: 'telemetry', twinSub: 'energy', telemetrySub: 'review' };
-    case 'skills':
-      return { primary: 'skills', twinSub: 'energy', telemetrySub: 'inbox' };
+    case 'routines':
+      return 'routines';
     case 'wechat':
-      return { primary: 'wechat', twinSub: 'energy', telemetrySub: 'inbox' };
-    case 'telemetry':
-      return { primary: 'telemetry', twinSub: 'energy', telemetrySub: 'inbox' };
+      return 'wechat';
     case 'mcp':
-      return { primary: 'mcp', twinSub: 'energy', telemetrySub: 'inbox' };
+    case 'telemetry':
+      return 'open_mcp';
     case 'twin':
+    case 'skills':
+    case 'memory':
+    case 'review':
     default:
-      return { primary: 'twin', twinSub: 'energy', telemetrySub: 'inbox' };
+      return 'memory_skills';
   }
+}
+
+function mapLegacyTabToFocusSection(
+  tab: AgentHubTab,
+): 'twin' | 'skills' | 'memory' | 'review' | undefined {
+  if (tab === 'twin' || tab === 'skills' || tab === 'memory' || tab === 'review') {
+    return tab;
+  }
+  return undefined;
 }
 
 function readXrayMode(): boolean {
@@ -129,7 +147,9 @@ function useXrayMode(): boolean {
   const [xray, setXray] = useState<boolean>(() => readXrayMode());
 
   useEffect(() => {
-    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+      return;
+    }
     const sync = () => setXray(readXrayMode());
     sync();
     const observer = new MutationObserver(sync);
@@ -143,6 +163,99 @@ function useXrayMode(): boolean {
   return xray;
 }
 
+/** 独立空间视图 1：记忆与方法（单页 32px 留白 + 1px 细线清爽串联，彻底消灭双层子 Tab） */
+export function MemorySkillsSpaceView({
+  goalId = null,
+  calibrationEnabled,
+  onCalibrationChange,
+  onSuggestedAction,
+  onMemoryForgotten,
+  focusSection,
+}: MemorySkillsSpaceViewProps) {
+  return (
+    <div
+      data-testid="memory-skills-space-view"
+      data-focus-section={focusSection ?? 'twin'}
+      className="flex min-w-0 flex-col space-y-8"
+    >
+      <div data-space-section="twin">
+        <CognitiveTwinPanel
+          goalId={goalId}
+          calibrationEnabled={calibrationEnabled}
+          onCalibrationChange={onCalibrationChange}
+          onSuggestedAction={onSuggestedAction}
+        />
+      </div>
+
+      <div
+        data-space-section="skills"
+        className="border-t border-[var(--gr-border)] pt-8"
+      >
+        <DreamSkillsPanel goalId={goalId} />
+      </div>
+
+      <div
+        data-space-section="memory"
+        className="border-t border-[var(--gr-border)] pt-8"
+      >
+        <EpisodicMemoryGraph
+          goalId={goalId}
+          onMemoryForgotten={onMemoryForgotten}
+        />
+      </div>
+
+      <div
+        data-space-section="review"
+        className="border-t border-[var(--gr-border)] pt-8"
+      >
+        <Sm2ReviewHub goalId={goalId} />
+      </div>
+    </div>
+  );
+}
+
+/** 独立空间视图 2：微信助手通道 */
+export function WeChatChannelView({
+  goalId = null,
+  onProposalConfirmed,
+}: WeChatChannelViewProps) {
+  return (
+    <div data-testid="wechat-channel-view" className="min-w-0">
+      <WeChatAgentDrawer
+        goalId={goalId}
+        onProposalConfirmed={onProposalConfirmed}
+      />
+    </div>
+  );
+}
+
+/** 独立空间视图 3：双向开放 MCP / PAT / 手机速记 + 外部进展收件箱 */
+export function OpenMcpConsoleView({
+  goalId = null,
+  onLogConfirmed,
+}: OpenMcpConsoleViewProps) {
+  return (
+    <div
+      data-testid="open-mcp-console-view"
+      className="flex min-w-0 flex-col space-y-8"
+    >
+      <div data-space-section="mcp">
+        <McpConnectPanel goalId={goalId} />
+      </div>
+
+      <div
+        data-space-section="telemetry"
+        className="border-t border-[var(--gr-border)] pt-8"
+      >
+        <TelemetryRadarInbox
+          goalId={goalId}
+          onLogConfirmed={onLogConfirmed}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function AgentHubPanel({
   initialTab = 'twin',
   goalId = null,
@@ -151,32 +264,19 @@ export function AgentHubPanel({
   onSuggestedAction,
   onProposalConfirmed,
   onLogConfirmed,
+  onRoutineRun,
 }: AgentHubPanelProps) {
   const prefersReducedMotion = useReducedMotion();
   const baseId = useId();
   const xrayMode = useXrayMode();
 
-  const initialNav = resolveInitialNavigation(initialTab);
-  const [activeTab, setActiveTab] = useState<PrimaryHubTab>(initialNav.primary);
-  const [twinSub, setTwinSub] = useState<TwinSubTab>(initialNav.twinSub);
-  const [telemetrySub, setTelemetrySub] = useState<TelemetrySubTab>(
-    initialNav.telemetrySub,
+  const [activeSpace, setActiveSpace] = useState<AgentHubSpace>(() =>
+    mapLegacyTabToSpace(initialTab),
   );
-
   const [internalCalibration, setInternalCalibration] = useState(true);
-  const [confirmedProposals, setConfirmedProposals] = useState(0);
-  const [confirmedLogs, setConfirmedLogs] = useState(0);
-  const [forgottenMemories, setForgottenMemories] = useState(0);
 
   useEffect(() => {
-    const resolved = resolveInitialNavigation(initialTab);
-    setActiveTab(resolved.primary);
-    if (initialTab === 'memory' || initialTab === 'twin') {
-      setTwinSub(resolved.twinSub);
-    }
-    if (initialTab === 'review' || initialTab === 'telemetry') {
-      setTelemetrySub(resolved.telemetrySub);
-    }
+    setActiveSpace(mapLegacyTabToSpace(initialTab));
   }, [initialTab]);
 
   const effectiveCalibration = calibrationEnabled ?? internalCalibration;
@@ -191,163 +291,110 @@ export function AgentHubPanel({
     [calibrationEnabled, onCalibrationChange],
   );
 
-  const handleProposalConfirmed = useCallback(
-    (proposalId: string) => {
-      setConfirmedProposals((count) => count + 1);
-      onProposalConfirmed?.(proposalId);
-    },
-    [onProposalConfirmed],
-  );
-
-  const handleLogConfirmed = useCallback(
-    (recordId: string) => {
-      setConfirmedLogs((count) => count + 1);
-      onLogConfirmed?.(recordId);
-    },
-    [onLogConfirmed],
-  );
-
-  const handleMemoryForgotten = useCallback(() => {
-    setForgottenMemories((count) => count + 1);
-  }, []);
-
   const handleTabKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
       let nextIndex: number | null = null;
       if (event.key === 'ArrowRight') {
-        nextIndex = (index + 1) % HUB_NAV_ITEMS.length;
+        nextIndex = (index + 1) % HUB_SPACE_ITEMS.length;
       } else if (event.key === 'ArrowLeft') {
-        nextIndex = (index - 1 + HUB_NAV_ITEMS.length) % HUB_NAV_ITEMS.length;
+        nextIndex =
+          (index - 1 + HUB_SPACE_ITEMS.length) % HUB_SPACE_ITEMS.length;
       } else if (event.key === 'Home') {
         nextIndex = 0;
       } else if (event.key === 'End') {
-        nextIndex = HUB_NAV_ITEMS.length - 1;
+        nextIndex = HUB_SPACE_ITEMS.length - 1;
       }
       if (nextIndex !== null) {
         event.preventDefault();
-        const nextTab = HUB_NAV_ITEMS[nextIndex];
-        setActiveTab(nextTab.id);
-        const button = document.getElementById(`${baseId}-tab-${nextTab.id}`);
+        const nextSpace = HUB_SPACE_ITEMS[nextIndex];
+        setActiveSpace(nextSpace.id);
+        const button = document.getElementById(`${baseId}-tab-${nextSpace.id}`);
         button?.focus();
       }
     },
     [baseId],
   );
 
-  const currentTabMeta =
-    HUB_NAV_ITEMS.find((tab) => tab.id === activeTab) ?? HUB_NAV_ITEMS[0];
-  const sessionActivityCount =
-    confirmedProposals + confirmedLogs + forgottenMemories;
+  const currentSpaceMeta =
+    HUB_SPACE_ITEMS.find((space) => space.id === activeSpace) ??
+    HUB_SPACE_ITEMS[0];
 
   return (
     <section
       aria-label="个人副脑"
       className="gr-v2 flex min-w-0 flex-col bg-transparent text-[var(--gr-text)]"
     >
-      {/* 极简去套娃顶栏：人话主标题 + 单行细线下划线导航 */}
-      <header className="shrink-0">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 pb-3">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
-            <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]">
+      {/* 极简去套娃顶栏：编辑级主标题 + 单层 4 项空间导航（彻底告别双层子 Tab 与研发状态噪音） */}
+      <header className="shrink-0 space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <h2 className="text-[28px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--gr-text)]">
               个人副脑
             </h2>
-            <span className="text-[12.5px] text-[var(--gr-text-secondary)]">
-              {currentTabMeta.subtitle}
-            </span>
+            <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
+              {currentSpaceMeta.subtitle}
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
-            <span className="inline-flex items-center gap-1.5 text-[var(--gr-text-secondary)]">
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{
-                  backgroundColor: effectiveCalibration
-                    ? 'var(--gr-emerald)'
-                    : 'var(--gr-text-muted)',
-                }}
-                aria-hidden="true"
-              />
-              <span>
-                {effectiveCalibration ? '时间校准开启' : '时间校准暂停'}
-              </span>
+          {xrayMode ? (
+            <span className="gr-v2-mono inline-flex items-center gap-1.5 rounded-[9999px] border border-[var(--gr-ai-border)] bg-[var(--gr-ai-soft)] px-3 py-1 text-[13px] font-medium text-[var(--gr-ai)]">
+              <Cpu className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+              <span>协议透视已开启</span>
             </span>
-
-            <span className="text-[var(--gr-border-strong)]" aria-hidden="true">
-              ·
-            </span>
-
-            <span className="inline-flex items-center gap-1 text-[var(--gr-text-secondary)]">
-              <ShieldCheck
-                className="h-3.5 w-3.5 text-[var(--gr-cyan)]"
-                aria-hidden="true"
-              />
-              <span>先审后写</span>
-              {sessionActivityCount > 0 ? (
-                <span className="gr-v2-nums font-semibold text-[var(--gr-text)]">
-                  · 已审 {sessionActivityCount}
-                </span>
-              ) : null}
-            </span>
-
-            {xrayMode ? (
-              <span className="gr-v2-mono inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border border-[var(--gr-cyan-border)] bg-[var(--gr-cyan-soft)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--gr-accent-ink)]">
-                <Cpu className="h-3 w-3" aria-hidden="true" />
-                <span>X-RAY</span>
-              </span>
-            ) : null}
-          </div>
+          ) : null}
         </div>
 
-        {/* 单行极简下划线导航（无外包盒套娃） */}
+        {/* 唯一一层空间导航（4 枚清爽下划线项，绝无第二行子 Tab） */}
         <nav
           role="tablist"
-          aria-label="个人副脑导航"
-          className="gr-v2-scroll flex items-center gap-5 overflow-x-auto border-b border-[var(--gr-border)]"
+          aria-label="个人副脑空间导航"
+          className="gr-v2-scroll flex items-center gap-6 overflow-x-auto border-b border-[var(--gr-border)]"
         >
-          {HUB_NAV_ITEMS.map((tab, index) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            const tabId = `${baseId}-tab-${tab.id}`;
-            const panelId = `${baseId}-panel-${tab.id}`;
+          {HUB_SPACE_ITEMS.map((space, index) => {
+            const Icon = space.icon;
+            const isActive = activeSpace === space.id;
+            const tabId = `${baseId}-tab-${space.id}`;
+            const panelId = `${baseId}-panel-${space.id}`;
             return (
               <button
-                key={tab.id}
+                key={space.id}
                 id={tabId}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 aria-controls={panelId}
                 tabIndex={isActive ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => setActiveSpace(space.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap pb-2.5 pt-1 text-[13px] font-medium transition-colors ${
+                className={`relative flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap pb-3 pt-1 text-[14.5px] font-medium transition-colors ${
                   isActive
                     ? 'text-[var(--gr-text)]'
-                    : 'text-[var(--gr-ink-2)] hover:text-[var(--gr-text)]'
+                    : 'text-[var(--gr-text-secondary)] hover:text-[var(--gr-text)]'
                 }`}
               >
                 <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${
+                  className={`h-4 w-4 shrink-0 ${
                     isActive
-                      ? 'text-[var(--gr-text)]'
+                      ? 'text-[var(--gr-accent-text)]'
                       : 'text-[var(--gr-text-muted)]'
                   }`}
+                  strokeWidth={1.5}
                   aria-hidden="true"
                 />
-                <span>{tab.label}</span>
+                <span>{space.label}</span>
                 {isActive ? (
                   <motion.span
                     layoutId={
                       prefersReducedMotion
                         ? undefined
-                        : `${baseId}-active-underline`
+                        : `${baseId}-space-underline`
                     }
                     transition={
                       prefersReducedMotion
                         ? { duration: 0 }
                         : { type: 'spring', stiffness: 480, damping: 38 }
                     }
-                    className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[var(--gr-text)]"
+                    className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-[var(--gr-accent)]"
                   />
                 ) : null}
               </button>
@@ -356,15 +403,15 @@ export function AgentHubPanel({
         </nav>
       </header>
 
-      {/* 模块主体内容：24px 呼吸留白，彻底零套娃 */}
+      {/* 主体空间：32px 顶部留白，单层直出 */}
       <div
-        id={`${baseId}-panel-${activeTab}`}
+        id={`${baseId}-panel-${activeSpace}`}
         role="tabpanel"
-        aria-labelledby={`${baseId}-tab-${activeTab}`}
-        className="min-w-0 flex-1 pt-6"
+        aria-labelledby={`${baseId}-tab-${activeSpace}`}
+        className="min-w-0 flex-1 pt-8"
       >
         <motion.div
-          key={activeTab}
+          key={activeSpace}
           initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={
@@ -373,169 +420,36 @@ export function AgentHubPanel({
               : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
           }
         >
-          {activeTab === 'twin' ? (
-            <div className="space-y-6">
-              {/* 极简二选一子切换：精力与习惯 / 记忆图谱 */}
-              <div
-                role="tablist"
-                aria-label="认知与复盘子视图"
-                className="inline-flex items-center gap-1 rounded-[9px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={twinSub === 'energy'}
-                  onClick={() => setTwinSub('energy')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-3 py-1 text-[12px] font-medium transition-all active:scale-[0.98]"
-                  style={{
-                    backgroundColor:
-                      twinSub === 'energy' ? 'var(--bg-surface)' : 'transparent',
-                    borderColor:
-                      twinSub === 'energy'
-                        ? 'var(--gr-border-strong)'
-                        : 'transparent',
-                    color:
-                      twinSub === 'energy'
-                        ? 'var(--gr-text)'
-                        : 'var(--gr-ink-2)',
-                    boxShadow:
-                      twinSub === 'energy' ? 'var(--gr-shadow-card)' : 'none',
-                  }}
-                >
-                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>精力与习惯</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={twinSub === 'memory'}
-                  onClick={() => setTwinSub('memory')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-3 py-1 text-[12px] font-medium transition-all active:scale-[0.98]"
-                  style={{
-                    backgroundColor:
-                      twinSub === 'memory' ? 'var(--bg-surface)' : 'transparent',
-                    borderColor:
-                      twinSub === 'memory'
-                        ? 'var(--gr-border-strong)'
-                        : 'transparent',
-                    color:
-                      twinSub === 'memory'
-                        ? 'var(--gr-text)'
-                        : 'var(--gr-ink-2)',
-                    boxShadow:
-                      twinSub === 'memory' ? 'var(--gr-shadow-card)' : 'none',
-                  }}
-                >
-                  <Network className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>记忆图谱</span>
-                </button>
-              </div>
-
-              {twinSub === 'energy' ? (
-                <CognitiveTwinPanel
-                  goalId={goalId}
-                  calibrationEnabled={effectiveCalibration}
-                  onCalibrationChange={handleCalibrationChange}
-                  onSuggestedAction={onSuggestedAction}
-                />
-              ) : (
-                <EpisodicMemoryGraph
-                  goalId={goalId}
-                  onMemoryForgotten={handleMemoryForgotten}
-                />
-              )}
-            </div>
-          ) : null}
-
-          {activeTab === 'skills' ? <DreamSkillsPanel goalId={goalId} /> : null}
-
-          {activeTab === 'wechat' ? (
-            <WeChatAgentDrawer
+          {activeSpace === 'memory_skills' ? (
+            <MemorySkillsSpaceView
               goalId={goalId}
-              onProposalConfirmed={handleProposalConfirmed}
+              calibrationEnabled={effectiveCalibration}
+              onCalibrationChange={handleCalibrationChange}
+              onSuggestedAction={onSuggestedAction}
+              focusSection={mapLegacyTabToFocusSection(initialTab)}
             />
           ) : null}
 
-          {activeTab === 'telemetry' ? (
-            <div className="space-y-6">
-              {/* 极简二选一子切换：外部进展收件箱 / 知识复习 */}
-              <div
-                role="tablist"
-                aria-label="外部进展与复习子视图"
-                className="inline-flex items-center gap-1 rounded-[9px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={telemetrySub === 'inbox'}
-                  onClick={() => setTelemetrySub('inbox')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-3 py-1 text-[12px] font-medium transition-all active:scale-[0.98]"
-                  style={{
-                    backgroundColor:
-                      telemetrySub === 'inbox'
-                        ? 'var(--bg-surface)'
-                        : 'transparent',
-                    borderColor:
-                      telemetrySub === 'inbox'
-                        ? 'var(--gr-border-strong)'
-                        : 'transparent',
-                    color:
-                      telemetrySub === 'inbox'
-                        ? 'var(--gr-text)'
-                        : 'var(--gr-ink-2)',
-                    boxShadow:
-                      telemetrySub === 'inbox'
-                        ? 'var(--gr-shadow-card)'
-                        : 'none',
-                  }}
-                >
-                  <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>外部进展收件箱</span>
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={telemetrySub === 'review'}
-                  onClick={() => setTelemetrySub('review')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border px-3 py-1 text-[12px] font-medium transition-all active:scale-[0.98]"
-                  style={{
-                    backgroundColor:
-                      telemetrySub === 'review'
-                        ? 'var(--bg-surface)'
-                        : 'transparent',
-                    borderColor:
-                      telemetrySub === 'review'
-                        ? 'var(--gr-border-strong)'
-                        : 'transparent',
-                    color:
-                      telemetrySub === 'review'
-                        ? 'var(--gr-text)'
-                        : 'var(--gr-ink-2)',
-                    boxShadow:
-                      telemetrySub === 'review'
-                        ? 'var(--gr-shadow-card)'
-                        : 'none',
-                  }}
-                >
-                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>知识复习</span>
-                </button>
-              </div>
-
-              {telemetrySub === 'inbox' ? (
-                <TelemetryRadarInbox
-                  goalId={goalId}
-                  onLogConfirmed={handleLogConfirmed}
-                />
-              ) : (
-                <Sm2ReviewHub goalId={goalId} />
-              )}
-            </div>
+          {activeSpace === 'routines' ? (
+            <AgentRoutinesPanel
+              goalId={goalId}
+              onRoutineRun={onRoutineRun}
+            />
           ) : null}
 
-          {activeTab === 'mcp' ? <McpConnectPanel goalId={goalId} /> : null}
+          {activeSpace === 'wechat' ? (
+            <WeChatChannelView
+              goalId={goalId}
+              onProposalConfirmed={onProposalConfirmed}
+            />
+          ) : null}
+
+          {activeSpace === 'open_mcp' ? (
+            <OpenMcpConsoleView
+              goalId={goalId}
+              onLogConfirmed={onLogConfirmed}
+            />
+          ) : null}
         </motion.div>
       </div>
     </section>

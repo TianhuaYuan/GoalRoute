@@ -5,6 +5,7 @@ import * as api from '../../api/client';
 import { queryKeys } from '../../shared/api/queryKeys';
 import { parseV2Action, toV2ChatMessages } from './chatActions';
 import { initialState, type ChatState } from './agui/chatState';
+import { dispatchDataMutated } from './agui/mutationSync';
 import { streamReply } from './agui/streamReply';
 import type { GoalRouteWhiteboxEvent } from './agui/wsClient';
 import type { V2ChatSession, V2InlineActionCard } from '../workspace/demoData';
@@ -240,16 +241,20 @@ export function useApiChatStore(
         return;
       }
       const { action } = parsed;
+      let mutated = false;
       try {
         if (action.type === 'task_status') {
           await api.updateTaskStatus(action.taskId, { status: action.after, sourceVersion: action.sourceVersion });
           toast.success('任务状态已更新');
+          mutated = true;
         } else if (action.type === 'task_edit') {
           await api.updateTaskStatus(action.taskId, { sourceVersion: action.sourceVersion, [action.field]: action.after });
           toast.success('任务已更新');
+          mutated = true;
         } else if (action.type === 'goal_edit') {
           await api.updateGoal(action.goalId, { sourceVersion: action.sourceVersion, [action.field]: action.after });
           toast.success('目标已更新');
+          mutated = true;
         } else if (action.type === 'execution_log') {
           const saved = await api.createExecutionLog(
             action.taskId,
@@ -257,12 +262,17 @@ export function useApiChatStore(
             action.idempotencyKey,
           );
           toast.success(saved.replayed ? '这条执行记录此前已保存' : '执行记录已保存');
+          mutated = true;
         } else {
           await api.updateAssistantPreferences(action.after, action.before);
           toast.success('提醒范围已更新');
+          mutated = true;
         }
       } catch (caught) {
         toast.error(`未能保存这项变更：${api.messageOf(caught)}`);
+      }
+      if (mutated) {
+        dispatchDataMutated({ source: 'assistant-store', action: action.type });
       }
       // 无论成败都重取：失败原因可能是「已经生效」，服务端会据实回填
       await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessionDetail(activeSessionId ?? '') });

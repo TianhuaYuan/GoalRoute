@@ -20,6 +20,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   confirmTelemetryRecord,
+  emitDataMutated,
   getPendingTelemetry,
   simulateTelemetrySample,
   type PendingTelemetryDto,
@@ -45,51 +46,13 @@ const SIM_SOURCES: ReadonlyArray<{
   { id: 'wakatime', label: 'WakaTime' },
 ];
 
-const SOURCE_META: Record<
-  TelemetrySource,
-  {
-    label: string;
-    bgVar: string;
-    fgVar: string;
-    borderVar: string;
-  }
-> = {
-  github: {
-    label: 'GitHub',
-    bgVar: 'var(--bg-elevated)',
-    fgVar: 'var(--gr-text)',
-    borderVar: 'var(--gr-border-strong)',
-  },
-  leetcode: {
-    label: 'LeetCode',
-    bgVar: 'var(--gr-amber-soft)',
-    fgVar: 'var(--gr-amber)',
-    borderVar: 'var(--gr-amber-border)',
-  },
-  anki: {
-    label: 'Anki',
-    bgVar: 'var(--gr-ai-soft)',
-    fgVar: 'var(--gr-ai)',
-    borderVar: 'var(--gr-ai-border)',
-  },
-  wakatime: {
-    label: 'WakaTime',
-    bgVar: 'var(--gr-cyan-soft)',
-    fgVar: 'var(--gr-accent-ink)',
-    borderVar: 'var(--gr-cyan-border)',
-  },
-  mcp: {
-    label: 'MCP',
-    bgVar: 'var(--gr-cyan-soft)',
-    fgVar: 'var(--gr-accent-ink)',
-    borderVar: 'var(--gr-cyan-border)',
-  },
-  webhook: {
-    label: 'Webhook',
-    bgVar: 'var(--bg-elevated)',
-    fgVar: 'var(--gr-text-secondary)',
-    borderVar: 'var(--gr-border-strong)',
-  },
+const SOURCE_LABELS: Record<TelemetrySource, string> = {
+  github: 'GitHub',
+  leetcode: 'LeetCode',
+  anki: 'Anki',
+  wakatime: 'WakaTime',
+  mcp: 'MCP',
+  webhook: '手机速记',
 };
 
 function readXrayMode(): boolean {
@@ -118,25 +81,25 @@ function useXrayMode(): boolean {
 function renderSourceIcon(source: TelemetrySource, className = 'h-3.5 w-3.5') {
   switch (source) {
     case 'github':
-      return <GitBranch className={className} aria-hidden="true" />;
+      return <GitBranch className={className} strokeWidth={1.5} aria-hidden="true" />;
     case 'leetcode':
-      return <Code2 className={className} aria-hidden="true" />;
+      return <Code2 className={className} strokeWidth={1.5} aria-hidden="true" />;
     case 'anki':
-      return <Layers className={className} aria-hidden="true" />;
+      return <Layers className={className} strokeWidth={1.5} aria-hidden="true" />;
     case 'wakatime':
-      return <Clock className={className} aria-hidden="true" />;
+      return <Clock className={className} strokeWidth={1.5} aria-hidden="true" />;
     case 'mcp':
-      return <Cpu className={className} aria-hidden="true" />;
+      return <Cpu className={className} strokeWidth={1.5} aria-hidden="true" />;
     case 'webhook':
     default:
-      return <Webhook className={className} aria-hidden="true" />;
+      return <Webhook className={className} strokeWidth={1.5} aria-hidden="true" />;
   }
 }
 
 function formatEventTime(iso: string): string {
   const parsed = dayjs(iso);
   if (!parsed.isValid()) return iso;
-  return parsed.format('MM-DD HH:mm');
+  return parsed.format('MM/DD HH:mm');
 }
 
 export function TelemetryRadarInbox({
@@ -147,7 +110,6 @@ export function TelemetryRadarInbox({
   const xrayMode = useXrayMode();
 
   const [records, setRecords] = useState<PendingTelemetryDto[]>([]);
-  const [dataSource, setDataSource] = useState<'api' | 'demo'>('demo');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -159,6 +121,7 @@ export function TelemetryRadarInbox({
   const [minutesDraft, setMinutesDraft] = useState<Record<string, number>>({});
 
   const unmountedRef = useRef(false);
+  const selfMutatingRef = useRef(false);
 
   useEffect(() => {
     unmountedRef.current = false;
@@ -181,10 +144,10 @@ export function TelemetryRadarInbox({
   }, []);
 
   const loadRecords = useCallback(
-    async (isManualRefresh = false) => {
+    async (isManualRefresh = false, silent = false) => {
       if (isManualRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!silent) {
         setLoading(true);
       }
       setErrorText(null);
@@ -193,17 +156,14 @@ export function TelemetryRadarInbox({
         if (unmountedRef.current) return;
         const items = res.data.items ?? [];
         syncRecordsFromResponse(items);
-        setDataSource(res.source);
         if (isManualRefresh) {
-          toast.success(
-            res.source === 'api'
-              ? '已刷新实时外部进展收件箱'
-              : '已刷新本地演示收件箱',
-          );
+          toast.success('已刷新外部进展收件箱');
         }
       } catch {
         if (unmountedRef.current) return;
-        setErrorText('外部进展收件箱加载失败，请稍后重试。');
+        if (!silent) {
+          setErrorText('外部进展收件箱加载失败，请稍后重试。');
+        }
       } finally {
         if (!unmountedRef.current) {
           setLoading(false);
@@ -217,6 +177,26 @@ export function TelemetryRadarInbox({
   useEffect(() => {
     void loadRecords(false);
   }, [loadRecords]);
+
+  // 监听同页手机速记或其他模块写入事件，静默同步收件箱
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onMutated = () => {
+      if (selfMutatingRef.current) return;
+      void loadRecords(false, true);
+    };
+    window.addEventListener('goalroute:data-mutated', onMutated);
+    return () => window.removeEventListener('goalroute:data-mutated', onMutated);
+  }, [loadRecords]);
+
+  const emitSelfMutation = () => {
+    selfMutatingRef.current = true;
+    try {
+      emitDataMutated();
+    } finally {
+      selfMutatingRef.current = false;
+    }
+  };
 
   const stats = useMemo(() => {
     let pending = 0;
@@ -280,7 +260,6 @@ export function TelemetryRadarInbox({
       const res = await simulateTelemetrySample(targetSimSource, goalId);
       if (unmountedRef.current) return;
       const created = res.data;
-      setDataSource(res.source);
       setRecords((prev) => [
         created,
         ...prev.filter((r) => r.recordId !== created.recordId),
@@ -290,8 +269,9 @@ export function TelemetryRadarInbox({
         [created.recordId]: Math.max(1, created.observedMinutes),
       }));
       setViewBucket('PENDING');
-      const meta = SOURCE_META[created.source] ?? SOURCE_META.webhook;
-      toast.success(`已收到 ${meta.label} 进展「${created.title}」，确认后再入账`);
+      emitSelfMutation();
+      const label = SOURCE_LABELS[created.source] ?? '外部来源';
+      toast.success(`已收到 ${label} 进展「${created.title}」，确认后再入账`);
 
       if (res.source === 'api') {
         void getPendingTelemetry('ALL')
@@ -300,7 +280,7 @@ export function TelemetryRadarInbox({
             syncRecordsFromResponse(fresh.data.items ?? []);
           })
           .catch(() => {
-            // 静默忽略后台强一致同步异常
+            // 静默忽略后台刷新异常
           });
       }
     } catch {
@@ -342,10 +322,10 @@ export function TelemetryRadarInbox({
         observedMinutes:
           action === 'confirm_log' ? minutes : item.observedMinutes,
       };
-      setDataSource(res.source);
       setRecords((prev) =>
         prev.map((r) => (r.recordId === item.recordId ? updated : r)),
       );
+      emitSelfMutation();
       if (action === 'confirm_log') {
         toast.success(`已确认入账 ${minutes} 分钟：${item.title}`);
         onLogConfirmed?.(item.recordId);
@@ -385,54 +365,27 @@ export function TelemetryRadarInbox({
       aria-label="外部进展收件箱"
       className="flex flex-col space-y-5 text-[var(--gr-text)]"
     >
-      {/* 极简平铺标题行（无厚套娃横幅盒） */}
-      <div className="space-y-2">
+      {/* 极简平铺标题行 */}
+      <div className="space-y-2.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <ShieldCheck
                 className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]"
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
-              <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
-                外部进展收件箱 · 先确认再入账，不会偷偷改乱计划
+              <h3 className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--gr-text)]">
+                外部进展收件箱
               </h3>
-              <span
-                className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium"
-                style={
-                  dataSource === 'api'
-                    ? {
-                        backgroundColor: 'var(--gr-emerald-soft)',
-                        borderColor: 'var(--gr-emerald-border)',
-                        color: 'var(--gr-emerald)',
-                      }
-                    : {
-                        backgroundColor: 'var(--bg-elevated)',
-                        borderColor: 'var(--gr-border)',
-                        color: 'var(--gr-text-secondary)',
-                      }
-                }
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor:
-                      dataSource === 'api'
-                        ? 'var(--gr-emerald)'
-                        : 'var(--gr-text-muted)',
-                  }}
-                  aria-hidden="true"
-                />
-                <span>{dataSource === 'api' ? '实时接口' : '本地演示'}</span>
-              </span>
             </div>
-            <p className="text-[12.5px] text-[var(--gr-text-secondary)]">
-              来自 GitHub、LeetCode、Anki 与 WakaTime 的活动会先停在这里等你核对时长，点「确认入账」后才记入学习记录。
+            <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
+              来自 GitHub、LeetCode、Anki、WakaTime 与手机速记的活动会先停在这里等你核对时长，点「确认入账」后才记入学习记录，不会偷偷改乱计划。
             </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
-            <div className="gr-v2-nums hidden items-center gap-2 text-[12px] text-[var(--gr-text-secondary)] sm:flex">
+            <div className="gr-v2-nums hidden items-center gap-2 text-[13.5px] text-[var(--gr-text-secondary)] sm:flex">
               <span>待确认 {stats.pending}</span>
               <span className="text-[var(--gr-border-strong)]">·</span>
               <span style={{ color: 'var(--gr-emerald)' }}>
@@ -445,10 +398,11 @@ export function TelemetryRadarInbox({
               aria-label="刷新暂存箱"
               disabled={loading || refreshing}
               onClick={() => void loadRecords(true)}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${(loading || refreshing) && !prefersReducedMotion ? 'animate-spin' : ''}`}
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
               <span>刷新</span>
@@ -459,9 +413,9 @@ export function TelemetryRadarInbox({
         {xrayMode ? (
           <div
             data-testid="telemetry-xray-bar"
-            className="gr-v2-mono flex flex-wrap items-center gap-3 rounded-[8px] border border-dashed border-[var(--gr-cyan-border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] text-[var(--gr-text-secondary)]"
+            className="gr-v2-mono flex flex-wrap items-center gap-3 rounded-[8px] border border-dashed border-[var(--gr-ai-border)] bg-[var(--bg-elevated)] px-3.5 py-2 text-[13px] text-[var(--gr-text-secondary)]"
           >
-            <span className="font-semibold text-[var(--gr-accent-ink)]">
+            <span className="font-semibold text-[var(--gr-ai)]">
               GRTP-v1 安全暂存隔离箱
             </span>
             <span>pending={stats.pending}</span>
@@ -472,24 +426,23 @@ export function TelemetryRadarInbox({
         ) : null}
       </div>
 
-      {/* 单行清爽控制条（合并状态分段 + 来源筛选 + 模拟收到一条进展，彻底告别两行 Tab 误触） */}
+      {/* 单行清爽控制条 */}
       <div
         data-testid="telemetry-single-control-bar"
-        className="flex flex-wrap items-center justify-between gap-2.5 border-y border-[var(--gr-border)] py-3"
+        className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--gr-border)] py-3"
       >
         <div className="flex flex-wrap items-center gap-3">
-          {/* 左侧极简状态分段 */}
           <div
             role="tablist"
             aria-label="切换收件箱状态队列"
-            className="inline-flex items-center rounded-[9px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-0.5"
+            className="inline-flex items-center rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
           >
             <button
               type="button"
               role="tab"
               aria-selected={viewBucket === 'PENDING'}
               onClick={() => setViewBucket('PENDING')}
-              className="gr-v2-nums cursor-pointer rounded-[7px] border px-2.5 py-1 text-[12px] font-medium transition-all"
+              className="gr-v2-nums cursor-pointer rounded-[8px] border px-3 py-1 text-[13px] font-medium transition-all"
               style={{
                 backgroundColor:
                   viewBucket === 'PENDING' ? 'var(--bg-surface)' : 'transparent',
@@ -500,7 +453,7 @@ export function TelemetryRadarInbox({
                 color:
                   viewBucket === 'PENDING'
                     ? 'var(--gr-text)'
-                    : 'var(--gr-ink-2)',
+                    : 'var(--gr-text-secondary)',
                 boxShadow:
                   viewBucket === 'PENDING' ? 'var(--gr-shadow-card)' : 'none',
               }}
@@ -512,12 +465,10 @@ export function TelemetryRadarInbox({
               role="tab"
               aria-selected={viewBucket === 'PROCESSED'}
               onClick={() => setViewBucket('PROCESSED')}
-              className="gr-v2-nums cursor-pointer rounded-[7px] border px-2.5 py-1 text-[12px] font-medium transition-all"
+              className="gr-v2-nums cursor-pointer rounded-[8px] border px-3 py-1 text-[13px] font-medium transition-all"
               style={{
                 backgroundColor:
-                  viewBucket === 'PROCESSED'
-                    ? 'var(--bg-surface)'
-                    : 'transparent',
+                  viewBucket === 'PROCESSED' ? 'var(--bg-surface)' : 'transparent',
                 borderColor:
                   viewBucket === 'PROCESSED'
                     ? 'var(--gr-border-strong)'
@@ -525,7 +476,7 @@ export function TelemetryRadarInbox({
                 color:
                   viewBucket === 'PROCESSED'
                     ? 'var(--gr-text)'
-                    : 'var(--gr-ink-2)',
+                    : 'var(--gr-text-secondary)',
                 boxShadow:
                   viewBucket === 'PROCESSED' ? 'var(--gr-shadow-card)' : 'none',
               }}
@@ -539,17 +490,16 @@ export function TelemetryRadarInbox({
             aria-hidden="true"
           />
 
-          {/* 右侧轻量来源筛选胶囊（同一行弹性排布） */}
           <div
             role="group"
             aria-label="按来源筛选外部进展"
-            className="flex flex-wrap items-center gap-1"
+            className="flex flex-wrap items-center gap-1.5"
           >
             <button
               type="button"
               aria-pressed={filterSource === 'ALL'}
               onClick={() => setFilterSource('ALL')}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--gr-r-full)] border px-2.5 py-1 text-[11.5px] font-medium transition-colors active:scale-[0.98]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-[9999px] border px-3 py-1 text-[13px] font-medium transition-colors active:scale-[0.98]"
               style={{
                 backgroundColor:
                   filterSource === 'ALL' ? 'var(--bg-surface)' : 'transparent',
@@ -575,7 +525,7 @@ export function TelemetryRadarInbox({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setFilterSource(src.id)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--gr-r-full)] border px-2.5 py-1 text-[11.5px] font-medium transition-colors active:scale-[0.98]"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[9999px] border px-3 py-1 text-[13px] font-medium transition-colors active:scale-[0.98]"
                   style={{
                     backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                     borderColor: active
@@ -586,10 +536,10 @@ export function TelemetryRadarInbox({
                       : 'var(--gr-text-secondary)',
                   }}
                 >
-                  {renderSourceIcon(src.id, 'h-3 w-3')}
+                  {renderSourceIcon(src.id, 'h-3.5 w-3.5')}
                   <span>{src.label}</span>
                   {count > 0 ? (
-                    <span className="gr-v2-nums text-[10.5px] text-[var(--gr-text-muted)]">
+                    <span className="gr-v2-nums text-[13px] text-[var(--gr-text-muted)]">
                       {count}
                     </span>
                   ) : null}
@@ -599,14 +549,13 @@ export function TelemetryRadarInbox({
           </div>
         </div>
 
-        {/* 清晰单键：模拟收到一条进展 */}
         <button
           type="button"
           disabled={injecting}
           onClick={() => void handleInjectSample()}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-3.5 py-2 text-[13px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Zap className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
           <span>
             {injecting
               ? '正在接收...'
@@ -617,11 +566,11 @@ export function TelemetryRadarInbox({
         </button>
       </div>
 
-      {/* 事件列表（平铺 1px 细线分隔，零三层嵌套盒） */}
+      {/* 事件列表 */}
       {errorText ? (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-[10px] border px-4 py-3 text-[13px]"
+          className="flex items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-[14px]"
           style={{
             backgroundColor: 'var(--gr-danger-soft)',
             borderColor: 'var(--gr-danger-border)',
@@ -632,7 +581,7 @@ export function TelemetryRadarInbox({
           <button
             type="button"
             onClick={() => void loadRecords(false)}
-            className="cursor-pointer rounded-[8px] border border-[var(--gr-danger-border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-text)]"
+            className="cursor-pointer rounded-[8px] border border-[var(--gr-danger-border)] bg-[var(--bg-surface)] px-3 py-1 text-[13px] font-medium text-[var(--gr-text)]"
           >
             重新加载
           </button>
@@ -642,32 +591,33 @@ export function TelemetryRadarInbox({
           {[0, 1].map((idx) => (
             <div
               key={idx}
-              className="h-20 animate-pulse rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)]"
+              className="h-24 animate-pulse rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-elevated)]"
             />
           ))}
         </div>
       ) : visibleRecords.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-[var(--gr-border-strong)] px-6 py-10 text-center">
+        <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[var(--gr-border-strong)] px-6 py-10 text-center">
           <Inbox
             className="h-6 w-6 text-[var(--gr-text-muted)]"
+            strokeWidth={1.5}
             aria-hidden="true"
           />
-          <p className="mt-3 text-[13.5px] font-semibold text-[var(--gr-text)]">
+          <p className="mt-3 text-[15px] font-semibold text-[var(--gr-text)]">
             {viewBucket === 'PENDING'
               ? '当前筛选下没有待确认的外部进展'
               : '还没有已处理的进展记录'}
           </p>
-          <p className="mt-1 max-w-md text-[12px] text-[var(--gr-text-secondary)]">
+          <p className="mt-1.5 max-w-md text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
             {viewBucket === 'PENDING'
-              ? '点击右上角「模拟收到一条进展」可立即演练外部工具同步进来后的确认入账流程。'
+              ? '点击右上角「模拟收到一条进展」或使用上方手机速记，即可体验外部记录核对入账流程。'
               : '确认入账或忽略后的记录会留在这里，方便随时回看。'}
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[var(--gr-border)]">
+        <div className="divide-y divide-[var(--gr-border)] rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)]">
           <AnimatePresence initial={false}>
             {visibleRecords.map((item) => {
-              const meta = SOURCE_META[item.source] ?? SOURCE_META.webhook;
+              const sourceLabel = SOURCE_LABELS[item.source] ?? '外部来源';
               const isPending = item.status === 'PENDING';
               const isBusy = Boolean(busyRecordIds[item.recordId]);
               const currentMinutes =
@@ -680,39 +630,33 @@ export function TelemetryRadarInbox({
                   initial={
                     prefersReducedMotion
                       ? { opacity: 1 }
-                      : { opacity: 0, y: -8 }
+                      : { opacity: 0, y: -6 }
                   }
                   animate={{ opacity: 1, y: 0 }}
                   exit={
                     prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, x: 14 }
+                      : { opacity: 0, x: 12 }
                   }
                   transition={
                     prefersReducedMotion
                       ? { duration: 0 }
                       : { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
                   }
-                  className="py-4 transition-colors first:pt-1"
+                  className="p-4 transition-colors hover:bg-[var(--gr-row-hover)]"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className="inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
-                          style={{
-                            backgroundColor: meta.bgVar,
-                            borderColor: meta.borderVar,
-                            color: meta.fgVar,
-                          }}
-                        >
-                          {renderSourceIcon(item.source, 'h-3 w-3')}
-                          <span>{meta.label}</span>
+                        {/* 中性来源标签，确保一卡最多 1 种语义色 */}
+                        <span className="inline-flex items-center gap-1.5 rounded-[9999px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-text-secondary)]">
+                          {renderSourceIcon(item.source, 'h-3.5 w-3.5')}
+                          <span>{sourceLabel}</span>
                         </span>
 
                         {item.status === 'PENDING' ? (
                           <span
-                            className="rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
+                            className="rounded-[9999px] border px-2.5 py-0.5 text-[13px] font-medium"
                             style={{
                               backgroundColor: 'var(--gr-amber-soft)',
                               borderColor: 'var(--gr-amber-border)',
@@ -723,7 +667,7 @@ export function TelemetryRadarInbox({
                           </span>
                         ) : item.status === 'CONFIRMED' ? (
                           <span
-                            className="inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
+                            className="inline-flex items-center gap-1 rounded-[9999px] border px-2.5 py-0.5 text-[13px] font-medium"
                             style={{
                               backgroundColor: 'var(--gr-emerald-soft)',
                               borderColor: 'var(--gr-emerald-border)',
@@ -731,40 +675,34 @@ export function TelemetryRadarInbox({
                             }}
                           >
                             <CheckCircle2
-                              className="h-3 w-3"
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.5}
                               aria-hidden="true"
                             />
                             <span>已确认入账</span>
                           </span>
                         ) : (
-                          <span
-                            className="rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
-                            style={{
-                              backgroundColor: 'var(--bg-elevated)',
-                              borderColor: 'var(--gr-border)',
-                              color: 'var(--gr-text-secondary)',
-                            }}
-                          >
+                          <span className="rounded-[9999px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-text-secondary)]">
                             已忽略
                           </span>
                         )}
 
-                        <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-text-muted)]">
+                        <span className="gr-v2-mono gr-nums text-[13px] text-[var(--gr-text-muted)]">
                           {formatEventTime(item.createdAt)}
                         </span>
                       </div>
 
-                      <h4 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+                      <h4 className="text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
                         {item.title}
                       </h4>
                       {item.summary ? (
-                        <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+                        <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
                           {item.summary}
                         </p>
                       ) : null}
 
                       {xrayMode ? (
-                        <p className="gr-v2-mono text-[10.5px] text-[var(--gr-text-muted)]">
+                        <p className="gr-v2-mono text-[13px] text-[var(--gr-text-muted)]">
                           GRTP-v1 · recordId={item.recordId} · source={item.source} · taskId={item.taskId ?? 'null'}
                         </p>
                       ) : null}
@@ -773,11 +711,11 @@ export function TelemetryRadarInbox({
                     {/* 右侧时长微调与动作 */}
                     <div className="flex flex-col items-end gap-2.5 sm:shrink-0">
                       {isPending ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-medium text-[var(--gr-text-secondary)]">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13px] font-medium text-[var(--gr-text-secondary)]">
                             投入时长
                           </span>
-                          <div className="inline-flex items-center rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] p-0.5">
+                          <div className="inline-flex items-center rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] p-0.5">
                             <button
                               type="button"
                               aria-label={`减少 ${item.title} 投入时长 5 分钟`}
@@ -788,9 +726,9 @@ export function TelemetryRadarInbox({
                                   currentMinutes - 5,
                                 )
                               }
-                              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-45"
                             >
-                              <Minus className="h-3 w-3" aria-hidden="true" />
+                              <Minus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                             </button>
                             <input
                               type="number"
@@ -805,9 +743,9 @@ export function TelemetryRadarInbox({
                                   handleAdjustMinutes(item.recordId, parsed);
                                 }
                               }}
-                              className="gr-v2-nums w-11 bg-transparent text-center text-[12.5px] font-semibold text-[var(--gr-text)] focus:outline-none"
+                              className="gr-v2-nums w-12 bg-transparent text-center text-[14px] font-semibold text-[var(--gr-text)] focus:outline-none"
                             />
-                            <span className="pr-1 text-[11px] text-[var(--gr-text-secondary)]">
+                            <span className="pr-1.5 text-[13px] text-[var(--gr-text-secondary)]">
                               分钟
                             </span>
                             <button
@@ -820,15 +758,15 @@ export function TelemetryRadarInbox({
                                   currentMinutes + 5,
                                 )
                               }
-                              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[5px] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-45"
                             >
-                              <Plus className="h-3 w-3" aria-hidden="true" />
+                              <Plus className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <span className="gr-v2-nums inline-flex items-center gap-1 rounded-[7px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-text-secondary)]">
-                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="gr-v2-nums inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3 py-1 text-[13px] font-medium text-[var(--gr-text-secondary)]">
+                          <Clock className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                           <span>{item.observedMinutes} 分钟</span>
                         </span>
                       )}
@@ -839,12 +777,9 @@ export function TelemetryRadarInbox({
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleAction(item, 'dismiss')}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            <EyeOff
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
+                            <EyeOff className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                             <span>忽略</span>
                           </button>
 
@@ -854,10 +789,11 @@ export function TelemetryRadarInbox({
                             onClick={() =>
                               void handleAction(item, 'confirm_log')
                             }
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-cta-bg)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <CheckCircle2
                               className="h-3.5 w-3.5"
+                              strokeWidth={1.5}
                               aria-hidden="true"
                             />
                             <span>{isBusy ? '处理中...' : '确认入账'}</span>

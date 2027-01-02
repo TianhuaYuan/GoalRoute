@@ -16,6 +16,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { IS_API } from '../../data/source';
 import type {
   V2ChatSession,
   V2GoalSummary,
@@ -32,8 +33,25 @@ import {
   ThoughtChainCapsule,
 } from './agui/ChatStreamView';
 import { GenUiCardRenderer } from './agui/GenerativeCards';
+import {
+  assistantFetch,
+  DATA_MUTATED_EVENT,
+  dispatchDataMutated,
+} from './agui/mutationSync';
+import {
+  hasSimulatedBanner,
+  sanitizeAssistantCopy,
+} from './agui/replySanitizer';
+import {
+  NarrowContainerContext,
+  useMeasuredNarrow,
+} from './agui/useNarrowContainer';
 import { useXrayMode } from './agui/useXrayMode';
 import type { GoalRouteWhiteboxEvent } from './agui/wsClient';
+
+const API_BASE_URL = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1'
+).replace(/\/$/, '');
 
 export interface AssistantChatWorkspaceProps {
   /** 当前会话；接口构建下可能还没有任何会话 */
@@ -60,6 +78,8 @@ export interface AssistantChatWorkspaceProps {
   onWhiteboxEvent?: (event: GoalRouteWhiteboxEvent) => void;
   /** GoalRoute 2.0：适配 380px 副驾停靠栏的紧凑布局 */
   compact?: boolean;
+  /** GoalRoute 4.0：可选显式指定是否处于演示助手模式；未指定时自动依据模型配置与实时响应检测 */
+  demoMode?: boolean;
   /** GoalRoute 2.0：外部注入的白盒自定义事件序列 */
   whiteboxEvents?: GoalRouteWhiteboxEvent[];
   /** GoalRoute 2.0：外部实时 AG-UI ChatState（含思维链、记忆召回、生成式卡片） */
@@ -159,6 +179,30 @@ function summarizeProtocolEvent(event: GoalRouteWhiteboxEvent): string {
     case 'goalroute.gen_ui_card':
       return `cardType=${event.value.cardType} · "${event.value.title}"`;
   }
+}
+
+function isRealModelSettingsResponse(payload: unknown): boolean | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const rec = payload as Record<string, unknown>;
+  const provider = typeof rec.provider === 'string' ? rec.provider.trim().toLowerCase() : '';
+  const effective = typeof rec.effective === 'string' ? rec.effective.trim().toLowerCase() : '';
+  const fallback = rec.fallback === true;
+  if (!provider && !effective) return null;
+  if (fallback) return false;
+  const active = effective || provider;
+  return active !== '' && active !== 'mock' && active !== 'deterministic';
+}
+
+function detectDemoFromWhiteboxSteps(steps: ChatState['controlSteps']): boolean | null {
+  const llmStep = steps.find((step) => step.stepKey === 'llm_draft');
+  if (!llmStep?.detail) return null;
+  const detail = llmStep.detail;
+  if (typeof detail.simulated === 'boolean') return detail.simulated;
+  if (typeof detail.provider === 'string' && detail.provider.trim()) {
+    const provider = detail.provider.trim().toLowerCase();
+    return provider === 'mock' || provider === 'deterministic';
+  }
+  return null;
 }
 
 /**
@@ -559,6 +603,21 @@ function synthesizeFramesFromState(state: ChatState): GoalRouteWhiteboxEvent[] {
   return frames;
 }
 
+function selectVisibleSessions(
+  sessions: V2ChatSession[],
+  activeSessionId: string | null,
+  maxCount: number,
+): V2ChatSession[] {
+  if (sessions.length <= maxCount) return sessions;
+  const sliced = sessions.slice(0, maxCount);
+  if (!activeSessionId || sliced.some((item) => item.id === activeSessionId)) {
+    return sliced;
+  }
+  const active = sessions.find((item) => item.id === activeSessionId);
+  if (!active) return sliced;
+  return [active, ...sliced.slice(0, Math.max(0, maxCount - 1))];
+}
+
 export function AssistantChatWorkspace({
   session,
   sessions,
@@ -577,14 +636,17 @@ export function AssistantChatWorkspace({
   onOpenRoutePreview,
   onWhiteboxEvent,
   compact = false,
+  demoMode,
   whiteboxEvents,
   streamState,
   onGenUiAction,
 }: AssistantChatWorkspaceProps) {
   const reduceMotion = useReducedMotion();
   const docXray = useXrayMode();
+  const { ref: containerRef, isNarrow } = useMeasuredNarrow(compact);
   const [manualXray, setManualXray] = useState<boolean | null>(null);
   const [copiedFrames, setCopiedFrames] = useState(false);
+  const [serverRealModel, setServerRealModel] = useState<boolean | null>(null);
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -605,6 +667,35 @@ export function AssistantChatWorkspace({
   }, [docXray]);
 
   const xrayOpen = manualXray ?? docXray;
+
+  // 真实 API 模式下自动探测是否已配置真实模型；切换真实模型后「演示助手模式」胶囊自动消失
+  useEffect(() => {
+    if (typeof demoMode === 'boolean' || !IS_API) return;
+    let cancelled = false;
+    const probeModelStatus = async () => {
+      try {
+        const res = await assistantFetch(`${API_BASE_URL}/model-settings`);
+        if (!res.ok || cancelled) return;
+        const data: unknown = await res.json();
+        if (cancelled) return;
+        const real = isRealModelSettingsResponse(data);
+        if (real !== null) {
+          setServerRealModel(real);
+        }
+      } catch {
+        // 忽略探测异常（如未登录或离线演示）
+      }
+    };
+    void probeModelStatus();
+    const handleMutated = () => {
+      void probeModelStatus();
+    };
+    window.addEventListener(DATA_MUTATED_EVENT, handleMutated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(DATA_MUTATED_EVENT, handleMutated);
+    };
+  }, [demoMode]);
 
   // 切换会话时清理本地演示事件与提示，防止跨会话串卡
   useEffect(() => {
@@ -673,6 +764,23 @@ export function AssistantChatWorkspace({
     }
     return base;
   }, [streamState, streamHasWhitebox, externalWhiteboxEvents, localWhiteboxEvents]);
+
+  // 检测是否处于演示助手模式：连接真实模型后自动隐藏顶栏「演示助手模式」胶囊
+  const showDemoCapsule = useMemo(() => {
+    if (typeof demoMode === 'boolean') return demoMode;
+    const whiteboxSignal = detectDemoFromWhiteboxSteps(effectiveWhiteboxState.controlSteps);
+    if (whiteboxSignal !== null) return whiteboxSignal;
+    const messageHasSimulated =
+      hasSimulatedBanner(streamingText) ||
+      Boolean(
+        session?.messages.some(
+          (msg) => msg.role === 'assistant' && hasSimulatedBanner(msg.content),
+        ),
+      );
+    if (messageHasSimulated) return true;
+    if (serverRealModel !== null) return !serverRealModel;
+    return !IS_API;
+  }, [demoMode, effectiveWhiteboxState.controlSteps, streamingText, session?.messages, serverRealModel]);
 
   // 检查最新一轮助手回复是否已自带 msg.actionCard（如 plan_review 或变更审批卡）
   const latestTurnHasActionCard = useMemo(() => {
@@ -854,629 +962,735 @@ export function AssistantChatWorkspace({
     setConfirming(messageId);
     try {
       await onConfirmInlineAction(messageId, card);
+      dispatchDataMutated({ source: 'assistant-card', action: card.kind });
     } finally {
       setConfirming(null);
     }
   };
 
   const emptyStarters = goals.length > 0 ? EMPTY_STARTERS_WITH_GOALS : EMPTY_STARTERS_ZERO_GOALS;
-  const visibleSessions = sessions.slice(0, compact ? 5 : 6);
+  const visibleSessions = selectVisibleSessions(
+    sessions,
+    session?.id ?? null,
+    isNarrow ? 2 : compact ? 4 : 6,
+  );
+  const cleanStreamingText =
+    streamingText !== null ? sanitizeAssistantCopy(streamingText, { xray: xrayOpen }) : null;
+
+  const demoPill = showDemoCapsule ? (
+    <span
+      data-testid="copilot-demo-mode-pill"
+      className="inline-flex shrink-0 items-center rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2.5 py-0.5 text-[13px] font-normal leading-tight text-[var(--gr-text-secondary)]"
+    >
+      演示助手模式
+    </span>
+  ) : null;
 
   return (
-    <div
-      data-compact={compact || undefined}
-      data-xray-active={xrayOpen ? 'true' : undefined}
-      className="flex h-full min-h-0 flex-col bg-[var(--gr-bg)] text-[var(--gr-text)]"
-    >
-      {/* Dia 风格单行 44px（h-11）极简顶栏：compact 模式绝不重复渲染第二枚「+ 新对话」 */}
-      <header
-        data-testid="copilot-header"
-        className={`flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--gr-border)] ${
-          compact ? 'px-3.5' : 'px-5 sm:px-8'
-        }`}
+    <NarrowContainerContext.Provider value={isNarrow}>
+      <div
+        ref={containerRef}
+        data-testid="copilot-workspace-root"
+        data-compact={compact || undefined}
+        data-narrow={isNarrow ? 'true' : 'false'}
+        data-xray-active={xrayOpen ? 'true' : undefined}
+        className="@container flex h-full min-h-0 w-full min-w-0 flex-col overflow-x-hidden bg-[var(--gr-bg)] text-[var(--gr-text)]"
       >
-        <div
-          data-testid="copilot-session-strip"
-          className={`gr-v2-scroll flex min-w-0 flex-1 items-center overflow-x-auto ${
-            compact
-              ? 'mr-1 gap-2.5 border-r border-[var(--gr-border)] pr-2'
-              : 'mr-1 gap-3 border-r border-[var(--gr-border)] pr-2'
+        {/* 顶栏：保持紧凑 44px 主行；演示态仅放一枚低饱和中性「演示助手模式」胶囊，连真模型后自动隐藏 */}
+        <header
+          data-testid="copilot-header"
+          className={`shrink-0 border-b border-[var(--gr-border)] bg-[var(--gr-bg)] ${
+            isNarrow && showDemoCapsule ? 'min-h-11' : 'h-11'
           }`}
         >
-          {!compact && (
-            <button
-              type="button"
-              onClick={onNewSession}
-              aria-label="新建规划对话"
-              className="shrink-0 text-[12px] font-medium text-[var(--gr-text)] transition-opacity hover:opacity-75"
-            >
-              + 新对话
-            </button>
-          )}
-
-          {visibleSessions.length > 0 ? (
-            <nav
-              aria-label="对话列表"
-              className={`flex min-w-0 items-center ${compact ? 'gap-2.5' : 'gap-3'}`}
-            >
-              {visibleSessions.map((item) => {
-                const active = item.id === session?.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onSelectSession(item.id)}
-                    aria-pressed={active}
-                    className={`${
-                      compact ? 'max-w-[104px]' : 'max-w-[180px]'
-                    } relative shrink-0 truncate py-2.5 text-[12px] transition-colors ${
-                      active
-                        ? 'font-medium text-[var(--gr-text)]'
-                        : 'text-[var(--gr-text-muted)] hover:text-[var(--gr-text-secondary)]'
-                    }`}
-                  >
-                    {item.title}
-                    {active && (
-                      <span
-                        aria-hidden
-                        className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[var(--gr-text)]"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          ) : (
-            <span className="truncate text-[12px] text-[var(--gr-text-muted)]">
-              {boundGoal ? boundGoal.title : '新对话'}
-            </span>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          {boundGoal && (
-            <button
-              type="button"
-              onClick={onOpenRoutePreview}
-              className="inline-flex items-center gap-0.5 rounded-[6px] px-1.5 py-1 text-[11.5px] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
-            >
-              <span>{compact ? '路线图' : '回到路线图'}</span>
-              <ArrowUpRight className="size-3" aria-hidden />
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setManualXray(!xrayOpen)}
-            aria-label="切换协议透视"
-            aria-pressed={xrayOpen}
-            className={`inline-flex items-center gap-1 rounded-[6px] px-1.5 py-1 text-[11px] transition-colors ${
-              xrayOpen
-                ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
-                : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
+          <div
+            className={`flex h-11 items-center justify-between gap-2 ${
+              isNarrow || compact ? 'px-3.5' : 'px-5 sm:px-8'
             }`}
           >
-            <Braces className="size-3.5" aria-hidden />
-            {!compact && <span>协议帧</span>}
-          </button>
-        </div>
-      </header>
-
-      {/* 主消息流区域：24px 垂直留白 + 1px 细线，AI 回复无气泡套框 */}
-      <div
-        ref={scrollRef}
-        className={`gr-v2-scroll flex-1 overflow-y-auto ${
-          compact ? 'px-4 py-5' : 'px-5 py-8 sm:px-10'
-        }`}
-      >
-        <div className={`mx-auto ${compact ? 'max-w-full' : 'max-w-[700px]'}`}>
-          {loading && messageCount === 0 ? (
             <div
-              role="status"
-              className="flex items-center justify-center gap-2 py-16 text-[13px] text-[var(--gr-text-muted)]"
+              data-testid="copilot-session-strip"
+              className={`flex min-w-0 flex-1 items-center border-r border-[var(--gr-border)] pr-2 ${
+                isNarrow
+                  ? 'mr-1 gap-2 overflow-hidden'
+                  : 'gr-v2-scroll mr-1 gap-3 overflow-x-auto'
+              }`}
             >
-              <MessageSquare className="size-4 animate-pulse" aria-hidden />
-              正在读取对话记录…
-            </div>
-          ) : messageCount === 0 && !hasWhiteboxPanel && genUiItems.length === 0 ? (
-            /* Claude 风格极简空态：1 句克制问候 + 3 条无卡片 `>` 引导语 */
-            <div className={compact ? 'space-y-6 py-8' : 'space-y-8 py-16'}>
-              <div className="space-y-1.5">
-                <h1
-                  className={`${
-                    compact ? 'text-[19px]' : 'text-[26px]'
-                  } font-semibold tracking-[-0.02em] text-[var(--gr-text)]`}
+              {!compact && (
+                <button
+                  type="button"
+                  onClick={onNewSession}
+                  aria-label="新建规划对话"
+                  className="shrink-0 text-[13px] font-medium text-[var(--gr-text)] transition-opacity hover:opacity-75"
                 >
-                  你好，{userLabel}
-                </h1>
-                <p className="text-[13px] leading-relaxed text-[var(--gr-text-muted)]">
-                  {goals.length > 0
-                    ? '想先理顺哪件事？所有改动都会先给你确认。'
-                    : '还没有创建目标，随时可以从一句想法开始。'}
-                </p>
-              </div>
+                  + 新对话
+                </button>
+              )}
 
-              <div className="divide-y divide-[var(--gr-border)] border-y border-[var(--gr-border)]">
-                {emptyStarters.map((starter) => (
-                  <button
-                    key={starter.prompt}
-                    type="button"
-                    disabled={sending || replying}
-                    onClick={() => void sendPrompt(starter.prompt)}
-                    className="group flex w-full items-start gap-2.5 py-3 text-left transition-colors hover:bg-[var(--gr-row-hover)] disabled:opacity-45"
-                  >
-                    <ChevronRight
-                      className="mt-0.5 size-3.5 shrink-0 text-[var(--gr-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--gr-text)]"
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1 text-[13px] leading-snug">
-                      <span className="font-medium text-[var(--gr-text)]">{starter.lead}</span>
-                      <span className="ml-1.5 text-[var(--gr-text-muted)]">{starter.tail}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {session?.messages.map((msg) => {
-                const isDeferred = deferredActionIds.has(msg.id);
-                return (
-                  <article
-                    key={msg.id}
-                    className={msg.role === 'user' ? 'flex justify-end' : 'space-y-4'}
-                  >
-                    {msg.role === 'user' ? (
-                      <div
-                        className={`max-w-[85%] whitespace-pre-wrap rounded-[14px] bg-[var(--gr-surface-subtle)] leading-relaxed text-[var(--gr-text)] ${
-                          compact ? 'px-3.5 py-2 text-[13px]' : 'px-4 py-2.5 text-[14px]'
+              {visibleSessions.length > 0 ? (
+                <nav
+                  aria-label="对话列表"
+                  className={`flex min-w-0 flex-1 items-center ${isNarrow || compact ? 'gap-2' : 'gap-3'}`}
+                >
+                  {visibleSessions.map((item) => {
+                    const active = item.id === session?.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onSelectSession(item.id)}
+                        aria-pressed={active}
+                        className={`${
+                          isNarrow || compact
+                            ? 'min-w-0 max-w-[104px] flex-1'
+                            : 'max-w-[180px] shrink-0'
+                        } relative truncate py-2.5 text-left text-[13px] transition-colors ${
+                          active
+                            ? 'font-medium text-[var(--gr-text)]'
+                            : 'text-[var(--gr-text-muted)] hover:text-[var(--gr-text-secondary)]'
                         }`}
                       >
-                        {msg.content}
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        {msg.content.trim() && (
-                          <div
-                            className={`space-y-2.5 leading-[1.72] text-[var(--gr-text)] [&_code]:rounded-[4px] [&_code]:bg-[var(--gr-surface-subtle)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[12px] [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5 ${
-                              compact ? 'text-[13.5px]' : 'text-[14.5px]'
-                            }`}
-                          >
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
-                          </div>
+                        {item.title}
+                        {active && (
+                          <span
+                            aria-hidden
+                            className="absolute inset-x-0 bottom-0 h-[1.5px] bg-[var(--gr-text)]"
+                          />
                         )}
-
-                        {msg.actionCard && (
-                          <section
-                            aria-label={msg.actionCard.title}
-                            data-testid="inline-action-approval-card"
-                            className="overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)]"
-                          >
-                            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-4 py-3">
-                              <div className="min-w-0">
-                                <p className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-                                  {msg.actionCard.title}
-                                </p>
-                                {msg.actionCard.subtitle && (
-                                  <p className="mt-0.5 text-[11.5px] text-[var(--gr-text-muted)]">
-                                    {msg.actionCard.subtitle}
-                                  </p>
-                                )}
-                              </div>
-                              {msg.actionCard.applied && (
-                                <span className="gr-v2-nums inline-flex shrink-0 items-center gap-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)]">
-                                  <Check className="size-3.5" aria-hidden />
-                                  {msg.actionCard.appliedVersion ?? '已生效'}
-                                </span>
-                              )}
-                            </header>
-
-                            {msg.actionCard.fields.length > 0 && (
-                              <dl className="divide-y divide-[var(--gr-border)] px-4 text-xs">
-                                {msg.actionCard.fields.map((item) => (
-                                  <div
-                                    key={item.label}
-                                    className="flex flex-wrap items-baseline justify-between gap-3 py-2.5"
-                                  >
-                                    <dt className="shrink-0 text-[var(--gr-text-muted)]">
-                                      {item.label}
-                                    </dt>
-                                    <dd className="gr-v2-mono ml-auto flex items-center gap-1.5 text-right text-[11.5px] text-[var(--gr-text)]">
-                                      {item.before !== undefined && (
-                                        <>
-                                          <span className="text-[var(--gr-text-muted)] line-through">
-                                            {item.before}
-                                          </span>
-                                          <ArrowRight
-                                            className="size-3 text-[var(--gr-text-muted)]"
-                                            aria-hidden
-                                          />
-                                        </>
-                                      )}
-                                      <span className="font-medium">{item.after}</span>
-                                    </dd>
-                                  </div>
-                                ))}
-                              </dl>
-                            )}
-
-                            {!msg.actionCard.applied && (
-                              <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] px-4 py-2.5">
-                                {isDeferred ? (
-                                  <span className="text-xs text-[var(--gr-text-muted)]">
-                                    已暂缓，稍后仍可确认保存
-                                  </span>
-                                ) : msg.actionCard.kind === 'plan_review' ? (
-                                  <button
-                                    type="button"
-                                    onClick={onOpenRoutePreview}
-                                    className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
-                                  >
-                                    在路线图上预览差异
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={confirming !== null}
-                                    onClick={() => void handleConfirmCard(msg.id, msg.actionCard!)}
-                                    className="inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-40"
-                                  >
-                                    {confirming === msg.id ? '正在保存…' : '确认保存'}
-                                  </button>
-                                )}
-
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setDeferredActionIds((prev) => {
-                                      const next = new Set(prev);
-                                      if (next.has(msg.id)) next.delete(msg.id);
-                                      else next.add(msg.id);
-                                      return next;
-                                    })
-                                  }
-                                  className="inline-flex shrink-0 items-center justify-center rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)] active:scale-[0.98]"
-                                >
-                                  {isDeferred ? '恢复确认' : '暂缓'}
-                                </button>
-                              </footer>
-                            )}
-                          </section>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-
-              {/* 思考过程幽灵折叠条 + 参考记忆细行 + 去重后的单层中性微卡 */}
-              {(hasWhiteboxPanel || genUiItems.length > 0) && (
-                <div className="space-y-3" data-testid="copilot-whitebox-stream">
-                  {hasWhiteboxPanel && (
-                    <div className="space-y-1">
-                      <ThoughtChainCapsule
-                        controlSteps={effectiveWhiteboxState.controlSteps}
-                        latestSolverTelemetry={effectiveWhiteboxState.latestSolverTelemetry}
-                        latestCriticEval={effectiveWhiteboxState.latestCriticEval}
-                        latestGuardrailEval={effectiveWhiteboxState.latestGuardrailEval}
-                        compact={compact}
-                        xray={xrayOpen}
-                      />
-                      <MemoryRecallBadges
-                        recalls={effectiveWhiteboxState.memoryRecalls}
-                        compact={compact}
-                        xray={xrayOpen}
-                      />
-                    </div>
-                  )}
-                  {genUiItems.map((card) => (
-                    <GenUiCardRenderer
-                      key={card.id}
-                      cardType={card.cardType}
-                      title={card.title}
-                      data={card.data}
-                      xray={xrayOpen}
-                      onAction={handleGenUiAction}
-                    />
-                  ))}
-                  {lastGenUiNotice && (
-                    <p
-                      role="status"
-                      className="text-[12px] text-[var(--gr-text-muted)]"
-                    >
-                      {lastGenUiNotice}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {streamingText !== null && (
-            <article className="mt-6 space-y-2" aria-live="polite" data-streaming="true">
-              <div
-                className={`whitespace-pre-wrap leading-[1.72] text-[var(--gr-text)] ${
-                  compact ? 'text-[13.5px]' : 'text-[14.5px]'
-                }`}
-              >
-                {streamingText}
-                <span
-                  aria-hidden
-                  className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-[var(--gr-text-secondary)] align-[-2px]"
-                />
-              </div>
-            </article>
-          )}
-
-          {replying && (
-            <div
-              role="status"
-              className="mt-4 flex items-center gap-2 text-[12px] text-[var(--gr-text-muted)]"
-            >
-              <span className="size-1.5 animate-pulse rounded-full bg-[var(--gr-text-secondary)]" />
-              正在思考…
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 引擎盖协议透视抽屉（监听 `document.documentElement.dataset.xray === 'true'` 或顶栏按钮开启） */}
-      <AnimatePresence initial={false}>
-        {xrayOpen && (
-          <motion.section
-            key="copilot-xray-drawer"
-            data-testid="copilot-xray-drawer"
-            aria-label="AG-UI / A2UI 实时协议帧透视"
-            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
-            animate={reduceMotion ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
-            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
-            transition={
-              reduceMotion ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
-            }
-            className="shrink-0 overflow-hidden border-t border-[var(--gr-border-strong)] bg-[var(--gr-surface)]"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <Braces className="size-3.5 shrink-0 text-[var(--gr-text-secondary)]" aria-hidden />
-                <span className="truncate text-[11.5px] font-semibold text-[var(--gr-text)]">
-                  AG-UI / A2UI 实时协议帧
-                </span>
-                <span className="gr-v2-mono shrink-0 text-[10.5px] text-[var(--gr-text-muted)]">
-                  {protocolFrames.length} frames
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  disabled={protocolFrames.length === 0}
-                  onClick={() => void handleCopyProtocolFrames()}
-                  className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gr-border)] px-2 py-1 text-[10.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] disabled:opacity-35"
-                >
-                  {copiedFrames ? (
-                    <>
-                      <Check className="size-3" aria-hidden />
-                      已复制 JSON
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="size-3" aria-hidden />
-                      复制 JSON
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManualXray(false)}
-                  aria-label="关闭协议透视抽屉"
-                  className="rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              </div>
-            </div>
-
-            {/* 底层遥测摘要条：CP-SAT / optimismRatio / Critic / Guardrail */}
-            {(effectiveWhiteboxState.latestSolverTelemetry ||
-              effectiveWhiteboxState.latestCriticEval ||
-              effectiveWhiteboxState.latestGuardrailEval) && (
-              <div className="gr-v2-mono flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--gr-border)] px-3.5 py-1.5 text-[10.5px] text-[var(--gr-text-muted)]">
-                {effectiveWhiteboxState.latestSolverTelemetry && (
-                  <span>
-                    CP-SAT={effectiveWhiteboxState.latestSolverTelemetry.solverStatus} (
-                    {effectiveWhiteboxState.latestSolverTelemetry.solveTimeMs}ms)
-                  </span>
-                )}
-                {effectiveWhiteboxState.latestCriticEval && (
-                  <span>
-                    Critic={effectiveWhiteboxState.latestCriticEval.overallScore}/
-                    {effectiveWhiteboxState.latestCriticEval.passScore}
-                  </span>
-                )}
-                {effectiveWhiteboxState.latestGuardrailEval && (
-                  <span>
-                    Guardrail={effectiveWhiteboxState.latestGuardrailEval.overall}
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="gr-v2-scroll max-h-56 overflow-y-auto divide-y divide-[var(--gr-border)] px-3.5">
-              {protocolFrames.length === 0 ? (
-                <div className="py-4 text-[11.5px] text-[var(--gr-text-muted)]">
-                  暂未捕获到协议帧。发送消息或触发下方快捷操作，即可实时查看 EventType.CUSTOM
-                  （goalroute.*）原始 JSON 载荷。
-                </div>
+                      </button>
+                    );
+                  })}
+                </nav>
               ) : (
-                protocolFrames.map((frame) => (
-                  <div key={frame.id} className="space-y-1.5 py-2.5">
-                    <div className="gr-v2-mono flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="text-[var(--gr-text-muted)]">
-                          #{String(frame.seq).padStart(2, '0')}
-                        </span>
-                        <span className="font-semibold text-[var(--gr-text)]">
-                          {frame.protocol}
-                        </span>
-                        <span className="truncate text-[var(--gr-accent-ink)]">{frame.name}</span>
-                      </div>
-                      <span className="shrink-0 text-[var(--gr-text-muted)]">
-                        {frame.timestamp}
-                      </span>
-                    </div>
-                    <p className="gr-v2-mono text-[10.5px] text-[var(--gr-text-secondary)]">
-                      {frame.summary}
-                    </p>
-                    <pre className="gr-v2-mono overflow-x-auto whitespace-pre-wrap break-all border-l border-[var(--gr-border)] pl-2.5 text-[10.5px] leading-relaxed text-[var(--gr-text-muted)]">
-                      {JSON.stringify(
-                        {
-                          type: frame.type,
-                          name: frame.name,
-                          value: frame.value,
-                        },
-                        null,
-                        2,
-                      )}
-                    </pre>
-                  </div>
-                ))
+                <span className="truncate text-[13px] text-[var(--gr-text-muted)]">
+                  {boundGoal ? boundGoal.title : '新对话'}
+                </span>
               )}
             </div>
-          </motion.section>
-        )}
-      </AnimatePresence>
 
-      {/* Kokonut 风格克制单层输入舱：去掉双层叠箱，保留清晰人话快捷入口 + 雾白发送键 */}
-      <div className={`shrink-0 ${compact ? 'px-3.5 pb-3.5 pt-2' : 'px-5 pb-5 pt-2 sm:px-10'}`}>
-        <div className={`mx-auto space-y-2 ${compact ? 'max-w-full' : 'max-w-[700px]'}`}>
-          {!replying &&
-            !loading &&
-            messageCount > 0 &&
-            session?.messages[messageCount - 1]?.role === 'user' && (
-              <div
-                role="status"
-                className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--gr-warning)] pl-3 py-1 text-xs text-[var(--gr-text-secondary)]"
-              >
-                <span>上一条消息还没有收到回复。</span>
-                <button
-                  type="button"
-                  onClick={() => void onRetryReply()}
-                  className="font-medium text-[var(--gr-text)] hover:underline"
-                >
-                  重新请求回复
-                </button>
-              </div>
-            )}
+            <div className="flex shrink-0 items-center gap-1.5">
+              {!isNarrow && demoPill}
 
-          <div className="overflow-hidden rounded-xl border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] transition-colors focus-within:border-[var(--gr-text-muted)]">
-            {attachedTask && (
-              <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2 text-[11.5px]">
-                <span className="truncate text-[var(--gr-text-muted)]">
-                  围绕任务：
-                  <strong className="font-medium text-[var(--gr-text)]">{attachedTask.title}</strong>
-                </span>
+              {boundGoal && (
                 <button
                   type="button"
-                  onClick={onClearAttachedTask}
-                  aria-label="取消关联任务"
-                  className="rounded-[6px] p-0.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                  onClick={onOpenRoutePreview}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[8px] px-2 py-1 text-[13px] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
                 >
-                  <X className="size-3.5" aria-hidden />
+                  <span>{isNarrow || compact ? '路线图' : '回到路线图'}</span>
+                  <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
                 </button>
-              </div>
-            )}
-
-            <div className="px-3.5 pt-3 pb-1.5">
-              <textarea
-                rows={1}
-                value={draft}
-                disabled={loading}
-                onChange={(e) => {
-                  setDraft(e.target.value);
-                  e.target.style.height = 'auto';
-                  e.target.style.height = `${Math.min(e.target.scrollHeight, 112)}px`;
-                }}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === 'Enter' &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing &&
-                    e.nativeEvent.keyCode !== 229
-                  ) {
-                    e.preventDefault();
-                    void sendPrompt(draft, true);
-                  }
-                }}
-                placeholder={
-                  compact
-                    ? '问点什么，或让我帮你理一下排期…'
-                    : '说说你想推进的目标或需要调整的安排…'
-                }
-                className={`block max-h-28 w-full resize-none bg-transparent leading-relaxed text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none disabled:opacity-60 ${
-                  compact ? 'text-[13px]' : 'text-[14px]'
-                }`}
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-1">
-              <div
-                role="toolbar"
-                aria-label="快捷指令"
-                className="flex min-w-0 flex-wrap items-center gap-0.5"
-              >
-                <button
-                  type="button"
-                  aria-pressed={activeScenario === 'capacity_tune'}
-                  onClick={() => emitWhiteboxScenario('capacity_tune')}
-                  className={`inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11.5px] transition-colors ${
-                    activeScenario === 'capacity_tune'
-                      ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
-                      : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
-                  }`}
-                >
-                  <SlidersHorizontal className="size-3" aria-hidden />
-                  每周投入
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={activeScenario === 'friction_break'}
-                  onClick={() => emitWhiteboxScenario('friction_break')}
-                  className={`inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11.5px] transition-colors ${
-                    activeScenario === 'friction_break'
-                      ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
-                      : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
-                  }`}
-                >
-                  <Zap className="size-3" aria-hidden />
-                  5 分钟起步
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={activeScenario === 'approval_diff'}
-                  onClick={() => emitWhiteboxScenario('approval_diff')}
-                  className={`inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11.5px] transition-colors ${
-                    activeScenario === 'approval_diff'
-                      ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
-                      : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
-                  }`}
-                >
-                  <Sparkles className="size-3" aria-hidden />
-                  排期微调
-                </button>
-              </div>
+              )}
 
               <button
                 type="button"
-                onClick={() => void sendPrompt(draft, true)}
-                disabled={!draft.trim() || sending || replying || loading}
-                aria-label="发送消息"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--gr-text)] text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.96] disabled:opacity-25"
+                onClick={() => setManualXray(!xrayOpen)}
+                aria-label="切换协议透视"
+                aria-pressed={xrayOpen}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-[8px] px-2 py-1 text-[13px] transition-colors ${
+                  xrayOpen
+                    ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                    : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
+                }`}
               >
-                <ArrowUp className="size-3.5" aria-hidden />
+                <Braces className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                {!isNarrow && !compact && <span>协议帧</span>}
               </button>
+            </div>
+          </div>
+
+          {isNarrow && showDemoCapsule && (
+            <div className="flex items-center border-t border-[var(--gr-border)] px-3.5 py-1.5">
+              {demoPill}
+            </div>
+          )}
+        </header>
+
+        {/* 主消息流区域：24px 垂直留白 + 1px 细线，AI 回复无气泡套框，380px 窄栏 0 横向溢出 */}
+        <div
+          ref={scrollRef}
+          className={`gr-v2-scroll min-w-0 flex-1 overflow-x-hidden overflow-y-auto ${
+            isNarrow || compact ? 'px-3.5 py-5' : 'px-5 py-8 sm:px-10'
+          }`}
+        >
+          <div className={`mx-auto min-w-0 ${isNarrow || compact ? 'max-w-full' : 'max-w-[700px]'}`}>
+            {loading && messageCount === 0 ? (
+              <div
+                role="status"
+                className="flex items-center justify-center gap-2 py-16 text-[13px] text-[var(--gr-text-muted)]"
+              >
+                <MessageSquare className="size-4 animate-pulse" strokeWidth={1.5} aria-hidden />
+                正在读取对话记录…
+              </div>
+            ) : messageCount === 0 && !hasWhiteboxPanel && genUiItems.length === 0 ? (
+              /* Claude 风格极简空态：1 句克制问候 + 3 条无卡片引导语 */
+              <div className={isNarrow || compact ? 'space-y-5 py-6' : 'space-y-8 py-16'}>
+                <div className="space-y-1.5">
+                  <h1
+                    className={`${
+                      isNarrow || compact ? 'text-[20px]' : 'text-[28px]'
+                    } font-semibold tracking-[-0.02em] text-[var(--gr-text)]`}
+                  >
+                    你好，{userLabel}
+                  </h1>
+                  <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-muted)]">
+                    {goals.length > 0
+                      ? '想先理顺哪件事？所有改动都会先给你确认。'
+                      : '还没有创建目标，随时可以从一句想法开始。'}
+                  </p>
+                </div>
+
+                <div className="divide-y divide-[var(--gr-border)] border-y border-[var(--gr-border)]">
+                  {emptyStarters.map((starter) => (
+                    <button
+                      key={starter.prompt}
+                      type="button"
+                      disabled={sending || replying}
+                      onClick={() => void sendPrompt(starter.prompt)}
+                      className="group flex w-full items-start gap-2.5 py-3 text-left transition-colors hover:bg-[var(--gr-row-hover)] disabled:opacity-45"
+                    >
+                      <ChevronRight
+                        className="mt-1 size-4 shrink-0 text-[var(--gr-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--gr-text)]"
+                        strokeWidth={1.5}
+                        aria-hidden
+                      />
+                      <span
+                        className={`min-w-0 flex-1 ${
+                          isNarrow ? 'flex flex-col gap-0.5' : 'leading-[1.65]'
+                        }`}
+                      >
+                        <span className="text-[14.5px] font-medium text-[var(--gr-text)]">
+                          {starter.lead}
+                        </span>
+                        <span
+                          className={`text-[13px] text-[var(--gr-text-muted)] ${
+                            isNarrow ? '' : 'ml-2'
+                          }`}
+                        >
+                          {starter.tail}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="min-w-0 space-y-6">
+                {session?.messages.map((msg) => {
+                  const isDeferred = deferredActionIds.has(msg.id);
+                  const displayContent =
+                    msg.role === 'assistant'
+                      ? sanitizeAssistantCopy(msg.content, { xray: xrayOpen })
+                      : msg.content;
+                  const appliedLabel =
+                    msg.actionCard?.appliedVersion &&
+                    (xrayOpen || !/^sv-\d+$/i.test(msg.actionCard.appliedVersion))
+                      ? msg.actionCard.appliedVersion
+                      : '已生效';
+
+                  return (
+                    <article
+                      key={msg.id}
+                      className={msg.role === 'user' ? 'flex justify-end' : 'min-w-0 space-y-4'}
+                    >
+                      {msg.role === 'user' ? (
+                        <div
+                          className={`${
+                            isNarrow ? 'max-w-[90%]' : 'max-w-[85%]'
+                          } break-words whitespace-pre-wrap rounded-[12px] bg-[var(--gr-surface-subtle)] px-3.5 py-2.5 text-[14.5px] leading-[1.65] text-[var(--gr-text)]`}
+                        >
+                          {displayContent}
+                        </div>
+                      ) : (
+                        <div className="min-w-0 space-y-4">
+                          {displayContent.trim() && (
+                            <div className="min-w-0 break-words space-y-2.5 text-[14.5px] leading-[1.65] text-[var(--gr-text)] [&_code]:break-all [&_code]:rounded-[4px] [&_code]:bg-[var(--gr-surface-subtle)] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[13px] [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_strong]:font-semibold [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
+                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                {displayContent}
+                              </ReactMarkdown>
+                            </div>
+                          )}
+
+                          {msg.actionCard && (
+                            <section
+                              aria-label={sanitizeAssistantCopy(msg.actionCard.title, {
+                                xray: xrayOpen,
+                              })}
+                              data-testid="inline-action-approval-card"
+                              data-narrow={isNarrow ? 'true' : 'false'}
+                              className="@container w-full min-w-0 overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--gr-surface)] shadow-[var(--gr-shadow-card)]"
+                            >
+                              <header
+                                className={`flex border-b border-[var(--gr-border)] ${
+                                  isNarrow
+                                    ? 'flex-col items-start gap-1.5 px-3.5 py-3'
+                                    : 'flex-row flex-wrap items-center justify-between gap-2 px-4 py-3 @max-[479px]:flex-col @max-[479px]:items-start @max-[479px]:px-3.5'
+                                }`}
+                              >
+                                <div className="min-w-0 max-w-full">
+                                  <p className="break-words text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+                                    {sanitizeAssistantCopy(msg.actionCard.title, {
+                                      xray: xrayOpen,
+                                    })}
+                                  </p>
+                                  {msg.actionCard.subtitle && (
+                                    <p className="mt-0.5 break-words text-[13px] leading-[1.55] text-[var(--gr-text-muted)]">
+                                      {sanitizeAssistantCopy(msg.actionCard.subtitle, {
+                                        xray: xrayOpen,
+                                      })}
+                                    </p>
+                                  )}
+                                </div>
+                                {msg.actionCard.applied && (
+                                  <span className="gr-v2-nums inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-[var(--gr-text-secondary)]">
+                                    <Check className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                                    {appliedLabel}
+                                  </span>
+                                )}
+                              </header>
+
+                              {msg.actionCard.fields.length > 0 && (
+                                <dl
+                                  className={`divide-y divide-[var(--gr-border)] text-[13px] ${
+                                    isNarrow ? 'px-3.5' : 'px-4 @max-[479px]:px-3.5'
+                                  }`}
+                                >
+                                  {msg.actionCard.fields.map((item) => (
+                                    <div
+                                      key={item.label}
+                                      className={`flex py-2.5 ${
+                                        isNarrow
+                                          ? 'flex-col items-start gap-1'
+                                          : 'flex-row flex-wrap items-baseline justify-between gap-3 @max-[479px]:flex-col @max-[479px]:items-start @max-[479px]:gap-1'
+                                      }`}
+                                    >
+                                      <dt className="shrink-0 text-[13px] text-[var(--gr-text-muted)]">
+                                        {item.label}
+                                      </dt>
+                                      <dd
+                                        className={`gr-v2-mono flex flex-wrap items-center gap-1.5 break-words text-[13px] tabular-nums text-[var(--gr-text)] ${
+                                          isNarrow
+                                            ? 'text-left'
+                                            : 'ml-auto text-right @max-[479px]:ml-0 @max-[479px]:text-left'
+                                        }`}
+                                      >
+                                        {item.before !== undefined && (
+                                          <>
+                                            <span className="text-[var(--gr-text-muted)] line-through">
+                                              {sanitizeAssistantCopy(item.before, {
+                                                xray: xrayOpen,
+                                              })}
+                                            </span>
+                                            <ArrowRight
+                                              className="size-4 shrink-0 text-[var(--gr-text-muted)]"
+                                              strokeWidth={1.5}
+                                              aria-hidden
+                                            />
+                                          </>
+                                        )}
+                                        <span className="font-medium">
+                                          {sanitizeAssistantCopy(item.after, {
+                                            xray: xrayOpen,
+                                          })}
+                                        </span>
+                                      </dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              )}
+
+                              {!msg.actionCard.applied && (
+                                <footer
+                                  className={`flex border-t border-[var(--gr-border)] ${
+                                    isNarrow
+                                      ? 'flex-col items-stretch gap-2 px-3.5 py-3'
+                                      : 'flex-row flex-wrap items-center justify-between gap-2 px-4 py-3 @max-[479px]:flex-col @max-[479px]:items-stretch @max-[479px]:px-3.5'
+                                  }`}
+                                >
+                                  {isDeferred ? (
+                                    <span className="text-[13px] text-[var(--gr-text-muted)]">
+                                      已暂缓，稍后仍可确认保存
+                                    </span>
+                                  ) : msg.actionCard.kind === 'plan_review' ? (
+                                    <button
+                                      type="button"
+                                      onClick={onOpenRoutePreview}
+                                      className={`inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[var(--gr-text)] px-3.5 py-2 text-[13px] font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] ${
+                                        isNarrow ? 'w-full' : '@max-[479px]:w-full'
+                                      }`}
+                                    >
+                                      在路线图上预览差异
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={confirming !== null}
+                                      onClick={() => void handleConfirmCard(msg.id, msg.actionCard!)}
+                                      className={`inline-flex shrink-0 items-center justify-center rounded-[8px] bg-[var(--gr-text)] px-3.5 py-2 text-[13px] font-medium text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-45 ${
+                                        isNarrow ? 'w-full' : '@max-[479px]:w-full'
+                                      }`}
+                                    >
+                                      {confirming === msg.id ? '正在保存…' : '确认保存'}
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDeferredActionIds((prev) => {
+                                        const next = new Set(prev);
+                                        if (next.has(msg.id)) next.delete(msg.id);
+                                        else next.add(msg.id);
+                                        return next;
+                                      })
+                                    }
+                                    className={`inline-flex shrink-0 items-center justify-center rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3.5 py-2 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] ${
+                                      isNarrow ? 'w-full' : '@max-[479px]:w-full'
+                                    }`}
+                                  >
+                                    {isDeferred ? '恢复确认' : '暂缓'}
+                                  </button>
+                                </footer>
+                              )}
+                            </section>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+
+                {/* 思考过程幽灵折叠条 + 参考记忆细行 + 去重后的单层中性微卡 */}
+                {(hasWhiteboxPanel || genUiItems.length > 0) && (
+                  <div className="min-w-0 space-y-3" data-testid="copilot-whitebox-stream">
+                    {hasWhiteboxPanel && (
+                      <div className="min-w-0 space-y-1.5">
+                        <ThoughtChainCapsule
+                          controlSteps={effectiveWhiteboxState.controlSteps}
+                          latestSolverTelemetry={effectiveWhiteboxState.latestSolverTelemetry}
+                          latestCriticEval={effectiveWhiteboxState.latestCriticEval}
+                          latestGuardrailEval={effectiveWhiteboxState.latestGuardrailEval}
+                          compact={compact || isNarrow}
+                          xray={xrayOpen}
+                        />
+                        <MemoryRecallBadges
+                          recalls={effectiveWhiteboxState.memoryRecalls}
+                          compact={compact || isNarrow}
+                          xray={xrayOpen}
+                        />
+                      </div>
+                    )}
+                    {genUiItems.map((card) => (
+                      <GenUiCardRenderer
+                        key={card.id}
+                        cardType={card.cardType}
+                        title={card.title}
+                        data={card.data}
+                        xray={xrayOpen}
+                        narrow={isNarrow}
+                        onAction={handleGenUiAction}
+                      />
+                    ))}
+                    {lastGenUiNotice && (
+                      <p role="status" className="break-words text-[13px] text-[var(--gr-text-muted)]">
+                        {lastGenUiNotice}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {cleanStreamingText !== null && (
+              <article className="mt-6 min-w-0 space-y-2" aria-live="polite" data-streaming="true">
+                <div className="break-words whitespace-pre-wrap text-[14.5px] leading-[1.65] text-[var(--gr-text)]">
+                  {cleanStreamingText}
+                  <span
+                    aria-hidden
+                    className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-[var(--gr-text-secondary)] align-[-2px]"
+                  />
+                </div>
+              </article>
+            )}
+
+            {replying && (
+              <div
+                role="status"
+                className="mt-4 flex items-center gap-2 text-[13px] text-[var(--gr-text-muted)]"
+              >
+                <span className="size-1.5 animate-pulse rounded-full bg-[var(--gr-text-secondary)]" />
+                正在思考…
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 引擎盖协议透视抽屉（监听 `document.documentElement.dataset.xray === 'true'` 或顶栏按钮开启） */}
+        <AnimatePresence initial={false}>
+          {xrayOpen && (
+            <motion.section
+              key="copilot-xray-drawer"
+              data-testid="copilot-xray-drawer"
+              aria-label="AG-UI / A2UI 实时协议帧透视"
+              initial={reduceMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
+              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, height: 'auto' }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={
+                reduceMotion ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+              }
+              className="shrink-0 overflow-hidden border-t border-[var(--gr-border-strong)] bg-[var(--gr-surface)]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Braces
+                    className="size-4 shrink-0 text-[var(--gr-text-secondary)]"
+                    strokeWidth={1.5}
+                    aria-hidden
+                  />
+                  <span className="truncate text-[13px] font-semibold text-[var(--gr-text)]">
+                    AG-UI / A2UI 实时协议帧
+                  </span>
+                  <span className="gr-v2-mono shrink-0 text-[13px] tabular-nums text-[var(--gr-text-muted)]">
+                    {protocolFrames.length} frames
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={protocolFrames.length === 0}
+                    onClick={() => void handleCopyProtocolFrames()}
+                    className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--gr-border)] px-2.5 py-1 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] disabled:opacity-45"
+                  >
+                    {copiedFrames ? (
+                      <>
+                        <Check className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                        已复制 JSON
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                        复制 JSON
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setManualXray(false)}
+                    aria-label="关闭协议透视抽屉"
+                    className="rounded-[8px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                  >
+                    <X className="size-4" strokeWidth={1.5} aria-hidden />
+                  </button>
+                </div>
+              </div>
+
+              {/* 底层遥测摘要条：CP-SAT / optimismRatio / Critic / Guardrail */}
+              {(effectiveWhiteboxState.latestSolverTelemetry ||
+                effectiveWhiteboxState.latestCriticEval ||
+                effectiveWhiteboxState.latestGuardrailEval) && (
+                <div className="gr-v2-mono flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--gr-border)] px-3.5 py-2 text-[13px] tabular-nums text-[var(--gr-text-muted)]">
+                  {effectiveWhiteboxState.latestSolverTelemetry && (
+                    <span>
+                      CP-SAT={effectiveWhiteboxState.latestSolverTelemetry.solverStatus} (
+                      {effectiveWhiteboxState.latestSolverTelemetry.solveTimeMs}ms)
+                    </span>
+                  )}
+                  {effectiveWhiteboxState.latestCriticEval && (
+                    <span>
+                      Critic={effectiveWhiteboxState.latestCriticEval.overallScore}/
+                      {effectiveWhiteboxState.latestCriticEval.passScore}
+                    </span>
+                  )}
+                  {effectiveWhiteboxState.latestGuardrailEval && (
+                    <span>
+                      Guardrail={effectiveWhiteboxState.latestGuardrailEval.overall}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="gr-v2-scroll max-h-56 overflow-y-auto divide-y divide-[var(--gr-border)] px-3.5">
+                {protocolFrames.length === 0 ? (
+                  <div className="py-4 text-[13px] leading-[1.6] text-[var(--gr-text-muted)]">
+                    暂未捕获到协议帧。发送消息或触发下方快捷操作，即可实时查看 EventType.CUSTOM
+                    （goalroute.*）原始 JSON 载荷。
+                  </div>
+                ) : (
+                  protocolFrames.map((frame) => (
+                    <div key={frame.id} className="space-y-1.5 py-2.5">
+                      <div className="gr-v2-mono flex flex-wrap items-center justify-between gap-2 text-[13px] tabular-nums">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="text-[var(--gr-text-muted)]">
+                            #{String(frame.seq).padStart(2, '0')}
+                          </span>
+                          <span className="font-semibold text-[var(--gr-text)]">
+                            {frame.protocol}
+                          </span>
+                          <span className="truncate text-[var(--gr-accent-ink)]">{frame.name}</span>
+                        </div>
+                        <span className="shrink-0 text-[var(--gr-text-muted)]">
+                          {frame.timestamp}
+                        </span>
+                      </div>
+                      <p className="gr-v2-mono break-words text-[13px] text-[var(--gr-text-secondary)]">
+                        {frame.summary}
+                      </p>
+                      <pre className="gr-v2-mono max-w-full overflow-x-auto whitespace-pre-wrap break-all border-l border-[var(--gr-border)] pl-2.5 text-[13px] leading-[1.55] text-[var(--gr-text-muted)]">
+                        {JSON.stringify(
+                          {
+                            type: frame.type,
+                            name: frame.name,
+                            value: frame.value,
+                          },
+                          null,
+                          2,
+                        )}
+                      </pre>
+                    </div>
+                  ))
+                )}
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
+
+        {/* 克制单层输入舱：清晰人话快捷入口 + 雾白发送键，380px 自动换行 0 溢出 */}
+        <div
+          className={`shrink-0 ${
+            isNarrow || compact ? 'px-3.5 pb-3.5 pt-2' : 'px-5 pb-5 pt-2 sm:px-10'
+          }`}
+        >
+          <div className={`mx-auto min-w-0 space-y-2 ${isNarrow || compact ? 'max-w-full' : 'max-w-[700px]'}`}>
+            {!replying &&
+              !loading &&
+              messageCount > 0 &&
+              session?.messages[messageCount - 1]?.role === 'user' && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-[var(--gr-warning)] py-1 pl-3 text-[13px] text-[var(--gr-text-secondary)]"
+                >
+                  <span>上一条消息还没有收到回复。</span>
+                  <button
+                    type="button"
+                    onClick={() => void onRetryReply()}
+                    className="font-medium text-[var(--gr-text)] hover:underline"
+                  >
+                    重新请求回复
+                  </button>
+                </div>
+              )}
+
+            <div className="overflow-hidden rounded-[12px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] transition-colors focus-within:border-[var(--gr-text-muted)]">
+              {attachedTask && (
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] px-3.5 py-2 text-[13px]">
+                  <span className="min-w-0 truncate text-[var(--gr-text-muted)]">
+                    围绕任务：
+                    <strong className="font-medium text-[var(--gr-text)]">
+                      {sanitizeAssistantCopy(attachedTask.title, { xray: xrayOpen })}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onClearAttachedTask}
+                    aria-label="取消关联任务"
+                    className="shrink-0 rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                  >
+                    <X className="size-4" strokeWidth={1.5} aria-hidden />
+                  </button>
+                </div>
+              )}
+
+              <div className="px-3.5 pt-3 pb-1.5">
+                <textarea
+                  rows={1}
+                  value={draft}
+                  disabled={loading}
+                  onChange={(e) => {
+                    setDraft(e.target.value);
+                    e.target.style.height = 'auto';
+                    e.target.style.height = `${Math.min(e.target.scrollHeight, 112)}px`;
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing &&
+                      e.nativeEvent.keyCode !== 229
+                    ) {
+                      e.preventDefault();
+                      void sendPrompt(draft, true);
+                    }
+                  }}
+                  placeholder={
+                    isNarrow || compact
+                      ? '问点什么，或让我帮你理一下排期…'
+                      : '说说你想推进的目标或需要调整的安排…'
+                  }
+                  className="block max-h-28 w-full resize-none bg-transparent text-[14.5px] leading-[1.65] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none disabled:opacity-60"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+                <div
+                  role="toolbar"
+                  aria-label="快捷指令"
+                  className="flex min-w-0 flex-wrap items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={activeScenario === 'capacity_tune'}
+                    onClick={() => emitWhiteboxScenario('capacity_tune')}
+                    className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[13px] transition-colors ${
+                      activeScenario === 'capacity_tune'
+                        ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                        : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                    每周投入
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={activeScenario === 'friction_break'}
+                    onClick={() => emitWhiteboxScenario('friction_break')}
+                    className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[13px] transition-colors ${
+                      activeScenario === 'friction_break'
+                        ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                        : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
+                    }`}
+                  >
+                    <Zap className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                    5 分钟起步
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={activeScenario === 'approval_diff'}
+                    onClick={() => emitWhiteboxScenario('approval_diff')}
+                    className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[13px] transition-colors ${
+                      activeScenario === 'approval_diff'
+                        ? 'bg-[var(--gr-surface-subtle)] font-medium text-[var(--gr-text)]'
+                        : 'text-[var(--gr-text-muted)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text-secondary)]'
+                    }`}
+                  >
+                    <Sparkles className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                    排期微调
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void sendPrompt(draft, true)}
+                  disabled={!draft.trim() || sending || replying || loading}
+                  aria-label="发送消息"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--gr-text)] text-[var(--gr-bg)] transition-opacity hover:opacity-90 active:scale-[0.96] disabled:opacity-35"
+                >
+                  <ArrowUp className="size-4" strokeWidth={1.5} aria-hidden />
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </NarrowContainerContext.Provider>
   );
 }

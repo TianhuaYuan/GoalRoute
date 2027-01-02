@@ -3,6 +3,7 @@
 // RUN_ERROR (do not re-run the real model a second time).
 import type { BaseEvent } from '@ag-ui/core';
 import { chatReducer, initialState, type ChatState } from './chatState';
+import { createStreamBannerFilter } from './replySanitizer';
 import {
   agentSocketUrl,
   createOrderer,
@@ -12,12 +13,14 @@ import {
 } from './wsClient';
 
 export interface StreamReplyOptions {
-  /** Called for every assistant text delta, in arrival order. */
+  /** Called for every sanitized assistant text delta, in arrival order. */
   onDelta?: (text: string) => void;
   /** Called for every parsed GoalRoute §4 whitebox event, in sequence order. */
   onWhiteboxEvent?: (event: GoalRouteWhiteboxEvent) => void;
   /** Called after every sequence-ordered AG-UI event reduces into ChatState. */
   onStreamStateChange?: (state: ChatState) => void;
+  /** Called when simulated/mock reply metadata or banner is detected on the stream. */
+  onSimulatedDetected?: (simulated: boolean) => void;
   /** Optional base ChatState to reduce incoming run events onto (defaults to initialState). */
   initialStreamState?: ChatState;
   /** Overall budget for the run; the HTTP route allows MODEL_TIMEOUT_SECONDS per model call. */
@@ -43,8 +46,33 @@ export function streamReply(
     }
     const runId = crypto.randomUUID();
     const orderer = createOrderer();
+    const bannerFilter = createStreamBannerFilter();
+    let lastAssistantMessageId: string | null = null;
+    let notifiedSimulated: boolean | null = null;
     let streamState: ChatState = options.initialStreamState ?? initialState;
     let settled = false;
+    const reportSimulated = (value: boolean) => {
+      if (notifiedSimulated === value) return;
+      notifiedSimulated = value;
+      options.onSimulatedDetected?.(value);
+    };
+    const flushBannerBuffer = () => {
+      const trailing = bannerFilter.flush();
+      if (!trailing) return;
+      if (lastAssistantMessageId) {
+        const flushedEvent = {
+          type: 'TEXT_MESSAGE_CONTENT',
+          messageId: lastAssistantMessageId,
+          delta: trailing,
+        } as BaseEvent;
+        const flushedState = chatReducer(streamState, { type: 'event', event: flushedEvent });
+        if (flushedState !== streamState) {
+          streamState = flushedState;
+          options.onStreamStateChange?.(streamState);
+        }
+      }
+      options.onDelta?.(trailing);
+    };
     const finish = (result: StreamReplyResult) => {
       if (settled) return;
       settled = true;
@@ -73,18 +101,48 @@ export function streamReply(
 
       const whitebox = parseWhiteboxEvent(event);
       if (whitebox) {
+        if (whitebox.name === 'goalroute.control_step' && whitebox.value.stepKey === 'llm_draft') {
+          const detail = whitebox.value.detail;
+          if (detail && typeof detail.simulated === 'boolean') {
+            reportSimulated(detail.simulated);
+          } else if (detail && typeof detail.provider === 'string' && detail.provider.trim()) {
+            const p = detail.provider.trim().toLowerCase();
+            reportSimulated(p === 'mock' || p === 'deterministic');
+          }
+        }
         options.onWhiteboxEvent?.(whitebox);
       }
 
-      const nextState = chatReducer(streamState, { type: 'event', event });
-      if (nextState !== streamState) {
-        streamState = nextState;
-        options.onStreamStateChange?.(streamState);
+      let eventForReducer: BaseEvent | null = event;
+      let sanitizedDelta = '';
+
+      if (event.type === 'TEXT_MESSAGE_CONTENT') {
+        const msgId = (event as { messageId?: string }).messageId;
+        if (typeof msgId === 'string' && msgId.length > 0) {
+          lastAssistantMessageId = msgId;
+        }
+        const rawDelta = (event as { delta?: string }).delta ?? '';
+        sanitizedDelta = bannerFilter.push(rawDelta);
+        if (bannerFilter.wasSimulated()) {
+          reportSimulated(true);
+        }
+        eventForReducer = sanitizedDelta
+          ? ({ ...event, delta: sanitizedDelta } as BaseEvent)
+          : null;
+      } else if (event.type === 'TEXT_MESSAGE_END' || event.type === 'RUN_FINISHED') {
+        flushBannerBuffer();
+      }
+
+      if (eventForReducer) {
+        const nextState = chatReducer(streamState, { type: 'event', event: eventForReducer });
+        if (nextState !== streamState) {
+          streamState = nextState;
+          options.onStreamStateChange?.(streamState);
+        }
       }
 
       if (event.type === 'TEXT_MESSAGE_CONTENT') {
-        const delta = (event as { delta?: string }).delta ?? '';
-        if (delta) options.onDelta?.(delta);
+        if (sanitizedDelta) options.onDelta?.(sanitizedDelta);
       } else if (event.type === 'RUN_FINISHED') {
         finish({ outcome: 'finished' });
       } else if (event.type === 'RUN_ERROR') {

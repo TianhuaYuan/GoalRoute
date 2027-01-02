@@ -2,6 +2,7 @@
 // GoalRoute 2.0 extension: backward-compatible whitebox telemetry & generative UI card state
 // driven by AG-UI CUSTOM `goalroute.*` events (shared contract §4).
 import type { BaseEvent, Interrupt, Message } from "@ag-ui/core";
+import { stripSimulatedBanner } from "./replySanitizer";
 import {
   parseWhiteboxEvent,
   type ControlStepPayload,
@@ -104,13 +105,20 @@ function appendDelta(items: ChatItem[], id: string, delta: string): ChatItem[] {
       (item.kind === "assistant" || item.kind === "user") && item.id === id,
   );
   if (index === -1) {
-    return [...items, { kind: "assistant", id, text: delta, streaming: true }];
+    return [
+      ...items,
+      { kind: "assistant", id, text: stripSimulatedBanner(delta), streaming: true },
+    ];
   }
   const existing = items[index] as Extract<
     ChatItem,
     { kind: "assistant" | "user" }
   >;
-  const updated: ChatItem = { ...existing, text: existing.text + delta };
+  const combined = existing.text + delta;
+  const updated: ChatItem = {
+    ...existing,
+    text: existing.kind === "assistant" ? stripSimulatedBanner(combined) : combined,
+  };
   return [...items.slice(0, index), updated, ...items.slice(index + 1)];
 }
 
@@ -236,12 +244,15 @@ export function transcriptItems(messages: Message[]): ChatItem[] {
     if (message.role !== "assistant") continue;
 
     if (message.content) {
-      items.push({
-        kind: "assistant",
-        id: message.id,
-        text: message.content,
-        streaming: false,
-      });
+      const clean = stripSimulatedBanner(message.content);
+      if (clean) {
+        items.push({
+          kind: "assistant",
+          id: message.id,
+          text: clean,
+          streaming: false,
+        });
+      }
     }
     for (const call of message.toolCalls ?? []) {
       const result = results.get(call.id);
