@@ -159,12 +159,37 @@ export type GoalRouteCustomEvent =
       timestamp?: number;
     };
 
+export type ReasoningDepth = 'fast' | 'balanced' | 'deep';
+
+export interface ChallengerFinding {
+  round: number;
+  scenario: string;
+  issue: string;
+  fix: string;
+}
+
+export interface ConstraintProof {
+  rule: string;
+  status: 'verified' | 'relaxed' | 'violated' | (string & {});
+  checkedCount: number;
+}
+
+export interface VerificationTrace {
+  depth: ReasoningDepth;
+  roundsRun: number;
+  scoreProgression: number[];
+  challengerFindings: ChallengerFinding[];
+  constraintProofs: ConstraintProof[];
+  musSteps: string[];
+}
+
 export interface SimulateParetoRequest {
   weeklyAvailableMinutes: number;
   deadlineShiftDays: number;
   dailyCapMinutes: number;
   applyCognitiveCalibration: boolean;
   relaxedAssumptions: string[];
+  reasoningDepth?: ReasoningDepth;
 }
 
 export interface WeeklyLoadItem {
@@ -246,6 +271,7 @@ export interface SimulateParetoResponse extends DegradedFallbackMeta {
   bindingConstraints: BindingConstraint[];
   conflict: MusConflictSet | null;
   variants: ParetoVariant[];
+  verificationTrace?: VerificationTrace | null;
 }
 
 export interface ProposalFromSimulationRequest {

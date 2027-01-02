@@ -3,9 +3,11 @@ import type {
   BackendDiffOperation,
   BackendEntityType,
   BindingConstraint,
+  ChallengerFinding,
   ChangeCommandInput,
   ConfirmProposalPayload,
   ConfirmProposalResponse,
+  ConstraintProof,
   DiffOperation,
   GlassboxProposalDto,
   GlassboxRequestOptions,
@@ -22,6 +24,7 @@ import type {
   ProposalFieldChange,
   ProposalFromSimulationRequest,
   ProposalViolation,
+  ReasoningDepth,
   RebaseAutoApplicableItem,
   RebaseConflictItem,
   RebasePreviewResponse,
@@ -33,6 +36,7 @@ import type {
   TimelineSnapshotResponse,
   TimelineSnapshotStage,
   TimelineSnapshotTask,
+  VerificationTrace,
   WeeklyLoadItem,
 } from './types';
 
@@ -109,9 +113,9 @@ interface BaseTaskSeed {
 }
 
 const STAGE_CATALOG: readonly TimelineSnapshotStage[] = [
-  { stageId: 'stage_1', title: '阶段一 · 核心语法与工程基座', order: 1 },
-  { stageId: 'stage_2', title: '阶段二 · 异步并发与求解实战', order: 2 },
-  { stageId: 'stage_3', title: '阶段三 · 集成压测与上线交付', order: 3 },
+  { stageId: 'stage_1', title: '阶段一 · 目标拆解与基础准备', order: 1 },
+  { stageId: 'stage_2', title: '阶段二 · 核心模块推进与联调', order: 2 },
+  { stageId: 'stage_3', title: '阶段三 · 整合验证与交付复盘', order: 3 },
 ];
 
 const STAGE_TITLE_MAP: Record<string, string> = Object.fromEntries(
@@ -123,7 +127,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_1',
     stageId: 'stage_1',
     stageTitle: STAGE_TITLE_MAP.stage_1,
-    title: '搭建 Python3.12 Poetry 与 pytest 工程环境',
+    title: '梳理目标范围与阶段里程碑',
     status: 'COMPLETED',
     dueDate: '2027-01-05',
     plannedMinutes: 60,
@@ -134,7 +138,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_2',
     stageId: 'stage_1',
     stageTitle: STAGE_TITLE_MAP.stage_1,
-    title: '实现类型标注与核心领域模型契约',
+    title: '确定核心任务清单与验收标准',
     status: 'COMPLETED',
     dueDate: '2027-01-07',
     plannedMinutes: 90,
@@ -145,7 +149,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_3',
     stageId: 'stage_2',
     stageTitle: STAGE_TITLE_MAP.stage_2,
-    title: '异步调度器与闭包容错机制联调',
+    title: '打通核心流程与异常处理联调',
     status: 'BLOCKED',
     dueDate: '2027-01-08',
     plannedMinutes: 150,
@@ -156,7 +160,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_4',
     stageId: 'stage_2',
     stageTitle: STAGE_TITLE_MAP.stage_2,
-    title: 'CP-SAT 排程约束建模与单元测试',
+    title: '完成关键能力实现与回归检查',
     status: 'IN_PROGRESS',
     dueDate: '2027-01-12',
     plannedMinutes: 120,
@@ -167,7 +171,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_5',
     stageId: 'stage_2',
     stageTitle: STAGE_TITLE_MAP.stage_2,
-    title: '命令行工具与离线 Mock 数据源实现',
+    title: '整理日常执行脚本与示例数据',
     status: 'TODO',
     dueDate: '2027-01-15',
     plannedMinutes: 105,
@@ -178,7 +182,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_6',
     stageId: 'stage_2',
     stageTitle: STAGE_TITLE_MAP.stage_2,
-    title: '幂等落库与 CAS 并发版本锁测试',
+    title: '补齐边界场景检查与稳定性验证',
     status: 'TODO',
     dueDate: '2027-01-19',
     plannedMinutes: 115,
@@ -189,7 +193,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_7',
     stageId: 'stage_3',
     stageTitle: STAGE_TITLE_MAP.stage_3,
-    title: '端到端压测与性能瓶颈火焰图剖析',
+    title: '全流程演练与体验细节打磨',
     status: 'TODO',
     dueDate: '2027-01-23',
     plannedMinutes: 110,
@@ -200,7 +204,7 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     taskId: 'task_8',
     stageId: 'stage_3',
     stageTitle: STAGE_TITLE_MAP.stage_3,
-    title: '发布文档、回滚演练与答辩复盘',
+    title: '编写交付说明与阶段复盘总结',
     status: 'TODO',
     dueDate: '2027-01-28',
     plannedMinutes: 90,
@@ -208,6 +212,14 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
     weekIndex: 3,
   },
 ];
+
+const BASE_TASK_TITLE_MAP: Record<string, string> = Object.fromEntries(
+  BASE_TASKS.map((task) => [task.taskId, task.title]),
+);
+
+export function resolveKnownDemoTaskTitle(taskId: string): string | null {
+  return BASE_TASK_TITLE_MAP[taskId] ?? null;
+}
 
 const idempotencyCache = new Map<string, ConfirmProposalResponse>();
 const proposalMemoryStore = new Map<string, GlassboxProposalDto>();
@@ -590,49 +602,49 @@ function buildMusConflict(
     {
       assumptionId: MUS_ASSUMPTION_DAILY_CAP,
       group: 'daily_capacity',
-      descriptor: `2027-01-08 单日上限 ${request.dailyCapMinutes}m（阻塞项与联调并发需求 ${dailyReq}m）`,
+      descriptor: `1月8日单日上限 ${request.dailyCapMinutes} 分钟，「打通核心流程与异常处理联调」与「完成关键能力实现与回归检查」并发共需 ${dailyReq} 分钟`,
       specIds: ['task_3', 'task_4'],
-      relaxLabel: '1月8日单日扩容 +60m',
+      relaxLabel: '1月8日单日扩容 +60 分钟',
     },
     {
       assumptionId: MUS_ASSUMPTION_TASK_WINDOW,
       group: 'task_window',
-      descriptor: `task_3「异步调度器联调」窗口压缩 ${request.deadlineShiftDays} 天，无法在第 1 周内收口`,
+      descriptor: `「打通核心流程与异常处理联调」与「整理日常执行脚本与示例数据」截止窗口压缩 ${Math.abs(request.deadlineShiftDays)} 天，无法在本周内收口`,
       specIds: ['task_3', 'task_5'],
-      relaxLabel: '顺延 task_3 窗口 +4 天',
+      relaxLabel: '顺延核心联调窗口 +4 天',
     },
     {
       assumptionId: MUS_ASSUMPTION_DEPENDENCY,
       group: 'dependency',
-      descriptor: '强串行依赖 task_2 → task_3 封锁早期并行窗口，放大关键路径拥堵',
+      descriptor: '「确定核心任务清单与验收标准」与「打通核心流程与异常处理联调」存在串行依赖，压缩了早期并行空间',
       specIds: ['task_2', 'task_3'],
-      relaxLabel: '解耦 task_2→task_3 强依赖',
+      relaxLabel: '允许前置条件部分并行推进',
     },
   ];
 
   const counterfactuals: MusCounterfactual[] = [
     {
       key: 'delay_secondary',
-      label: '方案 A · 顺延次要任务窗口 +4 天',
-      summary: '零加班保住核心里程碑：放宽 task_3 窗口并将次要任务后移 4 天，峰值负荷回落至 82%',
+      label: '方案 A · 顺延次要任务 +4 天',
+      summary: '不增加每日工作时长，将次要任务顺延 4 天，保住主里程碑并将周峰值回落至 82%',
       relaxedAssumptions: [MUS_ASSUMPTION_TASK_WINDOW],
     },
     {
       key: 'expand_daily_cap',
-      label: '方案 B · 1月8日单日扩容 +60m',
-      summary: '仅在 2027-01-08 关键节点单日临时扩容 60 分钟，不推迟最终交付日期',
+      label: '方案 B · 1月8日临时扩容 +60 分钟',
+      summary: '仅在 1 月 8 日关键节点增加 60 分钟投入，不推迟最终交付日期',
       relaxedAssumptions: [MUS_ASSUMPTION_DAILY_CAP],
     },
     {
       key: 'decouple_dep',
-      label: '方案 C · 解耦前置依赖并行推进',
-      summary: '解除 task_2 → task_3 强串行约束，先以契约桩并行开发以压缩 18% 关键路径负载',
+      label: '方案 C · 拆解前置依赖并行推进',
+      summary: '放宽串行依赖限制，提前以接口约定并行推进，降低 18% 关键路径拥堵',
       relaxedAssumptions: [MUS_ASSUMPTION_DEPENDENCY],
     },
   ];
 
   return {
-    summary: `3 条极小不可满足硬约束（MUS）发生死锁，第 1–2 周超出可用容量 ${deficit} 分钟，无法在不松弛约束的前提下求得可行解`,
+    summary: `3 项排期约束同时收紧，导致第 1 至第 2 周超出可用时长约 ${deficit} 分钟，放宽其中任意一项即可恢复可行方案`,
     minimal: true,
     coreSize: 3,
     involves,
@@ -809,11 +821,363 @@ function buildVariantTasks(
   };
 }
 
+export function normalizeReasoningDepth(raw: unknown): ReasoningDepth {
+  switch (raw) {
+    case 'fast':
+      return 'fast';
+    case 'deep':
+      return 'deep';
+    case 'balanced':
+    default:
+      return 'balanced';
+  }
+}
+
+function expectedRoundsForDepth(depth: ReasoningDepth): number {
+  switch (depth) {
+    case 'fast':
+      return 1;
+    case 'deep':
+      return 5;
+    case 'balanced':
+    default:
+      return 3;
+  }
+}
+
+function formatWeekTag(weekStart: string): string {
+  const parsed = dayjs(weekStart);
+  return parsed.isValid() ? `${parsed.format('M月D日')}所在周` : weekStart || '当前周';
+}
+
+interface TraceSynthesisInput {
+  depth: ReasoningDepth;
+  solverStatus: 'OPTIMAL' | 'FEASIBLE' | 'INFEASIBLE';
+  weeklyLoad: WeeklyLoadItem[];
+  bindingConstraints: BindingConstraint[];
+  conflict: MusConflictSet | null;
+  variants: ParetoVariant[];
+  calibrationApplied: boolean;
+  optimismRatio: number;
+  weeklyCapacityMinutes: number;
+}
+
+export function synthesizeVerificationTrace(
+  input: TraceSynthesisInput,
+): VerificationTrace {
+  const {
+    depth,
+    solverStatus,
+    weeklyLoad,
+    bindingConstraints,
+    conflict,
+    variants,
+    calibrationApplied,
+    optimismRatio,
+  } = input;
+
+  const roundsRun = expectedRoundsForDepth(depth);
+  const balancedVariant =
+    variants.find((v) => v.key === 'balanced') ?? variants[0] ?? null;
+  const tasks = balancedVariant?.tasks ?? [];
+  const lockedKeepCount = tasks.filter((t) => t.lockedKeep).length;
+  const activeTasksCount = tasks.filter((t) => t.status !== 'COMPLETED').length;
+  const changedTasksCount = tasks.filter((t) => t.operation !== 'KEEP').length;
+  const overloadWeeks = weeklyLoad.filter((w) => w.level === 'overload');
+  const warningWeeks = weeklyLoad.filter((w) => w.level === 'warning');
+  const peakWeek = weeklyLoad.reduce<WeeklyLoadItem | null>(
+    (best, curr) => (!best || curr.ratio > best.ratio ? curr : best),
+    null,
+  );
+  const peakPct = peakWeek ? Math.round(peakWeek.ratio * 100) : 0;
+  const isInfeasible = solverStatus === 'INFEASIBLE' || conflict !== null;
+
+  let scoreProgression: number[];
+  if (isInfeasible) {
+    switch (depth) {
+      case 'fast':
+        scoreProgression = [48];
+        break;
+      case 'deep':
+        scoreProgression = [40, 45, 49, 52, 56];
+        break;
+      case 'balanced':
+      default:
+        scoreProgression = [44, 50, 54];
+        break;
+    }
+  } else {
+    const riskPenalty = balancedVariant ? Math.round(balancedVariant.riskScore * 0.16) : 6;
+    const loadPenalty = peakPct > 100 ? 12 : peakPct >= 88 ? 4 : 0;
+    const baseFinal = Math.min(93, Math.max(76, 95 - riskPenalty - loadPenalty));
+    switch (depth) {
+      case 'fast':
+        scoreProgression = [Math.max(70, baseFinal - 10)];
+        break;
+      case 'deep': {
+        const s1 = Math.max(58, baseFinal - 24);
+        const s2 = Math.max(s1 + 4, baseFinal - 15);
+        const s3 = Math.max(s2 + 4, baseFinal - 7);
+        const s4 = Math.max(s3 + 3, Math.min(95, baseFinal + 1));
+        const s5 = Math.max(s4 + 2, Math.min(97, baseFinal + 4));
+        scoreProgression = [s1, s2, s3, s4, s5];
+        break;
+      }
+      case 'balanced':
+      default: {
+        const s1 = Math.max(60, baseFinal - 21);
+        const s2 = Math.max(s1 + 5, baseFinal - 8);
+        const s3 = Math.max(s2 + 3, baseFinal);
+        scoreProgression = [s1, s2, s3];
+        break;
+      }
+    }
+  }
+
+  const allCandidateFindings: ChallengerFinding[] = isInfeasible && conflict
+    ? [
+        {
+          round: 1,
+          scenario: '容量边界冲突检测',
+          issue: conflict.summary,
+          fix: `定位 ${conflict.coreSize} 项核心冲突约束并生成 ${conflict.counterfactuals.length} 套解套方案`,
+        },
+        {
+          round: 2,
+          scenario: '单日负载与截止窗口核查',
+          issue:
+            conflict.involves[0]?.descriptor ||
+            '部分日期的并发工时超出单日上限，无法在不调整约束时直接落盘',
+          fix:
+            conflict.involves[0]?.relaxLabel ||
+            '适度放宽单日上限或顺延次要任务窗口',
+        },
+        {
+          round: 3,
+          scenario: '解套路径可行性验证',
+          issue:
+            conflict.counterfactuals[0]?.summary ||
+            '需在工期与每日负荷之间选择最小代价松弛项',
+          fix: `推荐优先执行「${conflict.counterfactuals[0]?.label ?? '顺延次要任务'}」恢复可行排期`,
+        },
+        {
+          round: 4,
+          scenario: '依赖链局部解耦排查',
+          issue:
+            conflict.involves[2]?.descriptor ||
+            '串行前置依赖收窄了前两周可调度空间',
+          fix: '支持按单条约束精细松弛并即时重算',
+        },
+        {
+          round: 5,
+          scenario: '历史已完成任务边界核验',
+          issue: `确认冲突排查期间绝不触碰 ${lockedKeepCount} 项已完成记录`,
+          fix: '全部已完成任务保持锁定，解套后直接进入安全变更确认',
+        },
+      ]
+    : [
+        {
+          round: 1,
+          scenario: peakWeek ? `${formatWeekTag(peakWeek.weekStart)}负荷尖峰` : '周容量峰值检查',
+          issue: peakWeek
+            ? `${formatWeekTag(peakWeek.weekStart)}负载达 ${peakPct}%（${peakWeek.plannedMinutes}/${peakWeek.capacityMinutes} 分钟），存在局部拥堵风险`
+            : '初始草案各周时长分布不均，易造成局部拥堵',
+          fix: `平滑高载周任务分布，推荐方案调整 ${balancedVariant?.changedTaskCount ?? changedTasksCount} 项任务并保留 ${balancedVariant?.bufferDays ?? 2} 天缓冲`,
+        },
+        {
+          round: 2,
+          scenario: '单日时长与紧约束边界校验',
+          issue:
+            bindingConstraints[0]?.label ||
+            '多任务集中于同一天可能触发单日时长上限并拖累专注度',
+          fix: '按单日时长上限自动拆分排期，保证每日节奏可执行',
+        },
+        {
+          round: 3,
+          scenario: '历史节奏偏差与防拖延校准',
+          issue: calibrationApplied
+            ? `结合历史耗时偏差系数 ×${optimismRatio.toFixed(2)} 识别潜在低估工时的任务`
+            : '当前未启用历史纠偏，原始工时预估可能偏乐观',
+          fix: calibrationApplied
+            ? `已按 ×${optimismRatio.toFixed(2)} 留出弹性工时，降低临期延期概率`
+            : '保留稳健保底方案供随时切换，防止突发干扰导致逾期',
+        },
+        {
+          round: 4,
+          scenario: '前置依赖与已完成项不可变性核验',
+          issue: `逐项检查 ${tasks.length} 项任务的先后依赖与已完成保护红线`,
+          fix: `确认 ${lockedKeepCount} 项已完成任务全程锁定为保持不变，零历史回写`,
+        },
+        {
+          round: 5,
+          scenario: '多方案帕累托前沿稳定性复核',
+          issue: `对比 ${variants.length} 套候选方案在完工日期、周峰值与风险指数上的权衡`,
+          fix: '确认稳健保底、均衡推荐与提速冲刺均为非支配可行方案',
+        },
+      ];
+
+  const challengerFindings = allCandidateFindings.slice(0, roundsRun);
+
+  const hasDailyConflict = Boolean(
+    conflict?.involves.some((item) => item.group === 'daily_capacity'),
+  );
+  const hasDepConflict = Boolean(
+    conflict?.involves.some((item) => item.group === 'dependency'),
+  );
+
+  const constraintProofs: ConstraintProof[] = [
+    {
+      rule: 'COMPLETED_IMMUTABLE',
+      status: 'verified',
+      checkedCount: lockedKeepCount,
+    },
+    {
+      rule: 'WEEKLY_CAPACITY_BOUND',
+      status:
+        isInfeasible || overloadWeeks.length > 0
+          ? 'violated'
+          : warningWeeks.length > 0
+            ? 'relaxed'
+            : 'verified',
+      checkedCount: Math.max(weeklyLoad.length, 1),
+    },
+    {
+      rule: 'DAILY_CAP_LIMIT',
+      status: isInfeasible && hasDailyConflict ? 'violated' : 'verified',
+      checkedCount: Math.max(bindingConstraints.length, 1),
+    },
+    {
+      rule: 'DEPENDENCY_ORDER',
+      status: isInfeasible && hasDepConflict ? 'violated' : 'verified',
+      checkedCount: Math.max(activeTasksCount, 1),
+    },
+  ];
+
+  if (depth !== 'fast' || calibrationApplied) {
+    constraintProofs.push({
+      rule: 'ESTIMATE_CALIBRATION',
+      status: calibrationApplied ? 'verified' : 'relaxed',
+      checkedCount: Math.max(changedTasksCount, activeTasksCount, 1),
+    });
+  }
+
+  let musSteps: string[];
+  if (isInfeasible && conflict) {
+    const initialHard = Math.max(
+      conflict.coreSize * 3 + 3,
+      conflict.coreSize + 4,
+      tasks.length + weeklyLoad.length,
+    );
+    const midHard = Math.max(
+      conflict.coreSize + 1,
+      Math.ceil((initialHard + conflict.coreSize) / 2),
+    );
+    musSteps = [
+      `初始硬约束 ${initialHard} 条`,
+      `二分删减至 ${midHard} 条`,
+      `收敛最小冲突核 ${conflict.coreSize} 条`,
+    ];
+  } else {
+    const totalHard = Math.max(bindingConstraints.length + tasks.length, 4);
+    musSteps = [
+      `扫描硬约束 ${totalHard} 条`,
+      '全部约束同时满足（无最小冲突核）',
+    ];
+  }
+
+  return {
+    depth,
+    roundsRun,
+    scoreProgression,
+    challengerFindings,
+    constraintProofs,
+    musSteps,
+  };
+}
+
+function normalizeVerificationTrace(
+  raw: unknown,
+  fallbackDepth: ReasoningDepth,
+): VerificationTrace | null {
+  const vt = asRecord(raw);
+  if (!vt) return null;
+
+  const hasAnySignal =
+    'roundsRun' in vt ||
+    'scoreProgression' in vt ||
+    'challengerFindings' in vt ||
+    'constraintProofs' in vt ||
+    'musSteps' in vt ||
+    'depth' in vt;
+  if (!hasAnySignal) return null;
+
+  const depth = normalizeReasoningDepth(vt.depth ?? fallbackDepth);
+  const scoreProgression = Array.isArray(vt.scoreProgression)
+    ? vt.scoreProgression
+        .map((n) => Number(n))
+        .filter((n) => Number.isFinite(n))
+        .map((n) => Math.round(n))
+    : [];
+
+  const challengerFindings: ChallengerFinding[] = Array.isArray(
+    vt.challengerFindings,
+  )
+    ? vt.challengerFindings
+        .map((entry, idx) => {
+          const item = asRecord(entry);
+          if (!item) return null;
+          return {
+            round:
+              typeof item.round === 'number' && Number.isFinite(item.round)
+                ? item.round
+                : idx + 1,
+            scenario: String(item.scenario ?? `第 ${idx + 1} 轮检查`),
+            issue: String(item.issue ?? ''),
+            fix: String(item.fix ?? ''),
+          };
+        })
+        .filter((item): item is ChallengerFinding => item !== null)
+    : [];
+
+  const constraintProofs: ConstraintProof[] = Array.isArray(vt.constraintProofs)
+    ? vt.constraintProofs
+        .map((entry) => {
+          const item = asRecord(entry);
+          if (!item) return null;
+          return {
+            rule: String(item.rule ?? 'CONSTRAINT'),
+            status: String(item.status ?? 'verified'),
+            checkedCount: Math.max(0, Math.round(Number(item.checkedCount ?? 0))),
+          };
+        })
+        .filter((item): item is ConstraintProof => item !== null)
+    : [];
+
+  const musSteps = Array.isArray(vt.musSteps)
+    ? vt.musSteps.map(String).filter((step) => step.trim().length > 0)
+    : [];
+
+  const roundsRun =
+    typeof vt.roundsRun === 'number' && Number.isFinite(vt.roundsRun) && vt.roundsRun > 0
+      ? Math.round(vt.roundsRun)
+      : Math.max(scoreProgression.length, expectedRoundsForDepth(depth));
+
+  return {
+    depth,
+    roundsRun,
+    scoreProgression,
+    challengerFindings,
+    constraintProofs,
+    musSteps,
+  };
+}
+
 export function simulateLocalPareto(
   goalId: string,
   request: SimulateParetoRequest,
 ): SimulateParetoResponse {
   const safeGoalId = goalId || DEFAULT_GOAL_ID;
+  const requestedDepth = normalizeReasoningDepth(request.reasoningDepth);
   const relaxedList = request.relaxedAssumptions ?? [];
   const relaxedSet = new Set(relaxedList);
   const optimismRatio = request.applyCognitiveCalibration ? BASE_OPTIMISM_RATIO : 1.0;
@@ -831,7 +1195,7 @@ export function simulateLocalPareto(
 
   const weeklyThreshold = request.applyCognitiveCalibration ? 200 : 165;
   const dailyThreshold = request.applyCognitiveCalibration ? 80 : 65;
-  const deadlineThreshold = request.applyCognitiveCalibration ? -6 : -8;
+  const deadlineThreshold = request.applyCognitiveCalibration ? -6 : -7;
   const effectiveWeeks = Math.max(1.6, 4 + request.deadlineShiftDays / 7);
   const totalBudget = request.weeklyAvailableMinutes * effectiveWeeks;
 
@@ -842,9 +1206,27 @@ export function simulateLocalPareto(
       request.deadlineShiftDays <= deadlineThreshold ||
       calibratedActiveMinutes > totalBudget * 1.24);
 
-  const solveTimeMs = isHardInfeasible
-    ? 29 + (Math.abs(request.deadlineShiftDays) % 9)
-    : 34 + (Math.round(request.weeklyAvailableMinutes / 30) % 14);
+  let depthLatencyBonus = 0;
+  switch (requestedDepth) {
+    case 'fast':
+      depthLatencyBonus = -12;
+      break;
+    case 'deep':
+      depthLatencyBonus = 24;
+      break;
+    case 'balanced':
+    default:
+      depthLatencyBonus = 0;
+      break;
+  }
+
+  const solveTimeMs = Math.max(
+    14,
+    (isHardInfeasible
+      ? 29 + (Math.abs(request.deadlineShiftDays) % 9)
+      : 34 + (Math.round(request.weeklyAvailableMinutes / 30) % 14)) +
+      depthLatencyBonus,
+  );
 
   if (isHardInfeasible) {
     const rawWeekDemand = [0, 0, 0, 0];
@@ -884,14 +1266,27 @@ export function simulateLocalPareto(
       {
         id: MUS_ASSUMPTION_TASK_WINDOW,
         family: 'task_window',
-        label: `task_3 窗口受压（DDL 偏移 ${request.deadlineShiftDays} 天）`,
+        label: `核心联调任务窗口受压（截止偏移 ${request.deadlineShiftDays} 天）`,
       },
       {
         id: MUS_ASSUMPTION_DEPENDENCY,
         family: 'dependency',
-        label: '强依赖链 task_2 → task_3 阻塞关键路径',
+        label: '前置依赖链收窄了关键路径并行空间',
       },
     ];
+
+    const conflict = buildMusConflict(request, peakDemand, request.weeklyAvailableMinutes);
+    const verificationTrace = synthesizeVerificationTrace({
+      depth: requestedDepth,
+      solverStatus: 'INFEASIBLE',
+      weeklyLoad,
+      bindingConstraints,
+      conflict,
+      variants: [],
+      calibrationApplied: request.applyCognitiveCalibration,
+      optimismRatio,
+      weeklyCapacityMinutes: request.weeklyAvailableMinutes,
+    });
 
     return {
       goalId: safeGoalId,
@@ -904,8 +1299,9 @@ export function simulateLocalPareto(
       optimismRatio,
       weeklyLoad,
       bindingConstraints,
-      conflict: buildMusConflict(request, peakDemand, request.weeklyAvailableMinutes),
+      conflict,
       variants: [],
+      verificationTrace,
     };
   }
 
@@ -937,14 +1333,14 @@ export function simulateLocalPareto(
     {
       id: `daily_cap:${request.dailyCapMinutes}`,
       family: 'daily_capacity',
-      label: `单日硬上限 ${request.dailyCapMinutes}m${relaxedSet.has(MUS_ASSUMPTION_DAILY_CAP) ? '（1月8日已松弛 +60m）' : ''}`,
+      label: `单日时长上限 ${request.dailyCapMinutes}m${relaxedSet.has(MUS_ASSUMPTION_DAILY_CAP) ? '（1月8日已放宽 +60m）' : ''}`,
     },
   ];
   if (request.applyCognitiveCalibration) {
     bindingConstraints.push({
       id: 'cognitive_calibration:1.38x',
       family: 'cognitive_twin',
-      label: '已启用 ×1.38 个人乐观偏差校准系数',
+      label: '已按 ×1.38 历史节奏自动留出缓冲',
     });
   }
 
@@ -952,7 +1348,7 @@ export function simulateLocalPareto(
     {
       key: 'conservative',
       label: '稳健保底',
-      summary: `峰值周负载压至 ${conservativeData.peakWeeklyMinutes}m，预留 ${conservativeData.bufferDays} 天防拖延缓冲`,
+      summary: `峰值周负载压至 ${conservativeData.peakWeeklyMinutes} 分钟，预留 ${conservativeData.bufferDays} 天防延期缓冲`,
       estimatedFinishDate: conservativeData.estimatedFinishDate,
       peakWeeklyMinutes: conservativeData.peakWeeklyMinutes,
       bufferDays: conservativeData.bufferDays,
@@ -962,8 +1358,8 @@ export function simulateLocalPareto(
     },
     {
       key: 'balanced',
-      label: '均衡推进',
-      summary: `贴合当前每周 ${request.weeklyAvailableMinutes}m 容量，兼顾交付节奏与 ${balancedData.bufferDays} 天弹性余量`,
+      label: '均衡推荐',
+      summary: `贴合每周 ${request.weeklyAvailableMinutes} 分钟可用时长，兼顾交付节奏与 ${balancedData.bufferDays} 天余量`,
       estimatedFinishDate: balancedData.estimatedFinishDate,
       peakWeeklyMinutes: balancedData.peakWeeklyMinutes,
       bufferDays: balancedData.bufferDays,
@@ -973,8 +1369,8 @@ export function simulateLocalPareto(
     },
     {
       key: 'aggressive',
-      label: '极限冲刺',
-      summary: `前置关键路径压至 ${aggressiveData.estimatedFinishDate} 收口，峰值 ${aggressiveData.peakWeeklyMinutes}m`,
+      label: '提速冲刺',
+      summary: `前置关键任务至 ${aggressiveData.estimatedFinishDate} 收口，周峰值约 ${aggressiveData.peakWeeklyMinutes} 分钟`,
       estimatedFinishDate: aggressiveData.estimatedFinishDate,
       peakWeeklyMinutes: aggressiveData.peakWeeklyMinutes,
       bufferDays: aggressiveData.bufferDays,
@@ -990,6 +1386,18 @@ export function simulateLocalPareto(
       ? 'FEASIBLE'
       : 'OPTIMAL';
 
+  const verificationTrace = synthesizeVerificationTrace({
+    depth: requestedDepth,
+    solverStatus,
+    weeklyLoad,
+    bindingConstraints,
+    conflict: null,
+    variants,
+    calibrationApplied: request.applyCognitiveCalibration,
+    optimismRatio,
+    weeklyCapacityMinutes: request.weeklyAvailableMinutes,
+  });
+
   return {
     goalId: safeGoalId,
     sourceVersion: 'sv-5',
@@ -1003,6 +1411,7 @@ export function simulateLocalPareto(
     bindingConstraints,
     conflict: null,
     variants,
+    verificationTrace,
   };
 }
 
@@ -1019,9 +1428,9 @@ const FIELD_LABEL_MAP: Record<string, string> = {
 
 const VARIANT_DEFAULT_LABELS: Record<ParetoVariantKey, string> = {
   conservative: '稳健保底',
-  balanced: '均衡推进',
-  sprint: '极限冲刺',
-  aggressive: '极限冲刺',
+  balanced: '均衡推荐',
+  sprint: '提速冲刺',
+  aggressive: '提速冲刺',
 };
 
 function asRecord(val: unknown): Record<string, unknown> | null {
@@ -1150,6 +1559,7 @@ function normalizeMusConflict(raw: unknown): MusConflictSet | null {
 export function normalizeSimulateParetoResponse(
   raw: unknown,
   fallbackGoalId: string,
+  requestedDepth: ReasoningDepth = 'balanced',
 ): SimulateParetoResponse {
   const obj = asRecord(raw) ?? {};
   const rawWeekly = Array.isArray(obj.weeklyLoad) ? obj.weeklyLoad : [];
@@ -1232,6 +1642,30 @@ export function normalizeSimulateParetoResponse(
         ? 'INFEASIBLE'
         : 'OPTIMAL';
 
+  const conflict = normalizeMusConflict(obj.conflict);
+  const weeklyCapacityMinutes = Number(obj.weeklyCapacityMinutes ?? 0);
+  const calibrationApplied = Boolean(obj.calibrationApplied ?? false);
+  const optimismRatio =
+    typeof obj.optimismRatio === 'number' ? obj.optimismRatio : 1.0;
+
+  const backendTrace = normalizeVerificationTrace(
+    obj.verificationTrace,
+    requestedDepth,
+  );
+  const verificationTrace =
+    backendTrace ??
+    synthesizeVerificationTrace({
+      depth: requestedDepth,
+      solverStatus,
+      weeklyLoad,
+      bindingConstraints,
+      conflict,
+      variants,
+      calibrationApplied,
+      optimismRatio,
+      weeklyCapacityMinutes,
+    });
+
   return {
     goalId: typeof obj.goalId === 'string' ? obj.goalId : fallbackGoalId,
     sourceVersion:
@@ -1239,14 +1673,14 @@ export function normalizeSimulateParetoResponse(
     solverStatus,
     solveTimeMs: Number(obj.solveTimeMs ?? 0),
     optimalityGap: Number(obj.optimalityGap ?? 0),
-    weeklyCapacityMinutes: Number(obj.weeklyCapacityMinutes ?? 0),
-    calibrationApplied: Boolean(obj.calibrationApplied ?? false),
-    optimismRatio:
-      typeof obj.optimismRatio === 'number' ? obj.optimismRatio : 1.0,
+    weeklyCapacityMinutes,
+    calibrationApplied,
+    optimismRatio,
     weeklyLoad,
     bindingConstraints,
-    conflict: normalizeMusConflict(obj.conflict),
+    conflict,
     variants,
+    verificationTrace,
   };
 }
 
@@ -1948,13 +2382,30 @@ function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+function isReasoningDepthExtraForbiddenError(err: unknown): boolean {
+  if (!(err instanceof GlassboxValidationError)) return false;
+  if (
+    /extra_forbidden/i.test(err.code) ||
+    /extra inputs are not permitted/i.test(err.message)
+  ) {
+    return true;
+  }
+  return err.violations.some(
+    (v) =>
+      /extra_forbidden/i.test(v.code) ||
+      /extra inputs are not permitted/i.test(v.message) ||
+      /reasoningDepth/i.test(v.path),
+  );
+}
+
 export async function simulatePareto(
   goalId: string,
   body: SimulateParetoRequest,
   options?: GlassboxRequestOptions,
 ): Promise<SimulateParetoResponse> {
   const safeGoalId = goalId || DEFAULT_GOAL_ID;
-  const sanitizedRequest = {
+  const requestedDepth = normalizeReasoningDepth(body.reasoningDepth);
+  const baseRequest = {
     weeklyAvailableMinutes: body.weeklyAvailableMinutes,
     deadlineShiftDays: body.deadlineShiftDays,
     dailyCapMinutes: body.dailyCapMinutes,
@@ -1963,17 +2414,47 @@ export async function simulatePareto(
       ? body.relaxedAssumptions
       : [],
   };
-  return fetchJsonWithFallback(
-    `/api/v1/goals/${encodeURIComponent(safeGoalId)}/simulate-pareto`,
-    {
-      method: 'POST',
-      body: JSON.stringify(sanitizedRequest),
-    },
-    options,
-    () => simulateLocalPareto(safeGoalId, body),
-    undefined,
-    (raw) => normalizeSimulateParetoResponse(raw, safeGoalId),
-  );
+  const requestWithDepth = {
+    ...baseRequest,
+    reasoningDepth: requestedDepth,
+  };
+  const endpoint = `/api/v1/goals/${encodeURIComponent(safeGoalId)}/simulate-pareto`;
+  const localFallback = () =>
+    simulateLocalPareto(safeGoalId, {
+      ...body,
+      reasoningDepth: requestedDepth,
+    });
+  const normalize = (raw: unknown) =>
+    normalizeSimulateParetoResponse(raw, safeGoalId, requestedDepth);
+
+  try {
+    return await fetchJsonWithFallback(
+      endpoint,
+      {
+        method: 'POST',
+        body: JSON.stringify(requestWithDepth),
+      },
+      options,
+      localFallback,
+      undefined,
+      normalize,
+    );
+  } catch (err) {
+    if (!isAbortError(err) && isReasoningDepthExtraForbiddenError(err)) {
+      return fetchJsonWithFallback(
+        endpoint,
+        {
+          method: 'POST',
+          body: JSON.stringify(baseRequest),
+        },
+        options,
+        localFallback,
+        undefined,
+        normalize,
+      );
+    }
+    throw err;
+  }
 }
 
 export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxProposalDto {
@@ -1982,11 +2463,11 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       taskId: 'task_1',
       stageId: 'stage_1',
       stageTitle: STAGE_TITLE_MAP.stage_1,
-      title: '搭建 Python3.12 Poetry 与 pytest 工程环境',
+      title: '梳理目标范围与阶段里程碑',
       status: 'COMPLETED',
       operation: 'KEEP',
       lockedKeep: true,
-      reason: '已完成任务受 L3 保护红线强制锁定，零历史改写',
+      reason: '已完成任务已自动锁定，保留既有完成记录',
       fieldChanges: [],
       oldDueDate: '2027-01-05',
       newDueDate: '2027-01-05',
@@ -1997,11 +2478,11 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       taskId: 'task_2',
       stageId: 'stage_1',
       stageTitle: STAGE_TITLE_MAP.stage_1,
-      title: '实现类型标注与核心领域模型契约',
+      title: '确定核心任务清单与验收标准',
       status: 'COMPLETED',
       operation: 'KEEP',
       lockedKeep: true,
-      reason: '已完成任务受 L3 保护红线强制锁定，保留执行记录',
+      reason: '已完成任务已自动锁定，保留执行记录',
       fieldChanges: [],
       oldDueDate: '2027-01-07',
       newDueDate: '2027-01-07',
@@ -2012,14 +2493,14 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       taskId: 'task_3',
       stageId: 'stage_2',
       stageTitle: STAGE_TITLE_MAP.stage_2,
-      title: '异步调度器与闭包容错机制联调',
+      title: '打通核心流程与异常处理联调',
       status: 'BLOCKED',
       operation: 'UPDATE',
       lockedKeep: false,
-      reason: '红蓝 Critic Round 2 指出原单日负载超限 126%，结合 ×1.38 个人乐观偏差校准顺延 +3 天',
+      reason: '原排期单日负载过高，结合历史节奏纠偏顺延 3 天并补足专注时长',
       fieldChanges: [
         { field: 'dueDate', label: '截止日期', before: '2027-01-08', after: '2027-01-11' },
-        { field: 'plannedMinutes', label: '预计工时(m)', before: 150, after: 185 },
+        { field: 'plannedMinutes', label: '预计时长(m)', before: 150, after: 185 },
       ],
       oldDueDate: '2027-01-08',
       newDueDate: '2027-01-11',
@@ -2030,14 +2511,14 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       taskId: 'task_4',
       stageId: 'stage_2',
       stageTitle: STAGE_TITLE_MAP.stage_2,
-      title: 'CP-SAT 排程约束建模与单元测试',
+      title: '完成关键能力实现与回归检查',
       status: 'IN_PROGRESS',
       operation: 'UPDATE',
       lockedKeep: false,
-      reason: 'CP-SAT 均衡解平滑第 2 周峰值，插入 2 天防顺延缓冲',
+      reason: '均衡方案平滑第 2 周峰值，为关键能力留出 2 天缓冲余量',
       fieldChanges: [
         { field: 'dueDate', label: '截止日期', before: '2027-01-12', after: '2027-01-15' },
-        { field: 'plannedMinutes', label: '预计工时(m)', before: 120, after: 145 },
+        { field: 'plannedMinutes', label: '预计时长(m)', before: 120, after: 145 },
       ],
       oldDueDate: '2027-01-12',
       newDueDate: '2027-01-15',
@@ -2048,11 +2529,11 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       taskId: 'task_5',
       stageId: 'stage_2',
       stageTitle: STAGE_TITLE_MAP.stage_2,
-      title: '命令行工具与离线 Mock 数据源实现',
+      title: '整理日常执行脚本与示例数据',
       status: 'TODO',
       operation: 'UPDATE',
       lockedKeep: false,
-      reason: '后移至第 3 周波谷以消除与核心求解任务的周容量竞争',
+      reason: '后移至第 3 周低峰时段，避免与核心联调争抢精力',
       fieldChanges: [
         { field: 'dueDate', label: '截止日期', before: '2027-01-15', after: '2027-01-19' },
       ],
@@ -2065,14 +2546,14 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       taskId: 'task_9_micro',
       stageId: 'stage_2',
       stageTitle: STAGE_TITLE_MAP.stage_2,
-      title: '5 分钟破冰微步：编写最小闭包复现脚本',
+      title: '15 分钟破冰起步：先列最小复现清单',
       status: 'TODO',
       operation: 'ADD',
       lockedKeep: false,
-      reason: '针对受阻任务 task_3 自动插入 5 分钟零阻力启动微步，降低启动摩擦',
+      reason: '针对受阻任务自动补充低门槛起步任务，降低启动摩擦',
       fieldChanges: [
         { field: 'dueDate', label: '截止日期', before: null, after: '2027-01-09' },
-        { field: 'plannedMinutes', label: '预计工时(m)', before: null, after: 15 },
+        { field: 'plannedMinutes', label: '预计时长(m)', before: null, after: 15 },
       ],
       newDueDate: '2027-01-09',
       newMinutes: 15,
@@ -2086,7 +2567,7 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
     currentGoalVersion: 'sv-5',
     proposalRevision: 1,
     status: 'PENDING_REVIEW',
-    summary: 'CP-SAT 均衡推进 + Critic Round 2 (89/78) 修订提案：压平 W2 过载并保留 2 项已完成任务',
+    summary: '均衡排期修订提案：平滑第 2 周过载并保留 2 项已完成任务',
     createdAt: '2027-01-02T14:58:00Z',
     diffs,
     guardrails: buildGuardrailEvaluation(diffs, 300),
@@ -2465,19 +2946,19 @@ function buildLocalRebasePreview(proposalId: string): RebasePreviewResponse {
     autoApplicable: [
       {
         taskId: 'task_5',
-        taskTitle: '命令行工具与离线 Mock 数据源实现',
-        summary: '目标库中该任务未发生并发改动，提案顺延至 2027-01-19 可直接无冲突自动合入',
+        taskTitle: '整理日常执行脚本与示例数据',
+        summary: '目标库中该任务未发生并发改动，顺延至 2027-01-19 可直接自动合入',
       },
       {
         taskId: 'task_9_micro',
-        taskTitle: '5 分钟破冰微步：编写最小闭包复现脚本',
-        summary: '纯新增子任务无键位冲突，可直接随三方合并自动应用',
+        taskTitle: '15 分钟破冰起步：先列最小复现清单',
+        summary: '新增起步任务无冲突，可直接随三方合并自动应用',
       },
     ],
     conflicts: [
       {
         taskId: 'task_4',
-        taskTitle: 'CP-SAT 排程约束建模与单元测试',
+        taskTitle: '完成关键能力实现与回归检查',
         field: 'status',
         baseValue: 'TODO',
         currentValue: 'IN_PROGRESS',
@@ -2485,7 +2966,7 @@ function buildLocalRebasePreview(proposalId: string): RebasePreviewResponse {
       },
       {
         taskId: 'task_3',
-        taskTitle: '异步调度器与闭包容错机制联调',
+        taskTitle: '打通核心流程与异常处理联调',
         field: 'dueDate',
         baseValue: '2027-01-08',
         currentValue: '2027-01-10',
@@ -2514,8 +2995,8 @@ const TIMELINE_FRAMES: readonly TimelineFrame[] = [
     revision: 1,
     sourceVersion: 'sv-1',
     actor: 'CONFIRMATION',
-    label: '初始蓝图原子确认',
-    summary: 'CP-SAT 首次生成 3 阶段 5 任务基线排程，写入初始审计快照',
+    label: '初始计划确认建立',
+    summary: '首次生成 3 个阶段共 5 项基线任务排程，写入初始版本快照',
     changedCount: 5,
     createdAt: '2026-12-26T10:15:00Z',
   },
@@ -2523,8 +3004,8 @@ const TIMELINE_FRAMES: readonly TimelineFrame[] = [
     revision: 2,
     sourceVersion: 'sv-2',
     actor: 'USER',
-    label: '阶段一环境搭建完工',
-    summary: '用户打卡完成 task_1（实际耗时 65m），累计认知校准样本 +1',
+    label: '阶段一目标拆解完成',
+    summary: '完成首项任务（实际耗时 65 分钟），累计节奏校准样本 +1',
     changedCount: 1,
     createdAt: '2026-12-28T20:40:00Z',
   },
@@ -2532,8 +3013,8 @@ const TIMELINE_FRAMES: readonly TimelineFrame[] = [
     revision: 3,
     sourceVersion: 'sv-3',
     actor: 'CONFIRMATION',
-    label: '扩充并发锁测试范围',
-    summary: 'AI 副驾建议补充 task_6 幂等与 CAS 并发验证任务，经审批合入',
+    label: '补充稳定性验证范围',
+    summary: '新增边界场景检查与稳定性验证任务，经确认后合入计划',
     changedCount: 2,
     createdAt: '2026-12-30T14:22:00Z',
   },
@@ -2541,8 +3022,8 @@ const TIMELINE_FRAMES: readonly TimelineFrame[] = [
     revision: 4,
     sourceVersion: 'sv-4',
     actor: 'USER',
-    label: '领域模型完工 · 求解启动',
-    summary: '用户完成 task_2 契约定义并启动 task_4 CP-SAT 建模开发',
+    label: '验收标准定稿并进入推进',
+    summary: '完成核心任务清单定稿并启动关键能力实现',
     changedCount: 2,
     createdAt: '2027-01-01T11:05:00Z',
   },
@@ -2551,7 +3032,7 @@ const TIMELINE_FRAMES: readonly TimelineFrame[] = [
     sourceVersion: 'sv-5',
     actor: 'CONFIRMATION',
     label: '补齐阶段三交付里程碑',
-    summary: '新增 task_7 火焰图压测与 task_8 答辩复盘，同步标记 task_3 受阻',
+    summary: '补充全流程演练与交付复盘总结，标记核心联调暂时受阻',
     changedCount: 3,
     createdAt: '2027-01-02T09:30:00Z',
   },
@@ -2559,8 +3040,8 @@ const TIMELINE_FRAMES: readonly TimelineFrame[] = [
     revision: 6,
     sourceVersion: 'sv-6',
     actor: 'CONFIRMATION',
-    label: 'Critic R2 均衡重排（HEAD）',
-    summary: '应用 ×1.38 个人乐观偏差校准与红蓝审稿 R2 修订，W2 过载压平至 78%',
+    label: '均衡重排与缓冲校准',
+    summary: '按历史节奏系数校准工时并完成多轮校验，第 2 周峰值回落至 78%',
     changedCount: 4,
     createdAt: '2027-01-02T14:55:00Z',
   },
@@ -2573,7 +3054,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
     {
       taskId: 'task_1',
       stageId: 'stage_1',
-      title: '搭建 Python3.12 Poetry 与 pytest 工程环境',
+      title: '梳理目标范围与阶段里程碑',
       status: 'TODO',
       dueDate: '2027-01-05',
       plannedMinutes: 60,
@@ -2582,7 +3063,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
     {
       taskId: 'task_2',
       stageId: 'stage_1',
-      title: '实现类型标注与核心领域模型契约',
+      title: '确定核心任务清单与验收标准',
       status: 'TODO',
       dueDate: '2027-01-07',
       plannedMinutes: 90,
@@ -2591,7 +3072,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
     {
       taskId: 'task_3',
       stageId: 'stage_2',
-      title: '异步调度器与闭包容错机制联调',
+      title: '打通核心流程与异常处理联调',
       status: 'TODO',
       dueDate: '2027-01-08',
       plannedMinutes: 120,
@@ -2600,7 +3081,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
     {
       taskId: 'task_4',
       stageId: 'stage_2',
-      title: 'CP-SAT 排程约束建模与单元测试',
+      title: '完成关键能力实现与回归检查',
       status: 'TODO',
       dueDate: '2027-01-12',
       plannedMinutes: 120,
@@ -2609,7 +3090,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
     {
       taskId: 'task_5',
       stageId: 'stage_2',
-      title: '命令行工具与离线 Mock 数据源实现',
+      title: '整理日常执行脚本与示例数据',
       status: 'TODO',
       dueDate: '2027-01-15',
       plannedMinutes: 90,
@@ -2629,7 +3110,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
   tasks.push({
     taskId: 'task_6',
     stageId: 'stage_2',
-    title: '幂等落库与 CAS 并发版本锁测试',
+    title: '补齐边界场景检查与稳定性验证',
     status: 'TODO',
     dueDate: '2027-01-19',
     plannedMinutes: 115,
@@ -2649,7 +3130,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
     {
       taskId: 'task_7',
       stageId: 'stage_3',
-      title: '端到端压测与性能瓶颈火焰图剖析',
+      title: '全流程演练与体验细节打磨',
       status: 'TODO',
       dueDate: '2027-01-23',
       plannedMinutes: 110,
@@ -2658,7 +3139,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
     {
       taskId: 'task_8',
       stageId: 'stage_3',
-      title: '发布文档、回滚演练与答辩复盘',
+      title: '编写交付说明与阶段复盘总结',
       status: 'TODO',
       dueDate: '2027-01-28',
       plannedMinutes: 90,
@@ -2667,7 +3148,7 @@ function buildSnapshotTasksForRevision(revision: number): TimelineSnapshotTask[]
   );
   if (clampedRev === 5) return tasks;
 
-  // Rev 6 (HEAD): Critic R2 calibrated balanced schedule
+  // Rev 6 (HEAD): calibrated balanced schedule
   tasks[2].dueDate = '2027-01-11';
   tasks[2].plannedMinutes = 185;
   tasks[3].dueDate = '2027-01-15';

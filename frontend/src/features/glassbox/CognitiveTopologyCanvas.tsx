@@ -11,7 +11,9 @@ import {
   ReactFlowProvider,
   getBezierPath,
   getSmoothStepPath,
+  useNodesInitialized,
   useReactFlow,
+  useUpdateNodeInternals,
   type Edge,
   type EdgeProps,
   type EdgeTypes,
@@ -21,23 +23,21 @@ import {
 } from '@xyflow/react';
 import { clsx, type ClassValue } from 'clsx';
 import {
-  Activity,
-  Brain,
   Check,
-  CheckCircle2,
-  Clock3,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Cpu,
   Database,
   FileCheck2,
+  FileText,
+  Gauge,
   GitBranch,
   Maximize2,
   Minus,
   Plus,
   RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
+  Scale,
   Terminal,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -57,7 +57,12 @@ import {
   type GlassboxEventState,
   type GlassboxNodeState,
 } from './glassboxEventReducer';
-import type { ControlStepKey, ControlStepStatus } from './types';
+import type {
+  ConstraintProof,
+  ControlStepKey,
+  ControlStepStatus,
+  VerificationTrace,
+} from './types';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -70,6 +75,8 @@ export interface CognitiveTopologyCanvasProps {
   state: GlassboxEventState;
   selectedStepKey?: ControlStepKey | null;
   onSelectStep?: (stepKey: ControlStepKey) => void;
+  verificationTrace?: VerificationTrace | null;
+  xray?: boolean;
   className?: string;
 }
 
@@ -77,11 +84,12 @@ interface CognitiveNodeData extends Record<string, unknown> {
   stepKey: ControlStepKey;
   order: number;
   label: string;
-  subtitle: string;
+  summary: string;
   status: ControlStepStatus;
   durationMs?: number;
   revisionCount: number;
-  metricBadge?: string;
+  xray: boolean;
+  xrayBadge?: string;
   isSelected: boolean;
   onSelect: (stepKey: ControlStepKey) => void;
 }
@@ -96,105 +104,152 @@ interface TelemetryEdgeData extends Record<string, unknown> {
 
 const STEP_ICONS: Record<ControlStepKey, ComponentType<{ className?: string }>> = {
   snapshot_read: Database,
-  memory_calibrate: Brain,
-  llm_draft: Sparkles,
+  memory_calibrate: Gauge,
+  llm_draft: FileText,
   cpsat_solve: Cpu,
-  critic_arena: ShieldAlert,
+  critic_arena: Scale,
   proposal_stage: FileCheck2,
 };
 
-const STATUS_META: Record<
-  ControlStepStatus,
-  {
-    label: string;
-    accentColor: string;
-    badgeBg: string;
-    badgeBorder: string;
-    ringShadow: string;
+function getStatusMeta(status: ControlStepStatus): {
+  label: string;
+  accentColor: string;
+  badgeBg: string;
+  badgeBorder: string;
+} {
+  switch (status) {
+    case 'running':
+      return {
+        label: '推演中',
+        accentColor: 'var(--gb-cyan)',
+        badgeBg: 'var(--gb-cyan-soft)',
+        badgeBorder: 'color-mix(in oklch, var(--gb-cyan) 36%, transparent)',
+      };
+    case 'passed':
+      return {
+        label: '已完成',
+        accentColor: 'var(--gb-emerald)',
+        badgeBg: 'var(--gb-emerald-soft)',
+        badgeBorder: 'color-mix(in oklch, var(--gb-emerald) 30%, transparent)',
+      };
+    case 'revised':
+      return {
+        label: '自检修订',
+        accentColor: 'var(--gb-amber)',
+        badgeBg: 'var(--gb-amber-soft)',
+        badgeBorder: 'color-mix(in oklch, var(--gb-amber) 36%, transparent)',
+      };
+    case 'fallback':
+      return {
+        label: '已回退',
+        accentColor: 'var(--gb-amber)',
+        badgeBg: 'var(--gb-amber-soft)',
+        badgeBorder: 'color-mix(in oklch, var(--gb-amber) 36%, transparent)',
+      };
+    case 'blocked':
+      return {
+        label: '已拦截',
+        accentColor: 'var(--gb-crimson)',
+        badgeBg: 'var(--gb-crimson-soft)',
+        badgeBorder: 'color-mix(in oklch, var(--gb-crimson) 40%, transparent)',
+      };
+    case 'idle':
+    default:
+      return {
+        label: '待开始',
+        accentColor: 'var(--gb-text-muted)',
+        badgeBg: 'var(--gb-surface-subtle)',
+        badgeBorder: 'var(--gb-border)',
+      };
   }
-> = {
-  idle: {
-    label: '待命',
-    accentColor: 'var(--gb-text-muted)',
-    badgeBg: 'var(--gb-surface-subtle)',
-    badgeBorder: 'var(--gb-border)',
-    ringShadow: 'var(--gb-shadow-card)',
-  },
-  running: {
-    label: '推演中',
-    accentColor: 'var(--gb-cyan)',
-    badgeBg: 'var(--gb-cyan-soft)',
-    badgeBorder: 'color-mix(in oklch, var(--gb-cyan) 48%, transparent)',
-    ringShadow: 'var(--gb-shadow-glow-cyan)',
-  },
-  passed: {
-    label: '已通过',
-    accentColor: 'var(--gb-emerald)',
-    badgeBg: 'var(--gb-emerald-soft)',
-    badgeBorder: 'color-mix(in oklch, var(--gb-emerald) 36%, transparent)',
-    ringShadow: 'var(--gb-shadow-card)',
-  },
-  revised: {
-    label: '驳回修订',
-    accentColor: 'var(--gb-amber)',
-    badgeBg: 'var(--gb-amber-soft)',
-    badgeBorder: 'color-mix(in oklch, var(--gb-amber) 48%, transparent)',
-    ringShadow: 'var(--gb-shadow-glow-amber)',
-  },
-  fallback: {
-    label: '降级回退',
-    accentColor: 'var(--gb-amber)',
-    badgeBg: 'var(--gb-amber-soft)',
-    badgeBorder: 'color-mix(in oklch, var(--gb-amber) 46%, transparent)',
-    ringShadow: 'var(--gb-shadow-glow-amber)',
-  },
-  blocked: {
-    label: '已拦截',
-    accentColor: 'var(--gb-crimson)',
-    badgeBg: 'var(--gb-crimson-soft)',
-    badgeBorder: 'color-mix(in oklch, var(--gb-crimson) 52%, transparent)',
-    ringShadow: 'var(--gb-shadow-glow-crimson)',
-  },
-};
+}
+
+function formatProofStatus(status: ConstraintProof['status']): {
+  label: string;
+  color: string;
+  bg: string;
+} {
+  switch (status) {
+    case 'verified':
+      return {
+        label: '已验证',
+        color: 'var(--gb-emerald)',
+        bg: 'var(--gb-emerald-soft)',
+      };
+    case 'relaxed':
+      return {
+        label: '已放宽',
+        color: 'var(--gb-amber)',
+        bg: 'var(--gb-amber-soft)',
+      };
+    case 'violated':
+      return {
+        label: '冲突',
+        color: 'var(--gb-crimson)',
+        bg: 'var(--gb-crimson-soft)',
+      };
+    default:
+      return {
+        label: String(status),
+        color: 'var(--gb-text-secondary)',
+        bg: 'var(--gb-surface-subtle)',
+      };
+  }
+}
 
 const NODE_POSITIONS: Record<ControlStepKey, { x: number; y: number }> = {
   snapshot_read: { x: 16, y: 20 },
-  memory_calibrate: { x: 266, y: 20 },
-  llm_draft: { x: 516, y: 20 },
-  cpsat_solve: { x: 516, y: 232 },
-  critic_arena: { x: 266, y: 232 },
-  proposal_stage: { x: 16, y: 232 },
+  memory_calibrate: { x: 264, y: 20 },
+  llm_draft: { x: 512, y: 20 },
+  cpsat_solve: { x: 512, y: 224 },
+  critic_arena: { x: 264, y: 224 },
+  proposal_stage: { x: 16, y: 224 },
 };
 
+const TOPOLOGY_FIT_OPTIONS = {
+  padding: 0.28,
+  minZoom: 0.45,
+  maxZoom: 1.02,
+} as const;
+
 const HANDLE_STYLE = {
-  width: 8,
-  height: 8,
+  width: 7,
+  height: 7,
   border: '1.5px solid var(--gb-border-strong)',
-  background: 'var(--gb-surface-elevated)',
+  background: 'var(--gb-surface)',
 };
 
 function TopologyViewportAutoFit({
   containerRef,
   fitTrigger,
+  xray,
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
   fitTrigger: number;
+  xray: boolean;
 }) {
   const { fitView } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
+  const updateNodeInternals = useUpdateNodeInternals();
 
   useEffect(() => {
     if (IS_JSDOM) return;
 
     const runFit = (duration: number) => {
       try {
-        void fitView({ padding: 0.22, maxZoom: 1.04, duration });
+        void fitView({ ...TOPOLOGY_FIT_OPTIONS, duration });
       } catch {
         // Ignore transient unmeasured viewport errors
       }
     };
 
+    for (const stepKey of COGNITIVE_STEP_ORDER) {
+      updateNodeInternals(stepKey);
+    }
+
     const rafId = window.requestAnimationFrame(() => runFit(0));
-    const settleTimer = window.setTimeout(() => runFit(260), 110);
+    const settleTimer1 = window.setTimeout(() => runFit(180), 140);
+    const settleTimer2 = window.setTimeout(() => runFit(180), 340);
 
     let resizeTimer: number | null = null;
     let lastW = 0;
@@ -214,32 +269,33 @@ function TopologyViewportAutoFit({
         if (resizeTimer !== null) {
           window.clearTimeout(resizeTimer);
         }
-        resizeTimer = window.setTimeout(() => runFit(280), 90);
+        resizeTimer = window.setTimeout(() => runFit(200), 80);
       });
       observer.observe(el);
     }
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearTimeout(settleTimer);
+      window.clearTimeout(settleTimer1);
+      window.clearTimeout(settleTimer2);
       if (resizeTimer !== null) {
         window.clearTimeout(resizeTimer);
       }
       observer?.disconnect();
     };
-  }, [containerRef, fitTrigger, fitView]);
+  }, [containerRef, fitTrigger, fitView, nodesInitialized, updateNodeInternals, xray]);
 
   return null;
 }
 
-function TopologyLegendControls({ onRecenter }: { onRecenter: () => void }) {
+function TopologyBottomLeftControls({ onRecenter }: { onRecenter: () => void }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
 
   const handleFit = useCallback(() => {
     onRecenter();
     if (!IS_JSDOM) {
       try {
-        void fitView({ padding: 0.22, maxZoom: 1.04, duration: 260 });
+        void fitView({ ...TOPOLOGY_FIT_OPTIONS, duration: 200 });
       } catch {
         // Ignore transient viewport errors
       }
@@ -248,53 +304,53 @@ function TopologyLegendControls({ onRecenter }: { onRecenter: () => void }) {
 
   return (
     <div
-      className="inline-flex items-center overflow-hidden rounded-md border"
+      className="inline-flex items-center overflow-hidden rounded-lg border"
       style={{
         backgroundColor: 'var(--gb-surface)',
         borderColor: 'var(--gb-border-strong)',
       }}
       role="group"
-      aria-label="拓扑画布缩放控制"
+      aria-label="画布缩放控制"
     >
       <button
         type="button"
         onClick={() => {
-          if (!IS_JSDOM) void zoomOut({ duration: 180 });
+          if (!IS_JSDOM) void zoomOut({ duration: 160 });
         }}
-        className="inline-flex cursor-pointer items-center justify-center px-2 py-1 transition-colors hover:opacity-80"
+        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center transition-colors hover:bg-[var(--gb-surface-hover)]"
         style={{
           color: 'var(--gb-text-secondary)',
           borderRight: '1px solid var(--gb-border)',
         }}
-        aria-label="缩小画布"
-        title="缩小画布"
+        aria-label="缩小"
+        title="缩小"
       >
-        <Minus className="h-2.5 w-2.5" />
+        <Minus className="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
         onClick={() => {
-          if (!IS_JSDOM) void zoomIn({ duration: 180 });
+          if (!IS_JSDOM) void zoomIn({ duration: 160 });
         }}
-        className="inline-flex cursor-pointer items-center justify-center px-2 py-1 transition-colors hover:opacity-80"
+        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center transition-colors hover:bg-[var(--gb-surface-hover)]"
         style={{
           color: 'var(--gb-text-secondary)',
           borderRight: '1px solid var(--gb-border)',
         }}
-        aria-label="放大画布"
-        title="放大画布"
+        aria-label="放大"
+        title="放大"
       >
-        <Plus className="h-2.5 w-2.5" />
+        <Plus className="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
         onClick={handleFit}
-        className="gb-nums inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10px] font-medium transition-colors hover:opacity-80"
+        className="inline-flex h-7 cursor-pointer items-center gap-1 px-2.5 text-[11px] font-medium transition-colors hover:bg-[var(--gb-surface-hover)]"
         style={{ color: 'var(--gb-text-secondary)' }}
-        title="自动居中适配拓扑视图"
+        title="居中显示全部节点"
       >
-        <Maximize2 className="h-2.5 w-2.5" />
-        居中画布
+        <Maximize2 className="h-3 w-3" />
+        居中
       </button>
     </div>
   );
@@ -303,7 +359,7 @@ function TopologyLegendControls({ onRecenter }: { onRecenter: () => void }) {
 const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
   const data = props.data as unknown as CognitiveNodeData;
   const Icon = STEP_ICONS[data.stepKey];
-  const meta = STATUS_META[data.status];
+  const meta = getStatusMeta(data.status);
   const isRunning = data.status === 'running';
   const isRevised = data.status === 'revised';
 
@@ -314,30 +370,16 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
   return (
     <div
       className={cn(
-        'gb-card gb-card-sheen relative w-[212px] !rounded-xl transition-all duration-200',
-        isRunning && 'gb-border-beam',
-        data.isSelected && 'scale-[1.015]',
+        'relative w-[208px] rounded-[10px] transition-colors duration-150',
+        isRunning && 'gb-pulse-ring',
       )}
       style={{
-        backgroundColor: 'var(--gb-surface-elevated)',
+        backgroundColor: 'var(--gb-surface)',
         border: data.isSelected
           ? `1.5px solid ${meta.accentColor}`
-          : data.status === 'passed'
-            ? '1px solid color-mix(in oklch, var(--gb-emerald) 32%, var(--gb-border))'
-            : '1px solid var(--gb-border-strong)',
-        boxShadow: data.isSelected
-          ? `0 0 0 2px color-mix(in oklch, ${meta.accentColor} 22%, transparent), ${meta.ringShadow}`
-          : meta.ringShadow,
+          : '1px solid var(--gb-border-strong)',
       }}
     >
-      {isRunning && (
-        <span
-          aria-hidden="true"
-          className="gb-pulse-ring pointer-events-none absolute -inset-[2px] rounded-[13px]"
-        />
-      )}
-
-      {/* Handles tailored to the 3x2 serpentine loop + central amber feedback arc */}
       {data.stepKey === 'snapshot_read' && (
         <Handle id="out-right" type="source" position={Position.Right} style={HANDLE_STYLE} />
       )}
@@ -354,11 +396,7 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
             id="revise-in"
             type="target"
             position={Position.Bottom}
-            style={{
-              ...HANDLE_STYLE,
-              left: '26%',
-              borderColor: 'var(--gb-amber)',
-            }}
+            style={{ ...HANDLE_STYLE, left: '26%', borderColor: 'var(--gb-amber)' }}
           />
           <Handle
             id="out-bottom"
@@ -386,11 +424,7 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
             id="revise-out"
             type="source"
             position={Position.Top}
-            style={{
-              ...HANDLE_STYLE,
-              left: '64%',
-              borderColor: 'var(--gb-amber)',
-            }}
+            style={{ ...HANDLE_STYLE, left: '64%', borderColor: 'var(--gb-amber)' }}
           />
           <Handle id="out-left" type="source" position={Position.Left} style={HANDLE_STYLE} />
         </>
@@ -404,62 +438,39 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
         onClick={handleClick}
         data-testid={`topology-node-${data.stepKey}`}
         aria-pressed={data.isSelected}
-        className="w-full cursor-pointer rounded-xl px-3.5 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-cyan)]"
+        className="w-full cursor-pointer rounded-[10px] px-3.5 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-cyan)]"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
+            <Icon className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
             <span
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border"
-              style={{
-                background: meta.badgeBg,
-                borderColor: meta.badgeBorder,
-                color: meta.accentColor,
-              }}
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </span>
-            <span
-              className="gb-nums text-[10px] font-semibold tracking-wider"
+              className="gb-nums text-[11px] font-medium"
               style={{ color: 'var(--gb-text-muted)' }}
             >
               0{data.order}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {data.revisionCount > 0 && (
-              <span
-                className="gb-nums rounded px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{
-                  background: 'var(--gb-amber-soft)',
-                  color: 'var(--gb-amber)',
-                  border: '1px solid color-mix(in oklch, var(--gb-amber) 40%, transparent)',
-                }}
-              >
-                Rev #{data.revisionCount}
-              </span>
-            )}
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium"
+            style={{
+              backgroundColor: meta.badgeBg,
+              border: `1px solid ${meta.badgeBorder}`,
+              color: meta.accentColor,
+            }}
+          >
             <span
-              className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-              style={{
-                background: meta.badgeBg,
-                border: `1px solid ${meta.badgeBorder}`,
-                color: meta.accentColor,
-              }}
-            >
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  (isRunning || isRevised) && 'animate-pulse',
-                )}
-                style={{ backgroundColor: meta.accentColor }}
-              />
-              {meta.label}
-            </span>
-          </div>
+              className={cn(
+                'h-1.5 w-1.5 rounded-full',
+                (isRunning || isRevised) && 'animate-pulse',
+              )}
+              style={{ backgroundColor: meta.accentColor }}
+            />
+            {meta.label}
+          </span>
         </div>
 
-        <div className="mt-2.5">
+        <div className="mt-2">
           <div
             className="truncate text-[13px] font-semibold tracking-tight"
             style={{ color: 'var(--gb-text)' }}
@@ -467,46 +478,32 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
             {data.label}
           </div>
           <div
-            className="mt-0.5 truncate text-[10px]"
-            style={{ color: 'var(--gb-text-muted)' }}
+            className="mt-1 truncate text-[11px]"
+            style={{ color: 'var(--gb-text-secondary)' }}
           >
-            {data.subtitle}
+            {data.summary}
           </div>
         </div>
 
-        <div
-          className="mt-2.5 flex items-center justify-between gap-2 border-t pt-2"
-          style={{ borderColor: 'var(--gb-border)' }}
-        >
-          <span
-            className="gb-nums truncate text-[10px]"
-            style={{ color: 'var(--gb-text-secondary)' }}
+        {data.xray && (
+          <div
+            className="mt-2.5 flex items-center justify-between gap-2 border-t pt-2"
+            style={{ borderColor: 'var(--gb-border)' }}
           >
-            {data.metricBadge ?? data.stepKey}
-          </span>
-          {typeof data.durationMs === 'number' ? (
-            <span
-              className="gb-nums shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold"
-              style={{
-                background: 'var(--gb-surface-subtle)',
-                border: '1px solid var(--gb-border)',
-                color:
-                  data.status === 'passed'
-                    ? 'var(--gb-emerald)'
-                    : 'var(--gb-text-secondary)',
-              }}
+            <code
+              className="gb-nums truncate text-[10px]"
+              style={{ color: 'var(--gb-cyan)' }}
             >
-              {data.durationMs}ms
-            </span>
-          ) : (
+              {data.xrayBadge ?? data.stepKey}
+            </code>
             <span
-              className="gb-nums shrink-0 text-[10px]"
+              className="gb-nums shrink-0 text-[10px] font-medium"
               style={{ color: 'var(--gb-text-muted)' }}
             >
-              —
+              {typeof data.durationMs === 'number' ? `${data.durationMs}ms` : '—'}
             </span>
-          )}
-        </div>
+          </div>
+        )}
       </button>
     </div>
   );
@@ -526,48 +523,35 @@ const ForwardTelemetryEdge = memo(function ForwardTelemetryEdge(props: EdgeProps
     targetY,
     sourcePosition,
     targetPosition,
-    borderRadius: 14,
+    borderRadius: 12,
   });
 
   const strokeColor = isActive
     ? 'var(--gb-cyan)'
     : isCompleted
-      ? 'color-mix(in oklch, var(--gb-emerald) 72%, var(--gb-cyan))'
+      ? 'color-mix(in oklch, var(--gb-emerald) 68%, var(--gb-border-strong))'
       : 'var(--gb-border-strong)';
 
   return (
     <g>
-      {/* Quiet precision base rail */}
-      <path
-        d={edgePath}
-        fill="none"
-        stroke={strokeColor}
-        strokeWidth={isActive ? 4.5 : 3}
-        strokeOpacity={isActive ? 0.2 : isCompleted ? 0.14 : 0.1}
-      />
       <BaseEdge
         id={id}
         path={edgePath}
         markerEnd={markerEnd}
         style={{
           stroke: strokeColor,
-          strokeWidth: isActive ? 2.3 : isCompleted ? 1.85 : 1.35,
-          strokeDasharray: isActive ? '6 4' : undefined,
-          opacity: isActive || isCompleted ? 0.96 : 0.48,
+          strokeWidth: isActive ? 2 : isCompleted ? 1.6 : 1.25,
+          strokeDasharray: isActive ? '5 4' : undefined,
+          opacity: isActive || isCompleted ? 0.92 : 0.5,
         }}
       />
       {!IS_JSDOM && (isActive || isCompleted) && (
         <circle
-          r={isActive ? 3.5 : 2.3}
+          r={isActive ? 3 : 2.2}
           fill={isActive ? 'var(--gb-cyan)' : 'var(--gb-emerald)'}
-          style={{
-            filter: isActive
-              ? 'drop-shadow(0 0 6px var(--gb-cyan))'
-              : 'drop-shadow(0 0 3px var(--gb-emerald))',
-          }}
         >
           <animateMotion
-            dur={isActive ? '1.05s' : '2.7s'}
+            dur={isActive ? '1.15s' : '2.8s'}
             repeatCount="indefinite"
             path={edgePath}
           />
@@ -584,7 +568,6 @@ const CriticFeedbackEdge = memo(function CriticFeedbackEdge(props: EdgeProps) {
   const isHot = Boolean(data?.active);
   const hasTriggered = Boolean(data?.completed || (data?.revisionCount ?? 0) > 0);
   const isLit = isHot || hasTriggered;
-  const gradId = `gb-amber-beam-${id}`;
 
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -593,128 +576,43 @@ const CriticFeedbackEdge = memo(function CriticFeedbackEdge(props: EdgeProps) {
     targetY,
     sourcePosition,
     targetPosition,
-    curvature: 0.42,
+    curvature: 0.4,
   });
 
-  const pillLabel = data?.label ?? `Rev #${Math.max(1, data?.revisionCount ?? 1)} 驳回重排`;
+  const pillLabel = data?.label ?? '红蓝自检 → 重排修订';
 
   return (
     <g>
-      <defs>
-        <linearGradient
-          id={gradId}
-          gradientUnits="userSpaceOnUse"
-          x1={sourceX}
-          y1={sourceY}
-          x2={targetX}
-          y2={targetY}
-        >
-          <stop offset="0%" stopColor="var(--gb-amber)" stopOpacity="0.95" />
-          <stop offset="52%" stopColor="var(--gb-amber)" stopOpacity="1" />
-          <stop offset="100%" stopColor="var(--gb-cyan)" stopOpacity="0.9" />
-        </linearGradient>
-      </defs>
-
-      {/* Quiet base rail + luminous amber halo pulse */}
       <path
         d={edgePath}
         fill="none"
         stroke="var(--gb-amber)"
-        strokeWidth={isHot ? 9.5 : isLit ? 6.5 : 3}
-        strokeOpacity={isLit ? 0.18 : 0.08}
+        strokeWidth={isHot ? 7 : isLit ? 5 : 2.5}
+        strokeOpacity={isLit ? 0.16 : 0.06}
         className={isLit && !IS_JSDOM ? 'gb-amber-halo-pulse' : undefined}
       />
-
-      {isLit && (
-        <path
-          d={edgePath}
-          fill="none"
-          stroke="var(--gb-amber)"
-          strokeWidth={isHot ? 4.2 : 3.2}
-          strokeOpacity={isHot ? 0.34 : 0.18}
-        />
-      )}
 
       <BaseEdge
         id={id}
         path={edgePath}
         markerEnd={markerEnd}
         style={{
-          stroke: isLit ? `url(#${gradId})` : 'var(--gb-border-strong)',
-          strokeWidth: isHot ? 2.6 : hasTriggered ? 2.1 : 1.35,
-          strokeDasharray: '7 4',
-          opacity: isHot ? 1 : hasTriggered ? 0.92 : 0.42,
+          stroke: isLit ? 'var(--gb-amber)' : 'var(--gb-border-strong)',
+          strokeWidth: isHot ? 2.2 : hasTriggered ? 1.8 : 1.25,
+          strokeDasharray: '6 4',
+          opacity: isHot ? 0.96 : hasTriggered ? 0.88 : 0.45,
         }}
         className={isLit && !IS_JSDOM ? 'gb-dash-animated' : undefined}
       />
 
-      {/* Concentric ring anchor nodes on critic_arena -> llm_draft feedback ports */}
-      {isLit && (
-        <>
-          <circle
-            cx={sourceX}
-            cy={sourceY}
-            r={6}
-            fill="none"
-            stroke="var(--gb-amber)"
-            strokeWidth={1.25}
-            strokeOpacity={0.45}
-          />
-          <circle cx={sourceX} cy={sourceY} r={2.8} fill="var(--gb-amber)" />
-          <circle
-            cx={targetX}
-            cy={targetY}
-            r={6}
-            fill="none"
-            stroke="var(--gb-amber)"
-            strokeWidth={1.25}
-            strokeOpacity={0.45}
-          />
-          <circle cx={targetX} cy={targetY} r={2.8} fill="var(--gb-amber)" />
-        </>
-      )}
-
-      {/* Multi-particle animated amber flow */}
       {!IS_JSDOM && isLit && (
-        <>
-          <circle
-            r={isHot ? 4.2 : 3.1}
-            fill="var(--gb-amber)"
-            style={{ filter: 'drop-shadow(0 0 6px var(--gb-amber))' }}
-          >
-            <animateMotion
-              dur={isHot ? '1.05s' : '2.0s'}
-              repeatCount="indefinite"
-              path={edgePath}
-            />
-          </circle>
-          <circle
-            r={isHot ? 3 : 2.2}
-            fill="var(--gb-amber)"
-            opacity={0.82}
-            style={{ filter: 'drop-shadow(0 0 4px var(--gb-amber))' }}
-          >
-            <animateMotion
-              dur={isHot ? '1.05s' : '2.0s'}
-              begin={isHot ? '0.35s' : '0.66s'}
-              repeatCount="indefinite"
-              path={edgePath}
-            />
-          </circle>
-          <circle
-            r={isHot ? 2.1 : 1.6}
-            fill="var(--gb-cyan)"
-            opacity={0.75}
-            style={{ filter: 'drop-shadow(0 0 4px var(--gb-amber))' }}
-          >
-            <animateMotion
-              dur={isHot ? '1.05s' : '2.0s'}
-              begin={isHot ? '0.7s' : '1.33s'}
-              repeatCount="indefinite"
-              path={edgePath}
-            />
-          </circle>
-        </>
+        <circle r={isHot ? 3.4 : 2.6} fill="var(--gb-amber)">
+          <animateMotion
+            dur={isHot ? '1.1s' : '2.2s'}
+            repeatCount="indefinite"
+            path={edgePath}
+          />
+        </circle>
       )}
 
       <EdgeLabelRenderer>
@@ -723,27 +621,22 @@ const CriticFeedbackEdge = memo(function CriticFeedbackEdge(props: EdgeProps) {
             position: 'absolute',
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
             pointerEvents: 'none',
-            zIndex: 25,
+            zIndex: 20,
           }}
           className="nodrag nopan"
         >
           <span
-            className={cn(
-              'gb-nums inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold tracking-tight transition-all',
-              isHot && 'scale-105',
-            )}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium"
             style={{
-              backgroundColor: 'var(--gb-surface-elevated)',
+              backgroundColor: 'var(--gb-surface)',
               border: isLit
-                ? '1.5px solid var(--gb-amber)'
+                ? '1px solid color-mix(in oklch, var(--gb-amber) 48%, var(--gb-border))'
                 : '1px solid var(--gb-border-strong)',
               color: isLit ? 'var(--gb-amber)' : 'var(--gb-text-muted)',
-              boxShadow: isHot
-                ? 'var(--gb-shadow-edge-label-hot)'
-                : 'var(--gb-shadow-edge-label)',
+              boxShadow: 'var(--gb-shadow-edge-label)',
             }}
           >
-            <RotateCcw className={cn('h-2.5 w-2.5', isHot && 'animate-spin')} />
+            <RotateCcw className="h-3 w-3" />
             {pillLabel}
           </span>
         </div>
@@ -761,49 +654,159 @@ const EDGE_TYPES: EdgeTypes = {
   criticFeedback: CriticFeedbackEdge,
 };
 
-function getMetricBadgeForNode(
+function getHumanSummaryForNode(
   stepKey: ControlStepKey,
   node: GlassboxNodeState,
   state: GlassboxEventState,
+  verificationTrace?: VerificationTrace | null,
 ): string {
   switch (stepKey) {
     case 'snapshot_read': {
-      const version = node.detail.sourceVersion;
-      return typeof version === 'string' ? `版本 ${version}` : '待读取快照';
+      const locked = node.detail.completedLockedTasks;
+      return typeof locked === 'number'
+        ? `已锁定 ${locked} 项已完成任务`
+        : node.subtitle;
     }
     case 'memory_calibrate': {
       if (state.memoryRecall) {
-        const ratio = state.memoryRecall.optimismRatio
-          ? `×${state.memoryRecall.optimismRatio.toFixed(2)}`
-          : '';
-        return `${state.memoryRecall.items.length} 条记忆 ${ratio}`.trim();
+        return `参考 ${state.memoryRecall.items.length} 条近期习惯校准`;
       }
-      return '待召回记忆';
+      return node.subtitle;
     }
     case 'llm_draft': {
       const tasks = node.detail.draftTasks;
-      return typeof tasks === 'number' ? `草案 ${tasks} 项任务` : '等待结构化草案';
+      return typeof tasks === 'number' ? `已拟定 ${tasks} 项任务排程` : node.subtitle;
     }
     case 'cpsat_solve': {
       if (state.solverTelemetry) {
-        return `${state.solverTelemetry.solverStatus} · ${state.solverTelemetry.variantsCount} 方案`;
+        if (state.solverTelemetry.solverStatus === 'INFEASIBLE') {
+          return '检测到时间或依赖冲突';
+        }
+        return `生成 ${state.solverTelemetry.variantsCount} 套可行方案`;
       }
-      return 'CP-SAT 待求解';
+      return node.subtitle;
     }
     case 'critic_arena': {
-      if (state.latestCritic) {
-        const tag = state.latestCritic.status === 'approve' ? 'PASS' : 'REVISE';
-        return `${state.latestCritic.overallScore}/${state.latestCritic.passScore} ${tag}`;
+      const scores = verificationTrace?.scoreProgression;
+      if (scores && scores.length > 0 && !state.isReplaying) {
+        const finalScore = scores[scores.length - 1];
+        return scores.length > 1
+          ? `自检后提升至 ${finalScore} 分`
+          : `快检评估 ${finalScore} 分`;
       }
-      return '等待红蓝审稿';
+      if (state.latestCritic) {
+        return state.latestCritic.status === 'approve'
+          ? `复验通过，综合 ${state.latestCritic.overallScore} 分`
+          : `第 ${state.latestCritic.round} 轮检出 ${state.latestCritic.findings.length} 项待修补`;
+      }
+      return node.subtitle;
     }
     case 'proposal_stage': {
       if (state.guardrails) {
         const passed = state.guardrails.checks.filter((c) => c.status === 'pass').length;
-        return `护栏 ${passed}/${state.guardrails.checks.length} · 6 Diff`;
+        return `${passed}/${state.guardrails.checks.length} 项安全规则通过`;
       }
-      return '待暂存提案';
+      return node.subtitle;
     }
+    default:
+      return node.subtitle;
+  }
+}
+
+function getXrayBadgeForNode(
+  stepKey: ControlStepKey,
+  verificationTrace?: VerificationTrace | null,
+): string {
+  switch (stepKey) {
+    case 'cpsat_solve': {
+      const proofCount = verificationTrace?.constraintProofs.length ?? 0;
+      return proofCount > 0 ? `cpsat_solve · ${proofCount} proofs` : 'cpsat_solve';
+    }
+    case 'critic_arena': {
+      const rounds = verificationTrace?.roundsRun;
+      return rounds ? `critic_arena · ${rounds}r` : 'critic_arena';
+    }
+    case 'proposal_stage': {
+      const steps = verificationTrace?.musSteps.length ?? 0;
+      return steps > 0 ? `proposal_stage · ${steps} steps` : 'proposal_stage';
+    }
+    case 'snapshot_read':
+    case 'memory_calibrate':
+    case 'llm_draft':
+    default:
+      return stepKey;
+  }
+}
+
+function getInspectorHumanBullets(
+  stepKey: ControlStepKey,
+  node: GlassboxNodeState,
+  state: GlassboxEventState,
+  verificationTrace?: VerificationTrace | null,
+): string[] {
+  switch (stepKey) {
+    case 'snapshot_read': {
+      const bullets: string[] = ['读取目标当前阶段与任务清单，避免基于过期版本做排程。'];
+      if (typeof node.detail.completedLockedTasks === 'number') {
+        bullets.push(`已锁定 ${node.detail.completedLockedTasks} 项已完成任务，后续不会改动或删除。`);
+      }
+      return bullets;
+    }
+    case 'memory_calibrate': {
+      if (state.memoryRecall && state.memoryRecall.items.length > 0) {
+        return state.memoryRecall.items.map((item) => item.content);
+      }
+      return ['结合你过往的实际耗时与专注时段，修正过于乐观的排程预估。'];
+    }
+    case 'llm_draft': {
+      const bullets: string[] = ['根据优先级、目标周期和历史习惯拟定初步任务拆分。'];
+      if (Array.isArray(node.detail.appliedFixes)) {
+        for (const fix of node.detail.appliedFixes) {
+          if (typeof fix === 'string') bullets.push(`修订动作：${fix}`);
+        }
+      }
+      return bullets;
+    }
+    case 'cpsat_solve': {
+      const bullets: string[] = ['核验每周可用时长、单日上限及任务先后依赖，筛除超载方案。'];
+      if (typeof node.detail.w2PeakLoadPct === 'string') {
+        bullets.push(`修订后峰值周负载回落至 ${node.detail.w2PeakLoadPct}，满足日常专注节奏。`);
+      }
+      if (state.solverTelemetry) {
+        bullets.push(`已输出 ${state.solverTelemetry.variantsCount} 套不同节奏的可行候选方案。`);
+      }
+      return bullets;
+    }
+    case 'critic_arena': {
+      const scores = verificationTrace?.scoreProgression;
+      if (scores && scores.length > 0 && !state.isReplaying) {
+        return [
+          `共执行 ${verificationTrace.roundsRun} 轮对抗自检，质量评分轨迹：${scores.join(' → ')} 分。`,
+          `检出并自动修补 ${verificationTrace.challengerFindings.length} 项排程隐患。`,
+        ];
+      }
+      if (state.latestCritic) {
+        return [
+          `当前第 ${state.latestCritic.round} 轮自检得分 ${state.latestCritic.overallScore} 分（通过线 ${state.latestCritic.passScore} 分）。`,
+          state.latestCritic.status === 'approve'
+            ? '所有高风险项均已修补并复验通过。'
+            : `发现 ${state.latestCritic.findings.length} 项待优化风险，已退回重排。`,
+        ];
+      }
+      return ['从容量超载、依赖缓冲与单日上限等角度对排程进行自检。'];
+    }
+    case 'proposal_stage': {
+      if (state.guardrails) {
+        const passed = state.guardrails.checks.filter((c) => c.status === 'pass').length;
+        return [
+          `全部 ${passed}/${state.guardrails.checks.length} 项安全规则通过检查。`,
+          '变更仅暂存为待确认提案，需你亲自确认后才会写入计划。',
+        ];
+      }
+      return ['汇总全部调整项并生成可审查、可回退的待确认变更。'];
+    }
+    default:
+      return [node.subtitle];
   }
 }
 
@@ -811,15 +814,19 @@ export function CognitiveTopologyCanvas({
   state,
   selectedStepKey,
   onSelectStep,
+  verificationTrace,
+  xray = false,
   className,
 }: CognitiveTopologyCanvasProps) {
   const [internalSelected, setInternalSelected] = useState<ControlStepKey>('critic_arena');
   const [inspectorTab, setInspectorTab] = useState<'output' | 'input'>('output');
+  const [manualJsonOpen, setManualJsonOpen] = useState<boolean>(false);
   const [copiedTab, setCopiedTab] = useState<'input' | 'output' | null>(null);
   const [fitTrigger, setFitTrigger] = useState(0);
   const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const activeSelection: ControlStepKey = selectedStepKey ?? internalSelected;
+  const showRawJson = xray || manualJsonOpen;
 
   const handleSelectStep = useCallback(
     (stepKey: ControlStepKey) => {
@@ -832,7 +839,7 @@ export function CognitiveTopologyCanvas({
   );
 
   const selectedNode = state.nodes[activeSelection];
-  const selectedStatusMeta = STATUS_META[selectedNode.status];
+  const selectedStatusMeta = getStatusMeta(selectedNode.status);
   const SelectedIcon = STEP_ICONS[activeSelection];
 
   const completedNodesCount = useMemo(
@@ -851,8 +858,8 @@ export function CognitiveTopologyCanvas({
         id: stepKey,
         type: 'cognitiveStage',
         position: NODE_POSITIONS[stepKey],
-        width: 212,
-        height: 118,
+        initialWidth: 208,
+        initialHeight: xray ? 136 : 104,
         draggable: false,
         selectable: true,
         selected: activeSelection === stepKey,
@@ -860,17 +867,18 @@ export function CognitiveTopologyCanvas({
           stepKey,
           order: node.order,
           label: node.label,
-          subtitle: node.subtitle,
+          summary: getHumanSummaryForNode(stepKey, node, state, verificationTrace),
           status: node.status,
           durationMs: node.durationMs,
           revisionCount: node.revisionCount,
-          metricBadge: getMetricBadgeForNode(stepKey, node, state),
+          xray,
+          xrayBadge: getXrayBadgeForNode(stepKey, verificationTrace),
           isSelected: activeSelection === stepKey,
           onSelect: handleSelectStep,
         },
       };
     });
-  }, [activeSelection, handleSelectStep, state]);
+  }, [activeSelection, handleSelectStep, state, verificationTrace, xray]);
 
   const edges = useMemo<Edge<TelemetryEdgeData>[]>(() => {
     const isStepDone = (key: ControlStepKey) => {
@@ -942,8 +950,8 @@ export function CognitiveTopologyCanvas({
         targetHandle: spec.targetHandle,
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          width: 15,
-          height: 15,
+          width: 14,
+          height: 14,
           color: active
             ? 'var(--gb-cyan)'
             : completed
@@ -966,8 +974,8 @@ export function CognitiveTopologyCanvas({
       targetHandle: 'revise-in',
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        width: 16,
-        height: 16,
+        width: 14,
+        height: 14,
         color:
           feedbackActive || state.revisionLoops > 0
             ? 'var(--gb-amber)'
@@ -978,12 +986,17 @@ export function CognitiveTopologyCanvas({
         completed: state.revisionLoops > 0,
         isFeedback: true,
         revisionCount: Math.max(1, state.revisionLoops),
-        label: `Rev #${Math.max(1, state.revisionLoops)} 驳回重排`,
+        label: '红蓝自检 → 重排修订',
       },
     };
 
     return [...forwardEdges, feedbackEdge];
   }, [state.nodes, state.revisionLoops]);
+
+  const humanBullets = useMemo(
+    () => getInspectorHumanBullets(activeSelection, selectedNode, state, verificationTrace),
+    [activeSelection, selectedNode, state, verificationTrace],
+  );
 
   const activeJsonPayload =
     inspectorTab === 'output' ? selectedNode.outputPreview : selectedNode.inputPreview;
@@ -1001,282 +1014,188 @@ export function CognitiveTopologyCanvas({
   }, [formattedJson, inspectorTab]);
 
   return (
-    <section
-      aria-label="实时多智能体认知拓扑画布"
-      className={cn('gb-card gb-card-sheen p-4 sm:p-5', className)}
-    >
-      {/* Top Telemetry Strip */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-            style={{
-              background: 'var(--gb-cyan-soft)',
-              borderColor: 'color-mix(in oklch, var(--gb-cyan) 42%, transparent)',
-              color: 'var(--gb-cyan)',
-            }}
+    <section aria-label="推演过程拓扑" className={cn('space-y-4', className)}>
+      {/* Minimal Flat Section Header */}
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <GitBranch className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
+          <h3
+            className="text-sm font-semibold tracking-tight"
+            style={{ color: 'var(--gb-text)' }}
           >
-            <GitBranch className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3
-                className="truncate text-sm font-semibold tracking-tight sm:text-[15px]"
-                style={{ color: 'var(--gb-text)' }}
-              >
-                实时认知控制环拓扑 · Live Cognitive DAG
-              </h3>
-              <span
-                className="gb-nums inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
-                style={{
-                  background: state.isReplaying
-                    ? 'var(--gb-cyan-soft)'
-                    : 'var(--gb-emerald-soft)',
-                  border: state.isReplaying
-                    ? '1px solid color-mix(in oklch, var(--gb-cyan) 48%, transparent)'
-                    : '1px solid color-mix(in oklch, var(--gb-emerald) 40%, transparent)',
-                  color: state.isReplaying ? 'var(--gb-cyan)' : 'var(--gb-emerald)',
-                }}
-              >
-                <span
-                  className={cn(
-                    'h-1.5 w-1.5 rounded-full',
-                    state.isReplaying && 'animate-pulse',
-                  )}
-                  style={{
-                    backgroundColor: state.isReplaying
-                      ? 'var(--gb-cyan)'
-                      : 'var(--gb-emerald)',
-                  }}
-                />
-                {state.isReplaying ? 'LIVE STREAM' : 'CLOSED LOOP'}
-              </span>
-            </div>
-            <p
-              className="mt-0.5 text-[11px]"
-              style={{ color: 'var(--gb-text-muted)' }}
-            >
-              点击任意认知节点透视 Input / Output 遥测载荷 · 琥珀回流弧指示红蓝审稿自我修复闭环
-            </p>
-          </div>
+            排程推演步骤
+          </h3>
+          <span className="text-xs" style={{ color: 'var(--gb-text-muted)' }}>
+            点击任意步骤查看细节
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]"
-            style={{
-              background: 'var(--gb-surface-subtle)',
-              borderColor: 'var(--gb-border)',
-              color: 'var(--gb-text-secondary)',
-            }}
-          >
-            <CheckCircle2
-              className="h-3.5 w-3.5"
-              style={{ color: 'var(--gb-emerald)' }}
-            />
-            <span>
-              节点 {completedNodesCount}/{COGNITIVE_STEP_ORDER.length}
+        <div
+          className="flex flex-wrap items-center gap-3 text-xs"
+          style={{ color: 'var(--gb-text-secondary)' }}
+        >
+          <span className="gb-nums">
+            已完成 {completedNodesCount}/{COGNITIVE_STEP_ORDER.length} 步
+          </span>
+          {state.revisionLoops > 0 && (
+            <span style={{ color: 'var(--gb-amber)' }}>
+              自检修订 {state.revisionLoops} 轮
             </span>
-          </div>
-
-          <div
-            className="gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]"
-            style={{
-              background:
-                state.revisionLoops > 0
-                  ? 'var(--gb-amber-soft)'
-                  : 'var(--gb-surface-subtle)',
-              borderColor:
-                state.revisionLoops > 0
-                  ? 'color-mix(in oklch, var(--gb-amber) 45%, transparent)'
-                  : 'var(--gb-border)',
-              color:
-                state.revisionLoops > 0
-                  ? 'var(--gb-amber)'
-                  : 'var(--gb-text-secondary)',
-            }}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>自检回环 {state.revisionLoops} 次</span>
-          </div>
-
-          <div
-            className="gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]"
-            style={{
-              background: 'var(--gb-surface-subtle)',
-              borderColor: 'var(--gb-border)',
-              color: 'var(--gb-text-secondary)',
-            }}
-          >
-            <Clock3
-              className="h-3.5 w-3.5"
-              style={{ color: 'var(--gb-cyan)' }}
-            />
-            <span>总耗时 {state.totalDurationMs}ms</span>
-          </div>
+          )}
+          {xray && (
+            <span className="gb-nums" style={{ color: 'var(--gb-cyan)' }}>
+              总耗时 {state.totalDurationMs}ms
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Main Split: ReactFlow Canvas + Node Telemetry Inspector */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Left: @xyflow/react 13 Topology Viewport + Zero-Overlap Legend & Controls Footer */}
-        <div className="xl:col-span-8">
+      {/* Unified Single-Frame Split: ReactFlow Canvas + Flat Side/Inline Inspector */}
+      <div
+        className="gb-split-topology overflow-hidden rounded-xl border"
+        style={{
+          borderColor: 'var(--gb-border)',
+          backgroundColor: 'var(--gb-surface)',
+        }}
+      >
+        {/* Left: ReactFlow Canvas + Dedicated Bottom-Left Controls Footer */}
+        <div className="flex min-w-0 flex-col">
           <ReactFlowProvider>
             <div
-              className="gb-canvas-backdrop flex flex-col overflow-hidden rounded-xl border"
-              style={{
-                borderColor: 'var(--gb-border)',
-              }}
+              ref={canvasContainerRef}
+              className="gb-canvas-backdrop relative w-full overflow-hidden"
+              style={{ height: 416 }}
             >
-            <div ref={canvasContainerRef} className="relative w-full" style={{ height: 392 }}>
               <ReactFlow
                 nodes={nodes}
                 edges={edges}
                 nodeTypes={NODE_TYPES}
                 edgeTypes={EDGE_TYPES}
                 fitView
-                fitViewOptions={{ padding: 0.22, maxZoom: 1.04 }}
-                minZoom={0.5}
-                maxZoom={1.5}
+                fitViewOptions={TOPOLOGY_FIT_OPTIONS}
+                minZoom={0.45}
+                maxZoom={1.35}
                 nodesDraggable={false}
                 nodesConnectable={false}
                 elementsSelectable
                 elevateEdgesOnSelect={false}
                 panOnDrag
                 zoomOnScroll={false}
+                onInit={(instance) => {
+                  if (!IS_JSDOM) {
+                    window.requestAnimationFrame(() => {
+                      void instance.fitView({ ...TOPOLOGY_FIT_OPTIONS, duration: 0 });
+                    });
+                  }
+                }}
                 onNodeClick={(_event, node) => {
                   handleSelectStep(node.id as ControlStepKey);
                 }}
                 proOptions={{ hideAttribution: true }}
-                aria-label="认知执行拓扑画布"
+                aria-label="排程推演步骤画布"
               >
                 <TopologyViewportAutoFit
                   containerRef={canvasContainerRef}
                   fitTrigger={fitTrigger}
+                  xray={xray}
                 />
                 <Background
                   variant={BackgroundVariant.Dots}
-                  gap={18}
-                  size={1.2}
+                  gap={22}
+                  size={1}
                   color="var(--gb-grid-dot)"
                 />
               </ReactFlow>
             </div>
 
-            {/* Slim Unobstructed Legend + Zoom/Center Bar (outside ReactFlow viewport — zero node overlap) */}
+            {/* Dedicated Bottom Bar: Zoom Controls Cleanly Anchored Bottom-Left (Zero Overlap) */}
             <div
-              className="flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 text-[10.5px]"
+              className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2.5 text-[11px]"
               style={{
-                background: 'var(--gb-surface-subtle)',
+                backgroundColor: 'var(--gb-surface)',
                 borderColor: 'var(--gb-border)',
-                color: 'var(--gb-text-secondary)',
+                color: 'var(--gb-text-muted)',
               }}
             >
-              <div className="flex flex-wrap items-center gap-3">
+              <TopologyBottomLeftControls
+                onRecenter={() => setFitTrigger((prev) => prev + 1)}
+              />
+
+              <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: 'var(--gb-cyan)' }}
                   />
-                  推演流光
+                  推演进行
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: 'var(--gb-amber)' }}
                   />
-                  Critic 驳回回流
+                  自检修订
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: 'var(--gb-emerald)' }}
                   />
-                  通过锁定
+                  校验通过
                 </span>
               </div>
-
-              <div className="flex items-center gap-2.5">
-                <TopologyLegendControls
-                  onRecenter={() => setFitTrigger((prev) => prev + 1)}
-                />
-                <span
-                  className="gb-nums hidden text-[10px] 2xl:inline"
-                  style={{ color: 'var(--gb-text-muted)' }}
-                >
-                  AG-UI 6-Event Control Loop
-                </span>
-              </div>
-            </div>
             </div>
           </ReactFlowProvider>
         </div>
 
-        {/* Right: High-Density Node Telemetry Inspector */}
+        {/* Right / Bottom Inline Inspector (1px hairline separation, zero nested box frames) */}
         <aside
           aria-label="节点遥测透视器"
           data-testid="topology-node-inspector"
-          className="flex flex-col justify-between rounded-xl border p-3.5 xl:col-span-4"
+          className="gb-split-topology-aside flex min-w-0 flex-col p-5"
           style={{
-            background: 'var(--gb-surface-subtle)',
-            borderColor: 'var(--gb-border)',
-            minHeight: 422,
+            backgroundColor: 'var(--gb-surface)',
           }}
         >
           <AnimatePresence mode="wait">
             <motion.div
               key={selectedNode.stepKey}
-              initial={{ opacity: 0, y: 6 }}
+              initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
-              className="flex h-full flex-col"
+              transition={{ duration: 0.16 }}
+              className="flex h-full flex-col gap-4"
             >
-              {/* Inspector Header */}
+              {/* Selected Step Title */}
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <div
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
-                    style={{
-                      background: selectedStatusMeta.badgeBg,
-                      borderColor: selectedStatusMeta.badgeBorder,
-                      color: selectedStatusMeta.accentColor,
-                    }}
-                  >
-                    <SelectedIcon className="h-4 w-4" />
-                  </div>
+                  <SelectedIcon className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
                   <div className="min-w-0">
                     <div
-                      className="truncate text-[13px] font-semibold tracking-tight"
+                      className="truncate text-sm font-semibold tracking-tight"
                       style={{ color: 'var(--gb-text)' }}
                     >
-                      节点遥测 · {selectedNode.label}
+                      0{selectedNode.order} · {selectedNode.label}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-1.5">
-                      <code
-                        className="gb-nums rounded border px-1.5 py-0.5 text-[10px] font-medium"
-                        style={{
-                          background: 'var(--gb-surface-elevated)',
-                          borderColor: 'var(--gb-border)',
-                          color: 'var(--gb-cyan)',
-                        }}
-                      >
-                        {selectedNode.stepKey}
-                      </code>
-                      <span
-                        className="gb-nums text-[10px]"
-                        style={{ color: 'var(--gb-text-muted)' }}
-                      >
-                        Stage 0{selectedNode.order}
-                      </span>
-                    </div>
+                    {xray && (
+                      <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+                        <code className="gb-nums" style={{ color: 'var(--gb-cyan)' }}>
+                          {selectedNode.stepKey}
+                        </code>
+                        {typeof selectedNode.durationMs === 'number' && (
+                          <span className="gb-nums" style={{ color: 'var(--gb-text-muted)' }}>
+                            {selectedNode.durationMs}ms
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <span
-                  className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium"
                   style={{
-                    background: selectedStatusMeta.badgeBg,
+                    backgroundColor: selectedStatusMeta.badgeBg,
                     border: `1px solid ${selectedStatusMeta.badgeBorder}`,
                     color: selectedStatusMeta.accentColor,
                   }}
@@ -1285,305 +1204,142 @@ export function CognitiveTopologyCanvas({
                 </span>
               </div>
 
-              {/* Telemetry KPI Micro-Grid */}
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <div
-                  className="rounded-lg border px-2.5 py-1.5"
-                  style={{
-                    background: 'var(--gb-surface)',
-                    borderColor: 'var(--gb-border)',
-                  }}
-                >
-                  <div
-                    className="text-[9px] font-semibold uppercase tracking-wider"
-                    style={{ color: 'var(--gb-text-muted)' }}
-                  >
-                    耗时
-                  </div>
-                  <div
-                    className="gb-nums mt-0.5 text-xs font-semibold"
-                    style={{ color: 'var(--gb-text)' }}
-                  >
-                    {typeof selectedNode.durationMs === 'number'
-                      ? `${selectedNode.durationMs}ms`
-                      : '待执行'}
-                  </div>
-                </div>
-
-                <div
-                  className="rounded-lg border px-2.5 py-1.5"
-                  style={{
-                    background: 'var(--gb-surface)',
-                    borderColor: 'var(--gb-border)',
-                  }}
-                >
-                  <div
-                    className="text-[9px] font-semibold uppercase tracking-wider"
-                    style={{ color: 'var(--gb-text-muted)' }}
-                  >
-                    修订轮次
-                  </div>
-                  <div
-                    className="gb-nums mt-0.5 text-xs font-semibold"
-                    style={{
-                      color:
-                        selectedNode.revisionCount > 0
-                          ? 'var(--gb-amber)'
-                          : 'var(--gb-text)',
-                    }}
-                  >
-                    Rev #{selectedNode.revisionCount}
-                  </div>
-                </div>
-
-                <div
-                  className="rounded-lg border px-2.5 py-1.5"
-                  style={{
-                    background: 'var(--gb-surface)',
-                    borderColor: 'var(--gb-border)',
-                  }}
-                >
-                  <div
-                    className="text-[9px] font-semibold uppercase tracking-wider"
-                    style={{ color: 'var(--gb-text-muted)' }}
-                  >
-                    事件流
-                  </div>
-                  <div
-                    className="gb-nums mt-0.5 text-xs font-semibold"
-                    style={{ color: 'var(--gb-cyan)' }}
-                  >
-                    {state.eventLog.length} 帧
-                  </div>
-                </div>
-              </div>
-
-              {/* Contextual Live Domain Summary */}
-              {activeSelection === 'memory_calibrate' && state.memoryRecall && (
-                <div
-                  className="mt-3 rounded-lg border p-2.5"
-                  style={{
-                    background: 'var(--gb-surface)',
-                    borderColor:
-                      'color-mix(in oklch, var(--gb-violet) 38%, var(--gb-border))',
-                  }}
-                >
-                  <div className="flex items-center justify-between text-[11px] font-medium">
-                    <span style={{ color: 'var(--gb-violet)' }}>
-                      情景记忆召回 ({state.memoryRecall.items.length} 条)
-                    </span>
-                    {state.memoryRecall.optimismRatio !== undefined && (
-                      <span
-                        className="gb-nums font-semibold"
-                        style={{ color: 'var(--gb-amber)' }}
-                      >
-                        乐观偏差 {state.memoryRecall.optimismRatio.toFixed(2)}x
-                      </span>
-                    )}
-                  </div>
-                  <ul className="mt-1.5 space-y-1">
-                    {state.memoryRecall.items.slice(0, 2).map((item) => (
-                      <li
-                        key={item.memoryId}
-                        className="line-clamp-2 text-[11px] leading-snug"
-                        style={{ color: 'var(--gb-text-secondary)' }}
-                      >
-                        <span
-                          className="gb-nums mr-1 text-[10px] font-semibold"
-                          style={{ color: 'var(--gb-cyan)' }}
-                        >
-                          [{item.kind}]
-                        </span>
-                        {item.content}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {activeSelection === 'cpsat_solve' && state.solverTelemetry && (
-                <div
-                  className="mt-3 rounded-lg border p-2.5"
-                  style={{
-                    background: 'var(--gb-surface)',
-                    borderColor:
-                      'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))',
-                  }}
-                >
-                  <div className="flex items-center justify-between text-[11px]">
+              {/* Human Summary */}
+              <ul className="space-y-2 text-xs leading-relaxed" style={{ color: 'var(--gb-text-secondary)' }}>
+                {humanBullets.map((line, index) => (
+                  <li key={`${selectedNode.stepKey}-bullet-${index}`} className="flex items-start gap-2">
                     <span
-                      className="inline-flex items-center gap-1 font-semibold"
-                      style={{ color: 'var(--gb-emerald)' }}
-                    >
-                      <Activity className="h-3.5 w-3.5" />
-                      OR-Tools {state.solverTelemetry.solverStatus}
-                    </span>
-                    <span
-                      className="gb-nums text-[10px]"
-                      style={{ color: 'var(--gb-text-secondary)' }}
-                    >
-                      Gap {(state.solverTelemetry.optimalityGap * 100).toFixed(1)}% ·{' '}
-                      {state.solverTelemetry.variantsCount} Pareto 变体
+                      className="mt-1.5 h-1 w-1 shrink-0 rounded-full"
+                      style={{ backgroundColor: 'var(--gb-text-muted)' }}
+                    />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {/* X-Ray Constraint Proofs & MUS Steps Blueprint */}
+              {xray && verificationTrace && (
+                <div className="gb-xray-panel space-y-2.5 p-3 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span style={{ color: 'var(--gb-cyan)' }}>约束校验轨迹</span>
+                    <span style={{ color: 'var(--gb-text-muted)' }}>
+                      {verificationTrace.constraintProofs.length} 条规则
                     </span>
                   </div>
-                </div>
-              )}
-
-              {activeSelection === 'critic_arena' && state.latestCritic && (
-                <div
-                  className="mt-3 rounded-lg border p-2.5"
-                  style={{
-                    background: 'var(--gb-surface)',
-                    borderColor:
-                      state.latestCritic.status === 'approve'
-                        ? 'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))'
-                        : 'color-mix(in oklch, var(--gb-amber) 44%, var(--gb-border))',
-                  }}
-                >
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span
-                      className="font-semibold"
-                      style={{ color: 'var(--gb-text)' }}
-                    >
-                      Round {state.latestCritic.round}/{state.latestCritic.maxRounds} 裁判结论
-                    </span>
-                    <span
-                      className="gb-nums font-semibold"
-                      style={{
-                        color:
-                          state.latestCritic.status === 'approve'
-                            ? 'var(--gb-emerald)'
-                            : 'var(--gb-amber)',
-                      }}
-                    >
-                      {state.latestCritic.overallScore} / {state.latestCritic.passScore} (
-                      {state.latestCritic.status.toUpperCase()})
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {activeSelection === 'proposal_stage' && state.guardrails && (
-                <div
-                  className="mt-3 rounded-lg border p-2.5"
-                  style={{
-                    background: 'var(--gb-surface)',
-                    borderColor:
-                      'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))',
-                  }}
-                >
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span
-                      className="inline-flex items-center gap-1 font-semibold"
-                      style={{ color: 'var(--gb-emerald)' }}
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      确定性护栏 {state.guardrails.overall.toUpperCase()}
-                    </span>
-                    <span
-                      className="gb-nums text-[10px]"
-                      style={{ color: 'var(--gb-text-secondary)' }}
-                    >
-                      {state.guardrails.checks.filter((c) => c.status === 'pass').length}/
-                      {state.guardrails.checks.length} PASS (L0-L3)
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Input / Output JSON Tabs */}
-              <div className="mt-3 flex min-h-0 flex-1 flex-col">
-                <div className="flex items-center justify-between gap-2">
-                  <div
-                    role="tablist"
-                    aria-label="节点载荷视图"
-                    className="inline-flex rounded-lg border p-0.5"
-                    style={{
-                      background: 'var(--gb-surface)',
-                      borderColor: 'var(--gb-border)',
-                    }}
-                  >
-                    {(['output', 'input'] as const).map((tab) => {
-                      const active = inspectorTab === tab;
+                  <div className="flex flex-wrap gap-1.5">
+                    {verificationTrace.constraintProofs.map((proof) => {
+                      const tone = formatProofStatus(proof.status);
                       return (
-                        <button
-                          key={tab}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => setInspectorTab(tab)}
-                          className="gb-nums relative cursor-pointer rounded-md px-2.5 py-1 text-[10px] font-semibold transition-colors"
-                          style={{
-                            color: active
-                              ? 'var(--gb-text)'
-                              : 'var(--gb-text-muted)',
-                          }}
+                        <span
+                          key={proof.rule}
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px]"
+                          style={{ backgroundColor: tone.bg, color: tone.color }}
                         >
-                          {active && (
-                            <motion.span
-                              layoutId="inspector-json-tab-pill"
-                              className="absolute inset-0 rounded-md"
-                              style={{
-                                background: 'var(--gb-surface-elevated)',
-                                border: '1px solid var(--gb-border-strong)',
-                              }}
-                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                            />
-                          )}
-                          <span className="relative z-10">
-                            {tab === 'output' ? 'Output JSON' : 'Input JSON'}
-                          </span>
-                        </button>
+                          <span>{proof.rule}</span>
+                          <span>×{proof.checkedCount}</span>
+                        </span>
                       );
                     })}
                   </div>
+                  {verificationTrace.musSteps.length > 0 && (
+                    <div
+                      className="border-t pt-2 text-[10.5px] leading-relaxed"
+                      style={{
+                        borderColor: 'var(--gb-border)',
+                        color: 'var(--gb-text-secondary)',
+                      }}
+                    >
+                      {verificationTrace.musSteps.join(' → ')}
+                    </div>
+                  )}
+                </div>
+              )}
 
+              {/* Toggleable Raw JSON Payload (Auto-expanded in X-Ray mode) */}
+              <div className="mt-auto border-t pt-3" style={{ borderColor: 'var(--gb-border)' }}>
+                {!xray && (
                   <button
                     type="button"
-                    onClick={handleCopyJson}
-                    className="gb-nums inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors"
-                    style={{
-                      background: 'var(--gb-surface)',
-                      borderColor: 'var(--gb-border-strong)',
-                      color: 'var(--gb-text-secondary)',
-                    }}
-                  >
-                    {copiedTab === inspectorTab ? (
-                      <>
-                        <Check className="h-3 w-3" style={{ color: 'var(--gb-emerald)' }} />
-                        已复制
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        复制 JSON
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div
-                  className="gb-scroll mt-2 flex-1 overflow-auto rounded-lg border p-2.5"
-                  style={{
-                    background: 'var(--gb-code-bg)',
-                    borderColor: 'var(--gb-border)',
-                    maxHeight: 168,
-                  }}
-                >
-                  <div
-                    className="gb-nums mb-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-wider"
+                    onClick={() => setManualJsonOpen((prev) => !prev)}
+                    className="inline-flex w-full cursor-pointer items-center justify-between text-xs font-medium transition-colors hover:text-[var(--gb-text)]"
                     style={{ color: 'var(--gb-text-muted)' }}
                   >
-                    <Terminal className="h-3 w-3" />
-                    {inspectorTab === 'output' ? 'step.output_preview' : 'step.input_preview'}
+                    <span className="inline-flex items-center gap-1.5">
+                      <Terminal className="h-3.5 w-3.5" />
+                      查看原始输入输出
+                    </span>
+                    {manualJsonOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                )}
+
+                {showRawJson && (
+                  <div className={cn(!xray && 'mt-2.5')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div
+                        role="tablist"
+                        aria-label="原始载荷切换"
+                        className="inline-flex items-center gap-1"
+                      >
+                        {(['output', 'input'] as const).map((tab) => {
+                          const active = inspectorTab === tab;
+                          return (
+                            <button
+                              key={tab}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setInspectorTab(tab)}
+                              className="gb-nums cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition-colors"
+                              style={{
+                                backgroundColor: active
+                                  ? 'var(--gb-surface-elevated)'
+                                  : 'transparent',
+                                color: active ? 'var(--gb-text)' : 'var(--gb-text-muted)',
+                              }}
+                            >
+                              {tab === 'output' ? 'Output' : 'Input'}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={handleCopyJson}
+                        className="inline-flex cursor-pointer items-center gap-1 text-[11px] transition-colors hover:text-[var(--gb-text)]"
+                        style={{ color: 'var(--gb-text-muted)' }}
+                      >
+                        {copiedTab === inspectorTab ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" style={{ color: 'var(--gb-emerald)' }} />
+                            已复制
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            复制
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <div
+                      className="gb-scroll gb-xray-panel mt-2 overflow-auto p-2.5"
+                      style={{ maxHeight: 152 }}
+                    >
+                      <pre
+                        className="gb-nums whitespace-pre-wrap break-all text-[10.5px] leading-relaxed"
+                        style={{ color: 'var(--gb-text-secondary)' }}
+                      >
+                        {formattedJson}
+                      </pre>
+                    </div>
                   </div>
-                  <pre
-                    className="gb-nums whitespace-pre-wrap break-all text-[10.5px] leading-relaxed"
-                    style={{ color: 'var(--gb-text-secondary)' }}
-                  >
-                    {formattedJson}
-                  </pre>
-                </div>
+                )}
               </div>
             </motion.div>
           </AnimatePresence>

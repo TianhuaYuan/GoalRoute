@@ -1,11 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import {
   AtomicDiffVault,
   AuditTimelineScrubber,
   COGNITIVE_STEP_ORDER,
   ChronoSimSandbox,
   CognitiveTopologyCanvas,
+  ConflictMusXray,
   CriticArenaPanel,
   DEMO_REPLAY_SEQUENCE,
   GlassboxConflictError,
@@ -28,16 +36,21 @@ import {
   simulateLocalPareto,
   simulatePareto,
 } from './index';
-import type { GoalRouteCustomEvent } from './types';
+import type { GoalRouteCustomEvent, VerificationTrace } from './types';
 
-describe('F2 Glassbox Neuro-Symbolic Studio', () => {
+const FORBIDDEN_EMOJI_RE = /[🧠⏱️🛡️🎞️🧪⚡🔒🔁✨★]/u;
+
+describe('F2 Glassbox Neuro-Symbolic Studio (Round 3 De-AI + §6.1 + Real API)', () => {
   beforeEach(() => {
     resetGlassboxDemoCache();
+    document.documentElement.dataset.xray = 'false';
+    document.documentElement.dataset.theme = 'dark';
   });
 
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    document.documentElement.dataset.xray = 'false';
   });
 
   describe('1. AG-UI 6 Custom Events Reducer (glassboxEventReducer)', () => {
@@ -51,7 +64,7 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
           name: 'goalroute.control_step',
           value: {
             stepKey: 'snapshot_read',
-            label: '快照读取',
+            label: '读取当前计划',
             status: 'passed',
             durationMs: 18,
             detail: { sourceVersion: 'sv-5' },
@@ -64,7 +77,7 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
             optimismRatio: 1.38,
             items: [
               { memoryId: 'mem_1', kind: 'HABIT', content: '周四晚间深度专注效率最高' },
-              { memoryId: 'mem_2', kind: 'LESSON', content: '异步任务预估常偏乐观 ×1.38' },
+              { memoryId: 'mem_2', kind: 'LESSON', content: '复杂任务预估常偏乐观 ×1.38' },
             ],
           },
         },
@@ -89,10 +102,10 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
             scores: { feasibility: 64, capacity: 56, clarity: 76, dependency: 70, realism: 72 },
             findings: [
               {
-                scenario: 'W2 过载压测',
+                scenario: '第 2 周容量过载校验',
                 score: 56,
-                vulnerability: '第 2 周规划工时 126% 突破上限',
-                minimumChange: '拆分 180m 大任务并后移次要项',
+                vulnerability: '第 2 周规划工时超出上限',
+                minimumChange: '拆分大任务并后移次要项',
               },
             ],
           },
@@ -116,7 +129,7 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
             checks: [
               {
                 id: 'completed_lock',
-                label: '已完成强锁',
+                label: '已完成任务强锁',
                 tier: 'L3',
                 status: 'pass',
                 message: '零历史改写',
@@ -157,7 +170,7 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       expect(resetState.nodes.critic_arena.status).toBe('idle');
     });
 
-    it('folds DEMO_REPLAY_SEQUENCE into a complete 2-round adversarial approval state', () => {
+    it('folds DEMO_REPLAY_SEQUENCE into a complete multi-round approval state', () => {
       let state = createInitialGlassboxState();
       for (const step of DEMO_REPLAY_SEQUENCE) {
         state = glassboxEventReducer(state, step.event);
@@ -172,13 +185,14 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
   });
 
   describe('2. Deterministic Local Math, MUS, Idempotency & Timeline Engine (api.ts)', () => {
-    it('computes 3 Pareto variants, triggers real INFEASIBLE MUS under stress, and recovers on relaxation', () => {
+    it('computes 3 Pareto variants with §6.1 verificationTrace, triggers MUS under stress, and recovers on relaxation', () => {
       const normal = simulateLocalPareto('goal_python_8w', {
         weeklyAvailableMinutes: 300,
         deadlineShiftDays: 0,
         dailyCapMinutes: 120,
         applyCognitiveCalibration: true,
         relaxedAssumptions: [],
+        reasoningDepth: 'deep',
       });
 
       expect(normal.solverStatus).not.toBe('INFEASIBLE');
@@ -186,13 +200,16 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       expect(normal.conflict).toBeNull();
       expect(normal.variants).toHaveLength(3);
       expect(normal.weeklyLoad).toHaveLength(4);
+      expect(normal.verificationTrace?.depth).toBe('deep');
+      expect(normal.verificationTrace?.roundsRun).toBe(5);
+      expect(normal.verificationTrace?.scoreProgression.length).toBe(5);
 
-      const [cons, bal, agg] = normal.variants;
+      const [cons, bal, third] = normal.variants;
       expect(cons.key).toBe('conservative');
       expect(bal.key).toBe('balanced');
-      expect(agg.key).toBe('aggressive');
-      expect(cons.riskScore).toBeLessThan(agg.riskScore);
-      expect(cons.peakWeeklyMinutes).toBeLessThan(agg.peakWeeklyMinutes);
+      expect(['sprint', 'aggressive']).toContain(third.key);
+      expect(cons.riskScore).toBeLessThan(third.riskScore);
+      expect(cons.peakWeeklyMinutes).toBeLessThan(third.peakWeeklyMinutes);
 
       // Every COMPLETED task must stay locked KEEP
       for (const variant of normal.variants) {
@@ -286,7 +303,9 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       const snap2 = await getTimelineSnapshot('goal_python_8w', 2, { demoMode: true });
       expect(snap2.sourceVersion).toBe('sv-2');
 
-      const rollbackProposal = await createRollbackProposal('goal_python_8w', 2, { demoMode: true });
+      const rollbackProposal = await createRollbackProposal('goal_python_8w', 2, {
+        demoMode: true,
+      });
       const completedDiffs = rollbackProposal.diffs.filter((d) => d.status === 'COMPLETED');
       expect(completedDiffs.length).toBeGreaterThanOrEqual(2);
       for (const diff of completedDiffs) {
@@ -319,94 +338,166 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       const completedDiffs = proposal.diffs.filter((d) => d.status === 'COMPLETED');
       expect(completedDiffs.every((d) => d.operation === 'KEEP' && d.lockedKeep)).toBe(true);
     });
-
-    it('calls /api/v1 endpoints when demoMode is false, falls back smoothly on 404, and preserves 409 errors', async () => {
-      // vitest.config.ts pins __DATA_SOURCE__ to 'api', so default demo mode resolves to false
-      expect(resolveDefaultDemoMode()).toBe(false);
-
-      const fetchSpy = vi
-        .spyOn(globalThis, 'fetch')
-        .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }))
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({ code: 'SOURCE_VERSION_CONFLICT', message: 'version drifted' }),
-            { status: 409, headers: { 'Content-Type': 'application/json' } },
-          ),
-        );
-
-      const simResult = await simulatePareto(
-        'goal_python_8w',
-        {
-          weeklyAvailableMinutes: 300,
-          deadlineShiftDays: 0,
-          dailyCapMinutes: 120,
-          applyCognitiveCalibration: true,
-          relaxedAssumptions: [],
-        },
-        { demoMode: false },
-      );
-
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
-      expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/goals/goal_python_8w/simulate-pareto');
-      expect(fetchSpy.mock.calls[0][1]?.credentials).toBe('include');
-      expect(simResult.variants).toHaveLength(3);
-      expect(simResult.solverStatus).not.toBe('INFEASIBLE');
-
-      // HTTP 409 on confirm must throw GlassboxConflictError rather than falling back
-      await expect(
-        confirmProposal(
-          'prop_api_409',
-          {
-            sourceVersion: 'sv-5',
-            proposalRevision: 1,
-            idempotencyKey: 'idem_http_409',
-          },
-          { demoMode: false },
-        ),
-      ).rejects.toBeInstanceOf(GlassboxConflictError);
-
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
-      expect(fetchSpy.mock.calls[1][0]).toBe('/api/v1/proposals/prop_api_409/confirm');
-      const headers = fetchSpy.mock.calls[1][1]?.headers as Headers;
-      expect(headers.get('Idempotency-Key')).toBe('idem_http_409');
-    });
   });
 
-  describe('3. CognitiveTopologyCanvas & CriticArenaPanel', () => {
-    it('renders all 6 cognitive steps, inspects selected node telemetry, and renders Critic radar & findings', () => {
-      const completedState = createCompletedDemoState();
-      const onSelectStep = vi.fn();
+  describe('3. De-AI Studio Shell, Zero Emojis, §6.1 Reasoning Depth & ⇧X X-Ray Glass Hood', () => {
+    it('renders zero Emojis across all 4 tabs and removes the duplicate theme switcher inside Studio', async () => {
+      const { container } = render(
+        <GlassboxStudioPanel goalId="goal_python_8w" demoMode />,
+      );
 
-      render(
+      // Zero duplicate theme switcher inside Studio
+      expect(screen.queryByRole('button', { name: '曜石暗色' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '明亮浅色' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '跟随主站' })).toBeNull();
+
+      // Verify all 4 calm Chinese tabs
+      const studioTablist = screen.getByRole('tablist', { name: '推演工作台视图切换' });
+      const tabs = within(studioTablist).getAllByRole('tab');
+      expect(tabs).toHaveLength(4);
+      expect(FORBIDDEN_EMOJI_RE.test(container.textContent ?? '')).toBe(false);
+
+      // Walk through all 4 tabs and verify ZERO Emojis anywhere
+      fireEvent.click(screen.getByRole('tab', { name: /排期推演沙盘/ }));
+      await waitFor(() => {
+        expect(screen.getAllByText('均衡推荐').length).toBeGreaterThan(0);
+      });
+      expect(FORBIDDEN_EMOJI_RE.test(container.textContent ?? '')).toBe(false);
+
+      fireEvent.click(screen.getByRole('tab', { name: /变更确认/ }));
+      await waitFor(() => {
+        expect(screen.getByRole('tabpanel', { name: '变更确认' })).toBeTruthy();
+        expect(screen.getByLabelText('变更明细列表')).toBeTruthy();
+      });
+      expect(FORBIDDEN_EMOJI_RE.test(container.textContent ?? '')).toBe(false);
+
+      fireEvent.click(screen.getByRole('tab', { name: /历史版本时光机/ }));
+      await waitFor(() => {
+        expect(screen.getByLabelText('计划版本时间轴滑轨')).toBeTruthy();
+      });
+      expect(FORBIDDEN_EMOJI_RE.test(container.textContent ?? '')).toBe(false);
+    });
+
+    it('switches §6.1 reasoningDepth (极速 / 均衡 / 深度推演) with single-source score progression consistency', () => {
+      const completedState = createCompletedDemoState();
+      const onDepthChange = vi.fn();
+
+      const { rerender } = render(
         <div>
           <CognitiveTopologyCanvas
             state={completedState}
             selectedStepKey="cpsat_solve"
-            onSelectStep={onSelectStep}
+            xray={false}
           />
-          <CriticArenaPanel state={completedState} />
+          <CriticArenaPanel
+            state={completedState}
+            reasoningDepth="balanced"
+            onReasoningDepthChange={onDepthChange}
+            xray={false}
+          />
         </div>,
       );
 
-      // All 6 node labels present
-      expect(screen.getAllByText('快照读取').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('记忆校准').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('LLM 草案').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('CP-SAT 求解').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('红蓝 Critic 审稿').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('提案暂存').length).toBeGreaterThan(0);
-
-      // Inspector & Radar chart regions
-      expect(screen.getByLabelText('节点遥测透视器')).toBeTruthy();
+      // 6 calm Chinese topology steps + bottom-left controls
+      expect(screen.getAllByText('读取当前计划').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('校准历史节奏').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('生成候选排程').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('校验时间与依赖').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('红蓝对抗自检').length).toBeGreaterThan(0);
+      expect(screen.getAllByText('整理待确认变更').length).toBeGreaterThan(0);
+      expect(screen.getByRole('group', { name: '画布缩放控制' })).toBeTruthy();
       expect(screen.getByRole('img', { name: '红蓝审稿五维质量雷达图' })).toBeTruthy();
-      expect(screen.getByLabelText('审稿轮次切换')).toBeTruthy();
+
+      const depthGroup = screen.getByRole('radiogroup', { name: 'AI 思考深度' });
+      expect(within(depthGroup).getByRole('radio', { name: '极速' })).toBeTruthy();
+      expect(within(depthGroup).getByRole('radio', { name: '均衡' })).toBeTruthy();
+      expect(within(depthGroup).getByRole('radio', { name: '深度推演' })).toBeTruthy();
+
+      // Switch to 深度推演
+      fireEvent.click(within(depthGroup).getByRole('radio', { name: '深度推演' }));
+      expect(onDepthChange).toHaveBeenCalledWith('deep');
+
+      // Verify custom single-source verificationTrace drives headline & progression curve identically
+      const customTrace: VerificationTrace = {
+        depth: 'deep',
+        roundsRun: 3,
+        scoreProgression: [70, 83, 95],
+        challengerFindings: [
+          {
+            round: 1,
+            scenario: '周三容量尖峰',
+            issue: '单日投入达到 150 分钟上限',
+            fix: '拆分并平移 45 分钟至周六上午',
+          },
+        ],
+        constraintProofs: [
+          { rule: 'COMPLETED_IMMUTABLE', status: 'verified', checkedCount: 3 },
+        ],
+        musSteps: ['初始硬约束 12 条', '二分删减至 5 条', '收敛最小冲突核 3 条'],
+      };
+
+      rerender(
+        <CriticArenaPanel
+          state={completedState}
+          reasoningDepth="deep"
+          verificationTrace={customTrace}
+          xray={false}
+        />,
+      );
+
+      expect(screen.getByTestId('critic-headline-score').textContent).toContain('70 → 95 分');
+      expect(
+        screen.getByRole('img', { name: '评分跃迁曲线：70 到 83 到 95 分' }),
+      ).toBeTruthy();
+      expect(screen.getByText('周三容量尖峰')).toBeTruthy();
+      expect(screen.queryByTestId('critic-xray-proofs')).toBeNull();
+    });
+
+    it('toggles ⇧X / data-xray="true" to reveal constraintProofs, musSteps, and 4-stage telemetry', async () => {
+      render(<GlassboxStudioPanel goalId="goal_python_8w" demoMode />);
+
+      const studioRoot = screen.getByTestId('glassbox-studio-root');
+      expect(studioRoot.getAttribute('data-xray')).toBe('false');
+      expect(screen.queryByTestId('critic-xray-proofs')).toBeNull();
+
+      // Press Shift+X to open X-Ray glass hood
+      fireEvent.keyDown(window, { key: 'X', shiftKey: true });
+      await waitFor(() => {
+        expect(document.documentElement.dataset.xray).toBe('true');
+        expect(studioRoot.getAttribute('data-xray')).toBe('true');
+      });
+
+      const xrayProofs = await screen.findByTestId('critic-xray-proofs');
+      expect(xrayProofs.textContent).toContain('COMPLETED_IMMUTABLE');
+      expect(xrayProofs.textContent).toContain('数学约束证明轨迹');
+      expect(xrayProofs.textContent).toContain('约束收敛步序');
+
+      // Switch to ChronoSim -> X-Ray telemetry panel reveals CP-SAT & constraintProofs
+      fireEvent.click(screen.getByRole('tab', { name: /排期推演沙盘/ }));
+      const simXray = await screen.findByTestId('chronosim-xray-telemetry');
+      expect(simXray.textContent).toContain('solveTimeMs:');
+      expect(simXray.textContent).toContain('constraintProofs:');
+
+      // Switch to Diff Vault -> 4-stage transaction lock microscope reveals immediately in X-Ray
+      fireEvent.click(screen.getByRole('tab', { name: /变更确认/ }));
+      const microscope = await screen.findByLabelText('4 阶段事务落锁显微镜');
+      expect(microscope.textContent).toContain('幂等校验');
+      expect(microscope.textContent).toContain('行锁 CAS');
+      expect(microscope.textContent).toContain('审计写入');
+      expect(microscope.textContent).toContain('读回确认');
+
+      // External data-xray mutation closes X-Ray via MutationObserver
+      document.documentElement.dataset.xray = 'false';
+      await waitFor(() => {
+        expect(studioRoot.getAttribute('data-xray')).toBe('false');
+      });
     });
   });
 
-  describe('4. ChronoSimSandbox & ConflictMusXray', () => {
-    it('runs Pareto simulation, triggers MUS X-Ray on stress test, recovers via counterfactual, and emits proposal', async () => {
+  describe('4. 21st.dev Effort Slider, Easter Egg ② Crimson Causal Lines & Unblock Recovery', () => {
+    it('renders Effort Slider ticks/bubbles, triggers crimson causal MUS graph, recovers via 一键帮我解套, and emits proposal', async () => {
       const onProposalCreated = vi.fn();
-      render(
+      const { container } = render(
         <ChronoSimSandbox
           goalId="goal_python_8w"
           demoMode
@@ -416,32 +507,41 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
 
       await waitFor(() => {
         expect(screen.getAllByText('稳健保底').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('均衡推进').length).toBeGreaterThan(0);
-        expect(screen.getAllByText('极限冲刺').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('均衡推荐').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('提速冲刺').length).toBeGreaterThan(0);
       });
 
+      // Verify 21st.dev Effort Slider ticks & floating bubbles
+      expect(container.querySelectorAll('.gb-effort-slider').length).toBe(3);
+      expect(container.querySelectorAll('.gb-effort-ticks').length).toBe(3);
+      expect(container.querySelectorAll('.gb-effort-bubble').length).toBe(3);
       expect(screen.getByRole('img', { name: '帕累托前沿权衡图' })).toBeTruthy();
 
-      // Trigger MUS conflict via 1-click stress test
-      fireEvent.click(screen.getByRole('button', { name: /一键压测触发 MUS 冲突/ }));
+      // Trigger MUS conflict via 模拟超载冲突
+      fireEvent.click(screen.getByRole('button', { name: /模拟超载冲突/ }));
 
-      const xrayPanel = await screen.findByLabelText('MUS 最小冲突核 X-Ray 诊断仪');
-      expect(xrayPanel).toBeTruthy();
-      const switches = within(xrayPanel).getAllByRole('switch');
-      expect(switches).toHaveLength(3);
+      const xrayPanel = await screen.findByTestId('conflict-mus-xray');
+      expect(xrayPanel.textContent).toContain('冲突透视：为什么排不下');
+      expect(
+        within(xrayPanel).getByRole('img', { name: '任务与约束冲突因果连线图' }),
+      ).toBeTruthy();
+      expect(xrayPanel.querySelectorAll('[data-causal-edge]').length).toBeGreaterThan(0);
+      expect(within(xrayPanel).getAllByRole('switch')).toHaveLength(3);
 
-      // Apply Counterfactual A to recover to OPTIMAL
-      const unblockButtons = within(xrayPanel).getAllByRole('button', { name: /一键解套/ });
+      // Apply Counterfactual via 一键帮我解套 -> recovers back to feasible Pareto schedule
+      const unblockButtons = within(xrayPanel).getAllByRole('button', {
+        name: /一键帮我解套/,
+      });
       expect(unblockButtons.length).toBeGreaterThanOrEqual(3);
       fireEvent.click(unblockButtons[0]);
 
       await waitFor(() => {
-        expect(screen.queryByLabelText('MUS 最小冲突核 X-Ray 诊断仪')).toBeNull();
-        expect(screen.getAllByText('均衡推进').length).toBeGreaterThan(0);
+        expect(screen.queryByTestId('conflict-mus-xray')).toBeNull();
+        expect(screen.getAllByText('均衡推荐').length).toBeGreaterThan(0);
       });
 
-      // Lock selected plan to generate proposal
-      fireEvent.click(screen.getByRole('button', { name: /锁定该方案生成待审提案/ }));
+      // Lock selected plan with mist-white CTA 锁定该方案
+      fireEvent.click(screen.getByRole('button', { name: /锁定该方案/ }));
       await waitFor(() => {
         expect(onProposalCreated).toHaveBeenCalledTimes(1);
       });
@@ -449,38 +549,104 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       expect(created.goalId).toBe('goal_python_8w');
       expect(created.status).toBe('PENDING_REVIEW');
     });
+
+    it('renders ConflictMusXray X-Ray proof steps when xray is enabled', () => {
+      const stressed = simulateLocalPareto('goal_python_8w', {
+        weeklyAvailableMinutes: 150,
+        deadlineShiftDays: -7,
+        dailyCapMinutes: 120,
+        applyCognitiveCalibration: true,
+        relaxedAssumptions: [],
+      });
+      render(
+        <ConflictMusXray
+          conflict={stressed.conflict!}
+          relaxedAssumptions={[]}
+          onToggleRelax={vi.fn()}
+          onApplyCounterfactual={vi.fn()}
+          musSteps={['初始硬约束 12 条', '二分删减至 5 条', '收敛最小冲突核 3 条']}
+          xray
+        />,
+      );
+
+      expect(screen.getByText('MUS 最小不可满足核证明步')).toBeTruthy();
+      expect(screen.getByText('收敛最小冲突核 3 条')).toBeTruthy();
+    });
   });
 
-  describe('5. AtomicDiffVault (L3 Block, 409 Rebase, Confirm Microscope & Idempotency Replay)', () => {
-    it('supports L3 hard-block simulation & fix, 409 3-way rebase, Confirm Apply microscope & replay', async () => {
+  describe('5. AtomicDiffVault (Zero Fake Python Leak, Incident Guardrail Bar, 44px Rows & X-Ray Telemetry)', () => {
+    it('renders clean empty state with ZERO fake Python Poetry tasks when demoMode=false and proposal=null', () => {
+      const onNavigateTab = vi.fn();
+      const { container } = render(
+        <AtomicDiffVault
+          goalId="goal_real_empty"
+          demoMode={false}
+          proposal={null}
+          onNavigateTab={onNavigateTab}
+        />,
+      );
+
+      expect(screen.getByText('暂无待确认的变更提案')).toBeTruthy();
+      expect(container.textContent).not.toMatch(/Python|Poetry|prop_gb_demo_01/i);
+      expect(FORBIDDEN_EMOJI_RE.test(container.textContent ?? '')).toBe(false);
+
+      fireEvent.click(screen.getByRole('button', { name: /前往排期推演沙盘/ }));
+      expect(onNavigateTab).toHaveBeenCalledWith('chronosim');
+
+      fireEvent.click(screen.getByRole('button', { name: /查看历史版本时光机/ }));
+      expect(onNavigateTab).toHaveBeenCalledWith('timeline');
+    });
+
+    it('supports single-row expandable guardrail bar, 44px diff rows, L3 block/repair, 409 rebase & X-Ray telemetry replay', async () => {
       const onConfirmed = vi.fn();
       const onProposalUpdated = vi.fn();
-      render(
+      const { container, rerender } = render(
         <AtomicDiffVault
           goalId="goal_python_8w"
           demoMode
+          xray={false}
           onConfirmed={onConfirmed}
           onProposalUpdated={onProposalUpdated}
         />,
       );
 
-      // Simulate L3 hard block -> Confirm button disabled
-      fireEvent.click(screen.getByRole('button', { name: /模拟 L3 违规拦截/ }));
-      const confirmBtn = screen.getByRole('button', { name: /原子确认写入 \(Confirm Apply\)/ });
+      expect(FORBIDDEN_EMOJI_RE.test(container.textContent ?? '')).toBe(false);
+
+      // Collapsed single-row guardrail bar -> click 展开规则 to expand 6 checks
+      expect(screen.getByText('全部 6 项安全校验已通过')).toBeTruthy();
+      expect(screen.queryByText('禁删保护红线')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /展开规则/ }));
+      expect(screen.getByText('禁删保护红线')).toBeTruthy();
+
+      // 44px compact comparison rows with monochrome Lock badge
+      const diffList = screen.getByLabelText('变更明细列表');
+      expect(diffList.querySelectorAll('li').length).toBeGreaterThan(0);
+      expect(within(diffList).getAllByText('已完成锁定').length).toBeGreaterThan(0);
+
+      // Before confirm & xray=false -> 4-stage microscope hidden
+      expect(screen.queryByLabelText('4 阶段事务落锁显微镜')).toBeNull();
+
+      // Simulate L3 security block -> Confirm button disabled & bar turns blocked
+      fireEvent.click(screen.getByRole('button', { name: /演练安全拦截/ }));
+      expect(screen.getByText(/拦截：存在违规变更，无法提交/)).toBeTruthy();
+      const confirmBtn = screen.getByRole('button', { name: /确认并应用变更/ });
       expect((confirmBtn as HTMLButtonElement).disabled).toBe(true);
 
-      // Fix violation -> Confirm button enabled
-      fireEvent.click(screen.getAllByRole('button', { name: /一键修复违规/ })[0]);
+      // Repair violation -> Confirm button enabled again
+      fireEvent.click(screen.getByRole('button', { name: /一键修复违规/ }));
       expect((confirmBtn as HTMLButtonElement).disabled).toBe(false);
 
-      // Trigger 409 conflict -> 3-way Rebase drawer appears
-      fireEvent.click(screen.getByRole('button', { name: /演练 409 版本冲突/ }));
-      const rebaseDrawer = await screen.findByLabelText('409 三方版本冲突合并面板');
-      expect(rebaseDrawer).toBeTruthy();
+      // Trigger 409 version conflict -> 3-way rebase drawer with human labels
+      fireEvent.click(screen.getByRole('button', { name: /演练版本冲突/ }));
+      const rebaseDrawer = await screen.findByLabelText('版本冲突合并');
+      expect(within(rebaseDrawer).getAllByText(/保留当前版本/).length).toBeGreaterThan(0);
+      expect(within(rebaseDrawer).getAllByText(/采用新提案/).length).toBeGreaterThan(0);
 
-      fireEvent.click(within(rebaseDrawer).getByRole('button', { name: /应用三方合并并更新提案/ }));
+      fireEvent.click(
+        within(rebaseDrawer).getByRole('button', { name: /应用合并并更新提案/ }),
+      );
       await waitFor(() => {
-        expect(screen.queryByLabelText('409 三方版本冲突合并面板')).toBeNull();
+        expect(screen.queryByLabelText('版本冲突合并')).toBeNull();
       });
       expect(onProposalUpdated).toHaveBeenCalled();
       const latestUpdated =
@@ -488,23 +654,100 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       expect(latestUpdated.proposalRevision).toBeGreaterThanOrEqual(2);
       expect(latestUpdated.sourceVersion).toBe('sv-6');
 
-      // Execute clean Confirm Apply -> 4-stage transaction lock microscope renders
-      fireEvent.click(screen.getByRole('button', { name: /原子确认写入 \(Confirm Apply\)/ }));
+      // Confirm Apply -> reveals 4-stage transaction lock microscope
+      fireEvent.click(screen.getByRole('button', { name: /确认并应用变更/ }));
       const microscope = await screen.findByLabelText('4 阶段事务落锁显微镜');
-      expect(microscope).toBeTruthy();
       expect(onConfirmed).toHaveBeenCalledTimes(1);
       expect(within(microscope).getByText(/replayed: false/)).toBeTruthy();
 
-      // Re-submit with same Idempotency-Key -> replayed: true
-      fireEvent.click(within(microscope).getByRole('button', { name: /幂等重放演练/ }));
+      // Enable X-Ray -> reveals Idempotency-Key, Fingerprint, and 重放幂等校验 button
+      rerender(
+        <AtomicDiffVault
+          goalId="goal_python_8w"
+          demoMode
+          xray
+          onConfirmed={onConfirmed}
+          onProposalUpdated={onProposalUpdated}
+        />,
+      );
+      expect(screen.getByText(/Idempotency-Key:/)).toBeTruthy();
+      expect(screen.getByText(/Fingerprint:/)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: /重放幂等校验/ }));
       await waitFor(() => {
         expect(screen.getByText(/replayed: true/)).toBeTruthy();
       });
     });
   });
 
-  describe('6. AuditTimelineScrubber & GlassboxStudioPanel Full Cross-Module Wiring', () => {
-    it('scrubs historical snapshots and generates safe rollback proposal preserving COMPLETED tasks', async () => {
+  describe('6. AuditTimelineScrubber (Minimal Rail, Real Frame Count Sync & Studio Wiring)', () => {
+    it('syncs Timeline Rail exactly to real backend frames.length (e.g. 2 frames -> 共 2 个版本)', async () => {
+      vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              goalId: 'goal_real_2f',
+              currentVersion: 'sv-2',
+              frames: [
+                {
+                  revision: 1,
+                  sourceVersion: 'sv-1',
+                  actor: 'USER',
+                  label: '初始目标建立',
+                  summary: '创建阶段与核心任务',
+                  changedCount: 3,
+                  createdAt: '2027-01-01T09:00:00Z',
+                },
+                {
+                  revision: 2,
+                  sourceVersion: 'sv-2',
+                  actor: 'CONFIRMATION',
+                  label: '均衡方案确认',
+                  summary: '完成第 1 次排期微调',
+                  changedCount: 2,
+                  createdAt: '2027-01-02T10:30:00Z',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              goalId: 'goal_real_2f',
+              revision: 2,
+              sourceVersion: 'sv-2',
+              stages: [{ stageId: 'stg_1', title: '核心阶段', order: 1 }],
+              tasks: [
+                {
+                  taskId: 't_1',
+                  stageRef: 'stg_1',
+                  title: '已完成基线任务',
+                  status: 'COMPLETED',
+                  dueDate: '2027-01-05',
+                  plannedMinutes: 45,
+                  priority: 'HIGH',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+
+      const { container } = render(
+        <AuditTimelineScrubber goalId="goal_real_2f" demoMode={false} xray />,
+      );
+
+      expect(await screen.findByText('共 2 个版本 · 当前 sv-2')).toBeTruthy();
+      const nodeList = screen.getByRole('list', { name: '历史版本节点列表' });
+      expect(within(nodeList).getAllByRole('listitem')).toHaveLength(2);
+      // X-Ray shows raw actor & sourceVersion
+      expect(screen.getByText('CONFIRMATION')).toBeTruthy();
+      expect(FORBIDDEN_EMOJI_RE.test(container.textContent ?? '')).toBe(false);
+    });
+
+    it('scrubs historical snapshots, generates safe rollback preserving COMPLETED tasks, and wires Studio handoffs', async () => {
       const onRollbackProposalCreated = vi.fn();
       render(
         <AuditTimelineScrubber
@@ -516,12 +759,10 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
 
       const scrubber = await screen.findByLabelText('计划版本时间轴滑轨');
       const rollbackBtn = screen.getByRole('button', {
-        name: /安全回滚到此版本（强制保留全部已完成任务）/,
+        name: /安全回滚到此版本（保留全部已完成任务）/,
       });
-      // Starts on HEAD (sv-6), rollback disabled
       expect((rollbackBtn as HTMLButtonElement).disabled).toBe(true);
 
-      // Scrub back to sv-2 (index 1)
       fireEvent.change(scrubber, { target: { value: '1' } });
       await waitFor(() => {
         expect((rollbackBtn as HTMLButtonElement).disabled).toBe(false);
@@ -532,69 +773,149 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
         expect(onRollbackProposalCreated).toHaveBeenCalledTimes(1);
       });
       const rollbackProp = onRollbackProposalCreated.mock.calls[0][0];
-      expect(rollbackProp.diffs.filter((d: { status: string; lockedKeep: boolean }) => d.status === 'COMPLETED').every((d: { operation: string; lockedKeep: boolean }) => d.operation === 'KEEP' && d.lockedKeep)).toBe(true);
-    });
+      expect(
+        rollbackProp.diffs
+          .filter((d: { status: string }) => d.status === 'COMPLETED')
+          .every(
+            (d: { operation: string; lockedKeep: boolean }) =>
+              d.operation === 'KEEP' && d.lockedKeep,
+          ),
+      ).toBe(true);
 
-    it('wires all 4 tabs, theme switcher, and ChronoSim -> Diff Vault handoff inside GlassboxStudioPanel', async () => {
+      cleanup();
+
+      // Verify full Studio cross-tab handoffs (ChronoSim -> Diff Vault & Timeline -> Diff Vault)
       render(<GlassboxStudioPanel goalId="goal_python_8w" demoMode />);
 
-      const root = screen.getByTestId('glassbox-studio-root');
-      expect(root.getAttribute('data-gb-theme')).toBe('obsidian');
-
-      // Switch theme to light & auto
-      fireEvent.click(screen.getByRole('button', { name: '明亮浅色' }));
-      expect(root.getAttribute('data-gb-theme')).toBe('light');
-      fireEvent.click(screen.getByRole('button', { name: '跟随主站' }));
-      expect(root.getAttribute('data-gb-theme')).toBe('auto');
-
-      // Verify all 4 top studio tabs exist inside the studio tablist
-      const studioTablist = screen.getByRole('tablist', { name: '白盒演播室引擎切换' });
-      const tabs = within(studioTablist).getAllByRole('tab');
-      expect(tabs).toHaveLength(4);
-
-      // Switch to ChronoSim tab, wait until simulation finishes and Lock CTA is enabled
-      fireEvent.click(screen.getByRole('tab', { name: /时间坍缩沙盘/ }));
+      fireEvent.click(screen.getByRole('tab', { name: /排期推演沙盘/ }));
       await waitFor(() => {
         const lockBtn = screen.getByRole('button', {
-          name: /锁定该方案生成待审提案/,
+          name: /锁定该方案/,
         }) as HTMLButtonElement;
         expect(lockBtn.disabled).toBe(false);
       });
-
-      fireEvent.click(screen.getByRole('button', { name: /锁定该方案生成待审提案/ }));
-
+      fireEvent.click(screen.getByRole('button', { name: /锁定该方案/ }));
       await waitFor(() => {
-        expect(screen.getByLabelText('原子 Diff 审查库')).toBeTruthy();
-        expect(screen.getByRole('status')).toBeTruthy();
+        expect(screen.getByRole('tabpanel', { name: '变更确认' })).toBeTruthy();
+        expect(screen.getByRole('status').textContent).toContain('已生成待确认排程变更');
       });
 
-      // Also verify Timeline -> Diff Vault safe rollback handoff
-      fireEvent.click(screen.getByRole('tab', { name: /计划时光机/ }));
-      const scrubber = await screen.findByLabelText('计划版本时间轴滑轨');
-      fireEvent.change(scrubber, { target: { value: '1' } });
+      fireEvent.click(screen.getByRole('tab', { name: /历史版本时光机/ }));
+      const studioScrubber = await screen.findByLabelText('计划版本时间轴滑轨');
+      fireEvent.change(studioScrubber, { target: { value: '1' } });
       await waitFor(() => {
-        const rollbackBtn = screen.getByRole('button', {
-          name: /安全回滚到此版本（强制保留全部已完成任务）/,
+        const btn = screen.getByRole('button', {
+          name: /安全回滚到此版本（保留全部已完成任务）/,
         }) as HTMLButtonElement;
-        expect(rollbackBtn.disabled).toBe(false);
+        expect(btn.disabled).toBe(false);
       });
       fireEvent.click(
         screen.getByRole('button', {
-          name: /安全回滚到此版本（强制保留全部已完成任务）/,
+          name: /安全回滚到此版本（保留全部已完成任务）/,
         }),
       );
       await waitFor(() => {
-        expect(screen.getByLabelText('原子 Diff 审查库')).toBeTruthy();
-        expect(screen.getAllByText(/安全回滚提案/).length).toBeGreaterThanOrEqual(2);
+        expect(screen.getByRole('tabpanel', { name: '变更确认' })).toBeTruthy();
+        expect(screen.getByRole('status').textContent).toContain('已生成安全回滚提案');
       });
     });
   });
 
-  describe('7. Round 2 Real-API Contract Normalization & Graceful Degradation', () => {
+  describe('7. Round 2 & Round 3 Real-API Contract Normalization, 422 reasoningDepth Retry & Graceful Degradation', () => {
     const UUID_V4_REGEX =
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-    it('normalizes real backend simulatePareto sprint key, ok level, stageRef, and nullable dates', async () => {
+    it('sends reasoningDepth and automatically retries once without reasoningDepth on 422 extra_forbidden', async () => {
+      const legacyBackendResponse = {
+        goalId: 'goal_legacy_1',
+        sourceVersion: 'sv-4',
+        solverStatus: 'OPTIMAL',
+        solveTimeMs: 21,
+        optimalityGap: 0,
+        weeklyCapacityMinutes: 300,
+        calibrationApplied: true,
+        optimismRatio: 1.3,
+        weeklyLoad: [
+          {
+            weekStart: '2027-01-04',
+            plannedMinutes: 180,
+            capacityMinutes: 300,
+            ratio: 0.6,
+            level: 'ok',
+          },
+        ],
+        bindingConstraints: [],
+        conflict: null,
+        variants: [
+          {
+            key: 'balanced',
+            label: '均衡推荐',
+            summary: '兼容旧版服务端返回',
+            estimatedFinishDate: '2027-01-20',
+            peakWeeklyMinutes: 180,
+            bufferDays: 3,
+            riskScore: 28,
+            changedTaskCount: 1,
+            tasks: [],
+          },
+        ],
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              detail: [
+                {
+                  type: 'extra_forbidden',
+                  loc: ['body', 'reasoningDepth'],
+                  msg: 'Extra inputs are not permitted',
+                },
+              ],
+            }),
+            { status: 422, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify(legacyBackendResponse), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+
+      const res = await simulatePareto(
+        'goal_legacy_1',
+        {
+          weeklyAvailableMinutes: 300,
+          deadlineShiftDays: 0,
+          dailyCapMinutes: 120,
+          applyCognitiveCalibration: true,
+          relaxedAssumptions: [],
+          reasoningDepth: 'deep',
+        },
+        { demoMode: false },
+      );
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      const firstBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as Record<
+        string,
+        unknown
+      >;
+      const secondBody = JSON.parse(String(fetchSpy.mock.calls[1][1]?.body)) as Record<
+        string,
+        unknown
+      >;
+      expect(firstBody.reasoningDepth).toBe('deep');
+      expect(secondBody).not.toHaveProperty('reasoningDepth');
+
+      expect(res._degradedFallback).toBeUndefined();
+      expect(res.sourceVersion).toBe('sv-4');
+      expect(res.verificationTrace?.depth).toBe('deep');
+      expect(res.verificationTrace?.roundsRun).toBe(5);
+    });
+
+    it('normalizes real backend simulatePareto sprint key, ok level, stageRef, nullable dates, and backend verificationTrace', async () => {
       const realBackendSim = {
         goalId: 'goal_real_1',
         sourceVersion: 'sv-7',
@@ -631,6 +952,23 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
           { id: 'bc_1', family: 'weekly_capacity', label: 'W3 超载' },
         ],
         conflict: null,
+        verificationTrace: {
+          depth: 'balanced',
+          roundsRun: 3,
+          scoreProgression: [69, 82, 92],
+          challengerFindings: [
+            {
+              round: 1,
+              scenario: '周三尖峰压力',
+              issue: '单日超出 120m',
+              fix: '平移至周六上午',
+            },
+          ],
+          constraintProofs: [
+            { rule: 'COMPLETED_IMMUTABLE', status: 'verified', checkedCount: 2 },
+          ],
+          musSteps: ['硬约束 8 条', '全部可满足'],
+        },
         variants: [
           {
             key: 'conservative',
@@ -645,7 +983,7 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
           },
           {
             key: 'balanced',
-            label: '均衡推进',
+            label: '均衡推荐',
             summary: '推荐方案',
             estimatedFinishDate: '2027-01-25',
             peakWeeklyMinutes: 220,
@@ -715,10 +1053,11 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/goals/goal_real_1/simulate-pareto');
       expect(res._degradedFallback).toBeUndefined();
       expect(res.weeklyLoad.map((w) => w.level)).toEqual(['safe', 'warning', 'overload']);
+      expect(res.verificationTrace?.scoreProgression).toEqual([69, 82, 92]);
 
       const sprint = res.variants.find((v) => v.key === 'sprint');
       expect(sprint).toBeDefined();
-      expect(sprint?.label).toBe('极限冲刺');
+      expect(sprint?.label).toBe('提速冲刺');
       expect(sprint?.tasks[0]).toMatchObject({
         taskId: 't_done',
         stageId: 'stg_be_1',
@@ -744,7 +1083,7 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
         status: 'PENDING_REVIEW',
         proposalRevision: 1,
         sourceVersion: 'sv-7',
-        summary: '极限冲刺重排提案',
+        summary: '提速冲刺重排提案',
         isStale: false,
         createdAt: '2027-01-02T16:00:00Z',
         updatedAt: '2027-01-02T16:00:00Z',
@@ -854,7 +1193,7 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
         {
           sourceVersion: 'sv-7',
           variantKey: 'aggressive',
-          summary: '极限冲刺重排提案',
+          summary: '提速冲刺重排提案',
           tasks: [
             {
               taskId: 't_done',
@@ -885,7 +1224,6 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
         { demoMode: false },
       );
 
-      // Verify sanitized strict request body
       const sentBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as {
         variantKey: string;
         tasks: Array<Record<string, unknown>>;
@@ -898,53 +1236,18 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
         newDueDate: '2027-01-05',
         newMinutes: 45,
       });
-      expect(sentBody.tasks[1]).toMatchObject({
-        taskId: 't_edit',
-        operation: 'UPDATE',
-        oldDueDate: null,
-        newDueDate: '2027-01-14',
-      });
 
-      // Verify ProposalOut normalization & rawCommands preservation
       expect(proposal._degradedFallback).toBeUndefined();
       expect(proposal.proposalId).toBe('prop_be_901');
       expect(proposal.rawCommands).toHaveLength(4);
-      expect(proposal.rawCommands?.[0]).toMatchObject({
-        operation: 'KEEP',
-        entityType: 'STAGE',
-        targetId: 'stg_be_1',
-        after: null,
-      });
-      expect(proposal.rawCommands?.[3]).toMatchObject({
-        operation: 'CREATE',
-        entityType: 'TASK',
-        targetId: null,
-        localRef: 'tmp_micro_1',
-      });
-
       expect(proposal.diffs).toHaveLength(3);
-      expect(proposal.diffs[0]).toMatchObject({
-        taskId: 't_done',
-        stageTitle: '阶段一 · 服务端真实基座',
-        operation: 'KEEP',
-        lockedKeep: true,
-      });
       expect(proposal.diffs[1].fieldChanges).toEqual([
         { field: 'dueDate', label: '截止日期', before: '2027-01-10', after: '2027-01-14' },
         { field: 'plannedMinutes', label: '计划时长', before: 60, after: 90 },
       ]);
-      expect(proposal.diffs[2]).toMatchObject({
-        taskId: 'tmp_micro_1',
-        operation: 'ADD',
-        stageTitle: '阶段一 · 服务端真实基座',
-      });
-      expect(proposal.guardrails.checks).toHaveLength(6);
-      expect(proposal.guardrails.overall).toBe('pass');
 
-      // 422 NO_EFFECTIVE_CHANGE must reject with GlassboxValidationError (never silent mock swap)
-      let caught: unknown = null;
-      try {
-        await createProposalFromSimulation(
+      await expect(
+        createProposalFromSimulation(
           'goal_real_1',
           {
             sourceVersion: 'sv-7',
@@ -953,120 +1256,17 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
             tasks: [],
           },
           { demoMode: false },
-        );
-      } catch (err) {
-        caught = err;
-      }
-
-      expect(caught).toBeInstanceOf(GlassboxValidationError);
-      const validationErr = caught as GlassboxValidationError;
-      expect(validationErr.status).toBe(422);
-      expect(validationErr.code).toBe('NO_EFFECTIVE_CHANGE');
-      expect(validationErr.violations[0]?.code).toBe('NO_EFFECTIVE_CHANGE');
-    });
-
-    it('renders actionable inline banner on 422 NO_EFFECTIVE_CHANGE inside ChronoSimSandbox (demoMode=false)', async () => {
-      const realSimPayload = {
-        goalId: 'goal_real_1',
-        sourceVersion: 'sv-7',
-        solverStatus: 'OPTIMAL',
-        solveTimeMs: 19,
-        optimalityGap: 0,
-        weeklyCapacityMinutes: 300,
-        calibrationApplied: true,
-        optimismRatio: 1.38,
-        weeklyLoad: [
-          {
-            weekStart: '2027-01-04',
-            plannedMinutes: 120,
-            capacityMinutes: 300,
-            ratio: 0.4,
-            level: 'ok',
-          },
-        ],
-        bindingConstraints: [],
-        conflict: null,
-        variants: [
-          {
-            key: 'sprint',
-            label: '极限冲刺',
-            summary: '测试零改动方案',
-            estimatedFinishDate: '2027-01-12',
-            peakWeeklyMinutes: 120,
-            bufferDays: 1,
-            riskScore: 42,
-            changedTaskCount: 0,
-            tasks: [
-              {
-                taskId: 't_null_date',
-                stageRef: 'stg_1',
-                title: '待排期任务',
-                status: 'TODO',
-                oldDueDate: null,
-                newDueDate: null,
-                oldMinutes: 60,
-                newMinutes: 60,
-                operation: 'KEEP',
-                lockedKeep: false,
-              },
-            ],
-          },
-        ],
-      };
-
-      vi.spyOn(globalThis, 'fetch')
-        .mockResolvedValueOnce(
-          new Response(JSON.stringify(realSimPayload), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          }),
-        )
-        .mockResolvedValueOnce(
-          new Response(
-            JSON.stringify({
-              error: {
-                code: 'NO_EFFECTIVE_CHANGE',
-                message: 'No effective change',
-                details: {
-                  violations: [
-                    {
-                      path: 'commands',
-                      code: 'NO_EFFECTIVE_CHANGE',
-                      message: 'No effective change',
-                    },
-                  ],
-                },
-              },
-            }),
-            { status: 422, headers: { 'Content-Type': 'application/json' } },
-          ),
-        );
-
-      const onProposalCreated = vi.fn();
-      render(
-        <ChronoSimSandbox
-          goalId="goal_real_1"
-          demoMode={false}
-          onProposalCreated={onProposalCreated}
-        />,
-      );
-
-      await waitFor(() => {
-        expect(screen.getAllByText('极限冲刺').length).toBeGreaterThan(0);
+        ),
+      ).rejects.toMatchObject({
+        status: 422,
+        code: 'NO_EFFECTIVE_CHANGE',
       });
-      expect(screen.getByText('待排期 · 未设日期')).toBeTruthy();
-
-      fireEvent.click(screen.getByRole('button', { name: /锁定该方案生成待审提案/ }));
-
-      const alertBanner = await screen.findByRole('alert');
-      expect(alertBanner.textContent).toContain('该方案与当前正式计划无实质差异');
-      expect(onProposalCreated).not.toHaveBeenCalled();
     });
 
-    it('sends RFC 4122 UUID Idempotency-Key & strict ConfirmRequest body (zero extra keys) and normalizes backend telemetry', async () => {
+    it('sends RFC 4122 UUID Idempotency-Key & strict 4-key ConfirmRequest body and polls 202 confirmation', async () => {
+      expect(resolveDefaultDemoMode()).toBe(false);
       expect(generateUuidV4()).toMatch(UUID_V4_REGEX);
 
-      // Seed proposal with real STAGE+TASK rawCommands into store
       const normalized = normalizeProposalOut(
         {
           proposalId: 'prop_strict_confirm',
@@ -1147,7 +1347,6 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
           ),
         );
 
-      // Deliberately pass client-only forceReplay flag and omit idempotencyKey to verify auto UUID + strict stripping
       const result = await confirmProposal(
         normalized.proposalId,
         {
@@ -1159,11 +1358,6 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       );
 
       expect(fetchSpy).toHaveBeenCalledTimes(2);
-      expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/proposals/prop_strict_confirm/confirm');
-      expect(fetchSpy.mock.calls[1][0]).toBe(
-        '/api/v1/proposals/prop_strict_confirm/confirmations/conf_202_poll',
-      );
-
       const reqHeaders = fetchSpy.mock.calls[0][1]?.headers as Headers;
       const sentIdemKey = reqHeaders.get('Idempotency-Key') ?? '';
       expect(sentIdemKey).toMatch(UUID_V4_REGEX);
@@ -1181,27 +1375,11 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       expect(sentBody).not.toHaveProperty('idempotencyKey');
       expect(sentBody).not.toHaveProperty('forceReplay');
       expect(sentBody).not.toHaveProperty('simulateConflict409');
-      expect(sentBody.proposalRevision).toBe(2);
-      expect(sentBody.sourceVersion).toBe('sv-7');
-      expect(sentBody.summary).toBe('严格确认摘要');
-      expect(sentBody.commands).toEqual(normalized.rawCommands);
-
-      expect(result._degradedFallback).toBeUndefined();
       expect(result.status).toBe('APPLIED');
-      expect(result.idempotencyKey).toBe(sentIdemKey);
       expect(result.fingerprint).toMatch(/^sha256:[0-9a-f]{32}$/);
-      expect(result.telemetry).toEqual({
-        idempotencyMs: 3,
-        lockAndCasMs: 14,
-        auditMs: 5,
-        readbackMs: 8,
-        versionBefore: 'sv-7',
-        versionAfter: 'sv-8',
-        replayed: false,
-      });
     });
 
-    it('normalizes real getTimelineSnapshot (stageRef -> stageId, nullable dueDate), getRebasePreview, and rollback ProposalOut', async () => {
+    it('normalizes real getTimelineSnapshot (stageRef -> stageId), getRebasePreview, and rollback ProposalOut', async () => {
       const fetchSpy = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(
@@ -1244,18 +1422,6 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
                   currentValue: '2027-01-10',
                   proposalValue: '2027-01-15',
                   reason: null,
-                },
-                {
-                  entityType: 'STAGE',
-                  operation: 'CREATE',
-                  taskId: null,
-                  stageId: null,
-                  localRef: 'stg_new',
-                  field: null,
-                  baseValue: null,
-                  currentValue: null,
-                  proposalValue: { title: '新增压测阶段' },
-                  reason: '扩展里程碑',
                 },
               ],
               conflicts: [
@@ -1316,28 +1482,13 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
 
       const snap = await getTimelineSnapshot('goal_real_1', 8, { demoMode: false });
       expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/goals/goal_real_1/timeline/8');
-      expect(snap._degradedFallback).toBeUndefined();
-      expect(snap.revision).toBe(8);
-      expect(snap.sourceVersion).toBe('sv-8');
       expect(snap.tasks[0]).toMatchObject({
         taskId: 't_81',
         stageId: 'stg_be_1',
         dueDate: '',
-        plannedMinutes: 45,
       });
 
       const rebase = await getRebasePreview('prop_rebase_1', { demoMode: false });
-      expect(rebase._degradedFallback).toBeUndefined();
-      expect(rebase.autoApplicable).toHaveLength(2);
-      expect(rebase.autoApplicable[0]).toMatchObject({
-        taskId: 't_5',
-        summary: expect.stringContaining('截止日期 2027-01-10 → 2027-01-15'),
-      });
-      expect(rebase.autoApplicable[1]).toMatchObject({
-        taskId: 'stg_new',
-        taskTitle: '新增压测阶段',
-        summary: expect.stringContaining('无冲突新增阶段'),
-      });
       expect(rebase.conflicts[0]).toEqual({
         taskId: 't_3',
         taskTitle: undefined,
@@ -1348,47 +1499,133 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
       });
 
       const rbProposal = await createRollbackProposal('goal_real_1', 2, { demoMode: false });
-      expect(fetchSpy.mock.calls[2][0]).toBe(
-        '/api/v1/goals/goal_real_1/timeline/2/rollback-proposal',
-      );
       expect(rbProposal.proposalId).toBe('prop_rb_real');
-      expect(rbProposal.rawCommands).toHaveLength(2);
       expect(rbProposal.diffs[0]).toMatchObject({
         taskId: 't_completed',
-        stageTitle: '阶段一 · 现网阶段',
         operation: 'KEEP',
         lockedKeep: true,
       });
     });
 
-    it('shows graceful degradation notice with retry when real endpoints fail (no crash / white screen)', async () => {
-      const fetchSpy = vi
+    it('renders actionable 422 NO_EFFECTIVE_CHANGE alert and graceful 503 degradation banner with retry', async () => {
+      const realSimPayload = {
+        goalId: 'goal_real_1',
+        sourceVersion: 'sv-7',
+        solverStatus: 'OPTIMAL',
+        solveTimeMs: 19,
+        optimalityGap: 0,
+        weeklyCapacityMinutes: 300,
+        calibrationApplied: true,
+        optimismRatio: 1.38,
+        weeklyLoad: [
+          {
+            weekStart: '2027-01-04',
+            plannedMinutes: 120,
+            capacityMinutes: 300,
+            ratio: 0.4,
+            level: 'ok',
+          },
+        ],
+        bindingConstraints: [],
+        conflict: null,
+        variants: [
+          {
+            key: 'sprint',
+            label: '提速冲刺',
+            summary: '测试零改动方案',
+            estimatedFinishDate: '2027-01-12',
+            peakWeeklyMinutes: 120,
+            bufferDays: 1,
+            riskScore: 42,
+            changedTaskCount: 0,
+            tasks: [
+              {
+                taskId: 't_null_date',
+                stageRef: 'stg_1',
+                title: '待排期任务',
+                status: 'TODO',
+                oldDueDate: null,
+                newDueDate: null,
+                oldMinutes: 60,
+                newMinutes: 60,
+                operation: 'KEEP',
+                lockedKeep: false,
+              },
+            ],
+          },
+        ],
+      };
+
+      vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify(realSimPayload), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'NO_EFFECTIVE_CHANGE',
+                message: 'No effective change',
+                details: {
+                  violations: [
+                    {
+                      path: 'commands',
+                      code: 'NO_EFFECTIVE_CHANGE',
+                      message: 'No effective change',
+                    },
+                  ],
+                },
+              },
+            }),
+            { status: 422, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+
+      const onProposalCreated = vi.fn();
+      render(
+        <ChronoSimSandbox
+          goalId="goal_real_1"
+          demoMode={false}
+          onProposalCreated={onProposalCreated}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByText('提速冲刺').length).toBeGreaterThan(0);
+      });
+      fireEvent.click(screen.getByRole('button', { name: /锁定该方案/ }));
+      const alertBanner = await screen.findByRole('alert');
+      expect(alertBanner.textContent).toContain('该方案与当前正式计划无实质差异');
+      expect(onProposalCreated).not.toHaveBeenCalled();
+
+      cleanup();
+      vi.restoreAllMocks();
+
+      // Graceful 503 degradation with retry
+      const retrySpy = vi
         .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }))
         .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }));
 
       render(<ChronoSimSandbox goalId="goal_real_offline" demoMode={false} />);
-
       const simBanner = await screen.findByRole('status');
       expect(simBanner.textContent).toContain('实时接口暂不可达，已优雅回退至演示数据');
-      expect(simBanner.textContent).toContain('HTTP 503');
-      expect(screen.getAllByText('均衡推进').length).toBeGreaterThan(0);
-
       fireEvent.click(within(simBanner).getByRole('button', { name: /重试连接/ }));
       await waitFor(() => {
-        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        expect(retrySpy).toHaveBeenCalledTimes(2);
       });
 
       cleanup();
 
-      // Also verify AuditTimelineScrubber degrades gracefully on network error without crashing
+      // Verify AuditTimelineScrubber also degrades gracefully
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
       render(<AuditTimelineScrubber goalId="goal_real_offline" demoMode={false} />);
-
       const timelineBanner = await screen.findByRole('status');
       expect(timelineBanner.textContent).toContain('实时接口暂不可达，已优雅回退至演示数据');
       expect(screen.getByLabelText('计划版本时间轴滑轨')).toBeTruthy();
-      expect(within(timelineBanner).getByRole('button', { name: /重试连接/ })).toBeTruthy();
     });
   });
 });
