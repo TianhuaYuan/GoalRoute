@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN" class="dark" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>GoalRoute 3.0 · 旗舰展示与正反对比实验预览</title>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var theme = params.get('theme') === 'light' ? 'light' : 'dark';
+        var root = document.documentElement;
+        root.dataset.theme = theme;
+        root.classList.toggle('dark', theme === 'dark');
+        root.classList.toggle('light', theme === 'light');
+      })();
+    </script>
+  </head>
+  <body
+    class="min-h-screen antialiased"
+    style="background-color: var(--bg-canvas); color: var(--gr-ink-1)"
+  >
+    <div id="root"></div>
+    <script type="module" src="./preview.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,551 @@
+/* GoalRoute 3.0 Showcase Scoped Styles (.gr-sc-*)
+ * Connects seamlessly to ../../shared/styles/tokens.css (Dark Obsidian & Alabaster Light).
+ * Strictly monochrome 90/10 restrained discipline, zero global pollution.
+ */
+
+:root,
+.dark,
+[data-theme='dark'] {
+  /* Monochrome inverted primary CTA (Dark Obsidian) */
+  --gr-sc-cta-bg: #ededed;
+  --gr-sc-cta-bg-hover: #ffffff;
+  --gr-sc-cta-fg: #0a0a0c;
+  --gr-sc-cta-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --gr-sc-cta-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 6px 18px -6px rgba(0, 0, 0, 0.56);
+
+  /* Ghost CTA */
+  --gr-sc-ghost-bg: rgba(255, 255, 255, 0.03);
+  --gr-sc-ghost-bg-hover: rgba(255, 255, 255, 0.075);
+
+  /* SpotlightCard 1px border & inner diffuse light */
+  --gr-sc-spot-border-peak: rgba(255, 255, 255, 0.24);
+  --gr-sc-spot-border-mid: rgba(255, 255, 255, 0.065);
+  --gr-sc-spot-fill: rgba(255, 255, 255, 0.048);
+  --gr-sc-card-active-border: rgba(255, 255, 255, 0.22);
+
+  /* BorderBeam monochrome sheen */
+  --gr-sc-beam-head: rgba(255, 255, 255, 0.8);
+  --gr-sc-beam-tail: rgba(255, 255, 255, 0.18);
+  --gr-sc-beam-static: rgba(255, 255, 255, 0.26);
+
+  /* TextShimmer */
+  --gr-sc-shimmer-base: #71717a;
+  --gr-sc-shimmer-peak: #fafafa;
+
+  /* VoiceWaveButton */
+  --gr-sc-pulse-ring: rgba(255, 255, 255, 0.26);
+  --gr-sc-wave-idle: rgba(255, 255, 255, 0.2);
+  --gr-sc-wave-active: rgba(255, 255, 255, 0.82);
+  --gr-sc-stop-square: rgba(239, 68, 68, 0.92);
+
+  /* InteractiveLoopDiagram SVG edges & flow */
+  --gr-sc-loop-rail: rgba(255, 255, 255, 0.11);
+  --gr-sc-loop-rail-active: rgba(255, 255, 255, 0.42);
+  --gr-sc-loop-beam-head: rgba(255, 255, 255, 0.92);
+  --gr-sc-loop-beam-mid: rgba(255, 255, 255, 0.34);
+  --gr-sc-loop-node-badge-bg: rgba(255, 255, 255, 0.06);
+  --gr-sc-loop-node-badge-active-bg: #ededed;
+  --gr-sc-loop-node-badge-active-fg: #0a0a0c;
+
+  /* Hero atmospheric spotlight & grid mask */
+  --gr-sc-hero-beam:
+    radial-gradient(62% 38% at 50% -10%, rgba(255, 255, 255, 0.085), transparent 70%),
+    radial-gradient(40% 28% at 28% -8%, rgba(186, 210, 255, 0.045), transparent 68%);
+  --gr-sc-grid-dot: rgba(255, 255, 255, 0.055);
+  --gr-sc-grid-line: rgba(255, 255, 255, 0.045);
+  --gr-sc-title-gradient: linear-gradient(180deg, #fafafa 0%, #fafafa 62%, #a1a1aa 100%);
+
+  /* Restrained AB comparison semantic boundaries (neutral card + 1px border + <=4.5% wash) */
+  --gr-sc-fail-border: oklch(0.72 0.14 18 / 0.24);
+  --gr-sc-fail-wash: oklch(0.72 0.14 18 / 0.045);
+  --gr-sc-fail-ink: oklch(0.74 0.14 18);
+  --gr-sc-pass-border: oklch(0.76 0.13 162 / 0.26);
+  --gr-sc-pass-wash: oklch(0.76 0.13 162 / 0.045);
+  --gr-sc-pass-ink: oklch(0.78 0.13 162);
+
+  /* Dual-shell frosted modal (Raycast + Kokonut) */
+  --gr-sc-modal-backdrop: rgba(6, 7, 10, 0.68);
+  --gr-sc-modal-shell-bg: rgba(255, 255, 255, 0.04);
+  --gr-sc-modal-shell-ring: rgba(255, 255, 255, 0.08);
+  --gr-sc-modal-core-bg: oklch(0.175 0.012 262 / 0.86);
+  --gr-sc-modal-core-border: rgba(255, 255, 255, 0.1);
+  --gr-sc-modal-core-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 28px 64px -16px rgba(0, 0, 0, 0.72);
+}
+
+[data-theme='light'],
+.light {
+  /* Monochrome inverted primary CTA (Alabaster Light) */
+  --gr-sc-cta-bg: #171717;
+  --gr-sc-cta-bg-hover: #262626;
+  --gr-sc-cta-fg: #fafafa;
+  --gr-sc-cta-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.16);
+  --gr-sc-cta-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 18px -6px rgba(15, 23, 42, 0.28);
+
+  /* Ghost CTA */
+  --gr-sc-ghost-bg: rgba(15, 23, 42, 0.02);
+  --gr-sc-ghost-bg-hover: rgba(15, 23, 42, 0.055);
+
+  /* SpotlightCard 1px border & inner diffuse light */
+  --gr-sc-spot-border-peak: rgba(15, 23, 42, 0.18);
+  --gr-sc-spot-border-mid: rgba(15, 23, 42, 0.045);
+  --gr-sc-spot-fill: rgba(15, 23, 42, 0.03);
+  --gr-sc-card-active-border: rgba(15, 23, 42, 0.22);
+
+  /* BorderBeam monochrome sheen */
+  --gr-sc-beam-head: rgba(23, 23, 23, 0.6);
+  --gr-sc-beam-tail: rgba(23, 23, 23, 0.14);
+  --gr-sc-beam-static: rgba(15, 23, 42, 0.22);
+
+  /* TextShimmer */
+  --gr-sc-shimmer-base: #71717a;
+  --gr-sc-shimmer-peak: #0a0a0c;
+
+  /* VoiceWaveButton */
+  --gr-sc-pulse-ring: rgba(15, 23, 42, 0.22);
+  --gr-sc-wave-idle: rgba(15, 23, 42, 0.15);
+  --gr-sc-wave-active: rgba(15, 23, 42, 0.76);
+  --gr-sc-stop-square: rgba(220, 38, 38, 0.92);
+
+  /* InteractiveLoopDiagram SVG edges & flow */
+  --gr-sc-loop-rail: rgba(15, 23, 42, 0.11);
+  --gr-sc-loop-rail-active: rgba(15, 23, 42, 0.42);
+  --gr-sc-loop-beam-head: rgba(15, 23, 42, 0.86);
+  --gr-sc-loop-beam-mid: rgba(15, 23, 42, 0.26);
+  --gr-sc-loop-node-badge-bg: rgba(15, 23, 42, 0.05);
+  --gr-sc-loop-node-badge-active-bg: #171717;
+  --gr-sc-loop-node-badge-active-fg: #fafafa;
+
+  /* Hero atmospheric spotlight & grid mask */
+  --gr-sc-hero-beam:
+    radial-gradient(60% 36% at 50% -8%, rgba(15, 23, 42, 0.042), transparent 68%),
+    radial-gradient(48% 30% at 50% 0%, rgba(255, 255, 255, 0.88), transparent 70%);
+  --gr-sc-grid-dot: rgba(15, 23, 42, 0.08);
+  --gr-sc-grid-line: rgba(15, 23, 42, 0.055);
+  --gr-sc-title-gradient: linear-gradient(180deg, #111215 0%, #111215 100%);
+
+  /* Restrained AB comparison semantic boundaries */
+  --gr-sc-fail-border: oklch(0.54 0.16 22 / 0.22);
+  --gr-sc-fail-wash: oklch(0.54 0.16 22 / 0.04);
+  --gr-sc-fail-ink: oklch(0.5 0.17 22);
+  --gr-sc-pass-border: oklch(0.47 0.13 158 / 0.24);
+  --gr-sc-pass-wash: oklch(0.47 0.13 158 / 0.04);
+  --gr-sc-pass-ink: oklch(0.44 0.13 158);
+
+  /* Dual-shell frosted modal (Raycast + Kokonut) */
+  --gr-sc-modal-backdrop: rgba(15, 23, 42, 0.28);
+  --gr-sc-modal-shell-bg: rgba(15, 23, 42, 0.04);
+  --gr-sc-modal-shell-ring: rgba(15, 23, 42, 0.06);
+  --gr-sc-modal-core-bg: rgba(255, 255, 255, 0.88);
+  --gr-sc-modal-core-border: rgba(15, 23, 42, 0.08);
+  --gr-sc-modal-core-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 24px 56px -16px rgba(15, 23, 42, 0.18);
+}
+
+@layer components {
+/* ==================== Root & Typography Utilities ==================== */
+
+.gr-sc-root {
+  background-color: var(--bg-canvas);
+  color: var(--gr-ink-1);
+  font-family: var(--gr-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.gr-sc-hero-beam {
+  background-image: var(--gr-sc-hero-beam);
+  background-repeat: no-repeat;
+}
+
+.gr-sc-hero-grid {
+  background-image:
+    linear-gradient(to right, var(--gr-sc-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gr-sc-grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 58% at 50% 24%, #000 18%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 58% at 50% 24%, #000 18%, transparent 78%);
+}
+
+.gr-sc-hero-dots {
+  background-image: radial-gradient(circle, var(--gr-sc-grid-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 58% at 50% 24%, #000 18%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 58% at 50% 24%, #000 18%, transparent 78%);
+}
+
+.gr-sc-hero-title {
+  background-image: var(--gr-sc-title-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-wrap: balance;
+}
+
+/* ==================== Primary & Secondary CTAs ==================== */
+
+.gr-sc-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--gr-sc-cta-bg);
+  color: var(--gr-sc-cta-fg);
+  border: 1px solid transparent;
+  box-shadow: var(--gr-sc-cta-shadow);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+}
+
+.gr-sc-cta-primary:hover:not(:disabled) {
+  background-color: var(--gr-sc-cta-bg-hover);
+  box-shadow: var(--gr-sc-cta-shadow-hover);
+}
+
+.gr-sc-cta-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.gr-sc-cta-primary:focus-visible {
+  outline: 2px solid var(--gr-ink-1);
+  outline-offset: 2px;
+}
+
+.gr-sc-cta-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gr-sc-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--gr-sc-ghost-bg);
+  color: var(--gr-ink-1);
+  border: 1px solid var(--gr-border-strong);
+  box-shadow: var(--gr-specular-top);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+}
+
+.gr-sc-cta-ghost:hover:not(:disabled) {
+  background-color: var(--gr-sc-ghost-bg-hover);
+  border-color: var(--gr-sc-card-active-border);
+}
+
+.gr-sc-cta-ghost:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.gr-sc-cta-ghost:focus-visible {
+  outline: 2px solid var(--gr-ink-1);
+  outline-offset: 2px;
+}
+
+.gr-sc-cta-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ==================== SpotlightCard ==================== */
+
+.gr-sc-spotlight-shell {
+  position: relative;
+  border-radius: 16px;
+  padding: 1px;
+  background-color: var(--gr-border);
+  overflow: hidden;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gr-sc-spotlight-shell[data-active='true'] {
+  background-color: var(--gr-sc-card-active-border);
+}
+
+.gr-sc-spotlight-inner {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  width: 100%;
+  border-radius: 15px;
+  background-color: var(--bg-surface);
+  box-shadow: var(--gr-specular-top);
+  overflow: hidden;
+}
+
+/* ==================== BorderBeam ==================== */
+
+.gr-sc-border-beam {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  overflow: hidden;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0) border-box;
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0) border-box;
+  mask-composite: exclude;
+}
+
+.gr-sc-border-beam-runner {
+  position: absolute;
+  aspect-ratio: 1 / 1;
+  background: linear-gradient(
+    to left,
+    var(--gr-sc-beam-head),
+    var(--gr-sc-beam-tail) 48%,
+    transparent 100%
+  );
+  will-change: offset-distance;
+}
+
+.gr-sc-border-beam-static {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--gr-sc-beam-static);
+}
+
+/* ==================== TextShimmer ==================== */
+
+.gr-sc-text-shimmer {
+  display: inline-block;
+  background-size: 250% 100%, auto;
+  background-repeat: no-repeat, padding-box;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - var(--gr-sc-spread, 32px)),
+      var(--gr-sc-shimmer-peak),
+      transparent calc(50% + var(--gr-sc-spread, 32px))
+    ),
+    linear-gradient(var(--gr-sc-shimmer-base), var(--gr-sc-shimmer-base));
+}
+
+/* ==================== VoiceWaveButton ==================== */
+
+.gr-sc-voice-icon-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    filter 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.gr-sc-voice-icon-layer[data-visible='true'] {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.gr-sc-voice-icon-layer[data-visible='false'] {
+  opacity: 0;
+  transform: scale(0.5);
+  filter: blur(3px);
+}
+
+.gr-sc-voice-stop-square {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background-color: var(--gr-sc-stop-square);
+}
+
+.gr-sc-voice-pulse-ring {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--gr-sc-pulse-ring);
+}
+
+.gr-sc-voice-wave-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 18%,
+    #000 92%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 18%,
+    #000 92%,
+    transparent
+  );
+}
+
+.gr-sc-voice-bar {
+  width: 3px;
+  height: 100%;
+  border-radius: 9999px;
+  transform-origin: center;
+  background-color: var(--gr-sc-wave-idle);
+  transition: background-color 180ms ease;
+  will-change: transform;
+}
+
+.gr-sc-voice-bar[data-recording='true'] {
+  background-color: var(--gr-sc-wave-active);
+}
+
+/* ==================== InteractiveLoopDiagram ==================== */
+
+.gr-sc-loop-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-family: var(--gr-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--gr-sc-loop-node-badge-bg);
+  color: var(--gr-ink-2);
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gr-sc-loop-step-badge[data-active='true'] {
+  background-color: var(--gr-sc-loop-node-badge-active-bg);
+  color: var(--gr-sc-loop-node-badge-active-fg);
+}
+
+.gr-sc-loop-node-wrap {
+  transition: opacity 180ms ease-out;
+}
+
+.gr-sc-loop-node-wrap[data-dimmed='true'] {
+  opacity: 0.42;
+}
+
+/* ==================== TechHoodDisclosure ==================== */
+
+.gr-sc-disclosure {
+  border-radius: 14px;
+  border: 1px solid var(--gr-border);
+  background-color: var(--bg-surface);
+  box-shadow: var(--gr-specular-top);
+  overflow: hidden;
+  transition: border-color 160ms ease;
+}
+
+.gr-sc-disclosure:hover {
+  border-color: var(--gr-border-strong);
+}
+
+.gr-sc-disclosure-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: transparent;
+  border: 0;
+  color: var(--gr-ink-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.gr-sc-disclosure-trigger:hover {
+  background-color: var(--gr-row-hover);
+}
+
+.gr-sc-disclosure-trigger:focus-visible {
+  outline: 2px solid var(--gr-ink-1);
+  outline-offset: -2px;
+}
+
+/* ==================== Shared Surfaces for AB Lab & Modal ==================== */
+
+.gr-sc-ab-fail {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(180deg, var(--gr-sc-fail-wash) 0%, transparent 120px);
+  border: 1px solid var(--gr-sc-fail-border);
+  box-shadow: var(--gr-specular-top);
+}
+
+.gr-sc-ab-pass {
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(180deg, var(--gr-sc-pass-wash) 0%, transparent 120px);
+  border: 1px solid var(--gr-sc-pass-border);
+  box-shadow: var(--gr-specular-top);
+}
+
+.gr-sc-modal-backdrop {
+  background-color: var(--gr-sc-modal-backdrop);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.gr-sc-modal-shell {
+  border-radius: 22px;
+  padding: 4px;
+  background-color: var(--gr-sc-modal-shell-bg);
+  box-shadow: 0 0 0 1px var(--gr-sc-modal-shell-ring);
+}
+
+.gr-sc-modal-core {
+  border-radius: 18px;
+  background-color: var(--gr-sc-modal-core-bg);
+  border: 1px solid var(--gr-sc-modal-core-border);
+  box-shadow: var(--gr-sc-modal-core-shadow);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+}
+}
+
+/* ==================== Reduced Motion ==================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .gr-sc-border-beam-runner,
+  .gr-sc-voice-pulse-ring {
+    display: none !important;
+  }
+
+  .gr-sc-text-shimmer {
+    background-image: none;
+    color: var(--gr-ink-2);
+  }
+}
