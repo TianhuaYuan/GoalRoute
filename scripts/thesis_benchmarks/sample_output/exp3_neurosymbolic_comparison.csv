@@ -1,0 +1,4 @@
+system_variant,variant_label_zh,workloads,active_tasks_evaluated,completed_tasks_evaluated,avg_optimism_ratio,capacity_violation_rate_pct,completed_mutation_rate_pct,completed_plan_mutation_rate_pct,dependency_deadline_violation_rate_pct,validator_pass_rate_pct,true_ontime_completion_rate_pct,delta_vs_ablation_pp,avg_solve_time_ms
+raw_llm_baseline,普通大模型直出基线（无求解器/无硬锁/无校准）,10,120,120,1.0,40.0,11.67,70.0,100.0,0.0,61.67,-1.67,0.02
+ablation_cpsat_no_cal,消融对照（CP-SAT + 已完成硬锁，关闭认知校准）,10,120,120,1.0,0.0,0.0,0.0,0.0,100.0,63.33,0.0,872.18
+goalroute_full,完整 GoalRoute 神经符号系统（CP-SAT + 硬锁 + 认知校准 + 校验器）,10,120,120,1.35,0.0,0.0,0.0,0.0,100.0,89.17,25.83,935.54
