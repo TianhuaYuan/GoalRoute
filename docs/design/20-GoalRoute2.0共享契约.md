@@ -327,9 +327,43 @@
 
 ## 7. Round 4 开放生态自由连接契约（B3 独占迁移 `0015_open_mcp_and_tokens` & B5 & F3/F5）
 
-### 7.1 增量迁移 **`0015_open_mcp_and_tokens`**（B3 独占，`down_revision = "0014_personal_skills_and_dream"`）
-1. `external_mcp_servers`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `name`, `endpoint_url`, `auth_header_name (nullable)`, `auth_token_enc (nullable)`, `enabled (bool, default true)`, `cached_tools (JSONB, default '[]')`, `last_checked_at (nullable)`, `last_status ('UNKNOWN' | 'CONNECTED' | 'DEGRADED' | 'ERROR')`, `created_at`, `updated_at`。
-2. `personal_access_tokens`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `name`, `scope` (`'mcp' | 'mobile_shortcut' | 'calendar_ics' | 'all'`), `token_prefix`, `token_hash (unique, indexed)`, `revoked_at (nullable)`, `last_used_at (nullable)`, `created_at`。
+### 7.1 增量迁移分工（B2 独占 `0015`，B3 独占 `0016`）
+- **B2 独占迁移 `0015_agent_routines`**（`down_revision = "0014_personal_skills_and_dream"`）：
+  - `agent_routines`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `slug`, `title`, `description`, `schedule_label`（如 `"每天 08:30"` / `"每晚 22:00"`）, `kind` (`'morning_brief' | 'overload_patrol' | 'dream_consolidate' | 'review_nudge'`), `enabled (bool, default true)`, `push_to_wechat (bool, default false)`, `last_run_at (nullable)`, `last_summary (nullable)`, `run_count (int, default 0)`, `created_at`, `updated_at`。
+- **B3 独占迁移 `0016_open_mcp_and_tokens`**（独立开发自测期 `down_revision = "0014_personal_skills_and_dream"`，合入时在 B2 之后改单行为 `"0015_agent_routines"`）：
+  1. `external_mcp_servers`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `name`, `endpoint_url`, `auth_header_name (nullable)`, `auth_token_enc (nullable)`, `enabled (bool, default true)`, `cached_tools (JSONB, default '[]')`, `last_checked_at (nullable)`, `last_status ('UNKNOWN' | 'CONNECTED' | 'DEGRADED' | 'ERROR')`, `created_at`, `updated_at`。
+  2. `personal_access_tokens`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `name`, `scope` (`'mcp' | 'mobile_shortcut' | 'calendar_ics' | 'all'`), `token_prefix`, `token_hash (unique, indexed)`, `revoked_at (nullable)`, `last_used_at (nullable)`, `created_at`。
+
+### 7.4 Personal Agent 自主任务执行中枢（B1 & 窗口 12 F7，零新表）
+- **`POST /api/v1/agent/missions`**
+  - 请求体：`{ "instruction": "这周多了答辩任务，帮我结合历史习惯重新平衡排期并把卡住的任务拆出 5 分钟起步步", "goalId": null, "reasoningDepth": "balanced", "notifyWechat": false }`
+  - 行为：后端真正串联执行多步自主规划流（①读取活跃目标与本周真实负荷 → ②召回用户长期记忆 + 已启用个人方法卡 + 真实乐观系数 → ③按意图执行 CP-SAT 排期试算 / 受阻 5 分钟拆解 / 巡检诊断 / 外部收件箱检查 → ④如涉及排期修改则自动生成标准待审 `Proposal(PENDING_REVIEW)`，绝不绕过确认写入；若 `notifyWechat=true` 顺手推送微信简报）。
+  - 响应体（`200 OK`）：
+    ```json
+    {
+      "missionId": "mis_xxx",
+      "intent": "replan" | "friction_break" | "daily_brief" | "dream_review" | "ecosystem_sync",
+      "headline": "已为你结合 4 张个人方法卡与 1.36× 真实节奏完成周排期重平衡",
+      "summary": "...",
+      "durationMs": 64,
+      "recalledMemories": [{ "memoryId": "...", "content": "..." }],
+      "appliedSkills": [{ "skillId": "...", "title": "..." }],
+      "steps": [
+        { "key": "context", "label": "读取 3 个活跃目标与本周真实负荷", "status": "done", "durationMs": 9, "detail": "本周剩余 1110m / 600m 上限" },
+        { "key": "memory", "label": "加载 5 条长期习惯与 4 张个人方法卡", "status": "done", "durationMs": 6, "detail": "估时自动按 1.36× 纠偏" },
+        { "key": "solve", "label": "运行约束求解与多轮自检", "status": "done", "durationMs": 38, "detail": "生成 3 套可行方案，已完成进度已锁定" },
+        { "key": "stage", "label": "起草变更确认单等待你拍板", "status": "done", "durationMs": 11, "detail": "已安全暂存，确认后统一生效" }
+      ],
+      "proposalId": "prop_xxx",
+      "microSteps": [],
+      "suggestedActions": [{ "type": "review_proposal" | "start_5min" | "open_sandbox" | "open_connect", "label": "查看并确认变更", "payload": {} }]
+    }
+    ```
+
+### 7.5 Agent 定时例行任务（B2 & F3）
+- **`GET /api/v1/agent/routines`**（首次读取自动初始化 4 条默认例行任务：晨间规划简报 / 过载与临期巡检 / 晚间复盘与方法卡提炼 / 知识防遗忘提醒）→ `{ "items": [AgentRoutineDto] }`
+- **`PATCH /api/v1/agent/routines/{routineId}`**（修改 `enabled`, `scheduleLabel`, `pushToWechat`）→ `AgentRoutineDto`
+- **`POST /api/v1/agent/routines/{routineId}/run`**（立刻执行一次真实例行任务并更新 `lastRunAt` / `lastSummary` / `runCount`，如开启 `pushToWechat` 同步写微信消息流）→ `{ "routine": AgentRoutineDto, "summary": "...", "highlights": [...], "pushedToWechat": false }`
 
 ### 7.2 自由外部 MCP Server 注册与调用（B3 & F3）
 - **`GET /api/v1/integrations/mcp/servers`** → `{ "items": [{ "serverId", "name", "endpointUrl", "authHeaderName", "hasAuthToken", "enabled", "cachedTools", "lastStatus", "lastCheckedAt" }] }`
