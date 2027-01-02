@@ -30,6 +30,7 @@ import { getCognitiveProfile } from '../../api/client';
 import type { CognitiveProfileDto } from '../../api/types20';
 import { GlowCard, ObsidianAiButton, SlidingNumber } from '../../shared/motion/Primitives';
 import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from './demoData';
+import type { GoalRouteCustomEvent } from '../glassbox/types';
 
 export type GlassboxStudioView = 'sandbox' | 'mus' | 'topology' | 'timeline' | 'diff';
 export type AgentHubTab = 'cognitive' | 'memory' | 'wechat' | 'telemetry' | 'sm2';
@@ -40,6 +41,7 @@ export interface GlassboxStudioSlotProps {
   proposal: V2ProposalItem | null;
   dark: boolean;
   initialView?: GlassboxStudioView;
+  whiteboxEvents?: GoalRouteCustomEvent[];
   onOpenTask?: (taskId: string) => void;
   onProposalCreated?: () => void;
 }

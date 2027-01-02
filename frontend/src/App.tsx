@@ -6,9 +6,14 @@ import { LoginPage } from './features/auth/LoginPage';
 import { useDemoSession } from './session';
 import { GR_SPRINGS } from './shared/motion/motionTokens';
 
-const WorkspaceApp = lazy(() =>
-  import('./features/workspace/WorkspaceShell').then((module) => ({ default: module.WorkspaceApp })),
-);
+const WorkspaceApp = lazy(async () => {
+  const [{ registerGoalRoute20Slots }, module] = await Promise.all([
+    import('./features/workspace/registerSlots'),
+    import('./features/workspace/WorkspaceShell'),
+  ]);
+  registerGoalRoute20Slots();
+  return { default: module.WorkspaceApp };
+});
 
 function LoadingBlock({ label }: { label: string }) {
   return (

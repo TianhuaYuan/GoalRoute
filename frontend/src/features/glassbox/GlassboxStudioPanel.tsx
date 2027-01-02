@@ -89,6 +89,10 @@ export function GlassboxStudioPanel({
   const [themeMode, setThemeMode] = useState<GlassboxThemeMode>(defaultTheme);
 
   useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
+
+  useEffect(() => {
     setThemeMode(defaultTheme);
   }, [defaultTheme]);
 

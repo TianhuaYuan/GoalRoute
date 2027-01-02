@@ -41,6 +41,8 @@ import { GlowCard, SlidingNumber, ThemeToggle } from '../../shared/motion/Primit
 import { useThemeMode } from '../../theme';
 import { addDays, todayISO } from '../../utils/due';
 import { AssistantChatWorkspace } from '../assistant/AssistantChatWorkspace';
+import type { GoalRouteWhiteboxEvent } from '../assistant/agui/wsClient';
+import type { GoalRouteCustomEvent } from '../glassbox/types';
 import { TaskExecutionDrawer } from '../execution/TaskExecutionDrawer';
 import { GoalCreateDialog } from '../goals/GoalCreateDialog';
 import { emptyProposalFor } from '../goals/goalMappers';
@@ -192,6 +194,11 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   const [sendingPrompt, setSendingPrompt] = useState(false);
   const [studioView, setStudioView] = useState<GlassboxStudioView>('sandbox');
   const [agentHubTab, setAgentHubTab] = useState<AgentHubTab>('cognitive');
+  const [whiteboxEvents, setWhiteboxEvents] = useState<GoalRouteCustomEvent[]>([]);
+
+  const handleWhiteboxEvent = useCallback((event: GoalRouteWhiteboxEvent) => {
+    setWhiteboxEvents((prev) => [...prev.slice(-59), event as unknown as GoalRouteCustomEvent]);
+  }, []);
   const [patrolAlerts, setPatrolAlerts] = useState<PatrolAlertDto[]>([]);
   const [cognitiveProfile, setCognitiveProfile] = useState<CognitiveProfileDto | null>(null);
 
@@ -1074,6 +1081,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                       proposal={proposal}
                       dark={dark}
                       initialView={studioView}
+                      whiteboxEvents={whiteboxEvents}
                       onOpenTask={(taskId) => setSelectedTaskId(taskId)}
                       onProposalCreated={retryLoad}
                     />
@@ -1162,6 +1170,22 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                           ? (streamingText ?? null)
                           : null
                       }
+                      compact
+                      whiteboxEvents={whiteboxEvents as unknown as GoalRouteWhiteboxEvent[]}
+                      onWhiteboxEvent={handleWhiteboxEvent}
+                      onGenUiAction={({ cardType, data }) => {
+                        if (cardType === 'pareto_compare' || cardType === 'capacity_tune') {
+                          openStudioView('sandbox', activeGoal?.id);
+                        } else if (cardType === 'mus_xray') {
+                          openStudioView('mus', activeGoal?.id);
+                        } else if (cardType === 'approval_diff') {
+                          openStudioView('diff', activeGoal?.id);
+                        } else if (cardType === 'friction_break') {
+                          const targetTaskId =
+                            typeof data?.taskId === 'string' ? data.taskId : selectedTaskId;
+                          if (targetTaskId) setSelectedTaskId(targetTaskId);
+                        }
+                      }}
                     />
                   </div>
                 </motion.aside>
