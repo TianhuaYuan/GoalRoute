@@ -10,6 +10,9 @@ import {
 } from 'react';
 import { useImeGuard } from '../hooks/useImeGuard';
 
+export const XRAY_TRIGGER_LABEL = '查看排期依据 (⇧X)';
+export const XRAY_EXIT_LABEL = '退出透视 (⇧X)';
+
 export interface XRayContextValue {
   xrayEnabled: boolean;
   toggleXRay: () => void;

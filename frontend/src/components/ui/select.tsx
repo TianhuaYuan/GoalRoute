@@ -61,7 +61,7 @@ export function Select({
           'transition-colors outline-none focus-visible:outline-2! focus-visible:outline-solid! focus-visible:outline-offset-2! focus-visible:outline-[var(--ring)]!',
           'aria-invalid:border-destructive',
           'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border',
-          size === 'sm' ? 'h-7 rounded-[var(--gr-r-sm)] px-2.5 text-[12px] leading-5' : 'h-9 rounded-[var(--gr-r-md)] px-3 text-[13px] leading-5',
+          size === 'sm' ? 'h-8 rounded-[var(--gr-r-sm)] px-2.5 text-[13px] leading-5' : 'h-9 rounded-[var(--gr-r-md)] px-3 text-[13.5px] leading-5',
           className,
         )}
       >

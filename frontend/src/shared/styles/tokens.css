@@ -56,12 +56,12 @@
     'JetBrains Mono Variable', 'JetBrains Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo,
     Consolas, monospace;
 
-  /* 5-Step Chinese-Legible Optical Type Scale (Hard Floor 13px for CJK labels/meta) */
+  /* 5-Step Chinese-Legible Optical Type Scale (Hard Floor 13px for CJK labels/meta; 12px keycaps only) */
   --gr-text-micro: 12px;
   --gr-text-xs: 13px;
   --gr-text-compact: 13.5px;
   --gr-text-sm: 14.5px;
-  --gr-text-base: 15.5px;
+  --gr-text-base: 15px;
   --gr-text-md: 16px;
   --gr-text-lg: 20px;
   --gr-text-h2: 20px;
@@ -86,6 +86,7 @@
   --gr-sidebar: var(--bg-sidebar);
   --gr-surface: var(--bg-surface);
   --gr-surface-subtle: var(--bg-elevated);
+  --gr-neutral-bg: var(--bg-elevated);
   --gr-surface-hover: #22283A;
   --gr-row-hover: rgba(226, 232, 240, 0.045);
   --gr-nav-active: rgba(245, 166, 35, 0.11);
@@ -132,9 +133,10 @@
   --gr-cyan-glow: rgba(96, 165, 250, 0.22);
 
   --gr-ai: #818CF8;
+  --gr-ai-text: #A5B4FC;
   --gr-ai-fill: #4F46E5;
   --gr-ai-hover: #A5B4FC;
-  --gr-ai-soft: rgba(129, 140, 248, 0.15);
+  --gr-ai-soft: rgba(129, 140, 248, 0.13);
   --gr-ai-border: rgba(129, 140, 248, 0.36);
   --gr-ai-glow: rgba(129, 140, 248, 0.24);
   --gr-ai-surface: #181D2B;
@@ -266,7 +268,7 @@
 .light {
   color-scheme: light;
 
-  /* Warm Alabaster Paper & Crisp Porcelain Surfaces */
+  /* Warm Ivory Paper & Crisp Porcelain Surfaces */
   --bg-canvas: #FAF8F5;
   --bg-sidebar: #F3EFE9;
   --bg-surface: #FFFFFF;
@@ -282,6 +284,7 @@
   --gr-sidebar: var(--bg-sidebar);
   --gr-surface: var(--bg-surface);
   --gr-surface-subtle: var(--bg-elevated);
+  --gr-neutral-bg: var(--bg-elevated);
   --gr-surface-hover: #EFEAE2;
   --gr-row-hover: rgba(24, 23, 22, 0.035);
   --gr-nav-active: rgba(168, 61, 27, 0.09);
@@ -295,9 +298,9 @@
   --gr-text-secondary: var(--gr-ink-2);
   --gr-text-muted: var(--gr-ink-3);
 
-  /* Tactile Obsidian Ink CTA + Burnished Terracotta Signature Accent */
-  --gr-cta-bg: #181716;
-  --gr-cta-bg-hover: #2C2A27;
+  /* Burnished Terracotta Primary CTA & Signature Accent (#FFFFFF on #A83D1B = 6.27:1) */
+  --gr-cta-bg: #A83D1B;
+  --gr-cta-bg-hover: #8F3214;
   --gr-cta-fg: #FFFFFF;
   --gr-accent: #A83D1B;
   --gr-accent-text: #A83D1B;
@@ -320,14 +323,15 @@
   --gr-hairline-strong: var(--gr-border-strong);
   --gr-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.95);
 
-  /* Dual-Soul Accents: Info Blue + Exclusive Deep AI Indigo */
-  --gr-cyan: #2563EB;
-  --gr-cyan-hover: #1D4ED8;
-  --gr-cyan-soft: rgba(37, 99, 235, 0.09);
-  --gr-cyan-border: rgba(37, 99, 235, 0.25);
-  --gr-cyan-glow: rgba(37, 99, 235, 0.12);
+  /* Dual-Soul Accents: Info Blue + Exclusive Deep AI Indigo (All >= 5.2:1 on elevated soft) */
+  --gr-cyan: #1D4ED8;
+  --gr-cyan-hover: #1E40AF;
+  --gr-cyan-soft: rgba(29, 78, 216, 0.09);
+  --gr-cyan-border: rgba(29, 78, 216, 0.25);
+  --gr-cyan-glow: rgba(29, 78, 216, 0.12);
 
   --gr-ai: #4338CA;
+  --gr-ai-text: #4338CA;
   --gr-ai-fill: #4338CA;
   --gr-ai-hover: #3730A3;
   --gr-ai-soft: rgba(67, 56, 202, 0.09);
@@ -355,10 +359,10 @@
   --gr-amber-border: rgba(154, 67, 6, 0.25);
   --gr-amber-glow: rgba(154, 67, 6, 0.12);
 
-  --gr-rose: #BE123C;
-  --gr-rose-soft: rgba(190, 18, 60, 0.09);
-  --gr-rose-border: rgba(190, 18, 60, 0.25);
-  --gr-rose-glow: rgba(190, 18, 60, 0.12);
+  --gr-rose: #9F1239;
+  --gr-rose-soft: rgba(159, 18, 57, 0.10);
+  --gr-rose-border: rgba(159, 18, 57, 0.28);
+  --gr-rose-glow: rgba(159, 18, 57, 0.14);
 
   --gr-success: var(--gr-emerald);
   --gr-success-soft: var(--gr-emerald-soft);
@@ -531,24 +535,56 @@
 
   .gr-section-label {
     font-size: var(--gr-text-xs);
-    line-height: 16px;
+    line-height: 19px;
     font-weight: 500;
     color: var(--gr-text-muted);
+  }
+
+  /* Flagship Single-Focus Hero Card (1px warm-amber / terracotta specular top rim) */
+  .gr-hero-card {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--gr-border-strong);
+    border-radius: var(--gr-r-card);
+    box-shadow: var(--gr-shadow-card);
+    background-image: radial-gradient(
+      68% 48% at 14% 0%,
+      var(--gr-ambient-glow),
+      transparent 72%
+    );
+  }
+
+  .gr-hero-card::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--gr-accent-border) 22%,
+      var(--gr-accent) 50%,
+      var(--gr-accent-border) 78%,
+      transparent 100%
+    );
   }
 
   .gr-kbd {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 18px;
-    height: 18px;
+    min-width: 20px;
+    height: 20px;
     padding: 0 5px;
     border-radius: 5px;
     border: 1px solid var(--gr-kbd-border);
     background-color: var(--gr-kbd-bg);
     box-shadow: var(--gr-kbd-shadow);
     font-family: var(--gr-font-mono);
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1;
     font-weight: 500;
     color: var(--gr-kbd-fg);
@@ -856,4 +892,85 @@
 .gr-v2 input[type='number']::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+/* ==================== X-Ray Blueprint Card Framing ([data-xray="true"]) ==================== */
+[data-xray='true'] .gr-surface-card,
+[data-xray='true'] .gr-v2-card,
+[data-xray='true'] .gr-hero-card,
+[data-xray='true'] [data-xray-card] {
+  border-color: var(--gr-ai-border);
+  background-image:
+    linear-gradient(to right, var(--gr-ai) 10px, transparent 10px),
+    linear-gradient(to bottom, var(--gr-ai) 10px, transparent 10px),
+    linear-gradient(to left, var(--gr-accent) 10px, transparent 10px),
+    linear-gradient(to top, var(--gr-accent) 10px, transparent 10px);
+  background-position:
+    0 0,
+    0 0,
+    100% 100%,
+    100% 100%;
+  background-size:
+    10px 1.5px,
+    1.5px 10px,
+    10px 1.5px,
+    1.5px 10px;
+  background-repeat: no-repeat;
+}
+
+[data-xray='true'] .gr-surface-card:hover,
+[data-xray='true'] .gr-v2-card:hover,
+[data-xray='true'] .gr-hero-card:hover,
+[data-xray='true'] [data-xray-card]:hover {
+  border-color: var(--gr-accent-border);
+}
+
+/* ==================== Host Readability & Contrast Guard (Mounted Sub-Modules) ==================== */
+.gr-v2 :not(kbd):not(.gr-kbd):is(
+  .text-\[9px\],
+  .text-\[10px\],
+  .text-\[10\.5px\],
+  .text-\[11px\],
+  .text-\[11\.5px\],
+  .text-\[12px\],
+  .text-\[12\.5px\],
+  .text-micro
+) {
+  font-size: 13px !important;
+}
+
+.gr-v2 .gb-studio,
+[data-theme] .gr-v2 .gb-studio,
+[data-theme] .gr-v2 .gb-studio[data-gb-theme] {
+  --gb-text-muted: var(--gr-text-secondary) !important;
+  --gb-text-secondary: var(--gr-text-secondary) !important;
+  --gb-bg: var(--bg-canvas) !important;
+  --gb-surface: var(--bg-surface) !important;
+  --gb-surface-elevated: var(--bg-elevated) !important;
+}
+
+.gr-v2 .gb-effort-ticks {
+  font-size: 13px !important;
+}
+
+.gr-v2 .fs-root,
+[data-theme] .gr-v2 .fs-root,
+[data-theme] .gr-v2 .fs-root[data-fs-theme] {
+  --fs-text-muted: var(--gr-text-muted) !important;
+  --fs-text-secondary: var(--gr-text-secondary) !important;
+  --fs-bg: var(--bg-canvas) !important;
+  --fs-surface: var(--bg-surface) !important;
+  --fs-surface-subtle: var(--bg-elevated) !important;
+}
+
+.gr-v2 .fs-root [data-testid='focus-timer-display'] .opacity-55 {
+  opacity: 0.72 !important;
+}
+
+.gr-v2 code:not(.gr-kbd) {
+  font-size: max(13px, 0.9em) !important;
+}
+
+.gr-v2 .text-\[var\(--gr-border-strong\)\] {
+  color: var(--gr-text-muted) !important;
 }

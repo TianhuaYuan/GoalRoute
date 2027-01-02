@@ -15,6 +15,7 @@ import {
 } from '../../api/adapter';
 import { clearConfirmationKey, confirmationKey } from '../../confirmation-keys';
 import { queryKeys } from '../../shared/api/queryKeys';
+import { emitDataMutated } from '../../shared/events/dataBus';
 import { addDays, todayISO } from '../../utils/due';
 import type { GoalInput, LogOutcome, TaskStatus } from '../../types';
 import {
@@ -242,6 +243,7 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
         setSelectedGoalId(created.goalId);
         toast.success(`已创建目标「${created.title}」`);
         await refresh();
+        emitDataMutated('workspace:create_goal', created.goalId);
         return true;
       } catch (caught) {
         toast.error(api.messageOf(caught));
@@ -282,6 +284,7 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
         if (result.status === 'APPLIED') {
           toast.success(message);
           celebrateMilestone();
+          emitDataMutated('workspace:confirm_proposal', activeGoalId ?? undefined);
         } else if (result.status === 'RESULT_PENDING_CHECK' || result.status === 'PROCESSING' || result.status === 'INTERRUPTED_UNCERTAIN') {
           toast(message);
         } else {
@@ -311,6 +314,7 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
           reason: null,
         });
         toast('已拒绝这份调整方案，计划保持不变');
+        emitDataMutated('workspace:reject_proposal', activeGoalId ?? undefined);
       } catch (caught) {
         toast.error(api.messageOf(caught));
       } finally {
@@ -336,6 +340,7 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
       try {
         await api.updateProposal(activeProposal.proposalId, payload);
         toast('已从方案中移除这条新增建议');
+        emitDataMutated('workspace:remove_proposal_diff', activeGoalId ?? undefined);
       } catch (caught) {
         toast.error(api.messageOf(caught));
       } finally {
@@ -347,16 +352,18 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
       const task = activeDetail?.tasks.find((item) => item.taskId === taskId);
       const version = activeDetail?.goal.sourceVersion;
       if (!task || !version || task.status === status) return;
-      await patchTask(taskId, version, { status });
-      void refresh();
+      const next = await patchTask(taskId, version, { status });
+      await refresh();
+      if (next) emitDataMutated('workspace:set_task_status', activeGoalId ?? undefined);
     },
     toggleTaskComplete: async (taskId: string) => {
       const task = activeDetail?.tasks.find((item) => item.taskId === taskId);
       let version = activeDetail?.goal.sourceVersion;
       if (!task || !version) return;
       if (task.status === 'COMPLETED') {
-        await patchTask(taskId, version, { status: 'TODO' });
-        void refresh();
+        const next = await patchTask(taskId, version, { status: 'TODO' });
+        await refresh();
+        if (next) emitDataMutated('workspace:toggle_task_complete', activeGoalId ?? undefined);
         return;
       }
       // 后端状态机不允许待办、受阻直接完成，需要先进入进行中
@@ -368,8 +375,9 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
         }
         version = next;
       }
-      await patchTask(taskId, version, { status: 'COMPLETED' });
-      void refresh();
+      const completed = await patchTask(taskId, version, { status: 'COMPLETED' });
+      await refresh();
+      if (completed) emitDataMutated('workspace:toggle_task_complete', activeGoalId ?? undefined);
     },
     shiftTaskDate: async (taskId: string, deltaDays: number) => {
       const task = activeDetail?.tasks.find((item) => item.taskId === taskId);
@@ -380,13 +388,17 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
         return;
       }
       const next = await patchTask(taskId, version, { dueDate: addDays(task.dueDate, deltaDays) });
-      if (next) toast.success(`已把任务调整到 ${addDays(task.dueDate, deltaDays)}`);
+      if (next) {
+        toast.success(`已把任务调整到 ${addDays(task.dueDate, deltaDays)}`);
+        emitDataMutated('workspace:shift_task_date', activeGoalId ?? undefined);
+      }
       void refresh();
     },
     addTask: () => unsupportedAction('快捷添加任务'),
     addExecutionLog: async (taskId: string, minutes: number, outcome: LogOutcome, note: string) => {
       const content =
         note.trim() || (outcome === '完成内容' ? `推进 ${minutes} 分钟` : '记录任务受阻情况');
+      let saved = false;
       try {
         const result = await api.createExecutionLog(
           taskId,
@@ -398,17 +410,20 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
           },
           api.newIdempotencyKey(),
         );
+        saved = true;
         toast.success(result.replayed ? '这条投入记录此前已保存' : `已记录 ${minutes} 分钟投入`);
       } catch (caught) {
         toast.error(api.messageOf(caught));
       }
       await refresh();
+      if (saved) emitDataMutated('workspace:add_execution_log', activeGoalId ?? undefined);
     },
     sendRoutePrompt: async (text: string) => {
       const attempt = await requestPlan('ADJUSTMENT', text);
       if (!attempt) return null;
       const problem = describeAttempt(attempt);
       if (problem) return problem;
+      emitDataMutated('workspace:route_prompt', activeGoalId ?? undefined);
       let count = 0;
       try {
         const created = await api.getProposal(attempt.proposalId ?? '');
@@ -423,10 +438,16 @@ export function useApiWorkspaceStore(): V2WorkspaceStore {
       if (!attempt) return;
       const problem = describeAttempt(attempt);
       if (problem) toast.error(problem);
-      else toast.success('规划助手已起草排期方案，请在路线星图上核对后确认');
+      else {
+        emitDataMutated('workspace:start_planning', activeGoalId ?? undefined);
+        toast.success('规划助手已起草排期方案，请在路线星图上核对后确认');
+      }
     },
     sendChat: chat.sendChat,
-    confirmInlineAction: chat.confirmInlineAction,
+    confirmInlineAction: async (messageId, card) => {
+      await chat.confirmInlineAction(messageId, card);
+      emitDataMutated('workspace:confirm_inline_action', activeGoalId ?? undefined);
+    },
     retryReply: chat.retryReply,
   };
 }

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { XRayProvider, useXRay } from './XRayContext';
+import { XRAY_EXIT_LABEL, XRAY_TRIGGER_LABEL, XRayProvider, useXRay } from './XRayContext';
 import { XRayOverlay } from './XRayOverlay';
 
 let reducedMotionMatches = false;
@@ -56,14 +56,24 @@ function setReducedMotion(matches: boolean) {
   }
 }
 
-function XRayProbe({ hasDirectorBarOpen = false }: { hasDirectorBarOpen?: boolean }) {
+function XRayProbe({
+  hasDirectorBarOpen = false,
+  copilotOpen,
+  optimismRatio,
+  sourceVersion,
+}: {
+  hasDirectorBarOpen?: boolean;
+  copilotOpen?: boolean;
+  optimismRatio?: number;
+  sourceVersion?: string;
+}) {
   const { xrayEnabled, toggleXRay, setXRayEnabled, scanNonce } = useXRay();
   return (
     <div>
       <span data-testid="xray-enabled">{String(xrayEnabled)}</span>
       <span data-testid="xray-nonce">{scanNonce}</span>
       <button type="button" onClick={toggleXRay}>
-        toggle
+        {XRAY_TRIGGER_LABEL}
       </button>
       <button type="button" onClick={() => setXRayEnabled(true)}>
         enable
@@ -82,6 +92,9 @@ function XRayProbe({ hasDirectorBarOpen = false }: { hasDirectorBarOpen?: boolea
         pendingProposalCount={2}
         patrolCount={1}
         hasDirectorBarOpen={hasDirectorBarOpen}
+        copilotOpen={copilotOpen}
+        optimismRatio={optimismRatio}
+        sourceVersion={sourceVersion}
       />
     </div>
   );
@@ -98,6 +111,11 @@ describe('XRayContext & XRayOverlay', () => {
     delete document.documentElement.dataset.xray;
   });
 
+  it('exports human-readable trigger and exit labels', () => {
+    expect(XRAY_TRIGGER_LABEL).toBe('查看排期依据 (⇧X)');
+    expect(XRAY_EXIT_LABEL).toBe('退出透视 (⇧X)');
+  });
+
   it('toggles via Shift+X, syncs documentElement.dataset.xray, and increments scanNonce only on off->on', () => {
     render(
       <XRayProvider>
@@ -108,15 +126,16 @@ describe('XRayContext & XRayOverlay', () => {
     expect(screen.getByTestId('xray-enabled').textContent).toBe('false');
     expect(screen.getByTestId('xray-nonce').textContent).toBe('0');
     expect(document.documentElement.dataset.xray).toBeUndefined();
-    expect(screen.queryByRole('status', { name: '透视模式内核状态' })).toBeNull();
+    expect(screen.queryByRole('status', { name: '排期依据工程蓝图' })).toBeNull();
 
     // Shift+X turns on
     fireEvent.keyDown(window, { key: 'X', code: 'KeyX', shiftKey: true });
     expect(screen.getByTestId('xray-enabled').textContent).toBe('true');
     expect(screen.getByTestId('xray-nonce').textContent).toBe('1');
     expect(document.documentElement.dataset.xray).toBe('true');
-    expect(screen.getByRole('status', { name: '透视模式内核状态' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: '排期依据工程蓝图' })).toBeTruthy();
     expect(screen.getByTestId('xray-scan-beam')).toBeTruthy();
+    expect(screen.getByTestId('xray-blueprint-style')).toBeTruthy();
 
     // Calling setXRayEnabled(true) when already enabled does not increment scanNonce
     fireEvent.click(screen.getByRole('button', { name: 'enable' }));
@@ -129,7 +148,7 @@ describe('XRayContext & XRayOverlay', () => {
     expect(document.documentElement.dataset.xray).toBeUndefined();
 
     // Re-enabling increments scanNonce to 2
-    fireEvent.click(screen.getByRole('button', { name: 'toggle' }));
+    fireEvent.click(screen.getByRole('button', { name: XRAY_TRIGGER_LABEL }));
     expect(screen.getByTestId('xray-enabled').textContent).toBe('true');
     expect(screen.getByTestId('xray-nonce').textContent).toBe('2');
     expect(document.documentElement.dataset.xray).toBe('true');
@@ -180,25 +199,34 @@ describe('XRayContext & XRayOverlay', () => {
     expect(screen.getByTestId('xray-enabled').textContent).toBe('true');
   });
 
-  it('displays kernel summary, lifts when DirectorBar is open, closes via button, and respects reduced motion', () => {
+  it('renders top-right blueprint badge without blocking bottom dock, sanitizes sv-* version, shifts for 380px copilot, closes via button, and respects reduced motion', () => {
     setReducedMotion(true);
     const { unmount } = render(
       <XRayProvider>
-        <XRayProbe hasDirectorBarOpen />
+        <XRayProbe hasDirectorBarOpen copilotOpen optimismRatio={1.36} sourceVersion="sv-7" />
       </XRayProvider>,
     );
 
     fireEvent.keyDown(window, { key: 'X', shiftKey: true });
 
-    const bar = screen.getByRole('status', { name: '透视模式内核状态' });
-    expect(bar.getAttribute('data-director-lifted')).toBe('true');
-    expect(bar.textContent).toContain('透视模式');
-    expect(bar.textContent).toContain('八周 Python 异步实战');
-    expect(bar.textContent).toContain('约束求解 · 习惯校准 · 审计守卫');
+    const panel = screen.getByRole('status', { name: '排期依据工程蓝图' });
+    expect(panel.getAttribute('data-placement')).toBe('top-right');
+    expect(panel.getAttribute('data-copilot-shifted')).toBe('true');
+    expect(panel.getAttribute('data-director-open')).toBe('true');
+    expect(panel.className).toContain('top-14');
+    expect(panel.className).toContain('lg:right-[396px]');
+    expect(panel.className).not.toContain('bottom-');
+
+    expect(panel.textContent).toContain('排期依据工程蓝图');
+    expect(panel.textContent).toContain('八周 Python 异步实战');
+    expect(panel.textContent).toContain('已完成任务硬锁定');
+    expect(panel.textContent).toContain('耗时校准系数 1.36×');
+    expect(panel.textContent).toContain('防并发覆盖 · 第 7 版');
+    expect(panel.textContent).not.toContain('sv-7');
     expect(screen.queryByTestId('xray-scan-beam')).toBeNull();
 
-    // Clicking close button turns off X-Ray
-    fireEvent.click(screen.getByRole('button', { name: '关闭透视模式' }));
+    // Clicking exit button turns off X-Ray
+    fireEvent.click(screen.getByRole('button', { name: XRAY_EXIT_LABEL }));
     expect(screen.getByTestId('xray-enabled').textContent).toBe('false');
     expect(document.documentElement.dataset.xray).toBeUndefined();
 

@@ -92,7 +92,7 @@ export function Segmented<T extends string>({
             {active ? (
               <motion.span
                 layoutId={`segment-${ariaLabel ?? 'default'}`}
-                className="absolute inset-0 rounded-sm bg-[var(--gr-neutral-bg)]"
+                className="absolute inset-0 rounded-sm bg-[var(--bg-elevated)]"
                 transition={reduce ? { duration: 0 } : { duration: 0.2, ease: [0.2, 0, 0, 1] }}
               />
             ) : null}

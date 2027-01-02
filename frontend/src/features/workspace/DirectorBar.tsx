@@ -16,14 +16,24 @@ import { HttpError, seedDemoData } from '../../api/client';
 import { resetMock20State } from '../../api/mock20';
 import { IS_API } from '../../data/source';
 import { cn } from '../../lib/utils';
+import { emitDataMutated } from '../../shared/events/dataBus';
 import { GR_REDUCED_FADE, GR_SPRINGS } from '../../shared/motion/motionTokens';
 import { ObsidianAiButton } from '../../shared/motion/Primitives';
 import type { GoalSubTab } from '../goals/LivingRouteView';
-import type { AgentHubTab, GlassboxStudioView } from './slotRegistry';
+import type {
+  AgentHubTab,
+  ConnectTab,
+  GlassboxStudioView,
+  MemoryTab,
+  PlanTab,
+} from './slotRegistry';
 import type { WorkspaceSpace } from './WorkspaceShell';
 
 export interface DirectorNavigationTarget {
   space: WorkspaceSpace;
+  planTab?: PlanTab;
+  memoryTab?: MemoryTab;
+  connectTab?: ConnectTab;
   subTab?: GoalSubTab;
   studioView?: GlassboxStudioView;
   agentHubTab?: AgentHubTab;
@@ -44,69 +54,71 @@ export const DIRECTOR_STEPS: readonly DirectorStepDef[] = [
   {
     step: 1,
     code: '01',
-    label: '今日聚焦与速记',
-    shortLabel: '今日聚焦',
-    cue: '自然语言一句话速记、此刻优先行动与主动巡检提醒',
-    target: { space: 'today' },
+    label: '个人助手与今日焦点',
+    shortLabel: '个人助手',
+    cue: '今日首要行动焦点、一句话自然语言速记与主动巡检提醒',
+    target: { space: 'home' },
   },
   {
     step: 2,
     code: '02',
-    label: '路线星图与全局日程',
+    label: '计划与执行 · 路线与日程',
     shortLabel: '路线日程',
-    cue: '活态路线星图、变更预览与跨目标全局日程负荷联动',
-    target: { space: 'route', subTab: 'graph' },
+    cue: '活态路线星图、变更预览与跨目标全局日程统一周负荷联动',
+    target: { space: 'plan', planTab: 'route', subTab: 'graph' },
     subActions: [
-      { label: '全局日程', target: { space: 'route', subTab: 'calendar' } },
-      { label: '排期时间轴', target: { space: 'route', subTab: 'timeline' } },
+      { label: '全局日程', target: { space: 'plan', planTab: 'route', subTab: 'calendar' } },
+      { label: '排期时间轴', target: { space: 'plan', planTab: 'route', subTab: 'timeline' } },
     ],
   },
   {
     step: 3,
     code: '03',
-    label: '规划轨迹与副驾联动',
-    shortLabel: '规划轨迹',
-    cue: '实时查看助手规划步骤、约束复核过程与右侧副驾对话',
-    target: { space: 'studio', studioView: 'topology' },
+    label: '计划与执行 · 推演与变更',
+    shortLabel: '推演变更',
+    cue: '稳健均衡冲刺三套排期试算、冲突诊断、规划轨迹与安全确认应用',
+    target: { space: 'plan', planTab: 'simulate', studioView: 'sandbox' },
     subActions: [
+      { label: '冲突诊断', target: { space: 'plan', planTab: 'simulate', studioView: 'mus' } },
+      { label: '规划轨迹', target: { space: 'plan', planTab: 'simulate', studioView: 'topology' } },
       {
         label: '联动 AI 副驾',
-        target: { space: 'studio', studioView: 'topology', openCopilot: true },
+        target: { space: 'plan', planTab: 'simulate', studioView: 'topology', openCopilot: true },
       },
     ],
   },
   {
     step: 4,
     code: '04',
-    label: '方案试算与冲突诊断',
-    shortLabel: '试算诊断',
-    cue: '稳健、均衡、冲刺三套排期试算与冲突约束定位松弛',
-    target: { space: 'studio', studioView: 'sandbox' },
+    label: '计划与执行 · 伴学与播客',
+    shortLabel: '伴学播客',
+    cue: '知识学习路线图谱、双人伴学播客预览与心流专注舱复盘闭环',
+    target: { space: 'plan', planTab: 'dojo' },
     subActions: [
-      { label: '冲突诊断', target: { space: 'studio', studioView: 'mus' } },
+      { label: '专注与复盘', target: { space: 'plan', planTab: 'focus' } },
     ],
   },
   {
     step: 5,
     code: '05',
-    label: '版本回溯与变更确认',
-    shortLabel: '回溯确认',
-    cue: '历史排期版本回放、安全回滚与逐条核对确认应用计划',
-    target: { space: 'studio', studioView: 'timeline' },
+    label: '记忆与技能 · 认知与方法卡',
+    shortLabel: '记忆技能',
+    cue: '真实耗时校准、长期记忆脉络与夜间整理沉淀的个人方法卡',
+    target: { space: 'memory', memoryTab: 'cognitive', agentHubTab: 'cognitive' },
     subActions: [
-      { label: '变更确认', target: { space: 'studio', studioView: 'diff' } },
+      { label: '方法卡与例行', target: { space: 'memory', memoryTab: 'skills', agentHubTab: 'skills' } },
     ],
   },
   {
     step: 6,
     code: '06',
-    label: '个人副脑与外部连接',
-    shortLabel: '个人副脑',
-    cue: '我的方法卡沉淀、微信助手口令确认与外部进展收件箱',
-    target: { space: 'agent-hub', agentHubTab: 'memory' },
+    label: '多端连接 · 微信、外部 AI 与导入',
+    shortLabel: '多端连接',
+    cue: '微信与手机推送、开放协议连接外部 AI 以及课程与文档无痛导入',
+    target: { space: 'connect', connectTab: 'wechat', agentHubTab: 'wechat' },
     subActions: [
-      { label: '微信助手', target: { space: 'agent-hub', agentHubTab: 'wechat' } },
-      { label: '外部收件箱', target: { space: 'agent-hub', agentHubTab: 'telemetry' } },
+      { label: '开放 MCP 与外部 AI', target: { space: 'connect', connectTab: 'mcp', agentHubTab: 'mcp' } },
+      { label: '导入与同步', target: { space: 'connect', connectTab: 'import', agentHubTab: 'telemetry' } },
     ],
   },
 ] as const;
@@ -114,10 +126,15 @@ export const DIRECTOR_STEPS: readonly DirectorStepDef[] = [
 export interface DirectorBarProps {
   open: boolean;
   activeSpace: WorkspaceSpace;
+  activePlanTab?: PlanTab;
+  activeMemoryTab?: MemoryTab;
+  activeConnectTab?: ConnectTab;
   activeSubTab: GoalSubTab;
   activeStudioView: GlassboxStudioView;
   activeAgentHubTab: AgentHubTab;
   dark: boolean;
+  /** 当托管在 BottomDockStack 内时设为 true，交由外层统一控制居中与 z-30 层级 */
+  embedded?: boolean;
   onClose: () => void;
   onNavigate: (target: DirectorNavigationTarget) => void;
   /** seedDemoData 成功或 mock 重置后回调，供外壳重新拉取数据 */
@@ -128,46 +145,55 @@ const TOTAL_STEP_CODE = String(DIRECTOR_STEPS.length).padStart(2, '0');
 
 function resolveActiveStepIndex(
   activeSpace: WorkspaceSpace,
-  activeStudioView: GlassboxStudioView,
+  activePlanTab: PlanTab,
 ): number {
-  if (activeSpace === 'today') return 0;
-  if (activeSpace === 'route') return 1;
-  if (activeSpace === 'studio') {
-    if (activeStudioView === 'topology') return 2;
-    if (activeStudioView === 'sandbox' || activeStudioView === 'mus') return 3;
-    if (activeStudioView === 'timeline' || activeStudioView === 'diff') return 4;
-    return 3;
+  if (activeSpace === 'home') return 0;
+  if (activeSpace === 'plan') {
+    if (activePlanTab === 'route') return 1;
+    if (activePlanTab === 'simulate') return 2;
+    if (activePlanTab === 'dojo' || activePlanTab === 'focus') return 3;
+    return 1;
   }
-  if (activeSpace === 'agent-hub') return 5;
+  if (activeSpace === 'memory') return 4;
+  if (activeSpace === 'connect') return 5;
   return -1;
 }
 
 function isSubActionActive(
   target: DirectorNavigationTarget,
   activeSpace: WorkspaceSpace,
+  activePlanTab: PlanTab,
+  activeMemoryTab: MemoryTab,
+  activeConnectTab: ConnectTab,
   activeSubTab: GoalSubTab,
   activeStudioView: GlassboxStudioView,
-  activeAgentHubTab: AgentHubTab,
 ): boolean {
   if (target.space !== activeSpace) return false;
   if (target.openCopilot) return false;
-  if (target.subTab !== undefined) return target.subTab === activeSubTab;
-  if (target.studioView !== undefined) return target.studioView === activeStudioView;
-  if (target.agentHubTab !== undefined) return target.agentHubTab === activeAgentHubTab;
+  if (target.planTab !== undefined && target.planTab !== activePlanTab) return false;
+  if (target.memoryTab !== undefined && target.memoryTab !== activeMemoryTab) return false;
+  if (target.connectTab !== undefined && target.connectTab !== activeConnectTab) return false;
+  if (target.subTab !== undefined && target.subTab !== activeSubTab) return false;
+  if (target.studioView !== undefined && target.studioView !== activeStudioView) return false;
   return true;
 }
 
 function isPrimaryViewActive(
   step: DirectorStepDef,
   activeSpace: WorkspaceSpace,
+  activePlanTab: PlanTab,
+  activeMemoryTab: MemoryTab,
+  activeConnectTab: ConnectTab,
   activeSubTab: GoalSubTab,
   activeStudioView: GlassboxStudioView,
-  activeAgentHubTab: AgentHubTab,
 ): boolean {
-  if (step.target.space !== activeSpace) return false;
-  if (step.target.subTab !== undefined) return step.target.subTab === activeSubTab;
-  if (step.target.studioView !== undefined) return step.target.studioView === activeStudioView;
-  if (step.target.agentHubTab !== undefined) return step.target.agentHubTab === activeAgentHubTab;
+  const { target } = step;
+  if (target.space !== activeSpace) return false;
+  if (target.planTab !== undefined && target.planTab !== activePlanTab) return false;
+  if (target.memoryTab !== undefined && target.memoryTab !== activeMemoryTab) return false;
+  if (target.connectTab !== undefined && target.connectTab !== activeConnectTab) return false;
+  if (target.subTab !== undefined && target.subTab !== activeSubTab) return false;
+  if (target.studioView !== undefined && target.studioView !== activeStudioView) return false;
   return true;
 }
 
@@ -192,10 +218,13 @@ function formatSeedError(error: unknown): string {
 
 function DirectorBarDock({
   activeSpace,
+  activePlanTab = 'route',
+  activeMemoryTab = 'cognitive',
+  activeConnectTab = 'wechat',
   activeSubTab,
   activeStudioView,
-  activeAgentHubTab,
   dark,
+  embedded = false,
   onClose,
   onNavigate,
   onDataSeeded,
@@ -212,7 +241,7 @@ function DirectorBarDock({
     };
   }, []);
 
-  const activeIndex = resolveActiveStepIndex(activeSpace, activeStudioView);
+  const activeIndex = resolveActiveStepIndex(activeSpace, activePlanTab);
   const currentStep = activeIndex >= 0 ? DIRECTOR_STEPS[activeIndex] : null;
   const stepCounter = currentStep
     ? `${currentStep.code}/${TOTAL_STEP_CODE}`
@@ -241,6 +270,7 @@ function DirectorBarDock({
     try {
       if (IS_API) {
         const result = await seedDemoData();
+        emitDataMutated('director:seed_demo');
         await onDataSeeded?.();
         const logPart = result.logCount > 0 ? `、${result.logCount} 条执行日志` : '';
         const summary = result.seeded
@@ -249,6 +279,7 @@ function DirectorBarDock({
         toast.success(summary, { position: 'top-right' });
       } else {
         resetMock20State();
+        emitDataMutated('director:seed_demo');
         await onDataSeeded?.();
         toast.success('已载入演示数据', { position: 'top-right' });
       }
@@ -267,9 +298,11 @@ function DirectorBarDock({
     !isPrimaryViewActive(
       currentStep,
       activeSpace,
+      activePlanTab,
+      activeMemoryTab,
+      activeConnectTab,
       activeSubTab,
       activeStudioView,
-      activeAgentHubTab,
     );
 
   const motionTransition = reduced ? GR_REDUCED_FADE : GR_SPRINGS.popover;
@@ -282,7 +315,12 @@ function DirectorBarDock({
       animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.97 }}
       transition={motionTransition}
-      className="pointer-events-none absolute bottom-4 left-1/2 z-40 flex w-full max-w-[min(calc(100%-32px),1000px)] -translate-x-1/2 justify-center"
+      className={cn(
+        'pointer-events-none flex w-full justify-center',
+        embedded
+          ? 'relative max-w-[min(100%,1080px)]'
+          : 'absolute bottom-4 left-1/2 z-30 max-w-[min(calc(100%-32px),1080px)] -translate-x-1/2',
+      )}
     >
       <AnimatePresence mode="wait" initial={false}>
         {collapsed ? (
@@ -292,28 +330,28 @@ function DirectorBarDock({
             animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.96 }}
             transition={motionTransition}
-            className="gr-glass-float pointer-events-auto relative inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-[var(--gr-border-strong)] px-3.5 text-[var(--gr-text)]"
+            className="gr-glass-float pointer-events-auto relative inline-flex h-11 items-center gap-2 overflow-hidden rounded-full border border-[var(--gr-border-strong)] px-4 text-[var(--gr-text)]"
           >
             <button
               type="button"
               onClick={() => setCollapsed(false)}
               aria-label="展开答辩导览控制条"
               aria-expanded={false}
-              className="inline-flex h-7 items-center gap-2 rounded-full pl-0.5 pr-1 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:opacity-85"
+              className="inline-flex h-8 items-center gap-2 rounded-full pl-0.5 pr-1 text-[13px] font-medium text-[var(--gr-text)] transition-colors hover:opacity-85"
             >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gr-success)]" aria-hidden="true" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--gr-success)]" aria-hidden="true" />
               <span className="gr-v2-mono whitespace-nowrap font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
                 {`答辩导览 · ${stepCounter}`}
               </span>
               {currentStep && (
-                <span className="hidden max-w-[124px] truncate text-[11.5px] font-normal text-[var(--gr-text-secondary)] sm:inline">
+                <span className="hidden max-w-[140px] truncate text-[13px] font-normal text-[var(--gr-text-secondary)] sm:inline">
                   {currentStep.shortLabel}
                 </span>
               )}
-              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[var(--gr-text-secondary)]" strokeWidth={1.5} aria-hidden="true" />
+              <ChevronUp className="h-4 w-4 shrink-0 text-[var(--gr-text-secondary)]" strokeWidth={1.5} aria-hidden="true" />
             </button>
 
-            <span className="h-3.5 w-px bg-[var(--gr-border-strong)]" aria-hidden="true" />
+            <span className="h-4 w-px bg-[var(--gr-border-strong)]" aria-hidden="true" />
 
             <div className="inline-flex items-center gap-0.5">
               <button
@@ -321,26 +359,26 @@ function DirectorBarDock({
                 onClick={handlePrev}
                 disabled={!canGoPrev}
                 aria-label="上一步"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={handleNext}
                 disabled={!canGoNext}
                 aria-label="下一步"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <ChevronRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="关闭答辩导览条"
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
               >
-                <X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
               </button>
             </div>
           </motion.div>
@@ -351,25 +389,25 @@ function DirectorBarDock({
             animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
             transition={motionTransition}
-            className="gr-glass-float pointer-events-auto relative w-full overflow-hidden rounded-[var(--gr-r-dialog)] border border-[var(--gr-border-strong)] text-[var(--gr-text)]"
+            className="gr-glass-float @container pointer-events-auto relative w-full overflow-hidden rounded-[var(--gr-r-dialog)] border border-[var(--gr-border-strong)] text-[var(--gr-text)]"
           >
-            {/* Row 1: Single-row 6-step numbered pills + Prev/Next + Seed CTA + Collapse/Close */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 lg:flex-nowrap">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+            {/* Row 1: Single-row 6-step pills (clean labels, zero wrap at 1440px even with 380px copilot) + controls */}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-2.5 py-2 @[730px]:flex-nowrap">
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <div className="inline-flex shrink-0 items-center gap-1.5">
                   <Clapperboard
-                    className="h-4 w-4 shrink-0 text-[var(--gr-text-secondary)]"
+                    className="hidden h-4 w-4 shrink-0 text-[var(--gr-accent-text)] @[840px]:inline-block"
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />
-                  <span className="gr-v2-mono rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold leading-none text-[var(--gr-text)]">
+                  <span className="gr-v2-mono rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-1.5 py-0.5 text-[13px] font-semibold leading-none text-[var(--gr-text)]">
                     {stepCounter}
                   </span>
                 </div>
 
                 <nav
                   aria-label="答辩导览步骤"
-                  className="gr-v2-scroll flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+                  className="flex min-w-0 flex-wrap items-center gap-0.5 @[730px]:flex-nowrap"
                 >
                   {DIRECTOR_STEPS.map((item, idx) => {
                     const active = idx === activeIndex;
@@ -381,20 +419,12 @@ function DirectorBarDock({
                         aria-current={active ? 'step' : undefined}
                         aria-label={`${item.code} ${item.label}`}
                         className={cn(
-                          'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2 text-[12px] transition-colors duration-[var(--gr-duration-fast)]',
+                          'inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-[var(--gr-r-control)] border px-2 text-[13px] transition-colors duration-[var(--gr-duration-fast)] @[900px]:px-2.5',
                           active
-                            ? 'border-[var(--gr-border-strong)] bg-[var(--gr-nav-active)] font-medium text-[var(--gr-text)]'
+                            ? 'border-[var(--gr-accent-border)] bg-[var(--gr-nav-active)] font-medium text-[var(--gr-text)]'
                             : 'border-transparent bg-transparent font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]',
                         )}
                       >
-                        <span
-                          className={cn(
-                            'gr-v2-mono text-[10.5px] font-medium leading-none',
-                            active ? 'text-[var(--gr-text)]' : 'text-[var(--gr-text-muted)]',
-                          )}
-                        >
-                          {item.code}
-                        </span>
                         <span>{item.shortLabel}</span>
                       </button>
                     );
@@ -413,30 +443,31 @@ function DirectorBarDock({
                     onClick={handlePrev}
                     disabled={!canGoPrev}
                     aria-label="上一步"
-                    className="inline-flex h-7 w-7 items-center justify-center text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-8 w-7 items-center justify-center text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   </button>
-                  <span className="h-3.5 w-px bg-[var(--gr-border)]" aria-hidden="true" />
+                  <span className="h-4 w-px bg-[var(--gr-border)]" aria-hidden="true" />
                   <button
                     type="button"
                     onClick={handleNext}
                     disabled={!canGoNext}
                     aria-label="下一步"
-                    className="inline-flex h-7 w-7 items-center justify-center text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-35"
+                    className="inline-flex h-8 w-7 items-center justify-center text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-35"
                   >
-                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    <ChevronRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </div>
 
                 <ObsidianAiButton
                   size="sm"
+                  className="px-2.5 text-[13px]"
                   loading={seeding}
                   loadingLabel="正在载入…"
                   onClick={() => void handleSeedDemo()}
                   icon={
                     <Database
-                      className="size-3.5 shrink-0 text-[var(--gr-text-secondary)]"
+                      className="hidden size-3.5 shrink-0 text-[var(--gr-text-secondary)] @[840px]:inline-block"
                       strokeWidth={1.5}
                       aria-hidden="true"
                     />
@@ -452,30 +483,30 @@ function DirectorBarDock({
                   onClick={() => setCollapsed(true)}
                   aria-label="收起为微型药丸"
                   aria-expanded={true}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                  className="inline-flex h-8 w-7 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                 >
-                  <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  <ChevronDown className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 </button>
 
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="关闭答辩导览条"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                  className="inline-flex h-8 w-7 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                 >
-                  <X className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                  <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {/* Row 2: 1-line defense cue + same-screen sub-view capsules */}
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-[var(--gr-border)] bg-[var(--gr-surface-subtle)]/65 px-3 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-[var(--gr-border)] bg-[var(--gr-surface-subtle)]/70 px-3.5 py-2">
               <div className="flex min-w-0 flex-1 items-center gap-2">
-                <span className="shrink-0 rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-1.5 py-0.5 text-[10.5px] font-medium leading-none text-[var(--gr-text-secondary)]">
+                <span className="shrink-0 rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2 py-0.5 text-[13px] font-medium leading-none text-[var(--gr-text-secondary)]">
                   提词
                 </span>
                 {currentStep ? (
-                  <p className="min-w-0 truncate text-[12px] leading-snug text-[var(--gr-text-secondary)]">
+                  <p className="min-w-0 truncate text-[13px] leading-snug text-[var(--gr-text-secondary)]">
                     <span className="font-medium text-[var(--gr-text)]">{currentStep.label}</span>
                     <span className="mx-1.5 text-[var(--gr-text-muted)]" aria-hidden="true">
                       ·
@@ -483,8 +514,8 @@ function DirectorBarDock({
                     <span>{currentStep.cue}</span>
                   </p>
                 ) : (
-                  <p className="min-w-0 truncate text-[12px] leading-snug text-[var(--gr-text-secondary)]">
-                    当前位于非导览视图，点击上方步骤或「下一步」即可切回演示主线
+                  <p className="min-w-0 truncate text-[13px] leading-snug text-[var(--gr-text-secondary)]">
+                    当前位于扩展视图，点击上方步骤或「下一步」即可切回四大核心空间主线
                   </p>
                 )}
               </div>
@@ -500,9 +531,9 @@ function DirectorBarDock({
                       type="button"
                       onClick={() => onNavigate(currentStep.target)}
                       aria-label={`返回主视角：${currentStep.label}`}
-                      className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+                      className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-2.5 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
                     >
-                      <RotateCcw className="h-3 w-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                       <span>主视角</span>
                     </button>
                   )}
@@ -511,9 +542,11 @@ function DirectorBarDock({
                     const activeSub = isSubActionActive(
                       sub.target,
                       activeSpace,
+                      activePlanTab,
+                      activeMemoryTab,
+                      activeConnectTab,
                       activeSubTab,
                       activeStudioView,
-                      activeAgentHubTab,
                     );
                     const isCopilotTrigger = Boolean(sub.target.openCopilot);
                     return (
@@ -523,14 +556,14 @@ function DirectorBarDock({
                         onClick={() => onNavigate(sub.target)}
                         aria-pressed={isCopilotTrigger ? undefined : activeSub}
                         className={cn(
-                          'inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2.5 text-[11px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
+                          'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2.5 text-[13px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
                           activeSub
-                            ? 'border-[var(--gr-border-strong)] bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
+                            ? 'border-[var(--gr-accent-border)] bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
                             : 'border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]',
                         )}
                       >
                         {isCopilotTrigger && (
-                          <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--gr-ai)]" strokeWidth={1.5} aria-hidden="true" />
                         )}
                         <span>{sub.label}</span>
                       </button>

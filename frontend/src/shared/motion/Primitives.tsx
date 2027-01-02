@@ -44,8 +44,8 @@ export function ObsidianAiButton({
 
   const sizeClass =
     size === 'sm'
-      ? 'h-8 px-3 text-[12px] leading-4 gap-1.5 rounded-[var(--gr-r-control)]'
-      : 'h-9 px-3.5 text-[13px] leading-5 gap-2 rounded-[var(--gr-r-control)]';
+      ? 'h-8 px-3 text-[13px] leading-5 gap-1.5 rounded-[var(--gr-r-control)]'
+      : 'h-9 px-3.5 text-[13.5px] leading-5 gap-2 rounded-[var(--gr-r-control)]';
 
   const renderedIcon = loading ? (
     <Loader2
@@ -269,7 +269,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
   const { dark, toggle } = useThemeMode();
   const reduced = useReducedMotion();
 
-  const ariaLabel = dark ? '切换至 Alabaster 浅色模式' : '切换至 Obsidian 暗色模式';
+  const ariaLabel = dark ? '切换至暖瓷浅色模式' : '切换至午夜深色模式';
 
   const handleToggle = (event: MouseEvent<HTMLButtonElement>) => {
     const root = document.documentElement;
@@ -369,7 +369,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
     >
       <span
         className={cn(
-          'inline-flex h-6 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
+          'inline-flex h-[26px] items-center gap-1 rounded-[6px] px-2 text-[13px] leading-none font-medium transition-colors duration-[var(--gr-duration-fast)]',
           dark
             ? 'bg-[var(--bg-elevated)] text-[var(--gr-text)]'
             : 'text-[var(--gr-text-muted)]',
@@ -380,7 +380,7 @@ export function ThemeToggle({ compact = false, className }: ThemeToggleProps) {
       </span>
       <span
         className={cn(
-          'inline-flex h-6 items-center gap-1 rounded-[6px] px-2 text-[11.5px] font-medium transition-colors duration-[var(--gr-duration-fast)]',
+          'inline-flex h-[26px] items-center gap-1 rounded-[6px] px-2 text-[13px] leading-none font-medium transition-colors duration-[var(--gr-duration-fast)]',
           !dark
             ? 'bg-[var(--bg-elevated)] text-[var(--gr-text)]'
             : 'text-[var(--gr-text-muted)]',

@@ -2,17 +2,18 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { Popover } from 'radix-ui';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpRight,
+  Bell,
   BrainCircuit,
   CalendarRange,
   Clapperboard,
@@ -20,12 +21,16 @@ import {
   FlaskConical,
   FolderKanban,
   GitBranch,
+  Headphones,
+  Inbox,
   Layers,
   Menu,
+  MessageCircle,
   Mic,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
+  Plug,
   Plus,
   Presentation,
   ScanEye,
@@ -39,6 +44,7 @@ import { toast } from 'sonner';
 import {
   dismissPatrolAlert,
   getCognitiveProfile,
+  getGlobalCalendar,
   getPatrolAlerts,
   HttpError,
   seedDemoData,
@@ -49,10 +55,21 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../
 import { IS_API } from '../../data/source';
 import { useDemoSession } from '../../session';
 import { createAppQueryClient } from '../../shared/api/queryClient';
+import {
+  emitDataMutated,
+  extractCurrentWeekSummary,
+  getCurrentWeekRange,
+  useDataMutatedListener,
+  type CurrentWeekSummary,
+} from '../../shared/events/dataBus';
 import { useImeGuard } from '../../shared/hooks/useImeGuard';
 import { GR_REDUCED_FADE, GR_SPRINGS } from '../../shared/motion/motionTokens';
 import { GlowCard, SlidingNumber, ThemeToggle } from '../../shared/motion/Primitives';
-import { useXRay } from '../../shared/xray/XRayContext';
+import {
+  useXRay,
+  XRAY_EXIT_LABEL,
+  XRAY_TRIGGER_LABEL,
+} from '../../shared/xray/XRayContext';
 import { XRayOverlay } from '../../shared/xray/XRayOverlay';
 import { useThemeMode } from '../../theme';
 import { addDays, todayISO } from '../../utils/due';
@@ -67,6 +84,7 @@ import { emptyProposalFor } from '../goals/goalMappers';
 import { LivingRouteView, type GoalSubTab } from '../goals/LivingRouteView';
 import { SettingsView } from '../goals/WorkspaceSecondaryViews';
 import { AbComparisonLab, BrainDumpModal } from '../showcase';
+import { BottomDockStack } from './BottomDockStack';
 import { CommandPalette } from './CommandPalette';
 import type { V2TaskItem } from './demoData';
 import { DirectorBar, type DirectorNavigationTarget } from './DirectorBar';
@@ -74,32 +92,178 @@ import {
   getSlotRegistry,
   subscribeSlotRegistry,
   type AgentHubTab,
+  type ConnectTab,
   type GlassboxStudioView,
+  type MemoryTab,
+  type PlanTab,
 } from './slotRegistry';
 import { TodayBentoCockpit, type QuickCapturePayload } from './TodayBentoCockpit';
 import { useApiWorkspaceStore } from './useApiWorkspaceStore';
 import { useDemoWorkspaceStore } from './useDemoWorkspaceStore';
 import type { V2WorkspaceStore } from './workspaceStore';
 
-export type WorkspaceSpace = 'today' | 'route' | 'studio' | 'focus' | 'agent-hub' | 'lab' | 'settings';
+export type WorkspaceSpace = 'home' | 'plan' | 'memory' | 'connect' | 'lab' | 'settings';
+export type { ConnectTab, MemoryTab, PlanTab } from './slotRegistry';
 
-const VALID_SPACES = new Set<WorkspaceSpace>(['today', 'route', 'studio', 'focus', 'agent-hub', 'lab', 'settings']);
 const VALID_SUBTABS = new Set<GoalSubTab>(['graph', 'timeline', 'calendar', 'review', 'learning']);
+const VALID_PLAN_TABS = new Set<PlanTab>(['route', 'simulate', 'dojo', 'focus']);
+const VALID_MEMORY_TABS = new Set<MemoryTab>(['cognitive', 'skills']);
+const VALID_CONNECT_TABS = new Set<ConnectTab>(['wechat', 'mcp', 'import']);
 
 export const SPACE_META: Record<WorkspaceSpace, { label: string }> = {
-  today: { label: '今日聚焦' },
-  route: { label: '路线与日程' },
-  studio: { label: '排期沙盘' },
-  focus: { label: '专注与成长' },
-  'agent-hub': { label: '个人副脑' },
+  home: { label: '个人助手' },
+  plan: { label: '计划与执行' },
+  memory: { label: '记忆与技能' },
+  connect: { label: '多端连接' },
   lab: { label: '对比实验室' },
-  settings: { label: '设置' },
+  settings: { label: '模型与设置' },
 };
 
-const PRIMARY_ACTION_CLASS =
-  'inline-flex h-9 items-center justify-center rounded-[var(--gr-r-control)] bg-[var(--gr-cta-bg)] px-4 text-[13px] font-medium text-[var(--gr-cta-fg)] transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)] hover:bg-[var(--gr-cta-bg-hover)]';
+const PLAN_TABS: ReadonlyArray<{ id: PlanTab; label: string; icon: typeof GitBranch }> = [
+  { id: 'route', label: '路线与日程', icon: GitBranch },
+  { id: 'simulate', label: '推演与变更', icon: Layers },
+  { id: 'dojo', label: '伴学与播客', icon: Headphones },
+  { id: 'focus', label: '专注与复盘', icon: Timer },
+];
 
-const KEYCAP_CLASS = 'gr-kbd gr-v2-mono text-[10px]';
+const MEMORY_TABS: ReadonlyArray<{ id: MemoryTab; label: string; icon: typeof BrainCircuit }> = [
+  { id: 'cognitive', label: '认知与记忆', icon: BrainCircuit },
+  { id: 'skills', label: '方法卡与例行', icon: Sparkles },
+];
+
+const CONNECT_TABS: ReadonlyArray<{ id: ConnectTab; label: string; icon: typeof MessageCircle }> = [
+  { id: 'wechat', label: '微信与手机推送', icon: MessageCircle },
+  { id: 'mcp', label: '开放 MCP 与外部 AI', icon: Plug },
+  { id: 'import', label: '现实世界导入与同步', icon: Inbox },
+];
+
+const PRIMARY_ACTION_CLASS =
+  'inline-flex h-10 items-center justify-center rounded-[var(--gr-r-control)] bg-[var(--gr-cta-bg)] px-4 text-[14px] font-medium text-[var(--gr-cta-fg)] transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)] hover:bg-[var(--gr-cta-bg-hover)]';
+
+const KEYCAP_CLASS = 'gr-kbd gr-v2-mono text-[12px]';
+
+/** 统一润色演示与巡检文案：消除旧版 2.0 命名与算法黑话，保持 3 秒自解释人话 */
+function sanitizePatrolCopy(text: string): string {
+  return text
+    .replaceAll('帕累托沙盘', '多方案推演')
+    .replaceAll('八周 Python 异步实战', '三个月掌握 Python 与 FastAPI 工程实战')
+    .replaceAll('完成 GoalRoute 2.0 架构重构与毕业设计答辩', '完成毕业设计论文定稿与答辩演练')
+    .replaceAll('GoalRoute 2.0', 'GoalRoute')
+    .replaceAll('5 分钟微步粉碎机', '5 分钟微步拆解')
+    .replaceAll('完成第 6 章性能基线与消融对比图表', '核对第 6 章性能基线表格与测试证据索引');
+}
+
+function sanitizePatrolAlert(alert: PatrolAlertDto): PatrolAlertDto {
+  return {
+    ...alert,
+    title: sanitizePatrolCopy(alert.title),
+    summary: sanitizePatrolCopy(alert.summary),
+  };
+}
+
+interface ResolvedUrlState {
+  space: WorkspaceSpace;
+  planTab: PlanTab;
+  memoryTab: MemoryTab;
+  connectTab: ConnectTab;
+  urlGoalSubTab: GoalSubTab | null;
+}
+
+/** 兼容旧版 `?space=` 参数（today -> home, route/studio/focus -> plan, agent-hub -> memory） */
+function resolveUrlState(
+  rawSpace: string | null,
+  rawTab: string | null,
+  rawView: string | null,
+): ResolvedUrlState {
+  const viewSubTab = rawView && VALID_SUBTABS.has(rawView as GoalSubTab) ? (rawView as GoalSubTab) : null;
+  const tabAsSubTab = rawTab && VALID_SUBTABS.has(rawTab as GoalSubTab) ? (rawTab as GoalSubTab) : null;
+
+  if (!rawSpace || rawSpace === 'home' || rawSpace === 'today') {
+    return {
+      space: 'home',
+      planTab: 'route',
+      memoryTab: 'cognitive',
+      connectTab: 'wechat',
+      urlGoalSubTab: null,
+    };
+  }
+  if (rawSpace === 'route') {
+    return {
+      space: 'plan',
+      planTab: 'route',
+      memoryTab: 'cognitive',
+      connectTab: 'wechat',
+      urlGoalSubTab: viewSubTab ?? tabAsSubTab,
+    };
+  }
+  if (rawSpace === 'studio') {
+    return {
+      space: 'plan',
+      planTab: 'simulate',
+      memoryTab: 'cognitive',
+      connectTab: 'wechat',
+      urlGoalSubTab: null,
+    };
+  }
+  if (rawSpace === 'focus') {
+    return {
+      space: 'plan',
+      planTab: 'focus',
+      memoryTab: 'cognitive',
+      connectTab: 'wechat',
+      urlGoalSubTab: null,
+    };
+  }
+  if (rawSpace === 'plan') {
+    const planTab: PlanTab =
+      rawTab && VALID_PLAN_TABS.has(rawTab as PlanTab) ? (rawTab as PlanTab) : 'route';
+    return {
+      space: 'plan',
+      planTab,
+      memoryTab: 'cognitive',
+      connectTab: 'wechat',
+      urlGoalSubTab: planTab === 'route' ? (viewSubTab ?? tabAsSubTab) : null,
+    };
+  }
+  if (rawSpace === 'memory' || rawSpace === 'agent-hub') {
+    const memoryTab: MemoryTab =
+      rawTab && VALID_MEMORY_TABS.has(rawTab as MemoryTab) ? (rawTab as MemoryTab) : 'cognitive';
+    return {
+      space: 'memory',
+      planTab: 'route',
+      memoryTab,
+      connectTab: 'wechat',
+      urlGoalSubTab: null,
+    };
+  }
+  if (rawSpace === 'connect') {
+    const connectTab: ConnectTab =
+      rawTab && VALID_CONNECT_TABS.has(rawTab as ConnectTab) ? (rawTab as ConnectTab) : 'wechat';
+    return {
+      space: 'connect',
+      planTab: 'route',
+      memoryTab: 'cognitive',
+      connectTab,
+      urlGoalSubTab: null,
+    };
+  }
+  if (rawSpace === 'lab' || rawSpace === 'settings') {
+    return {
+      space: rawSpace,
+      planTab: 'route',
+      memoryTab: 'cognitive',
+      connectTab: 'wechat',
+      urlGoalSubTab: null,
+    };
+  }
+  return {
+    space: 'home',
+    planTab: 'route',
+    memoryTab: 'cognitive',
+    connectTab: 'wechat',
+    urlGoalSubTab: null,
+  };
+}
 
 /** 路由入口：构建期常量决定数据源。演示构建使用内存数据，接口构建访问真实后端。 */
 export function WorkspaceApp() {
@@ -138,12 +302,12 @@ function WorkspaceMessage({
   return (
     <div className="flex h-full items-center justify-center px-6 py-8">
       <div
-        className="gr-surface-card w-full max-w-[400px] rounded-[var(--gr-r-card)] p-6 text-center sm:p-7"
+        className="gr-surface-card w-full max-w-[420px] rounded-[var(--gr-r-card)] p-6 text-center sm:p-7"
         role="status"
       >
-        <h2 className="text-[15.5px] font-semibold text-[var(--gr-text)]">{heading}</h2>
+        <h2 className="text-[16px] font-semibold text-[var(--gr-text)]">{heading}</h2>
         {description && (
-          <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--gr-text-secondary)]">{description}</p>
+          <p className="mt-2 text-[14px] leading-[1.65] text-[var(--gr-text-secondary)]">{description}</p>
         )}
         {children && <div className="mt-5 flex justify-center">{children}</div>}
       </div>
@@ -159,6 +323,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   const { isImeEvent, onCompositionStart, onCompositionEnd } = useImeGuard();
   const slotRegistry = useSyncExternalStore(subscribeSlotRegistry, getSlotRegistry, getSlotRegistry);
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const {
     goals,
@@ -200,13 +365,17 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     retryLoad,
   } = store;
 
-  // URL-synced space, task drawer (?task=...), and right AI copilot split (?copilot=1)
-  const rawSpace = searchParams.get('space') as WorkspaceSpace | null;
-  const activeSpace: WorkspaceSpace = rawSpace && VALID_SPACES.has(rawSpace) ? rawSpace : 'today';
-  const rawTab = searchParams.get('tab') as GoalSubTab | null;
-  const [goalSubTab, setGoalSubTabState] = useState<GoalSubTab>(
-    rawTab && VALID_SUBTABS.has(rawTab) ? rawTab : 'graph',
+  // URL-synced 4 core spaces + sub-tabs + task drawer + right AI copilot split
+  const urlState = useMemo(
+    () => resolveUrlState(searchParams.get('space'), searchParams.get('tab'), searchParams.get('view')),
+    [searchParams],
   );
+  const activeSpace = urlState.space;
+  const planTab = urlState.planTab;
+  const memoryTab = urlState.memoryTab;
+  const connectTab = urlState.connectTab;
+
+  const [goalSubTab, setGoalSubTabState] = useState<GoalSubTab>(urlState.urlGoalSubTab ?? 'graph');
   const selectedTaskId = searchParams.get('task');
   const copilotOpen = capabilities.chat && searchParams.get('copilot') === '1';
   const directorOpen = searchParams.get('director') === '1';
@@ -223,10 +392,15 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   const [copilotReply, setCopilotReply] = useState<string | null>(null);
   const [sendingPrompt, setSendingPrompt] = useState(false);
   const [studioView, setStudioView] = useState<GlassboxStudioView>('sandbox');
-  const [agentHubTab, setAgentHubTab] = useState<AgentHubTab>('cognitive');
+  const [memoryAgentTab, setMemoryAgentTab] = useState<AgentHubTab>('cognitive');
+  const [importAgentTab, setImportAgentTab] = useState<AgentHubTab>('telemetry');
+  const [homeFocusSection, setHomeFocusSection] = useState<'assistant' | 'council'>('assistant');
   const [whiteboxEvents, setWhiteboxEvents] = useState<GoalRouteCustomEvent[]>([]);
   const [focusSession, setFocusSession] = useState<FocusTimerSession | null>(null);
-  const patrolAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  const [patrolAlerts, setPatrolAlerts] = useState<PatrolAlertDto[]>([]);
+  const [cognitiveProfile, setCognitiveProfile] = useState<CognitiveProfileDto | null>(null);
+  const [currentWeekSummary, setCurrentWeekSummary] = useState<CurrentWeekSummary | null>(null);
 
   const handleWhiteboxEvent = useCallback((event: GoalRouteWhiteboxEvent) => {
     setWhiteboxEvents((prev) => [...prev.slice(-59), event as unknown as GoalRouteCustomEvent]);
@@ -239,19 +413,69 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     return [...live, ...whiteboxEvents].slice(-60);
   }, [chatWhiteboxEvents, whiteboxEvents]);
 
-  const [patrolAlerts, setPatrolAlerts] = useState<PatrolAlertDto[]>([]);
-  const [cognitiveProfile, setCognitiveProfile] = useState<CognitiveProfileDto | null>(null);
-
+  /** P1-11 修复：切换空间时自动清除残留 `&tab=` 与 `&view=`，仅当本次显式传入新 tab 时写入 */
   const navigateSpace = useCallback(
-    (space: WorkspaceSpace) => {
+    (space: WorkspaceSpace, explicitTab?: string) => {
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
-        if (space === 'today') next.delete('space');
+        if (space === 'home') next.delete('space');
         else next.set('space', space);
+        if (explicitTab) {
+          next.set('tab', explicitTab);
+        } else {
+          next.delete('tab');
+        }
+        next.delete('view');
+        return next;
+      });
+      if (space === 'home') {
+        setHomeFocusSection('assistant');
+      }
+      setMobileMenuOpen(false);
+      setPatrolPopoverOpen(false);
+    },
+    [setSearchParams],
+  );
+
+  const selectPlanTab = useCallback(
+    (tab: PlanTab) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('space', 'plan');
+        next.set('tab', tab);
+        if (tab !== 'route') next.delete('view');
         return next;
       });
       setMobileMenuOpen(false);
-      setPatrolPopoverOpen(false);
+    },
+    [setSearchParams],
+  );
+
+  const selectMemoryTab = useCallback(
+    (tab: MemoryTab) => {
+      setMemoryAgentTab(tab === 'skills' ? 'skills' : 'cognitive');
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('space', 'memory');
+        next.set('tab', tab);
+        next.delete('view');
+        return next;
+      });
+      setMobileMenuOpen(false);
+    },
+    [setSearchParams],
+  );
+
+  const selectConnectTab = useCallback(
+    (tab: ConnectTab) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('space', 'connect');
+        next.set('tab', tab);
+        next.delete('view');
+        return next;
+      });
+      setMobileMenuOpen(false);
     },
     [setSearchParams],
   );
@@ -261,8 +485,9 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
       setGoalSubTabState(tab);
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
-        next.set('space', 'route');
-        next.set('tab', tab);
+        next.set('space', 'plan');
+        next.set('tab', 'route');
+        next.set('view', tab);
         return next;
       });
     },
@@ -329,15 +554,26 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
         setStudioView(target.studioView);
       }
       if (target.agentHubTab) {
-        setAgentHubTab(target.agentHubTab);
+        if (target.space === 'memory') setMemoryAgentTab(target.agentHubTab);
+        else if (target.space === 'connect' && target.connectTab === 'import') {
+          setImportAgentTab(target.agentHubTab);
+        }
       }
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
-        if (target.space === 'today') next.delete('space');
+        if (target.space === 'home') next.delete('space');
         else next.set('space', target.space);
-        if (target.space === 'route' && target.subTab) {
-          next.set('tab', target.subTab);
+
+        const nextTab = target.planTab ?? target.memoryTab ?? target.connectTab;
+        if (nextTab) next.set('tab', nextTab);
+        else next.delete('tab');
+
+        if (target.space === 'plan' && (target.planTab ?? 'route') === 'route' && target.subTab) {
+          next.set('view', target.subTab);
+        } else {
+          next.delete('view');
         }
+
         if (target.openCopilot && capabilities.chat) {
           next.set('copilot', '1');
         } else if (target.openCopilot === false) {
@@ -350,52 +586,70 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     [capabilities.chat, setSearchParams],
   );
 
-  // Sync subTab when ?tab changes via browser history
+  // Sync subTab when URL history changes
   useEffect(() => {
-    if (rawTab && VALID_SUBTABS.has(rawTab) && rawTab !== goalSubTab) {
-      setGoalSubTabState(rawTab);
+    if (urlState.urlGoalSubTab && urlState.urlGoalSubTab !== goalSubTab) {
+      setGoalSubTabState(urlState.urlGoalSubTab);
     }
-  }, [rawTab, goalSubTab]);
+  }, [urlState.urlGoalSubTab, goalSubTab]);
 
-  // Synchronize document.title immediately across loading / empty / active views
+  // Keep memoryAgentTab aligned with URL memoryTab
+  useEffect(() => {
+    if (activeSpace !== 'memory') return;
+    if (memoryTab === 'skills') {
+      setMemoryAgentTab('skills');
+    } else if (memoryAgentTab === 'skills') {
+      setMemoryAgentTab('cognitive');
+    }
+  }, [activeSpace, memoryTab, memoryAgentTab]);
+
+  // Synchronize document.title across spaces
   useEffect(() => {
     document.title = `${SPACE_META[activeSpace].label} · GoalRoute`;
   }, [activeSpace, loading, goals.length]);
 
-  // Close patrol popover on outside click
-  useEffect(() => {
-    if (!patrolPopoverOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (patrolAnchorRef.current && !patrolAnchorRef.current.contains(event.target as Node)) {
-        setPatrolPopoverOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', onPointerDown);
-    return () => window.removeEventListener('mousedown', onPointerDown);
-  }, [patrolPopoverOpen]);
-
-  const refreshCognitiveAndPatrol = useCallback(async () => {
-    const [alertsResult, profileResult] = await Promise.allSettled([
+  /** P0-7：统一拉取权威 currentWeekSummary、巡检提醒与认知画像 */
+  const refreshGlobalData = useCallback(async () => {
+    const { weekStart, weekEnd } = getCurrentWeekRange();
+    const [calResult, alertsResult, profileResult] = await Promise.allSettled([
+      getGlobalCalendar(weekStart, weekEnd),
       getPatrolAlerts(true),
       getCognitiveProfile(),
     ]);
+    if (calResult.status === 'fulfilled') {
+      const summary = extractCurrentWeekSummary(calResult.value);
+      if (summary) setCurrentWeekSummary(summary);
+    }
     if (alertsResult.status === 'fulfilled') {
-      setPatrolAlerts(alertsResult.value.items);
+      setPatrolAlerts(alertsResult.value.items.map(sanitizePatrolAlert));
     }
     if (profileResult.status === 'fulfilled') {
       setCognitiveProfile(profileResult.value);
     }
   }, []);
 
+  useEffect(() => {
+    void refreshGlobalData();
+  }, [refreshGlobalData]);
+
+  // 监听全站 goalroute:data-mutated 事件：实时刷新本周负荷、巡检提醒与目标数据
+  useDataMutatedListener((detail) => {
+    void refreshGlobalData();
+    if (!detail.source?.startsWith('workspace:')) {
+      retryLoad();
+    }
+  });
+
   const handleDataSeeded = useCallback(async () => {
     retryLoad();
-    await refreshCognitiveAndPatrol();
-  }, [refreshCognitiveAndPatrol, retryLoad]);
+    await refreshGlobalData();
+  }, [refreshGlobalData, retryLoad]);
 
   const handleSeedDemoData = useCallback(async () => {
     try {
       if (IS_API) {
         const result = await seedDemoData();
+        emitDataMutated('shell:seed_demo');
         await handleDataSeeded();
         const logPart = result.logCount > 0 ? `、${result.logCount} 条执行日志` : '';
         toast.success(
@@ -403,6 +657,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
         );
       } else {
         resetMock20State();
+        emitDataMutated('shell:seed_demo');
         await handleDataSeeded();
         toast.success('已载入演示数据');
       }
@@ -417,28 +672,6 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     }
   }, [handleDataSeeded]);
 
-  // Fetch patrol alerts + cognitive profile once for top bar dot & Today focus view
-  useEffect(() => {
-    let alive = true;
-    void getPatrolAlerts(true)
-      .then((res) => {
-        if (alive) setPatrolAlerts(res.items);
-      })
-      .catch(() => {
-        // 离线或单测环境优雅降级
-      });
-    void getCognitiveProfile()
-      .then((res) => {
-        if (alive) setCognitiveProfile(res);
-      })
-      .catch(() => {
-        // 离线或单测环境优雅降级
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   const tasks = allTasks;
   const activeGoal = goals.find((g) => g.id === activeGoalId) ?? goals[0];
   const activeGoalTasks = store.tasks;
@@ -449,13 +682,21 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
   const openAlerts = useMemo(() => patrolAlerts.filter((a) => a.status === 'OPEN'), [patrolAlerts]);
   const proposal = store.proposal ?? emptyProposalFor(activeGoal?.id ?? '');
 
+  // P0-7：优先读取 GET /api/v1/calendar/global 权威 currentWeekSummary，与首页/日历/复盘完全同源
   const weeklySummary = useMemo(() => {
+    if (currentWeekSummary) {
+      const cap = currentWeekSummary.capacityMinutes || 240;
+      const planned = currentWeekSummary.plannedMinutes;
+      const ratioPct = Math.round((currentWeekSummary.ratio ?? planned / cap) * 100);
+      return { cap, planned, pct: Math.min(100, Math.max(0, ratioPct)), rawPct: ratioPct };
+    }
     const cap = goals.reduce((sum, g) => sum + (g.weeklyCapacityMinutes || 240), 0) || 240;
     const planned = tasks
       .filter((t) => t.status !== 'COMPLETED')
       .reduce((sum, t) => sum + t.plannedMinutes, 0);
-    return { cap, planned, pct: Math.min(100, Math.round((planned / cap) * 100)) };
-  }, [goals, tasks]);
+    const ratioPct = Math.round((planned / cap) * 100);
+    return { cap, planned, pct: Math.min(100, Math.max(0, ratioPct)), rawPct: ratioPct };
+  }, [currentWeekSummary, goals, tasks]);
 
   // Global Shortcuts: ⌘K Command Palette, ⌘J / ⌘I Copilot Split, ⌘\ Sidebar Rail, Esc Layered Close (IME-guarded)
   useEffect(() => {
@@ -510,6 +751,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
       // 容错本地移除
     }
     setPatrolAlerts((prev) => prev.filter((item) => item.alertId !== alertId));
+    emitDataMutated('shell:dismiss_alert');
     toast('已忽略该巡检提醒');
   };
 
@@ -528,10 +770,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     setNewGoalTitle('');
     setAddingGoal(false);
     setMobileMenuOpen(false);
-    if (activeSpace !== 'route') {
-      navigateSpace('route');
-    }
     setGoalSubTabState('graph');
+    navigateSpace('plan', 'route');
   };
 
   const handleNewChat = async () => {
@@ -558,11 +798,6 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     }
   };
 
-  /**
-   * 速记「记入草案」：
-   * - 演示模式（quickAddTask）直接写入任务；
-   * - 真实 API 模式调用 sendRoutePrompt 生成待审排期草案并 toast 反馈，绝不静默失败或假死。
-   */
   const handleQuickCapture = async (payload: QuickCapturePayload): Promise<boolean> => {
     if (payload.goalId && payload.goalId !== activeGoalId) {
       setActiveGoalId(payload.goalId);
@@ -611,10 +846,6 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     }
   };
 
-  /**
-   * 路线空态点击「请规划助手排期」：
-   * 真实触发 startPlanning() 并在支持副驾时顺滑打开右侧副驾展示规划进展，绝不仅弹空白面板。
-   */
   const handleStartRoutePlanning = useCallback(async () => {
     if (capabilities.chat) {
       setCopilotOpen(true);
@@ -635,7 +866,15 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
       if (reply) setCopilotReply(reply);
       toast.success(`已为「${activeGoal.title}」发起初始排期规划`);
     }
-  }, [activeGoal, capabilities.chat, capabilities.quickAddTask, handleSendChat, sendRoutePrompt, setCopilotOpen, startPlanning]);
+  }, [
+    activeGoal,
+    capabilities.chat,
+    capabilities.quickAddTask,
+    handleSendChat,
+    sendRoutePrompt,
+    setCopilotOpen,
+    startPlanning,
+  ]);
 
   const handleFocusCompleteAndLog = useCallback(
     async (taskId: string, elapsedMinutes: number, note: string) => {
@@ -645,20 +884,69 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
     [handleAddLog],
   );
 
-  const openStudioView = (view: GlassboxStudioView, goalId?: string) => {
-    if (goalId) setActiveGoalId(goalId);
-    setStudioView(view);
-    navigateSpace('studio');
-  };
+  const openStudioView = useCallback(
+    (view: GlassboxStudioView, goalId?: string) => {
+      if (goalId) setActiveGoalId(goalId);
+      setStudioView(view);
+      navigateSpace('plan', 'simulate');
+    },
+    [navigateSpace, setActiveGoalId],
+  );
 
-  const openAgentHubView = (tab: AgentHubTab) => {
-    setAgentHubTab(tab);
-    navigateSpace('agent-hub');
-  };
+  const openAgentHubView = useCallback(
+    (tab: AgentHubTab) => {
+      if (tab === 'skills') {
+        setMemoryAgentTab('skills');
+        navigateSpace('memory', 'skills');
+        return;
+      }
+      if (tab === 'cognitive' || tab === 'memory') {
+        setMemoryAgentTab(tab);
+        navigateSpace('memory', 'cognitive');
+        return;
+      }
+      if (tab === 'wechat') {
+        navigateSpace('connect', 'wechat');
+        return;
+      }
+      if (tab === 'mcp') {
+        navigateSpace('connect', 'mcp');
+        return;
+      }
+      setImportAgentTab(tab);
+      navigateSpace('connect', 'import');
+    },
+    [navigateSpace],
+  );
 
+  const handleOpenCouncil = useCallback(() => {
+    setHomeFocusSection('council');
+    navigateSpace('home');
+    if (!slotRegistry.isAgentHomeStageMounted && capabilities.chat) {
+      void handleSendToCopilot(
+        `请启动四专家圆桌智囊团（务实架构师、严苛评委、反内耗精力教练、排期精算师），围绕「${activeGoal?.title ?? '本周多目标平衡'}」给出一份两轮交锋后的可执行共识方案。`,
+      );
+    }
+  }, [activeGoal?.title, capabilities.chat, navigateSpace, slotRegistry.isAgentHomeStageMounted]);
+
+  const AgentHomeStageSlot = slotRegistry.agentHomeStageSlot;
   const GlassboxSlot = slotRegistry.glassboxStudioSlot;
   const AgentHubSlot = slotRegistry.agentHubSlot;
+  const KnowledgeDojoSlot = slotRegistry.knowledgeDojoSlot;
+  const ChinaConnectorsSlot = slotRegistry.chinaConnectorsSlot;
+  const DocVaultSlot = slotRegistry.docVaultSlot;
   const displayUserLabel = IS_API ? userLabel.split(' <')[0] : 'Tianhua';
+
+  const currentDirectorAgentHubTab: AgentHubTab =
+    activeSpace === 'memory'
+      ? memoryAgentTab
+      : activeSpace === 'connect'
+        ? connectTab === 'wechat'
+          ? 'wechat'
+          : connectTab === 'mcp'
+            ? 'mcp'
+            : importAgentTab
+        : 'cognitive';
 
   const renderSidebar = (forceExpanded: boolean) => {
     const expanded = forceExpanded ? true : sidebarOpen;
@@ -668,12 +956,10 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
       icon: typeof Compass;
       badge?: number;
     }> = [
-      { id: 'today', label: '今日聚焦', icon: Compass, badge: attentionCount > 0 ? attentionCount : undefined },
-      { id: 'route', label: '路线与日程', icon: GitBranch },
-      { id: 'studio', label: '排期沙盘', icon: Layers },
-      { id: 'focus', label: '专注与成长', icon: Timer },
-      { id: 'agent-hub', label: '个人副脑', icon: BrainCircuit },
-      { id: 'lab', label: '对比实验室', icon: FlaskConical },
+      { id: 'home', label: '个人助手', icon: Compass, badge: attentionCount > 0 ? attentionCount : undefined },
+      { id: 'plan', label: '计划与执行', icon: GitBranch },
+      { id: 'memory', label: '记忆与技能', icon: BrainCircuit },
+      { id: 'connect', label: '多端连接', icon: Plug },
     ];
 
     return (
@@ -681,8 +967,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
         {/* Brand + Rail Collapse */}
         <div className={`flex h-12 shrink-0 items-center ${expanded ? 'justify-between px-3.5' : 'justify-center'}`}>
           {expanded && (
-            <span className="inline-flex items-center gap-2 text-[14px] font-semibold tracking-[-0.02em]">
-              <span className="flex h-6 w-6 items-center justify-center rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] text-[var(--gr-text)]">
+            <span className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]">
+              <span className="flex h-6 w-6 items-center justify-center rounded-[var(--gr-r-control)] border border-[var(--gr-accent-border)] bg-[var(--gr-accent-soft)] text-[var(--gr-accent-text)]">
                 <Sparkles className="h-3.5 w-3.5" strokeWidth={1.5} />
               </span>
               <span>GoalRoute</span>
@@ -710,13 +996,13 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
         </div>
 
         {/* Single Global ⌘K Command Trigger (Sidebar Only) */}
-        <div className={`pb-2 ${expanded ? 'px-2.5' : 'flex justify-center px-2'}`}>
+        <div className={`pb-2.5 ${expanded ? 'px-2.5' : 'flex justify-center px-2'}`}>
           {expanded ? (
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
               aria-label="打开命令面板"
-              className="flex h-9 w-full items-center justify-between gap-2 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 text-[12.5px] text-[var(--gr-text-muted)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+              className="flex h-9 w-full items-center justify-between gap-2 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 text-[13.5px] text-[var(--gr-text-muted)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
             >
               <span className="inline-flex items-center gap-2 truncate">
                 <Search className="h-4 w-4 shrink-0" strokeWidth={1.5} />
@@ -744,8 +1030,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
           )}
         </div>
 
-        {/* 4 Core Spaces (36px row height, 14px 400/500, 7% neutral active, 8px radius, 16px 1.5px stroke icons) */}
-        <nav aria-label="主导航" className="mt-1 space-y-0.5 px-2.5">
+        {/* 4 Core Spaces */}
+        <nav aria-label="主导航" className="mt-0.5 space-y-1 px-2.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeSpace === item.id;
@@ -755,9 +1041,9 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 type="button"
                 onClick={() => navigateSpace(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative flex h-9 w-full items-center rounded-[var(--gr-r-control)] text-[14px] transition-colors ${
-                  expanded ? 'justify-between px-2.5' : 'justify-center px-0'
-                } ${active ? 'font-medium text-[var(--gr-text)]' : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'}`}
+                className={`relative flex h-10 w-full items-center rounded-[var(--gr-r-control)] text-[14.5px] transition-colors ${
+                  expanded ? 'justify-between px-3' : 'justify-center px-0'
+                } ${active ? 'font-semibold text-[var(--gr-text)]' : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'}`}
                 style={{
                   backgroundColor: active ? 'var(--gr-nav-active)' : undefined,
                 }}
@@ -766,12 +1052,12 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   <Icon
                     className="h-4 w-4 shrink-0"
                     strokeWidth={1.5}
-                    style={{ color: active ? 'var(--gr-text)' : 'var(--gr-text-muted)' }}
+                    style={{ color: active ? 'var(--gr-accent-text)' : 'var(--gr-text-muted)' }}
                   />
                   {expanded && <span className="truncate">{item.label}</span>}
                 </span>
                 {expanded && item.badge !== undefined && (
-                  <span className="gr-v2-nums rounded-[6px] bg-[var(--gr-danger-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--gr-danger)]">
+                  <span className="gr-v2-nums rounded-[6px] bg-[var(--gr-danger-soft)] px-2 py-0.5 text-[13px] font-medium leading-none text-[var(--gr-danger)]">
                     {item.badge}
                   </span>
                 )}
@@ -791,8 +1077,8 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
         {/* Active Goals Fast Switcher */}
         <div className="gr-v2-scroll mt-5 flex-1 overflow-y-auto px-2.5">
           {expanded && (
-            <div className="flex items-center justify-between px-2.5 pb-1.5">
-              <span className="text-[11.5px] font-medium text-[var(--gr-text-muted)]">我的目标</span>
+            <div className="flex items-center justify-between px-2.5 pb-2">
+              <span className="text-[13px] font-medium text-[var(--gr-text-muted)]">我的目标</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
@@ -803,7 +1089,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                     aria-label="新建目标"
                     className="rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                   >
-                    <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    <Plus className="h-4 w-4" strokeWidth={1.5} />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="right">新建目标</TooltipContent>
@@ -828,7 +1114,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   }
                 }}
                 placeholder="输入新目标名称后回车…"
-                className="h-8 w-full rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-2.5 text-[12.5px] text-[var(--gr-text)] outline-none focus:border-[var(--gr-text-secondary)]"
+                className="h-9 w-full rounded-[var(--gr-r-control)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3 text-[13.5px] text-[var(--gr-text)] outline-none focus:border-[var(--gr-accent-border)]"
               />
             </form>
           )}
@@ -840,14 +1126,14 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 onClick={() =>
                   capabilities.goalCreation === 'inline' ? setAddingGoal(true) : setGoalDialogOpen(true)
                 }
-                className="flex h-9 w-full items-center gap-2 rounded-[var(--gr-r-control)] border border-dashed border-[var(--gr-border)] px-2.5 text-left text-[12.5px] text-[var(--gr-text-muted)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text-secondary)]"
+                className="flex h-9 w-full items-center gap-2 rounded-[var(--gr-r-control)] border border-dashed border-[var(--gr-border)] px-3 text-left text-[13.5px] text-[var(--gr-text-muted)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text-secondary)]"
               >
-                <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+                <Plus className="h-4 w-4 shrink-0" strokeWidth={1.5} />
                 <span className="truncate">暂无目标，点击新建</span>
               </button>
             )}
             {goals.map((g) => {
-              const active = activeSpace === 'route' && g.id === activeGoal?.id;
+              const active = activeSpace === 'plan' && g.id === activeGoal?.id;
               const hasPending = proposal.status === 'PENDING_REVIEW' && proposal.goalId === g.id;
               const goalBtn = (
                 <button
@@ -856,10 +1142,10 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   aria-label={g.title}
                   onClick={() => {
                     setActiveGoalId(g.id);
-                    navigateSpace('route');
+                    navigateSpace('plan', 'route');
                   }}
-                  className={`flex h-9 w-full items-center rounded-[var(--gr-r-control)] text-left text-[13px] transition-colors ${
-                    expanded ? 'justify-between gap-2 px-2.5' : 'justify-center px-0'
+                  className={`flex h-9 w-full items-center rounded-[var(--gr-r-control)] text-left text-[13.5px] transition-colors ${
+                    expanded ? 'justify-between gap-2 px-3' : 'justify-center px-0'
                   } ${active ? 'font-medium text-[var(--gr-text)]' : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'}`}
                   style={{
                     backgroundColor: active ? 'var(--gr-nav-active)' : undefined,
@@ -869,18 +1155,18 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                     <>
                       <span className="flex min-w-0 items-center gap-2">
                         <span
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${hasPending ? 'animate-pulse' : ''}`}
+                          className={`h-2 w-2 shrink-0 rounded-full ${hasPending ? 'animate-pulse' : ''}`}
                           style={{
                             backgroundColor: hasPending
                               ? 'var(--gr-warning)'
                               : active
-                                ? 'var(--gr-text)'
+                                ? 'var(--gr-accent)'
                                 : 'var(--gr-text-muted)',
                           }}
                         />
                         <span className="truncate leading-snug">{g.title}</span>
                       </span>
-                      <span className="gr-v2-nums shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+                      <span className="gr-v2-nums shrink-0 text-[13px] text-[var(--gr-text-muted)]">
                         {g.completedTasks}/{g.totalTasks}
                       </span>
                     </>
@@ -902,101 +1188,134 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
           </div>
         </div>
 
-        {/* Bottom Anchor: Weekly Load + Director Tour Toggle + Account + Settings */}
+        {/* Bottom Area: Unified Weekly Load + 3 Quiet Bottom Anchors + Account/Director Row */}
         <div className="mt-auto space-y-2 border-t border-[var(--gr-border)] px-2.5 py-3">
           {expanded && (
-            <div className="px-1.5">
-              <div className="gr-v2-nums flex items-center justify-between text-[11px] text-[var(--gr-text-muted)]">
+            <div className="px-2 pb-1">
+              <div className="gr-v2-nums flex items-center justify-between text-[13px] text-[var(--gr-text-secondary)]">
                 <span>本周负荷</span>
                 <span>
-                  {weeklySummary.planned}/{weeklySummary.cap}m
+                  {weeklySummary.planned}/{weeklySummary.cap} 分钟
                 </span>
               </div>
-              <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
                     width: `${weeklySummary.pct}%`,
                     backgroundColor:
-                      weeklySummary.pct >= 90 ? 'var(--gr-warning)' : 'var(--gr-text-secondary)',
+                      weeklySummary.rawPct > 100
+                        ? 'var(--gr-danger)'
+                        : weeklySummary.rawPct >= 85
+                          ? 'var(--gr-warning)'
+                          : 'var(--gr-accent)',
                   }}
                 />
               </div>
             </div>
           )}
 
-          {/* Showcase Overview Link */}
-          {expanded ? (
-            <Link
-              to="/showcase"
-              className="flex h-9 w-full items-center justify-between rounded-[var(--gr-r-control)] px-2.5 text-[13px] font-normal text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
-            >
-              <span className="inline-flex items-center gap-2.5">
-                <Presentation className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
-                <span>产品全览</span>
-              </span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
-            </Link>
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  to="/showcase"
-                  aria-label="打开产品全览"
-                  className="mx-auto flex h-9 w-9 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
-                >
-                  <Presentation className="h-4 w-4" strokeWidth={1.5} />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="right">产品全览</TooltipContent>
-            </Tooltip>
-          )}
+          {/* 3 Quiet Bottom Anchors: 对比实验室 / 产品全览 / 模型与设置 */}
+          <nav aria-label="辅助入口" className="space-y-0.5">
+            {expanded ? (
+              <button
+                type="button"
+                onClick={() => navigateSpace('lab')}
+                aria-current={activeSpace === 'lab' ? 'page' : undefined}
+                className={`flex h-9 w-full items-center gap-2.5 rounded-[var(--gr-r-control)] px-3 text-[13.5px] transition-colors ${
+                  activeSpace === 'lab'
+                    ? 'bg-[var(--gr-nav-active)] font-medium text-[var(--gr-text)]'
+                    : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
+                }`}
+              >
+                <FlaskConical className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
+                <span>对比实验室</span>
+              </button>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => navigateSpace('lab')}
+                    aria-label="对比实验室"
+                    className={`mx-auto flex h-9 w-9 items-center justify-center rounded-[var(--gr-r-control)] transition-colors ${
+                      activeSpace === 'lab'
+                        ? 'bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
+                        : 'text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
+                    }`}
+                  >
+                    <FlaskConical className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">对比实验室</TooltipContent>
+              </Tooltip>
+            )}
 
-          {/* Director Tour Toggle (Relocated from Top Bar to Sidebar Bottom) */}
-          {expanded ? (
-            <button
-              type="button"
-              onClick={() => setDirectorOpen()}
-              aria-label={directorOpen ? '关闭答辩导览' : '开启答辩导览'}
-              aria-pressed={directorOpen}
-              className={`flex h-9 w-full items-center justify-between rounded-[var(--gr-r-control)] px-2.5 text-[13px] transition-colors ${
-                directorOpen
-                  ? 'bg-[var(--gr-nav-active)] font-medium text-[var(--gr-text)]'
-                  : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2.5">
-                <Clapperboard className="h-4 w-4 shrink-0" strokeWidth={1.5} />
-                <span>答辩导览</span>
-              </span>
-              {directorOpen && (
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--gr-success)]" aria-hidden="true" />
-              )}
-            </button>
-          ) : (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={() => setDirectorOpen()}
-                  aria-label={directorOpen ? '关闭答辩导览' : '开启答辩导览'}
-                  aria-pressed={directorOpen}
-                  className={`flex h-9 w-full items-center justify-center rounded-[var(--gr-r-control)] transition-colors ${
-                    directorOpen
-                      ? 'bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
-                      : 'text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
-                  }`}
-                >
-                  <Clapperboard className="h-4 w-4" strokeWidth={1.5} />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">{directorOpen ? '关闭答辩导览' : '开启答辩导览'}</TooltipContent>
-            </Tooltip>
-          )}
+            {expanded ? (
+              <Link
+                to="/showcase"
+                className="flex h-9 w-full items-center justify-between rounded-[var(--gr-r-control)] px-3 text-[13.5px] font-normal text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Presentation className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
+                  <span>产品全览</span>
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
+              </Link>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    to="/showcase"
+                    aria-label="打开产品全览"
+                    className="mx-auto flex h-9 w-9 items-center justify-center rounded-[var(--gr-r-control)] text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]"
+                  >
+                    <Presentation className="h-4 w-4" strokeWidth={1.5} />
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">产品全览</TooltipContent>
+              </Tooltip>
+            )}
 
-          <div className={`flex items-center ${expanded ? 'justify-between px-1.5' : 'flex-col gap-2'}`}>
+            {expanded ? (
+              <button
+                type="button"
+                onClick={() => navigateSpace('settings')}
+                aria-current={activeSpace === 'settings' ? 'page' : undefined}
+                className={`flex h-9 w-full items-center gap-2.5 rounded-[var(--gr-r-control)] px-3 text-[13.5px] transition-colors ${
+                  activeSpace === 'settings'
+                    ? 'bg-[var(--gr-nav-active)] font-medium text-[var(--gr-text)]'
+                    : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
+                }`}
+              >
+                <Settings className="h-4 w-4 shrink-0 text-[var(--gr-text-muted)]" strokeWidth={1.5} />
+                <span>模型与设置</span>
+              </button>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => navigateSpace('settings')}
+                    aria-label="模型与设置"
+                    className={`mx-auto flex h-9 w-9 items-center justify-center rounded-[var(--gr-r-control)] transition-colors ${
+                      activeSpace === 'settings'
+                        ? 'bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
+                        : 'text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
+                    }`}
+                  >
+                    <Settings className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">模型与设置</TooltipContent>
+              </Tooltip>
+            )}
+          </nav>
+
+          {/* Compact User + Director Tour Row */}
+          <div className={`flex items-center border-t border-[var(--gr-border)] pt-2 ${expanded ? 'justify-between px-2' : 'flex-col gap-1.5'}`}>
             {expanded && (
-              <span className="truncate text-[12px] font-medium text-[var(--gr-text-secondary)]">
+              <span className="truncate text-[13px] font-medium text-[var(--gr-text-secondary)]">
                 {displayUserLabel}
               </span>
             )}
@@ -1004,19 +1323,20 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onClick={() => navigateSpace('settings')}
-                  aria-label="设置"
-                  className="rounded-[var(--gr-r-control)] p-1.5 text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
-                  style={
-                    activeSpace === 'settings'
-                      ? { backgroundColor: 'var(--gr-nav-active)', color: 'var(--gr-text)' }
-                      : undefined
-                  }
+                  onClick={() => setDirectorOpen()}
+                  aria-label={directorOpen ? '关闭答辩导览' : '开启答辩导览'}
+                  aria-pressed={directorOpen}
+                  className={`inline-flex items-center gap-1.5 rounded-[var(--gr-r-control)] px-2 py-1 text-[13px] transition-colors ${
+                    directorOpen
+                      ? 'bg-[var(--gr-nav-active)] font-medium text-[var(--gr-text)]'
+                      : 'text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]'
+                  }`}
                 >
-                  <Settings className="h-4 w-4" strokeWidth={1.5} />
+                  <Clapperboard className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                  {expanded && <span>导览</span>}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right">设置</TooltipContent>
+              <TooltipContent side="right">{directorOpen ? '关闭答辩导览' : '开启答辩导览'}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -1053,11 +1373,11 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
           </div>
         )}
 
-        {/* Right Stage: Precision 48px Top Bar (Strictly 5 Items) + Main Workspace + Right AI Copilot */}
+        {/* Right Stage: 48px Top Bar + Space Tab Bar + Main Workspace + Right AI Copilot */}
         <div className="gr-ambient-stage relative flex min-w-0 flex-1 flex-col">
-          {/* 48px Minimal Top Bar: ①Space Title ②Patrol Dot ③⇧X X-Ray ④AI Copilot (⌘J) ⑤ThemeToggle */}
+          {/* 48px Minimal Top Bar */}
           <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--bg-canvas)]/90 px-4 backdrop-blur-md sm:px-5">
-            {/* ① Space Title (Plain Chinese, zero redundant subtitle) */}
+            {/* Space Title */}
             <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
@@ -1067,80 +1387,72 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
               >
                 <Menu className="h-4 w-4" strokeWidth={1.5} />
               </button>
-              <span className="truncate text-[14px] font-medium tracking-[-0.015em] text-[var(--gr-text)]">
+              <span className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
                 {SPACE_META[activeSpace].label}
               </span>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              {/* ② Patrol Micro-Glow Dot (Hover tooltip / Click lightweight patrol popover) */}
-              <div ref={patrolAnchorRef} className="relative">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={() => setPatrolPopoverOpen((v) => !v)}
-                      aria-label={
-                        openAlerts.length > 0 ? `巡检提醒：${openAlerts.length} 项待留意` : '巡检正常'
-                      }
-                      aria-expanded={patrolPopoverOpen}
-                      className="inline-flex size-8 shrink-0 items-center justify-center rounded-[var(--gr-r-control)] border border-transparent text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border)] hover:bg-[var(--bg-surface)]"
-                    >
-                      <span className="relative flex h-2 w-2">
-                        {openAlerts.length > 0 && !reduced && (
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--gr-warning)] opacity-60" />
-                        )}
-                        <span
-                          className="relative inline-flex h-2 w-2 rounded-full"
-                          style={{
-                            backgroundColor:
-                              openAlerts.length > 0 ? 'var(--gr-warning)' : 'var(--gr-success)',
-                          }}
-                        />
-                      </span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">
-                    {openAlerts.length > 0
-                      ? `${openAlerts.length} 项待留意巡检提醒`
-                      : '巡检正常 · 点击查看'}
-                  </TooltipContent>
-                </Tooltip>
-
-                {patrolPopoverOpen && (
-                  <div
-                    role="dialog"
-                    aria-label="巡检提醒列表"
-                    className="gr-glass-float absolute right-0 top-10 z-50 w-[300px] rounded-[var(--gr-r-card)] p-3"
+            <div className="flex shrink-0 items-center gap-2">
+              {/* P0-4: Radix Popover Patrol Bell (Portal to document.body, z-50, collisionPadding=12) */}
+              <Popover.Root open={patrolPopoverOpen} onOpenChange={setPatrolPopoverOpen}>
+                <Popover.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={
+                      openAlerts.length > 0 ? `巡检提醒：${openAlerts.length} 项待留意` : '巡检提醒：当前平稳'
+                    }
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--gr-r-control)] border px-2.5 text-[13px] font-medium transition-colors ${
+                      openAlerts.length > 0
+                        ? 'border-[var(--gr-warning-border)] bg-[var(--gr-warning-soft)] text-[var(--gr-warning)] hover:opacity-90'
+                        : 'border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]'
+                    }`}
                   >
-                    <div className="flex items-center justify-between border-b border-[var(--gr-border)] pb-2">
-                      <span className="text-[12.5px] font-medium text-[var(--gr-text)]">
+                    <Bell className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    {openAlerts.length > 0 && (
+                      <span className="gr-v2-nums leading-none font-semibold">
+                        {openAlerts.length}
+                      </span>
+                    )}
+                  </button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content
+                    side="bottom"
+                    align="end"
+                    sideOffset={8}
+                    collisionPadding={12}
+                    aria-label="巡检提醒列表"
+                    className="gr-glass-float z-50 w-[min(368px,calc(100vw-24px))] rounded-[var(--gr-r-card)] border border-[var(--gr-border-strong)] p-4 text-[var(--gr-text)] outline-none"
+                    style={{ boxShadow: 'var(--gr-shadow-popover)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] pb-3">
+                      <span className="text-[14.5px] font-semibold text-[var(--gr-text)]">
                         {openAlerts.length > 0 ? `待留意提醒（${openAlerts.length}）` : '巡检状态平稳'}
                       </span>
                       <button
                         type="button"
                         onClick={() => openAgentHubView('cognitive')}
-                        className="text-[11.5px] font-medium text-[var(--gr-text-secondary)] hover:text-[var(--gr-text)]"
+                        className="text-[13px] font-medium text-[var(--gr-accent-text)] transition-colors hover:underline"
                       >
-                        个人副脑
+                        记忆与技能
                       </button>
                     </div>
                     {openAlerts.length === 0 ? (
-                      <p className="py-3 text-[12px] text-[var(--gr-text-secondary)]">
+                      <p className="py-3.5 text-[13.5px] leading-[1.6] text-[var(--gr-text-secondary)]">
                         当前各目标节奏平稳，暂无逾期或过载风险。
                       </p>
                     ) : (
-                      <ul className="mt-2 max-h-[220px] space-y-1.5 overflow-y-auto">
-                        {openAlerts.slice(0, 4).map((alert) => (
+                      <ul className="gr-v2-scroll mt-3 max-h-[min(360px,60vh)] space-y-2 overflow-y-auto pr-0.5">
+                        {openAlerts.map((alert) => (
                           <li
                             key={alert.alertId}
-                            className="flex items-start justify-between gap-2 rounded-[var(--gr-r-control)] bg-[var(--bg-elevated)] px-2.5 py-2"
+                            className="flex items-start justify-between gap-2.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3"
                           >
-                            <div className="min-w-0">
-                              <p className="truncate text-[12px] font-medium text-[var(--gr-text)]">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="text-[13.5px] font-medium leading-snug text-[var(--gr-text)]">
                                 {alert.title}
                               </p>
-                              <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--gr-text-secondary)]">
+                              <p className="text-[13px] leading-[1.55] text-[var(--gr-text-secondary)]">
                                 {alert.summary}
                               </p>
                             </div>
@@ -1148,19 +1460,19 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                               type="button"
                               onClick={() => void handleDismissAlert(alert.alertId)}
                               aria-label={`忽略提醒：${alert.title}`}
-                              className="shrink-0 rounded-[6px] p-1 text-[var(--gr-text-muted)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                              className="shrink-0 rounded-[6px] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                             >
-                              <X className="h-3 w-3" strokeWidth={1.5} />
+                              <X className="h-4 w-4" strokeWidth={1.5} />
                             </button>
                           </li>
                         ))}
                       </ul>
                     )}
-                  </div>
-                )}
-              </div>
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
 
-              {/* ② Voice Brain Dump Trigger */}
+              {/* Voice Brain Dump Trigger */}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
@@ -1175,42 +1487,42 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 <TooltipContent side="bottom">语音灵感倾倒</TooltipContent>
               </Tooltip>
 
-              {/* ③ ⇧X Under-the-Hood X-Ray Toggle */}
+              {/* Human-Language ⇧X X-Ray Trigger */}
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
                     onClick={toggleXRay}
-                    aria-label={xrayEnabled ? '关闭引擎盖透视' : '开启引擎盖透视'}
+                    aria-label={xrayEnabled ? XRAY_EXIT_LABEL : XRAY_TRIGGER_LABEL}
                     aria-pressed={xrayEnabled}
-                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2.5 text-[12px] font-medium transition-colors ${
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2.5 text-[13px] font-medium transition-colors ${
                       xrayEnabled
-                        ? 'border-[var(--gr-border-strong)] bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
+                        ? 'border-[var(--gr-ai-border)] bg-[var(--gr-ai-soft)] text-[var(--gr-text)]'
                         : 'border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]'
                     }`}
                   >
                     <ScanEye className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+                    <span className="hidden md:inline">查看排期依据</span>
                     <span className="hidden items-center gap-0.5 sm:inline-flex">
-                      <kbd className={KEYCAP_CLASS}>⇧</kbd>
-                      <kbd className={KEYCAP_CLASS}>X</kbd>
+                      <kbd className={KEYCAP_CLASS}>⇧X</kbd>
                     </span>
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  {xrayEnabled ? '关闭引擎盖透视 (⇧X)' : '开启引擎盖透视 (⇧X)'}
+                  {xrayEnabled ? XRAY_EXIT_LABEL : XRAY_TRIGGER_LABEL}
                 </TooltipContent>
               </Tooltip>
 
-              {/* ④ Right AI Copilot Split Toggle (⌘J) */}
+              {/* Right AI Copilot Split Toggle (⌘J) */}
               {capabilities.chat && (
                 <button
                   type="button"
                   onClick={() => setCopilotOpen()}
                   aria-label={copilotOpen ? '收起 AI 副驾分屏' : '展开 AI 副驾分屏'}
                   aria-pressed={copilotOpen}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2.5 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] border px-2.5 text-[13px] font-medium transition-colors ${
                     copilotOpen
-                      ? 'border-[var(--gr-border-strong)] bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
+                      ? 'border-[var(--gr-accent-border)] bg-[var(--gr-nav-active)] text-[var(--gr-text)]'
                       : 'border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]'
                   }`}
                 >
@@ -1223,311 +1535,568 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 </button>
               )}
 
-              {/* ⑤ ThemeToggle (View Transitions Circular Aperture) */}
+              {/* ThemeToggle (View Transitions Circular Aperture) */}
               <ThemeToggle compact />
             </div>
           </header>
 
           {/* Split Body: Main Workspace Canvas + Collapsible 380px Right AI Copilot */}
           <div className="flex min-h-0 flex-1 overflow-hidden">
-            <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-              {loadError && (
-                <WorkspaceMessage heading={loadError}>
-                  {sessionExpired ? (
-                    <Link to="/login" className={PRIMARY_ACTION_CLASS}>
-                      重新登录
-                    </Link>
-                  ) : (
-                    <button type="button" onClick={retryLoad} className={PRIMARY_ACTION_CLASS}>
-                      重试
-                    </button>
-                  )}
-                </WorkspaceMessage>
-              )}
-
-              {!loadError && loading && (
+            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              {/* Single-row top space switcher for Plan (4 tabs), Memory (2 tabs), Connect (3 tabs) */}
+              {!loadError && !loading && activeSpace === 'plan' && (
                 <div
-                  role="status"
-                  className="flex h-full items-center justify-center gap-2 text-[13px] text-[var(--gr-text-secondary)]"
+                  role="tablist"
+                  aria-label="计划与执行子空间"
+                  className="gr-v2-scroll flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--gr-border)] bg-[var(--bg-canvas)]/95 px-4 sm:px-6"
                 >
-                  <Sparkles className="h-4 w-4 animate-spin" strokeWidth={1.5} />
-                  正在读取目标与计划…
+                  {PLAN_TABS.map((item) => {
+                    const Icon = item.icon;
+                    const active = planTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => selectPlanTab(item.id)}
+                        className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] px-3 text-[13.5px] transition-colors ${
+                          active
+                            ? 'bg-[var(--gr-nav-active)] font-semibold text-[var(--gr-text)]'
+                            : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
+                        }`}
+                      >
+                        <Icon
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.5}
+                          style={{ color: active ? 'var(--gr-accent-text)' : 'var(--gr-text-muted)' }}
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
-              {/* Space 1: Today Focus */}
-              {!loadError && !loading && activeSpace === 'today' && (
-                <TodayBentoCockpit
-                  goals={goals}
-                  tasks={tasks}
-                  proposal={proposal}
-                  selectedTaskId={selectedTaskId}
-                  dark={dark}
-                  canQuickAdd={capabilities.quickAddTask}
-                  alerts={patrolAlerts}
-                  cognitiveProfile={cognitiveProfile}
-                  onDismissAlert={(id) => void handleDismissAlert(id)}
-                  onSelectTask={(taskId) => setSelectedTaskId(taskId)}
-                  onToggleComplete={handleQuickToggleComplete}
-                  onSelectGoal={(goalId) => {
-                    setActiveGoalId(goalId);
-                    navigateSpace('route');
-                  }}
-                  onOpenRouteProposal={(goalId) => {
-                    if (goalId) setActiveGoalId(goalId);
-                    else if (proposal.goalId) setActiveGoalId(proposal.goalId);
-                    navigateSpace('route');
-                  }}
-                  onQuickCapture={handleQuickCapture}
-                  onSendToCopilot={(text, task) => void handleSendToCopilot(text, task)}
-                  onOpenStudio={openStudioView}
-                  onOpenAgentHub={openAgentHubView}
-                  onOpenFrictionBreaker={(task) => setSelectedTaskId(task.id)}
-                  onCreateGoal={() =>
-                    capabilities.goalCreation === 'inline'
-                      ? setAddingGoal(true)
-                      : setGoalDialogOpen(true)
-                  }
-                  onSeedDemoData={() => void handleSeedDemoData()}
-                />
+              {!loadError && !loading && activeSpace === 'memory' && (
+                <div
+                  role="tablist"
+                  aria-label="记忆与技能子空间"
+                  className="gr-v2-scroll flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--gr-border)] bg-[var(--bg-canvas)]/95 px-4 sm:px-6"
+                >
+                  {MEMORY_TABS.map((item) => {
+                    const Icon = item.icon;
+                    const active = memoryTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => selectMemoryTab(item.id)}
+                        className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] px-3 text-[13.5px] transition-colors ${
+                          active
+                            ? 'bg-[var(--gr-nav-active)] font-semibold text-[var(--gr-text)]'
+                            : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
+                        }`}
+                      >
+                        <Icon
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.5}
+                          style={{ color: active ? 'var(--gr-accent-text)' : 'var(--gr-text-muted)' }}
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
 
-              {/* Space 2: Living Route & Global Schedule */}
-              {!loadError && !loading && activeSpace === 'route' && !activeGoal && (
-                <WorkspaceMessage
-                  heading="还没有目标"
-                  description="先创建一个目标，再回到这里查看路线星图、时间轴与全局日程。"
+              {!loadError && !loading && activeSpace === 'connect' && (
+                <div
+                  role="tablist"
+                  aria-label="多端连接子空间"
+                  className="gr-v2-scroll flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--gr-border)] bg-[var(--bg-canvas)]/95 px-4 sm:px-6"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setGoalDialogOpen(true)}
-                    className={PRIMARY_ACTION_CLASS}
+                  {CONNECT_TABS.map((item) => {
+                    const Icon = item.icon;
+                    const active = connectTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => selectConnectTab(item.id)}
+                        className={`relative inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--gr-r-control)] px-3 text-[13.5px] transition-colors ${
+                          active
+                            ? 'bg-[var(--gr-nav-active)] font-semibold text-[var(--gr-text)]'
+                            : 'font-normal text-[var(--gr-text-secondary)] hover:bg-[var(--gr-row-hover)] hover:text-[var(--gr-text)]'
+                        }`}
+                      >
+                        <Icon
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={1.5}
+                          style={{ color: active ? 'var(--gr-accent-text)' : 'var(--gr-text-muted)' }}
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Active Stage Body */}
+              <div className="relative min-h-0 flex-1 overflow-hidden">
+                {loadError && (
+                  <WorkspaceMessage heading={loadError}>
+                    {sessionExpired ? (
+                      <Link to="/login" className={PRIMARY_ACTION_CLASS}>
+                        重新登录
+                      </Link>
+                    ) : (
+                      <button type="button" onClick={retryLoad} className={PRIMARY_ACTION_CLASS}>
+                        重试
+                      </button>
+                    )}
+                  </WorkspaceMessage>
+                )}
+
+                {!loadError && loading && (
+                  <div
+                    role="status"
+                    className="flex h-full items-center justify-center gap-2 text-[14px] text-[var(--gr-text-secondary)]"
                   >
-                    新建第一个目标
-                  </button>
-                </WorkspaceMessage>
-              )}
-
-              {!loadError && !loading && activeSpace === 'route' && activeGoal && (
-                <LivingRouteView
-                  goal={activeGoal}
-                  allGoals={goals}
-                  allTasks={tasks}
-                  tasks={activeGoalTasks}
-                  logs={activeGoalLogs}
-                  proposal={proposal}
-                  dark={dark}
-                  subTab={goalSubTab}
-                  onChangeSubTab={setGoalSubTab}
-                  selectedTaskId={selectedTaskId}
-                  canUndoApply={canUndoApply}
-                  sendingPrompt={sendingPrompt || generating}
-                  copilotOpen={copilotOpen}
-                  copilotReply={sendingPrompt ? '规划助手正在按指令起草调整方案…' : copilotReply}
-                  onDismissCopilotReply={() => setCopilotReply(null)}
-                  onOpenStudio={(view) => openStudioView(view, activeGoal.id)}
-                  onSelectTask={toggleSelectedTask}
-                  onToggleComplete={handleQuickToggleComplete}
-                  onShiftTaskDate={handleShiftTaskDate}
-                  onAddTask={handleAddTask}
-                  canAddTask={capabilities.quickAddTask}
-                  onAskAssistant={() => void handleStartRoutePlanning()}
-                  showSimulation={capabilities.simulation}
-                  labelsFromData={IS_API}
-                  showReview={capabilities.review}
-                  analytics={analytics}
-                  onRemoveGhostDiff={handleRemoveGhostDiff}
-                  onConfirmProposal={handleConfirmProposal}
-                  onUndoProposal={() => handleUndoProposal()}
-                  onRejectProposal={handleRejectProposal}
-                  onSendRoutePrompt={handleSendRoutePrompt}
-                />
-              )}
-
-              {/* Space 3: Multi-Goal Overview + Schedule Sandbox Slot */}
-              {!loadError && !loading && activeSpace === 'studio' && (
-                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
-                  <div className="@container mx-auto max-w-[1160px] space-y-8">
-                    <section aria-label="全部目标总览" className="space-y-4">
-                      <div className="flex flex-wrap items-end justify-between gap-3">
-                        <div className="space-y-1">
-                          <h1 className="text-[22px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--gr-text)]">
-                            排期沙盘
-                          </h1>
-                          <p className="text-[13px] text-[var(--gr-text-secondary)]">
-                            统筹查看所有目标的推进节奏，并在试算方案确认后应用计划。
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setGoalSubTab('calendar')}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
-                          >
-                            <CalendarRange className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            <span>全局日程</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setGoalDialogOpen(true)}
-                            aria-label="在沙盘中新建目标"
-                            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--gr-r-control)] bg-[var(--gr-cta-bg)] px-3 text-[12px] font-medium text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)]"
-                          >
-                            <Plus className="h-3.5 w-3.5" strokeWidth={1.5} />
-                            <span>新建目标</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-3.5 @xl:grid-cols-2 @4xl:grid-cols-3">
-                        {goals.map((g) => {
-                          const pct =
-                            g.totalTasks > 0 ? Math.round((g.completedTasks / g.totalTasks) * 100) : 0;
-                          const isCurrent = g.id === activeGoal?.id;
-                          return (
-                            <GlowCard
-                              key={g.id}
-                              glow="none"
-                              interactive
-                              onClick={() => setActiveGoalId(g.id)}
-                              className={`flex flex-col justify-between rounded-[var(--gr-r-card)] p-5 ${
-                                isCurrent ? 'border-[var(--gr-border-strong)]' : ''
-                              }`}
-                            >
-                              <div className="space-y-2">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--gr-text-secondary)]">
-                                    {g.category}
-                                  </span>
-                                  <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
-                                    {g.sourceVersion}
-                                  </span>
-                                </div>
-                                <h2 className="text-[14.5px] font-semibold leading-snug text-[var(--gr-text)]">
-                                  {g.title}
-                                </h2>
-                              </div>
-
-                              <div className="mt-4 space-y-2.5">
-                                <div className="gr-v2-nums flex items-center justify-between text-[12px]">
-                                  <span className="text-[var(--gr-text-muted)]">
-                                    {g.completedTasks}/{g.totalTasks} 项 · 上限 {g.weeklyCapacityMinutes}m/周
-                                  </span>
-                                  <span className="font-semibold text-[var(--gr-text)]">
-                                    <SlidingNumber value={pct} suffix="%" />
-                                  </span>
-                                </div>
-                                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
-                                  <div
-                                    className="h-full rounded-full bg-[var(--gr-text)]"
-                                    style={{ width: `${Math.max(4, pct)}%`, opacity: 0.78 }}
-                                  />
-                                </div>
-                                <div className="flex items-center justify-between pt-1">
-                                  <span className="gr-v2-nums text-[11.5px] text-[var(--gr-text-muted)]">
-                                    截止 {g.dueDate.replace(/-/g, '/')}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setActiveGoalId(g.id);
-                                      navigateSpace('route');
-                                    }}
-                                    className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--gr-text-secondary)] hover:text-[var(--gr-text)]"
-                                  >
-                                    <span>进入路线</span>
-                                    <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
-                                  </button>
-                                </div>
-                              </div>
-                            </GlowCard>
-                          );
-                        })}
-                      </div>
-                    </section>
-
-                    {/* Pluggable Schedule Studio Slot (Preserves 100% 8111ab7 real slot + WS whitebox stream) */}
-                    <GlassboxSlot
-                      activeGoal={activeGoal ?? null}
-                      tasks={activeGoalTasks}
-                      proposal={proposal}
-                      dark={dark}
-                      initialView={studioView}
-                      whiteboxEvents={mergedWhiteboxEvents}
-                      onOpenTask={(taskId) => setSelectedTaskId(taskId)}
-                      onProposalCreated={retryLoad}
-                    />
+                    <Sparkles className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                    正在读取目标与计划…
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Space 4: 专注与成长 (F5 Focus Station: 心流专注舱 / 成长年鉴桑基图 / 现实世界连接器) */}
-              {!loadError && !loading && activeSpace === 'focus' && (
-                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
-                  <div className="@container mx-auto max-w-[1160px] space-y-6">
-                    <FocusStationPanel
-                      goalId={activeGoal?.id}
-                      goalTitle={activeGoal?.title}
-                      taskId={selectedTask?.id ?? activeGoalTasks[0]?.id}
-                      taskTitle={selectedTask?.title ?? activeGoalTasks[0]?.title}
-                      theme={dark ? 'dark' : 'light'}
-                      onSessionLogged={(record) => {
-                        const targetId = record.taskId || selectedTask?.id || activeGoalTasks[0]?.id;
-                        if (targetId && record.persistedVia !== 'api') {
-                          void handleAddLog(
-                            targetId,
-                            Math.max(1, record.actualMinutes),
-                            '完成内容',
-                            record.note || '心流专注舱完成记录',
-                          );
-                        }
-                        retryLoad();
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Space 5: 个人副脑槽位 */}
-              {!loadError && !loading && activeSpace === 'agent-hub' && (
-                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
-                  <div className="@container mx-auto max-w-[1160px] space-y-6">
-                    <AgentHubSlot
-                      activeGoal={activeGoal ?? null}
+                {/* Space 1: 个人助手 (home) — agent-home-stage slot or TodayBentoCockpit fallback */}
+                {!loadError && !loading && activeSpace === 'home' && (
+                  AgentHomeStageSlot ? (
+                    <AgentHomeStageSlot
                       goals={goals}
+                      tasks={tasks}
+                      proposal={proposal}
+                      selectedTaskId={selectedTaskId}
                       dark={dark}
-                      initialTab={agentHubTab}
-                      onOpenSimulator={(gid) => openStudioView('sandbox', gid)}
-                      onOpenTask={(taskId) => setSelectedTaskId(taskId)}
+                      canQuickAdd={capabilities.quickAddTask}
+                      alerts={patrolAlerts}
+                      cognitiveProfile={cognitiveProfile}
+                      currentWeekSummary={currentWeekSummary}
+                      focusSection={homeFocusSection}
+                      onDismissAlert={(id) => void handleDismissAlert(id)}
+                      onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+                      onToggleComplete={handleQuickToggleComplete}
+                      onSelectGoal={(goalId) => {
+                        setActiveGoalId(goalId);
+                        navigateSpace('plan', 'route');
+                      }}
+                      onOpenRouteProposal={(goalId) => {
+                        if (goalId) setActiveGoalId(goalId);
+                        else if (proposal.goalId) setActiveGoalId(proposal.goalId);
+                        navigateSpace('plan', 'route');
+                      }}
+                      onQuickCapture={handleQuickCapture}
+                      onSendToCopilot={(text, task) => void handleSendToCopilot(text, task)}
+                      onOpenStudio={openStudioView}
+                      onOpenAgentHub={openAgentHubView}
+                      onOpenFrictionBreaker={(task) => setSelectedTaskId(task.id)}
+                      onCreateGoal={() =>
+                        capabilities.goalCreation === 'inline'
+                          ? setAddingGoal(true)
+                          : setGoalDialogOpen(true)
+                      }
+                      onSeedDemoData={() => void handleSeedDemoData()}
+                      onOpenPlan={(tab) => navigateSpace('plan', tab ?? 'route')}
+                      onOpenFocus={() => navigateSpace('plan', 'focus')}
+                      onOpenConnect={(tab) => navigateSpace('connect', tab ?? 'wechat')}
                     />
+                  ) : (
+                    <TodayBentoCockpit
+                      goals={goals}
+                      tasks={tasks}
+                      proposal={proposal}
+                      selectedTaskId={selectedTaskId}
+                      dark={dark}
+                      canQuickAdd={capabilities.quickAddTask}
+                      alerts={patrolAlerts}
+                      cognitiveProfile={cognitiveProfile}
+                      currentWeekSummary={currentWeekSummary}
+                      onDismissAlert={(id) => void handleDismissAlert(id)}
+                      onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+                      onToggleComplete={handleQuickToggleComplete}
+                      onSelectGoal={(goalId) => {
+                        setActiveGoalId(goalId);
+                        navigateSpace('plan', 'route');
+                      }}
+                      onOpenRouteProposal={(goalId) => {
+                        if (goalId) setActiveGoalId(goalId);
+                        else if (proposal.goalId) setActiveGoalId(proposal.goalId);
+                        navigateSpace('plan', 'route');
+                      }}
+                      onOpenFocus={() => navigateSpace('plan', 'focus')}
+                      onOpenPlan={() => navigateSpace('plan', 'route')}
+                      onQuickCapture={handleQuickCapture}
+                      onSendToCopilot={(text, task) => void handleSendToCopilot(text, task)}
+                      onOpenStudio={openStudioView}
+                      onOpenAgentHub={openAgentHubView}
+                      onOpenFrictionBreaker={(task) => setSelectedTaskId(task.id)}
+                      onCreateGoal={() =>
+                        capabilities.goalCreation === 'inline'
+                          ? setAddingGoal(true)
+                          : setGoalDialogOpen(true)
+                      }
+                      onSeedDemoData={() => void handleSeedDemoData()}
+                    />
+                  )
+                )}
+
+                {/* Space 2: 计划与执行 (plan) */}
+                {!loadError && !loading && activeSpace === 'plan' && planTab === 'route' && !activeGoal && (
+                  <WorkspaceMessage
+                    heading="还没有目标"
+                    description="先创建一个目标，再回到这里查看路线星图、时间轴与全局日程。"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setGoalDialogOpen(true)}
+                      className={PRIMARY_ACTION_CLASS}
+                    >
+                      新建第一个目标
+                    </button>
+                  </WorkspaceMessage>
+                )}
+
+                {!loadError && !loading && activeSpace === 'plan' && planTab === 'route' && activeGoal && (
+                  <LivingRouteView
+                    goal={activeGoal}
+                    allGoals={goals}
+                    allTasks={tasks}
+                    tasks={activeGoalTasks}
+                    logs={activeGoalLogs}
+                    proposal={proposal}
+                    dark={dark}
+                    subTab={goalSubTab}
+                    onChangeSubTab={setGoalSubTab}
+                    selectedTaskId={selectedTaskId}
+                    canUndoApply={canUndoApply}
+                    sendingPrompt={sendingPrompt || generating}
+                    copilotOpen={copilotOpen}
+                    copilotReply={sendingPrompt ? '规划助手正在按指令起草调整方案…' : copilotReply}
+                    onDismissCopilotReply={() => setCopilotReply(null)}
+                    onOpenStudio={(view) => openStudioView(view, activeGoal.id)}
+                    onSelectTask={toggleSelectedTask}
+                    onToggleComplete={handleQuickToggleComplete}
+                    onShiftTaskDate={handleShiftTaskDate}
+                    onAddTask={handleAddTask}
+                    canAddTask={capabilities.quickAddTask}
+                    onAskAssistant={() => void handleStartRoutePlanning()}
+                    showSimulation={capabilities.simulation}
+                    labelsFromData={IS_API}
+                    showReview={capabilities.review}
+                    analytics={analytics}
+                    currentWeekSummary={currentWeekSummary}
+                    onRemoveGhostDiff={handleRemoveGhostDiff}
+                    onConfirmProposal={handleConfirmProposal}
+                    onUndoProposal={() => handleUndoProposal()}
+                    onRejectProposal={handleRejectProposal}
+                    onSendRoutePrompt={handleSendRoutePrompt}
+                  />
+                )}
+
+                {!loadError && !loading && activeSpace === 'plan' && planTab === 'simulate' && (
+                  <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+                    <div className="@container mx-auto max-w-[1160px] space-y-8">
+                      <section aria-label="全部目标总览" className="space-y-4">
+                        <div className="flex flex-wrap items-end justify-between gap-3">
+                          <div className="space-y-1">
+                            <h1 className="text-[28px] font-[650] leading-[1.2] tracking-[-0.025em] text-[var(--gr-text)]">
+                              推演与变更
+                            </h1>
+                            <p className="text-[14.5px] leading-[1.6] text-[var(--gr-text-secondary)]">
+                              统筹查看所有目标的推进节奏，并在试算方案确认后应用计划。
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setGoalSubTab('calendar')}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3.5 text-[13.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)]"
+                            >
+                              <CalendarRange className="h-4 w-4" strokeWidth={1.5} />
+                              <span>全局日程</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setGoalDialogOpen(true)}
+                              aria-label="在推演视图中新建目标"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--gr-r-control)] bg-[var(--gr-cta-bg)] px-3.5 text-[13.5px] font-medium text-[var(--gr-cta-fg)] transition-colors hover:bg-[var(--gr-cta-bg-hover)]"
+                            >
+                              <Plus className="h-4 w-4" strokeWidth={1.5} />
+                              <span>新建目标</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
+                          {goals.map((g) => {
+                            const pct =
+                              g.totalTasks > 0 ? Math.round((g.completedTasks / g.totalTasks) * 100) : 0;
+                            const isCurrent = g.id === activeGoal?.id;
+                            return (
+                              <GlowCard
+                                key={g.id}
+                                glow="none"
+                                interactive
+                                onClick={() => setActiveGoalId(g.id)}
+                                className={`flex flex-col justify-between rounded-[var(--gr-r-card)] p-5 ${
+                                  isCurrent ? 'border-[var(--gr-accent-border)]' : ''
+                                }`}
+                              >
+                                <div className="space-y-2.5">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-text-secondary)]">
+                                      {g.category}
+                                    </span>
+                                    <span className="gr-v2-nums text-[13px] text-[var(--gr-text-muted)]">
+                                      {isCurrent ? '当前选中' : '推进中'}
+                                    </span>
+                                  </div>
+                                  <h2 className="text-[15.5px] font-semibold leading-snug text-[var(--gr-text)]">
+                                    {g.title}
+                                  </h2>
+                                </div>
+
+                                <div className="mt-4 space-y-2.5">
+                                  <div className="gr-v2-nums flex items-center justify-between text-[13px]">
+                                    <span className="text-[var(--gr-text-secondary)]">
+                                      {g.completedTasks}/{g.totalTasks} 项 · 上限 {g.weeklyCapacityMinutes} 分钟/周
+                                    </span>
+                                    <span className="font-semibold text-[var(--gr-text)]">
+                                      <SlidingNumber value={pct} suffix="%" />
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-surface-subtle)]">
+                                    <div
+                                      className="h-full rounded-full bg-[var(--gr-accent)]"
+                                      style={{ width: `${Math.max(4, pct)}%` }}
+                                    />
+                                  </div>
+                                  <div className="flex items-center justify-between pt-1">
+                                    <span className="gr-v2-nums text-[13px] text-[var(--gr-text-muted)]">
+                                      截止 {g.dueDate.replace(/-/g, '/')}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setActiveGoalId(g.id);
+                                        navigateSpace('plan', 'route');
+                                      }}
+                                      className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--gr-accent-text)] hover:underline"
+                                    >
+                                      <span>进入路线</span>
+                                      <ArrowUpRight className="h-4 w-4" strokeWidth={1.5} />
+                                    </button>
+                                  </div>
+                                </div>
+                              </GlowCard>
+                            );
+                          })}
+                        </div>
+                      </section>
+
+                      {/* Pluggable Schedule Studio Slot (Preserves 100% F2 real slot + WS whitebox stream) */}
+                      <GlassboxSlot
+                        activeGoal={activeGoal ?? null}
+                        tasks={activeGoalTasks}
+                        proposal={proposal}
+                        dark={dark}
+                        initialView={studioView}
+                        whiteboxEvents={mergedWhiteboxEvents}
+                        onOpenTask={(taskId) => setSelectedTaskId(taskId)}
+                        onProposalCreated={() => {
+                          emitDataMutated('shell:proposal_created', activeGoal?.id);
+                          retryLoad();
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Space 6: 对比实验室 (F4 正反对比实验室) */}
-              {!loadError && !loading && activeSpace === 'lab' && (
-                <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-7">
-                  <div className="@container mx-auto max-w-[1160px] space-y-6">
-                    <AbComparisonLab />
+                {!loadError && !loading && activeSpace === 'plan' && planTab === 'dojo' && (
+                  <KnowledgeDojoSlot
+                    activeGoal={activeGoal ?? null}
+                    goals={goals}
+                    tasks={activeGoalTasks}
+                    dark={dark}
+                    onSelectGoal={(gid) => setActiveGoalId(gid)}
+                    onOpenTask={(taskId) => setSelectedTaskId(taskId)}
+                    onOpenReview={() => openAgentHubView('sm2')}
+                    onAskCopilot={(prompt) => void handleSendToCopilot(prompt)}
+                  />
+                )}
+
+                {!loadError && !loading && activeSpace === 'plan' && planTab === 'focus' && (
+                  <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+                    <div className="@container mx-auto max-w-[1160px] space-y-6">
+                      <FocusStationPanel
+                        goalId={activeGoal?.id}
+                        goalTitle={activeGoal?.title}
+                        taskId={selectedTask?.id ?? activeGoalTasks[0]?.id}
+                        taskTitle={selectedTask?.title ?? activeGoalTasks[0]?.title}
+                        theme={dark ? 'dark' : 'light'}
+                        onSessionLogged={(record) => {
+                          const targetId = record.taskId || selectedTask?.id || activeGoalTasks[0]?.id;
+                          if (targetId && record.persistedVia !== 'api') {
+                            void handleAddLog(
+                              targetId,
+                              Math.max(1, record.actualMinutes),
+                              '完成内容',
+                              record.note || '心流专注舱完成记录',
+                            );
+                          } else {
+                            emitDataMutated('focus_station', activeGoal?.id);
+                          }
+                          retryLoad();
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Space 7: Settings */}
-              {activeSpace === 'settings' && <SettingsView />}
+                {/* Space 3: 记忆与技能 (memory) */}
+                {!loadError && !loading && activeSpace === 'memory' && (
+                  <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+                    <div className="@container mx-auto max-w-[1160px] space-y-6">
+                      <AgentHubSlot
+                        activeGoal={activeGoal ?? null}
+                        goals={goals}
+                        dark={dark}
+                        initialTab={memoryTab === 'skills' ? 'skills' : memoryAgentTab}
+                        onOpenSimulator={(gid) => openStudioView('sandbox', gid)}
+                        onOpenTask={(taskId) => setSelectedTaskId(taskId)}
+                      />
+                    </div>
+                  </div>
+                )}
 
-              {/* Floating Thesis-Defense Director Bar (centered strictly inside <main> stage) */}
-              <DirectorBar
-                open={directorOpen}
-                activeSpace={activeSpace}
-                activeSubTab={goalSubTab}
-                activeStudioView={studioView}
-                activeAgentHubTab={agentHubTab}
-                dark={dark}
-                onClose={() => setDirectorOpen(false)}
-                onNavigate={handleDirectorNavigate}
-                onDataSeeded={handleDataSeeded}
+                {/* Space 4: 多端连接 (connect) */}
+                {!loadError && !loading && activeSpace === 'connect' && (
+                  <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+                    <div className="@container mx-auto max-w-[1160px] space-y-8">
+                      {connectTab === 'wechat' && (
+                        <AgentHubSlot
+                          activeGoal={activeGoal ?? null}
+                          goals={goals}
+                          dark={dark}
+                          initialTab="wechat"
+                          onOpenSimulator={(gid) => openStudioView('sandbox', gid)}
+                          onOpenTask={(taskId) => setSelectedTaskId(taskId)}
+                        />
+                      )}
+
+                      {connectTab === 'mcp' && (
+                        <AgentHubSlot
+                          activeGoal={activeGoal ?? null}
+                          goals={goals}
+                          dark={dark}
+                          initialTab="mcp"
+                          onOpenSimulator={(gid) => openStudioView('sandbox', gid)}
+                          onOpenTask={(taskId) => setSelectedTaskId(taskId)}
+                        />
+                      )}
+
+                      {connectTab === 'import' && (
+                        <>
+                          <div className="space-y-1">
+                            <h1 className="text-[28px] font-[650] leading-[1.2] tracking-[-0.025em] text-[var(--gr-text)]">
+                              现实世界导入与同步
+                            </h1>
+                            <p className="text-[14.5px] leading-[1.65] text-[var(--gr-text-secondary)]">
+                              从课程视频、网页资料、本地文档与刷题代码中无痛汇入进展，统一确认后写入计划。
+                            </p>
+                          </div>
+
+                          <ChinaConnectorsSlot
+                            activeGoal={activeGoal ?? null}
+                            goals={goals}
+                            dark={dark}
+                            onOpenWechat={() => selectConnectTab('wechat')}
+                            onOpenMcp={() => selectConnectTab('mcp')}
+                            onAskCopilot={(prompt) => void handleSendToCopilot(prompt)}
+                            onDataMutated={() => emitDataMutated('slot:china_connectors', activeGoal?.id)}
+                          />
+
+                          <DocVaultSlot
+                            activeGoal={activeGoal ?? null}
+                            goals={goals}
+                            dark={dark}
+                            onAskCopilot={(prompt) => void handleSendToCopilot(prompt)}
+                            onDataMutated={() => emitDataMutated('slot:doc_vault', activeGoal?.id)}
+                          />
+
+                          <div data-section="import-telemetry" className="border-t border-[var(--gr-border)] pt-6">
+                            <AgentHubSlot
+                              activeGoal={activeGoal ?? null}
+                              goals={goals}
+                              dark={dark}
+                              initialTab={importAgentTab}
+                              onOpenSimulator={(gid) => openStudioView('sandbox', gid)}
+                              onOpenTask={(taskId) => setSelectedTaskId(taskId)}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Quiet Anchor Space: 对比实验室 (lab) */}
+                {!loadError && !loading && activeSpace === 'lab' && (
+                  <div className="gr-v2-scroll gr-director-pad h-full overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+                    <div className="@container mx-auto max-w-[1160px] space-y-6">
+                      <AbComparisonLab />
+                    </div>
+                  </div>
+                )}
+
+                {/* Quiet Anchor Space: 模型与设置 (settings) */}
+                {activeSpace === 'settings' && <SettingsView />}
+              </div>
+
+              {/* P0-2 Unified z-30 BottomDockStack: FocusTimerPill + DirectorBar centered inside <main> */}
+              <BottomDockStack
+                hasFocusTimer={Boolean(focusSession)}
+                hasDirectorBar={directorOpen}
+                copilotOpen={copilotOpen}
+                focusTimer={
+                  <FocusTimerPill
+                    embedded
+                    session={focusSession}
+                    onDismiss={() => setFocusSession(null)}
+                    onCompleteAndLog={handleFocusCompleteAndLog}
+                  />
+                }
+                directorBar={
+                  <DirectorBar
+                    embedded
+                    open={directorOpen}
+                    activeSpace={activeSpace}
+                    activePlanTab={planTab}
+                    activeMemoryTab={memoryTab}
+                    activeConnectTab={connectTab}
+                    activeSubTab={goalSubTab}
+                    activeStudioView={studioView}
+                    activeAgentHubTab={currentDirectorAgentHubTab}
+                    dark={dark}
+                    onClose={() => setDirectorOpen(false)}
+                    onNavigate={handleDirectorNavigate}
+                    onDataSeeded={handleDataSeeded}
+                  />
+                }
               />
             </main>
 
@@ -1545,17 +2114,17 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                 >
                   <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--bg-surface)] px-3.5">
                     <div className="flex items-center gap-2">
-                      <Sparkles className="h-3.5 w-3.5 text-[var(--gr-text-secondary)]" strokeWidth={1.5} />
-                      <span className="text-[13px] font-medium text-[var(--gr-text)]">AI 规划副驾</span>
+                      <Sparkles className="h-4 w-4 text-[var(--gr-ai)]" strokeWidth={1.5} />
+                      <span className="text-[14px] font-semibold text-[var(--gr-text)]">AI 规划副驾</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => void handleNewChat()}
                         aria-label="新建规划对话"
-                        className="rounded-[var(--gr-r-control)] px-2 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                        className="rounded-[var(--gr-r-control)] px-2.5 py-1 text-[13px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                       >
-                        + 新对话
+                        新对话
                       </button>
                       <button
                         type="button"
@@ -1563,7 +2132,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                         aria-label="关闭 AI 副驾分屏"
                         className="rounded-[var(--gr-r-control)] p-1 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                       >
-                        <X className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        <X className="h-4 w-4" strokeWidth={1.5} />
                       </button>
                     </div>
                   </div>
@@ -1582,7 +2151,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                       onRetryReply={handleRetryReply}
                       onOpenRoutePreview={() => {
                         if (activeSession?.goalId) setActiveGoalId(activeSession.goalId);
-                        navigateSpace('route');
+                        navigateSpace('plan', 'route');
                       }}
                       userLabel={displayUserLabel}
                       loading={chatLoading}
@@ -1673,10 +2242,11 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                           label: '查看路线',
                           onClick: () => {
                             setActiveGoalId(task.goalId);
-                            navigateSpace('route');
+                            navigateSpace('plan', 'route');
                           },
                         },
                       });
+                      emitDataMutated('shell:friction_proposal', task.goalId);
                       retryLoad();
                     }}
                   />
@@ -1685,20 +2255,16 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
             )}
           </AnimatePresence>
 
-          {/* Easter Egg #4: 5-Minute Zero-Friction Focus Timer Pill */}
-          <FocusTimerPill
-            session={focusSession}
-            onDismiss={() => setFocusSession(null)}
-            onCompleteAndLog={handleFocusCompleteAndLog}
-          />
-
-          {/* Easter Egg #1: Under-the-Hood X-Ray Overlay (⇧X) */}
+          {/* Under-the-Hood X-Ray Blueprint Overlay (⇧X, top-right non-overlapping) */}
           <XRayOverlay
             activeGoalTitle={activeGoal?.title}
             taskCount={tasks.length}
             pendingProposalCount={proposal.status === 'PENDING_REVIEW' ? 1 : 0}
             patrolCount={openAlerts.length}
             hasDirectorBarOpen={directorOpen}
+            copilotOpen={copilotOpen}
+            optimismRatio={cognitiveProfile?.optimismRatio}
+            sourceVersion={activeGoal?.sourceVersion}
           />
 
           {/* Goal Create Dialog */}
@@ -1709,14 +2275,13 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
               const saved = await createGoal(input);
               if (saved) {
                 setGoalSubTabState('graph');
-                navigateSpace('route');
+                navigateSpace('plan', 'route');
               }
               return saved;
             }}
           />
 
-          {/* Command Palette (⌘K + IME Guard + Chinese Easter Egg Commands) */}
-          {/* Voice & Multi-Goal Brain Dump Modal (F4) */}
+          {/* Voice & Multi-Goal Brain Dump Modal */}
           <BrainDumpModal
             open={voiceOpen}
             onClose={() => {
@@ -1751,6 +2316,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
             }}
           />
 
+          {/* Command Palette (⌘K + IME Guard + All 4.0 Capabilities) */}
           <CommandPalette
             open={cmdOpen}
             dark={dark}
@@ -1766,7 +2332,7 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
             onClose={() => setCmdOpen(false)}
             onSelectGoal={(id) => {
               setActiveGoalId(id);
-              navigateSpace('route');
+              navigateSpace('plan', 'route');
             }}
             onSelectTask={(taskId) => setSelectedTaskId(taskId)}
             onToggleTaskComplete={handleQuickToggleComplete}
@@ -1776,33 +2342,36 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
               setCopilotOpen(true);
             }}
             onFrictionBreakTask={(task) => setSelectedTaskId(task.id)}
-            onSwitchSubTab={(tab) => {
-              setGoalSubTab(tab);
-            }}
+            onSwitchSubTab={(tab) => setGoalSubTab(tab)}
             onNavigateSpace={navigateSpace}
+            onOpenPlanTab={selectPlanTab}
+            onOpenMemoryTab={selectMemoryTab}
+            onOpenConnectTab={selectConnectTab}
+            onOpenCouncil={handleOpenCouncil}
+            onOpenShowcase={() => void navigate('/showcase')}
             onOpenStudioView={(view) => openStudioView(view, activeGoal?.id)}
             onOpenAgentHubTab={openAgentHubView}
             onToggleCopilot={() => setCopilotOpen()}
             onToggleDirector={() => setDirectorOpen()}
             onToggleXRay={toggleXRay}
-            onOpenDreamReview={() => openAgentHubView('skills')}
-            onOpenConnectAi={() => openAgentHubView('mcp')}
+            onOpenDreamReview={() => selectMemoryTab('skills')}
+            onOpenConnectAi={() => selectConnectTab('mcp')}
             onSeedDemoData={() => void handleSeedDemoData()}
             onToggleTheme={toggleTheme}
             onApplyProposal={handleConfirmProposal}
             onNewChat={() => void handleNewChat()}
           />
 
-          {/* Mobile Bottom Navigation */}
+          {/* Mobile Bottom Navigation (4 Core Spaces, >= 13px Chinese labels) */}
           <nav
             aria-label="移动端底栏导航"
             className="grid h-14 shrink-0 auto-cols-fr grid-flow-col border-t border-[var(--gr-border)] bg-[var(--bg-sidebar)] lg:hidden"
           >
             {[
-              { id: 'today' as const, label: '今日', icon: Compass },
-              { id: 'route' as const, label: '路线', icon: GitBranch },
-              { id: 'studio' as const, label: '沙盘', icon: Layers },
-              { id: 'agent-hub' as const, label: '副脑', icon: BrainCircuit },
+              { id: 'home' as const, label: '助手', icon: Compass },
+              { id: 'plan' as const, label: '计划', icon: GitBranch },
+              { id: 'memory' as const, label: '记忆', icon: BrainCircuit },
+              { id: 'connect' as const, label: '连接', icon: Plug },
             ].map((item) => {
               const Icon = item.icon;
               const active = activeSpace === item.id;
@@ -1811,9 +2380,9 @@ function WorkspaceShellInner({ store }: { store: V2WorkspaceStore }) {
                   key={item.id}
                   type="button"
                   onClick={() => navigateSpace(item.id)}
-                  className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium"
+                  className="flex flex-col items-center justify-center gap-0.5 text-[13px] font-medium"
                   style={{
-                    color: active ? 'var(--gr-text)' : 'var(--gr-text-muted)',
+                    color: active ? 'var(--gr-accent-text)' : 'var(--gr-text-secondary)',
                   }}
                 >
                   <Icon className="h-4 w-4" strokeWidth={1.5} />
