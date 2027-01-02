@@ -7,7 +7,7 @@ import type {
   V2GoalSummary,
   V2InlineActionCard,
   V2TaskItem,
-} from '../workspace/v2DemoData';
+} from '../workspace/demoData';
 
 interface AssistantChatWorkspaceProps {
   /** 当前会话；接口构建下可能还没有任何会话 */

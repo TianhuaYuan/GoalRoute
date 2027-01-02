@@ -30,7 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import type { TaskStatus } from '../../types';
-import type { V2GoalSummary, V2ProposalDiffItem, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
+import type { V2GoalSummary, V2ProposalDiffItem, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
 
 interface GoalRouteFlowCanvasProps {
   goal: V2GoalSummary;

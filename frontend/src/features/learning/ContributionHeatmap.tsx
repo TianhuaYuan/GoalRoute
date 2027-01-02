@@ -1,7 +1,7 @@
 // 参考 Professional-X/StudyCoach（README 声明 MIT；仓库只有落地页，无热力图源码），按其「GitHub 风格学习时长热力图」描述用 ECharts 实现，并按 GoalRoute 适配。
 /**
  * 贡献度热力图：GitHub 风格的学习时长日历热力图（ECharts 6 calendar heatmap）。
- * 适配点：颜色取自 tokens-v2 的 `--m3-primary` / `--m3-surface-container`，随 4 套皮肤与明暗切换；
+ * 适配点：颜色取自 tokens.css 的 `--m3-primary` / `--m3-surface-container`，随浅暗主题切换；
  * 统计标题由 React 渲染（可访问、可单测），ECharts 只负责日历网格。
  */
 import * as echarts from 'echarts';

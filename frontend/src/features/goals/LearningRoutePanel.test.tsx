@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { V2GoalSummary, V2TaskItem } from '../workspace/v2DemoData';
+import type { V2GoalSummary, V2TaskItem } from '../workspace/demoData';
 import { goalToRoadmap, LearningRoutePanel } from './LearningRoutePanel';
 
 const goal: V2GoalSummary = {

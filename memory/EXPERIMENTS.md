@@ -21,4 +21,4 @@
 
 | 编号 | 日期 | 目标通道 | 验证项 | 实测结果（含分母） | 结论 | 证据路径 |
 | --- | --- | --- | --- | --- | --- | --- |
-| CH-001 | 2027-01-02 | `api.deepseek.com` / `deepseek-flash`（OpenAI 兼容） | 后端探针（chat 工具调用 + planning 生成）与 `/v2` 浏览器全链路（Flow B 方案确认 + Flow A WS 流式与内联卡片确认） | 后端探针 `2/2`（chat `1.83s` / plan `4.23s`，`0/2` 回退）；浏览器 `/v2` E2E `2/2`（0 console 错、刷新回读 `2/2` 持久化） | Go（单次冒烟与 E2E 通过，不替代多轮消融） | [`HANDOFF_LOG.md`](HANDOFF_LOG.md) |
+| CH-001 | 2027-01-02 | `api.deepseek.com` / `deepseek-flash`（OpenAI 兼容） | 后端探针（chat 工具调用 + planning 生成）与 `/v2` 浏览器全链路（Flow B 方案确认 + Flow A WS 流式与内联卡片确认） | 后端探针 `2/2`（chat `1.83s` / plan `4.23s`，`0/2` 回退）；浏览器 E2E `2/2`（0 console 错、刷新回读 `2/2` 持久化） | Go（单次冒烟与 E2E 通过，不替代多轮消融） | PR #275 (`d8f1179`) |

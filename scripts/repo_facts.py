@@ -96,13 +96,6 @@ def collect_facts() -> dict[str, Any]:
     for tf in fe_test_files:
         fe_test_cases += len(fe_test_re.findall(tf.read_text(encoding="utf-8", errors="ignore")))
 
-    active_dir = REPO_ROOT / "docs" / "active"
-    active_items = (
-        sorted(p.name for p in active_dir.iterdir() if p.is_file() and p.name not in ("README.md", "任务单模板.md"))
-        if active_dir.exists()
-        else []
-    )
-
     manifest = REPO_ROOT / "docs" / "thesis" / "PROTECTED_MANIFEST.txt"
     protected_count = 0
     if manifest.exists():
@@ -127,10 +120,7 @@ def collect_facts() -> dict[str, Any]:
             "test_files": len(fe_test_files),
             "test_cases_static": fe_test_cases,
         },
-        "governance": {
-            "active_ephemeral_files": active_items,
-            "protected_thesis_evidence_files": protected_count,
-        },
+        "protected_thesis_evidence_files": protected_count,
     }
 
 
@@ -144,7 +134,6 @@ def main(argv: list[str]) -> int:
     a = facts["alembic"]
     b = facts["backend"]
     f = facts["frontend"]
-    gov = facts["governance"]
 
     print("GoalRoute Live Repository Facts")
     print("=" * 42)
@@ -157,10 +146,7 @@ def main(argv: list[str]) -> int:
         f"{b['test_files']} test files ({b['test_functions_static']} test defs)"
     )
     print(f"Frontend    : {f['test_files']} test files ({f['test_cases_static']} static it/test calls)")
-    print(
-        f"Governance  : active_ephemeral={len(gov['active_ephemeral_files'])} "
-        f"| protected_thesis_evidence={gov['protected_thesis_evidence_files']}"
-    )
+    print(f"ThesisVault : protected_evidence={facts['protected_thesis_evidence_files']}")
     return 0
 
 

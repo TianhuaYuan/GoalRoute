@@ -3,9 +3,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import * as api from '../../api/client';
 import { queryKeys } from '../../shared/api/queryKeys';
-import { parseV2Action, toV2ChatMessages } from './v2ChatActions';
+import { parseV2Action, toV2ChatMessages } from './chatActions';
 import { streamReply } from './agui/streamReply';
-import type { V2ChatSession, V2InlineActionCard } from '../workspace/v2DemoData';
+import type { V2ChatSession, V2InlineActionCard } from '../workspace/demoData';
 
 /**
  * 规划助手会话：列表、详情、新建、发送与请求回复。

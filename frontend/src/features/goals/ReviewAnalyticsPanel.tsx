@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import * as echarts from 'echarts';
 import { getChartPalette, readCssToken } from '../../shared/styles/themeTokens';
-import type { V2ExecutionLogItem, V2GoalSummary, V2TaskItem } from '../workspace/v2DemoData';
-import type { V2Analytics } from '../workspace/v2Store';
+import type { V2ExecutionLogItem, V2GoalSummary, V2TaskItem } from '../workspace/demoData';
+import type { V2Analytics } from '../workspace/workspaceStore';
 
 interface ReviewAnalyticsPanelProps {
   goal: V2GoalSummary;

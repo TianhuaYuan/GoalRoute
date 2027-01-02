@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentSessionDetailDto, AgentSessionDto } from '../../api/adapter';
 import * as api from '../../api/client';
 import { createAppQueryClient } from '../../shared/api/queryClient';
-import type { V2WorkspaceStore } from '../workspace/v2Store';
-import { useApiV2Store } from '../workspace/useApiV2Store';
+import type { V2WorkspaceStore } from '../workspace/workspaceStore';
+import { useApiWorkspaceStore } from '../workspace/useApiWorkspaceStore';
 
 vi.mock('../../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/client')>();
@@ -67,7 +67,7 @@ let detail: AgentSessionDetailDto;
 let store: V2WorkspaceStore | null = null;
 
 function Harness() {
-  store = useApiV2Store();
+  store = useApiWorkspaceStore();
   return null;
 }
 
@@ -116,7 +116,7 @@ afterEach(() => {
   store = null;
 });
 
-describe('useApiV2Store 的规划助手会话', () => {
+describe('useApiWorkspaceStore 的规划助手会话', () => {
   it('读取会话列表并打开最近的一个会话', async () => {
     await renderStore();
     expect(store?.sessions.map((item) => [item.id, item.title, item.goalId])).toEqual([['sess-1', '梳理受阻任务', 'g1']]);
@@ -154,7 +154,7 @@ describe('useApiV2Store 的规划助手会话', () => {
   it('确认卡片时使用服务端保存的动作数据调用接口，然后刷新目标与会话', async () => {
     await renderStore();
     vi.mocked(api.updateTaskStatus).mockResolvedValue({ task, sourceVersion: 'sv-5' });
-    const card = (await import('./v2ChatActions')).parseV2Action(actionMessage)!.card;
+    const card = (await import('./chatActions')).parseV2Action(actionMessage)!.card;
     await store!.confirmInlineAction('a1', card);
     expect(vi.mocked(api.updateTaskStatus).mock.calls[0]).toEqual(['t1', { status: 'IN_PROGRESS', sourceVersion: 'sv-4' }]);
     expect(vi.mocked(api.getGoal).mock.calls.length).toBeGreaterThanOrEqual(2);
@@ -163,7 +163,7 @@ describe('useApiV2Store 的规划助手会话', () => {
 
   it('卡片对应的动作已不存在时不调用任何写接口', async () => {
     await renderStore();
-    const card = (await import('./v2ChatActions')).parseV2Action(actionMessage)!.card;
+    const card = (await import('./chatActions')).parseV2Action(actionMessage)!.card;
     await store!.confirmInlineAction('missing', card);
     expect(vi.mocked(api.updateTaskStatus)).not.toHaveBeenCalled();
     expect(vi.mocked(api.createExecutionLog)).not.toHaveBeenCalled();

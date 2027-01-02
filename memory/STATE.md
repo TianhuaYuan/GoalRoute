@@ -1,42 +1,30 @@
-# STATE（最后更新 2027-01-02 14:00）
+# STATE（更新：2027-01-02）
 
-一句话全景：`T01`（`/v2` 真实模型联调与确认流 Mode 3 红队审查）已随 PR #275（`d8f1179`）合入 `main`，且已将开题报告 v3、12/7 导师检查记录与系形成性评价表同步入仓（`docs/thesis/proposal/`）；距 **2027-01-17 完整系统交付红线**仅 15 天，下一步聚焦稳态收尾（`T02` 评估、`:8080` 真机走查与 `T03`）。
+一句话现状：`T01`（真实模型联调 + 安全加固，PR #275）与毕设官方资料（开题 v3 / 12-7 导师检查 / 形成性评价表 v2）已合入 `main`（`1d1ffb8`）；本轮在 `chore/pre-refactor-cleanup` 完成了**单前端扶正、去空壳、删陈旧文档与流程极简减负**（`ADR-0018`），同时首批 2.0 前沿调研报告 [`docs/research/15-PersonalAgent与前沿前端重构调研.md`](../docs/research/15-PersonalAgent与前沿前端重构调研.md) 已落盘，准备进入 2.0 前后端并行重构。
 
-## 入口
+## 关键入口
 
-- 现行计划：[`../plans/2026-12_现行看板.md`](../plans/2026-12_现行看板.md)
-- 现行裁决：[`PITFALLS.md`](PITFALLS.md) 顶部「现行裁决」
-- 实时仓库事实：`python3 -B scripts/repo_facts.py`（动态测试数、路由数与迁移头严禁手抄进治理文档）
-- 战略背景与冻结区：[`../docs/01-项目现状.md`](../docs/01-项目现状.md)
-- 毕设官方范围与导师要求：[`../docs/thesis/proposal/README.md`](../docs/thesis/proposal/README.md)（开题 v3、12/7 导师检查、1/17 系交付红线）
+- 现行路线图：[`../plans/ROADMAP.md`](../plans/ROADMAP.md)
+- 现行决策与避坑：[`DECISIONS.md`](DECISIONS.md) · [`PITFALLS.md`](PITFALLS.md) · [`EXPERIMENTS.md`](EXPERIMENTS.md)
+- 毕设官方基线：[`../docs/thesis/proposal/README.md`](../docs/thesis/proposal/README.md)（**2027-01-17 完整系统交付**｜**2027-02-26 论文初稿**｜导师重点：智能体控制层 + 多目标整合）
+- 实时统计：`python3 -B scripts/repo_facts.py`
 
-## 身份与分工
+## 本机环境实况
 
-- 项目负责人：方向拍板、推送/合并/部署/解除公网 `BLOCK` 授权、前端视觉与交互终验。
-- 主协调 Agent：任务拆解、验收门禁、收口更新 `memory/` 与 `plans/` 看板。
-- 外部执行 Agent：仅修改派单授权的文件边界，不直接改 `STATE.md` 与现行看板。
+- 分支基线：`main` 已对齐 `origin/main`（`1d1ffb8`），当前清理分支 `chore/pre-refactor-cleanup` 待负责人确认提交/合并。
+- 数据库迁移：单头 `0011_session_create_idempotency`。
+- 本机运行：macOS 已就绪 Node 22 + OrbStack Docker `29.10.2`；本地 `db`（`:5432`）+ `backend`（`:8000`）+ `frontend-app`（`:8080`）可正常启动，支持本机完整 `make lint-be` / `make test-be` / `npm test` / `build`。
+- 冻结学术区：[`../docs/thesis/PROTECTED_MANIFEST.txt`](../docs/thesis/PROTECTED_MANIFEST.txt) 锁定 183 项历史论文证据，只读不删。
 
-## 当前口径
+## 最近进展
 
-- 协作治理采用 Agentic Engineering OS 四模式执行路由，已废除拟人化角色扮演（`D13`）。
-- 记忆五件套与唯一现行看板分层落地，与 `docs/active/` 分支临时态互补共存（`D16`）。
-- 用户归属强隔离（越权一律 `404`）与 Proposal 先审后写为不可逾越红线（`D02`、`D04`、`D06`）。
-- 前端全站遵循 `porter-frontend-aesthetics` 单一高可读色板（默认浅色 + 暗色达标）、Feature-First、TanStack Query、API-Only 与零命中门禁（`D17`，部分取代 `D14`）。
-- 开源模块直接复制并保留出处与许可证头，接入写路径前须经 Mode 3 审查（`D15`、`P-治理-03`）。
-- 生产 / 共享 / 公网环境保持 **BLOCK**，未经书面授权不得部署（`D10`、`D11`）。
-- 任务编号统一用 `Txx`，避开分期名 `P0–P3` 与坑编号 `P-<类>-<号>`（`P-治理-04`）。
-- 毕设验收以开题 v3、12/7 导师要求（智能体控制层 + 多目标整合）与 2027-01-17 完整系统红线为准（`P-治理-05`）。
+- **2027-01-02 仓库大扫除与轻量化减负（`chore/pre-refactor-cleanup`）**：
+  - 删除旧版 v1 前端（84 文件）与零引用工具（5 文件），唯一工作台扶正至 `/` 并去掉 `V2` 过渡命名，迁移登录页与模型热更新面板；删除后端空壳 `backend/app/modules/`。
+  - 删除 60+ 份陈旧/过重文档、空壳目录与官僚检查脚本；精简 CI、`pre-commit`（仅密钥扫描）、`Makefile`、`AGENTS.md`、`memory/` 与 `plans/ROADMAP.md`。
+- **2027-01-02 `T01` 合入 `main`（PR #275 `d8f1179`）**：跑通真实 DeepSeek `deepseek-flash` `/v2` 全链路与 WS 安全/幂等加固（`CH-001`）。
 
-## 环境快照
+## 下一步
 
-- 基线分支与提交：基线 `main`（`d8f1179`），实时分支与 HEAD 以 `scripts/repo_facts.py` 为准。
-- 数据库迁移：单头 `0011_session_create_idempotency`（复核以 `scripts/repo_facts.py` 为准）。
-- 冻结学术资产：受保护论文证据 `183` 项（[`../docs/thesis/PROTECTED_MANIFEST.txt`](../docs/thesis/PROTECTED_MANIFEST.txt)）。
-- 实测边界：本机 Docker 29.6.1 已实跑 `db` + `backend`、`ruff`/`mypy` 0 错、隔离 PG 16 全量 `pytest` 488/488 PASS、前端 Vitest 58/58（475/475）与 mock/api 双构建 PASS，及真实 `api.deepseek.com`/`deepseek-flash` `/v2` 端到端联调（`CH-001`）与 Mode 3 `VERDICT: PASS`；本机 Git 未启用 `.githooks`（`P-工程-02`）；`edge` TLS 代理与 `:8080` 浏览器直连为 `Not Verified`。
-- 线上与部署：生产 / 共享环境 **BLOCK**；最小 GitHub Actions CI 仅测试、构建、门禁与密钥扫描（`D13`）。
-
-## 紧接下一步
-
-1. 评估并挂载 `agui` 生成式卡片（`T02`），同步补录 `docs/design/14-接口契约总表.md` WS 契约。
-2. 启用本地 `make hooks`（`T03`）并按需推进独立服务包评估（`T05`）。
-3. 生产 / 共享 / 公网环境维持 **BLOCK**（`T06`），多模型消融留待后续（`T07`）。
+1. 负责人确认后提交并合入 `chore/pre-refactor-cleanup` 至 `main`。
+2. 汇总 `docs/research/15-PersonalAgent与前沿前端重构调研.md` 与第二份调研，拍板 GoalRoute 2.0 架构、演示亮点与共享契约。
+3. 主协调分别输出**后端（Personal Agent / CP-SAT 求解 / 白盒控制流 / 微信与 MCP 追踪）**与**前端（前沿炫酷工作台与白盒可视化）**并行开发提示词，快速冲刺交付。

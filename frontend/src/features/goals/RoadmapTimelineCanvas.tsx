@@ -9,7 +9,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import type { V2GoalSummary, V2ProposalDiffItem, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
+import type { V2GoalSummary, V2ProposalDiffItem, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
 
 interface RoadmapTimelineCanvasProps {
   goal: V2GoalSummary;

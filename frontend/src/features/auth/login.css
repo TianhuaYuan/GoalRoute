@@ -1,0 +1,209 @@
+/* Login split canvas styles (migrated from legacy studio.css) */
+.gr-login {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr);
+  min-height: 100dvh;
+  background: var(--background);
+}
+
+.gr-login-art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(32px, 5vw, 68px);
+  background: var(--gr-focus-bg);
+  color: var(--gr-focus-ink);
+  border-right: 1px solid var(--gr-focus-rule);
+  overflow: hidden;
+}
+
+.gr-login-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--gr-focus-rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gr-focus-rule) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(circle at 30% 45%, var(--gr-text) 0%, transparent 82%);
+}
+
+.gr-login-art > * {
+  position: relative;
+  z-index: 1;
+}
+
+.gr-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--gr-focus-ink);
+}
+
+.gr-wordmark > span {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--gr-accent);
+  color: var(--gr-on-accent);
+}
+
+.gr-login-story {
+  width: min(100%, 440px);
+  margin: auto;
+  padding-block: 36px;
+}
+
+.gr-login-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--gr-text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gr-accent);
+  margin-bottom: 14px;
+}
+
+.gr-login-story h2 {
+  font-size: var(--gr-text-xl);
+  line-height: 1.32;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+}
+
+.gr-login-lead {
+  color: var(--gr-focus-muted);
+  font-size: var(--gr-text-sm);
+  line-height: 1.65;
+  margin: 0 0 28px;
+}
+
+.gr-login-sample {
+  background: color-mix(in oklab, var(--gr-focus-ink) 7%, transparent);
+  color: var(--gr-focus-ink);
+  border: 1px solid var(--gr-focus-rule);
+  border-radius: 12px;
+  padding: 20px 22px;
+  margin: 0;
+}
+
+.gr-login-sample figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--gr-accent);
+  font-size: var(--gr-text-xs);
+  font-weight: 500;
+}
+
+.gr-login-sample > strong {
+  display: block;
+  font-size: var(--gr-text-md);
+  font-weight: 600;
+  margin-block: 8px 14px;
+}
+
+.gr-login-sample ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gr-login-sample li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--gr-focus-rule);
+  font-size: var(--gr-text-sm);
+}
+
+.gr-login-sample li > :first-child {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--gr-focus-rule);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.gr-login-sample li:first-child > :first-child {
+  border-color: var(--gr-accent);
+  background: var(--gr-accent-soft);
+  color: var(--gr-accent);
+}
+
+.gr-login-sample li:nth-child(2) > span {
+  border: 4px solid var(--gr-accent);
+  box-shadow: 0 0 0 3px var(--gr-accent-soft);
+}
+
+.gr-login-sample small {
+  display: block;
+  color: var(--gr-focus-muted);
+  font-size: var(--gr-text-xs);
+  margin-top: 1px;
+}
+
+.gr-login-pillars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 20px;
+  padding: 0;
+  list-style: none;
+  color: var(--gr-focus-muted);
+  font-size: var(--gr-text-xs);
+}
+
+.gr-login-form {
+  align-self: center;
+  justify-self: center;
+  width: min(calc(100% - 40px), 380px);
+  padding: 36px 28px;
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--gr-shadow-card);
+}
+
+@media (max-width: 768px) {
+  .gr-login {
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
+  }
+  .gr-login-art {
+    padding: 24px 20px;
+    border-right: 0;
+    border-bottom: 1px solid var(--gr-focus-rule);
+  }
+  .gr-login-story {
+    width: 100%;
+    padding: 18px 0 0;
+  }
+  .gr-login-story h2 {
+    margin: 0;
+    font-size: var(--gr-text-h2);
+  }
+  .gr-login-sample,
+  .gr-login-pillars {
+    display: none;
+  }
+  .gr-login-form {
+    margin: 20px auto 32px;
+    padding: 24px 20px;
+  }
+}

@@ -1,7 +1,7 @@
 // Mounts the copied roadmap-ai canvas (frontend/src/features/learning, see docs/research/13) on a
 // GoalRoute goal: stages become roadmap nodes, tasks become subtopics. Read-only view.
 import { useMemo } from 'react';
-import type { V2GoalSummary, V2TaskItem } from '../workspace/v2DemoData';
+import type { V2GoalSummary, V2TaskItem } from '../workspace/demoData';
 import { LearningRoadmap, type RoadmapData } from '../learning';
 
 export function goalToRoadmap(goal: V2GoalSummary, tasks: V2TaskItem[]): RoadmapData {

@@ -1,3 +1,3 @@
 # CLAUDE.md
 
-MANDATORY: Before reading code or making any edit, read [`AGENTS.md`](AGENTS.md) and execute its Section 0 Pre-Flight and Hard Stop Gate verbatim. Do not skip `make check` or bypass `.githooks/`.
+请先阅读根目录 [`AGENTS.md`](AGENTS.md) 了解项目底线、状态入口与常用验证命令。

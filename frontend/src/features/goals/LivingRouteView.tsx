@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowUp, BookOpen, CalendarDays, CheckCircle2, GitBranch, LineChart, Plus, RotateCcw, Search, X } from 'lucide-react';
-import type { V2ExecutionLogItem, V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
+import type { V2ExecutionLogItem, V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
 import { GoalRouteFlowCanvas } from './GoalRouteFlowCanvas';
 import { ReviewAnalyticsPanel } from './ReviewAnalyticsPanel';
-import type { V2Analytics } from '../workspace/v2Store';
+import type { V2Analytics } from '../workspace/workspaceStore';
 import { RoadmapTimelineCanvas } from './RoadmapTimelineCanvas';
 import { LearningRoutePanel } from './LearningRoutePanel';
 

@@ -6,7 +6,7 @@ import type {
   V2GoalSummary,
   V2ProposalDiffItem,
   V2TaskItem,
-} from '../workspace/v2DemoData';
+} from '../workspace/demoData';
 
 interface TaskExecutionDrawerProps {
   task: V2TaskItem;

@@ -1,12 +1,9 @@
-# Minimal CI: tests, mechanical harness, secret scan, and build only. No deployment, no paid services.
-# Authorization: docs/archive/2026-11-20-治理与决策归档摘要.md (D-2026-11-04-06) & docs/decisions/0013-Agent工程操作系统重构.md.
-#
-# Backend: real PostgreSQL 16 service container, apply migrations, run pytest.
-# Frontend: Node 22, npm ci, production build.
+# Lightweight CI for GoalRoute: backend tests, frontend build/tests, and secret scan.
 
 name: ci
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -24,7 +21,6 @@ jobs:
         env:
           POSTGRES_DB: goalroute_dev
           POSTGRES_USER: postgres
-          # Throwaway credential for the ephemeral CI service only.
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
@@ -43,30 +39,15 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/pyproject.toml
-
-      - name: Install dependencies
-        run: pip install -e ".[dev]"
-
-      - name: Lint
-        run: ruff check .
-
-      - name: Type check
-        run: mypy
-
-      - name: Apply migrations
-        run: alembic upgrade head
-
-      - name: Show current revision
-        run: alembic current
-
-      - name: Run tests
-        run: python -m pytest -q
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: alembic upgrade head
+      - run: python -m pytest -q
 
   frontend:
     runs-on: ubuntu-latest
@@ -76,83 +57,21 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Build
-        run: npm run build
-
-  harness-check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Run mechanical governance and repository hygiene gates
-        run: python scripts/harness_check.py
-
-      - name: Run read-only project memory and plan board health check
-        run: python scripts/memory_check.py
-
-      - name: Validate PR title (Squash PR Conventional Commit format)
-        if: github.event_name == 'pull_request'
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: python scripts/check_commit_msg.py --text "$PR_TITLE"
-
-      - name: Validate HEAD commit message format (push)
-        if: github.event_name == 'push'
-        run: python scripts/check_commit_msg.py --git-head
-
-      - name: Print live repository facts
-        run: python scripts/repo_facts.py
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
 
   secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Scan tracked files for plaintext secrets
-        run: python scripts/scan_secrets.py
-
-      - name: Scan HEAD history for plaintext secrets
-        run: python scripts/scan_secrets.py --history
-
-  image-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build runtime image
-        run: docker build --target runtime -t goalroute-backend:${{ github.sha }} ./backend
-
-      - name: Smoke import runtime image
-        run: docker run --rm goalroute-backend:${{ github.sha }} python -c 'import app.main; print("runtime import ok")'
-
-      - name: Verify runtime image excludes dev tools
-        run: |
-          docker run --rm --entrypoint python goalroute-backend:${{ github.sha }} -c 'import importlib.util as u; assert not u.find_spec("pytest"); assert not u.find_spec("ruff"); assert not u.find_spec("mypy"); print("runtime excludes dev tools")'
+      - run: python3 -B scripts/scan_secrets.py

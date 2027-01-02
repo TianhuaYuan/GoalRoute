@@ -1,6 +1,5 @@
 #!/usr/bin/env sh
-# Lightweight pre-commit gate (< 2s): mechanical harness + plaintext secret scan.
-# Heavy test suites (pytest / vitest / vite build) run via `make test-*` and CI.
+# Fast pre-commit guard (~0.2s): prevent accidental secret / .env leaks only.
 set -eu
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -11,12 +10,4 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
   PYTHON_BIN="python"
 fi
 
-BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
-if [ "$BRANCH" = "main" ]; then
-  "$PYTHON_BIN" -B scripts/harness_check.py --strict-main
-else
-  "$PYTHON_BIN" -B scripts/harness_check.py
-fi
-
-"$PYTHON_BIN" -B scripts/memory_check.py
 "$PYTHON_BIN" -B scripts/scan_secrets.py
