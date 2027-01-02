@@ -1,6 +1,6 @@
 # STATE（更新：2027-01-02）
 
-一句话现状：`T01`（真实模型联调 + 安全加固，PR #275）与毕设官方资料（开题 v3 / 12-7 导师检查 / 形成性评价表 v2）已合入 `main`（`1d1ffb8`）；本轮在 `chore/pre-refactor-cleanup` 完成了**单前端扶正、去空壳、删陈旧文档与流程极简减负**（`ADR-0018`），同时首批 2.0 前沿调研报告 [`docs/research/15-PersonalAgent与前沿前端重构调研.md`](../docs/research/15-PersonalAgent与前沿前端重构调研.md) 已落盘，准备进入 2.0 前后端并行重构。
+一句话现状：仓库已完成轻量化清理（`83895a1`）并汇齐两份 2.0 深度调研（`docs/research/{15,16}-*.md`），已锁定共享接口契约 [`docs/design/20-GoalRoute2.0共享契约.md`](../docs/design/20-GoalRoute2.0共享契约.md)，正式进入 **Wave 1 后端 + 前端并行重构**（Obsidian Precision 深色默认 + 亮色切换、神经符号 CP-SAT/MUS、红蓝 Critic、白盒驾驶舱）。
 
 ## 关键入口
 
@@ -25,6 +25,6 @@
 
 ## 下一步
 
-1. 负责人确认后提交并合入 `chore/pre-refactor-cleanup` 至 `main`。
-2. 汇总 `docs/research/15-PersonalAgent与前沿前端重构调研.md` 与第二份调研，拍板 GoalRoute 2.0 架构、演示亮点与共享契约。
-3. 主协调分别输出**后端（Personal Agent / CP-SAT 求解 / 白盒控制流 / 微信与 MCP 追踪）**与**前端（前沿炫酷工作台与白盒可视化）**并行开发提示词，快速冲刺交付。
+1. 启动 **Wave 1 后端并行开发**（严格按 `docs/design/20-GoalRoute2.0共享契约.md` 实施 `backend/`）。
+2. 启动 **Wave 1 前端并行开发**（严格按 `docs/design/20-GoalRoute2.0共享契约.md` 与 `16-*` 规范实施 `frontend/`）。
+3. Wave 1 合入联调跑通后，启动 **Wave 2 并行开发**（个人微信 iLink + 模拟抽屉 + 现实感应遥测雷达 + SM-2 记忆闭环）。

@@ -1,0 +1,292 @@
+# GoalRoute 2.0 前后端共享契约（Wave 1 锁定 + Wave 2 预留）
+
+> **用途**：前后端并行开发的唯一接口事实源。所有路径挂在 `/api/v1` 下，JSON 字段统一 **camelCase**；写接口须带会话 Cookie 与 `X-XSRF-TOKEN`；跨用户越权一律返回 `404 RESOURCE_NOT_FOUND`；所有对 `goals/stages/tasks` 的批量变更仍遵循「Proposal 先审后写 + Confirm Apply 单事务落库」。
+> **调研依据**：[`docs/research/15-PersonalAgent与前沿前端重构调研.md`](../research/15-PersonalAgent与前沿前端重构调研.md) · [`docs/research/16-白盒可视化与前沿交互调研.md`](../research/16-白盒可视化与前沿交互调研.md)
+
+---
+
+## 1. 多窗口蜂群并行文件边界（严格零重叠）
+
+本项目按 **6 个完全文件解耦的并行窗口（3 后端 + 3 前端）** 同时推进，每窗口独立工作在自己的 `git worktree` 与分支上，且每个窗口内部可开启 `/swarm` 派发 3–4 名子 Agent 同步开发：
+
+| 窗口 / 分支 | 允许新增与修改范围 | 严格禁止触碰 |
+| --- | --- | --- |
+| **B1 · 神经符号引擎与白盒事件流**<br>`feat/be-b1-engine` | 新增 `backend/app/services/scheduling/pareto_sim.py`、`planning_quality/critic_arena.py`、`friction_breaker.py`、`api/routes/simulation.py`、`tests/test_b1_*.py`；修改 `services/ag_ui/goalroute_topic.py`、`services/confirm.py`、`api/routes/confirm.py`（仅追加只读 `telemetry`）及 `api/router.py` 文末挂 1 行路由 | `backend/alembic/**`、`backend/app/models/**`、`services/memory/**`、`services/channels/**`、`services/integrations/**`、`routes/webhooks.py`、`frontend/**` |
+| **B2 · 个人代理、记忆、时光机与全局日历**<br>`feat/be-b2-agent-memory` | 新增 `backend/app/models/agent_memory.py`、`alembic/versions/0012_agent_memory_and_patrol.py`、`services/memory/pg_store.py`、`services/cognitive_twin.py`、`services/patrol.py`、`services/timeline.py`、`api/routes/{memory,cognitive,timeline,calendar_global}.py`、`tests/test_b2_*.py`；在 `models/__init__.py` 与 `api/router.py` 文末追加导出/路由 | `services/scheduling/**`、`services/planning_quality/**`、`services/ag_ui/**`、`services/confirm.py`、`services/channels/adapters/**`、`routes/webhooks.py`、`frontend/**` |
+| **B3 · 微信通道、GRTP 遥测雷达与 SM-2**<br>`feat/be-b3-wechat-telemetry` | 新增 `backend/app/models/channels_telemetry.py`、`alembic/versions/0013_wechat_telemetry_sm2.py`、`services/channels/adapters/wechat_{ilink,simulator}.py`、`services/integrations/telemetry_inbox.py`、`api/routes/{wechat,telemetry,learning_review}.py`、`tests/test_b3_*.py`；修改 `services/channels/approval/tiers.py`、`api/routes/webhooks.py`、以及 `models/__init__.py` / `api/router.py` 文末追加 | `services/scheduling/**`、`services/planning_quality/**`、`services/ag_ui/**`、`services/confirm.py`、`services/memory/pg_store.py`、`frontend/**` |
+| **F1 · 曜石设计系统、3+1 工作台与全局日历**<br>`feat/fe-f1-shell-design` | `frontend/package.json`（仅必要插件）、`frontend/src/shared/**`、`index.css`、`App.tsx`、`api/**`、`components/ui/**`、`features/{workspace,calendar,execution,goals,auth,settings}/**` | `frontend/src/features/glassbox/**`、`frontend/src/features/agent-hub/**`、`frontend/src/features/assistant/**`、`backend/**` |
+| **F2 · 神经符号白盒可视化演播室**<br>`feat/fe-f2-glassbox` | **仅限** `frontend/src/features/glassbox/**`（零修改外壳/样式表/API client，对外通过 `features/glassbox/index.ts` 导出） | `frontend/src/features/glassbox/**` 以外的一切文件 |
+| **F3 · AI 副驾流、认知记忆图谱、微信与遥测**<br>`feat/fe-f3-copilot-agent-hub` | **仅限** `frontend/src/features/assistant/**` 与 `frontend/src/features/agent-hub/**`（对外通过 `features/agent-hub/index.ts` 与 `AssistantChatWorkspace` 导出） | 以上两目录以外的一切文件 |
+
+> **全局保护红线**：所有 6 个窗口一律**禁止修改或删除** `docs/thesis/**`、`docs/demo/**`、`docs/testing/evidence/**`、`docs/thesis/PROTECTED_MANIFEST.txt`；前端禁止引入 `antd`/`@ant-design/*`/Umi；后端禁止引入 `SQLModel`。
+> **合入顺序**：后端 `B2 → B1 → B3`（合入 B3 时仅把 `0013` 的 `down_revision` 改为 `0012_agent_memory_and_patrol` 这一行），前端 `F1 → F2 → F3`（零文件冲突，最后在 `WorkspaceShell.tsx` 挂载 F2/F3 导出入口即可）。
+> **离线联调兜底**：F1/F2/F3 必须同时兼容 `VITE_DATA_SOURCE=api` 与 `VITE_DATA_SOURCE=mock`（或在接口返回 404 时平滑降级至高保真演示数据），确保 6 窗口并行开发期间各自可独立完整渲染与通过 Vitest + `tsc -b` + `vite build`。
+
+---
+
+## 2. Wave 1 增量数据库迁移（后端独占）
+
+新增单头可逆迁移 **`0012_agent_memory_and_patrol`**（既有 15 张业务表零破坏）：
+1. `user_memory_items`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `goal_id (nullable FK)`, `kind` (`'PREFERENCE' | 'HABIT' | 'LESSON' | 'FACT'`), `content`, `tags (JSONB)`, `confidence (float)`, `valid_from`, `valid_to (nullable)`, `recall_count (int)`, `last_recalled_at (nullable)`, `created_at`。
+2. `patrol_alerts`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `goal_id (nullable FK)`, `rule_code` (`'STALE_GOAL' | 'DEADLINE_RISK' | 'BLOCKED_CASCADE' | 'CROSS_GOAL_OVERLOAD' | 'CHRONIC_DEFERRAL'`), `severity` (`'info' | 'warning' | 'critical'`), `title`, `summary`, `suggested_action (JSONB)`, `status` (`'OPEN' | 'DISMISSED' | 'RESOLVED'`), `created_at`, `resolved_at (nullable)`。
+
+---
+
+## 3. Wave 1 新增 REST API 契约（8 组端点）
+
+### 3.1 时间坍缩沙盘 + MUS 冲突 X-Ray（只读试算，零写库）
+
+- **`POST /api/v1/goals/{goalId}/simulate-pareto`**
+  - **请求体**：
+    ```json
+    {
+      "weeklyAvailableMinutes": 240,
+      "deadlineShiftDays": 0,
+      "dailyCapMinutes": 120,
+      "applyCognitiveCalibration": true,
+      "relaxedAssumptions": ["daily_capacity:2027-01-08"]
+    }
+    ```
+  - **响应体（`200 OK`）**：
+    ```json
+    {
+      "goalId": "goal_xxx",
+      "sourceVersion": "sv-5",
+      "solverStatus": "OPTIMAL",
+      "solveTimeMs": 38,
+      "optimalityGap": 0.0,
+      "weeklyCapacityMinutes": 240,
+      "calibrationApplied": true,
+      "optimismRatio": 1.38,
+      "weeklyLoad": [
+        { "weekStart": "2027-01-04", "plannedMinutes": 210, "capacityMinutes": 240, "ratio": 0.88, "level": "warning" }
+      ],
+      "bindingConstraints": [
+        { "id": "daily_capacity:2027-01-06", "family": "daily_capacity", "label": "1月6日工时已达上限 120m" }
+      ],
+      "conflict": null,
+      "variants": [
+        {
+          "key": "conservative",
+          "label": "稳健保底",
+          "summary": "峰值负荷压至 75%，预留 2 天缓冲",
+          "estimatedFinishDate": "2027-02-14",
+          "peakWeeklyMinutes": 180,
+          "bufferDays": 3,
+          "riskScore": 18,
+          "changedTaskCount": 4,
+          "tasks": [
+            {
+              "taskId": "task_1",
+              "stageId": "stage_1",
+              "title": "完成核心联调",
+              "status": "TODO",
+              "oldDueDate": "2027-01-10",
+              "newDueDate": "2027-01-12",
+              "oldMinutes": 90,
+              "newMinutes": 120,
+              "operation": "UPDATE",
+              "lockedKeep": false
+            }
+          ]
+        }
+      ]
+    }
+    ```
+  - 当 `solverStatus === "INFEASIBLE"` 时，`variants` 为空或仅包含自动松弛出的折中方案，`conflict` 返回非空 MUS 对象：
+    ```json
+    {
+      "summary": "3 条硬约束无法同时成立，导致第 2 周超出容量上限 90 分钟",
+      "minimal": true,
+      "coreSize": 3,
+      "involves": [
+        {
+          "assumptionId": "daily_capacity:2027-01-08",
+          "group": "daily_capacity",
+          "descriptor": "2027-01-08 当日上限 120m（当前需求 180m）",
+          "specIds": ["task_3", "task_4"],
+          "relaxLabel": "当日扩容 +60m"
+        }
+      ],
+      "counterfactuals": [
+        {
+          "key": "delay_secondary",
+          "label": "方案 A · 顺延次要任务 +3 天",
+          "summary": "零加班，将「命令行工具」顺延 3 天，保住主里程碑",
+          "relaxedAssumptions": ["task_window:task_3"]
+        }
+      ]
+    }
+    ```
+
+- **`POST /api/v1/goals/{goalId}/proposals/from-simulation`**
+  - **用途**：将用户选中的帕累托方案或 MUS 解套方案转为标准待审 `Proposal(status="PENDING_REVIEW")`（经 `evaluate_commands` 校验并强锁 `COMPLETED -> KEEP`），绝不绕过 Confirm Apply。
+  - **请求体**：`{ "sourceVersion": "sv-5", "variantKey": "balanced", "summary": "沙盘均衡推进方案", "tasks": [...] }`
+  - **响应体（`201 Created`）**：直接返回标准 `ProposalDto`（与 `GET /api/v1/proposals/{proposalId}` 一致）。
+
+### 3.2 跨目标全局整合日历（FullCalendar 7 数据源）
+
+- **`GET /api/v1/calendar/global?from=YYYY-MM-DD&to=YYYY-MM-DD`**
+  - **响应体（`200 OK`）**：
+    ```json
+    {
+      "from": "2027-01-01",
+      "to": "2027-01-31",
+      "timezone": "Asia/Shanghai",
+      "goals": [
+        { "goalId": "goal_1", "title": "八周 Python 实战", "category": "学习", "colorToken": "accent" }
+      ],
+      "items": [
+        {
+          "taskId": "task_1",
+          "goalId": "goal_1",
+          "goalTitle": "八周 Python 实战",
+          "goalCategory": "学习",
+          "stageId": "stage_1",
+          "title": "写完异步任务测试",
+          "status": "TODO",
+          "priority": "高",
+          "dueDate": "2027-01-06",
+          "plannedMinutes": 90,
+          "actualMinutes": 30,
+          "dueBadge": "due_soon"
+        }
+      ],
+      "weeklyPortfolioLoad": [
+        { "weekStart": "2027-01-04", "totalPlannedMinutes": 480, "totalCapacityMinutes": 600, "ratio": 0.80, "byGoal": { "goal_1": 300, "goal_2": 180 } }
+      ]
+    }
+    ```
+
+### 3.3 防拖延 5 分钟微步粉碎机 / 受阻一键细化
+
+- **`POST /api/v1/tasks/{taskId}/friction-break`**
+  - **请求体**：`{ "reason": "函数闭包一直没跑通", "createProposal": true }`
+  - **响应体（`200 OK` / `201 Created`）**：
+    ```json
+    {
+      "taskId": "task_3",
+      "goalId": "goal_1",
+      "diagnosis": "任务体量 180m 且已受阻，建议先拆出 5 分钟零阻力启动步",
+      "microSteps": [
+        { "title": "新建 closure_demo.py 并写出 3 个空函数签名", "plannedMinutes": 5, "completionCriteria": "文件可被 python3 正常导入" },
+        { "title": "补全最简计数器闭包并打印输出", "plannedMinutes": 20, "completionCriteria": "终端输出 1, 2, 3" },
+        { "title": "把闭包改写进主项目并跑通 1 条单测", "plannedMinutes": 35, "completionCriteria": "pytest 单测通过" }
+      ],
+      "proposalId": "prop_xxx"
+    }
+    ```
+
+### 3.4 计划时间旅行机 & 三方冲突 Rebase 预览
+
+- **`GET /api/v1/goals/{goalId}/timeline`**
+  - 返回按版本号升序的演化胶片列表：`{ "goalId": "...", "currentVersion": "sv-6", "frames": [{ "revision": 1, "sourceVersion": "sv-1", "actor": "USER" | "CONFIRMATION", "label": "初始蓝图确认", "summary": "...", "changedCount": 5, "createdAt": "..." }] }`
+- **`GET /api/v1/goals/{goalId}/timeline/{revision}`**
+  - 只读重建历史某版本快照：`{ "goalId": "...", "revision": 2, "sourceVersion": "sv-2", "stages": [...], "tasks": [...] }`
+- **`POST /api/v1/goals/{goalId}/timeline/{revision}/rollback-proposal`**
+  - 编译生成**强制保留期间所有 `COMPLETED` 任务与执行日志（`KEEP`）**的安全回滚待审 `ProposalDto`（`201 Created`）。
+- **`GET /api/v1/proposals/{proposalId}/rebase-preview`**
+  - 发生 `409 SOURCE_VERSION_CONFLICT` 时的三方对比预览：返回 `{ "proposalId": "...", "baseVersion": "sv-4", "currentVersion": "sv-5", "autoApplicable": [...], "conflicts": [{ "taskId": "...", "field": "status", "baseValue": "TODO", "currentValue": "IN_PROGRESS", "proposalValue": "TODO" }] }`。
+
+### 3.5 个人认知孪生画像、惰性主动巡检与可审计情景记忆
+
+- **`GET /api/v1/assistant/cognitive-profile`**
+  - 返回基于 `execution_logs` + `goal_audits` 实时 SQL+EWMA 计算的个人画像：
+    ```json
+    {
+      "sampleCount": 14,
+      "confidence": "high",
+      "optimismRatio": 1.38,
+      "completionRate30d": 0.78,
+      "deferralRateOver90m": 0.62,
+      "byCategory": [{ "category": "学习", "optimismRatio": 1.44, "sampleCount": 9 }],
+      "energyCurve24h": [{ "hour": 9, "score": 0.92, "completedCount": 5 }],
+      "goldenWindows": ["09:00-11:30", "19:30-21:30"],
+      "frictionCandidates": [{ "taskId": "task_3", "goalId": "goal_1", "title": "...", "plannedMinutes": 180, "deferralCount": 3, "reason": "连续顺延且体量偏大" }]
+    }
+    ```
+- **`GET /api/v1/assistant/patrol/alerts?tick=true`** & **`POST /api/v1/assistant/patrol/run`** & **`POST /api/v1/assistant/patrol/alerts/{alertId}/dismiss`**
+  - 惰性巡检返回 `{ "generatedAt": "...", "ranTick": true, "items": [{ "alertId": "...", "goalId": "...", "ruleCode": "CROSS_GOAL_OVERLOAD", "severity": "warning", "title": "...", "summary": "...", "suggestedAction": { "type": "open_simulator" | "friction_break" | "plan_review", "payload": {} }, "status": "OPEN", "createdAt": "..." }] }`。
+- **`GET /api/v1/memory/graph`** / **`POST /api/v1/memory/events`** / **`DELETE /api/v1/memory/events/{eventId}`**
+  - `GET` 返回 `{ "nodes": [{ "memoryId": "...", "goalId": "...", "kind": "HABIT", "content": "...", "tags": [...], "confidence": 0.88, "validFrom": "...", "validTo": null, "recallCount": 4 }], "edges": [{ "source": "...", "target": "...", "relation": "same_tag" | "supersedes" }], "drift": { "status": "healthy" | "watch", "avgRecallConfidence": 0.84 } }`；
+  - `DELETE` 执行真实物理删除（返回 `204 No Content`，越权返回 `404`）。
+
+### 3.6 Confirm Apply 阶段微遥测扩展（向后兼容现有响应）
+
+- `POST /api/v1/proposals/{proposalId}/confirm` 保持原有全部字段不变，可选附加只读 `telemetry` 对象供前端渲染 4 段事务落锁显微镜：
+  ```json
+  "telemetry": {
+    "idempotencyMs": 4,
+    "lockAndCasMs": 19,
+    "auditMs": 6,
+    "readbackMs": 11,
+    "versionBefore": "sv-5",
+    "versionAfter": "sv-6",
+    "replayed": false
+  }
+  ```
+
+---
+
+## 4. Wave 1 AG-UI WebSocket 白盒自定义事件契约
+
+复用现有 `WS /api/v1/agent-sessions/{thread_id}/ws` 与 `@ag-ui/core`（保序逻辑复用 `wsClient.ts::createOrderer()`），新增以下 `EventType.CUSTOM` 载荷规范：
+
+| `event.name` | `event.value` 结构 | 前端消费视图 |
+| --- | --- | --- |
+| `goalroute.control_step` | `{ stepKey: "snapshot_read" \| "memory_calibrate" \| "llm_draft" \| "cpsat_solve" \| "critic_arena" \| "proposal_stage", label: string, status: "running" \| "passed" \| "revised" \| "fallback" \| "blocked", durationMs?: number, detail?: Record<string, unknown> }` | 认知拓扑画布节点 + 折叠思维链 |
+| `goalroute.critic_eval` | `{ round: number, maxRounds: number, overallScore: number, passScore: number, status: "revise" \| "approve", scores: { feasibility: number, capacity: number, clarity: number, dependency: number, realism: number }, findings: [{ scenario: string, score: number, vulnerability: string, minimumChange: string }] }` | 红蓝对抗审稿庭 + ECharts 五维雷达 + 脉冲回流边 |
+| `goalroute.solver_telemetry` | `{ solverStatus: "OPTIMAL" \| "FEASIBLE" \| "INFEASIBLE", solveTimeMs: number, optimalityGap: number, conflict?: ConflictSet, variantsCount: number }` | CP-SAT 求解遥测条 + MUS X-Ray 触发 |
+| `goalroute.guardrail_eval` | `{ overall: "pass" \| "warn" \| "blocked", checks: [{ id: string, label: string, tier: "L0" \| "L1" \| "L2" \| "L3", status: "pass" \| "warn" \| "blocked", message: string }] }` | 5 维护栏红绿灯 + L3 硬拦截告警条 |
+| `goalroute.memory_recall` | `{ memoryIds: string[], items: [{ memoryId: string, kind: string, content: string }], optimismRatio?: number }` | 证据抽屉 + 记忆召回高亮 |
+| `goalroute.gen_ui_card` | `{ cardType: "capacity_tune" \| "pareto_compare" \| "mus_xray" \| "friction_break" \| "approval_diff", title: string, data: Record<string, unknown> }` | 右侧 AI 副驾流内嵌生成式微组件 |
+
+---
+
+## 5. Wave 2 锁定契约（B3 & F3 同步并行实现）
+
+### 5.1 增量数据库迁移 **`0013_wechat_telemetry_sm2`**（B3 独占）
+
+> B3 在独立 worktree 自测期间 `down_revision = "0011_session_create_idempotency"`；合入 `main`（在 B2 合入之后）时改单行 `down_revision = "0012_agent_memory_and_patrol"` 保持 Alembic 单头。
+
+新增 3 张业务表（均带 `user_id` 索引与跨用户 `404` 隔离）：
+1. `wechat_bindings`：`id`, `public_id`, `user_id (FK users.id, unique)`, `mode` (`'SIMULATOR' | 'ILINK'`), `status` (`'UNBOUND' | 'WAITING_SCAN' | 'BOUND'`), `bot_token_enc (nullable)`, `ilink_base_url (nullable)`, `peer_id (nullable)`, `display_name (nullable)`, `qr_payload (nullable)`, `last_active_at (nullable)`, `created_at`, `updated_at`。
+2. `pending_telemetry_records`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `goal_id (nullable FK)`, `task_id (nullable FK)`, `source` (`'github' | 'leetcode' | 'anki' | 'wakatime' | 'mcp' | 'webhook'`), `external_event_id`, `title`, `summary`, `observed_minutes (int)`, `payload (JSONB)`, `status` (`'PENDING' | 'CONFIRMED' | 'DISMISSED'`), `created_at`, `resolved_at (nullable)`，联合唯一约束 `(user_id, source, external_event_id)` 保障幂等去重。
+3. `review_cards`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `goal_id (nullable FK)`, `task_id (nullable FK)`, `front`, `back`, `easiness_factor (float, default 2.5)`, `interval_days (int, default 1)`, `repetitions (int, default 0)`, `due_date (date)`, `last_reviewed_at (nullable)`, `created_at`。
+
+### 5.2 个人微信 Personal Agent 通道（iLink 无公网 IP + 网页模拟器）
+
+- **`GET /api/v1/channels/wechat/status`**
+  - 响应：`{ "mode": "SIMULATOR" | "ILINK", "status": "UNBOUND" | "WAITING_SCAN" | "BOUND", "displayName": "演示微信 · 个人助手", "qrUrl": null, "lastActiveAt": "...", "recentMessages": [{ "id": "...", "direction": "in" | "out", "text": "...", "proposalId": null, "createdAt": "..." }] }`
+- **`POST /api/v1/channels/wechat/bind-code`**
+  - 请求体：`{ "mode": "SIMULATOR" | "ILINK" }`
+  - 响应：`{ "status": "WAITING_SCAN" | "BOUND", "mode": "...", "qrPayload": "ilink://...", "expiresInSec": 180, "note": "无微信凭证时自动切换为高保真本地模拟器模式" }`
+- **`POST /api/v1/channels/wechat/simulate`**
+  - 用途：从网页微信模拟器发送一条用户消息（例如「今天只学了30分钟，把后面两天往后顺延」或确认口令「确认」），走真实规划 / 审批确认链路，返回 Agent 回复与关联的 `proposalId` / `actionCard`。
+  - 请求体：`{ "text": "帮我把明天的闭包任务拆成5分钟起步步", "goalId": "goal_xxx" }`
+  - 响应：`{ "replyText": "...", "intent": "plan_adjust" | "confirm_proposal" | "friction_break" | "status_query", "proposalId": "prop_xxx", "actionCard": { "title": "...", "summary": "...", "confirmPhrase": "确认执行" }, "confirmed": false }`
+
+### 5.3 外部现实遥测雷达（`GRTP-v1` 安全暂存箱）
+
+- **`POST /api/v1/telemetry/ingest`**
+  - 鉴权：会话 Cookie+CSRF **或** 强制校验 `X-Webhook-Signature`（HMAC-SHA256，缺头或验签失败一律 `401`/`403`，禁止绕过）。
+  - 请求体：`{ "source": "github" | "leetcode" | "anki" | "wakatime" | "mcp", "externalEventId": "gh_commit_89a1", "goalId": "goal_1", "taskId": null, "title": "提交 feat: 补齐异步单测", "summary": "3 files changed, +142 lines", "observedMinutes": 45, "payload": {} }`
+  - **硬约束**：仅幂等写入 `pending_telemetry_records(status='PENDING')`，**绝不直接写入 `execution_logs` 或推进 `goals.revision`**。
+  - 响应（`201 Created` / 重复事件 `200 OK`）：返回 `PendingTelemetryDto`。
+- **`POST /api/v1/telemetry/simulate-sample`**（答辩一键注入演示事件）
+  - 请求体：`{ "source": "github" | "leetcode" | "anki" | "wakatime", "goalId": "goal_1" }` → 生成逼真遥测记录写入暂存箱并返回 `PendingTelemetryDto`。
+- **`GET /api/v1/telemetry/pending?status=PENDING`**
+  - 响应：`{ "items": [{ "recordId": "...", "source": "github", "goalId": "goal_1", "taskId": null, "title": "...", "summary": "...", "observedMinutes": 45, "status": "PENDING", "createdAt": "..." }] }`
+- **`POST /api/v1/telemetry/pending/{recordId}/confirm`**
+  - 请求体：`{ "action": "confirm_log" | "dismiss", "taskId": "task_1", "minutes": 45 }`
+  - 行为：`confirm_log` 在用户显式点击后转为正式 `ExecutionLog` 并标记记录为 `CONFIRMED`；`dismiss` 标记为 `DISMISSED`。
+
+### 5.4 SM-2 防遗忘每日复习持久化
+
+- **`GET /api/v1/learning/review-cards/due?goalId=`**
+  - 响应：`{ "dueCount": 3, "items": [{ "cardId": "...", "goalId": "...", "taskId": null, "front": "Python 闭包捕获变量的延迟绑定陷阱是什么？", "back": "...", "easinessFactor": 2.5, "intervalDays": 1, "repetitions": 0, "dueDate": "2027-01-02" }] }`
+- **`POST /api/v1/learning/review-cards`**
+  - 请求体：`{ "goalId": "goal_1", "taskId": "task_1", "front": "...", "back": "..." }` → `201 Created`。
+- **`POST /api/v1/learning/review-cards/{cardId}/grade`**
+  - 请求体：`{ "quality": 0 | 1 | 2 | 3 | 4 | 5 }`（复用 `services/memory/sm2.py` 算法更新 `easinessFactor`、`intervalDays`、`repetitions`、`dueDate`）
+  - 响应：`{ "cardId": "...", "easinessFactor": 2.6, "intervalDays": 6, "repetitions": 2, "nextDueDate": "2027-01-08" }`
