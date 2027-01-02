@@ -45,3 +45,12 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(planning_quality_router, prefix="/api/v1")
     # AG-UI over WebSocket: one agent session per connection (ADR-0014 follow-up).
     app.router.routes.append(WebSocketRoute("/api/v1/agent-sessions/{thread_id}/ws", build_consumer().as_asgi(), name="agent-session-ws"))
+
+    # B3 Wave 2 routes (appended at bottom to avoid merge conflicts with B1/B2)
+    from app.api.routes.learning_review import router as learning_review_router
+    from app.api.routes.telemetry import router as telemetry_router
+    from app.api.routes.wechat import router as wechat_router
+
+    app.include_router(wechat_router, prefix="/api/v1")
+    app.include_router(telemetry_router, prefix="/api/v1")
+    app.include_router(learning_review_router, prefix="/api/v1")

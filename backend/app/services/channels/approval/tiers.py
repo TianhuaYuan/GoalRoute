@@ -175,24 +175,24 @@ def parse_review_response(tool: str, response: str) -> ToolPermissionCheck:
     except json.JSONDecodeError:
         return _check(tool, "L2", "reviewer response invalid JSON; failing safe", "reviewer-parse")
     raw_tier = parsed.get("tier") if isinstance(parsed, dict) else None
-    level = _TIER_MAP.get(str(raw_tier), "L1")
+    level = _TIER_MAP.get(str(raw_tier), "L2")
     return _check(tool, level, str(parsed.get("reason") or "reviewer classified the action"), "llm-reviewer")
 
 
 class ApprovalPolicy(BaseModel):
-    """通道级审批策略：可按通道覆盖默认分级（例如 Telegram 不支持卡片时把 L2 升为 L3）。"""
+    """通道级审批策略：可按通道覆盖默认分级（默认禁止 L1 自动直写，遵守先审后写红线）。"""
 
     channel: str = "im"
-    allow_l1_auto_write: bool = True
+    allow_l1_auto_write: bool = False
     supports_card: bool = True
     overrides: dict[str, RiskLevel] = Field(default_factory=dict)
 
     def apply(self, check: ToolPermissionCheck) -> ToolPermissionCheck:
         level = self.overrides.get(check.tool_name, check.level)
-        if level == "L2" and not self.supports_card:
-            level = "L3"
         if level == "L1" and not self.allow_l1_auto_write:
             level = "L2"
+        if level == "L2" and not self.supports_card:
+            level = "L3"
         if level == check.level:
             return check
         return _check(check.tool_name, level, check.reason, check.rule, undo=check.undo)
