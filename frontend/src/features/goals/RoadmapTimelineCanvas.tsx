@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import dayjs from 'dayjs';
 import {
   ArrowRight,
   Check,
@@ -9,6 +10,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
+import { addDays, daysBetween, todayISO } from '../../utils/due';
 import type { V2GoalSummary, V2ProposalDiffItem, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
 
 interface RoadmapTimelineCanvasProps {
@@ -30,28 +32,85 @@ interface RoadmapTimelineCanvasProps {
 type DiffViewMode = 'before' | 'compare' | 'after';
 
 const TOTAL_DAYS = 16;
-const BASE_START_DAY = 5; // 2026-12-05 -> 2026-12-20
-const TODAY_DAY = 12; // 2026-12-12
+const DEFAULT_PAST_DAYS = 6;
 
-function buildDays(offsetDays: number) {
+interface TimelineDayCell {
+  index: number;
+  iso: string;
+  dayOfMonth: number;
+  month: number;
+  label: string;
+  isToday: boolean;
+  isMonday: boolean;
+  isMonthStart: boolean;
+}
+
+function resolveBaseWindowStart(today: string, tasks: V2TaskItem[], ghostDates: string[]): string {
+  const defaultStart = addDays(today, -DEFAULT_PAST_DAYS);
+  const allDates = [
+    ...tasks.map((t) => t.dueDate),
+    ...ghostDates,
+  ].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  if (allDates.length === 0) return defaultStart;
+
+  const hasOverlap = allDates.some((d) => {
+    const diff = daysBetween(defaultStart, d);
+    return diff >= 0 && diff < TOTAL_DAYS;
+  });
+  if (hasOverlap) return defaultStart;
+
+  const sorted = [...allDates].sort();
+  const nextUpcoming = sorted.find((d) => d >= today) ?? sorted[0];
+  return addDays(nextUpcoming, -3);
+}
+
+function buildDays(windowStartIso: string, today: string): TimelineDayCell[] {
   return Array.from({ length: TOTAL_DAYS }, (_, idx) => {
-    const day = BASE_START_DAY + offsetDays + idx;
+    const iso = addDays(windowStartIso, idx);
+    const parsed = dayjs(iso);
+    const dayOfMonth = parsed.date();
+    const month = parsed.month() + 1;
+    const isToday = iso === today;
+    const isMonthStart = dayOfMonth === 1;
+    const label = isToday ? '今天' : isMonthStart ? `${month}/${dayOfMonth}` : `${dayOfMonth}日`;
     return {
       index: idx,
-      day,
-      label: String(day),
-      isToday: day === TODAY_DAY,
+      iso,
+      dayOfMonth,
+      month,
+      label,
+      isToday,
+      isMonday: parsed.day() === 1,
+      isMonthStart,
     };
   });
 }
 
+function formatWindowRangeTitle(days: TimelineDayCell[]): string {
+  if (days.length === 0) return dayjs().format('YYYY年M月');
+  const first = dayjs(days[0].iso);
+  const last = dayjs(days[days.length - 1].iso);
+  if (first.year() === last.year() && first.month() === last.month()) {
+    return `${first.year()}年${first.month() + 1}月`;
+  }
+  if (first.year() === last.year()) {
+    return `${first.year()}年${first.month() + 1}月 – ${last.month() + 1}月`;
+  }
+  return `${first.year()}年${first.month() + 1}月 – ${last.year()}年${last.month() + 1}月`;
+}
+
 function dateToSpan(
   dueDate: string,
-  startDay: number,
+  windowStartIso: string,
   durationDays = 3,
 ): { startIdx: number; endIdx: number; visible: boolean } {
-  const dayNum = Number(dueDate.slice(-2));
-  const rawEnd = Number.isFinite(dayNum) ? dayNum - startDay : 6;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    return { startIdx: 0, endIdx: 0, visible: false };
+  }
+  const rawEnd = daysBetween(windowStartIso, dueDate);
+  if (!Number.isFinite(rawEnd)) {
+    return { startIdx: 0, endIdx: 0, visible: false };
+  }
   const rawStart = rawEnd - durationDays + 1;
   if (rawEnd < 0 || rawStart >= TOTAL_DAYS) {
     return { startIdx: 0, endIdx: 0, visible: false };
@@ -88,11 +147,15 @@ export function RoadmapTimelineCanvas({
   onConfirmProposal,
   onRejectProposal,
 }: RoadmapTimelineCanvasProps) {
+  const today = useMemo(() => todayISO(), []);
+  const defaultNewDue = useMemo(() => addDays(today, 4), [today]);
+  const fallbackGhostDue = useMemo(() => addDays(today, 5), [today]);
+
   const [mode, setMode] = useState<DiffViewMode>('compare');
   const [dayOffset, setDayOffset] = useState(0);
   const [collapsedStages, setCollapsedStages] = useState<Record<string, boolean>>({});
   const [newTitle, setNewTitle] = useState('');
-  const [newDue, setNewDue] = useState('2026-12-16');
+  const [newDue, setNewDue] = useState(defaultNewDue);
   const [newMinutes, setNewMinutes] = useState(60);
 
   const proposalOwnsGoal = proposal.goalId === goal.id;
@@ -111,8 +174,20 @@ export function RoadmapTimelineCanvas({
   }));
   const ghostTargetStage = stages.find((s) => s.title.includes('阶段二'))?.title ?? stages[stages.length - 1]?.title;
 
-  const days = buildDays(dayOffset);
-  const startDay = BASE_START_DAY + dayOffset;
+  const baseWindowStart = useMemo(
+    () =>
+      resolveBaseWindowStart(
+        today,
+        tasks,
+        showPendingGhost
+          ? proposal.diffs.map((d) => d.newDueDate).filter((d): d is string => Boolean(d))
+          : [],
+      ),
+    [today, tasks, showPendingGhost, proposal.diffs],
+  );
+  const windowStartIso = addDays(baseWindowStart, dayOffset);
+  const days = useMemo(() => buildDays(windowStartIso, today), [windowStartIso, today]);
+  const windowRangeTitle = useMemo(() => formatWindowRangeTitle(days), [days]);
   const todayColIdx = days.findIndex((d) => d.isToday);
   const todayLinePct = todayColIdx >= 0 ? ((todayColIdx + 0.5) / TOTAL_DAYS) * 100 : null;
   // 周负荷只取当前目标的口径：方案属于本目标时用方案值，否则按本目标任务的计划投入汇总
@@ -212,14 +287,14 @@ export function RoadmapTimelineCanvas({
         style={{ borderBottom: '1px solid var(--m3-hairline)' }}
       >
         <div className="flex items-center gap-2.5">
-          <span className="gr-v2-nums text-[13px] font-semibold text-[var(--m3-on-surface)]">2026年12月</span>
+          <span className="gr-v2-nums text-[13px] font-semibold text-[var(--m3-on-surface)]">{windowRangeTitle}</span>
           <div
             className="hidden items-center rounded-lg bg-[var(--m3-card)] md:inline-flex"
             style={{ border: '1px solid var(--m3-hairline)' }}
           >
             <button
               type="button"
-              onClick={() => setDayOffset((v) => Math.max(-5, v - 3))}
+              onClick={() => setDayOffset((v) => Math.max(-180, v - 3))}
               aria-label="前移日期窗口"
               className="p-1 text-[var(--m3-on-surface-variant)] transition-colors hover:text-[var(--m3-on-surface)]"
             >
@@ -227,14 +302,14 @@ export function RoadmapTimelineCanvas({
             </button>
             <button
               type="button"
-              onClick={() => setDayOffset(0)}
+              onClick={() => setDayOffset(daysBetween(baseWindowStart, addDays(today, -DEFAULT_PAST_DAYS)))}
               className="px-2 py-0.5 text-[11.5px] font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:text-[var(--m3-on-surface)]"
             >
               今天
             </button>
             <button
               type="button"
-              onClick={() => setDayOffset((v) => Math.min(8, v + 3))}
+              onClick={() => setDayOffset((v) => Math.min(180, v + 3))}
               aria-label="后移日期窗口"
               className="p-1 text-[var(--m3-on-surface-variant)] transition-colors hover:text-[var(--m3-on-surface)]"
             >
@@ -453,7 +528,7 @@ export function RoadmapTimelineCanvas({
                             {ghost.title}
                           </p>
                           <p className="gr-v2-nums text-[11.5px] font-medium text-[var(--m3-primary)]">
-                            新增建议 · {formatShortDate(ghost.newDueDate ?? '2026-12-17')} · {ghost.plannedMinutes} 分钟
+                            新增建议 · {formatShortDate(ghost.newDueDate ?? fallbackGhostDue)} · {ghost.plannedMinutes} 分钟
                           </p>
                         </div>
                         <button
@@ -498,15 +573,15 @@ export function RoadmapTimelineCanvas({
             >
               {days.map((d) => (
                 <div
-                  key={d.day}
+                  key={d.iso}
                   className="py-2 text-center"
                   style={{
                     color: d.isToday ? 'var(--m3-primary)' : 'var(--m3-on-surface-muted)',
-                    fontWeight: d.isToday ? 600 : 400,
-                    borderLeft: d.day === 13 ? '1px solid var(--m3-hairline)' : undefined,
+                    fontWeight: d.isToday || d.isMonthStart ? 600 : 400,
+                    borderLeft: d.isMonday ? '1px solid var(--m3-hairline)' : undefined,
                   }}
                 >
-                  {d.isToday ? '今天' : `${d.label}日`}
+                  {d.label}
                 </div>
               ))}
             </div>
@@ -527,10 +602,10 @@ export function RoadmapTimelineCanvas({
                 >
                   {days.map((d) => (
                     <div
-                      key={d.day}
+                      key={d.iso}
                       style={{
                         borderLeft:
-                          d.day === 13 ? '1px solid var(--gr-border)' : '1px solid var(--gr-row-hover)',
+                          d.isMonday ? '1px solid var(--gr-border)' : '1px solid var(--gr-row-hover)',
                       }}
                     />
                   ))}
@@ -586,9 +661,9 @@ export function RoadmapTimelineCanvas({
                             Math.round((task.actualMinutes / Math.max(1, task.plannedMinutes)) * 100),
                           );
 
-                          const origSpan = dateToSpan(task.dueDate, startDay, task.plannedMinutes >= 90 ? 4 : 3);
+                          const origSpan = dateToSpan(task.dueDate, windowStartIso, task.plannedMinutes >= 90 ? 4 : 3);
                           const nextSpan = ghostUpdate?.newDueDate
-                            ? dateToSpan(ghostUpdate.newDueDate, startDay, 3)
+                            ? dateToSpan(ghostUpdate.newDueDate, windowStartIso, 3)
                             : origSpan;
 
                           const showOrigBar =
@@ -785,7 +860,7 @@ export function RoadmapTimelineCanvas({
                         {showPendingGhost &&
                           mode !== 'before' &&
                           stageGhosts.map((ghost) => {
-                            const ghostSpan = dateToSpan(ghost.newDueDate ?? '2026-12-17', startDay, 3);
+                            const ghostSpan = dateToSpan(ghost.newDueDate ?? fallbackGhostDue, windowStartIso, 3);
                             return (
                               <div
                                 key={ghost.id}
@@ -805,7 +880,7 @@ export function RoadmapTimelineCanvas({
                                         {ghost.title}
                                       </p>
                                       <p className="gr-v2-nums mt-0.5 text-[11px] font-medium text-[var(--m3-primary)]">
-                                        新增建议 · {formatShortDate(ghost.newDueDate ?? '2026-12-17')} · {ghost.plannedMinutes} 分钟
+                                        新增建议 · {formatShortDate(ghost.newDueDate ?? fallbackGhostDue)} · {ghost.plannedMinutes} 分钟
                                       </p>
                                     </div>
                                   </div>

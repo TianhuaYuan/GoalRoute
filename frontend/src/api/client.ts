@@ -1,3 +1,4 @@
+import { IS_API } from '../data/source';
 import type {
   AgentMessageCreateDto,
   AgentSessionDetailDto,
@@ -19,6 +20,69 @@ import type {
   ProposalUpdatePayload,
   TaskStatusUpdateDto,
 } from './adapter';
+import {
+  mockBreakTaskFriction,
+  mockConfirmTelemetryRecord,
+  mockCreateMemoryEvent,
+  mockCreateProposalFromSimulation,
+  mockCreateReviewCard,
+  mockCreateRollbackProposal,
+  mockCreateWechatBindCode,
+  mockDeleteMemoryEvent,
+  mockDismissPatrolAlert,
+  mockGetCognitiveProfile,
+  mockGetDueReviewCards,
+  mockGetGlobalCalendar,
+  mockGetGoalTimeline,
+  mockGetGoalTimelineSnapshot,
+  mockGetMemoryGraph,
+  mockGetPatrolAlerts,
+  mockGetProposalRebasePreview,
+  mockGetWechatStatus,
+  mockGradeReviewCard,
+  mockIngestTelemetry,
+  mockListPendingTelemetry,
+  mockRunPatrol,
+  mockSimulatePareto,
+  mockSimulateTelemetrySample,
+  mockSimulateWechatMessage,
+} from './mock20';
+import type {
+  CognitiveProfileDto,
+  ConfirmTelemetryDto,
+  ConfirmTelemetryRecordRequest,
+  CreateMemoryEventRequest,
+  CreateProposalFromSimulationRequest,
+  CreateReviewCardRequest,
+  DueReviewCardsResponseDto,
+  FrictionBreakRequest,
+  FrictionBreakResponseDto,
+  GlobalCalendarResponseDto,
+  GoalTimelineResponseDto,
+  GoalTimelineSnapshotDto,
+  GradeReviewCardRequest,
+  GradeReviewCardResponseDto,
+  MemoryGraphResponseDto,
+  MemoryNodeDto,
+  ParetoSimulateRequest,
+  ParetoSimulateResponseDto,
+  PatrolAlertDto,
+  PatrolAlertsResponseDto,
+  PendingTelemetryDto,
+  PendingTelemetryListDto,
+  RebasePreviewResponseDto,
+  ReviewCardDto,
+  TelemetryIngestRequest,
+  TelemetryRecordStatus,
+  TelemetrySource,
+  WechatBindCodeRequest,
+  WechatBindCodeResponseDto,
+  WechatSimulateRequest,
+  WechatSimulateResponseDto,
+  WechatStatusDto,
+} from './types20';
+
+export * from './types20';
 
 const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1').replace(/\/$/, '');
 const CSRF_COOKIE = 'XSRF-TOKEN';
@@ -64,9 +128,40 @@ async function ensureCsrfToken(): Promise<string | null> {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   headers?: Record<string, string>;
+}
+
+function isMockFallbackableError(error: unknown): boolean {
+  if (error instanceof HttpError) {
+    return error.status === 404 || error.status === 501;
+  }
+  if (error instanceof TypeError) return true;
+  if (error instanceof Error) {
+    return /failed to fetch|networkerror|load failed|fetch failed|econnrefused|failed to parse url/i.test(
+      error.message,
+    );
+  }
+  return false;
+}
+
+/**
+ * GoalRoute 2.0 平滑降级包装器：
+ * - 非 API 构建（`!IS_API`）直接返回 `mock20` 动态演示数据；
+ * - API 构建下若后端尚未合并对应端点返回 `404`/`501` 或网络不可达，平滑回退至 `mock20`；
+ * - 其他真实业务/鉴权错误（401/403/409/422/500 等）原样抛出。
+ */
+async function withMockFallback<T>(call: () => Promise<T>, fallback: () => T): Promise<T> {
+  if (!IS_API) return fallback();
+  try {
+    return await call();
+  } catch (error) {
+    if (isMockFallbackableError(error)) {
+      return fallback();
+    }
+    throw error;
+  }
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -317,12 +412,15 @@ export function confirmProposal(
   proposalId: string,
   payload: ConfirmPayload,
   idempotencyKey: string,
-): Promise<ConfirmationDto> {
-  return request<ConfirmationDto>(`/proposals/${encodeURIComponent(proposalId)}/confirm`, {
-    method: 'POST',
-    body: payload,
-    headers: { 'Idempotency-Key': idempotencyKey },
-  });
+): Promise<ConfirmationDto & { telemetry?: ConfirmTelemetryDto | null }> {
+  return request<ConfirmationDto & { telemetry?: ConfirmTelemetryDto | null }>(
+    `/proposals/${encodeURIComponent(proposalId)}/confirm`,
+    {
+      method: 'POST',
+      body: payload,
+      headers: { 'Idempotency-Key': idempotencyKey },
+    },
+  );
 }
 
 export function checkConfirmation(proposalId: string, confirmationId: string): Promise<ConfirmationDto> {
@@ -545,4 +643,286 @@ export function testModelConnection(payload: ConnectionTestPayload): Promise<Con
     method: 'POST',
     body: payload,
   });
+}
+
+// ---------------------------------------------------------------------------
+// GoalRoute 2.0 Wave 1 REST 客户端（8 组端点，支持平滑降级至 mock20）
+// ---------------------------------------------------------------------------
+
+/** 3.1 时间坍缩帕累托沙盘与 MUS 冲突 X-Ray 试算（只读零写库）。 */
+export function simulatePareto(
+  goalId: string,
+  payload: ParetoSimulateRequest = {},
+): Promise<ParetoSimulateResponseDto> {
+  return withMockFallback(
+    () =>
+      request<ParetoSimulateResponseDto>(
+        `/goals/${encodeURIComponent(goalId)}/simulate-pareto`,
+        { method: 'POST', body: payload },
+      ),
+    () => mockSimulatePareto(goalId, payload),
+  );
+}
+
+/** 3.1 将帕累托或 MUS 解套方案转为标准待审 Proposal（不绕过 Confirm Apply）。 */
+export function createProposalFromSimulation(
+  goalId: string,
+  payload: CreateProposalFromSimulationRequest,
+): Promise<ProposalDto> {
+  return withMockFallback(
+    () =>
+      request<ProposalDto>(
+        `/goals/${encodeURIComponent(goalId)}/proposals/from-simulation`,
+        { method: 'POST', body: payload },
+      ),
+    () => mockCreateProposalFromSimulation(goalId, payload),
+  );
+}
+
+/** 3.2 跨目标全局整合日历与多目标周负荷分布。 */
+export function getGlobalCalendar(from: string, to: string): Promise<GlobalCalendarResponseDto> {
+  const query = new URLSearchParams({ from, to });
+  return withMockFallback(
+    () => request<GlobalCalendarResponseDto>(`/calendar/global?${query}`),
+    () => mockGetGlobalCalendar(from, to),
+  );
+}
+
+/** 3.3 防拖延 5 分钟微步粉碎机 / 受阻任务一键细化。 */
+export function breakTaskFriction(
+  taskId: string,
+  payload: FrictionBreakRequest = {},
+): Promise<FrictionBreakResponseDto> {
+  return withMockFallback(
+    () =>
+      request<FrictionBreakResponseDto>(
+        `/tasks/${encodeURIComponent(taskId)}/friction-break`,
+        { method: 'POST', body: payload },
+      ),
+    () => mockBreakTaskFriction(taskId, payload),
+  );
+}
+
+/** 3.4 获取目标计划演化时光机版本胶片列表。 */
+export function getGoalTimeline(goalId: string): Promise<GoalTimelineResponseDto> {
+  return withMockFallback(
+    () => request<GoalTimelineResponseDto>(`/goals/${encodeURIComponent(goalId)}/timeline`),
+    () => mockGetGoalTimeline(goalId),
+  );
+}
+
+/** 3.4 只读重建目标在指定修订版本的完整计划快照。 */
+export function getGoalTimelineSnapshot(
+  goalId: string,
+  revision: number,
+): Promise<GoalTimelineSnapshotDto> {
+  return withMockFallback(
+    () =>
+      request<GoalTimelineSnapshotDto>(
+        `/goals/${encodeURIComponent(goalId)}/timeline/${encodeURIComponent(String(revision))}`,
+      ),
+    () => mockGetGoalTimelineSnapshot(goalId, revision),
+  );
+}
+
+/** 3.4 生成强制保留期间 COMPLETED 任务的安全回滚待审提案。 */
+export function createRollbackProposal(goalId: string, revision: number): Promise<ProposalDto> {
+  return withMockFallback(
+    () =>
+      request<ProposalDto>(
+        `/goals/${encodeURIComponent(goalId)}/timeline/${encodeURIComponent(String(revision))}/rollback-proposal`,
+        { method: 'POST' },
+      ),
+    () => mockCreateRollbackProposal(goalId, revision),
+  );
+}
+
+/** 3.4 发生 409 版本冲突时的三方 Rebase 合并预览。 */
+export function getProposalRebasePreview(proposalId: string): Promise<RebasePreviewResponseDto> {
+  return withMockFallback(
+    () =>
+      request<RebasePreviewResponseDto>(
+        `/proposals/${encodeURIComponent(proposalId)}/rebase-preview`,
+      ),
+    () => mockGetProposalRebasePreview(proposalId),
+  );
+}
+
+/** 3.5 读取个人认知孪生画像（工时乐观系数、24h 能量曲线、摩擦候选）。 */
+export function getCognitiveProfile(): Promise<CognitiveProfileDto> {
+  return withMockFallback(
+    () => request<CognitiveProfileDto>('/assistant/cognitive-profile'),
+    () => mockGetCognitiveProfile(),
+  );
+}
+
+/** 3.5 读取主动巡检提醒列表（默认触发惰性巡检 tick）。 */
+export function getPatrolAlerts(tick = true): Promise<PatrolAlertsResponseDto> {
+  const query = new URLSearchParams({ tick: String(tick) });
+  return withMockFallback(
+    () => request<PatrolAlertsResponseDto>(`/assistant/patrol/alerts?${query}`),
+    () => mockGetPatrolAlerts(tick),
+  );
+}
+
+/** 3.5 主动触发一轮全量巡检并返回最新告警。 */
+export function runPatrol(): Promise<PatrolAlertsResponseDto> {
+  return withMockFallback(
+    () => request<PatrolAlertsResponseDto>('/assistant/patrol/run', { method: 'POST' }),
+    () => mockRunPatrol(),
+  );
+}
+
+/** 3.5 忽略指定巡检提醒。 */
+export function dismissPatrolAlert(alertId: string): Promise<PatrolAlertDto> {
+  return withMockFallback(
+    () =>
+      request<PatrolAlertDto>(
+        `/assistant/patrol/alerts/${encodeURIComponent(alertId)}/dismiss`,
+        { method: 'POST' },
+      ),
+    () => mockDismissPatrolAlert(alertId),
+  );
+}
+
+/** 3.5 读取可审计情景记忆图谱。 */
+export function getMemoryGraph(): Promise<MemoryGraphResponseDto> {
+  return withMockFallback(
+    () => request<MemoryGraphResponseDto>('/memory/graph'),
+    () => mockGetMemoryGraph(),
+  );
+}
+
+/** 3.5 手动新增一条可审计情景记忆。 */
+export function createMemoryEvent(payload: CreateMemoryEventRequest): Promise<MemoryNodeDto> {
+  return withMockFallback(
+    () => request<MemoryNodeDto>('/memory/events', { method: 'POST', body: payload }),
+    () => mockCreateMemoryEvent(payload),
+  );
+}
+
+/** 3.5 真实物理删除一条情景记忆（服务端返回 204 No Content）。 */
+export function deleteMemoryEvent(eventId: string): Promise<void> {
+  return withMockFallback(
+    () => request<void>(`/memory/events/${encodeURIComponent(eventId)}`, { method: 'DELETE' }),
+    () => mockDeleteMemoryEvent(eventId),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// GoalRoute 2.0 Wave 2 REST 客户端（微信通道、GRTP 遥测雷达、SM-2 复习卡）
+// ---------------------------------------------------------------------------
+
+/** 5.2 获取个人微信通道绑定状态与近期消息。 */
+export function getWechatStatus(): Promise<WechatStatusDto> {
+  return withMockFallback(
+    () => request<WechatStatusDto>('/channels/wechat/status'),
+    () => mockGetWechatStatus(),
+  );
+}
+
+/** 5.2 生成微信 iLink 绑定码或切换为本地模拟器。 */
+export function createWechatBindCode(
+  payload: WechatBindCodeRequest,
+): Promise<WechatBindCodeResponseDto> {
+  return withMockFallback(
+    () =>
+      request<WechatBindCodeResponseDto>('/channels/wechat/bind-code', {
+        method: 'POST',
+        body: payload,
+      }),
+    () => mockCreateWechatBindCode(payload),
+  );
+}
+
+/** 5.2 通过网页微信模拟器发送一条用户指令。 */
+export function simulateWechatMessage(
+  payload: WechatSimulateRequest,
+): Promise<WechatSimulateResponseDto> {
+  return withMockFallback(
+    () =>
+      request<WechatSimulateResponseDto>('/channels/wechat/simulate', {
+        method: 'POST',
+        body: payload,
+      }),
+    () => mockSimulateWechatMessage(payload),
+  );
+}
+
+/** 5.3 GRTP 外部遥测入站（仅幂等写入暂存箱，绝不直接改计划）。 */
+export function ingestTelemetry(payload: TelemetryIngestRequest): Promise<PendingTelemetryDto> {
+  return withMockFallback(
+    () => request<PendingTelemetryDto>('/telemetry/ingest', { method: 'POST', body: payload }),
+    () => mockIngestTelemetry(payload),
+  );
+}
+
+/** 5.3 答辩/演示一键注入一条外部遥测样本。 */
+export function simulateTelemetrySample(
+  source: TelemetrySource,
+  goalId?: string,
+): Promise<PendingTelemetryDto> {
+  const body = goalId ? { source, goalId } : { source };
+  return withMockFallback(
+    () => request<PendingTelemetryDto>('/telemetry/simulate-sample', { method: 'POST', body }),
+    () => mockSimulateTelemetrySample(source, goalId),
+  );
+}
+
+/** 5.3 查询 GRTP 暂存箱中的遥测线索列表。 */
+export function listPendingTelemetry(
+  status: TelemetryRecordStatus | 'ALL' | (string & {}) = 'PENDING',
+): Promise<PendingTelemetryListDto> {
+  const query = new URLSearchParams({ status });
+  return withMockFallback(
+    () => request<PendingTelemetryListDto>(`/telemetry/pending?${query}`),
+    () => mockListPendingTelemetry(status),
+  );
+}
+
+/** 5.3 显式确认转为正式执行日志，或忽略该条暂存遥测。 */
+export function confirmTelemetryRecord(
+  recordId: string,
+  payload: ConfirmTelemetryRecordRequest,
+): Promise<PendingTelemetryDto> {
+  return withMockFallback(
+    () =>
+      request<PendingTelemetryDto>(
+        `/telemetry/pending/${encodeURIComponent(recordId)}/confirm`,
+        { method: 'POST', body: payload },
+      ),
+    () => mockConfirmTelemetryRecord(recordId, payload),
+  );
+}
+
+/** 5.4 获取当日到期的 SM-2 防遗忘复习卡。 */
+export function getDueReviewCards(goalId?: string): Promise<DueReviewCardsResponseDto> {
+  const query = goalId ? `?${new URLSearchParams({ goalId })}` : '';
+  return withMockFallback(
+    () => request<DueReviewCardsResponseDto>(`/learning/review-cards/due${query}`),
+    () => mockGetDueReviewCards(goalId),
+  );
+}
+
+/** 5.4 新增一张 SM-2 复习卡。 */
+export function createReviewCard(payload: CreateReviewCardRequest): Promise<ReviewCardDto> {
+  return withMockFallback(
+    () => request<ReviewCardDto>('/learning/review-cards', { method: 'POST', body: payload }),
+    () => mockCreateReviewCard(payload),
+  );
+}
+
+/** 5.4 按 0–5 质量分对复习卡打分并计算下一次复习间隔。 */
+export function gradeReviewCard(
+  cardId: string,
+  payload: GradeReviewCardRequest,
+): Promise<GradeReviewCardResponseDto> {
+  return withMockFallback(
+    () =>
+      request<GradeReviewCardResponseDto>(
+        `/learning/review-cards/${encodeURIComponent(cardId)}/grade`,
+        { method: 'POST', body: payload },
+      ),
+    () => mockGradeReviewCard(cardId, payload),
+  );
 }

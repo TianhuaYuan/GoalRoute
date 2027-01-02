@@ -1,23 +1,49 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HttpError,
+  breakTaskFriction,
+  cancelAttempt,
   checkConfirmation,
   checkConfirmationRequest,
   confirmProposal,
-  cancelAttempt,
+  confirmTelemetryRecord,
+  createMemoryEvent,
+  createProposalFromSimulation,
+  createReviewCard,
+  createRollbackProposal,
+  createWechatBindCode,
+  deleteMemoryEvent,
+  dismissPatrolAlert,
   findAttempt,
+  getCognitiveProfile,
+  getDueReviewCards,
+  getGlobalCalendar,
   getGoalCalendar,
   getGoalStats,
+  getGoalTimeline,
+  getGoalTimelineSnapshot,
+  getMemoryGraph,
   getModelSettings,
+  getPatrolAlerts,
+  getProposalRebasePreview,
+  getWechatStatus,
+  gradeReviewCard,
+  ingestTelemetry,
   isAuthError,
+  listPendingTelemetry,
   login,
-  messageOf,
   me,
+  messageOf,
   newIdempotencyKey,
+  runPatrol,
   saveModelSettings,
+  simulatePareto,
+  simulateTelemetrySample,
+  simulateWechatMessage,
   testModelConnection,
   updateTaskStatus,
 } from './client';
+import { isoOffsetDays, resetMock20State } from './mock20';
 
 interface RecordedCall {
   url: string;
@@ -55,6 +81,11 @@ const json = (body: unknown, status = 200) =>
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/';
   document.cookie = 'XSRF-TOKEN=csrf-token; path=/';
+  resetMock20State();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('请求与错误信封', () => {
@@ -273,5 +304,262 @@ describe('模型配置热更新客户端', () => {
     expect(calls[0].url).toBe('/api/v1/model-settings/test-connection');
     expect(calls[0].headers['X-XSRF-TOKEN']).toBe('csrf-token');
     expect(JSON.parse(calls[0].body!)).toEqual(payload);
+  });
+});
+
+describe('GoalRoute 2.0 端点与 DELETE/204/404 平滑降级', () => {
+  it('deleteMemoryEvent 走 DELETE 并带 CSRF 头，兼容 204 No Content 空响应', async () => {
+    const calls = installFetch(() => new Response(null, { status: 204 }));
+    await expect(deleteMemoryEvent('mem/1')).resolves.toBeUndefined();
+    expect(calls[0].method).toBe('DELETE');
+    expect(calls[0].url).toBe('/api/v1/memory/events/mem%2F1');
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(calls[0].headers['Content-Type']).toBeUndefined();
+    expect(calls[0].body).toBeNull();
+  });
+
+  it('2.0 核心端点（全局日历、微步粉碎、巡检告警）按契约路径与方法请求', async () => {
+    const calls = installFetch((call) => {
+      if (call.url.startsWith('/api/v1/calendar/global')) {
+        return json({
+          from: '2027-01-01',
+          to: '2027-01-31',
+          timezone: 'Asia/Shanghai',
+          goals: [],
+          items: [],
+          weeklyPortfolioLoad: [],
+        });
+      }
+      if (call.url.endsWith('/friction-break')) {
+        return json({
+          taskId: 'task/2',
+          goalId: 'goal-1',
+          diagnosis: '已拆解为 5 分钟启动步',
+          microSteps: [{ title: '写最小复现', plannedMinutes: 5, completionCriteria: '可运行' }],
+          proposalId: 'prop-9',
+        });
+      }
+      if (call.url.startsWith('/api/v1/assistant/patrol/alerts?')) {
+        return json({ generatedAt: '2027-01-02T00:00:00Z', ranTick: true, items: [] });
+      }
+      if (call.url.endsWith('/dismiss')) {
+        return json({
+          alertId: 'a/1',
+          goalId: null,
+          ruleCode: 'STALE_GOAL',
+          severity: 'info',
+          title: '已忽略',
+          summary: '',
+          suggestedAction: { type: 'plan_review', payload: {} },
+          status: 'DISMISSED',
+          createdAt: '2027-01-02T00:00:00Z',
+        });
+      }
+      return json({});
+    });
+
+    const calendar = await getGlobalCalendar('2027-01-01', '2027-01-31');
+    expect(calendar.timezone).toBe('Asia/Shanghai');
+
+    const friction = await breakTaskFriction('task/2', { reason: '外键冲突', createProposal: true });
+    expect(friction.proposalId).toBe('prop-9');
+    expect(friction.microSteps[0].plannedMinutes).toBe(5);
+
+    const alerts = await getPatrolAlerts(true);
+    expect(alerts.ranTick).toBe(true);
+
+    const dismissed = await dismissPatrolAlert('a/1');
+    expect(dismissed.status).toBe('DISMISSED');
+
+    expect(calls[0]).toMatchObject({
+      method: 'GET',
+      url: '/api/v1/calendar/global?from=2027-01-01&to=2027-01-31',
+    });
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBeUndefined();
+    expect(calls[1]).toMatchObject({
+      method: 'POST',
+      url: '/api/v1/tasks/task%2F2/friction-break',
+    });
+    expect(calls[1].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(calls[2]).toMatchObject({
+      method: 'GET',
+      url: '/api/v1/assistant/patrol/alerts?tick=true',
+    });
+    expect(calls[3]).toMatchObject({
+      method: 'POST',
+      url: '/api/v1/assistant/patrol/alerts/a%2F1/dismiss',
+    });
+    expect(calls[3].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+  });
+
+  it('后端未合并返回 404 时平滑回退至动态 mock20 数据，且绝不含过时 2026-12 日期', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2028-05-15T10:00:00+08:00'));
+    resetMock20State();
+    installFetch(() => new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }));
+
+    const calendar = await getGlobalCalendar(isoOffsetDays(-5), isoOffsetDays(20));
+    expect(calendar.goals.length).toBeGreaterThanOrEqual(3);
+    expect(calendar.items.some((item) => item.dueDate === '2028-05-15')).toBe(true);
+    expect(calendar.weeklyPortfolioLoad.length).toBeGreaterThan(0);
+
+    const frictionPreview = await breakTaskFriction('task-2', { reason: '降级脚本报错', createProposal: false });
+    expect(frictionPreview.microSteps[0].plannedMinutes).toBe(5);
+    expect(frictionPreview.proposalId).toBeNull();
+
+    const frictionWithProposal = await breakTaskFriction('task-2', { reason: '降级脚本报错', createProposal: true });
+    expect(frictionWithProposal.proposalId).toBeTruthy();
+
+    const paretoInfeasible = await simulatePareto('goal-python-fastapi', { weeklyAvailableMinutes: 120 });
+    expect(paretoInfeasible.solverStatus).toBe('INFEASIBLE');
+    expect(paretoInfeasible.conflict?.minimal).toBe(true);
+
+    const relaxKey = paretoInfeasible.conflict!.counterfactuals[0].relaxedAssumptions;
+    const paretoSolved = await simulatePareto('goal-python-fastapi', {
+      weeklyAvailableMinutes: 120,
+      relaxedAssumptions: relaxKey,
+    });
+    expect(paretoSolved.solverStatus).toBe('OPTIMAL');
+    expect(paretoSolved.variants.length).toBeGreaterThanOrEqual(3);
+
+    const simProposal = await createProposalFromSimulation('goal-python-fastapi', {
+      sourceVersion: paretoSolved.sourceVersion,
+      variantKey: 'balanced',
+      summary: '沙盘均衡方案',
+      tasks: paretoSolved.variants[1].tasks,
+    });
+    expect(simProposal.status).toBe('PENDING_REVIEW');
+
+    const timeline = await getGoalTimeline('goal-python-fastapi');
+    const snapshot = await getGoalTimelineSnapshot('goal-python-fastapi', 2);
+    const rollback = await createRollbackProposal('goal-python-fastapi', 2);
+    const rebase = await getProposalRebasePreview('prop-1');
+    const profile = await getCognitiveProfile();
+    const wechatStatus = await getWechatStatus();
+    const bindCode = await createWechatBindCode({ mode: 'ILINK' });
+    const wechatReply = await simulateWechatMessage({ text: '帮我把明天的任务拆成5分钟起步' });
+    const ingested = await ingestTelemetry({
+      source: 'github',
+      externalEventId: 'gh_ext_01',
+      title: 'feat: 新增单测',
+      summary: '+80 lines',
+      observedMinutes: 30,
+    });
+    const sampled = await simulateTelemetrySample('wakatime', 'goal-python-fastapi');
+    const pendingList = await listPendingTelemetry('PENDING');
+    const confirmedTel = await confirmTelemetryRecord(ingested.recordId, { action: 'confirm_log', minutes: 35 });
+    const dueBefore = await getDueReviewCards();
+    const createdCard = await createReviewCard({
+      goalId: 'goal-python-fastapi',
+      front: '什么是幂等键？',
+      back: '相同请求重放返回同一结果',
+    });
+    const graded = await gradeReviewCard(createdCard.cardId, { quality: 5 });
+
+    expect(rollback.diffs.some((d) => d.operation === 'KEEP')).toBe(true);
+    expect(rebase.conflicts.length).toBeGreaterThan(0);
+    expect(profile.energyCurve24h).toHaveLength(24);
+    expect(bindCode.status).toBe('WAITING_SCAN');
+    expect(wechatReply.intent).toBe('friction_break');
+    expect(sampled.status).toBe('PENDING');
+    expect(pendingList.items.length).toBeGreaterThan(0);
+    expect(confirmedTel.status).toBe('CONFIRMED');
+    expect(dueBefore.dueCount).toBeGreaterThan(0);
+    expect(graded.intervalDays).toBeGreaterThanOrEqual(1);
+    expect(graded.nextDueDate).toBe('2028-05-16');
+
+    const allPayloads = JSON.stringify({
+      calendar,
+      frictionWithProposal,
+      paretoInfeasible,
+      paretoSolved,
+      simProposal,
+      timeline,
+      snapshot,
+      rollback,
+      rebase,
+      profile,
+      wechatStatus,
+      bindCode,
+      wechatReply,
+      ingested,
+      sampled,
+      pendingList,
+      confirmedTel,
+      dueBefore,
+      createdCard,
+      graded,
+    });
+    expect(allPayloads).toContain('2028-05-15');
+    expect(allPayloads).not.toMatch(/2026-12/);
+  });
+
+  it('404 回退模式下巡检忽略与记忆增删支持真实内存态联动', async () => {
+    installFetch(() => new Response(null, { status: 404 }));
+
+    const alertsBefore = await getPatrolAlerts(true);
+    expect(alertsBefore.items.length).toBeGreaterThan(0);
+    const firstAlertId = alertsBefore.items[0].alertId;
+
+    const dismissed = await dismissPatrolAlert(firstAlertId);
+    expect(dismissed.status).toBe('DISMISSED');
+
+    const alertsAfter = await getPatrolAlerts(false);
+    expect(alertsAfter.items.some((a) => a.alertId === firstAlertId)).toBe(false);
+
+    const ran = await runPatrol();
+    expect(ran.ranTick).toBe(true);
+
+    const graphBefore = await getMemoryGraph();
+    const created = await createMemoryEvent({
+      kind: 'PREFERENCE',
+      content: '夜间 22:00 后不再安排新编码任务',
+      tags: ['节奏偏好', '黄金时段'],
+    });
+    const graphAfterCreate = await getMemoryGraph();
+    expect(graphAfterCreate.nodes.length).toBe(graphBefore.nodes.length + 1);
+    expect(graphAfterCreate.nodes.some((n) => n.memoryId === created.memoryId)).toBe(true);
+
+    await deleteMemoryEvent(created.memoryId);
+    const graphAfterDelete = await getMemoryGraph();
+    expect(graphAfterDelete.nodes.length).toBe(graphBefore.nodes.length);
+    expect(graphAfterDelete.nodes.some((n) => n.memoryId === created.memoryId)).toBe(false);
+  });
+
+  it('501 或网络不可达回退 mock20，但 401/409/500 业务与鉴权错误不吞掉', async () => {
+    installFetch(() => new Response(null, { status: 501 }));
+    const profile501 = await getCognitiveProfile();
+    expect(profile501.optimismRatio).toBeGreaterThan(1);
+
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    }));
+    const calendarOffline = await getGlobalCalendar('', '');
+    expect(calendarOffline.items.length).toBeGreaterThan(0);
+
+    installFetch(() =>
+      json({ error: { code: 'UNAUTHENTICATED', message: '登录已过期' } }, 401),
+    );
+    await expect(getPatrolAlerts(true)).rejects.toMatchObject({
+      name: 'HttpError',
+      status: 401,
+      code: 'UNAUTHENTICATED',
+    });
+
+    installFetch(() =>
+      json({ error: { code: 'SOURCE_VERSION_CONFLICT', message: '版本冲突' } }, 409),
+    );
+    await expect(
+      createProposalFromSimulation('goal-1', {
+        sourceVersion: 'sv-1',
+        variantKey: 'balanced',
+        summary: 'test',
+        tasks: [],
+      }),
+    ).rejects.toMatchObject({
+      name: 'HttpError',
+      status: 409,
+      code: 'SOURCE_VERSION_CONFLICT',
+    });
   });
 });

@@ -1,8 +1,10 @@
+import { MotionConfig } from 'motion/react';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { IS_API } from './data/source';
 import { LoginPage } from './features/auth/LoginPage';
 import { useDemoSession } from './session';
+import { GR_SPRINGS } from './shared/motion/motionTokens';
 
 const WorkspaceApp = lazy(() =>
   import('./features/workspace/WorkspaceShell').then((module) => ({ default: module.WorkspaceApp })),
@@ -35,11 +37,13 @@ function WorkspaceRoute() {
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/" element={<WorkspaceRoute />} />
-      <Route path="/v2" element={<Navigate to="/" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <MotionConfig reducedMotion="user" transition={GR_SPRINGS.snappy}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/" element={<WorkspaceRoute />} />
+        <Route path="/v2" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </MotionConfig>
   );
 }
