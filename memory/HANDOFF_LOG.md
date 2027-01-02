@@ -4,6 +4,14 @@
 > 单条预算：**≤ 10 行**，六字段齐备；分支内中断临时交接仍用 `docs/active/HANDOFF.json`（合入 `main` 前删除）。
 > 「实测验证」只写真实跑过的命令与结果；未跑项一律写 `Not Verified`。
 
+## [2027-01-02 14:00] 补充毕设权威资料入仓（`docs/thesis/proposal/`）并同步记忆
+- **做了什么**：经负责人授权，将开题报告 v3、12/7 导师线上检查对话记录与系形成性评价表 v2 收入 `docs/thesis/proposal/` 并补索引 `README.md`，新增 `P-治理-05`（对齐 1/17 交付红线与导师控制层要求）并刷新 `STATE.md` 与看板基线至 `d8f1179`，便于跨设备拉仓开发讨论。
+- **实测验证**：`harness_check.py --strict-main`、`memory_check.py`、`scan_secrets.py` 与 `check_commit_msg.py` 全绿（9/9 + 9/9 + 0 发现 PASS，入口包 12,174/30,720 B）；本轮未改代码，未重跑 `pytest`/`vitest`（沿用 PR #275 实测基线）。
+- **未完成与阻塞**：`T02`（`agui` 卡片挂载 + WS 契约补录）、`T03`（启用本地 `.githooks/`）与 `:8080` 浏览器直连走查待后续推进；生产部署维持 **BLOCK**。
+- **本轮未做**：未修改 `backend/`、`frontend/`、`.env` 及 `PROTECTED_MANIFEST.txt` 锁定的 183 项既有证据；未上传含他人隐私的导师分配名单或与开发无关的模板/知网手册。
+- **同步更新**：`docs/thesis/proposal/{README.md,2026-12-07-线上检查对话记录.md,袁天华_毕业设计开题报告v3.docx,软件工程系2027届毕业设计形成性评价_v2（2026-11-04）.xlsx}`、`memory/{STATE,PITFALLS,HANDOFF_LOG}.md`、`plans/2026-12_现行看板.md`。
+- **下个会话第一件事**：新设备克隆后先配 `.env`、跑 `repo_facts.py` 与 `memory_check.py`，读必读三份与 `docs/thesis/proposal/README.md`，再围绕 2027-01-17 交付红线推进收尾。
+
 ## [2027-01-02 11:36] 完成 `T01` `/v2` 真实模型联调与 Mode 3 红队审查（`VERDICT: PASS`）并合入 `main`
 - **做了什么**：在 `feat/t01-v2-real-model-e2e` 修复 `docker-compose.yml:99` 与默认 `CORS_ORIGINS`（补 `:8080`）、统一 WS/HTTP 确定性 `uuid5` 幂等键、新增 WS `Origin` fail-closed 校验与 `RUN_ERROR` 异常脱敏、`confirm.py` 补 `Goal.user_id` 校验、`edge.conf` 补 WS 升级头与 150s 超时；前端修复 `streamReply` 区分传输错误与服务端 `RUN_ERROR`、`confirmProposal` 泛化 503 保键与锁覆盖 `refresh()`、IME 守卫、跨会话流隔离及 `plan_review` 卡片；完成 Mode 3 独立红队审查（首轮 `REJECT` 3 项 Blocker 全修后复审 `VERDICT: PASS`），删除临时计划并建 PR 合入 `main`。
 - **实测验证**：真实 `api.deepseek.com`/`deepseek-flash` 后端探针 `2/2`（chat `1.83s`/plan `4.23s`，0 回退）+ 浏览器 `/v2`（`1440x900`）全链路注册建目标→真实模型 2 阶段 4 任务方案→`应用变更`→刷新回读→WS 流式对话→内联确认卡片→`确认保存`→刷新回读（0 console 错）；`ruff` 0 错、`mypy` 132 文件 0 错、隔离 PG `pytest` 488/488；Vitest 58/58（475/475）、9/9 审美零命中、mock/api 双构建、`harness --strict-main`/`memory_check`/`scan_secrets` 全绿。`edge` TLS/WSS 与 `:8080` 浏览器直连为 `Not Verified`。
