@@ -322,3 +322,27 @@
 - **`POST /mcp`**（标准 JSON-RPC 2.0 MCP Server 端点，支持 `initialize`、`tools/list`、`tools/call`，支持会话 Cookie 或 `X-MCP-Token` 鉴权；暴露只读查询工具 `get_today_focus` / `get_cognitive_profile` / `list_patrol_alerts` 与受控提案工具 `simulate_replan` / `create_friction_break_proposal`，写操作一律只建待审 Proposal 绝不绕过 Confirm Apply）。
 - **`GET /api/v1/integrations/mcp/manifest`**（登录后可查）：返回已注册工具清单、协议状态及面向 Cursor / Claude Desktop / OpenClaw 的一键可复制配置片段 `clientSnippets`。
 - **`POST /api/v1/channels/heartbeat/dispatch`**（触发一次真实主动巡检并推送至微信模拟器消息流）：返回 `{ "dispatched": true, "alertCount": 2, "wechatMessage": WeChatMessageDto, "brief": "..." }`。
+
+---
+
+## 7. Round 4 开放生态自由连接契约（B3 独占迁移 `0015_open_mcp_and_tokens` & B5 & F3/F5）
+
+### 7.1 增量迁移 **`0015_open_mcp_and_tokens`**（B3 独占，`down_revision = "0014_personal_skills_and_dream"`）
+1. `external_mcp_servers`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `name`, `endpoint_url`, `auth_header_name (nullable)`, `auth_token_enc (nullable)`, `enabled (bool, default true)`, `cached_tools (JSONB, default '[]')`, `last_checked_at (nullable)`, `last_status ('UNKNOWN' | 'CONNECTED' | 'DEGRADED' | 'ERROR')`, `created_at`, `updated_at`。
+2. `personal_access_tokens`：`id`, `public_id`, `user_id (FK users.id, indexed)`, `name`, `scope` (`'mcp' | 'mobile_shortcut' | 'calendar_ics' | 'all'`), `token_prefix`, `token_hash (unique, indexed)`, `revoked_at (nullable)`, `last_used_at (nullable)`, `created_at`。
+
+### 7.2 自由外部 MCP Server 注册与调用（B3 & F3）
+- **`GET /api/v1/integrations/mcp/servers`** → `{ "items": [{ "serverId", "name", "endpointUrl", "authHeaderName", "hasAuthToken", "enabled", "cachedTools", "lastStatus", "lastCheckedAt" }] }`
+- **`POST /api/v1/integrations/mcp/servers`**（创建自定义外部 MCP Server，校验合法 `http://` 或 `https://` URL）→ `201 Created`
+- **`PATCH /api/v1/integrations/mcp/servers/{serverId}`** / **`DELETE /api/v1/integrations/mcp/servers/{serverId}`**（`204`，跨用户 `404`）
+- **`POST /api/v1/integrations/mcp/servers/{serverId}/discover`**（向目标 MCP URL 发送 JSON-RPC `tools/list`，超时 5s 优雅降级不 500，缓存并更新 `lastStatus`）→ `{ "serverId", "status", "latencyMs", "tools": [...], "note" }`
+- **`POST /api/v1/integrations/mcp/servers/{serverId}/call`**（请求体 `{ "toolName": "...", "arguments": {} }`，代理调用并结构化返回结果）
+
+### 7.3 个人专属访问令牌（Personal Access Token）与手机端快捷接入（B3 & B5 & F3/F5）
+- **`GET /api/v1/integrations/tokens`** → `{ "items": [{ "tokenId", "name", "scope", "tokenPrefix", "lastUsedAt", "createdAt" }] }`
+- **`POST /api/v1/integrations/tokens`**（请求体 `{ "name": "我的 iPhone 快捷指令", "scope": "all" | "mcp" | "mobile_shortcut" | "calendar_ics" }`）→ `201 Created`，仅创建时一次性明文返回 `plainToken: "gr_pat_..."`（数据库仅存 SHA-256 哈希）。
+- **`DELETE /api/v1/integrations/tokens/{tokenId}`** → `204 No Content`（吊销令牌）。
+- **`POST /mcp`** 扩展鉴权：支持 `Authorization: Bearer gr_pat_...` 或 `X-MCP-Token: gr_pat_...` 解析归属用户。
+- **`POST /api/v1/integrations/mobile/quick-capture`**（支持会话 Cookie+CSRF **或** `Authorization: Bearer gr_pat_...`，供 iOS Shortcuts / Android 手机一键语音/文字捕获）：请求体 `{ "text": "...", "source": "ios_shortcut" | "android" | "mobile_web", "goalId": null }` → 写入待确认收件箱 `pending_telemetry_records` 或解析草案，返回 `{ "captured": true, "recordId", "summary", "parsedTasks": [...] }`（绝不静默污染 `goals.revision`）。
+- **`GET /api/v1/export/calendar.ics?token=gr_pat_...&goalIds=`**（B5 扩展）：支持会话 Cookie **或** 有效 `token` 查询参数（`scope` 为 `calendar_ics` 或 `all`），默认导出全部活跃目标（支持逗号分隔 `goalIds` 多选过滤），供 Apple Calendar / Google Calendar 原生 `webcal://` 订阅自动刷新！
+- **`GET /api/v1/export/upcoming-schedule`**（B5 新增）：返回当前用户真实活跃目标与近期任务列表 `{ "goals": [...], "items": [...] }` 供前端连接器实时预览与勾选导出。
