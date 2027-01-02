@@ -16,11 +16,11 @@ import hmac
 import json
 import os
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 from uuid import uuid4
 
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -34,7 +34,7 @@ from app.models.entities import ExecutionLog, Goal, GoalAudit, Task, User
 from app.services.integrations.events import clamp_text
 
 TelemetrySource = Literal["github", "leetcode", "anki", "wakatime", "mcp", "webhook"]
-SampleTelemetrySource = Literal["github", "leetcode", "anki", "wakatime"]
+SampleTelemetrySource = Literal["github", "leetcode", "anki", "wakatime", "mcp"]
 TelemetryStatus = Literal["PENDING", "CONFIRMED", "DISMISSED"]
 ConfirmAction = Literal["confirm_log", "dismiss"]
 
@@ -47,12 +47,172 @@ MAX_TITLE_LENGTH = 300
 MAX_SUMMARY_LENGTH = 2000
 MAX_OBSERVED_MINUTES = 24 * 60
 
+ACTIVE_TASK_STATUSES: tuple[str, ...] = ("IN_PROGRESS", "TODO", "BLOCKED")
+
 _TASK_STATUS_PRIORITY = case(
     (Task.status == "IN_PROGRESS", 0),
     (Task.status == "TODO", 1),
     (Task.status == "BLOCKED", 2),
     else_=3,
 )
+
+_ACTIVE_STATUS_BONUS: dict[str, int] = {
+    "IN_PROGRESS": 12,
+    "TODO": 8,
+    "BLOCKED": 5,
+}
+
+_SOURCE_AFFINITY_KEYWORDS: dict[SampleTelemetrySource, tuple[str, ...]] = {
+    "github": (
+        "代码",
+        "脚本",
+        "模块",
+        "函数",
+        "测试",
+        "单测",
+        "提交",
+        "仓库",
+        "重构",
+        "异步",
+        "接口",
+        "项目",
+        "实现",
+        "修复",
+        "开发",
+        "编码",
+        "联调",
+        "部署",
+        "api",
+        "git",
+        "github",
+        "pr",
+        "commit",
+        "python",
+        "typescript",
+        "backend",
+        "frontend",
+        "fix",
+        "feat",
+    ),
+    "leetcode": (
+        "算法",
+        "刷题",
+        "动态规划",
+        "拓扑",
+        "排序",
+        "缓存",
+        "数据结构",
+        "递归",
+        "搜索",
+        "循环",
+        "复杂度",
+        "链表",
+        "贪心",
+        "二分",
+        "哈希",
+        "编程",
+        "练习",
+        "题",
+        "lru",
+        "dp",
+        "bfs",
+        "dfs",
+        "leetcode",
+        "力扣",
+    ),
+    "anki": (
+        "复习",
+        "复盘",
+        "记忆",
+        "闪卡",
+        "卡片",
+        "概念",
+        "总结",
+        "知识",
+        "英语",
+        "词汇",
+        "单词",
+        "笔记",
+        "理论",
+        "基础",
+        "变量",
+        "巩固",
+        "回顾",
+        "阅读",
+        "论文",
+        "文档",
+        "anki",
+        "sm-2",
+        "sm2",
+    ),
+    "wakatime": (
+        "编码",
+        "开发",
+        "脚本",
+        "项目",
+        "重构",
+        "调试",
+        "实现",
+        "函数",
+        "模块",
+        "编程",
+        "前端",
+        "后端",
+        "论文",
+        "实验",
+        "系统",
+        "测试",
+        "写",
+        "python",
+        "typescript",
+        "react",
+        "fastapi",
+        "vscode",
+        "ide",
+        "code",
+    ),
+    "mcp": (
+        "mcp",
+        "agent",
+        "智能体",
+        "工具",
+        "协议",
+        "上下文",
+        "记忆",
+        "调度",
+        "求解",
+        "模型",
+        "集成",
+        "自动化",
+        "联调",
+        "检索",
+        "知识库",
+        "文档",
+        "论文",
+        "实验",
+        "环境",
+        "配置",
+        "架构",
+        "设计",
+        "分析",
+        "评估",
+        "数据",
+        "api",
+        "服务",
+        "测试",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class TaskMatchResult:
+    """Result of auto-matching a telemetry sample to an owned goal/task."""
+
+    goal: Goal | None
+    task: Task | None
+    strategy: str
+    score: int
+    matched_keywords: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -63,6 +223,19 @@ class TelemetryConfirmResult:
     goal_public_id: str | None
     task_public_id: str | None
     execution_log_id: str | None
+    matched_task_title: str | None = None
+    task_actual_minutes: int | None = None
+    source_version: str | None = None
+
+
+@dataclass(frozen=True)
+class TelemetryBatchConfirmResult:
+    """Outcome of atomically confirming or dismissing one or more staged records."""
+
+    primary: TelemetryConfirmResult
+    items: list[TelemetryConfirmResult]
+    confirmed_count: int
+    processed_count: int
 
 
 def verify_hmac_signature(raw: bytes, signature: str | None, secret: str) -> bool:
@@ -149,26 +322,187 @@ def resolve_goal_and_task(
     return goal, task
 
 
-def resolve_record_public_ids(
-    session: Session, records: list[PendingTelemetryRecord]
-) -> tuple[dict[int, str], dict[int, str]]:
-    """Batch-resolve internal goal/task IDs on telemetry records to public ULIDs."""
+def resolve_record_references(
+    session: Session,
+    records: list[PendingTelemetryRecord],
+    *,
+    user_id: int | None = None,
+) -> tuple[dict[int, str], dict[int, str], dict[int, str]]:
+    """Batch-resolve internal goal/task IDs to public ULIDs and task titles."""
 
     goal_ids = {rec.goal_id for rec in records if rec.goal_id is not None}
     task_ids = {rec.task_id for rec in records if rec.task_id is not None}
     goal_map: dict[int, str] = {}
     task_map: dict[int, str] = {}
+    task_title_map: dict[int, str] = {}
     if goal_ids:
-        rows = session.execute(
-            select(Goal.id, Goal.public_id).where(Goal.id.in_(goal_ids))
-        ).all()
-        goal_map = {row[0]: row[1] for row in rows}
+        goal_stmt = select(Goal.id, Goal.public_id).where(Goal.id.in_(goal_ids))
+        if user_id is not None:
+            goal_stmt = goal_stmt.where(Goal.user_id == user_id)
+        goal_rows = session.execute(goal_stmt).all()
+        goal_map = {row[0]: row[1] for row in goal_rows}
     if task_ids:
-        rows = session.execute(
-            select(Task.id, Task.public_id).where(Task.id.in_(task_ids))
-        ).all()
-        task_map = {row[0]: row[1] for row in rows}
+        task_stmt = (
+            select(Task.id, Task.public_id, Task.title)
+            .join(Goal, Goal.id == Task.goal_id)
+            .where(Task.id.in_(task_ids))
+        )
+        if user_id is not None:
+            task_stmt = task_stmt.where(Goal.user_id == user_id)
+        task_rows = session.execute(task_stmt).all()
+        task_map = {row[0]: row[1] for row in task_rows}
+        task_title_map = {row[0]: row[2] for row in task_rows}
+    return goal_map, task_map, task_title_map
+
+
+def resolve_record_public_ids(
+    session: Session, records: list[PendingTelemetryRecord]
+) -> tuple[dict[int, str], dict[int, str]]:
+    """Batch-resolve internal goal/task IDs on telemetry records to public ULIDs."""
+
+    goal_map, task_map, _ = resolve_record_references(session, records)
     return goal_map, task_map
+
+
+def _score_task_for_source(
+    source: SampleTelemetrySource,
+    task: Task,
+    goal: Goal,
+) -> tuple[int, int, int, tuple[str, ...]]:
+    """Compute (total_score, keyword_score, status_bonus, matched_keywords)."""
+
+    keywords = _SOURCE_AFFINITY_KEYWORDS[source]
+    task_text = f"{task.title} {task.completion_criteria}".casefold()
+    goal_text = f"{goal.title} {goal.category or ''} {goal.description or ''}".casefold()
+
+    task_hits = [kw for kw in keywords if kw in task_text]
+    goal_hits = [kw for kw in keywords if kw in goal_text]
+    matched_unique: list[str] = []
+    for kw in (*task_hits, *goal_hits):
+        if kw not in matched_unique:
+            matched_unique.append(kw)
+
+    keyword_score = len(task_hits) * 15 + len(goal_hits) * 5
+    status_bonus = _ACTIVE_STATUS_BONUS.get(task.status, 0)
+    total_score = keyword_score + status_bonus
+    return total_score, keyword_score, status_bonus, tuple(matched_unique[:8])
+
+
+def auto_match_goal_and_task_for_source(
+    session: Session,
+    *,
+    user_id: int,
+    source: SampleTelemetrySource,
+    goal_id: int | None = None,
+    task_id: int | None = None,
+) -> TaskMatchResult:
+    """Strictly user-scoped auto-matcher for telemetry sample staging.
+
+    - If ``task_id`` is explicitly pinned, resolves that owned task & goal.
+    - If ``goal_id`` is specified, scores active (``IN_PROGRESS`` / ``TODO`` /
+      ``BLOCKED``) tasks under that goal by source keyword affinity, falling back
+      to the top active task of that goal.
+    - If both are omitted, auto-picks the best active ``(goal, task)`` pair owned
+      by ``user_id``, or cleanly returns ``(None, None)`` when no goals exist.
+    """
+
+    if task_id is not None:
+        pinned = session.execute(
+            select(Task, Goal)
+            .join(Goal, Goal.id == Task.goal_id)
+            .where(Task.id == task_id, Goal.user_id == user_id)
+        ).one_or_none()
+        if pinned is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", "The task does not exist.")
+        pinned_task, pinned_goal = pinned[0], pinned[1]
+        total, _kw, _sb, hits = _score_task_for_source(source, pinned_task, pinned_goal)
+        return TaskMatchResult(
+            goal=pinned_goal,
+            task=pinned_task,
+            strategy="pinned",
+            score=total,
+            matched_keywords=hits,
+        )
+
+    scoped_goal: Goal | None = None
+    if goal_id is not None:
+        scoped_goal = session.execute(
+            select(Goal).where(Goal.id == goal_id, Goal.user_id == user_id)
+        ).scalar_one_or_none()
+        if scoped_goal is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", "The goal does not exist.")
+
+    stmt = (
+        select(Task, Goal)
+        .join(Goal, Goal.id == Task.goal_id)
+        .where(
+            Goal.user_id == user_id,
+            Task.status.in_(ACTIVE_TASK_STATUSES),
+        )
+    )
+    if scoped_goal is not None:
+        stmt = stmt.where(Task.goal_id == scoped_goal.id)
+
+    candidates = session.execute(stmt).all()
+    if candidates:
+        best_rank: tuple[int, int, int, bool, date, int] | None = None
+        best_result: TaskMatchResult | None = None
+        for row in candidates:
+            candidate_task, candidate_goal = row[0], row[1]
+            total_score, keyword_score, status_bonus, hits = _score_task_for_source(
+                source, candidate_task, candidate_goal
+            )
+            rank = (
+                -total_score,
+                -keyword_score,
+                -status_bonus,
+                candidate_task.due_date is None,
+                candidate_task.due_date or date.max,
+                candidate_task.id,
+            )
+            if best_rank is None or rank < best_rank:
+                best_rank = rank
+                best_result = TaskMatchResult(
+                    goal=candidate_goal,
+                    task=candidate_task,
+                    strategy="keyword_affinity" if keyword_score > 0 else "top_active_fallback",
+                    score=total_score,
+                    matched_keywords=hits,
+                )
+        if best_result is not None:
+            return best_result
+
+    if scoped_goal is not None:
+        return TaskMatchResult(
+            goal=scoped_goal,
+            task=None,
+            strategy="goal_only",
+            score=0,
+            matched_keywords=(),
+        )
+
+    fallback_goal = session.execute(
+        select(Goal)
+        .where(Goal.user_id == user_id)
+        .order_by(Goal.updated_at.desc(), Goal.id.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    if fallback_goal is not None:
+        return TaskMatchResult(
+            goal=fallback_goal,
+            task=None,
+            strategy="goal_only",
+            score=0,
+            matched_keywords=(),
+        )
+
+    return TaskMatchResult(
+        goal=None,
+        task=None,
+        strategy="unscoped",
+        score=0,
+        matched_keywords=(),
+    )
 
 
 def ingest_pending_record(
@@ -263,6 +597,24 @@ def ingest_pending_record(
     return record, True
 
 
+def _format_match_suffix(
+    goal_title: str | None,
+    task_title: str | None,
+    *,
+    strategy: str = "keyword_affinity",
+) -> str:
+    clean_goal = clamp_text((goal_title or "").strip(), 60)
+    clean_task = clamp_text((task_title or "").strip(), 80)
+    task_verb = "关联任务" if strategy == "pinned" else "自动匹配任务"
+    if clean_task and clean_goal:
+        return f" · {task_verb}「{clean_task}」（目标「{clean_goal}」）"
+    if clean_task:
+        return f" · {task_verb}「{clean_task}」"
+    if clean_goal:
+        return f" · 关联目标「{clean_goal}」"
+    return ""
+
+
 def simulate_sample(
     session: Session,
     *,
@@ -271,68 +623,273 @@ def simulate_sample(
     goal_id: int | None = None,
     task_id: int | None = None,
     goal_title: str | None = None,
+    task_title: str | None = None,
+    auto_match: bool = True,
 ) -> PendingTelemetryRecord:
-    """Generate a realistic staged telemetry record for demos and testing."""
+    """Generate a high-fidelity Chinese staged telemetry event for demos & tests.
+
+    Supports all 5 sources (``github``, ``leetcode``, ``anki``, ``wakatime``,
+    ``mcp``) and automatically matches an owned active task when ``task_id`` is
+    omitted. HARD INVARIANT: NEVER writes ``execution_logs`` or advances
+    ``goals.revision``.
+    """
 
     now = datetime.now(UTC)
     token = uuid4().hex[:10]
-    context_label = (goal_title or "GoalRoute 实战项目").strip()
+
+    matched_goal_id = goal_id
+    matched_task_id = task_id
+    resolved_goal_title = goal_title
+    resolved_task_title = task_title
+    match_strategy = "pinned" if task_id is not None else "unscoped"
+    match_score = 0
+    matched_keywords: list[str] = []
+
+    if auto_match:
+        match = auto_match_goal_and_task_for_source(
+            session,
+            user_id=user_id,
+            source=source,
+            goal_id=goal_id,
+            task_id=task_id,
+        )
+        matched_goal_id = match.goal.id if match.goal is not None else None
+        matched_task_id = match.task.id if match.task is not None else None
+        resolved_goal_title = (
+            match.goal.title if match.goal is not None else resolved_goal_title
+        )
+        resolved_task_title = (
+            match.task.title if match.task is not None else resolved_task_title
+        )
+        match_strategy = match.strategy
+        match_score = match.score
+        matched_keywords = list(match.matched_keywords)
+
+    variant_count = int(
+        session.execute(
+            select(func.count(PendingTelemetryRecord.id)).where(
+                PendingTelemetryRecord.user_id == user_id,
+                PendingTelemetryRecord.source == source,
+            )
+        ).scalar_one()
+    )
+    variant = variant_count % 2
+
+    context_label = clamp_text((resolved_goal_title or "GoalRoute 实战项目").strip(), 60)
+    match_suffix = _format_match_suffix(
+        resolved_goal_title, resolved_task_title, strategy=match_strategy
+    )
+    common_payload: dict[str, Any] = {
+        "simulated": True,
+        "protocol": "GRTP-v1",
+        "matchedGoalTitle": resolved_goal_title,
+        "matchedTaskTitle": resolved_task_title,
+        "matchStrategy": match_strategy,
+        "matchScore": match_score,
+        "matchedKeywords": matched_keywords,
+        "observedAt": now.isoformat(),
+    }
 
     if source == "github":
         external_event_id = f"gh_sim_{token}"
-        title = "提交 feat: 补齐异步模块测试与边界校验"
-        summary = f"3 files changed, +142 -18 lines · 关联目标「{context_label}」"
-        observed_minutes = 45
-        payload: dict[str, Any] = {
-            "simulated": True,
-            "repository": "goalroute/workspace",
-            "branch": "feat/milestone-sync",
-            "commitSha": f"{token}a9c4e1",
-            "filesChanged": 3,
-            "additions": 142,
-            "deletions": 18,
-            "observedAt": now.isoformat(),
-        }
+        if variant == 0:
+            title = "GitHub 提交 · feat: 补齐异步调度单测与边界校验"
+            summary = (
+                f"分支 feat/milestone-sync 提交 {token[:7]}（3 个文件变更，+142 / -18 行，CI 全绿）"
+                f"{match_suffix}"
+            )
+            observed_minutes = 45
+            payload: dict[str, Any] = {
+                **common_payload,
+                "eventType": "push",
+                "repository": "goalroute/workspace",
+                "branch": "feat/milestone-sync",
+                "pullRequestNumber": 48,
+                "commitSha": f"{token}a9c4e1",
+                "commitMessage": "feat: 补齐异步调度单测与边界校验",
+                "filesChanged": 3,
+                "additions": 142,
+                "deletions": 18,
+                "ciStatus": "passed",
+            }
+        else:
+            title = "GitHub PR 合并 · #52 优化约束松弛与回滚一致性校验"
+            summary = (
+                f"PR #52 合并至 main 分支（5 个文件变更，+218 / -34 行，代码评审通过）"
+                f"{match_suffix}"
+            )
+            observed_minutes = 55
+            payload = {
+                **common_payload,
+                "eventType": "pull_request_merged",
+                "repository": "goalroute/workspace",
+                "branch": "feat/pareto-relaxation",
+                "pullRequestNumber": 52,
+                "commitSha": f"{token}b3d8f2",
+                "commitMessage": "feat: 优化约束松弛与回滚一致性校验",
+                "filesChanged": 5,
+                "additions": 218,
+                "deletions": 34,
+                "ciStatus": "passed",
+            }
     elif source == "leetcode":
         external_event_id = f"lc_sim_{token}"
-        title = "[Medium] 146. LRU Cache — Accepted (Python3)"
-        summary = f"LeetCode AC · Medium · 耗时 108ms (超越 88%) · 约 35 分钟（{context_label}）"
-        observed_minutes = 35
-        payload = {
-            "simulated": True,
-            "problemId": "146",
-            "titleSlug": "lru-cache",
-            "difficulty": "Medium",
-            "language": "python3",
-            "statusDisplay": "Accepted",
-            "observedAt": now.isoformat(),
-        }
+        if variant == 0:
+            title = "LeetCode AC · #146 LRU 缓存机制（中等）"
+            summary = (
+                "Python3 一次通过 · 执行用时 108ms（超越 91.4% 提交），内存 76.2MB · 约 35 分钟"
+                f"{match_suffix}"
+            )
+            observed_minutes = 35
+            payload = {
+                **common_payload,
+                "problemId": "146",
+                "problemTitle": "LRU 缓存机制",
+                "titleSlug": "lru-cache",
+                "difficulty": "Medium",
+                "language": "python3",
+                "statusDisplay": "Accepted",
+                "runtimeMs": 108,
+                "runtimePercentile": 91.4,
+                "memoryMb": 76.2,
+                "submissionAttempts": 1,
+            }
+        else:
+            title = "LeetCode AC · #207 课程表·拓扑排序（中等）"
+            summary = (
+                "Python3 Kahn BFS 一次通过 · 执行用时 32ms（超越 94.8% 提交），内存 18.4MB · 约 30 分钟"
+                f"{match_suffix}"
+            )
+            observed_minutes = 30
+            payload = {
+                **common_payload,
+                "problemId": "207",
+                "problemTitle": "课程表",
+                "titleSlug": "course-schedule",
+                "difficulty": "Medium",
+                "language": "python3",
+                "statusDisplay": "Accepted",
+                "runtimeMs": 32,
+                "runtimePercentile": 94.8,
+                "memoryMb": 18.4,
+                "submissionAttempts": 1,
+            }
     elif source == "anki":
         external_event_id = f"anki_sim_{token}"
-        title = f"Anki 每日复习 · {context_label}核心卡组 (42 张)"
-        summary = "今日复习 42 张卡片，记住率 88%，连续打卡 7 天 · 约 25 分钟"
-        observed_minutes = 25
-        payload = {
-            "simulated": True,
-            "deckName": context_label,
-            "reviewedCards": 42,
-            "retentionRate": 0.88,
-            "streakDays": 7,
-            "observedAt": now.isoformat(),
-        }
+        if variant == 0:
+            deck_name = f"{context_label}核心知识卡组"
+            title = f"Anki 记忆复习 · {deck_name}（42 张）"
+            summary = (
+                "今日完成 42 张卡片复习，记忆保持率 89.5%，平均回忆 3.8 秒，连续打卡 7 天 · 约 25 分钟"
+                f"{match_suffix}"
+            )
+            observed_minutes = 25
+            payload = {
+                **common_payload,
+                "deckName": deck_name,
+                "reviewedCards": 42,
+                "matureCards": 28,
+                "againCards": 4,
+                "retentionRate": 0.895,
+                "avgAnswerSeconds": 3.8,
+                "streakDays": 7,
+            }
+        else:
+            deck_name = "分布式事务与排期算法卡组"
+            title = f"Anki 记忆复习 · {deck_name}（28 张）"
+            summary = (
+                "今日完成 28 张卡片复习，记忆保持率 92.9%，平均回忆 4.1 秒，连续打卡 8 天 · 约 20 分钟"
+                f"{match_suffix}"
+            )
+            observed_minutes = 20
+            payload = {
+                **common_payload,
+                "deckName": deck_name,
+                "reviewedCards": 28,
+                "matureCards": 21,
+                "againCards": 2,
+                "retentionRate": 0.929,
+                "avgAnswerSeconds": 4.1,
+                "streakDays": 8,
+            }
     elif source == "wakatime":
         external_event_id = f"wk_sim_{token}"
-        title = f"WakaTime 专注编码会话 · {context_label}"
-        summary = "IDE 深度编码 50 分钟 · Python (68%) / TypeScript (32%)"
-        observed_minutes = 50
-        payload = {
-            "simulated": True,
-            "editor": "VS Code",
-            "projectName": context_label,
-            "primaryLanguage": "Python",
-            "activeMinutes": 50,
-            "observedAt": now.isoformat(),
-        }
+        if variant == 0:
+            title = f"WakaTime 深度编码 · {context_label}"
+            summary = (
+                "VS Code 连续专注编码 50 分钟 · Python 68% / TypeScript 32%（专注占比 92%）"
+                f"{match_suffix}"
+            )
+            observed_minutes = 50
+            payload = {
+                **common_payload,
+                "editor": "VS Code",
+                "projectName": context_label,
+                "primaryLanguage": "Python",
+                "languageBreakdown": [
+                    {"language": "Python", "percent": 68, "minutes": 34},
+                    {"language": "TypeScript", "percent": 32, "minutes": 16},
+                ],
+                "activeMinutes": 50,
+                "focusRatio": 0.92,
+            }
+        else:
+            title = "WakaTime 深度编码 · goalroute-backend 核心模块"
+            summary = (
+                "Cursor IDE 连续专注编码 42 分钟 · Python 81% / SQL 19%（专注占比 89%）"
+                f"{match_suffix}"
+            )
+            observed_minutes = 42
+            payload = {
+                **common_payload,
+                "editor": "Cursor",
+                "projectName": "goalroute-backend",
+                "primaryLanguage": "Python",
+                "languageBreakdown": [
+                    {"language": "Python", "percent": 81, "minutes": 34},
+                    {"language": "SQL", "percent": 19, "minutes": 8},
+                ],
+                "activeMinutes": 42,
+                "focusRatio": 0.89,
+            }
+    elif source == "mcp":
+        external_event_id = f"mcp_sim_{token}"
+        if variant == 0:
+            title = "MCP 工具实证 · 自动化测试与消融实验核验通过"
+            summary = (
+                "MCP Server「goalroute-dev-mcp」调用工具 pytest.runSuite 核验资源 "
+                "mcp://workspace/reports/eval-summary.json（24/24 用例全绿，覆盖率 91.2%）· 约 40 分钟"
+                f"{match_suffix}"
+            )
+            observed_minutes = 40
+            payload = {
+                **common_payload,
+                "mcpServer": "goalroute-dev-mcp",
+                "mcpProtocolVersion": "2025-03-26",
+                "toolName": "pytest.runSuite",
+                "resourceUri": "mcp://workspace/reports/eval-summary.json",
+                "evidenceSummary": "24 passed, 0 failed, coverage 91.2%",
+                "evidenceDigest": f"sha256:{token}e7b2c4",
+                "durationSeconds": 2400,
+            }
+        else:
+            title = "MCP 资源同步 · 本地知识库与论文实验章节修订完成"
+            summary = (
+                "MCP Server「obsidian-vault-mcp」调用工具 vault.diffSummary 读取资源 "
+                "mcp://vault/goalroute/chapter4-eval.md（净增 1,280 字与 2 张对比实验表）· 约 35 分钟"
+                f"{match_suffix}"
+            )
+            observed_minutes = 35
+            payload = {
+                **common_payload,
+                "mcpServer": "obsidian-vault-mcp",
+                "mcpProtocolVersion": "2025-03-26",
+                "toolName": "vault.diffSummary",
+                "resourceUri": "mcp://vault/goalroute/chapter4-eval.md",
+                "evidenceSummary": "+1280 chars, 2 ablation tables verified",
+                "evidenceDigest": f"sha256:{token}f9a1d6",
+                "durationSeconds": 2100,
+            }
     else:
         raise ApiError(
             422,
@@ -349,8 +906,8 @@ def simulate_sample(
         summary=summary,
         observed_minutes=observed_minutes,
         payload=payload,
-        goal_id=goal_id,
-        task_id=task_id,
+        goal_id=matched_goal_id,
+        task_id=matched_task_id,
     )
     return record
 
@@ -477,6 +1034,26 @@ def _format_log_content(record: PendingTelemetryRecord) -> str:
     return clamp_text(combined.strip() or record.source, MAX_SUMMARY_LENGTH)
 
 
+def _task_actual_minutes(session: Session, *, user_id: int, task_id: int) -> int:
+    """Compute authoritative cumulative actual minutes logged for a task."""
+
+    return int(
+        session.execute(
+            select(func.coalesce(func.sum(ExecutionLog.actual_minutes), 0)).where(
+                ExecutionLog.task_id == task_id,
+                ExecutionLog.user_id == user_id,
+            )
+        ).scalar_one()
+    )
+
+
+def _goal_source_version(session: Session, *, user_id: int, goal_id: int) -> str | None:
+    revision = session.execute(
+        select(Goal.revision).where(Goal.id == goal_id, Goal.user_id == user_id)
+    ).scalar_one_or_none()
+    return f"sv-{revision}" if revision is not None else None
+
+
 def confirm_pending_record(
     session: Session,
     *,
@@ -491,6 +1068,8 @@ def confirm_pending_record(
     - Cross-user ``recordId`` or ``taskId`` always raises ``404 RESOURCE_NOT_FOUND``.
     - Re-sending the same terminal action is idempotent (no duplicate log write).
     - Sending the opposite action on an already-resolved record raises ``409``.
+    - On ``confirm_log``, atomically writes ``ExecutionLog`` + ``GoalAudit``, bumps
+      ``goals.revision``, and computes the linked task's cumulative ``task_actual_minutes``.
     """
 
     record = session.execute(
@@ -522,12 +1101,29 @@ def confirm_pending_record(
                 ExecutionLog.idempotency_key == _confirm_idempotency_key(record.public_id),
             )
         ).scalar_one_or_none()
-        goal_map, task_map = resolve_record_public_ids(session, [record])
+        goal_map, task_map, title_map = resolve_record_references(
+            session, [record], user_id=user.id
+        )
+        task_actual = (
+            _task_actual_minutes(session, user_id=user.id, task_id=record.task_id)
+            if record.task_id is not None
+            else None
+        )
+        source_version = (
+            _goal_source_version(session, user_id=user.id, goal_id=record.goal_id)
+            if record.goal_id is not None
+            else None
+        )
         return TelemetryConfirmResult(
             record=record,
             goal_public_id=goal_map.get(record.goal_id) if record.goal_id is not None else None,
             task_public_id=task_map.get(record.task_id) if record.task_id is not None else None,
             execution_log_id=existing_log.public_id if existing_log is not None else None,
+            matched_task_title=(
+                title_map.get(record.task_id) if record.task_id is not None else None
+            ),
+            task_actual_minutes=task_actual,
+            source_version=source_version,
         )
 
     if record.status == "DISMISSED":
@@ -537,12 +1133,19 @@ def confirm_pending_record(
                 "TELEMETRY_ALREADY_RESOLVED",
                 "This telemetry record has already been dismissed.",
             )
-        goal_map, task_map = resolve_record_public_ids(session, [record])
+        goal_map, task_map, title_map = resolve_record_references(
+            session, [record], user_id=user.id
+        )
         return TelemetryConfirmResult(
             record=record,
             goal_public_id=goal_map.get(record.goal_id) if record.goal_id is not None else None,
             task_public_id=task_map.get(record.task_id) if record.task_id is not None else None,
             execution_log_id=None,
+            matched_task_title=(
+                title_map.get(record.task_id) if record.task_id is not None else None
+            ),
+            task_actual_minutes=None,
+            source_version=None,
         )
 
     now = datetime.now(UTC)
@@ -551,12 +1154,19 @@ def confirm_pending_record(
         record.status = "DISMISSED"
         record.resolved_at = now
         session.flush()
-        goal_map, task_map = resolve_record_public_ids(session, [record])
+        goal_map, task_map, title_map = resolve_record_references(
+            session, [record], user_id=user.id
+        )
         return TelemetryConfirmResult(
             record=record,
             goal_public_id=goal_map.get(record.goal_id) if record.goal_id is not None else None,
             task_public_id=task_map.get(record.task_id) if record.task_id is not None else None,
             execution_log_id=None,
+            matched_task_title=(
+                title_map.get(record.task_id) if record.task_id is not None else None
+            ),
+            task_actual_minutes=None,
+            source_version=None,
         )
 
     task, _task_goal = _resolve_confirm_target_task(
@@ -601,6 +1211,9 @@ def confirm_pending_record(
         )
         session.add(log)
         session.flush()
+        task_actual_minutes = _task_actual_minutes(
+            session, user_id=user.id, task_id=task.id
+        )
         goal.revision = revision_before + 1
         session.add(
             GoalAudit(
@@ -612,6 +1225,7 @@ def confirm_pending_record(
                 before_snapshot=None,
                 after_snapshot={
                     "actualMinutes": actual_minutes,
+                    "taskActualMinutes": task_actual_minutes,
                     "content": content,
                     "blockedReason": None,
                     "recordedAt": now.isoformat(),
@@ -627,6 +1241,9 @@ def confirm_pending_record(
         )
     else:
         log = existing_log
+        task_actual_minutes = _task_actual_minutes(
+            session, user_id=user.id, task_id=task.id
+        )
 
     record.goal_id = goal.id
     record.task_id = task.id
@@ -640,10 +1257,149 @@ def confirm_pending_record(
         goal_public_id=goal.public_id,
         task_public_id=task.public_id,
         execution_log_id=log.public_id,
+        matched_task_title=task.title,
+        task_actual_minutes=task_actual_minutes,
+        source_version=f"sv-{goal.revision}",
+    )
+
+
+def confirm_pending_records_batch(
+    session: Session,
+    *,
+    user: User,
+    primary_record_public_id: str,
+    record_public_ids: list[str] | None = None,
+    action: ConfirmAction,
+    task_public_id: str | None = None,
+    minutes: int | None = None,
+) -> TelemetryBatchConfirmResult:
+    """Atomically confirm or dismiss one or more staged telemetry records.
+
+    All records are locked and processed within the caller's single DB
+    transaction. Any missing/foreign ``recordId`` or ``taskId`` immediately
+    raises ``404 RESOURCE_NOT_FOUND``, causing the entire batch to roll back.
+    """
+
+    ordered_ids: list[str] = [primary_record_public_id]
+    if record_public_ids:
+        for rid in record_public_ids:
+            cleaned = rid.strip()
+            if cleaned and cleaned not in ordered_ids:
+                ordered_ids.append(cleaned)
+
+    if len(ordered_ids) == 1:
+        single = confirm_pending_record(
+            session,
+            user=user,
+            record_public_id=primary_record_public_id,
+            action=action,
+            task_public_id=task_public_id,
+            minutes=minutes,
+        )
+        return TelemetryBatchConfirmResult(
+            primary=single,
+            items=[single],
+            confirmed_count=1 if single.record.status == "CONFIRMED" else 0,
+            processed_count=1,
+        )
+
+    if task_public_id is not None:
+        resolve_owned_task(session, task_public_id, user.id)
+
+    # Lock all requested records in deterministic primary-key order to prevent
+    # deadlocks and fail fast with 404 if any record is missing or cross-user.
+    locked_records = list(
+        session.execute(
+            select(PendingTelemetryRecord)
+            .where(
+                PendingTelemetryRecord.public_id.in_(ordered_ids),
+                PendingTelemetryRecord.user_id == user.id,
+            )
+            .order_by(PendingTelemetryRecord.id.asc())
+            .with_for_update()
+        ).scalars().all()
+    )
+    if len(locked_records) != len(ordered_ids):
+        raise ApiError(404, "RESOURCE_NOT_FOUND", "The telemetry record does not exist.")
+
+    # Pre-lock distinct candidate goals in ascending PK order when confirming.
+    if action == "confirm_log":
+        goal_ids_to_lock: set[int] = {
+            rec.goal_id for rec in locked_records if rec.goal_id is not None
+        }
+        task_ids_without_goal = [
+            rec.task_id
+            for rec in locked_records
+            if rec.goal_id is None and rec.task_id is not None
+        ]
+        if task_ids_without_goal:
+            rows = session.execute(
+                select(Task.goal_id)
+                .join(Goal, Goal.id == Task.goal_id)
+                .where(Task.id.in_(task_ids_without_goal), Goal.user_id == user.id)
+            ).scalars().all()
+            goal_ids_to_lock.update(rows)
+        if task_public_id is not None:
+            _pinned_task, pinned_goal = resolve_owned_task(session, task_public_id, user.id)
+            goal_ids_to_lock.add(pinned_goal.id)
+        if goal_ids_to_lock:
+            session.execute(
+                select(Goal.id)
+                .where(Goal.id.in_(sorted(goal_ids_to_lock)), Goal.user_id == user.id)
+                .order_by(Goal.id.asc())
+                .with_for_update()
+            ).all()
+
+    results: list[TelemetryConfirmResult] = []
+    for rid in ordered_ids:
+        results.append(
+            confirm_pending_record(
+                session,
+                user=user,
+                record_public_id=rid,
+                action=action,
+                task_public_id=task_public_id,
+                minutes=minutes,
+            )
+        )
+
+    primary = results[0]
+    if action == "confirm_log":
+        refreshed_task_actual = (
+            _task_actual_minutes(
+                session, user_id=user.id, task_id=primary.record.task_id
+            )
+            if primary.record.task_id is not None
+            else primary.task_actual_minutes
+        )
+        refreshed_source_version = (
+            _goal_source_version(
+                session, user_id=user.id, goal_id=primary.record.goal_id
+            )
+            if primary.record.goal_id is not None
+            else primary.source_version
+        )
+        primary = TelemetryConfirmResult(
+            record=primary.record,
+            goal_public_id=primary.goal_public_id,
+            task_public_id=primary.task_public_id,
+            execution_log_id=primary.execution_log_id,
+            matched_task_title=primary.matched_task_title,
+            task_actual_minutes=refreshed_task_actual,
+            source_version=refreshed_source_version,
+        )
+
+    confirmed_count = sum(1 for item in results if item.record.status == "CONFIRMED")
+    return TelemetryBatchConfirmResult(
+        primary=primary,
+        items=results,
+        confirmed_count=confirmed_count,
+        processed_count=len(results),
     )
 
 
 __all__ = [
+    "ACTIVE_TASK_STATUSES",
     "ConfirmAction",
     "MAX_EXTERNAL_EVENT_ID_LENGTH",
     "MAX_OBSERVED_MINUTES",
@@ -652,18 +1408,23 @@ __all__ = [
     "SIGNATURE_PREFIX",
     "SampleTelemetrySource",
     "TELEMETRY_SECRET_ENV",
+    "TaskMatchResult",
+    "TelemetryBatchConfirmResult",
     "TelemetryConfirmResult",
     "TelemetrySource",
     "TelemetryStatus",
     "WEBHOOK_SECRET_ENV",
+    "auto_match_goal_and_task_for_source",
     "configured_telemetry_hmac_secret",
     "confirm_pending_record",
+    "confirm_pending_records_batch",
     "ingest_pending_record",
     "list_pending_records",
     "resolve_goal_and_task",
     "resolve_owned_goal",
     "resolve_owned_task",
     "resolve_record_public_ids",
+    "resolve_record_references",
     "simulate_sample",
     "verify_hmac_signature",
 ]
