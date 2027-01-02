@@ -848,3 +848,67 @@ def test_wechat_alerts_and_todos_briefing_with_cross_user_isolation(
         assert bob_foreign.json()["error"]["code"] == "RESOURCE_NOT_FOUND"
     finally:
         client_b.close()
+
+
+def test_wechat_heartbeat_dispatch_chains_into_simulator_reply(
+    b3_client: tuple[TestClient, list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Round 3 light integration: heartbeat push lands in WeChat Simulator, then user replies to stage a micro-step proposal."""
+
+    client, emails = b3_client
+    monkeypatch.delenv("WECHAT_ILINK_BASE_URL", raising=False)
+    monkeypatch.delenv("WECHAT_ILINK_BOT_TOKEN", raising=False)
+
+    register(client, emails, prefix="wx-hb-chain")
+    goal_id, initial_tasks, ver0 = _confirmed_goal_with_tasks(
+        client, title="微信主动心跳联调目标"
+    )
+    blocked_id = initial_tasks[0]["taskId"]
+    assert (
+        client.patch(
+            f"/api/v1/tasks/{blocked_id}",
+            json={"sourceVersion": ver0, "status": "BLOCKED"},
+            headers=headers(client),
+        ).status_code
+        == 200
+    )
+    version_before = stats(client, goal_id)["sourceVersion"]
+    tasks_before = detail(client, goal_id)["tasks"]
+
+    # 1. Proactive heartbeat dispatches outbound briefing into WeChat Simulator.
+    hb_resp = client.post(
+        "/api/v1/channels/heartbeat/dispatch",
+        json={"goalId": goal_id, "forceTick": True},
+        headers=headers(client),
+    )
+    assert hb_resp.status_code == 200, hb_resp.text
+    hb = hb_resp.json()
+    _assert_strict_camel_case(hb)
+    assert hb["dispatched"] is True
+    assert hb["alertCount"] >= 1
+    hb_msg_id = hb["wechatMessage"]["id"]
+
+    # 2. User immediately replies in WeChat Simulator to act on the proactive briefing.
+    sim_resp = client.post(
+        "/api/v1/channels/wechat/simulate",
+        json={"text": "帮我把受阻任务拆成5分钟微步", "goalId": goal_id},
+        headers=headers(client),
+    )
+    assert sim_resp.status_code == 200, sim_resp.text
+    sim = sim_resp.json()
+    _assert_strict_camel_case(sim)
+    assert sim["intent"] == "friction_break"
+    assert sim["confirmed"] is False
+    assert sim["proposalId"] is not None
+
+    # Hard invariant: neither heartbeat nor unconfirmed simulator reply mutates goals/tasks.
+    assert stats(client, goal_id)["sourceVersion"] == version_before
+    assert detail(client, goal_id)["tasks"] == tasks_before
+
+    # 3. GET /status preserves both the proactive heartbeat message and the simulator exchange.
+    status_data = client.get("/api/v1/channels/wechat/status", headers=headers(client)).json()
+    _assert_strict_camel_case(status_data)
+    msg_ids = [m["id"] for m in status_data["recentMessages"]]
+    assert hb_msg_id in msg_ids
+    assert any(m["proposalId"] == sim["proposalId"] for m in status_data["recentMessages"])

@@ -30,6 +30,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.config import Settings
 from app.core.db import session_scope
@@ -52,8 +53,10 @@ from app.services.channels.approval.phrases import (
     match_approval_utterance,
 )
 from app.services.channels.approval.tiers import ApprovalPolicy
+from app.services.cognitive_twin import build_cognitive_profile, resolve_user_zone
 from app.services.confirm import run_confirmation
 from app.services.friction_breaker import generate_micro_steps
+from app.services.patrol import run_patrol
 from app.services.planning import (
     capture_source,
     design_plan,
@@ -228,6 +231,25 @@ class SimulateOutcome(BaseModel):
     confirmed: bool = False
     sourceVersion: str | None = None
     confirmTelemetry: dict[str, Any] | None = None
+
+
+class HeartbeatWechatMessage(BaseModel):
+    """Outbound proactive heartbeat message matching WechatRecentMessageOut (§5.2 & §6.3)."""
+
+    id: str
+    direction: Literal["out"] = "out"
+    text: str
+    proposalId: str | None = None
+    createdAt: str
+
+
+class HeartbeatDispatchOutcome(BaseModel):
+    """Response payload for POST /api/v1/channels/heartbeat/dispatch (§6.3)."""
+
+    dispatched: bool = True
+    alertCount: int
+    wechatMessage: HeartbeatWechatMessage
+    brief: str
 
 
 def _user_today(user: User) -> date:
@@ -1811,12 +1833,391 @@ def get_wechat_status_snapshot(
         }
 
 
+def _heartbeat_greeting(local_hour: int) -> str:
+    if 5 <= local_hour <= 11:
+        return "早安"
+    if 12 <= local_hour <= 13:
+        return "午安"
+    if 14 <= local_hour <= 17:
+        return "下午好"
+    if 18 <= local_hour <= 22:
+        return "晚上好"
+    return "夜深了，辛苦啦"
+
+
+def _alert_matches_goal(alert_item: dict[str, Any], goal_public_id: str) -> bool:
+    alert_goal_id = alert_item.get("goalId")
+    if alert_goal_id is not None:
+        return str(alert_goal_id) == goal_public_id
+    action = alert_item.get("suggestedAction")
+    payload = action.get("payload") if isinstance(action, dict) else None
+    by_goal = payload.get("byGoal") if isinstance(payload, dict) else None
+    if isinstance(by_goal, dict) and by_goal:
+        return goal_public_id in by_goal
+    return True
+
+
+def _alert_created_ts(alert_item: dict[str, Any]) -> float:
+    raw = alert_item.get("createdAt")
+    if isinstance(raw, datetime):
+        return raw.timestamp()
+    if isinstance(raw, str) and raw:
+        try:
+            return datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return 0.0
+    return 0.0
+
+
+def _compose_heartbeat_brief(
+    *,
+    local_now: datetime,
+    today: date,
+    scoped_goal_title: str | None,
+    scoped_goal_public_id: str | None,
+    alerts: list[dict[str, Any]],
+    profile: dict[str, Any],
+    task_rows: list[tuple[Task, Goal]],
+) -> str:
+    """Compose a warm, grounded Chinese proactive patrol briefing for WeChat."""
+
+    greeting = _heartbeat_greeting(local_now.hour)
+    today_iso = today.isoformat()
+    tomorrow = today + timedelta(days=1)
+    week_horizon = today + timedelta(days=7)
+
+    scope_prefix = (
+        f"针对目标「{_clip(scoped_goal_title, 24)}」"
+        if scoped_goal_title is not None
+        else ""
+    )
+
+    lines: list[str] = []
+    if alerts:
+        lines.append(
+            f"🔔 {greeting}，刚刚{scope_prefix}帮你完成了一次主动巡检（{today_iso}），"
+            f"发现 {len(alerts)} 条需要留意的提醒："
+        )
+        for alert in alerts[:3]:
+            sev = str(alert.get("severity") or "info")
+            sev_cn = _SEVERITY_LABELS.get(sev, sev)
+            title = _clip(str(alert.get("title") or "巡检提醒"), 52)
+            summary = _clip(str(alert.get("summary") or "").strip(), 72)
+            if summary:
+                lines.append(f"• [{sev_cn}] {title} — {summary}")
+            else:
+                lines.append(f"• [{sev_cn}] {title}")
+        if len(alerts) > 3:
+            lines.append(f"• 另有 {len(alerts) - 3} 条巡检提醒可在工作台「Agent 中枢」查看。")
+    else:
+        lines.append(
+            f"✨ {greeting}，刚刚{scope_prefix}帮你完成了一次主动巡检（{today_iso}），"
+            "目前没有风险告警，整体节奏很稳！"
+        )
+
+    # Grounded task rhythm summary
+    incomplete_rows = [(t, g) for t, g in task_rows if t.status != "COMPLETED"]
+    completed_count = len(task_rows) - len(incomplete_rows)
+    blocked_rows = [(t, g) for t, g in incomplete_rows if t.status == "BLOCKED"]
+    overdue_rows = [
+        (t, g) for t, g in incomplete_rows if t.due_date is not None and t.due_date < today
+    ]
+    due_today_rows = [
+        (t, g) for t, g in incomplete_rows if t.due_date is not None and t.due_date == today
+    ]
+    due_tomorrow_rows = [
+        (t, g) for t, g in incomplete_rows if t.due_date is not None and t.due_date == tomorrow
+    ]
+    in_progress_rows = [(t, g) for t, g in incomplete_rows if t.status == "IN_PROGRESS"]
+
+    if incomplete_rows:
+        summary_bits: list[str] = []
+        if blocked_rows:
+            summary_bits.append(f"受阻 {len(blocked_rows)} 项")
+        if overdue_rows:
+            summary_bits.append(f"逾期 {len(overdue_rows)} 项")
+        if due_today_rows:
+            summary_bits.append(f"今日到期 {len(due_today_rows)} 项")
+        if due_tomorrow_rows:
+            summary_bits.append(f"明日到期 {len(due_tomorrow_rows)} 项")
+        if not summary_bits and in_progress_rows:
+            summary_bits.append(f"进行中 {len(in_progress_rows)} 项")
+
+        detail_suffix = f"（{'、'.join(summary_bits)}）" if summary_bits else ""
+        lines.append(f"📌 近期任务节奏：当前有 {len(incomplete_rows)} 项未完成任务{detail_suffix}：")
+
+        def _focus_sort_key(item: tuple[Task, Goal]) -> tuple[int, date, int]:
+            task, _ = item
+            if task.status == "BLOCKED":
+                bucket = 0
+            elif task.due_date is not None and task.due_date < today:
+                bucket = 1
+            elif task.due_date is not None and task.due_date == today:
+                bucket = 2
+            elif task.due_date is not None and task.due_date == tomorrow:
+                bucket = 3
+            elif task.status == "IN_PROGRESS":
+                bucket = 4
+            elif task.due_date is not None and task.due_date <= week_horizon:
+                bucket = 5
+            else:
+                bucket = 6
+            return (bucket, task.due_date or date(9999, 12, 31), -task.planned_minutes)
+
+        ranked_tasks = sorted(incomplete_rows, key=_focus_sort_key)
+        multi_goal = (scoped_goal_public_id is None) and len({g.id for _, g in incomplete_rows}) > 1
+        for task, task_goal in ranked_tasks[:3]:
+            if task.status == "BLOCKED":
+                tag = "受阻"
+            elif task.due_date is not None and task.due_date < today:
+                tag = f"逾期{(today - task.due_date).days}天"
+            elif task.due_date is not None and task.due_date == today:
+                tag = "今日到期"
+            elif task.due_date is not None and task.due_date == tomorrow:
+                tag = "明日到期"
+            elif task.status == "IN_PROGRESS":
+                tag = "进行中"
+            else:
+                tag = "即将推进"
+            due_part = task.due_date.isoformat() if task.due_date else "弹性排期"
+            goal_part = f"｜{_clip(task_goal.title, 14)}" if multi_goal else ""
+            lines.append(
+                f"• [{tag}] {_clip(task.title, 34)}（{due_part} · {task.planned_minutes}m{goal_part}）"
+            )
+    elif completed_count > 0:
+        lines.append(f"📌 近期任务节奏：当前 {completed_count} 项任务已全部收官，继续保持这份手感！")
+    else:
+        lines.append("📌 近期任务节奏：目前还没有进行中的任务，随时可以在工作台新建目标并排期。")
+
+    # Cognitive twin insights
+    sample_count = int(profile.get("sampleCount") or 0)
+    optimism_ratio = float(profile.get("optimismRatio") or 1.0)
+    deferral_rate = float(profile.get("deferralRateOver90m") or 0.0)
+    golden_windows = [str(w) for w in (profile.get("goldenWindows") or []) if w]
+    raw_friction = [
+        item
+        for item in (profile.get("frictionCandidates") or [])
+        if isinstance(item, dict)
+        and (
+            scoped_goal_public_id is None
+            or str(item.get("goalId") or "") == scoped_goal_public_id
+        )
+    ]
+
+    insight_parts: list[str] = []
+    if sample_count > 0:
+        if optimism_ratio >= 1.15:
+            insight_parts.append(
+                f"你的估时偏差系数约 {optimism_ratio:.2f}x（实耗常略高于预估），建议给重点任务多留缓冲"
+            )
+        elif optimism_ratio <= 0.85:
+            insight_parts.append(
+                f"你的估时偏差系数约 {optimism_ratio:.2f}x，执行效率高于预期，状态很棒"
+            )
+        else:
+            insight_parts.append(f"你的估时偏差系数约 {optimism_ratio:.2f}x，时间把握很稳")
+    else:
+        insight_parts.append(
+            f"当前估时样本尚在积累（基线系数 {optimism_ratio:.2f}x），多记录实耗时我会帮你校准得更准"
+        )
+
+    if golden_windows:
+        insight_parts.append(
+            f"黄金专注时段在 {' / '.join(golden_windows[:2])}，最适合攻坚高脑力任务"
+        )
+
+    if raw_friction:
+        top_friction = raw_friction[0]
+        f_title = _clip(str(top_friction.get("title") or "高阻力任务"), 22)
+        f_mins = int(top_friction.get("plannedMinutes") or 0)
+        f_reason = _clip(str(top_friction.get("reason") or "启动阻力偏高"), 36)
+        insight_parts.append(f"高阻力提示：「{f_title}」（{f_mins}m，{f_reason}）")
+    elif deferral_rate >= 0.4:
+        insight_parts.append(
+            f"超过 90m 的大任务顺延率约 {int(round(deferral_rate * 100))}%，拆小一步更容易进入状态"
+        )
+
+    if insight_parts:
+        lines.append("🧠 认知洞察：" + "；".join(insight_parts) + "。")
+
+    # Actionable WeChat simulator reply suggestions
+    alert_codes = {str(a.get("ruleCode") or "") for a in alerts}
+    has_friction_signal = bool(
+        blocked_rows
+        or raw_friction
+        or ("BLOCKED_CASCADE" in alert_codes)
+        or ("CHRONIC_DEFERRAL" in alert_codes)
+    )
+    has_schedule_signal = bool(
+        overdue_rows
+        or due_tomorrow_rows
+        or ("DEADLINE_RISK" in alert_codes)
+        or ("CROSS_GOAL_OVERLOAD" in alert_codes)
+    )
+
+    if has_friction_signal:
+        lines.append(
+            "💬 下一步可直接回复：「帮我把受阻任务拆成5分钟微步」或「今天只学了30分钟，把后面两天顺延」"
+            "（调整均先生成待审提案，等你回复「确认执行」才落库）。"
+        )
+    elif has_schedule_signal:
+        lines.append(
+            "💬 下一步可直接回复：「今天只学了30分钟，把后面两天顺延」或「帮我把受阻任务拆成5分钟微步」"
+            "（调整均先生成待审提案，等你回复「确认执行」才落库）。"
+        )
+    else:
+        lines.append(
+            "💬 随时可以在这里回复「看看今天的告警和待办」、「今天只学了30分钟，把后面两天顺延」"
+            "或「帮我把受阻任务拆成5分钟微步」，我会先为你拟好待审提案。"
+        )
+
+    return _clip("\n".join(lines), 1480)
+
+
+def dispatch_heartbeat_to_wechat(
+    session: Session,
+    user: User,
+    *,
+    force_tick: bool = True,
+    goal_public_id: str | None = None,
+) -> HeartbeatDispatchOutcome:
+    """Run proactive patrol + cognitive profiling and push a briefing to WeChat Simulator.
+
+    Hard invariants:
+    - Strictly scoped to ``user.id`` (cross-user or missing ``goal_public_id`` raises 404).
+    - NEVER mutates ``goals``, ``stages``, ``tasks``, ``execution_logs``, or ``goals.revision``.
+    - Flushes ``WechatBinding`` changes on ``session`` so the caller's ``session_scope`` commits.
+    """
+
+    scoped_goal_id: int | None = None
+    scoped_goal_public_id: str | None = None
+    scoped_goal_title: str | None = None
+    if goal_public_id:
+        scoped_goal = session.execute(
+            select(Goal).where(
+                Goal.public_id == goal_public_id,
+                Goal.user_id == user.id,
+            )
+        ).scalar_one_or_none()
+        if scoped_goal is None:
+            raise ApiError(404, "RESOURCE_NOT_FOUND", "The goal does not exist.")
+        scoped_goal_id = scoped_goal.id
+        scoped_goal_public_id = scoped_goal.public_id
+        scoped_goal_title = scoped_goal.title
+
+    now = datetime.now(UTC)
+    zone = resolve_user_zone(user.timezone)
+    local_now = now.astimezone(zone)
+    today = local_now.date()
+
+    # 1. Real proactive patrol scan (strictly scoped to user.id)
+    patrol_result = run_patrol(
+        session,
+        user,
+        tick=force_tick,
+        force=force_tick,
+        now=now,
+    )
+    raw_alerts: list[dict[str, Any]] = [
+        item for item in (patrol_result.get("items") or []) if isinstance(item, dict)
+    ]
+    if scoped_goal_public_id is not None:
+        alerts = [
+            item for item in raw_alerts if _alert_matches_goal(item, scoped_goal_public_id)
+        ]
+    else:
+        alerts = raw_alerts
+
+    alerts.sort(
+        key=lambda item: (
+            _SEVERITY_RANK.get(str(item.get("severity") or ""), 9),
+            -_alert_created_ts(item),
+        )
+    )
+
+    # 2. Real cognitive twin profile (read-only, strictly scoped to user.id)
+    profile = build_cognitive_profile(
+        session,
+        user.id,
+        user_timezone=user.timezone,
+        now=now,
+    )
+
+    # 3. Grounded read-only task query (scoped to user.id and optional goal)
+    task_stmt = (
+        select(Task, Goal)
+        .join(Goal, Goal.id == Task.goal_id)
+        .where(Goal.user_id == user.id)
+        .order_by(Task.id.asc())
+    )
+    if scoped_goal_id is not None:
+        task_stmt = task_stmt.where(Goal.id == scoped_goal_id)
+    task_rows = [(row[0], row[1]) for row in session.execute(task_stmt).all()]
+
+    # 4. Compose warm, grounded Chinese briefing
+    brief = _compose_heartbeat_brief(
+        local_now=local_now,
+        today=today,
+        scoped_goal_title=scoped_goal_title,
+        scoped_goal_public_id=scoped_goal_public_id,
+        alerts=alerts,
+        profile=profile,
+        task_rows=task_rows,
+    )
+
+    # 5. Load or create WechatBinding without downgrading an existing binding
+    binding = session.execute(
+        select(WechatBinding).where(WechatBinding.user_id == user.id)
+    ).scalar_one_or_none()
+    if binding is None:
+        binding = WechatBinding(
+            user_id=user.id,
+            mode="SIMULATOR",
+            status="BOUND",
+            display_name=DEFAULT_SIMULATOR_DISPLAY_NAME,
+            recent_messages=[],
+            last_active_at=now,
+        )
+        session.add(binding)
+        session.flush()
+    else:
+        if binding.mode == "SIMULATOR" and binding.status == "UNBOUND":
+            binding.status = "BOUND"
+        if not binding.display_name:
+            binding.display_name = DEFAULT_SIMULATOR_DISPLAY_NAME
+
+    wechat_message = HeartbeatWechatMessage(
+        id=new_public_id(),
+        direction="out",
+        text=brief,
+        proposalId=None,
+        createdAt=now.isoformat(),
+    )
+    existing = list(binding.recent_messages or [])
+    existing.append(wechat_message.model_dump())
+    binding.recent_messages = existing[-MAX_RECENT_MESSAGES:]
+    flag_modified(binding, "recent_messages")
+    binding.last_active_at = now
+    binding.updated_at = now
+    session.flush()
+
+    return HeartbeatDispatchOutcome(
+        dispatched=True,
+        alertCount=len(alerts),
+        wechatMessage=wechat_message,
+        brief=brief,
+    )
+
+
 __all__ = [
     "CONFIRM_PHRASE",
     "ActionCardResult",
+    "HeartbeatDispatchOutcome",
+    "HeartbeatWechatMessage",
     "SimulateOutcome",
     "WechatIntent",
     "classify_intent",
+    "dispatch_heartbeat_to_wechat",
     "get_wechat_status_snapshot",
     "parse_confirmation_utterance",
     "simulate_wechat_message",

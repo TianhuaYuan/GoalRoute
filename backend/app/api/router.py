@@ -19,6 +19,8 @@ from app.api.routes.execution_logs import router as execution_logs_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
 from app.api.routes.learning_review import router as learning_review_router
+from app.api.routes.mcp_a2a import root_router as mcp_a2a_root_router
+from app.api.routes.mcp_a2a import v1_router as mcp_a2a_v1_router
 from app.api.routes.memory import router as memory_router
 from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
@@ -66,3 +68,6 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(learning_review_router, prefix="/api/v1")
     # GoalRoute 3.0 B2: Sleep-time dream consolidation and personal SKILL.md cards.
     app.include_router(skills_dream_router, prefix="/api/v1")
+    # GoalRoute 3.0 B3: native MCP JSON-RPC 2.0, A2A agent card, heartbeat -> WeChat.
+    app.include_router(mcp_a2a_root_router)
+    app.include_router(mcp_a2a_v1_router, prefix="/api/v1")
