@@ -47,7 +47,7 @@ from app.services.planning_quality.openokr_quality import (
     ObjectiveInput,
     evaluate_goal,
 )
-from app.services.providers import ProviderError
+from app.services.providers import ProviderError, normalize_provider_name
 from app.services.task_status import ALLOWED_TRANSITIONS
 
 SYSTEM = (
@@ -535,7 +535,7 @@ _EXPLICIT_WRITE_VERBS = ("改为", "改成", "设为", "设置为", "调整为",
 
 def is_simulated(settings: Settings) -> bool:
     """Whether chat runs on the deterministic local model instead of an external LLM."""
-    return (settings.model_provider or "mock").strip().lower() != "openai"
+    return normalize_provider_name(settings.model_provider) != "openai"
 
 
 def _latest_prompt_content(messages: list[ModelMessage]) -> str:

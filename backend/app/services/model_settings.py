@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.models.entities import ModelSetting, ModelSettingsAudit, User
+from app.services.providers import normalize_provider_name
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +128,7 @@ def resolve_model_config(settings: Settings, session: Session | None) -> ModelCo
     provider, provider_source = _pick(
         row.provider if row else None, settings.model_provider, "mock"
     )
+    provider = normalize_provider_name(provider)
     base_url, base_url_source = _pick(row.base_url if row else None, settings.model_base_url)
     model_name, model_name_source = _pick(
         row.model_name if row else None, settings.model_name
@@ -308,7 +310,7 @@ def save_model_config(
     override is visible even when the effective value stays the same.
     """
 
-    normalized_provider = provider.strip().lower()
+    normalized_provider = normalize_provider_name(provider) if provider.strip() else ""
     if normalized_provider not in PROVIDER_CHOICES:
         raise ApiError(
             400,

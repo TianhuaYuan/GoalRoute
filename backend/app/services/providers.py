@@ -35,6 +35,34 @@ logger = logging.getLogger(__name__)
 OPERATIONS = frozenset({"CREATE", "UPDATE", "KEEP", "DELETE"})
 ENTITY_TYPES = frozenset({"STAGE", "TASK"})
 PROVIDER_NAMES = frozenset({"mock", "deterministic", "openai"})
+OPENAI_COMPATIBLE_ALIASES = frozenset(
+    {
+        "deepseek",
+        "qwen",
+        "dashscope",
+        "zhipu",
+        "glm",
+        "siliconflow",
+        "moonshot",
+        "kimi",
+        "doubao",
+        "volcengine",
+        "minimax",
+        "openrouter",
+        "ollama",
+        "vllm",
+        "openai-compatible",
+    }
+)
+
+
+def normalize_provider_name(raw: str | None) -> str:
+    """Map known OpenAI-compatible vendor names (e.g. deepseek, qwen) to 'openai'."""
+
+    name = (raw or "mock").strip().lower()
+    if name in OPENAI_COMPATIBLE_ALIASES:
+        return "openai"
+    return name
 
 SYSTEM_PROMPT = """你是 GoalRoute 的计划生成器。根据用户目标与现有计划，输出一个 JSON 对象。
 
@@ -640,7 +668,7 @@ def _parse_json_object(text: str) -> Any:
 
 
 def build_provider(settings: Settings) -> PlanProvider:
-    name = (settings.model_provider or "mock").strip().lower()
+    name = normalize_provider_name(settings.model_provider)
     if name not in PROVIDER_NAMES:
         raise ProviderError(f"unknown MODEL_PROVIDER: {settings.model_provider!r}")
     if name in {"mock", "deterministic"}:
