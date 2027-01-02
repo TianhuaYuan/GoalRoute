@@ -1,6 +1,6 @@
-"""ORM models for GoalRoute 2.0 B2: temporal user memory items and patrol alerts.
+"""ORM models for GoalRoute 2.0/3.0 B2: temporal memory, patrol alerts, personal skills.
 
-Schema contract: docs/design/20-GoalRoute2.0共享契约.md (§2 migration 0012).
+Schema contract: docs/design/20-GoalRoute2.0共享契约.md (§2 migration 0012 & §6.2 migration 0014).
 """
 
 from __future__ import annotations
@@ -10,13 +10,16 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
     Index,
     Integer,
+    String,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -136,11 +139,76 @@ class PatrolAlert(IdMixin, Base):
     )
 
 
+class PersonalSkill(IdMixin, Base):
+    """Distilled personal execution method card (SKILL.md) owned by a single user."""
+
+    __tablename__ = "personal_skills"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    slug: Mapped[str] = mapped_column(String(80), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    trigger_condition: Mapped[str] = mapped_column(Text, nullable=False)
+    strategy: Mapped[str] = mapped_column(Text, nullable=False)
+    markdown_body: Mapped[str] = mapped_column(Text, nullable=False)
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("true"), default=True
+    )
+    confidence: Mapped[float] = mapped_column(
+        Float, nullable=False, server_default=text("0.8"), default=0.8
+    )
+    source_log_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0"), default=0
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
+        onupdate=text("now()"),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "char_length(slug) >= 1 AND char_length(slug) <= 80",
+            name="slug_length",
+        ),
+        CheckConstraint(
+            "char_length(title) >= 1 AND char_length(title) <= 200",
+            name="title_length",
+        ),
+        CheckConstraint(
+            "char_length(trigger_condition) >= 1 AND char_length(trigger_condition) <= 1000",
+            name="trigger_condition_length",
+        ),
+        CheckConstraint(
+            "char_length(strategy) >= 1 AND char_length(strategy) <= 2000",
+            name="strategy_length",
+        ),
+        CheckConstraint(
+            "char_length(markdown_body) >= 1 AND char_length(markdown_body) <= 16000",
+            name="markdown_body_length",
+        ),
+        CheckConstraint("confidence >= 0.0 AND confidence <= 1.0", name="confidence_range"),
+        CheckConstraint(
+            "source_log_count >= 0",
+            name="source_log_count_non_negative",
+        ),
+        UniqueConstraint("user_id", "slug", name="uq_personal_skills_user_id_slug"),
+        Index("ix_personal_skills_user_id", "user_id"),
+        Index("ix_personal_skills_user_id_updated_at", "user_id", "updated_at"),
+    )
+
+
 __all__ = [
     "MEMORY_KINDS",
     "PATROL_ALERT_STATUSES",
     "PATROL_RULE_CODES",
     "PATROL_SEVERITIES",
     "PatrolAlert",
+    "PersonalSkill",
     "UserMemoryItem",
 ]

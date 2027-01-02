@@ -6,7 +6,7 @@ autogenerate sees the full schema. Table and column definitions live in
 """
 
 from app.models import agent_memory, channels_telemetry, entities  # noqa: F401  (registers tables on Base.metadata)
-from app.models.agent_memory import PatrolAlert, UserMemoryItem
+from app.models.agent_memory import PatrolAlert, PersonalSkill, UserMemoryItem
 from app.models.base import Base, new_public_id
 from app.models.channels_telemetry import (
     PendingTelemetryRecord,
@@ -18,6 +18,7 @@ __all__ = [
     "Base",
     "PatrolAlert",
     "PendingTelemetryRecord",
+    "PersonalSkill",
     "ReviewCard",
     "UserMemoryItem",
     "WechatBinding",

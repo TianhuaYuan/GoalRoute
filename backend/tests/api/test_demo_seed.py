@@ -19,7 +19,9 @@ from app.core.config import Settings
 from app.core.db import session_scope
 from app.core.timezone import USER_TIMEZONE
 from app.main import create_app
+from app.models.agent_memory import PersonalSkill
 from app.models.entities import Stage, Task
+from app.services.dream_consolidator import render_skill_markdown
 from app.services.patrol import reset_patrol_cooldown
 
 CSRF_COOKIE = "XSRF-TOKEN"
@@ -74,6 +76,7 @@ def _cleanup(app: FastAPI, emails: list[str]) -> None:
                 continue
 
             for table in (
+                "personal_skills",
                 "patrol_alerts",
                 "user_memory_items",
                 "pending_telemetry_records",
@@ -264,7 +267,7 @@ def test_seed_populates_full_20_experience_and_b2_endpoints(
     assert body["taskCount"] >= 20
     assert body["logCount"] >= 15
 
-    # 1) 3 dynamic-date goals (no hardcoded past dates)
+    # 1) 3 dynamic-date goals (no hardcoded past dates) & flagship goal unambiguously at index 0
     goals = client.get("/api/v1/goals", headers=_headers(client)).json()
     assert len(goals) == 3
     assert all(goal["title"].startswith(DEMO_PREFIX) for goal in goals)
@@ -272,9 +275,11 @@ def test_seed_populates_full_20_experience_and_b2_endpoints(
         assert goal["dueDate"] is not None
         assert goal["dueDate"] >= today.isoformat()
 
-    python_goal = next(goal for goal in goals if "Python" in goal["title"])
-    python_goal_id = python_goal["goalId"]
-    assert python_goal["sourceVersion"] == "sv-4"
+    flagship_goal = goals[0]
+    assert "Python" in flagship_goal["title"]
+    assert flagship_goal["goalId"] == body["goalIds"][0]
+    python_goal_id = flagship_goal["goalId"]
+    assert flagship_goal["sourceVersion"] == "sv-4"
 
     detail = client.get(f"/api/v1/goals/{python_goal_id}", headers=_headers(client)).json()
     assert len(detail["stages"]) == 4
@@ -452,6 +457,15 @@ def test_seed_populates_full_20_experience_and_b2_endpoints(
     assert len(cards_body["items"]) == 4
     assert all(card["dueDate"] == today.isoformat() for card in cards_body["items"])
 
+    # 10) Personal Skills: 2 pre-seeded Chinese SKILL.md demo cards immediately available
+    skills_resp = client.get("/api/v1/assistant/skills")
+    assert skills_resp.status_code == 200, skills_resp.text
+    skill_items = skills_resp.json()["items"]
+    assert len(skill_items) == 2
+    assert all(item["slug"].startswith("demo-") for item in skill_items)
+    assert all(item["enabled"] is True for item in skill_items)
+    assert all(isinstance(item["markdownBody"], str) and item["markdownBody"].strip() for item in skill_items)
+
 
 def test_seed_idempotency_and_reset_preserves_user_data_across_all_20_entities(
     demo_client: tuple[FastAPI, TestClient, list[str]],
@@ -476,12 +490,11 @@ def test_seed_idempotency_and_reset_preserves_user_data_across_all_20_entities(
     own_goal_id = own_goal_resp.json()["goalId"]
 
     with session_scope(app.state.session_factory) as session:
-        own_goal_pk = int(
-            session.execute(
-                text("SELECT id FROM goals WHERE public_id = :pid"),
-                {"pid": own_goal_id},
-            ).scalar_one()
-        )
+        own_goal_row = session.execute(
+            text("SELECT id, user_id FROM goals WHERE public_id = :pid"),
+            {"pid": own_goal_id},
+        ).one()
+        own_goal_pk, own_user_pk = int(own_goal_row[0]), int(own_goal_row[1])
         own_stage = Stage(goal_id=own_goal_pk, title="用户自建阶段", order_index=1)
         session.add(own_stage)
         session.flush()
@@ -496,6 +509,27 @@ def test_seed_idempotency_and_reset_preserves_user_data_across_all_20_entities(
             completion_criteria="解除阻塞",
         )
         session.add(own_blocked_task)
+        own_skill = PersonalSkill(
+            user_id=own_user_pk,
+            slug="user-custom-focus",
+            title="用户自建专注方法卡",
+            trigger_condition="进行每周架构评审前",
+            strategy="先用 15 分钟写下核心决策问题，再进入 45 分钟深潜评审。",
+            markdown_body=render_skill_markdown(
+                slug="user-custom-focus",
+                title="用户自建专注方法卡",
+                trigger_condition="进行每周架构评审前",
+                strategy="先用 15 分钟写下核心决策问题，再进入 45 分钟深潜评审。",
+                confidence=0.9,
+                source_log_count=3,
+            ),
+            enabled=True,
+            confidence=0.9,
+            source_log_count=3,
+        )
+        session.add(own_skill)
+        session.flush()
+        own_skill_id = own_skill.public_id
         session.commit()
 
     # Generate user's own BLOCKED_CASCADE patrol alert before seeding demo
@@ -581,6 +615,7 @@ def test_seed_idempotency_and_reset_preserves_user_data_across_all_20_entities(
     assert len(client.get("/api/v1/memory/graph").json()["nodes"]) == 7
     assert len(client.get("/api/v1/telemetry/pending").json()["items"]) == 4
     assert client.get("/api/v1/learning/review-cards/due").json()["dueCount"] == 6
+    assert len(client.get("/api/v1/assistant/skills").json()["items"]) == 3
 
     # Re-seed must be 100% idempotent (replace demo data cleanly, never duplicate)
     second_seed = client.post("/api/v1/demo/seed", headers=_headers(client))
@@ -590,6 +625,7 @@ def test_seed_idempotency_and_reset_preserves_user_data_across_all_20_entities(
     assert len(client.get("/api/v1/memory/graph").json()["nodes"]) == 7
     assert len(client.get("/api/v1/telemetry/pending").json()["items"]) == 4
     assert client.get("/api/v1/learning/review-cards/due").json()["dueCount"] == 6
+    assert len(client.get("/api/v1/assistant/skills").json()["items"]) == 3
 
     # Run patrol on the mixed portfolio so demo alerts get refreshed in-place (preserving demoSeed)
     mixed_patrol = client.post("/api/v1/assistant/patrol/run", headers=_headers(client))
@@ -618,6 +654,10 @@ def test_seed_idempotency_and_reset_preserves_user_data_across_all_20_entities(
     remaining_cards = client.get("/api/v1/learning/review-cards/due").json()
     assert remaining_cards["dueCount"] == 2
     assert {card["cardId"] for card in remaining_cards["items"]} == own_card_ids
+
+    remaining_skills = client.get("/api/v1/assistant/skills").json()["items"]
+    assert [item["skillId"] for item in remaining_skills] == [own_skill_id]
+    assert [item["slug"] for item in remaining_skills] == ["user-custom-focus"]
 
     # Second reset when no demo data remains is a clean no-op
     reset_again = client.post("/api/v1/demo/reset", headers=_headers(client))
