@@ -19,12 +19,14 @@ import hashlib
 import json
 import re
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
@@ -563,11 +565,113 @@ def _ics_priority_value(priority: str) -> int:
     return 5
 
 
+def authenticate_calendar_ics_token(
+    session: Session,
+    token: str,
+    *,
+    now: datetime | None = None,
+) -> User:
+    """Authenticate a Personal Access Token (``?token=gr_pat_...``) for calendar.ics.
+
+    Validates ``hashlib.sha256(token.encode("utf-8")).hexdigest()`` against
+    ``personal_access_tokens`` where ``revoked_at IS NULL`` and
+    ``scope IN ('calendar_ics', 'all')``, updating ``last_used_at`` on success.
+    Gracefully degrades to ``401 AUTH_REQUIRED`` (never ``500``) when the
+    ``personal_access_tokens`` table has not been migrated yet.
+    """
+
+    if not isinstance(token, str) or not token.strip():
+        raise ApiError(401, "AUTH_REQUIRED", "Authentication is required.")
+
+    hashed = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    current_utc = _ensure_utc(now) if now is not None else datetime.now(UTC)
+
+    try:
+        row = session.execute(
+            text(
+                "SELECT id, user_id "
+                "FROM personal_access_tokens "
+                "WHERE token_hash = :token_hash "
+                "  AND revoked_at IS NULL "
+                "  AND scope IN ('calendar_ics', 'all') "
+                "LIMIT 1"
+            ),
+            {"token_hash": hashed},
+        ).first()
+    except (ProgrammingError, OperationalError):
+        session.rollback()
+        raise ApiError(401, "AUTH_REQUIRED", "Authentication is required.") from None
+
+    if row is None:
+        raise ApiError(401, "AUTH_REQUIRED", "Authentication is required.")
+
+    token_id = int(row[0])
+    user_id = int(row[1])
+
+    try:
+        session.execute(
+            text(
+                "UPDATE personal_access_tokens "
+                "SET last_used_at = :now "
+                "WHERE id = :token_id"
+            ),
+            {"now": current_utc, "token_id": token_id},
+        )
+    except (ProgrammingError, OperationalError):
+        session.rollback()
+        raise ApiError(401, "AUTH_REQUIRED", "Authentication is required.") from None
+
+    user = session.get(User, user_id)
+    if user is None:
+        session.rollback()
+        raise ApiError(401, "AUTH_REQUIRED", "Authentication is required.")
+
+    return user
+
+
+def _resolve_active_goals(
+    session: Session,
+    *,
+    user_id: int,
+    goal_public_id: str | None = None,
+    goal_public_ids: Sequence[str] | None = None,
+) -> list[Goal]:
+    """Resolve user-owned active goals with strict cross-user 404 isolation."""
+
+    requested_ids: list[str] = []
+    seen_ids: set[str] = set()
+    if goal_public_id is not None:
+        cleaned = goal_public_id.strip()
+        if cleaned and cleaned not in seen_ids:
+            seen_ids.add(cleaned)
+            requested_ids.append(cleaned)
+    if goal_public_ids is not None:
+        for raw_pid in goal_public_ids:
+            cleaned = str(raw_pid).strip()
+            if cleaned and cleaned not in seen_ids:
+                seen_ids.add(cleaned)
+                requested_ids.append(cleaned)
+
+    if requested_ids:
+        resolved: list[Goal] = []
+        for pid in requested_ids:
+            owned_goal = resolve_owned_goal(session, pid, user_id)
+            if not _is_goal_archived(owned_goal):
+                resolved.append(owned_goal)
+        return resolved
+
+    all_goals = session.execute(
+        select(Goal).where(Goal.user_id == user_id).order_by(Goal.id.asc())
+    ).scalars().all()
+    return [g for g in all_goals if not _is_goal_archived(g)]
+
+
 def export_user_calendar_ics(
     session: Session,
     *,
     user: User,
     goal_public_id: str | None = None,
+    goal_public_ids: Sequence[str] | None = None,
     now: datetime | None = None,
 ) -> str:
     """Export the authenticated user's tasks as a standard RFC 5545 iCalendar string."""
@@ -577,16 +681,13 @@ def export_user_calendar_ics(
     dtstamp = current_utc.strftime("%Y%m%dT%H%M%SZ")
     tz_name = str(getattr(zone, "key", "") or user.timezone or "Asia/Shanghai")
 
-    if goal_public_id is not None:
-        owned_goal = resolve_owned_goal(session, goal_public_id, user.id)
-        goals = [] if _is_goal_archived(owned_goal) else [owned_goal]
-        cal_name = f"GoalRoute - {owned_goal.title}"
-    else:
-        all_goals = session.execute(
-            select(Goal).where(Goal.user_id == user.id).order_by(Goal.id.asc())
-        ).scalars().all()
-        goals = [g for g in all_goals if not _is_goal_archived(g)]
-        cal_name = "GoalRoute 个人目标日程"
+    goals = _resolve_active_goals(
+        session,
+        user_id=user.id,
+        goal_public_id=goal_public_id,
+        goal_public_ids=goal_public_ids,
+    )
+    cal_name = "GoalRoute 个人执行日程"
 
     goal_by_id: dict[int, Goal] = {g.id: g for g in goals}
     goal_ids = list(goal_by_id.keys())
@@ -627,6 +728,8 @@ def export_user_calendar_ics(
         "METHOD:PUBLISH",
         f"X-WR-CALNAME:{_ics_escape(cal_name)}",
         f"X-WR-TIMEZONE:{_ics_escape(tz_name)}",
+        "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+        "X-PUBLISHED-TTL:PT1H",
     ]
 
     for task in tasks:
@@ -726,6 +829,104 @@ def _allocate_unique_name(
         index += 1
 
 
+def build_upcoming_schedule(
+    session: Session,
+    *,
+    user: User,
+    goal_public_ids: Sequence[str] | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Return the user's real active goals and upcoming unfinished tasks."""
+
+    zone = resolve_user_zone(user.timezone)
+    current_utc = _ensure_utc(now) if now is not None else datetime.now(UTC)
+    today = current_utc.astimezone(zone).date()
+
+    goals = _resolve_active_goals(
+        session,
+        user_id=user.id,
+        goal_public_ids=goal_public_ids,
+    )
+    if not goals:
+        return {"goals": [], "items": []}
+
+    goal_by_id = {g.id: g for g in goals}
+    goal_ids = list(goal_by_id.keys())
+
+    stages = session.execute(
+        select(Stage)
+        .where(Stage.goal_id.in_(goal_ids))
+        .order_by(Stage.goal_id.asc(), Stage.order_index.asc(), Stage.id.asc())
+    ).scalars().all()
+    stage_title_by_id = {s.id: s.title for s in stages}
+
+    unfinished_tasks = list(
+        session.execute(
+            select(Task)
+            .join(Goal, Goal.id == Task.goal_id)
+            .where(
+                Goal.user_id == user.id,
+                Task.goal_id.in_(goal_ids),
+                Task.status != "COMPLETED",
+            )
+            .order_by(Task.id.asc())
+        ).scalars().all()
+    )
+    unfinished_tasks.sort(
+        key=lambda t: (
+            t.due_date is None,
+            t.due_date or date.max,
+            t.goal_id,
+            t.id,
+        )
+    )
+
+    remaining_count_by_goal: dict[int, int] = defaultdict(int)
+    remaining_minutes_by_goal: dict[int, int] = defaultdict(int)
+    items: list[dict[str, Any]] = []
+
+    for task in unfinished_tasks:
+        goal = goal_by_id.get(task.goal_id)
+        if goal is None:
+            continue
+        planned = max(0, int(task.planned_minutes))
+        remaining_count_by_goal[goal.id] += 1
+        remaining_minutes_by_goal[goal.id] += planned
+        items.append(
+            {
+                "taskId": task.public_id,
+                "goalId": goal.public_id,
+                "goalTitle": goal.title,
+                "stageTitle": stage_title_by_id.get(task.stage_id, "默认阶段"),
+                "title": task.title,
+                "status": task.status,
+                "priority": task.priority,
+                "dueDate": task.due_date,
+                "plannedMinutes": planned,
+                "overdue": bool(task.due_date is not None and task.due_date < today),
+            }
+        )
+
+    goal_entries: list[dict[str, Any]] = []
+    for goal in goals:
+        goal_entries.append(
+            {
+                "goalId": goal.public_id,
+                "title": goal.title,
+                "category": goal.category,
+                "dueDate": goal.due_date,
+                "weeklyAvailableMinutes": goal.weekly_available_minutes,
+                "remainingTaskCount": remaining_count_by_goal.get(goal.id, 0),
+                "remainingMinutes": remaining_minutes_by_goal.get(goal.id, 0),
+            }
+        )
+
+    return {
+        "goals": goal_entries,
+        "items": items,
+    }
+
+
 def _build_sankey_graph(
     *,
     goals: list[Goal],
@@ -733,9 +934,14 @@ def _build_sankey_graph(
     tasks: list[Task],
     actual_by_task: dict[int, int],
 ) -> dict[str, list[dict[str, Any]]]:
-    """Build a strict 3-layer acyclic Sankey DAG: goal -> stage -> outcome."""
+    """Build a strict 3-layer acyclic Sankey DAG: goal -> stage -> outcome.
 
-    if not goals or not tasks:
+    Covers ALL active goals of the user (including goals not yet broken into
+    tasks, via a deterministic ``待拆解 -> 待开始`` path) with zero duplicate or
+    dangling node references.
+    """
+
+    if not goals:
         return {"nodes": [], "links": []}
 
     goal_by_id = {g.id: g for g in goals}
@@ -810,6 +1016,28 @@ def _build_sankey_graph(
             active_stages.append(s_name)
         active_outcomes_set.add(outcome_name)
 
+    # Ensure every active goal is represented in the Sankey portfolio even if
+    # it has not yet been broken down into tasks.
+    for goal in goals:
+        g_name = goal_node_name[goal.id]
+        if g_name in active_goals_set:
+            continue
+        s_name = _allocate_unique_name(
+            f"{g_name} · 待拆解",
+            used_names,
+            fallback_suffix=f"P{goal.id}",
+        )
+        outcome_name = _OUTCOME_LABELS["TODO"]
+        weight = max(1, int(goal.weekly_available_minutes or 30))
+        goal_to_stage[(g_name, s_name)] += weight
+        stage_to_outcome[(s_name, outcome_name)] += weight
+        active_goals_set.add(g_name)
+        active_goals.append(g_name)
+        if s_name not in active_stages_set:
+            active_stages_set.add(s_name)
+            active_stages.append(s_name)
+        active_outcomes_set.add(outcome_name)
+
     if not goal_to_stage or not stage_to_outcome:
         return {"nodes": [], "links": []}
 
@@ -833,12 +1061,49 @@ def _build_sankey_graph(
     return {"nodes": nodes, "links": links}
 
 
+def _build_warm_growth_comment(
+    *,
+    goal_count: int,
+    total_focus_minutes: int,
+    completed_tasks: int,
+    streak_days: int,
+) -> str:
+    """Return a single warm, encouraging Chinese growth sentence with zero dev jargon."""
+
+    if total_focus_minutes > 0 and completed_tasks > 0:
+        if streak_days >= 3:
+            return (
+                f"连续 {streak_days} 天保持行动、累计专注 {total_focus_minutes} 分钟并完成 "
+                f"{completed_tasks} 项任务，你正在用稳健的日常节律把长期目标一步步变成现实。"
+            )
+        return (
+            f"本周期你累计专注 {total_focus_minutes} 分钟并拿下 {completed_tasks} 项任务，"
+            "每一次扎实推进都在让远期目标变得触手可及。"
+        )
+    if total_focus_minutes > 0:
+        return (
+            f"本周期你已投入 {total_focus_minutes} 分钟专注前行，"
+            "持续积累的每段专注都在为下一次关键突破蓄力。"
+        )
+    if completed_tasks > 0:
+        return (
+            f"你已完成 {completed_tasks} 项任务，沿着现在的节奏把下一步拆小推进，会越来越顺手。"
+        )
+    if goal_count > 0:
+        return (
+            f"你已清晰立下 {goal_count} 个成长目标，"
+            "挑一个最轻巧的小步骤开始 5 分钟专注，美好的正循环就会由此启动。"
+        )
+    return "新的成长旅程正等着你开启，先定下一个最想实现的小目标，一步步走出属于自己的清晰节奏。"
+
+
 def build_weekly_brief(
     session: Session,
     *,
     user: User,
     days: int = 7,
     goal_public_id: str | None = None,
+    goal_public_ids: Sequence[str] | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Build a pure read-only personal execution brief with Sankey, heatmap, and Markdown."""
@@ -851,14 +1116,13 @@ def build_weekly_brief(
     period_start = today - timedelta(days=window_days - 1)
     period_label = f"{period_start.isoformat()} ~ {today.isoformat()}"
 
-    if goal_public_id is not None:
-        owned_goal = resolve_owned_goal(session, goal_public_id, user.id)
-        goals = [] if _is_goal_archived(owned_goal) else [owned_goal]
-    else:
-        all_goals = session.execute(
-            select(Goal).where(Goal.user_id == user.id).order_by(Goal.id.asc())
-        ).scalars().all()
-        goals = [g for g in all_goals if not _is_goal_archived(g)]
+    goals = _resolve_active_goals(
+        session,
+        user_id=user.id,
+        goal_public_id=goal_public_id,
+        goal_public_ids=goal_public_ids,
+    )
+    scoped_filter = goal_public_id is not None or bool(goal_public_ids)
 
     goal_ids = [g.id for g in goals]
     stages: list[Stage] = []
@@ -900,6 +1164,7 @@ def build_weekly_brief(
     )
     optimism_ratio = float(cognitive_profile.get("optimismRatio", 1.0))
     golden_windows = [str(w) for w in cognitive_profile.get("goldenWindows", [])]
+    golden_window = golden_windows[0] if golden_windows else "上午 09:00-12:00（参考时段）"
     confidence = str(cognitive_profile.get("confidence", "low"))
     sample_count = int(cognitive_profile.get("sampleCount", 0))
     completion_rate_30d = float(cognitive_profile.get("completionRate30d", 0.0))
@@ -911,7 +1176,7 @@ def build_weekly_brief(
             for fc in raw_friction_candidates
             if fc.get("goalId") in scoped_goal_public_ids
         ]
-        if goal_public_id is not None
+        if scoped_filter
         else raw_friction_candidates
     )
 
@@ -932,6 +1197,12 @@ def build_weekly_brief(
             minutes_by_day[local_day] += actual_minutes
             count_by_day[local_day] += 1
 
+    for task in tasks:
+        if task.status == "COMPLETED" and task.completed_at is not None:
+            completed_day = _ensure_utc(task.completed_at).astimezone(zone).date()
+            if completed_day <= today:
+                all_active_dates.add(completed_day)
+
     heatmap: list[dict[str, Any]] = []
     for offset in range(window_days):
         day = period_start + timedelta(days=offset)
@@ -945,17 +1216,28 @@ def build_weekly_brief(
 
     total_planned_minutes = sum(max(0, int(t.planned_minutes)) for t in tasks)
     total_actual_minutes = sum(max(0, int(log.actual_minutes)) for log in period_logs)
+    focus_sessions_count = len(period_logs)
     completed_tasks = sum(1 for t in tasks if t.status == "COMPLETED")
     blocked_tasks = sum(1 for t in tasks if t.status == "BLOCKED")
     streak_days = _compute_streak_days(all_active_dates, today)
+    growth_comment = _build_warm_growth_comment(
+        goal_count=len(goals),
+        total_focus_minutes=total_actual_minutes,
+        completed_tasks=completed_tasks,
+        streak_days=streak_days,
+    )
 
     metrics: dict[str, Any] = {
         "totalPlannedMinutes": total_planned_minutes,
         "totalActualMinutes": total_actual_minutes,
+        "totalFocusMinutes": total_actual_minutes,
         "completedTasks": completed_tasks,
+        "completedTaskCount": completed_tasks,
+        "focusSessionsCount": focus_sessions_count,
         "blockedTasks": blocked_tasks,
         "optimismRatio": optimism_ratio,
         "streakDays": streak_days,
+        "goldenWindow": golden_window,
     }
 
     sankey = _build_sankey_graph(
@@ -1076,6 +1358,10 @@ def build_weekly_brief(
         f"- 近 30 日完成率：`{round(completion_rate_30d * 100)}%`",
         f"- 黄金专注时段：{golden_summary}",
         "",
+        "## 成长寄语",
+        "",
+        growth_comment,
+        "",
         "## 本周亮点",
         "",
         *[f"- {item}" for item in highlights],
@@ -1095,6 +1381,13 @@ def build_weekly_brief(
         "periodLabel": period_label,
         "generatedAt": current_utc,
         "metrics": metrics,
+        "totalFocusMinutes": total_actual_minutes,
+        "completedTaskCount": completed_tasks,
+        "focusSessionsCount": focus_sessions_count,
+        "streakDays": streak_days,
+        "goldenWindow": golden_window,
+        "optimismRatio": optimism_ratio,
+        "growthComment": growth_comment,
         "sankey": sankey,
         "heatmap": heatmap,
         "highlights": highlights,
@@ -1108,6 +1401,8 @@ __all__ = [
     "GITHUB_EVENTS_URL_TEMPLATE",
     "GITHUB_TIMEOUT_SECONDS",
     "GITHUB_USERNAME_PATTERN",
+    "authenticate_calendar_ics_token",
+    "build_upcoming_schedule",
     "build_weekly_brief",
     "export_user_calendar_ics",
     "pull_github_public_events",

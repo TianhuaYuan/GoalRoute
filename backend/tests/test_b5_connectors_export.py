@@ -19,6 +19,7 @@ Covers:
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import uuid
@@ -72,6 +73,32 @@ EXPECTED_PENDING_DTO_KEYS: set[str] = {
     "createdAt",
     "resolvedAt",
 }
+
+
+FORBIDDEN_JARGON_SUBSTRINGS: tuple[str, ...] = (
+    "#dream-calibration",
+    "dream-calibration",
+    "provider=mock",
+    "ULID",
+    "Confirm Apply",
+)
+
+
+def _has_cjk(value: str) -> bool:
+    return any("\u4e00" <= ch <= "\u9fff" for ch in value)
+
+
+def _assert_no_dev_jargon(value: Any, path: str = "$") -> None:
+    if isinstance(value, str):
+        for token in FORBIDDEN_JARGON_SUBSTRINGS:
+            assert token not in value, f"Forbidden dev jargon {token!r} at {path}: {value!r}"
+        assert " CAS " not in f" {value} ", f"Forbidden dev jargon 'CAS' at {path}: {value!r}"
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            _assert_no_dev_jargon(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for idx, item in enumerate(value):
+            _assert_no_dev_jargon(item, f"{path}[{idx}]")
 
 
 def _assert_strict_camel_case(value: Any, path: str = "$") -> None:
@@ -458,6 +485,10 @@ def test_b5_auth_and_csrf_protection(
     unauth_ics = client.get("/api/v1/export/calendar.ics")
     assert unauth_ics.status_code == 401, unauth_ics.text
     assert error_code(unauth_ics) == "AUTH_REQUIRED"
+
+    unauth_upcoming = client.get("/api/v1/export/upcoming-schedule")
+    assert unauth_upcoming.status_code == 401, unauth_upcoming.text
+    assert error_code(unauth_upcoming) == "AUTH_REQUIRED"
 
     unauth_brief = client.get("/api/v1/export/weekly-brief")
     assert unauth_brief.status_code == 401, unauth_brief.text
@@ -866,6 +897,9 @@ def test_export_calendar_ics_rfc5545_filtering_and_isolation(
         assert unfolded[-1] == "END:VCALENDAR"
         assert "VERSION:2.0" in unfolded
         assert any(line.startswith("PRODID:") for line in unfolded)
+        assert "X-WR-CALNAME:GoalRoute 个人执行日程" in unfolded
+        assert "REFRESH-INTERVAL;VALUE=DURATION:PT1H" in unfolded
+        assert "X-PUBLISHED-TTL:PT1H" in unfolded
 
         events = _extract_vevents(unfolded)
         assert len(events) == 3
@@ -892,7 +926,7 @@ def test_export_calendar_ics_rfc5545_filtering_and_isolation(
         assert "Bob 绝密任务不可泄露" not in joined_unfolded
         assert "Bob 机密目标" not in joined_unfolded
 
-        # 2. goalId filtering returns ONLY Goal A1's 2 tasks.
+        # 2. goalId & multi-goal goalIds filtering
         filtered = client_a.get(
             "/api/v1/export/calendar.ics",
             params={"goalId": goal_a1},
@@ -906,13 +940,38 @@ def test_export_calendar_ics_rfc5545_filtering_and_isolation(
         assert "拓扑排序专题训练" not in filtered_joined
         assert "Bob 绝密任务不可泄露" not in filtered_joined
 
-        # 3. User A passing User B's goalId -> 404 RESOURCE_NOT_FOUND.
+        # Multi-goal ?goalIds= filter (both goals)
+        multi_filtered = client_a.get(
+            "/api/v1/export/calendar.ics",
+            params={"goalIds": f"{goal_a1},{goal_a2}"},
+        )
+        assert multi_filtered.status_code == 200, multi_filtered.text
+        multi_events = _extract_vevents(_unfold_and_verify_ics(multi_filtered.content))
+        assert len(multi_events) == 3
+
+        # Single goal via ?goalIds=
+        single_via_multi = client_a.get(
+            "/api/v1/export/calendar.ics",
+            params={"goalIds": goal_a2},
+        )
+        assert single_via_multi.status_code == 200, single_via_multi.text
+        single_events = _extract_vevents(_unfold_and_verify_ics(single_via_multi.content))
+        assert len(single_events) == 1
+
+        # 3. User A passing User B's goalId or goalIds -> 404 RESOURCE_NOT_FOUND.
         cross_ics = client_a.get(
             "/api/v1/export/calendar.ics",
             params={"goalId": goal_b},
         )
         assert cross_ics.status_code == 404, cross_ics.text
         assert error_code(cross_ics) == "RESOURCE_NOT_FOUND"
+
+        cross_ics_multi = client_a.get(
+            "/api/v1/export/calendar.ics",
+            params={"goalIds": f"{goal_a1},{goal_b}"},
+        )
+        assert cross_ics_multi.status_code == 404, cross_ics_multi.text
+        assert error_code(cross_ics_multi) == "RESOURCE_NOT_FOUND"
 
         # 4. Empty user with zero goals gets a valid empty VCALENDAR (200).
         register(client_empty, emails, prefix="b5-ics-empty")
@@ -1077,14 +1136,27 @@ def test_export_weekly_brief_metrics_sankey_heatmap_markdown_and_isolation(
         assert brief["periodLabel"] == f"{expected_start} ~ {today.isoformat()}"
         assert datetime.fromisoformat(brief["generatedAt"].replace("Z", "+00:00"))
 
-        # Exact metrics verification (strictly User A only).
+        # Exact metrics verification (strictly User A only, including Round 4 top-level fields).
+        _assert_no_dev_jargon(brief)
         metrics = brief["metrics"]
         assert metrics["totalPlannedMinutes"] == 60 + 120 + 90 + 40
         assert metrics["totalActualMinutes"] == 90 + 30 + 45
+        assert metrics["totalFocusMinutes"] == 90 + 30 + 45
         assert metrics["completedTasks"] == 1
+        assert metrics["completedTaskCount"] == 1
+        assert metrics["focusSessionsCount"] == 3
         assert metrics["blockedTasks"] == 1
         assert metrics["optimismRatio"] > 1.0
         assert metrics["streakDays"] == 3
+        assert isinstance(metrics["goldenWindow"], str) and metrics["goldenWindow"]
+
+        assert brief["totalFocusMinutes"] == 90 + 30 + 45
+        assert brief["completedTaskCount"] == 1
+        assert brief["focusSessionsCount"] == 3
+        assert brief["streakDays"] == 3
+        assert brief["goldenWindow"] == metrics["goldenWindow"]
+        assert brief["optimismRatio"] == metrics["optimismRatio"]
+        assert isinstance(brief["growthComment"], str) and _has_cjk(brief["growthComment"])
 
         # Sankey DAG verification.
         sankey = brief["sankey"]
@@ -1161,3 +1233,326 @@ def test_export_weekly_brief_metrics_sankey_heatmap_markdown_and_isolation(
     finally:
         client_b.close()
         client_empty.close()
+
+
+def test_export_calendar_ics_pat_token_auth_boundaries(
+    b5_client: tuple[TestClient, list[str]],
+) -> None:
+    """PAT token auth for calendar.ics: missing-table 401 fallback + full SHA-256 scope/revoke/last_used_at matrix."""
+
+    client_a, emails = b5_client
+    client_b = TestClient(client_a.app)
+    client_anon = TestClient(client_a.app)
+    created_temp_table = False
+    try:
+        email_a = register(client_a, emails, prefix="b5-pat-a")
+        register(client_b, emails, prefix="b5-pat-b")
+
+        today = datetime.now(USER_TIMEZONE).date()
+        goal_a1 = create_goal(client_a, title="PAT 订阅目标一")["goalId"]
+        goal_a2 = create_goal(client_a, title="PAT 订阅目标二")["goalId"]
+        goal_b = create_goal(client_b, title="Bob 私有订阅目标")["goalId"]
+
+        _seed_stage_tasks_and_logs(
+            client_a.app,
+            goal_a1,
+            "阶段一",
+            [{"title": "PAT 目标一任务", "status": "TODO", "due_date": today + timedelta(days=1), "planned_minutes": 45}],
+        )
+        _seed_stage_tasks_and_logs(
+            client_a.app,
+            goal_a2,
+            "阶段二",
+            [{"title": "PAT 目标二任务", "status": "TODO", "due_date": today + timedelta(days=2), "planned_minutes": 60}],
+        )
+        _seed_stage_tasks_and_logs(
+            client_b.app,
+            goal_b,
+            "Bob 阶段",
+            [{"title": "Bob 绝密订阅任务", "status": "TODO", "due_date": today + timedelta(days=1), "planned_minutes": 30}],
+        )
+
+        # 1) When personal_access_tokens table does NOT exist -> MUST return 401 AUTH_REQUIRED (never 500)
+        with session_scope(client_a.app.state.session_factory) as session:
+            table_exists = (
+                session.execute(
+                    text("SELECT to_regclass('public.personal_access_tokens')")
+                ).scalar_one()
+                is not None
+            )
+
+        if not table_exists:
+            missing_tbl_resp = client_anon.get(
+                "/api/v1/export/calendar.ics",
+                params={"token": "gr_pat_table_not_migrated_yet"},
+            )
+            assert missing_tbl_resp.status_code == 401, missing_tbl_resp.text
+            assert error_code(missing_tbl_resp) == "AUTH_REQUIRED"
+
+            empty_tok_resp = client_anon.get(
+                "/api/v1/export/calendar.ics",
+                params={"token": "   "},
+            )
+            assert empty_tok_resp.status_code == 401, empty_tok_resp.text
+            assert error_code(empty_tok_resp) == "AUTH_REQUIRED"
+
+            # Create temporary personal_access_tokens table matching §7.1 schema for full PAT coverage
+            with session_scope(client_a.app.state.session_factory) as session:
+                session.execute(
+                    text(
+                        "CREATE TABLE personal_access_tokens ("
+                        "  id BIGSERIAL PRIMARY KEY,"
+                        "  public_id VARCHAR(32) NOT NULL UNIQUE,"
+                        "  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,"
+                        "  name TEXT NOT NULL,"
+                        "  scope TEXT NOT NULL,"
+                        "  token_prefix VARCHAR(32) NOT NULL,"
+                        "  token_hash VARCHAR(64) NOT NULL UNIQUE,"
+                        "  revoked_at TIMESTAMPTZ NULL,"
+                        "  last_used_at TIMESTAMPTZ NULL,"
+                        "  created_at TIMESTAMPTZ NOT NULL DEFAULT now()"
+                        ")"
+                    )
+                )
+                session.commit()
+            created_temp_table = True
+
+        # 2) Seed valid, revoked, and wrong-scope SHA-256 tokens for User A
+        tok_cal = f"gr_pat_cal_{uuid.uuid4().hex}"
+        tok_all = f"gr_pat_all_{uuid.uuid4().hex}"
+        tok_revoked = f"gr_pat_rev_{uuid.uuid4().hex}"
+        tok_mcp = f"gr_pat_mcp_{uuid.uuid4().hex}"
+        tok_mobile = f"gr_pat_mob_{uuid.uuid4().hex}"
+
+        def _sha256(raw: str) -> str:
+            return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+        with session_scope(client_a.app.state.session_factory) as session:
+            user_a_id = int(
+                session.execute(
+                    text("SELECT id FROM users WHERE lower(email) = :email"),
+                    {"email": email_a.lower()},
+                ).scalar_one()
+            )
+            token_rows = [
+                ("pat_cal", "cal-token", "calendar_ics", tok_cal, None),
+                ("pat_all", "all-token", "all", tok_all, None),
+                ("pat_rev", "rev-token", "calendar_ics", tok_revoked, datetime.now(UTC)),
+                ("pat_mcp", "mcp-token", "mcp", tok_mcp, None),
+                ("pat_mob", "mob-token", "mobile_shortcut", tok_mobile, None),
+            ]
+            for pid_prefix, name, scope, raw_tok, revoked_at in token_rows:
+                session.execute(
+                    text(
+                        "INSERT INTO personal_access_tokens "
+                        "(public_id, user_id, name, scope, token_prefix, token_hash, revoked_at) "
+                        "VALUES (:pid, :uid, :name, :scope, :prefix, :thash, :revoked_at)"
+                    ),
+                    {
+                        "pid": f"{pid_prefix}_{uuid.uuid4().hex[:8]}",
+                        "uid": user_a_id,
+                        "name": name,
+                        "scope": scope,
+                        "prefix": raw_tok[:12],
+                        "thash": _sha256(raw_tok),
+                        "revoked_at": revoked_at,
+                    },
+                )
+            session.commit()
+
+        # Malformed, unknown, revoked, and wrong-scope tokens -> 401 AUTH_REQUIRED
+        for bad_token in ("", "   ", "not-a-valid-token", tok_revoked, tok_mcp, tok_mobile):
+            bad_resp = client_anon.get(
+                "/api/v1/export/calendar.ics",
+                params={"token": bad_token},
+            )
+            assert bad_resp.status_code == 401, (
+                f"Expected 401 for token {bad_token!r}, got {bad_resp.status_code}"
+            )
+            assert error_code(bad_resp) == "AUTH_REQUIRED"
+
+        # Valid calendar_ics token -> 200, exports all User A tasks (never User B), updates last_used_at
+        cal_resp = client_anon.get(
+            "/api/v1/export/calendar.ics",
+            params={"token": tok_cal},
+        )
+        assert cal_resp.status_code == 200, cal_resp.text
+        unfolded_cal = _unfold_and_verify_ics(cal_resp.content)
+        assert "X-WR-CALNAME:GoalRoute 个人执行日程" in unfolded_cal
+        assert "REFRESH-INTERVAL;VALUE=DURATION:PT1H" in unfolded_cal
+        joined_cal = "\n".join(unfolded_cal)
+        assert "PAT 目标一任务" in joined_cal
+        assert "PAT 目标二任务" in joined_cal
+        assert "Bob 绝密订阅任务" not in joined_cal
+
+        with session_scope(client_a.app.state.session_factory) as session:
+            last_used_cal = session.execute(
+                text("SELECT last_used_at FROM personal_access_tokens WHERE token_hash = :h"),
+                {"h": _sha256(tok_cal)},
+            ).scalar_one()
+            assert last_used_cal is not None
+
+        # Valid 'all' scope token with ?goalIds= filter -> 200, updates last_used_at
+        all_resp = client_anon.get(
+            "/api/v1/export/calendar.ics",
+            params={"token": tok_all, "goalIds": goal_a1},
+        )
+        assert all_resp.status_code == 200, all_resp.text
+        joined_all = "\n".join(_unfold_and_verify_ics(all_resp.content))
+        assert "PAT 目标一任务" in joined_all
+        assert "PAT 目标二任务" not in joined_all
+
+        with session_scope(client_a.app.state.session_factory) as session:
+            last_used_all = session.execute(
+                text("SELECT last_used_at FROM personal_access_tokens WHERE token_hash = :h"),
+                {"h": _sha256(tok_all)},
+            ).scalar_one()
+            assert last_used_all is not None
+
+        # Valid PAT token querying User B's goalId -> 404 RESOURCE_NOT_FOUND
+        cross_pat = client_anon.get(
+            "/api/v1/export/calendar.ics",
+            params={"token": tok_cal, "goalIds": goal_b},
+        )
+        assert cross_pat.status_code == 404, cross_pat.text
+        assert error_code(cross_pat) == "RESOURCE_NOT_FOUND"
+    finally:
+        if created_temp_table:
+            with session_scope(client_a.app.state.session_factory) as session:
+                session.execute(text("DROP TABLE IF EXISTS personal_access_tokens"))
+                session.commit()
+        client_b.close()
+        client_anon.close()
+
+
+def test_export_upcoming_schedule_and_weekly_brief_multi_goal_stress(
+    b5_client: tuple[TestClient, list[str]],
+) -> None:
+    """Stress 0 goals, 1 goal, and 5 goals across upcoming-schedule, calendar.ics, and weekly-brief Sankey."""
+
+    client_a, emails = b5_client
+    client_b = TestClient(client_a.app)
+    try:
+        today = datetime.now(USER_TIMEZONE).date()
+        now_local = datetime.now(USER_TIMEZONE)
+        today_ts = max(
+            datetime.combine(today, time(0, 0, 1), tzinfo=USER_TIMEZONE),
+            now_local - timedelta(minutes=1),
+        ).astimezone(UTC)
+
+        # Seed User B data to verify zero leakage across all endpoints
+        register(client_b, emails, prefix="b5-stress-b")
+        goal_b = create_goal(client_b, title="Bob 隔离目标")["goalId"]
+        _seed_stage_tasks_and_logs(
+            client_b.app,
+            goal_b,
+            "Bob 阶段",
+            [{"title": "Bob 绝密待办", "status": "TODO", "due_date": today, "planned_minutes": 90}],
+        )
+
+        # Stress 0 goals, 1 goal, and 5 goals
+        for goal_count in (0, 1, 5):
+            client = TestClient(client_a.app)
+            try:
+                register(client, emails, prefix=f"b5-stress-g{goal_count}")
+                created_goals: list[tuple[str, str]] = []
+                for idx in range(goal_count):
+                    title = f"全组合目标 {idx + 1}"
+                    gid = create_goal(client, title=title)["goalId"]
+                    created_goals.append((gid, title))
+                    # Leave the 5th goal without tasks intentionally to verify Sankey still includes it!
+                    if idx < 4:
+                        _seed_stage_tasks_and_logs(
+                            client.app,
+                            gid,
+                            f"冲刺阶段 {idx + 1}",
+                            [
+                                {
+                                    "title": f"目标 {idx + 1} 逾期任务",
+                                    "status": "TODO",
+                                    "due_date": today - timedelta(days=1),
+                                    "planned_minutes": 45,
+                                },
+                                {
+                                    "title": f"目标 {idx + 1} 已完成任务",
+                                    "status": "COMPLETED",
+                                    "due_date": today,
+                                    "planned_minutes": 30,
+                                    "completed_at": today_ts,
+                                    "logs": [
+                                        {
+                                            "actual_minutes": 35,
+                                            "content": f"完成目标 {idx + 1} 核心项",
+                                            "recorded_at": today_ts,
+                                        }
+                                    ],
+                                },
+                            ],
+                        )
+
+                # 1) GET /api/v1/export/upcoming-schedule
+                up_resp = client.get("/api/v1/export/upcoming-schedule")
+                assert up_resp.status_code == 200, up_resp.text
+                up_data = up_resp.json()
+                _assert_strict_camel_case(up_data)
+                _assert_no_dev_jargon(up_data)
+                assert len(up_data["goals"]) == goal_count
+                expected_unfinished = min(goal_count, 4)
+                assert len(up_data["items"]) == expected_unfinished
+                assert all(item["overdue"] is True for item in up_data["items"])
+                assert all(item["status"] != "COMPLETED" for item in up_data["items"])
+                assert not any("Bob" in item["title"] for item in up_data["items"])
+
+                # Cross-user goalIds on upcoming-schedule -> 404
+                cross_up = client.get(
+                    "/api/v1/export/upcoming-schedule",
+                    params={"goalIds": goal_b},
+                )
+                assert cross_up.status_code == 404, cross_up.text
+                assert error_code(cross_up) == "RESOURCE_NOT_FOUND"
+
+                # 2) GET /api/v1/export/calendar.ics
+                ics_resp = client.get("/api/v1/export/calendar.ics")
+                assert ics_resp.status_code == 200, ics_resp.text
+                ics_unfolded = _unfold_and_verify_ics(ics_resp.content)
+                assert len(_extract_vevents(ics_unfolded)) == min(goal_count, 4) * 2
+                assert "Bob 绝密待办" not in "\n".join(ics_unfolded)
+
+                # 3) GET /api/v1/export/weekly-brief -> ALL goals represented in Sankey links!
+                brief_resp = client.get("/api/v1/export/weekly-brief", params={"days": 7})
+                assert brief_resp.status_code == 200, brief_resp.text
+                brief = brief_resp.json()
+                _assert_strict_camel_case(brief)
+                _assert_no_dev_jargon(brief)
+
+                assert brief["totalFocusMinutes"] == min(goal_count, 4) * 35
+                assert brief["completedTaskCount"] == min(goal_count, 4)
+                assert brief["focusSessionsCount"] == min(goal_count, 4)
+                assert isinstance(brief["goldenWindow"], str) and brief["goldenWindow"]
+                assert isinstance(brief["optimismRatio"], (int, float))
+                assert isinstance(brief["growthComment"], str) and _has_cjk(brief["growthComment"])
+                assert "Bob" not in brief["markdown"]
+
+                sankey = brief["sankey"]
+                _assert_valid_three_tier_sankey(sankey)
+                goal_nodes = {
+                    node["name"]
+                    for node in sankey["nodes"]
+                    if node["category"] == "goal"
+                }
+                link_sources = {link["source"] for link in sankey["links"]}
+                if goal_count == 0:
+                    assert sankey == {"nodes": [], "links": []}
+                else:
+                    assert len(goal_nodes) == goal_count
+                    for _, expected_title in created_goals:
+                        assert expected_title in goal_nodes, (
+                            f"Goal {expected_title!r} missing from Sankey nodes: {goal_nodes}"
+                        )
+                        assert expected_title in link_sources, (
+                            f"Goal {expected_title!r} missing from Sankey links: {link_sources}"
+                        )
+            finally:
+                client.close()
+    finally:
+        client_b.close()

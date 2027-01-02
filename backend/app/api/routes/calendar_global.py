@@ -10,12 +10,12 @@ from __future__ import annotations
 import calendar as py_calendar
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from typing import cast
+from typing import Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 
 from app.api.deps import require_user
 from app.core.db import session_scope
@@ -34,6 +34,8 @@ COLOR_TOKENS: tuple[str, ...] = (
     "rose",
     "sky",
 )
+
+LoadLevel = Literal["normal", "warning", "overload"]
 
 
 class GlobalCalendarGoal(BaseModel):
@@ -66,6 +68,17 @@ class WeeklyPortfolioLoadItem(BaseModel):
     byGoal: dict[str, int]
 
 
+class CurrentWeekSummary(BaseModel):
+    weekStart: date
+    weekEnd: date
+    plannedMinutes: int
+    capacityMinutes: int
+    ratio: float
+    overdueCount: int
+    dueTodayCount: int
+    level: LoadLevel
+
+
 class GlobalCalendarResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -75,6 +88,32 @@ class GlobalCalendarResponse(BaseModel):
     goals: list[GlobalCalendarGoal]
     items: list[GlobalCalendarItem]
     weeklyPortfolioLoad: list[WeeklyPortfolioLoadItem]
+    currentWeekSummary: CurrentWeekSummary
+
+
+def compute_iso_week_bounds(target_date: date) -> tuple[date, date]:
+    """Return ``(week_start, week_end)`` for the ISO natural week (Monday..Sunday)."""
+
+    week_start = target_date - timedelta(days=target_date.weekday())
+    week_end = week_start + timedelta(days=6)
+    return week_start, week_end
+
+
+def _compute_load_level(ratio: float, capacity_minutes: int) -> LoadLevel:
+    if capacity_minutes <= 0:
+        return "normal"
+    if ratio >= 1.0:
+        return "overload"
+    if ratio >= 0.8:
+        return "warning"
+    return "normal"
+
+
+def _is_goal_archived(goal: Goal) -> bool:
+    if bool(getattr(goal, "archived", False)):
+        return True
+    status = getattr(goal, "status", None)
+    return isinstance(status, str) and status.strip().upper() == "ARCHIVED"
 
 
 def _resolve_timezone(raw: str | None, user: User) -> ZoneInfo:
@@ -159,15 +198,19 @@ def get_global_calendar(
 
     zone = _resolve_timezone(timezone, user)
     today = datetime.now(zone).date()
+    current_week_start, current_week_end = compute_iso_week_bounds(today)
     range_from, range_to = _resolve_date_range(from_, to, today)
+    range_week_start, _ = compute_iso_week_bounds(range_from)
+    _, range_week_end = compute_iso_week_bounds(range_to)
     due_soon_days = due_soon_window(user, request.app.state.settings.due_soon_days)
 
     with session_scope(request.app.state.session_factory) as session:
-        goals = session.execute(
+        all_goals = session.execute(
             select(Goal)
             .where(Goal.user_id == user.id)
             .order_by(Goal.created_at.asc(), Goal.id.asc())
         ).scalars().all()
+        goals = [goal for goal in all_goals if not _is_goal_archived(goal)]
 
         goal_by_id: dict[int, Goal] = {goal.id: goal for goal in goals}
         goal_ids = list(goal_by_id.keys())
@@ -190,6 +233,16 @@ def get_global_calendar(
                 goals=[],
                 items=[],
                 weeklyPortfolioLoad=[],
+                currentWeekSummary=CurrentWeekSummary(
+                    weekStart=current_week_start,
+                    weekEnd=current_week_end,
+                    plannedMinutes=0,
+                    capacityMinutes=0,
+                    ratio=0.0,
+                    overdueCount=0,
+                    dueTodayCount=0,
+                    level="normal",
+                ),
             )
 
         tasks = session.execute(
@@ -202,6 +255,50 @@ def get_global_calendar(
             )
             .order_by(Task.due_date.asc(), Task.goal_id.asc(), Task.id.asc())
         ).scalars().all()
+
+        # Query unfinished tasks across full ISO natural weeks (Monday..Sunday)
+        # covering both the requested calendar range AND the current natural week,
+        # so cross-month/cross-year boundaries never truncate weekly load and
+        # `currentWeekSummary` is strictly identical to `weeklyPortfolioLoad`.
+        load_tasks = session.execute(
+            select(Task)
+            .where(
+                Task.goal_id.in_(goal_ids),
+                Task.status != "COMPLETED",
+                Task.due_date.is_not(None),
+                or_(
+                    and_(
+                        Task.due_date >= range_week_start,
+                        Task.due_date <= range_week_end,
+                    ),
+                    and_(
+                        Task.due_date >= current_week_start,
+                        Task.due_date <= current_week_end,
+                    ),
+                ),
+            )
+            .order_by(Task.due_date.asc(), Task.goal_id.asc(), Task.id.asc())
+        ).scalars().all()
+
+        overdue_count = int(
+            session.execute(
+                select(func.count(Task.id)).where(
+                    Task.goal_id.in_(goal_ids),
+                    Task.status != "COMPLETED",
+                    Task.due_date.is_not(None),
+                    Task.due_date < today,
+                )
+            ).scalar_one()
+        )
+        due_today_count = int(
+            session.execute(
+                select(func.count(Task.id)).where(
+                    Task.goal_id.in_(goal_ids),
+                    Task.status != "COMPLETED",
+                    Task.due_date == today,
+                )
+            ).scalar_one()
+        )
 
         stage_ids = {task.stage_id for task in tasks}
         stage_public_ids: dict[int, str] = {}
@@ -228,8 +325,6 @@ def get_global_calendar(
             actual_minutes_by_task = {int(row[0]): int(row[1]) for row in log_rows}
 
     items: list[GlobalCalendarItem] = []
-    week_goal_minutes: dict[date, dict[str, int]] = defaultdict(dict)
-
     for task in tasks:
         goal = goal_by_id[task.goal_id]
         due = cast(date, task.due_date)
@@ -249,10 +344,19 @@ def get_global_calendar(
                 dueBadge=_compute_due_badge(task.status, due, today, due_soon_days),
             )
         )
-        if task.status != "COMPLETED":
-            week_start = due - timedelta(days=due.weekday())
+
+    week_goal_minutes: dict[date, dict[str, int]] = defaultdict(dict)
+    current_week_planned = 0
+    for task in load_tasks:
+        goal = goal_by_id[task.goal_id]
+        due = cast(date, task.due_date)
+        minutes = max(0, int(task.planned_minutes))
+        if range_week_start <= due <= range_week_end:
+            week_start, _ = compute_iso_week_bounds(due)
             by_goal = week_goal_minutes[week_start]
-            by_goal[goal.public_id] = by_goal.get(goal.public_id, 0) + task.planned_minutes
+            by_goal[goal.public_id] = by_goal.get(goal.public_id, 0) + minutes
+        if current_week_start <= due <= current_week_end:
+            current_week_planned += minutes
 
     total_capacity = sum(
         goal.weekly_available_minutes
@@ -275,6 +379,20 @@ def get_global_calendar(
             )
         )
 
+    current_week_ratio = (
+        round(current_week_planned / total_capacity, 2) if total_capacity > 0 else 0.0
+    )
+    current_week_summary = CurrentWeekSummary(
+        weekStart=current_week_start,
+        weekEnd=current_week_end,
+        plannedMinutes=current_week_planned,
+        capacityMinutes=total_capacity,
+        ratio=current_week_ratio,
+        overdueCount=overdue_count,
+        dueTodayCount=due_today_count,
+        level=_compute_load_level(current_week_ratio, total_capacity),
+    )
+
     return GlobalCalendarResponse(
         from_=range_from,
         to=range_to,
@@ -282,4 +400,5 @@ def get_global_calendar(
         goals=goal_entries,
         items=items,
         weeklyPortfolioLoad=weekly_load,
+        currentWeekSummary=current_week_summary,
     )
