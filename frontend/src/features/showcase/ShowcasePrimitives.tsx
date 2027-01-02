@@ -16,11 +16,7 @@ import {
 import {
   AnimatePresence,
   motion,
-  useInView,
-  useMotionTemplate,
-  useMotionValue,
   useReducedMotion,
-  useSpring,
   type Transition,
 } from 'motion/react';
 import {
@@ -33,13 +29,35 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type MouseEvent,
   type ReactNode,
 } from 'react';
+import {
+  AnimatedTabs,
+  BorderBeam,
+  NumberTicker,
+  SpotlightCard as CraftSpotlightCard,
+  type AnimatedTabItem,
+  type AnimatedTabsProps,
+  type CraftBorderBeamProps,
+  type CraftNumberTickerProps,
+  type CraftSpotlightCardProps,
+} from '@/components/craft';
 import { cn } from '@/lib/utils';
-import type { LoopNodeIconName, LoopNodeItem } from './types';
+import type { LoopNodeGemTone, LoopNodeIconName, LoopNodeItem } from './types';
 
-/* ==================== 1. SHOWCASE_SPRINGS ==================== */
+/* ==================== 1. Re-exported Craft Primitives ==================== */
+
+export {
+  AnimatedTabs,
+  BorderBeam,
+  NumberTicker,
+  type AnimatedTabItem,
+  type AnimatedTabsProps,
+  type CraftBorderBeamProps as BorderBeamProps,
+  type CraftNumberTickerProps as NumberTickerProps,
+};
+
+/* ==================== 2. SHOWCASE_SPRINGS ==================== */
 
 export const SHOWCASE_SPRINGS = {
   snappy: { type: 'spring', stiffness: 520, damping: 36, mass: 0.8 },
@@ -53,268 +71,28 @@ const REDUCED_FADE: Transition = {
   ease: [0.22, 1, 0.36, 1],
 };
 
-/* ==================== 2. BorderBeam ==================== */
+/* ==================== 3. SpotlightCard (Craft Bridge) ==================== */
 
-export interface BorderBeamProps {
-  size?: number;
-  duration?: number;
-  delay?: number;
-  className?: string;
-  active?: boolean;
-}
-
-export function BorderBeam({
-  size = 136,
-  duration = 7,
-  delay = 0,
-  className,
-  active = true,
-}: BorderBeamProps) {
-  const reduced = useReducedMotion();
-
-  if (!active) {
-    return null;
-  }
-
-  if (reduced) {
-    return (
-      <div
-        aria-hidden="true"
-        data-testid="showcase-border-beam"
-        className={cn('gr-sc-border-beam-static', className)}
-      />
-    );
-  }
-
-  return (
-    <div
-      aria-hidden="true"
-      data-testid="showcase-border-beam"
-      className={cn('gr-sc-border-beam', className)}
-    >
-      <motion.div
-        className="gr-sc-border-beam-runner motion-reduce:hidden"
-        style={{
-          width: size,
-          offsetPath: 'rect(0 auto auto 0 round 16px)',
-        }}
-        initial={{ offsetDistance: '0%' }}
-        animate={{ offsetDistance: ['0%', '100%'] }}
-        transition={{
-          repeat: Infinity,
-          ease: 'linear',
-          duration,
-          delay,
-        }}
-      />
-    </div>
-  );
-}
-
-/* ==================== 3. SpotlightCard ==================== */
-
-export interface SpotlightCardProps {
-  children: ReactNode;
-  className?: string;
-  innerClassName?: string;
-  active?: boolean;
+export interface SpotlightCardProps extends CraftSpotlightCardProps {
   beam?: boolean;
-  onMouseEnter?: () => void;
-  onMouseLeave?: () => void;
-  onClick?: () => void;
-  'data-testid'?: string;
+  beamTone?: CraftBorderBeamProps['tone'];
 }
 
 export function SpotlightCard({
   children,
-  className,
-  innerClassName,
-  active = false,
   beam = false,
-  onMouseEnter,
-  onMouseLeave,
-  onClick,
-  'data-testid': dataTestId,
+  beamTone = 'amber',
+  ...rest
 }: SpotlightCardProps) {
-  const reduced = useReducedMotion();
-  const [hovered, setHovered] = useState(false);
-
-  const mouseX = useMotionValue(-320);
-  const mouseY = useMotionValue(-320);
-
-  const springX = useSpring(mouseX, { stiffness: 260, damping: 32, mass: 0.6 });
-  const springY = useSpring(mouseY, { stiffness: 260, damping: 32, mass: 0.6 });
-
-  const borderSpotlight = useMotionTemplate`radial-gradient(260px circle at ${springX}px ${springY}px, var(--gr-sc-spot-border-peak), var(--gr-sc-spot-border-mid) 45%, transparent 72%)`;
-  const innerSpotlight = useMotionTemplate`radial-gradient(320px circle at ${springX}px ${springY}px, var(--gr-sc-spot-fill), transparent 72%)`;
-
-  const handleMouseMove = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      if (reduced) return;
-      const rect = event.currentTarget.getBoundingClientRect();
-      mouseX.set(event.clientX - rect.left);
-      mouseY.set(event.clientY - rect.top);
-    },
-    [mouseX, mouseY, reduced],
-  );
-
-  const handleMouseEnter = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
-      if (!reduced) {
-        const rect = event.currentTarget.getBoundingClientRect();
-        mouseX.set(event.clientX - rect.left);
-        mouseY.set(event.clientY - rect.top);
-      }
-      setHovered(true);
-      onMouseEnter?.();
-    },
-    [mouseX, mouseY, onMouseEnter, reduced],
-  );
-
-  const handleMouseLeave = useCallback(() => {
-    setHovered(false);
-    onMouseLeave?.();
-  }, [onMouseLeave]);
-
   return (
-    <div
-      data-testid={dataTestId}
-      data-active={active ? 'true' : undefined}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
-      onClick={onClick}
-      className={cn('gr-sc-spotlight-shell', onClick && 'cursor-pointer', className)}
-    >
-      {!reduced ? (
-        <motion.div
-          aria-hidden="true"
-          className={cn(
-            'pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-200',
-            hovered ? 'opacity-100' : 'opacity-0',
-          )}
-          style={{ background: borderSpotlight }}
-        />
-      ) : null}
-
-      <div className={cn('gr-sc-spotlight-inner', innerClassName)}>
-        {!reduced ? (
-          <motion.div
-            aria-hidden="true"
-            className={cn(
-              'pointer-events-none absolute inset-0 -z-10 rounded-[inherit] transition-opacity duration-200',
-              hovered ? 'opacity-100' : 'opacity-0',
-            )}
-            style={{ background: innerSpotlight }}
-          />
-        ) : null}
-        {children}
-      </div>
-
-      {beam ? <BorderBeam active={beam} /> : null}
-    </div>
+    <CraftSpotlightCard {...rest}>
+      {beam ? <BorderBeam active tone={beamTone} size={136} duration={7} /> : null}
+      {children}
+    </CraftSpotlightCard>
   );
 }
 
-/* ==================== 4. NumberTicker ==================== */
-
-export interface NumberTickerProps {
-  value: number;
-  startValue?: number;
-  decimals?: number;
-  prefix?: string;
-  suffix?: string;
-  className?: string;
-}
-
-function formatTickerNumber(raw: number, decimals: number): string {
-  const safeDecimals = Math.max(0, Math.min(6, Math.floor(decimals)));
-  const factor = 10 ** safeDecimals;
-  const rounded = Math.round(raw * factor) / factor;
-  const normalized = Object.is(rounded, -0) ? 0 : rounded;
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: safeDecimals,
-    maximumFractionDigits: safeDecimals,
-  }).format(normalized);
-}
-
-function isImmediateRenderEnv(): boolean {
-  if (typeof window === 'undefined') return true;
-  if (typeof IntersectionObserver === 'undefined') return true;
-  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return true;
-  return false;
-}
-
-export function NumberTicker({
-  value,
-  startValue = 0,
-  decimals = 0,
-  prefix = '',
-  suffix = '',
-  className,
-}: NumberTickerProps) {
-  const reduced = useReducedMotion();
-  const safeValue = Number.isFinite(value) ? value : 0;
-  const safeStart = Number.isFinite(startValue) ? startValue : 0;
-  const immediate = Boolean(reduced) || isImmediateRenderEnv();
-
-  const containerRef = useRef<HTMLSpanElement | null>(null);
-  const numberRef = useRef<HTMLSpanElement | null>(null);
-  const isInView = useInView(containerRef, { once: true, margin: '-24px' });
-
-  const motionValue = useMotionValue(immediate ? safeValue : safeStart);
-  const springValue = useSpring(motionValue, {
-    stiffness: SHOWCASE_SPRINGS.number.stiffness,
-    damping: SHOWCASE_SPRINGS.number.damping,
-    mass: SHOWCASE_SPRINGS.number.mass,
-  });
-
-  const formattedTarget = useMemo(
-    () => formatTickerNumber(safeValue, decimals),
-    [safeValue, decimals],
-  );
-
-  useEffect(() => {
-    if (immediate) {
-      if (numberRef.current) {
-        numberRef.current.textContent = formattedTarget;
-      }
-      return;
-    }
-    if (isInView) {
-      motionValue.set(safeValue);
-    }
-  }, [formattedTarget, immediate, isInView, motionValue, safeValue]);
-
-  useEffect(() => {
-    if (immediate) return;
-    const unsubscribe = springValue.on('change', (latest) => {
-      if (numberRef.current) {
-        numberRef.current.textContent = formatTickerNumber(latest, decimals);
-      }
-    });
-    return unsubscribe;
-  }, [decimals, immediate, springValue]);
-
-  const initialDisplay = immediate
-    ? formattedTarget
-    : formatTickerNumber(safeStart, decimals);
-
-  return (
-    <span
-      ref={containerRef}
-      data-value={safeValue}
-      aria-label={`${prefix}${formattedTarget}${suffix}`}
-      className={cn('inline-flex items-baseline tabular-nums', className)}
-    >
-      {prefix ? <span>{prefix}</span> : null}
-      <span ref={numberRef}>{initialDisplay}</span>
-      {suffix ? <span>{suffix}</span> : null}
-    </span>
-  );
-}
-
-/* ==================== 5. TextShimmer ==================== */
+/* ==================== 4. TextShimmer ==================== */
 
 export interface TextShimmerProps {
   children: string;
@@ -341,7 +119,7 @@ export function TextShimmer({
   if (reduced) {
     const StaticTag = as;
     return (
-      <StaticTag className={cn('text-[var(--gr-ink-2)]', className)}>
+      <StaticTag className={cn('text-[var(--gr-ink-1)]', className)}>
         {children}
       </StaticTag>
     );
@@ -370,7 +148,7 @@ export function TextShimmer({
   );
 }
 
-/* ==================== 6. VoiceWaveButton ==================== */
+/* ==================== 5. VoiceWaveButton ==================== */
 
 export interface VoiceWaveButtonProps {
   recording: boolean;
@@ -383,12 +161,12 @@ export interface VoiceWaveButtonProps {
   className?: string;
 }
 
-const WAVE_BAR_COUNT = 48;
+const WAVE_BAR_COUNT = 44;
 const IDLE_BAR_PROFILE = Array.from({ length: WAVE_BAR_COUNT }, (_, idx) => {
   const centerDist = Math.abs((idx + 0.5) / WAVE_BAR_COUNT - 0.5) * 2;
   const bell = Math.max(0, 1 - centerDist * centerDist);
-  const ripple = Math.sin(idx * 0.65) * 0.04;
-  return Number((0.14 + bell * 0.14 + ripple).toFixed(3));
+  const ripple = Math.sin(idx * 0.65) * 0.05;
+  return Number((0.16 + bell * 0.2 + ripple).toFixed(3));
 });
 
 export function VoiceWaveButton({
@@ -423,7 +201,7 @@ export function VoiceWaveButton({
         for (let i = 0; i < WAVE_BAR_COUNT; i += 1) {
           const el = barRefs.current[i];
           if (el) {
-            const amp = Math.min(1, IDLE_BAR_PROFILE[i] * 2.4);
+            const amp = Math.min(1, IDLE_BAR_PROFILE[i] * 2.2);
             el.style.transform = `scaleY(${amp.toFixed(3)})`;
           }
         }
@@ -441,8 +219,8 @@ export function VoiceWaveButton({
       const extLevel = audioLevelRef.current;
       const drive =
         typeof extLevel === 'number' && Number.isFinite(extLevel)
-          ? Math.max(0.18, Math.min(1, extLevel))
-          : 0.56 + 0.24 * Math.sin(elapsed * 3.1) + 0.14 * Math.cos(elapsed * 5.7);
+          ? Math.max(0.24, Math.min(1, extLevel))
+          : 0.6 + 0.24 * Math.sin(elapsed * 3.1) + 0.14 * Math.cos(elapsed * 5.7);
 
       for (let i = 0; i < WAVE_BAR_COUNT; i += 1) {
         const el = barRefs.current[i];
@@ -450,12 +228,12 @@ export function VoiceWaveButton({
         const norm = (i + 0.5) / WAVE_BAR_COUNT;
         const centerWeight = Math.sin(norm * Math.PI);
         const harmonic =
-          0.5 +
-          0.28 * Math.sin(elapsed * 6.4 - i * 0.42) +
-          0.22 * Math.cos(elapsed * 4.2 + i * 0.71);
+          0.52 +
+          0.26 * Math.sin(elapsed * 6.8 - i * 0.44) +
+          0.22 * Math.cos(elapsed * 4.4 + i * 0.72);
         const amplitude = Math.max(
-          0.12,
-          Math.min(1, 0.14 + centerWeight * harmonic * drive * 0.92),
+          0.14,
+          Math.min(1, 0.16 + centerWeight * harmonic * drive * 0.94),
         );
         el.style.transform = `scaleY(${amplitude.toFixed(3)})`;
       }
@@ -480,18 +258,18 @@ export function VoiceWaveButton({
             <motion.span
               aria-hidden="true"
               className="gr-sc-voice-pulse-ring"
-              initial={{ scale: 1, opacity: 0.45 }}
-              animate={{ scale: [1, 1.55], opacity: [0.45, 0] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
+              initial={{ scale: 1, opacity: 0.55 }}
+              animate={{ scale: [1, 1.58], opacity: [0.55, 0] }}
+              transition={{ duration: 1.7, repeat: Infinity, ease: 'easeOut' }}
             />
             <motion.span
               aria-hidden="true"
               className="gr-sc-voice-pulse-ring"
-              initial={{ scale: 1, opacity: 0.45 }}
-              animate={{ scale: [1, 1.55], opacity: [0.45, 0] }}
+              initial={{ scale: 1, opacity: 0.55 }}
+              animate={{ scale: [1, 1.58], opacity: [0.55, 0] }}
               transition={{
-                duration: 1.8,
-                delay: 0.6,
+                duration: 1.7,
+                delay: 0.55,
                 repeat: Infinity,
                 ease: 'easeOut',
               }}
@@ -506,9 +284,7 @@ export function VoiceWaveButton({
           aria-label={accessibleLabel}
           aria-pressed={recording}
           data-recording={recording ? 'true' : 'false'}
-          className={cn(
-            'gr-sc-cta-primary relative z-[1] size-12 rounded-full p-0',
-          )}
+          className="gr-sc-cta-primary relative z-[1] size-12 rounded-full p-0"
         >
           <span className="relative block size-5">
             <span
@@ -530,9 +306,9 @@ export function VoiceWaveButton({
       </div>
 
       {showWaveform ? (
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           {label || elapsedLabel ? (
-            <div className="flex items-center justify-between gap-2 text-[12px] leading-4">
+            <div className="flex items-center justify-between gap-2 text-[13px] leading-[18px]">
               {label ? (
                 <span className="truncate font-medium text-[var(--gr-ink-1)]">
                   {label}
@@ -541,7 +317,10 @@ export function VoiceWaveButton({
                 <span />
               )}
               {elapsedLabel ? (
-                <span className="shrink-0 font-mono text-[12px] tabular-nums text-[var(--gr-ink-3)]">
+                <span
+                  className="shrink-0 font-mono text-[13px] tabular-nums"
+                  style={{ color: 'var(--gr-sc-ink-muted)' }}
+                >
                   {elapsedLabel}
                 </span>
               ) : null}
@@ -550,7 +329,7 @@ export function VoiceWaveButton({
 
           <div
             aria-hidden="true"
-            className="gr-sc-voice-wave-mask flex h-10 w-[238px] max-w-full items-center gap-[2px] overflow-hidden"
+            className="gr-sc-voice-wave-mask flex h-9 w-[236px] max-w-full items-center gap-[2px] overflow-hidden"
           >
             {IDLE_BAR_PROFILE.map((idleScale, index) => (
               <span
@@ -568,12 +347,15 @@ export function VoiceWaveButton({
       ) : label || elapsedLabel ? (
         <div className="flex flex-col gap-0.5">
           {label ? (
-            <span className="text-[13px] font-medium text-[var(--gr-ink-1)]">
+            <span className="text-[13.5px] font-medium text-[var(--gr-ink-1)]">
               {label}
             </span>
           ) : null}
           {elapsedLabel ? (
-            <span className="font-mono text-[12px] tabular-nums text-[var(--gr-ink-3)]">
+            <span
+              className="font-mono text-[13px] tabular-nums"
+              style={{ color: 'var(--gr-sc-ink-muted)' }}
+            >
               {elapsedLabel}
             </span>
           ) : null}
@@ -583,7 +365,7 @@ export function VoiceWaveButton({
   );
 }
 
-/* ==================== 7. TechHoodDisclosure ==================== */
+/* ==================== 6. TechHoodDisclosure ==================== */
 
 export interface TechHoodDisclosureProps {
   title?: string;
@@ -594,7 +376,7 @@ export interface TechHoodDisclosureProps {
 }
 
 export function TechHoodDisclosure({
-  title = '技术引擎盖细节',
+  title = '展开技术明细',
   summary,
   children,
   defaultOpen = false,
@@ -616,14 +398,17 @@ export function TechHoodDisclosure({
         <span className="flex min-w-0 items-center gap-2.5">
           <SlidersHorizontal
             className="size-4 shrink-0 text-[var(--gr-ink-2)]"
-            strokeWidth={1.75}
+            strokeWidth={1.6}
             aria-hidden="true"
           />
-          <span className="text-[13px] font-medium text-[var(--gr-ink-1)]">
+          <span className="text-[14px] font-medium text-[var(--gr-ink-1)]">
             {title}
           </span>
           {summary ? (
-            <span className="hidden truncate text-[12px] text-[var(--gr-ink-3)] sm:inline">
+            <span
+              className="hidden truncate text-[13px] sm:inline"
+              style={{ color: 'var(--gr-sc-ink-muted)' }}
+            >
               {summary}
             </span>
           ) : null}
@@ -632,10 +417,10 @@ export function TechHoodDisclosure({
         <motion.span
           animate={{ rotate: open ? 180 : 0 }}
           transition={reduced ? REDUCED_FADE : SHOWCASE_SPRINGS.snappy}
-          className="inline-flex shrink-0 text-[var(--gr-ink-3)]"
+          className="inline-flex shrink-0 text-[var(--gr-ink-2)]"
           aria-hidden="true"
         >
-          <ChevronDown className="size-4" strokeWidth={1.75} />
+          <ChevronDown className="size-4" strokeWidth={1.6} />
         </motion.span>
       </button>
 
@@ -651,13 +436,13 @@ export function TechHoodDisclosure({
               reduced
                 ? REDUCED_FADE
                 : {
-                    height: { type: 'spring', duration: 0.32, bounce: 0 },
+                    height: { type: 'spring', duration: 0.3, bounce: 0 },
                     opacity: { duration: 0.18, ease: [0.22, 1, 0.36, 1] },
                   }
             }
             className="overflow-hidden"
           >
-            <div className="border-t border-[var(--gr-border)] bg-[var(--bg-elevated)]/45 px-4 py-3.5 text-[13px] leading-[1.65] text-[var(--gr-ink-2)]">
+            <div className="border-t border-[var(--gr-border)] bg-[var(--bg-elevated)]/45 px-4 py-4 text-[13.5px] leading-[1.65] text-[var(--gr-ink-2)]">
               {children}
             </div>
           </motion.div>
@@ -667,79 +452,106 @@ export function TechHoodDisclosure({
   );
 }
 
-/* ==================== 8. InteractiveLoopDiagram ==================== */
+/* ==================== 7. InteractiveLoopDiagram (6-Ring Gem Cards) ==================== */
+
+const GEM_TONE_SEQUENCE: readonly LoopNodeGemTone[] = [
+  'amber',
+  'indigo',
+  'emerald',
+  'blue',
+  'rose',
+  'gold',
+];
 
 export const DEFAULT_LOOP_NODES: LoopNodeItem[] = [
   {
     id: 'goal-capture',
     step: '01',
-    title: '目标拆解与意图捕获',
-    subtitle: '把模糊想法转成带截止与依赖的结构化行动',
-    upstreamTrigger: '来自语音倾倒、日常对话，或「06 记忆进化」写回的个人节奏偏好。',
-    nodeDecision: '提炼真实目标归属、里程碑颗粒度与前置依赖，自动过滤模糊空泛描述。',
-    downstreamEffect: '输出带耗时预估与约束清单的结构化任务图，交由求解引擎排期。',
+    stageLabel: '意图拆解',
+    title: '目标拆解与灵感捕获',
+    subtitle: '把脑海里模糊的长期想法，拆成带截止时间与先后顺序的清晰行动。',
+    takeaway: '支持语音随口倾倒，自动归类到对应目标',
+    gemTone: 'amber',
+    upstreamTrigger: '来自语音倾倒、日常对话，或「06 习惯进化」写回的个人节奏偏好。',
+    nodeDecision: '提炼真实目标归属、里程碑颗粒度与前后依赖，自动过滤空泛描述。',
+    downstreamEffect: '输出带时长预估与时间约束的清晰任务清单，交由排期引擎求解。',
     techDetail:
-      '语义槽位抽取结合情景记忆检索（Episodic Recall），将口语长句拆分为 15–120 分钟可调度行动单元，并显式标注依赖关系与时间偏好。',
+      '语义槽位抽取结合情景记忆检索，将口语长句拆分为 15–120 分钟可调度行动单元，并显式标注依赖关系与时间偏好。',
     iconName: 'target',
   },
   {
     id: 'constraint-solver',
     step: '02',
-    title: '硬约束排期求解',
-    subtitle: '在精力上限与固定承诺间毫秒级算出可行日程',
-    upstreamTrigger: '接收新拆解任务图、日历已锁定承诺与每日安全专注上限。',
-    nodeDecision: '在绝不破坏已完成记录和依赖顺序的前提下，求解零冲突、不过载的排期。',
-    downstreamEffect: '生成可审阅的原子差异方案（Diff Preview）并准备向多端同步。',
+    stageLabel: '瞬时排期',
+    title: '防过载智能排期',
+    subtitle: '在每日专注上限与固定日程之间，18ms 内算出不透支、不撞车的稳妥日程。',
+    takeaway: '单次冲突重排 ≤ 18ms，已完成进度绝不误改',
+    gemTone: 'indigo',
+    upstreamTrigger: '接收新拆解任务清单、已锁定固定日程与每日安全专注上限。',
+    nodeDecision: '在绝不破坏已完成记录和先后顺序的前提下，算出零冲突、不过载的排期。',
+    downstreamEffect: '生成清晰的前后对比变更预览，确认后立即向全端同步。',
     techDetail:
-      'CP-SAT 硬约束求解器（P95 < 20ms）联合 DAG 拓扑护栏、MUS 最小冲突核归因与原子版本快照，确保每次排期都可验证、可一键回滚。',
+      '底层使用 CP-SAT 约束求解器（6 项典型压测单次求解均 ≤ 18ms）联合 DAG 拓扑校验、MUS 冲突核归因与写前版本留底，支持一键无损撤销。',
     iconName: 'cpu',
   },
   {
     id: 'realtime-sync',
     step: '03',
-    title: '微信与日历实时同步',
-    subtitle: '多端即时一致，一句微信消息即可触发安全微调',
-    upstreamTrigger: '排期方案确认落库，或用户在微信会话与外部日历中提出突发变更。',
-    nodeDecision: '双向同步时间块，并对来自微信及外部工具的变更指令执行权限与护栏校验。',
-    downstreamEffect: '桌面工作台、日历视图与微信提醒维持同一份实时真相，不丢不乱。',
+    stageLabel: '多端协同',
+    title: 'B站、微信与多端联动',
+    subtitle: '网页、日历、B站网课与微信保持同一份进度，路上发一句微信就能稳妥改期。',
+    takeaway: '5 端状态即时一致，改期回执秒级回传',
+    gemTone: 'emerald',
+    upstreamTrigger: '排期确认保存，或在微信聊天、B站网课及外部日历中触发临时变动。',
+    nodeDecision: '实时双向同步时间块，并对来自微信与外部工具的改动先校验再放行。',
+    downstreamEffect: '所有终端始终看到同一份最新安排，不错过关键会议也不怕漏改。',
     techDetail:
-      '幂等事件总线驱动多端状态同步，结合微信会话路由与工具调用沙箱边界，阻断提示词注入或越权覆盖操作。',
+      '幂等事件通道驱动多端同步，结合微信远程拍板路由与高危写入隔离门禁，杜绝非授权覆盖与异常指令穿透。',
     iconName: 'message',
   },
   {
     id: 'telemetry-drift',
     step: '04',
-    title: '执行遥测与偏航感知',
-    subtitle: '安静捕捉超时、拖延与插单，提前给出微调方案',
-    upstreamTrigger: '各端执行完成打卡、专注计时回传以及逾期未启动任务信号。',
-    nodeDecision: '对比计划曲线与真实推进速度，识别精力透支苗头与局部偏航风险。',
-    downstreamEffect: '在连锁延期发生前触发局部安全重排，并将偏差样本送入夜间复盘。',
+    stageLabel: '温和护航',
+    title: '进度跟进与风险预警',
+    subtitle: '安静觉察超时、拖延与临时插单，在连锁延期发生前提前准备好替代方案。',
+    takeaway: '提前发现偏航苗头，从容化解突发加塞',
+    gemTone: 'blue',
+    upstreamTrigger: '各端任务完成打卡、专注计时回传以及临近截止尚未启动的信号。',
+    nodeDecision: '对比原计划与真实推进速度，识别精力透支苗头与局部延误风险。',
+    downstreamEffect: '在影响明天之前触发轻量重排，并将偏差记录送入夜间复盘。',
     techDetail:
-      '实时偏差熵（Drift Entropy）监测配合不可变已完成状态锁，只重排未完成窗口，保障历史里程碑 100% 不受误伤。',
+      '实时偏差监测配合已完成状态只读锁，仅对未完成时段做局部重排，确保已达成里程碑 100% 稳固保留。',
     iconName: 'activity',
   },
   {
     id: 'nightly-review',
     step: '05',
-    title: '夜间复盘与方法沉淀',
-    subtitle: '无需手写长日记，自动提炼可复用的执行法则',
-    upstreamTrigger: '当日执行收尾后，汇聚全部完成轨迹、改期原因与偏航快照。',
-    nodeDecision: '剥离偶发外部干扰，把反复出现的效率卡点沉淀为简明个人法则。',
-    downstreamEffect: '产出精炼复盘卡与方法卡，写入长期记忆并编排周期巩固节律。',
+    stageLabel: '自动沉淀',
+    title: '夜间复盘与播客伴学',
+    subtitle: '无需手写长篇复盘，每晚自动提炼个人执行心得，还能生成双人伴学播客。',
+    takeaway: '好方法反复巩固，通勤散步也能听懂复盘',
+    gemTone: 'rose',
+    upstreamTrigger: '当日执行收尾后，汇聚全部完成轨迹、改期原因与核心笔记材料。',
+    nodeDecision: '剥离偶发干扰，把反复出现的效率卡点沉淀为简明可复用的个人方法。',
+    downstreamEffect: '产出复盘卡片与双人伴学音频要点，进入周期复习节奏长期巩固。',
     techDetail:
-      '情景记忆向程序记忆自动提纯，结合偏差归因聚类与 SM-2 间隔复习队列，让有效策略长期保留而非阅后即忘。',
+      '情景记录自动提纯为可复用执行规则，结合间隔重复复习队列与中文双人伴学音频脚本生成，避免复盘阅后即忘。',
     iconName: 'moon',
   },
   {
     id: 'memory-evolution',
     step: '06',
-    title: '记忆进化与次日自校准',
-    subtitle: '越用越懂你的节律，自动校准估时与负载上限',
-    upstreamTrigger: '来自夜间复盘沉淀的个人法则、近期达成率曲线与专注时段分布。',
-    nodeDecision: '动态校准不同任务类型的估时系数、黄金精力时段与每日负载红线。',
-    downstreamEffect: '将更新后的个人执行画像回灌至「01 目标拆解」，开启下一轮闭环进化。',
+    stageLabel: '越用越懂',
+    title: '个人习惯持续进化',
+    subtitle: '越用越贴合你的真实状态，自动校准任务估时偏好与每日黄金专注窗口。',
+    takeaway: '次日排期自动吸收历史经验，无需反复调教',
+    gemTone: 'gold',
+    upstreamTrigger: '来自夜间复盘沉淀的个人规则、近期完成曲线与专注时段分布。',
+    nodeDecision: '动态微调不同类型任务的耗时系数、最佳专注时段与每日舒适负载线。',
+    downstreamEffect: '将更新后的个人画像回灌至「01 目标拆解」，开启下一轮闭环进化。',
     techDetail:
-      '在线贝叶斯估时校准更新个人数字孪生参数，将历史误差自动转化为次日排期先验约束，实现闭环自进化。',
+      '在线贝叶斯估时校准持续更新个人数字画像参数，将历史耗时误差自动转化为次日排期的先验建议。',
     iconName: 'sparkles',
   },
 ];
@@ -792,23 +604,23 @@ function buildLoopEdge(
   let cx = (sx + ex) / 2;
   let cy = (sy + ey) / 2;
 
+  const pad = 2;
+
   if (Math.abs(dx) >= Math.abs(dy)) {
     const goingRight = dx >= 0;
-    sx = goingRight ? fromRect.left + fromRect.width : fromRect.left;
+    sx = goingRight ? fromRect.left + fromRect.width + pad : fromRect.left - pad;
     sy = fcy;
-    ex = goingRight ? toRect.left : toRect.left + toRect.width;
+    ex = goingRight ? toRect.left - pad : toRect.left + toRect.width + pad;
     ey = tcy;
-    const arch = goingRight ? -10 : 10;
     cx = (sx + ex) / 2;
-    cy = (sy + ey) / 2 + arch;
+    cy = (sy + ey) / 2;
   } else {
     const goingDown = dy >= 0;
     sx = fcx;
-    sy = goingDown ? fromRect.top + fromRect.height : fromRect.top;
+    sy = goingDown ? fromRect.top + fromRect.height + pad : fromRect.top - pad;
     ex = tcx;
-    ey = goingDown ? toRect.top : toRect.top + toRect.height;
-    const arch = goingDown ? 10 : -10;
-    cx = (sx + ex) / 2 + arch;
+    ey = goingDown ? toRect.top - pad : toRect.top + toRect.height + pad;
+    cx = (sx + ex) / 2;
     cy = (sy + ey) / 2;
   }
 
@@ -844,7 +656,6 @@ export function InteractiveLoopDiagram({
     activeNodeId ?? safeNodes[0].id,
   );
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [hasInteracted, setHasInteracted] = useState(false);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -926,7 +737,6 @@ export function InteractiveLoopDiagram({
 
   const handleSelect = useCallback(
     (node: LoopNodeItem) => {
-      setHasInteracted(true);
       setInternalSelectedId(node.id);
       onSelectNode?.(node);
     },
@@ -946,13 +756,13 @@ export function InteractiveLoopDiagram({
   return (
     <div
       data-testid="interactive-loop-diagram"
-      className={cn('flex flex-col gap-5', className)}
+      className={cn('flex flex-col gap-6', className)}
     >
-      {/* Diagram Stage: 2x3 Clockwise Ring + SVG Curved Connections */}
+      {/* 3x2 Clockwise Gem Capability Grid + Dynamic Causal SVG Connectors */}
       <div
         ref={gridRef}
         onMouseLeave={() => setHoveredId(null)}
-        className="relative grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:auto-rows-fr lg:grid-cols-3 lg:gap-7"
+        className="relative grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:auto-rows-fr lg:grid-cols-3 lg:gap-6"
       >
         {svgSize.width > 0 && svgSize.height > 0 && edges.length > 0 ? (
           <svg
@@ -981,8 +791,8 @@ export function InteractiveLoopDiagram({
                       x2={edge.ex}
                       y2={edge.ey}
                     >
-                      <stop offset="0%" stopColor="var(--gr-sc-loop-beam-mid)" stopOpacity="0.4" />
-                      <stop offset="100%" stopColor="var(--gr-sc-loop-beam-head)" stopOpacity="0.85" />
+                      <stop offset="0%" stopColor="var(--gr-sc-loop-beam-mid)" stopOpacity="0.45" />
+                      <stop offset="100%" stopColor="var(--gr-sc-loop-beam-head)" stopOpacity="0.9" />
                     </linearGradient>
                   );
                 }
@@ -1007,12 +817,12 @@ export function InteractiveLoopDiagram({
                     transition={{
                       repeat: Infinity,
                       ease: 'linear',
-                      duration: isDirectCausal ? 1.6 : 2.8,
+                      duration: isDirectCausal ? 1.55 : 2.8,
                       delay: isDirectCausal ? 0 : edge.fromIndex * 0.35,
                     }}
                   >
                     <stop offset="0%" stopColor="var(--gr-sc-loop-beam-head)" stopOpacity="0" />
-                    <stop offset="40%" stopColor="var(--gr-sc-loop-beam-mid)" stopOpacity="0.6" />
+                    <stop offset="40%" stopColor="var(--gr-sc-loop-beam-mid)" stopOpacity="0.65" />
                     <stop offset="60%" stopColor="var(--gr-sc-loop-beam-head)" stopOpacity="1" />
                     <stop offset="100%" stopColor="var(--gr-sc-loop-beam-head)" stopOpacity="0" />
                   </motion.linearGradient>
@@ -1042,14 +852,14 @@ export function InteractiveLoopDiagram({
                     d={edge.d}
                     fill="none"
                     stroke={`url(#${gradId})`}
-                    strokeWidth={isDirectCausal ? 2 : 1.35}
+                    strokeWidth={isDirectCausal ? 2.2 : 1.4}
                     strokeLinecap="round"
-                    opacity={isDirectCausal ? 0.95 : 0.48}
+                    opacity={isDirectCausal ? 0.96 : 0.48}
                   />
                   <circle
                     cx={edge.ex}
                     cy={edge.ey}
-                    r={isDirectCausal ? 3 : 2}
+                    r={isDirectCausal ? 3.2 : 2.1}
                     fill={
                       isDirectCausal
                         ? 'var(--gr-sc-loop-beam-head)'
@@ -1064,22 +874,20 @@ export function InteractiveLoopDiagram({
 
         {safeNodes.map((node, index) => {
           const Icon = LOOP_ICONS[node.iconName] ?? Target;
+          const gemTone = node.gemTone ?? GEM_TONE_SEQUENCE[index % GEM_TONE_SEQUENCE.length];
           const isActive = index === activeIndex;
           const isUpstream = index === upstreamIndex;
           const isDownstream = index === downstreamIndex;
-          const isDimmed =
-            hasInteracted && !isActive && !isUpstream && !isDownstream;
 
-          const roleHint = isActive
-            ? '当前焦点'
+          const roleBadge = isActive
+            ? `${node.step} · 当前环节`
             : isUpstream
-              ? '上游输入'
+              ? `${node.step} · 上游输入`
               : isDownstream
-                ? '下游流向'
-                : null;
+                ? `${node.step} · 下游流向`
+                : `${node.step} · ${node.stageLabel ?? '核心环节'}`;
 
-          const gridPosClass =
-            CLOCKWISE_GRID_POSITIONS[index] ?? undefined;
+          const gridPosClass = CLOCKWISE_GRID_POSITIONS[index] ?? undefined;
 
           return (
             <div
@@ -1091,71 +899,71 @@ export function InteractiveLoopDiagram({
               tabIndex={0}
               aria-pressed={isActive}
               data-testid={`loop-node-${node.id}`}
-              data-dimmed={isDimmed ? 'true' : 'false'}
-              onFocus={() => {
-                setHasInteracted(true);
-                setHoveredId(node.id);
-              }}
+              onFocus={() => setHoveredId(node.id)}
               onBlur={() => setHoveredId(null)}
               onKeyDown={(event) => handleCardKeyDown(event, node)}
               className={cn(
-                'gr-sc-loop-node-wrap relative z-[1] h-full rounded-[16px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--gr-ink-1)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]',
+                'relative z-[1] h-full rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--gr-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-canvas)]',
                 gridPosClass,
               )}
             >
               <SpotlightCard
                 active={isActive}
                 beam={isActive}
-                onMouseEnter={() => {
-                  setHasInteracted(true);
-                  setHoveredId(node.id);
-                }}
+                beamTone="amber"
+                onMouseEnter={() => setHoveredId(node.id)}
                 onClick={() => handleSelect(node)}
-                className="h-full"
-                innerClassName="flex h-full flex-col gap-3 p-5"
+                className="h-full rounded-[14px]"
+                innerClassName="flex h-full flex-col justify-between gap-4 p-6"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-3">
                     <span
-                      className="gr-sc-loop-step-badge"
-                      data-active={isActive ? 'true' : 'false'}
-                    >
-                      {node.step}
-                    </span>
-                    <Icon
-                      className={cn(
-                        'size-4 shrink-0 transition-colors duration-150',
-                        isActive
-                          ? 'text-[var(--gr-ink-1)]'
-                          : 'text-[var(--gr-ink-2)]',
-                      )}
-                      strokeWidth={1.75}
+                      className="gr-sc-gem-icon"
+                      data-tone={gemTone}
                       aria-hidden="true"
-                    />
+                    >
+                      <Icon className="size-[18px]" strokeWidth={1.6} />
+                    </span>
+
+                    <span
+                      className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-medium tabular-nums transition-colors duration-150"
+                      style={
+                        isActive
+                          ? {
+                              backgroundColor: 'var(--gr-accent-soft)',
+                              borderColor: 'var(--gr-accent-border)',
+                              color: 'var(--gr-sc-accent-ink)',
+                            }
+                          : {
+                              backgroundColor: 'var(--bg-elevated)',
+                              borderColor: 'var(--gr-border)',
+                              color: 'var(--gr-ink-2)',
+                            }
+                      }
+                    >
+                      {roleBadge}
+                    </span>
                   </div>
 
-                  {roleHint ? (
-                    <span
-                      className={cn(
-                        'text-[11px] font-medium transition-colors duration-150',
-                        isActive
-                          ? 'text-[var(--gr-ink-1)]'
-                          : 'text-[var(--gr-ink-3)]',
-                      )}
-                    >
-                      {roleHint}
-                    </span>
-                  ) : null}
+                  <div className="space-y-2">
+                    <h3 className="text-[16.5px] font-semibold leading-[1.35] tracking-[-0.015em] text-[var(--gr-ink-1)]">
+                      {node.title}
+                    </h3>
+                    <p className="text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
+                      {node.subtitle}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-[15px] font-medium leading-[1.35] tracking-[-0.01em] text-[var(--gr-ink-1)]">
-                    {node.title}
-                  </h3>
-                  <p className="text-[13px] leading-[1.55] text-[var(--gr-ink-2)]">
-                    {node.subtitle}
-                  </p>
-                </div>
+                {node.takeaway ? (
+                  <div
+                    className="border-t border-[var(--gr-border)] pt-3 text-[13px] leading-[1.5]"
+                    style={{ color: 'var(--gr-sc-ink-muted)' }}
+                  >
+                    {node.takeaway}
+                  </div>
+                ) : null}
               </SpotlightCard>
             </div>
           );
@@ -1165,78 +973,99 @@ export function InteractiveLoopDiagram({
       {/* Dynamic Causal Strip: Upstream -> Current Decision -> Downstream */}
       <div
         data-testid="loop-causal-panel"
-        className="rounded-[16px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 shadow-[var(--gr-specular-top)]"
+        className="rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 shadow-[var(--gr-specular-top)]"
       >
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] pb-3">
-          <div className="flex items-center gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] pb-3">
+          <div className="flex items-center gap-2.5">
             <span className="gr-sc-loop-step-badge" data-active="true">
               {activeNode.step}
             </span>
-            <span className="text-[14px] font-medium text-[var(--gr-ink-1)]">
+            <span className="text-[15px] font-semibold text-[var(--gr-ink-1)]">
               {activeNode.title}
             </span>
           </div>
-          <span className="font-mono text-[12px] tabular-nums text-[var(--gr-ink-3)]">
-            {upstreamNode.step} → {activeNode.step} → {downstreamNode.step}
+          <span
+            className="font-mono text-[13px] tabular-nums"
+            style={{ color: 'var(--gr-sc-ink-muted)' }}
+          >
+            闭环流转：{upstreamNode.step} → {activeNode.step} → {downstreamNode.step}
           </span>
         </div>
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeNode.id}
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 5 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
             transition={reduced ? REDUCED_FADE : SHOWCASE_SPRINGS.snappy}
-            className="grid grid-cols-1 gap-3.5 md:grid-cols-3"
+            className="grid grid-cols-1 gap-4 md:grid-cols-3"
           >
-            <div className="flex flex-col gap-1.5 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-elevated)]/45 p-3.5">
-              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--gr-ink-2)]">
+            <div className="flex flex-col gap-2 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-elevated)]/60 p-4">
+              <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--gr-ink-2)]">
                 <CornerDownRight
-                  className="size-4 shrink-0 text-[var(--gr-ink-3)]"
-                  strokeWidth={1.75}
+                  className="size-4 shrink-0"
+                  style={{ color: 'var(--gr-sc-ink-muted)' }}
+                  strokeWidth={1.6}
                   aria-hidden="true"
                 />
                 <span>上游触发</span>
-                <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--gr-ink-3)]">
+                <span
+                  className="ml-auto font-mono text-[13px] tabular-nums"
+                  style={{ color: 'var(--gr-sc-ink-muted)' }}
+                >
                   来自 {upstreamNode.step}
                 </span>
               </div>
-              <p className="text-[13px] leading-[1.6] text-[var(--gr-ink-2)]">
+              <p className="text-[14px] leading-[1.65] text-[var(--gr-ink-2)]">
                 {activeNode.upstreamTrigger}
               </p>
             </div>
 
-            <div className="flex flex-col gap-1.5 rounded-[12px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)]/85 p-3.5 shadow-[var(--gr-specular-top)]">
-              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--gr-ink-1)]">
+            <div
+              className="flex flex-col gap-2 rounded-[12px] border p-4 shadow-[var(--gr-specular-top)]"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--gr-accent-border)',
+              }}
+            >
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--gr-ink-1)]">
                 <Cpu
-                  className="size-4 shrink-0 text-[var(--gr-ink-1)]"
-                  strokeWidth={1.75}
+                  className="size-4 shrink-0"
+                  style={{ color: 'var(--gr-sc-accent-ink)' }}
+                  strokeWidth={1.6}
                   aria-hidden="true"
                 />
                 <span>本环决策</span>
-                <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--gr-ink-2)]">
+                <span
+                  className="ml-auto font-mono text-[13px] tabular-nums"
+                  style={{ color: 'var(--gr-sc-accent-ink)' }}
+                >
                   当前 {activeNode.step}
                 </span>
               </div>
-              <p className="text-[13px] leading-[1.6] text-[var(--gr-ink-1)]">
+              <p className="text-[14px] leading-[1.65] text-[var(--gr-ink-1)]">
                 {activeNode.nodeDecision}
               </p>
             </div>
 
-            <div className="flex flex-col gap-1.5 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-elevated)]/45 p-3.5">
-              <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--gr-ink-2)]">
+            <div className="flex flex-col gap-2 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-elevated)]/60 p-4">
+              <div className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--gr-ink-2)]">
                 <ArrowRight
-                  className="size-4 shrink-0 text-[var(--gr-ink-3)]"
-                  strokeWidth={1.75}
+                  className="size-4 shrink-0"
+                  style={{ color: 'var(--gr-sc-ink-muted)' }}
+                  strokeWidth={1.6}
                   aria-hidden="true"
                 />
                 <span>下游反馈</span>
-                <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--gr-ink-3)]">
+                <span
+                  className="ml-auto font-mono text-[13px] tabular-nums"
+                  style={{ color: 'var(--gr-sc-ink-muted)' }}
+                >
                   流向 {downstreamNode.step}
                 </span>
               </div>
-              <p className="text-[13px] leading-[1.6] text-[var(--gr-ink-2)]">
+              <p className="text-[14px] leading-[1.65] text-[var(--gr-ink-2)]">
                 {activeNode.downstreamEffect}
               </p>
             </div>
@@ -1244,12 +1073,12 @@ export function InteractiveLoopDiagram({
         </AnimatePresence>
       </div>
 
-      {/* Technical Under-the-Hood Disclosure */}
+      {/* Collapsible Technical Detail Disclosure */}
       <TechHoodDisclosure
-        title="技术引擎盖细节"
+        title="展开技术明细"
         summary={`${activeNode.step} ${activeNode.title}`}
       >
-        <p className="text-[13px] leading-[1.65] text-[var(--gr-ink-2)]">
+        <p className="text-[14px] leading-[1.65] text-[var(--gr-ink-2)]">
           {activeNode.techDetail}
         </p>
       </TechHoodDisclosure>
@@ -1257,13 +1086,14 @@ export function InteractiveLoopDiagram({
   );
 }
 
-/* ==================== 9. Aggregate Export ==================== */
+/* ==================== 8. Aggregate Export ==================== */
 
 export const ShowcasePrimitives = {
   SHOWCASE_SPRINGS,
   SpotlightCard,
   BorderBeam,
   NumberTicker,
+  AnimatedTabs,
   TextShimmer,
   VoiceWaveButton,
   InteractiveLoopDiagram,

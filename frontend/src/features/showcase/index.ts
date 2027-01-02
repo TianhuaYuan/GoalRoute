@@ -4,6 +4,7 @@ export {
 } from './ShowcaseLandingPage';
 export {
   AbComparisonLab,
+  AB_LAB_STORAGE_KEY,
   type AbComparisonLabProps,
 } from './AbComparisonLab';
 export {
@@ -11,10 +12,19 @@ export {
   type BrainDumpModalProps,
 } from './BrainDumpModal';
 export {
+  HeroProductStage,
+  ScheduleSandboxPreview,
+  WechatLoopPreview,
+  NightlyReviewPreview,
+  ExternalAgentBridgePreview,
+  type HeroProductStageProps,
+} from './ShowcaseMicroPreviews';
+export {
   ShowcasePrimitives,
   SpotlightCard,
   BorderBeam,
   NumberTicker,
+  AnimatedTabs,
   TextShimmer,
   VoiceWaveButton,
   InteractiveLoopDiagram,
@@ -24,11 +34,15 @@ export {
 export {
   runAbBenchmark,
   captureVoiceDump,
+  readShowcaseCsrfToken,
   DEMO_VOICE_PRESETS,
 } from './benchmarkApi';
 export type {
   ShowcaseThemeMode,
   LoopNodeItem,
+  LoopNodeIconName,
+  LoopNodeGemTone,
+  ProductStageSceneId,
   AbCaseItem,
   AbDimensionScore,
   AbBenchmarkResponse,

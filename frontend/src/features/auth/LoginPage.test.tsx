@@ -25,6 +25,9 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   sessionStorage.removeItem('goalroute.demo.entered');
+  delete document.documentElement.dataset.theme;
+  document.documentElement.classList.remove('dark', 'light');
+  document.documentElement.style.colorScheme = '';
 });
 
 function Destination() {
@@ -45,6 +48,7 @@ function renderPage(from?: object) {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/" element={<div>主工作台占位</div>} />
+          <Route path="/showcase" element={<div>产品全览占位</div>} />
           <Route path="/goals/:goalId/sessions" element={<Destination />} />
         </Routes>
       </MemoryRouter>
@@ -103,5 +107,62 @@ describe('LoginPage（mock 模式）', () => {
     expect(screen.queryByText(/LOCAL MOCK WORKSPACE/i)).toBeNull();
     expect(screen.getByRole('button', { name: /切换至.*模式/ })).toBeTruthy();
     expect(document.title).toBe('进入演示 · GoalRoute');
+  });
+
+  it('左栏 3 视角磨砂预览可切换并实时联动 LivingEnergyOrb 状态', async () => {
+    renderPage();
+
+    expect(screen.getByText(/把模糊目标与焦虑/)).toBeTruthy();
+    const initialOrb = screen.getByRole('img', { name: /智能排期平衡光核/ });
+    expect(initialOrb.getAttribute('data-orb-state')).toBe('focused');
+    expect(screen.getByText(/5\.5 \/ 6\.0 小时/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: '双人播客伴学' }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('img', { name: /双人播客伴学光核/ }).getAttribute('data-orb-state'),
+      ).toBe('thinking');
+    });
+    expect(screen.getByText(/第 04 期/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '一键记笔记' }));
+    expect(screen.getByRole('button', { name: '已记入笔记' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: '微信远程拍板' }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('img', { name: /微信远程拍板光核/ }).getAttribute('data-orb-state'),
+      ).toBe('idle');
+    });
+    expect(screen.getByText(/微信语音转写/)).toBeTruthy();
+    expect(screen.getByText(/已实时同步全端日历/)).toBeTruthy();
+  });
+
+  it('无 ThemeModeProvider 时点击主题按钮仍可同步 documentElement 深浅主题且无黑话', () => {
+    renderPage();
+
+    const toggle = screen.getByRole('button', { name: '切换至浅色模式' });
+    expect(toggle.getAttribute('aria-label')).not.toMatch(/Alabaster|Obsidian/i);
+
+    fireEvent.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.classList.contains('light')).toBe(true);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    const toggleBack = screen.getByRole('button', { name: '切换至深色模式' });
+    fireEvent.click(toggleBack);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.classList.contains('light')).toBe(false);
+  });
+
+  it('右栏顶配逛产品全览链接可跳转至 /showcase', async () => {
+    renderPage();
+
+    const showcaseLink = screen.getByRole('link', { name: /逛产品全览/ });
+    expect(showcaseLink.getAttribute('href')).toBe('/showcase');
+
+    fireEvent.click(showcaseLink);
+    expect(await screen.findByText('产品全览占位')).toBeTruthy();
   });
 });

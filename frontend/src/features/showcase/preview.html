@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark light" />
-    <title>GoalRoute 3.0 · 旗舰展示与正反对比实验预览</title>
+    <title>GoalRoute 4.0 · 产品全览与对比实验预览</title>
     <script>
       (function () {
         var params = new URLSearchParams(window.location.search);
@@ -13,6 +13,7 @@
         root.dataset.theme = theme;
         root.classList.toggle('dark', theme === 'dark');
         root.classList.toggle('light', theme === 'light');
+        root.style.colorScheme = theme;
       })();
     </script>
   </head>
