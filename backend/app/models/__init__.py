@@ -5,7 +5,8 @@ autogenerate sees the full schema. Table and column definitions live in
 ``app.models.entities``.
 """
 
-from app.models import entities  # noqa: F401  (registers tables on Base.metadata)
+from app.models import agent_memory, entities  # noqa: F401  (registers tables on Base.metadata)
+from app.models.agent_memory import PatrolAlert, UserMemoryItem
 from app.models.base import Base, new_public_id
 
-__all__ = ["Base", "new_public_id"]
+__all__ = ["Base", "PatrolAlert", "UserMemoryItem", "new_public_id"]
