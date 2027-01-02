@@ -77,3 +77,5 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(benchmark_router, prefix="/api/v1")
     # GoalRoute 3.0 B5: real GitHub connector pull, RFC 5545 .ics export, weekly brief.
     app.include_router(connectors_export_router, prefix="/api/v1")
+    app.include_router(getattr(__import__("app.api.routes.china_connectors", fromlist=["china_connectors_router"]), "china_connectors_router"), prefix="/api/v1")
+    app.include_router(getattr(__import__("app.api.routes.vault_holidays", fromlist=["vault_holidays_router"]), "vault_holidays_router"), prefix="/api/v1")
