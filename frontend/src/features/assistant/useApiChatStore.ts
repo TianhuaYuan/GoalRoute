@@ -72,30 +72,35 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
     : null;
 
   /**
-   * 请求回复：优先走 AG-UI WebSocket 流式（边生成边显示），流失败则回退到 HTTP 回复路由；
-   * 完成后重取详情，卡片的「已生效」状态以服务端回填为准。
+   * 请求回复：优先走 AG-UI WebSocket 流式（边生成边显示），仅传输层失败时回退 HTTP；
+   * 服务端明确返回 RUN_ERROR 时不重复调用模型，完成后再清理流文本并重取详情。
    */
   const requestReply = async (sessionId: string, messageId: string, content: string) => {
     setReplyingSessionId(sessionId);
     try {
       let streamed = '';
       // 单元测试环境没有真实的 WebSocket 服务，直接走 HTTP 路径
-      const ok = import.meta.env.MODE === 'test'
-        ? false
-        : await streamReply(sessionId, messageId, content, { onDelta: (delta) => {
-            streamed += delta;
-            setStreamingText(streamed);
-          } });
-      setStreamingText(null);
-      if (!ok) await api.replyToAgentMessage(sessionId, messageId);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessionDetail(sessionId) });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessions() });
+      const result = import.meta.env.MODE === 'test'
+        ? ({ outcome: 'transport_error' } as const)
+        : await streamReply(sessionId, messageId, content, {
+            onDelta: (delta) => {
+              streamed += delta;
+              setStreamingText(streamed);
+            },
+          });
+      if (result.outcome === 'transport_error') {
+        await api.replyToAgentMessage(sessionId, messageId);
+      } else if (result.outcome === 'run_error') {
+        toast.error(`${result.error}，可点击重试再次请求回复`);
+      }
     } catch (caught) {
       const error = caught as { status?: number; code?: string };
       // 模型调用失败时用户消息已保留，可以重试；其余情况只提示
       const retryable = error?.status === 502 || error?.code === 'CHAT_PROVIDER_FAILED';
       toast.error(`${api.messageOf(caught)}${retryable ? '，可点击重试再次请求回复' : ''}`);
     } finally {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessionDetail(sessionId) });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.agentSessions() });
       setStreamingText(null);
       setReplyingSessionId(null);
     }
@@ -118,7 +123,7 @@ export function useApiChatStore(onDataChanged: () => Promise<unknown>, goalId?: 
   return {
     sessions,
     activeSessionId,
-    chatLoading: listQuery.isPending || detailQuery.isFetching,
+    chatLoading: listQuery.isPending || (activeSessionId !== null && detailQuery.isPending),
     replyingSessionId,
     streamingText,
     activeSession,

@@ -201,13 +201,25 @@ export function toV2ChatMessages(messages: AgentMessageDto[]): V2ChatMessage[] {
   for (const message of messages) {
     if (message.role !== 'USER' && message.role !== 'ASSISTANT') continue;
     const parsed = parseV2Action(message);
-    if (!message.content.trim() && !parsed) continue;
+    const reviewIntent = parsed ? null : planReviewIntent(message);
+    const planCard: V2InlineActionCard | undefined = reviewIntent
+      ? {
+          id: `${message.messageId}:plan_review`,
+          kind: 'plan_review',
+          title: '待确认：前往路线图生成并审阅方案',
+          subtitle: reviewIntent,
+          targetId: message.sessionId,
+          fields: [],
+        }
+      : undefined;
+    const actionCard = parsed?.card ?? planCard;
+    if (!message.content.trim() && !actionCard) continue;
     result.push({
       id: message.messageId,
       role: message.role === 'USER' ? 'user' : 'assistant',
       content: message.content,
       timestamp: formatTimestamp(message.createdAt),
-      ...(parsed ? { actionCard: parsed.card } : {}),
+      ...(actionCard ? { actionCard } : {}),
     });
   }
   return result;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import * as api from '../../api/client';
@@ -13,7 +13,7 @@ import {
   type ProposalDto,
   type ProposalUpdatePayload,
 } from '../../api/adapter';
-import { confirmationKey } from '../../confirmation-keys';
+import { clearConfirmationKey, confirmationKey } from '../../confirmation-keys';
 import { queryKeys } from '../../shared/api/queryKeys';
 import { addDays, todayISO } from '../../utils/due';
 import type { GoalInput, LogOutcome, TaskStatus } from '../../types';
@@ -78,6 +78,7 @@ export function useApiV2Store(): V2WorkspaceStore {
   const queryClient = useQueryClient();
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const mutatingProposalRef = useRef(false);
 
   const goalsQuery = useQuery({ queryKey: queryKeys.goals, queryFn: api.listGoals });
   const goals = goalsQuery.data ?? [];
@@ -250,12 +251,17 @@ export function useApiV2Store(): V2WorkspaceStore {
     },
     confirmProposal: async () => {
       const raw = activeProposal;
-      if (!raw || raw.status !== 'PENDING_REVIEW') return;
+      if (!raw || raw.status !== 'PENDING_REVIEW' || mutatingProposalRef.current) return;
+      if (activeDetail && raw.sourceVersion !== activeDetail.goal.sourceVersion) {
+        toast.error('目标在方案生成后已发生变化，请重新生成方案后再应用');
+        return;
+      }
       const diffs = raw.diffs.map(toDiff);
       if (!hasEffectiveChange(raw.diffs)) {
         toast.error('这份方案没有可应用的变更');
         return;
       }
+      mutatingProposalRef.current = true;
       // 幂等键按（方案，版本）复用：同一版本重试不会重复写入
       const key = confirmationKey(raw.proposalId, raw.proposalRevision);
       try {
@@ -277,15 +283,26 @@ export function useApiV2Store(): V2WorkspaceStore {
         } else if (result.status === 'RESULT_PENDING_CHECK' || result.status === 'PROCESSING' || result.status === 'INTERRUPTED_UNCERTAIN') {
           toast(message);
         } else {
+          if (result.status === 'FAILED_ROLLED_BACK') {
+            clearConfirmationKey(raw.proposalId, raw.proposalRevision);
+          }
           toast.error(message);
         }
       } catch (caught) {
+        const err = caught as { code?: string };
+        // 仅在后端明确返回已回滚错误码时释放旧幂等键；泛化 503 必须保留原键以支持结果对账
+        if (err?.code === 'CONFIRMATION_FAILED' || err?.code === 'CONFIRMATION_INTERRUPTED') {
+          clearConfirmationKey(raw.proposalId, raw.proposalRevision);
+        }
         toast.error(api.messageOf(caught));
+      } finally {
+        await refresh();
+        mutatingProposalRef.current = false;
       }
-      await refresh();
     },
     rejectProposal: async () => {
-      if (!rawPending(activeProposal)) return;
+      if (!rawPending(activeProposal) || mutatingProposalRef.current) return;
+      mutatingProposalRef.current = true;
       try {
         await api.rejectProposal(activeProposal.proposalId, {
           proposalRevision: activeProposal.proposalRevision,
@@ -294,12 +311,14 @@ export function useApiV2Store(): V2WorkspaceStore {
         toast('已拒绝这份调整方案，计划保持不变');
       } catch (caught) {
         toast.error(api.messageOf(caught));
+      } finally {
+        await refresh();
+        mutatingProposalRef.current = false;
       }
-      await refresh();
     },
     undoProposal: () => {},
     removeProposalDiff: async (diffId: string) => {
-      if (!rawPending(activeProposal)) return;
+      if (!rawPending(activeProposal) || mutatingProposalRef.current) return;
       const index = Number(diffId.slice(diffId.lastIndexOf(':') + 1));
       const target = activeProposal.diffs[index];
       if (!target || target.operation !== 'CREATE') return;
@@ -311,13 +330,16 @@ export function useApiV2Store(): V2WorkspaceStore {
         summary: activeProposal.summary,
         commands,
       };
+      mutatingProposalRef.current = true;
       try {
         await api.updateProposal(activeProposal.proposalId, payload);
         toast('已从方案中移除这条新增建议');
       } catch (caught) {
         toast.error(api.messageOf(caught));
+      } finally {
+        await refresh();
+        mutatingProposalRef.current = false;
       }
-      await refresh();
     },
     setTaskStatus: async (taskId: string, status: TaskStatus) => {
       const task = activeDetail?.tasks.find((item) => item.taskId === taskId);

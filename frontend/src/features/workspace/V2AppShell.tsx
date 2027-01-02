@@ -98,6 +98,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
     loading,
     loadError,
     sessionExpired,
+    generating,
     capabilities,
     analytics,
     replyingSessionId,
@@ -513,6 +514,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
               onChangeSubTab={setGoalSubTab}
               selectedTaskId={selectedTaskId}
               canUndoApply={canUndoApply}
+              sendingPrompt={sendingPrompt || generating}
               copilotReply={sendingPrompt ? '规划助手正在按指令起草调整方案…' : copilotReply}
               onDismissCopilotReply={() => setCopilotReply(null)}
               onOpenCommandPalette={() => setCmdOpen(true)}
@@ -560,11 +562,14 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
               onConfirmInlineAction={handleConfirmInlineAction}
               onNewSession={() => void handleNewChat()}
               onRetryReply={handleRetryReply}
-              onOpenRoutePreview={() => setNav('goal')}
+              onOpenRoutePreview={() => {
+                if (activeSession?.goalId) setActiveGoalId(activeSession.goalId);
+                setNav('goal');
+              }}
               userLabel={IS_API ? userLabel.split(' <')[0] : 'Tianhua'}
               loading={chatLoading}
-              replying={replyingSessionId !== null}
-              streamingText={streamingText ?? null}
+              replying={activeSession !== null && replyingSessionId === activeSession.id}
+              streamingText={activeSession !== null && replyingSessionId === activeSession.id ? (streamingText ?? null) : null}
             />
           )}
           {nav === 'settings' && <SettingsV2View />}

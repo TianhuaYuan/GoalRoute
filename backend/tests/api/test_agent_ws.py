@@ -129,3 +129,79 @@ def test_ws_rejects_another_users_session(app_client) -> None:
         first = ws.receive_json()
     assert first["action"] == "error"
     assert "Not allowed" in first["payload"]["detail"]
+
+
+def test_ws_then_http_reply_replays_same_idempotency_key(app_client) -> None:
+    client, emails = app_client
+    session_id, message = _setup(client, emails, "你好")
+    with client.websocket_connect(_ws_path(session_id)) as ws:
+        ws.receive_json()
+        ws.receive_json()
+        events = _run(ws, session_id, message["messageId"], "你好")
+    assert events[-1]["type"] == "RUN_FINISHED"
+    replay = client.post(
+        f"/api/v1/agent-sessions/{session_id}/messages/{message['messageId']}/reply",
+        headers={"X-XSRF-TOKEN": client.cookies.get("XSRF-TOKEN", "")},
+    )
+    assert replay.status_code == 200
+    body = replay.json()
+    assert body["replayed"] is True
+    assert body["message"]["role"] == "ASSISTANT"
+
+
+def test_ws_rejects_disallowed_origin_and_fails_closed_when_empty() -> None:
+    _require_database()
+    # 1. Explicit CORS whitelist: allow :8080, reject cross-origin.
+    settings = Settings.from_env().model_copy(
+        update={"cors_origins": "http://localhost:5173,http://localhost:8080"}
+    )
+    app = create_app(settings)
+    emails: list[str] = []
+    with TestClient(app) as client:
+        session_id, _ = _setup(client, emails, "你好")
+        with pytest.raises(WebSocketDisconnect) as closed:
+            with client.websocket_connect(_ws_path(session_id), headers={"Origin": "https://evil.example"}) as ws:
+                ws.receive_json()
+        assert closed.value.code == 4403
+        with client.websocket_connect(_ws_path(session_id), headers={"Origin": "http://localhost:8080"}) as ws:
+            assert ws.receive_json()["action"] == "subscribed"
+
+    # 2. Empty CORS_ORIGINS: fail-closed, only strict same-origin matching Host passes.
+    empty_app = create_app(Settings.from_env().model_copy(update={"cors_origins": ""}))
+    with TestClient(empty_app) as client:
+        session_id, _ = _setup(client, emails, "你好")
+        with pytest.raises(WebSocketDisconnect) as closed:
+            with client.websocket_connect(_ws_path(session_id), headers={"Origin": "https://evil.example"}) as ws:
+                ws.receive_json()
+        assert closed.value.code == 4403
+        with client.websocket_connect(_ws_path(session_id), headers={"Origin": "http://testserver"}) as ws:
+            assert ws.receive_json()["action"] == "subscribed"
+
+
+def test_ws_redacts_internal_exception_details_from_run_error(app_client, monkeypatch) -> None:
+    from pydantic_ai.models.function import FunctionModel
+
+    from app.services.ag_ui import goalroute_topic
+
+    def _boom_sync(_messages, _info):
+        raise RuntimeError("upstream provider failed at internal-gateway.local/v1 (trace=sensitive-detail)")
+
+    async def _boom_stream(_messages, _info):
+        raise RuntimeError("upstream provider failed at internal-gateway.local/v1 (trace=sensitive-detail)")
+        yield ""  # pragma: no cover
+
+    monkeypatch.setattr(
+        goalroute_topic,
+        "resolve_model",
+        lambda _cfg: FunctionModel(_boom_sync, stream_function=_boom_stream),
+    )
+    client, emails = app_client
+    session_id, message = _setup(client, emails, "你好")
+    with client.websocket_connect(_ws_path(session_id)) as ws:
+        ws.receive_json()
+        ws.receive_json()
+        events = _run(ws, session_id, message["messageId"], "你好")
+    assert events[-1]["type"] == "RUN_ERROR"
+    msg = events[-1]["message"]
+    assert "internal-gateway.local" not in msg and "sensitive-detail" not in msg
+    assert msg == goalroute_topic.SAFE_WS_ERROR

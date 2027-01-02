@@ -1,8 +1,8 @@
 // Streams one agent reply over the AG-UI WebSocket (see wsClient.ts for the envelope).
-// Resolves true when the run finished; false when it failed or the socket dropped,
-// so the caller can fall back to the HTTP reply route.
+// Distinguishes transport/handshake failure (safe for HTTP fallback) from a server-side
+// RUN_ERROR (do not re-run the real model a second time).
 import type { BaseEvent } from '@ag-ui/core';
-import { agentSocketUrl, frameToEvent } from './wsClient';
+import { agentSocketUrl, createOrderer, frameToEvent } from './wsClient';
 
 export interface StreamReplyOptions {
   /** Called for every assistant text delta, in arrival order. */
@@ -11,20 +11,27 @@ export interface StreamReplyOptions {
   timeoutMs?: number;
 }
 
+export type StreamReplyResult =
+  | { outcome: 'finished' }
+  | { outcome: 'transport_error' }
+  | { outcome: 'run_error'; error: string };
+
 export function streamReply(
   sessionId: string,
   messageId: string,
   content: string,
   options: StreamReplyOptions = {},
-): Promise<boolean> {
+): Promise<StreamReplyResult> {
   const timeoutMs = options.timeoutMs ?? 90_000;
   return new Promise((resolve) => {
     if (typeof WebSocket === 'undefined') {
-      resolve(false);
+      resolve({ outcome: 'transport_error' });
       return;
     }
+    const runId = crypto.randomUUID();
+    const orderer = createOrderer();
     let settled = false;
-    const finish = (ok: boolean) => {
+    const finish = (result: StreamReplyResult) => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
@@ -33,18 +40,21 @@ export function streamReply(
       } catch {
         // already closed
       }
-      resolve(ok);
+      resolve(result);
     };
     const socket = new WebSocket(agentSocketUrl(sessionId));
-    const timer = window.setTimeout(() => finish(false), timeoutMs);
+    const timer = window.setTimeout(() => finish({ outcome: 'transport_error' }), timeoutMs);
     const onEvent = (event: BaseEvent) => {
+      const eventRunId = (event as { runId?: string }).runId;
+      if (eventRunId && eventRunId !== runId) return;
       if (event.type === 'TEXT_MESSAGE_CONTENT') {
         const delta = (event as { delta?: string }).delta ?? '';
         if (delta) options.onDelta?.(delta);
       } else if (event.type === 'RUN_FINISHED') {
-        finish(true);
+        finish({ outcome: 'finished' });
       } else if (event.type === 'RUN_ERROR') {
-        finish(false);
+        const message = (event as { message?: string }).message?.trim() || '模型未能返回有效回复';
+        finish({ outcome: 'run_error', error: message });
       }
     };
     socket.onopen = () => {
@@ -53,7 +63,7 @@ export function streamReply(
           action: 'ag_ui_run',
           payload: {
             threadId: sessionId,
-            runId: crypto.randomUUID(),
+            runId,
             state: {},
             messages: [{ id: messageId, role: 'user', content }],
             tools: [],
@@ -71,9 +81,9 @@ export function streamReply(
         return;
       }
       const event = frameToEvent(frame);
-      if (event) onEvent(event);
+      if (event) orderer(event, frame.seq, onEvent);
     };
-    socket.onerror = () => finish(false);
-    socket.onclose = () => finish(false);
+    socket.onerror = () => finish({ outcome: 'transport_error' });
+    socket.onclose = () => finish({ outcome: 'transport_error' });
   });
 }

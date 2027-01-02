@@ -368,7 +368,9 @@ def run_confirmation(
                 )
 
             goal = session.execute(
-                select(Goal).where(Goal.id == proposal.goal_id).with_for_update()
+                select(Goal)
+                .where(Goal.id == proposal.goal_id, Goal.user_id == user.id)
+                .with_for_update()
             ).scalar_one()
             if goal.revision != proposal.source_version:
                 raise ApiError(
