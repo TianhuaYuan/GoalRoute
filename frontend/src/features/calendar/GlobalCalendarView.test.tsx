@@ -81,7 +81,7 @@ function makeRemotePayload(): GlobalCalendarResponseDto {
         goalTitle: '八周 Python 异步实战',
         goalCategory: '学习',
         stageId: 'stage-2',
-        title: '补齐 CP-SAT 冲突回归用例',
+        title: '补齐并发冲突回归用例',
         status: 'BLOCKED',
         priority: '高',
         dueDate: addDays(TODAY, 2),
@@ -119,7 +119,7 @@ describe('GlobalCalendarView', () => {
     cleanup();
   });
 
-  it('loads global calendar data, merges workspace tasks, renders weekly load heatbars, and opens drawer on event click', async () => {
+  it('loads global schedule data, renders compact weekly load micro-bar with popover details, and opens drawer on event click', async () => {
     const onSelectTask = vi.fn();
 
     render(
@@ -132,8 +132,7 @@ describe('GlobalCalendarView', () => {
       />,
     );
 
-    expect(screen.getByLabelText('跨目标全局日历')).toBeTruthy();
-    expect(screen.getByLabelText('周负荷热力柱')).toBeTruthy();
+    expect(screen.getByLabelText('全局日程')).toBeTruthy();
 
     await waitFor(() => {
       expect(mockGetGlobalCalendar).toHaveBeenCalled();
@@ -143,16 +142,20 @@ describe('GlobalCalendarView', () => {
     expect(await screen.findByTestId('calendar-event-task-1')).toBeTruthy();
     expect(await screen.findByTestId('calendar-event-task-remote-3')).toBeTruthy();
 
-    // Weekly load ratios displayed
-    expect(screen.getByText('85%')).toBeTruthy();
-    expect(screen.getByText('111%')).toBeTruthy();
+    // Compact inline weekly load button opens detailed weekly breakdown popover
+    const loadBtn = screen.getByRole('button', { name: '本周负荷' });
+    expect(loadBtn.textContent).toContain('85%');
+    fireEvent.click(loadBtn);
+    expect(screen.getByRole('region', { name: '各周负荷详情' })).toBeTruthy();
+    expect(screen.getByText(/85%/)).toBeTruthy();
+    expect(screen.getByText(/111%/)).toBeTruthy();
 
     // Clicking an event triggers onSelectTask(taskId)
     fireEvent.click(screen.getByTestId('calendar-event-task-1'));
     expect(onSelectTask).toHaveBeenCalledWith('task-1');
   });
 
-  it('filters events by multi-goal semantic pills and switches calendar views cleanly', async () => {
+  it('filters events by neutral semantic-dot goal pills and switches 月 / 周 / 清单 views cleanly', async () => {
     const onSelectTask = vi.fn();
 
     render(
@@ -177,12 +180,12 @@ describe('GlobalCalendarView', () => {
     fireEvent.click(screen.getByRole('button', { name: /全部目标/ }));
     expect(await screen.findByTestId('calendar-event-task-1')).toBeTruthy();
 
-    // Switch between 月视图 / 周视图 / 日程列表
-    const weekTab = screen.getByRole('tab', { name: '周视图' });
+    // Switch between 月 / 周 / 清单
+    const weekTab = screen.getByRole('tab', { name: '周' });
     fireEvent.click(weekTab);
     expect(weekTab.getAttribute('aria-selected')).toBe('true');
 
-    const listTab = screen.getByRole('tab', { name: '日程列表' });
+    const listTab = screen.getByRole('tab', { name: '清单' });
     fireEvent.click(listTab);
     expect(listTab.getAttribute('aria-selected')).toBe('true');
   });

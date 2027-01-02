@@ -22,6 +22,7 @@ import type {
 } from './adapter';
 import {
   mockBreakTaskFriction,
+  mockCallMcpRpc,
   mockConfirmTelemetryRecord,
   mockCreateMemoryEvent,
   mockCreateProposalFromSimulation,
@@ -29,12 +30,16 @@ import {
   mockCreateRollbackProposal,
   mockCreateWechatBindCode,
   mockDeleteMemoryEvent,
+  mockDeletePersonalSkill,
   mockDismissPatrolAlert,
+  mockDispatchWechatHeartbeat,
+  mockGetAgentDiscoveryCard,
   mockGetCognitiveProfile,
   mockGetDueReviewCards,
   mockGetGlobalCalendar,
   mockGetGoalTimeline,
   mockGetGoalTimelineSnapshot,
+  mockGetMcpManifest,
   mockGetMemoryGraph,
   mockGetPatrolAlerts,
   mockGetProposalRebasePreview,
@@ -42,18 +47,23 @@ import {
   mockGradeReviewCard,
   mockIngestTelemetry,
   mockListPendingTelemetry,
+  mockListPersonalSkills,
   mockRunPatrol,
   mockSimulatePareto,
   mockSimulateTelemetrySample,
   mockSimulateWechatMessage,
+  mockTriggerDreamConsolidate,
+  mockUpdatePersonalSkill,
 } from './mock20';
 import type {
+  A2AAgentCardDto,
   CognitiveProfileDto,
   ConfirmTelemetryDto,
   ConfirmTelemetryRecordRequest,
   CreateMemoryEventRequest,
   CreateProposalFromSimulationRequest,
   CreateReviewCardRequest,
+  DreamConsolidateResponseDto,
   DueReviewCardsResponseDto,
   FrictionBreakRequest,
   FrictionBreakResponseDto,
@@ -62,6 +72,10 @@ import type {
   GoalTimelineSnapshotDto,
   GradeReviewCardRequest,
   GradeReviewCardResponseDto,
+  HeartbeatDispatchResponseDto,
+  McpJsonRpcRequest,
+  McpJsonRpcResponse,
+  McpManifestDto,
   MemoryGraphResponseDto,
   MemoryNodeDto,
   ParetoSimulateRequest,
@@ -70,11 +84,14 @@ import type {
   PatrolAlertsResponseDto,
   PendingTelemetryDto,
   PendingTelemetryListDto,
+  PersonalSkillDto,
+  PersonalSkillsListDto,
   RebasePreviewResponseDto,
   ReviewCardDto,
   TelemetryIngestRequest,
   TelemetryRecordStatus,
   TelemetrySource,
+  UpdatePersonalSkillRequest,
   WechatBindCodeRequest,
   WechatBindCodeResponseDto,
   WechatSimulateRequest,
@@ -85,6 +102,7 @@ import type {
 export * from './types20';
 
 const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api/v1').replace(/\/$/, '');
+const ROOT_URL = BASE_URL.replace(/\/api\/v1$/, '');
 const CSRF_COOKIE = 'XSRF-TOKEN';
 const CSRF_HEADER = 'X-XSRF-TOKEN';
 
@@ -131,6 +149,8 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   headers?: Record<string, string>;
+  baseUrl?: string;
+  skipCsrf?: boolean;
 }
 
 function isMockFallbackableError(error: unknown): boolean {
@@ -167,13 +187,14 @@ async function withMockFallback<T>(call: () => Promise<T>, fallback: () => T): P
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
-  if (method !== 'GET') {
+  if (method !== 'GET' && !options.skipCsrf) {
     const token = await ensureCsrfToken();
     if (token) headers[CSRF_HEADER] = token;
   }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
 
-  const response = await fetch(`${BASE_URL}${path}`, {
+  const prefix = options.baseUrl ?? BASE_URL;
+  const response = await fetch(`${prefix}${path}`, {
     method,
     headers,
     credentials: 'include',
@@ -924,5 +945,120 @@ export function gradeReviewCard(
         { method: 'POST', body: payload },
       ),
     () => mockGradeReviewCard(cardId, payload),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// GoalRoute 3.0 Round 3 REST & 根路径双协议客户端（夜间复盘、方法卡、MCP/A2A、主动心跳）
+// ---------------------------------------------------------------------------
+
+/** 6.2 一键触发夜间复盘整理（Sleep-Time Compute），压缩记忆并提炼个人方法卡。 */
+export function triggerDreamConsolidate(): Promise<DreamConsolidateResponseDto> {
+  return withMockFallback(
+    () =>
+      request<DreamConsolidateResponseDto>('/assistant/dream-consolidate', {
+        method: 'POST',
+      }),
+    () => mockTriggerDreamConsolidate(),
+  );
+}
+
+/** 6.2 获取个人方法卡列表。 */
+export function listPersonalSkills(): Promise<PersonalSkillsListDto> {
+  return withMockFallback(
+    () => request<PersonalSkillsListDto>('/assistant/skills'),
+    () => mockListPersonalSkills(),
+  );
+}
+
+/** 6.2 切换个人方法卡启用状态或编辑内容。 */
+export function updatePersonalSkill(
+  skillId: string,
+  payload: UpdatePersonalSkillRequest,
+): Promise<PersonalSkillDto> {
+  return withMockFallback(
+    () =>
+      request<PersonalSkillDto>(`/assistant/skills/${encodeURIComponent(skillId)}`, {
+        method: 'PATCH',
+        body: payload,
+      }),
+    () => mockUpdatePersonalSkill(skillId, payload),
+  );
+}
+
+/** 6.2 删除一张个人方法卡（服务端返回 204 No Content）。 */
+export function deletePersonalSkill(skillId: string): Promise<void> {
+  return withMockFallback(
+    () =>
+      request<void>(`/assistant/skills/${encodeURIComponent(skillId)}`, {
+        method: 'DELETE',
+      }),
+    () => mockDeletePersonalSkill(skillId),
+  );
+}
+
+/** 6.3 获取公开只读 A2A Agent Discovery Card（注意：根路径 `/.well-known/agent.json`，不带 `/api/v1`）。 */
+export function getAgentDiscoveryCard(): Promise<A2AAgentCardDto> {
+  return withMockFallback(
+    async () => {
+      const card = await request<A2AAgentCardDto | null>('/.well-known/agent.json', {
+        baseUrl: ROOT_URL,
+      });
+      if (!card || typeof card !== 'object') {
+        return mockGetAgentDiscoveryCard();
+      }
+      return card;
+    },
+    () => mockGetAgentDiscoveryCard(),
+  );
+}
+
+/** 6.3 调用标准 JSON-RPC 2.0 MCP Server 根路径端点 `/mcp`（支持会话 Cookie 或可选 `X-MCP-Token`）。 */
+export function callMcpRpc(
+  payload: McpJsonRpcRequest,
+  token?: string,
+): Promise<McpJsonRpcResponse> {
+  const trimmedToken = token?.trim();
+  const headers: Record<string, string> = trimmedToken
+    ? { 'X-MCP-Token': trimmedToken }
+    : {};
+  const rpcBody: McpJsonRpcRequest = {
+    jsonrpc: '2.0',
+    ...payload,
+  };
+  return withMockFallback(
+    async () => {
+      const res = await request<McpJsonRpcResponse | null>('/mcp', {
+        method: 'POST',
+        baseUrl: ROOT_URL,
+        body: rpcBody,
+        headers,
+        skipCsrf: Boolean(trimmedToken),
+      });
+      if (!res || typeof res !== 'object') {
+        return mockCallMcpRpc(rpcBody);
+      }
+      return res;
+    },
+    () => mockCallMcpRpc(rpcBody),
+  );
+}
+
+/** 6.3 获取已注册 MCP 工具清单与 Cursor / Claude Desktop / OpenClaw 一键配置片段。 */
+export function getMcpManifest(): Promise<McpManifestDto> {
+  return withMockFallback(
+    () => request<McpManifestDto>('/integrations/mcp/manifest'),
+    () => mockGetMcpManifest(),
+  );
+}
+
+/** 6.3 触发一次真实主动巡检心跳并推送至微信模拟器消息流。 */
+export function dispatchWechatHeartbeat(): Promise<HeartbeatDispatchResponseDto> {
+  return withMockFallback(
+    () =>
+      request<HeartbeatDispatchResponseDto>('/channels/heartbeat/dispatch', {
+        method: 'POST',
+      }),
+    () => mockDispatchWechatHeartbeat(),
   );
 }

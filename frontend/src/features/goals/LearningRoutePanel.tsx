@@ -1,4 +1,4 @@
-// Mounts the copied roadmap-ai canvas (frontend/src/features/learning, see docs/research/13) on a
+// Mounts the roadmap-ai canvas (frontend/src/features/learning, see docs/research/13) on a
 // GoalRoute goal: stages become roadmap nodes, tasks become subtopics. Read-only view.
 import { useMemo } from 'react';
 import type { V2GoalSummary, V2TaskItem } from '../workspace/demoData';
@@ -46,7 +46,10 @@ export function LearningRoutePanel({
 }) {
   const data = useMemo(() => goalToRoadmap(goal, tasks), [goal, tasks]);
   return (
-    <section className="min-h-0 flex-1 bg-[var(--m3-bg)]" aria-label="学习路线">
+    <section
+      className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[var(--gr-bg)]"
+      aria-label="学习路线"
+    >
       <LearningRoadmap data={data} dark={dark} />
     </section>
   );

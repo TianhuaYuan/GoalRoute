@@ -28,15 +28,17 @@
   --text-display--line-height: 36px;
   --text-display--letter-spacing: -0.03em;
 
-  /* Concentric Radii Ladder */
+  /* Unified 3-Tier Radii Ladder (8px Control / 12px Card / 16px Dialog) */
   --radius-xs: var(--gr-r-xs);
-  --radius-sm: var(--gr-r-sm);
-  --radius-control: var(--gr-r-sm);
-  --radius-md: var(--gr-r-md);
-  --radius-lg: var(--gr-r-lg);
-  --radius-xl: var(--gr-r-xl);
-  --radius-2xl: var(--gr-r-2xl);
-  --radius-3xl: var(--gr-r-2xl);
+  --radius-sm: var(--gr-r-control);
+  --radius-control: var(--gr-r-control);
+  --radius-md: var(--gr-r-control);
+  --radius-lg: var(--gr-r-card);
+  --radius-card: var(--gr-r-card);
+  --radius-xl: var(--gr-r-card);
+  --radius-dialog: var(--gr-r-dialog);
+  --radius-2xl: var(--gr-r-dialog);
+  --radius-3xl: var(--gr-r-dialog);
 
   --shadow-card: var(--gr-shadow-card);
   --shadow-popover: var(--gr-shadow-popover);
@@ -54,21 +56,21 @@
   --card-foreground: var(--gr-text);
   --popover: var(--gr-surface);
   --popover-foreground: var(--gr-text);
-  --primary: var(--gr-accent);
-  --primary-foreground: var(--gr-on-accent);
+  --primary: var(--gr-cta-bg);
+  --primary-foreground: var(--gr-cta-fg);
   --secondary: var(--gr-surface-subtle);
   --secondary-foreground: var(--gr-text);
   --muted: var(--gr-surface-subtle);
   --muted-foreground: var(--gr-text-secondary);
   --accent: var(--gr-surface-subtle);
   --accent-foreground: var(--gr-text);
-  --accent-strong: var(--gr-accent);
+  --accent-strong: var(--gr-cta-bg);
   --destructive: var(--gr-danger);
-  --destructive-foreground: oklch(0.99 0 0);
+  --destructive-foreground: #FFFFFF;
   --border: var(--gr-border);
   --border-muted: var(--gr-border);
   --input: var(--gr-border-strong);
-  --ring: var(--accent-strong);
+  --ring: var(--gr-border-strong);
   --row-hover: var(--gr-row-hover);
   --disabled-bg: var(--gr-disabled-bg);
   --disabled-fg: var(--gr-disabled-fg);

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HttpError,
   breakTaskFriction,
+  callMcpRpc,
   cancelAttempt,
   checkConfirmation,
   checkConfirmationRequest,
@@ -13,8 +14,11 @@ import {
   createRollbackProposal,
   createWechatBindCode,
   deleteMemoryEvent,
+  deletePersonalSkill,
   dismissPatrolAlert,
+  dispatchWechatHeartbeat,
   findAttempt,
+  getAgentDiscoveryCard,
   getCognitiveProfile,
   getDueReviewCards,
   getGlobalCalendar,
@@ -22,6 +26,7 @@ import {
   getGoalStats,
   getGoalTimeline,
   getGoalTimelineSnapshot,
+  getMcpManifest,
   getMemoryGraph,
   getModelSettings,
   getPatrolAlerts,
@@ -31,6 +36,7 @@ import {
   ingestTelemetry,
   isAuthError,
   listPendingTelemetry,
+  listPersonalSkills,
   login,
   me,
   messageOf,
@@ -41,9 +47,11 @@ import {
   simulateTelemetrySample,
   simulateWechatMessage,
   testModelConnection,
+  triggerDreamConsolidate,
+  updatePersonalSkill,
   updateTaskStatus,
 } from './client';
-import { isoOffsetDays, resetMock20State } from './mock20';
+import { buildMockParetoSimulation, isoOffsetDays, resetMock20State } from './mock20';
 
 interface RecordedCall {
   url: string;
@@ -560,6 +568,303 @@ describe('GoalRoute 2.0 端点与 DELETE/204/404 平滑降级', () => {
       name: 'HttpError',
       status: 409,
       code: 'SOURCE_VERSION_CONFLICT',
+    });
+  });
+});
+
+describe('GoalRoute 3.0 Round 3 (§6) 推理深度、夜间复盘方法卡、根路径 A2A/MCP 与主动心跳', () => {
+  it('§6.1 simulatePareto 传递 reasoningDepth，且 mock 按 fast/balanced/deep 输出 1/3/5 轮验证轨迹', async () => {
+    const calls = installFetch(() =>
+      json({
+        goalId: 'goal-1',
+        sourceVersion: 'sv-7',
+        solverStatus: 'OPTIMAL',
+        solveTimeMs: 48,
+        optimalityGap: 0,
+        weeklyCapacityMinutes: 240,
+        calibrationApplied: true,
+        optimismRatio: 1.38,
+        weeklyLoad: [],
+        bindingConstraints: [],
+        conflict: null,
+        variants: [],
+        verificationTrace: {
+          depth: 'deep',
+          roundsRun: 5,
+          scoreProgression: [64, 74, 83, 90, 95],
+          challengerFindings: [{ round: 1, scenario: '周三容量尖峰', issue: '容量接近上限', fix: '错峰顺延' }],
+          constraintProofs: [{ rule: 'COMPLETED_IMMUTABLE', status: 'verified', checkedCount: 3 }],
+          musSteps: ['初始硬约束 12 条', '无需删减约束'],
+        },
+      }),
+    );
+
+    const res = await simulatePareto('goal-1', {
+      weeklyAvailableMinutes: 240,
+      reasoningDepth: 'deep',
+    });
+    expect(calls[0].url).toBe('/api/v1/goals/goal-1/simulate-pareto');
+    expect(JSON.parse(calls[0].body!)).toMatchObject({ reasoningDepth: 'deep' });
+    expect(res.verificationTrace?.depth).toBe('deep');
+    expect(res.verificationTrace?.roundsRun).toBe(5);
+
+    const fastMock = buildMockParetoSimulation('goal-1', { reasoningDepth: 'fast' });
+    const balancedMock = buildMockParetoSimulation('goal-1', { reasoningDepth: 'balanced' });
+    const deepMock = buildMockParetoSimulation('goal-1', { reasoningDepth: 'deep' });
+    expect(fastMock.verificationTrace?.roundsRun).toBe(1);
+    expect(fastMock.verificationTrace?.scoreProgression).toHaveLength(1);
+    expect(fastMock.verificationTrace?.challengerFindings).toHaveLength(1);
+    expect(balancedMock.verificationTrace?.roundsRun).toBe(3);
+    expect(balancedMock.verificationTrace?.scoreProgression).toHaveLength(3);
+    expect(balancedMock.verificationTrace?.challengerFindings).toHaveLength(3);
+    expect(deepMock.verificationTrace?.roundsRun).toBe(5);
+    expect(deepMock.verificationTrace?.scoreProgression).toHaveLength(5);
+    expect(deepMock.verificationTrace?.challengerFindings).toHaveLength(5);
+    expect(deepMock.verificationTrace?.constraintProofs.some((p) => p.rule === 'COMPLETED_IMMUTABLE')).toBe(true);
+  });
+
+  it('§6.2 夜间复盘整理与个人方法卡全部端点按契约路径、方法与 CSRF 规则请求', async () => {
+    const calls = installFetch((call) => {
+      if (call.url === '/api/v1/assistant/dream-consolidate') {
+        return json({
+          durationMs: 39,
+          optimismRatio: 1.36,
+          consolidatedMemories: 3,
+          supersededMemories: 1,
+          morningBrief: '晨间摘要已生成',
+          distilledSkills: [],
+        });
+      }
+      if (call.url === '/api/v1/assistant/skills' && call.method === 'GET') {
+        return json({ items: [] });
+      }
+      if (call.url === '/api/v1/assistant/skills/skill%2F1' && call.method === 'PATCH') {
+        return json({
+          skillId: 'skill/1',
+          slug: 'morning-deep-work',
+          title: '更新标题',
+          triggerCondition: '上午',
+          strategy: '专注 90m',
+          markdownBody: '正文',
+          enabled: false,
+          confidence: 0.9,
+          sourceLogCount: 5,
+          updatedAt: '2027-01-02T00:00:00Z',
+        });
+      }
+      if (call.url === '/api/v1/assistant/skills/skill%2F1' && call.method === 'DELETE') {
+        return new Response(null, { status: 204 });
+      }
+      return json({});
+    });
+
+    const dream = await triggerDreamConsolidate();
+    expect(dream.optimismRatio).toBe(1.36);
+
+    const list = await listPersonalSkills();
+    expect(list.items).toEqual([]);
+
+    const updated = await updatePersonalSkill('skill/1', { enabled: false, title: '更新标题' });
+    expect(updated.enabled).toBe(false);
+
+    await expect(deletePersonalSkill('skill/1')).resolves.toBeUndefined();
+
+    expect(calls[0]).toMatchObject({ method: 'POST', url: '/api/v1/assistant/dream-consolidate' });
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(calls[1]).toMatchObject({ method: 'GET', url: '/api/v1/assistant/skills' });
+    expect(calls[1].headers['X-XSRF-TOKEN']).toBeUndefined();
+    expect(calls[2]).toMatchObject({ method: 'PATCH', url: '/api/v1/assistant/skills/skill%2F1' });
+    expect(calls[2].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(JSON.parse(calls[2].body!)).toEqual({ enabled: false, title: '更新标题' });
+    expect(calls[3]).toMatchObject({ method: 'DELETE', url: '/api/v1/assistant/skills/skill%2F1' });
+    expect(calls[3].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+  });
+
+  it('§6.3 根路径请求 (/.well-known/agent.json, /mcp) 不带 /api/v1 前缀，且 /mcp 支持 X-MCP-Token 与会话模式', async () => {
+    const calls = installFetch((call) => {
+      if (call.url === '/.well-known/agent.json') {
+        return json({
+          name: 'GoalRoute Personal Execution OS',
+          version: '3.0.0',
+          protocol: 'a2a/1.0',
+          mcpEndpoint: '/mcp',
+          capabilities: ['mcp-jsonrpc-2.0'],
+          skills: [],
+        });
+      }
+      if (call.url === '/mcp') {
+        return json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { tools: [{ name: 'get_today_focus' }] },
+        });
+      }
+      if (call.url === '/api/v1/integrations/mcp/manifest') {
+        return json({
+          serverName: 'GoalRoute Personal Execution OS',
+          version: '3.0.0',
+          protocolVersion: '2025-03-26',
+          mcpEndpoint: '/mcp',
+          agentCardEndpoint: '/.well-known/agent.json',
+          authModes: ['cookie', 'X-MCP-Token'],
+          status: 'ready',
+          tools: [],
+          clientSnippets: [],
+        });
+      }
+      if (call.url === '/api/v1/channels/heartbeat/dispatch') {
+        return json({
+          dispatched: true,
+          alertCount: 2,
+          wechatMessage: {
+            id: 'wx-hb-1',
+            direction: 'out',
+            text: '主动巡检推送',
+            proposalId: null,
+            createdAt: '2027-01-02T00:00:00Z',
+          },
+          brief: '发现 2 条提醒',
+        });
+      }
+      return json({});
+    });
+
+    const card = await getAgentDiscoveryCard();
+    expect(card.protocol).toBe('a2a/1.0');
+    expect(card.mcpEndpoint).toBe('/mcp');
+
+    // 带 X-MCP-Token：根路径 /mcp，携带 X-MCP-Token，且无需额外触发 CSRF
+    document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/';
+    const rpcWithToken = await callMcpRpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'secret-mcp-token');
+    expect(rpcWithToken.result).toBeTruthy();
+
+    // 不带 token：走会话 Cookie + CSRF
+    document.cookie = 'XSRF-TOKEN=csrf-token; path=/';
+    await callMcpRpc({ id: 2, method: 'initialize' });
+
+    const manifest = await getMcpManifest();
+    expect(manifest.mcpEndpoint).toBe('/mcp');
+
+    const heartbeat = await dispatchWechatHeartbeat();
+    expect(heartbeat.dispatched).toBe(true);
+    expect(heartbeat.alertCount).toBe(2);
+
+    expect(calls[0]).toMatchObject({ method: 'GET', url: '/.well-known/agent.json' });
+    expect(calls[0].headers['X-XSRF-TOKEN']).toBeUndefined();
+    expect(calls[1]).toMatchObject({ method: 'POST', url: '/mcp' });
+    expect(calls[1].headers['X-MCP-Token']).toBe('secret-mcp-token');
+    expect(calls[1].headers['X-XSRF-TOKEN']).toBeUndefined();
+    expect(JSON.parse(calls[1].body!)).toEqual({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    expect(calls[2]).toMatchObject({ method: 'POST', url: '/mcp' });
+    expect(calls[2].headers['X-MCP-Token']).toBeUndefined();
+    expect(calls[2].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+    expect(JSON.parse(calls[2].body!)).toEqual({ jsonrpc: '2.0', id: 2, method: 'initialize' });
+    expect(calls[3]).toMatchObject({ method: 'GET', url: '/api/v1/integrations/mcp/manifest' });
+    expect(calls[4]).toMatchObject({ method: 'POST', url: '/api/v1/channels/heartbeat/dispatch' });
+    expect(calls[4].headers['X-XSRF-TOKEN']).toBe('csrf-token');
+  });
+
+  it('§6 全部新端点在后端返回 404 时平滑回退至动态内存态 mock20（无过时日期，且不吞掉 401/403）', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2028-06-20T09:30:00+08:00'));
+    resetMock20State();
+    installFetch(() => new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }));
+
+    // §6.1
+    const paretoDeep = await simulatePareto('goal-python-fastapi', {
+      weeklyAvailableMinutes: 240,
+      reasoningDepth: 'deep',
+    });
+    expect(paretoDeep.verificationTrace?.depth).toBe('deep');
+    expect(paretoDeep.verificationTrace?.roundsRun).toBe(5);
+
+    // §6.2 内存态方法卡 CRUD + 一键夜间整理
+    const skillsInitial = await listPersonalSkills();
+    expect(skillsInitial.items.length).toBeGreaterThanOrEqual(3);
+    const firstSkill = skillsInitial.items[0];
+
+    const toggled = await updatePersonalSkill(firstSkill.skillId, {
+      enabled: !firstSkill.enabled,
+      title: '自定义护盾策略',
+    });
+    expect(toggled.enabled).toBe(!firstSkill.enabled);
+    expect(toggled.title).toBe('自定义护盾策略');
+
+    const dream = await triggerDreamConsolidate();
+    expect(dream.distilledSkills.length).toBeGreaterThanOrEqual(1);
+    expect(dream.morningBrief).toContain('2028-06-20');
+
+    const skillsAfterDream = await listPersonalSkills();
+    expect(skillsAfterDream.items.length).toBe(skillsInitial.items.length + 1);
+
+    await deletePersonalSkill(firstSkill.skillId);
+    const skillsAfterDelete = await listPersonalSkills();
+    expect(skillsAfterDelete.items.some((s) => s.skillId === firstSkill.skillId)).toBe(false);
+
+    // §6.3 A2A Card + MCP Manifest + MCP RPC + 心跳推微信（同步写入微信消息流）
+    const card = await getAgentDiscoveryCard();
+    expect(card.protocol).toBe('a2a/1.0');
+    expect(card.mcpEndpoint).toBe('/mcp');
+    expect(card.skills.length).toBeGreaterThanOrEqual(3);
+
+    const manifest = await getMcpManifest();
+    expect(manifest.tools.map((t) => t.name)).toEqual(
+      expect.arrayContaining([
+        'get_today_focus',
+        'get_cognitive_profile',
+        'list_patrol_alerts',
+        'simulate_replan',
+        'create_friction_break_proposal',
+      ]),
+    );
+    expect(manifest.clientSnippets.map((s) => s.client)).toEqual(
+      expect.arrayContaining(['cursor', 'claude_desktop', 'openclaw']),
+    );
+
+    const rpcInit = await callMcpRpc({ id: 10, method: 'initialize' });
+    expect(rpcInit.result?.protocolVersion).toBeTruthy();
+
+    const rpcList = await callMcpRpc({ id: 11, method: 'tools/list' });
+    expect(Array.isArray(rpcList.result?.tools)).toBe(true);
+
+    const rpcCall = await callMcpRpc({
+      id: 12,
+      method: 'tools/call',
+      params: { name: 'create_friction_break_proposal', arguments: { taskId: 'task-2' } },
+    });
+    expect(rpcCall.error).toBeUndefined();
+    expect(rpcCall.result?.isError).toBe(false);
+
+    const wechatBefore = await getWechatStatus();
+    const heartbeat = await dispatchWechatHeartbeat();
+    expect(heartbeat.dispatched).toBe(true);
+    expect(heartbeat.alertCount).toBeGreaterThan(0);
+    const wechatAfter = await getWechatStatus();
+    expect(wechatAfter.recentMessages.length).toBe(wechatBefore.recentMessages.length + 1);
+    expect(wechatAfter.recentMessages.at(-1)?.id).toBe(heartbeat.wechatMessage.id);
+
+    const serialized = JSON.stringify({
+      paretoDeep,
+      dream,
+      skillsAfterDelete,
+      card,
+      manifest,
+      rpcInit,
+      rpcList,
+      rpcCall,
+      heartbeat,
+    });
+    expect(serialized).toContain('2028-06-20');
+    expect(serialized).not.toMatch(/2026-12/);
+
+    // 401/403 不被吞掉
+    installFetch(() =>
+      json({ error: { code: 'FORBIDDEN', message: '无效 MCP 令牌' } }, 403),
+    );
+    await expect(callMcpRpc({ id: 99, method: 'tools/list' }, 'bad-token')).rejects.toMatchObject({
+      name: 'HttpError',
+      status: 403,
+      code: 'FORBIDDEN',
     });
   });
 });

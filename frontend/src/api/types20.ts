@@ -10,12 +10,37 @@ import type { StageDto, TaskDto } from './adapter';
 // 3.1 时间坍缩沙盘（Pareto） + MUS 冲突 X-Ray
 // ---------------------------------------------------------------------------
 
+export type ReasoningDepth = 'fast' | 'balanced' | 'deep';
+
 export interface ParetoSimulateRequest {
   weeklyAvailableMinutes?: number;
   deadlineShiftDays?: number;
   dailyCapMinutes?: number;
   applyCognitiveCalibration?: boolean;
   relaxedAssumptions?: string[];
+  reasoningDepth?: ReasoningDepth;
+}
+
+export interface ChallengerFindingDto {
+  round: number;
+  scenario: string;
+  issue: string;
+  fix: string;
+}
+
+export interface ConstraintProofDto {
+  rule: string;
+  status: 'verified' | 'relaxed' | 'violated' | (string & {});
+  checkedCount: number;
+}
+
+export interface VerificationTraceDto {
+  depth: ReasoningDepth;
+  roundsRun: number;
+  scoreProgression: number[];
+  challengerFindings: ChallengerFindingDto[];
+  constraintProofs: ConstraintProofDto[];
+  musSteps: string[];
 }
 
 export type ParetoLoadLevel = 'normal' | 'warning' | 'overload';
@@ -97,6 +122,7 @@ export interface ParetoSimulateResponseDto {
   bindingConstraints: BindingConstraintDto[];
   conflict: MusConflictSetDto | null;
   variants: ParetoVariantDto[];
+  verificationTrace?: VerificationTraceDto;
 }
 
 export interface CreateProposalFromSimulationRequest {
@@ -515,6 +541,8 @@ export interface WechatRecentMessageDto {
   createdAt: string;
 }
 
+export type WeChatMessageDto = WechatRecentMessageDto;
+
 export interface WechatStatusDto {
   mode: WechatMode;
   status: WechatBindingStatus;
@@ -646,4 +674,123 @@ export interface GradeReviewCardResponseDto {
   intervalDays: number;
   repetitions: number;
   nextDueDate: string;
+}
+
+// ---------------------------------------------------------------------------
+// 6.2 Round 3 夜间复盘整理（Sleep-Time Compute）与个人方法卡
+// ---------------------------------------------------------------------------
+
+export interface PersonalSkillDto {
+  skillId: string;
+  slug: string;
+  title: string;
+  triggerCondition: string;
+  strategy: string;
+  markdownBody: string;
+  enabled: boolean;
+  confidence: number;
+  sourceLogCount: number;
+  updatedAt: string;
+}
+
+export interface PersonalSkillsListDto {
+  items: PersonalSkillDto[];
+}
+
+export interface UpdatePersonalSkillRequest {
+  enabled?: boolean;
+  title?: string;
+  triggerCondition?: string;
+  strategy?: string;
+  markdownBody?: string;
+}
+
+export interface DreamConsolidateResponseDto {
+  durationMs: number;
+  optimismRatio: number;
+  consolidatedMemories: number;
+  supersededMemories: number;
+  morningBrief: string;
+  distilledSkills: PersonalSkillDto[];
+}
+
+// ---------------------------------------------------------------------------
+// 6.3 Round 3 原生对外双协议：MCP Server + A2A Agent Card + 主动心跳推微信
+// ---------------------------------------------------------------------------
+
+export interface A2AAgentSkillDto {
+  id: string;
+  name: string;
+  description: string;
+  tags?: string[];
+  readOnly?: boolean;
+}
+
+export interface A2AAgentCardDto {
+  name: string;
+  description?: string;
+  version: string;
+  protocol: string;
+  url?: string;
+  mcpEndpoint: string;
+  capabilities: string[];
+  skills: A2AAgentSkillDto[];
+  authentication?: {
+    schemes: string[];
+  };
+}
+
+export interface McpJsonRpcRequest {
+  jsonrpc?: '2.0';
+  id: string | number;
+  method: 'initialize' | 'tools/list' | 'tools/call' | (string & {});
+  params?: Record<string, unknown>;
+}
+
+export interface McpJsonRpcErrorDto {
+  code: number;
+  message: string;
+  data?: unknown;
+}
+
+export interface McpJsonRpcResponse {
+  jsonrpc: '2.0';
+  id: string | number | null;
+  result?: Record<string, unknown>;
+  error?: McpJsonRpcErrorDto;
+}
+
+export interface McpToolSummaryDto {
+  name: string;
+  description: string;
+  access: 'read' | 'proposal_only';
+  requiresConfirmApply: boolean;
+  inputSchema?: Record<string, unknown>;
+}
+
+export interface McpClientSnippetDto {
+  client: 'cursor' | 'claude_desktop' | 'openclaw' | (string & {});
+  label: string;
+  format: 'json' | 'yaml' | 'shell' | (string & {});
+  snippet: string;
+  note?: string;
+}
+
+export interface McpManifestDto {
+  serverName: string;
+  version: string;
+  protocolVersion: string;
+  mcpEndpoint: string;
+  agentCardEndpoint: string;
+  authModes: string[];
+  status: 'ready' | 'degraded' | (string & {});
+  tools: McpToolSummaryDto[];
+  clientSnippets: McpClientSnippetDto[];
+}
+
+export interface HeartbeatDispatchResponseDto {
+  dispatched: boolean;
+  alertCount: number;
+  wechatMessage: WechatRecentMessageDto;
+  brief: string;
 }

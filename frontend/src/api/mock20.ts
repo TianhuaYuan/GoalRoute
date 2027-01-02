@@ -1,10 +1,14 @@
 import type { DiffDto, ProposalDto, StageDto, TaskDto } from './adapter';
 import type {
+  A2AAgentCardDto,
+  ChallengerFindingDto,
   CognitiveProfileDto,
   ConfirmTelemetryRecordRequest,
+  ConstraintProofDto,
   CreateMemoryEventRequest,
   CreateProposalFromSimulationRequest,
   CreateReviewCardRequest,
+  DreamConsolidateResponseDto,
   DueReviewCardsResponseDto,
   FrictionBreakRequest,
   FrictionBreakResponseDto,
@@ -15,6 +19,11 @@ import type {
   GoalTimelineSnapshotDto,
   GradeReviewCardRequest,
   GradeReviewCardResponseDto,
+  HeartbeatDispatchResponseDto,
+  McpJsonRpcRequest,
+  McpJsonRpcResponse,
+  McpManifestDto,
+  McpToolSummaryDto,
   MemoryEdgeDto,
   MemoryGraphResponseDto,
   MemoryNodeDto,
@@ -29,11 +38,16 @@ import type {
   PatrolAlertsResponseDto,
   PendingTelemetryDto,
   PendingTelemetryListDto,
+  PersonalSkillDto,
+  PersonalSkillsListDto,
   PortfolioWeeklyLoadDto,
+  ReasoningDepth,
   RebasePreviewResponseDto,
   ReviewCardDto,
   TelemetryIngestRequest,
   TelemetrySource,
+  UpdatePersonalSkillRequest,
+  VerificationTraceDto,
   WechatBindCodeRequest,
   WechatBindCodeResponseDto,
   WechatRecentMessageDto,
@@ -91,6 +105,7 @@ interface Mock20Store {
   wechatStatus: WechatStatusDto;
   telemetryRecords: PendingTelemetryDto[];
   reviewCards: ReviewCardDto[];
+  personalSkills: PersonalSkillDto[];
 }
 
 function buildInitialPatrolAlerts(): PatrolAlertDto[] {
@@ -352,6 +367,50 @@ function buildInitialReviewCards(): ReviewCardDto[] {
   ];
 }
 
+function buildInitialPersonalSkills(): PersonalSkillDto[] {
+  return [
+    {
+      skillId: 'skill-morning-deep-work',
+      slug: 'morning-deep-work',
+      title: '上午深度攻坚护盾',
+      triggerCondition: '当上午 09:00–11:30 安排架构重构或并发调试任务时',
+      strategy: '锁定 90 分钟整块专注窗口，并将杂项沟通与文书核对后置至午后低谷时段',
+      markdownBody:
+        '## 适用场景\n近 30 天记录显示上午 09:00–11:30 的核心编码完成率达 91%。\n\n## 执行步骤\n1. 开场直接切入当日最高难度任务；\n2. 保持单任务专注，不中途切换零碎事务；\n3. 结束前留 5 分钟回填实际用时与阻塞点。',
+      enabled: true,
+      confidence: 0.93,
+      sourceLogCount: 11,
+      updatedAt: isoTimestampOffsetMinutes(-60 * 14),
+    },
+    {
+      skillId: 'skill-over-90m-splitter',
+      slug: 'over-90m-task-splitter',
+      title: '超长任务 5 分钟破冰拆分',
+      triggerCondition: '当单个任务预估超过 90 分钟或已连续顺延 2 次以上时',
+      strategy: '先拆出 5 分钟零阻力起步动作，再切为 25–45 分钟可验收子段逐步推进',
+      markdownBody:
+        '## 观察规律\n单任务预估超过 90 分钟时历史顺延率达 62%。\n\n## 拆分模板\n- 5 分钟探针步：新建复现脚本或列出清单；\n- 25 分钟核心步：跑通主路径并产出可验证结果；\n- 30 分钟收口步：补边界用例并记录日志。',
+      enabled: true,
+      confidence: 0.89,
+      sourceLogCount: 8,
+      updatedAt: isoTimestampOffsetMinutes(-60 * 30),
+    },
+    {
+      skillId: 'skill-migration-buffer',
+      slug: 'migration-buffer-138x',
+      title: '数据库迁移 1.38 倍工时缓冲',
+      triggerCondition: '当任务涉及表结构迁移、外键约束或事务并发验证时',
+      strategy: '自动按 ×1.38 校准系数预留回退脚本测试工时，防止挤占周中容量',
+      markdownBody:
+        '## 历史证据\n近 6 次迁移与事务改造任务平均比初估多耗 38% 时间。\n\n## 排期守则\n- 必须先在临时库走通升级与回退闭环；\n- 同一周内高风险底层任务不超过 2 项。',
+      enabled: true,
+      confidence: 0.86,
+      sourceLogCount: 6,
+      updatedAt: isoTimestampOffsetMinutes(-60 * 52),
+    },
+  ];
+}
+
 function createInitialStore(): Mock20Store {
   return {
     seq: 100,
@@ -360,6 +419,7 @@ function createInitialStore(): Mock20Store {
     wechatStatus: buildInitialWechatStatus(),
     telemetryRecords: buildInitialTelemetryRecords(),
     reviewCards: buildInitialReviewCards(),
+    personalSkills: buildInitialPersonalSkills(),
   };
 }
 
@@ -398,6 +458,122 @@ function computeMemoryEdges(nodes: MemoryNodeDto[]): MemoryEdgeDto[] {
 // 3.1 Pareto 沙盘 & MUS Mock
 // ---------------------------------------------------------------------------
 
+function buildMockVerificationTrace(
+  depth: ReasoningDepth,
+  isOverconstrained: boolean,
+  weeklyCap: number,
+  dailyCap: number,
+  optimismRatio: number,
+  relaxedCount: number,
+  busyDay: string,
+): VerificationTraceDto {
+  const roundsMap: Record<ReasoningDepth, number> = {
+    fast: 1,
+    balanced: 3,
+    deep: 5,
+  };
+  const roundsRun = roundsMap[depth];
+
+  const scoreProgressionMap: Record<ReasoningDepth, number[]> = isOverconstrained
+    ? {
+        fast: [44],
+        balanced: [44, 51, 56],
+        deep: [41, 47, 52, 55, 58],
+      }
+    : {
+        fast: [78],
+        balanced: [68, 82, 91],
+        deep: [64, 74, 83, 90, 95],
+      };
+
+  const allFindings: ChallengerFindingDto[] = [
+    {
+      round: 1,
+      scenario: `${formatShortMonthDay(busyDay)}容量尖峰`,
+      issue: isOverconstrained
+        ? `当日需求超过单日上限 ${dailyCap} 分钟且本周负荷超出 ${weeklyCap} 分钟硬约束`
+        : `${formatShortMonthDay(busyDay)}多任务叠加使日工时逼近 ${dailyCap} 分钟上限`,
+      fix: isOverconstrained
+        ? '定位最小冲突核并生成单日扩容或次要任务顺延的反事实解套方案'
+        : '将非关键依赖任务错峰移至相邻低谷日，保留至少 15% 日内缓冲',
+    },
+    {
+      round: 2,
+      scenario: '工时乐观偏差冲击',
+      issue: `历史实测耗时约为初估的 ×${optimismRatio.toFixed(2)}，直接按初估排期易触发周中连环顺延`,
+      fix: `对未完成任务统一应用 ×${optimismRatio.toFixed(2)} 校准工时并重算周负荷峰值`,
+    },
+    {
+      round: 3,
+      scenario: '已完成里程碑保护校验',
+      issue: '候选排期探索过程中需防止历史已完成节点被误调整或覆盖',
+      fix: '锁定全部 COMPLETED 任务为 KEEP 不变量并验证前驱依赖边零违约',
+    },
+    {
+      round: 4,
+      scenario: '大颗粒度任务摩擦审查',
+      issue: '单次超过 90 分钟任务在历史日志中的拖延率达 62%',
+      fix: '标记高阻力任务并在方案摘要中附带 5 分钟破冰起步建议',
+    },
+    {
+      round: 5,
+      scenario: '跨周突发阻塞压力测试',
+      issue: '若核心阻塞任务再顺延 1 天，交付窗口末段可能缺少吸收余量',
+      fix: '在最终截止日前预留弹性缓冲日并输出稳健/均衡/冲刺三档前沿方案',
+    },
+  ];
+
+  const constraintProofs: ConstraintProofDto[] = [
+    { rule: 'COMPLETED_IMMUTABLE', status: 'verified', checkedCount: 1 },
+    { rule: 'DAG_PRECEDENCE_ACYCLIC', status: 'verified', checkedCount: 4 },
+    {
+      rule: 'WEEKLY_CAPACITY_BOUND',
+      status: isOverconstrained ? 'violated' : 'verified',
+      checkedCount: 3,
+    },
+    {
+      rule: 'DAILY_CAP_BOUND',
+      status: isOverconstrained ? 'violated' : 'verified',
+      checkedCount: 7,
+    },
+  ];
+  if (relaxedCount > 0) {
+    constraintProofs.push({
+      rule: 'RELAXED_ASSUMPTIONS_APPLIED',
+      status: 'relaxed',
+      checkedCount: relaxedCount,
+    });
+  }
+
+  const musSteps = isOverconstrained
+    ? [
+        '初始硬约束 12 条',
+        '可行性判定发现容量硬冲突',
+        '二分删减至 5 条候选约束',
+        '收敛最小冲突核 3 条并输出 2 组反事实松弛方案',
+      ]
+    : relaxedCount > 0
+      ? [
+          '初始硬约束 12 条',
+          `应用 ${relaxedCount} 项反事实松弛条件后复验`,
+          '全部剩余硬约束满足（最小冲突核 0 条）',
+        ]
+      : [
+          '初始硬约束 12 条',
+          '前置依赖、已完成锁与周/日容量一致性核验通过',
+          '无需删减约束（最小冲突核 0 条）',
+        ];
+
+  return {
+    depth,
+    roundsRun,
+    scoreProgression: scoreProgressionMap[depth],
+    challengerFindings: allFindings.slice(0, roundsRun),
+    constraintProofs,
+    musSteps,
+  };
+}
+
 export function mockSimulatePareto(
   goalId: string,
   payload: ParetoSimulateRequest = {},
@@ -406,6 +582,7 @@ export function mockSimulatePareto(
   const deadlineShiftDays = payload.deadlineShiftDays ?? 0;
   const dailyCap = Math.max(30, payload.dailyCapMinutes ?? 120);
   const applyCalibration = payload.applyCognitiveCalibration ?? true;
+  const depth: ReasoningDepth = payload.reasoningDepth ?? 'balanced';
   const relaxed = new Set(payload.relaxedAssumptions ?? []);
   const optimismRatio = applyCalibration ? 1.38 : 1.0;
 
@@ -420,6 +597,17 @@ export function mockSimulatePareto(
     (weeklyCap < 180 || dailyCap < 60 || deadlineShiftDays <= -5) &&
     !relaxed.has(dailyCapAssumption) &&
     !relaxed.has(windowAssumption);
+
+  const verificationTrace = buildMockVerificationTrace(
+    depth,
+    isOverconstrained,
+    weeklyCap,
+    dailyCap,
+    optimismRatio,
+    relaxed.size,
+    busyDay,
+  );
+  const depthSolveMs: Record<ReasoningDepth, number> = { fast: 18, balanced: 36, deep: 64 };
 
   const scaleMinutes = (base: number) => Math.round((base * optimismRatio) / 5) * 5;
 
@@ -528,7 +716,7 @@ export function mockSimulatePareto(
       goalId,
       sourceVersion: 'sv-7',
       solverStatus: 'INFEASIBLE',
-      solveTimeMs: 42,
+      solveTimeMs: depthSolveMs[depth] + 6,
       optimalityGap: 0,
       weeklyCapacityMinutes: weeklyCap,
       calibrationApplied: applyCalibration,
@@ -540,6 +728,7 @@ export function mockSimulatePareto(
       ],
       conflict,
       variants: [],
+      verificationTrace,
     };
   }
 
@@ -600,7 +789,7 @@ export function mockSimulatePareto(
     goalId,
     sourceVersion: 'sv-7',
     solverStatus: 'OPTIMAL',
-    solveTimeMs: 36,
+    solveTimeMs: depthSolveMs[depth],
     optimalityGap: 0.0,
     weeklyCapacityMinutes: weeklyCap,
     calibrationApplied: applyCalibration,
@@ -612,8 +801,11 @@ export function mockSimulatePareto(
     ],
     conflict: null,
     variants,
+    verificationTrace,
   };
 }
+
+export const buildMockParetoSimulation = mockSimulatePareto;
 
 export function mockCreateProposalFromSimulation(
   goalId: string,
@@ -1624,5 +1816,420 @@ export function mockGradeReviewCard(
     intervalDays: nextInterval,
     repetitions: nextReps,
     nextDueDate,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 6.2 Round 3 夜间复盘整理（Sleep-Time Compute）与个人方法卡 Mock
+// ---------------------------------------------------------------------------
+
+export function mockListPersonalSkills(): PersonalSkillsListDto {
+  return {
+    items: store.personalSkills.map((skill) => ({ ...skill })),
+  };
+}
+
+export function mockUpdatePersonalSkill(
+  skillId: string,
+  payload: UpdatePersonalSkillRequest,
+): PersonalSkillDto {
+  const now = new Date().toISOString();
+  const target = store.personalSkills.find((item) => item.skillId === skillId);
+  if (target) {
+    if (payload.enabled !== undefined) target.enabled = payload.enabled;
+    if (payload.title !== undefined) target.title = payload.title;
+    if (payload.triggerCondition !== undefined) target.triggerCondition = payload.triggerCondition;
+    if (payload.strategy !== undefined) target.strategy = payload.strategy;
+    if (payload.markdownBody !== undefined) target.markdownBody = payload.markdownBody;
+    target.updatedAt = now;
+    return { ...target };
+  }
+
+  return {
+    skillId,
+    slug: skillId,
+    title: payload.title ?? '个人方法卡',
+    triggerCondition: payload.triggerCondition ?? '按个人执行习惯触发',
+    strategy: payload.strategy ?? '保持小步快跑并记录真实耗时',
+    markdownBody: payload.markdownBody ?? '',
+    enabled: payload.enabled ?? true,
+    confidence: 0.85,
+    sourceLogCount: 1,
+    updatedAt: now,
+  };
+}
+
+export function mockDeletePersonalSkill(skillId: string): void {
+  store.personalSkills = store.personalSkills.filter((item) => item.skillId !== skillId);
+}
+
+export function mockTriggerDreamConsolidate(): DreamConsolidateResponseDto {
+  const now = new Date().toISOString();
+  const today = isoOffsetDays(0);
+  const existingEvening = store.personalSkills.find(
+    (skill) => skill.slug === 'evening-spaced-review',
+  );
+
+  let distilledSkills: PersonalSkillDto[];
+  if (!existingEvening) {
+    const eveningSkill: PersonalSkillDto = {
+      skillId: nextId('skill'),
+      slug: 'evening-spaced-review',
+      title: '晚间精读与防遗忘巩固节律',
+      triggerCondition: '当晚间 19:30–21:30 安排文档精读或知识点复习任务时',
+      strategy: '控制在 35 分钟内完成精读并顺手录入 3 张间隔复习卡，不开启高风险重构',
+      markdownBody: `## 复盘提炼（${today}）\n扫描近期执行日志发现，晚间专注文档精读与闪卡复习的完成率高于临时编码任务。\n\n## 行动建议\n1. 先清零当日到期复习卡；\n2. 精读 1 个核心章节并提炼 3 个问答要点。`,
+      enabled: true,
+      confidence: 0.91,
+      sourceLogCount: 5,
+      updatedAt: now,
+    };
+    store.personalSkills = [eveningSkill, ...store.personalSkills];
+    distilledSkills = [{ ...eveningSkill }];
+  } else {
+    existingEvening.sourceLogCount += 1;
+    existingEvening.confidence = Math.min(0.98, round2(existingEvening.confidence + 0.01));
+    existingEvening.updatedAt = now;
+    distilledSkills = [{ ...existingEvening }];
+  }
+
+  return {
+    durationMs: 42,
+    optimismRatio: 1.36,
+    consolidatedMemories: 3,
+    supersededMemories: 1,
+    morningBrief: `夜间复盘整理已完成（${today}）：综合近期 18 条执行日志与审计轨迹，工时校准系数更新为 ×1.36；合并 3 条高频习惯记忆、替换 1 条过时偏好，并提炼更新 ${distilledSkills.length} 张个人方法卡。今日建议在 09:00–11:30 优先完成异步会话乐观锁单测。`,
+    distilledSkills,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 6.3 Round 3 原生对外双协议（A2A Agent Card / MCP Server / 主动心跳推微信）Mock
+// ---------------------------------------------------------------------------
+
+const MOCK_MCP_TOOLS: McpToolSummaryDto[] = [
+  {
+    name: 'get_today_focus',
+    description: '只读获取今日核心聚焦任务、到期提醒与本周容量概况',
+    access: 'read',
+    requiresConfirmApply: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        goalId: { type: 'string', description: '可选，按指定目标过滤' },
+      },
+    },
+  },
+  {
+    name: 'get_cognitive_profile',
+    description: '只读获取个人工时校准系数、24 小时精力曲线与高阻力任务清单',
+    access: 'read',
+    requiresConfirmApply: false,
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_patrol_alerts',
+    description: '只读查询当前活跃的主动巡检风险与逾期预警列表',
+    access: 'read',
+    requiresConfirmApply: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tick: { type: 'boolean', description: '是否顺带执行一次惰性巡检' },
+      },
+    },
+  },
+  {
+    name: 'simulate_replan',
+    description: '运行只读排期沙盘推演，输出候选排期与验证轨迹，绝不直接改动正式计划',
+    access: 'proposal_only',
+    requiresConfirmApply: true,
+    inputSchema: {
+      type: 'object',
+      required: ['goalId'],
+      properties: {
+        goalId: { type: 'string' },
+        weeklyAvailableMinutes: { type: 'number' },
+        reasoningDepth: { type: 'string', enum: ['fast', 'balanced', 'deep'] },
+      },
+    },
+  },
+  {
+    name: 'create_friction_break_proposal',
+    description: '将受阻或超长任务拆解为 5 分钟起步微步并生成待审提案（需用户显式确认后落库）',
+    access: 'proposal_only',
+    requiresConfirmApply: true,
+    inputSchema: {
+      type: 'object',
+      required: ['taskId'],
+      properties: {
+        taskId: { type: 'string' },
+        reason: { type: 'string' },
+      },
+    },
+  },
+];
+
+export function mockGetAgentDiscoveryCard(): A2AAgentCardDto {
+  return {
+    name: 'GoalRoute Personal Execution OS',
+    description: '面向个人长期目标的可验证排期、记忆复盘与受控提案执行系统',
+    version: '3.0.0',
+    protocol: 'a2a/1.0',
+    mcpEndpoint: '/mcp',
+    capabilities: [
+      'mcp-jsonrpc-2.0',
+      'verifiable-pareto-replan',
+      'sleep-time-consolidation',
+      'confirm-apply-guardrail',
+    ],
+    skills: [
+      {
+        id: 'today-focus-brief',
+        name: '今日聚焦与容量态势查询',
+        description: '读取当日重点任务、临期风险与跨目标周工时负载',
+        tags: ['read', 'focus', 'calendar'],
+        readOnly: true,
+      },
+      {
+        id: 'cognitive-twin-profile',
+        name: '个人执行习惯与精力画像',
+        description: '提供真实工时偏差系数、黄金时段与高拖延候选任务',
+        tags: ['read', 'memory', 'calibration'],
+        readOnly: true,
+      },
+      {
+        id: 'controlled-replan-proposal',
+        name: '受控排期推演与 5 分钟微步提案',
+        description: '生成带冲突核诊断的待审排期或拆解提案，所有写入均需用户显式确认',
+        tags: ['proposal', 'replan', 'friction-break'],
+        readOnly: false,
+      },
+    ],
+    authentication: {
+      schemes: ['cookie-session', 'x-mcp-token'],
+    },
+  };
+}
+
+export function mockGetMcpManifest(): McpManifestDto {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost:8080';
+  const mcpUrl = `${origin}/mcp`;
+
+  return {
+    serverName: 'GoalRoute Personal Execution OS',
+    version: '3.0.0',
+    protocolVersion: '2025-03-26',
+    mcpEndpoint: '/mcp',
+    agentCardEndpoint: '/.well-known/agent.json',
+    authModes: ['cookie', 'X-MCP-Token'],
+    status: 'ready',
+    tools: MOCK_MCP_TOOLS.map((tool) => ({ ...tool })),
+    clientSnippets: [
+      {
+        client: 'cursor',
+        label: 'Cursor (.cursor/mcp.json)',
+        format: 'json',
+        snippet: JSON.stringify(
+          {
+            mcpServers: {
+              goalroute: {
+                url: mcpUrl,
+                headers: {
+                  'X-MCP-Token': '<YOUR_GOALROUTE_MCP_TOKEN>',
+                },
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        note: '写入项目根目录 .cursor/mcp.json 后即可在 Cursor 中查询今日聚焦并起草受控排期提案',
+      },
+      {
+        client: 'claude_desktop',
+        label: 'Claude Desktop (claude_desktop_config.json)',
+        format: 'json',
+        snippet: JSON.stringify(
+          {
+            mcpServers: {
+              goalroute: {
+                command: 'npx',
+                args: [
+                  '-y',
+                  'mcp-remote',
+                  mcpUrl,
+                  '--header',
+                  'X-MCP-Token:<YOUR_GOALROUTE_MCP_TOKEN>',
+                ],
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        note: '重启 Claude Desktop 后在工具列表中勾选 goalroute 即可连接',
+      },
+      {
+        client: 'openclaw',
+        label: 'OpenClaw / 通用 A2A 客户端',
+        format: 'json',
+        snippet: JSON.stringify(
+          {
+            agentCardUrl: `${origin}/.well-known/agent.json`,
+            mcpEndpoint: mcpUrl,
+            authHeader: 'X-MCP-Token',
+          },
+          null,
+          2,
+        ),
+        note: '支持通过标准发现卡自动发现能力，所有写操作均只建待审提案不直接改库',
+      },
+    ],
+  };
+}
+
+export function mockCallMcpRpc(payload: McpJsonRpcRequest): McpJsonRpcResponse {
+  const id = payload.id ?? 1;
+
+  if (payload.method === 'initialize') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: '2025-03-26',
+        serverInfo: {
+          name: 'GoalRoute Personal Execution OS',
+          version: '3.0.0',
+        },
+        capabilities: {
+          tools: { listChanged: false },
+        },
+      },
+    };
+  }
+
+  if (payload.method === 'tools/list') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        tools: MOCK_MCP_TOOLS.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema ?? { type: 'object', properties: {} },
+        })),
+      },
+    };
+  }
+
+  if (payload.method === 'tools/call') {
+    const toolName = String(payload.params?.name ?? '');
+    const args = (payload.params?.arguments ?? {}) as Record<string, unknown>;
+
+    let structured: unknown;
+    switch (toolName) {
+      case 'get_today_focus': {
+        const calendar = mockGetGlobalCalendar(isoOffsetDays(-2), isoOffsetDays(7));
+        const today = isoOffsetDays(0);
+        const focusItems = calendar.items.filter(
+          (item) => item.dueDate <= today && item.status !== 'COMPLETED',
+        );
+        structured = {
+          date: today,
+          focusCount: focusItems.length,
+          items: focusItems,
+        };
+        break;
+      }
+      case 'get_cognitive_profile':
+        structured = mockGetCognitiveProfile();
+        break;
+      case 'list_patrol_alerts':
+        structured = mockGetPatrolAlerts(Boolean(args.tick ?? false));
+        break;
+      case 'simulate_replan':
+        structured = mockSimulatePareto(String(args.goalId ?? 'goal-python-fastapi'), {
+          weeklyAvailableMinutes:
+            typeof args.weeklyAvailableMinutes === 'number'
+              ? args.weeklyAvailableMinutes
+              : undefined,
+          reasoningDepth:
+            args.reasoningDepth === 'fast' ||
+            args.reasoningDepth === 'balanced' ||
+            args.reasoningDepth === 'deep'
+              ? args.reasoningDepth
+              : 'balanced',
+        });
+        break;
+      case 'create_friction_break_proposal':
+        structured = mockBreakTaskFriction(String(args.taskId ?? 'task-2'), {
+          reason: typeof args.reason === 'string' ? args.reason : undefined,
+          createProposal: true,
+        });
+        break;
+      default:
+        return {
+          jsonrpc: '2.0',
+          id,
+          error: {
+            code: -32602,
+            message: `未注册的 MCP 工具：${toolName || '(空)'}`,
+          },
+        };
+    }
+
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(structured, null, 2),
+          },
+        ],
+        structuredContent: structured,
+        isError: false,
+      },
+    };
+  }
+
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: {
+      code: -32601,
+      message: `不支持的 MCP JSON-RPC 方法：${payload.method}`,
+    },
+  };
+}
+
+export function mockDispatchWechatHeartbeat(): HeartbeatDispatchResponseDto {
+  const alerts = mockRunPatrol();
+  const alertCount = alerts.items.length;
+  const now = new Date().toISOString();
+  const topTitle = alerts.items[0]?.title ?? '本周排期整体健康';
+  const brief = `主动巡检完成（${isoOffsetDays(0)}）：发现 ${alertCount} 条待关注提醒，首要关注「${topTitle}」，已推送至微信个人助手。`;
+
+  const wechatMessage: WechatRecentMessageDto = {
+    id: nextId('wx-hb'),
+    direction: 'out',
+    text: `【每日主动巡检】当前有 ${alertCount} 条执行提醒：首要事项为「${topTitle}」。回复「拆成5分钟起步」或「顺延重排」即可起草待审调整方案。`,
+    proposalId: null,
+    createdAt: now,
+  };
+
+  store.wechatStatus.lastActiveAt = now;
+  store.wechatStatus.recentMessages.push(wechatMessage);
+
+  return {
+    dispatched: true,
+    alertCount,
+    wechatMessage: { ...wechatMessage },
+    brief,
   };
 }

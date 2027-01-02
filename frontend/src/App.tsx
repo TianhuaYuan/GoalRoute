@@ -1,10 +1,11 @@
 import { MotionConfig } from 'motion/react';
-import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router';
 import { IS_API } from './data/source';
 import { LoginPage } from './features/auth/LoginPage';
 import { useDemoSession } from './session';
 import { GR_SPRINGS } from './shared/motion/motionTokens';
+import { XRayProvider } from './shared/xray/XRayContext';
 
 const WorkspaceApp = lazy(async () => {
   const [{ registerGoalRoute20Slots }, module] = await Promise.all([
@@ -14,6 +15,14 @@ const WorkspaceApp = lazy(async () => {
   registerGoalRoute20Slots();
   return { default: module.WorkspaceApp };
 });
+
+const SPACE_TITLE_MAP: Record<string, string> = {
+  today: '今日聚焦',
+  route: '路线与日程',
+  studio: '排期沙盘',
+  'agent-hub': '个人副脑',
+  settings: '设置',
+};
 
 function LoadingBlock({ label }: { label: string }) {
   return (
@@ -29,6 +38,16 @@ function LoadingBlock({ label }: { label: string }) {
 /** 唯一主工作台入口：API 模式下未登录跳转登录页，登录后自动回到 `/`；演示模式直接进入。 */
 function WorkspaceRoute() {
   const { entered, checking } = useDemoSession();
+  const [searchParams] = useSearchParams();
+  const rawSpace = searchParams.get('space') ?? 'today';
+  const spaceLabel = SPACE_TITLE_MAP[rawSpace] ?? '今日聚焦';
+
+  useEffect(() => {
+    if (!IS_API || entered) {
+      document.title = `${spaceLabel} · GoalRoute`;
+    }
+  }, [entered, spaceLabel]);
+
   if (checking) return <LoadingBlock label="正在检查会话" />;
   if (IS_API && !entered) {
     return <Navigate to="/login" replace state={{ from: { pathname: '/' } }} />;
@@ -57,17 +76,17 @@ class AppErrorBoundary extends Component<
   render() {
     if (!this.state.hasError) return this.props.children;
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--gr-bg,#09090b)] p-6 text-[var(--gr-text,#f4f4f5)]">
-        <div className="w-full max-w-[420px] rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--gr-bg,#08090A)] p-6 text-[var(--gr-text,#F4F5F6)]">
+        <div className="w-full max-w-[420px] rounded-[var(--gr-r-dialog,16px)] border border-[var(--gr-border-strong)] bg-[var(--bg-surface,#0E1014)] p-6 text-center">
           <h2 className="text-[16px] font-semibold">当前视图遇到了一点小问题</h2>
-          <p className="mt-2 text-[13px] text-zinc-400">{this.state.message}</p>
+          <p className="mt-2 text-[13px] text-[var(--gr-text-secondary)]">{this.state.message}</p>
           <button
             type="button"
             onClick={() => {
               this.setState({ hasError: false, message: '' });
               window.location.href = '/';
             }}
-            className="mt-5 inline-flex h-9 items-center justify-center rounded-lg bg-[#ededed] px-4 text-[13px] font-medium text-[#111215] hover:bg-white"
+            className="mt-5 inline-flex h-9 items-center justify-center rounded-[var(--gr-r-control,8px)] bg-[var(--gr-cta-bg,#EDEDED)] px-4 text-[13px] font-medium text-[var(--gr-cta-fg,#08090A)] hover:bg-[var(--gr-cta-bg-hover,#FFFFFF)]"
           >
             恢复工作台
           </button>
@@ -80,14 +99,16 @@ class AppErrorBoundary extends Component<
 export function AppRoutes() {
   return (
     <AppErrorBoundary>
-      <MotionConfig reducedMotion="user" transition={GR_SPRINGS.snappy}>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<WorkspaceRoute />} />
-          <Route path="/v2" element={<Navigate to="/" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </MotionConfig>
+      <XRayProvider>
+        <MotionConfig reducedMotion="user" transition={GR_SPRINGS.snappy}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<WorkspaceRoute />} />
+            <Route path="/v2" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </MotionConfig>
+      </XRayProvider>
     </AppErrorBoundary>
   );
 }
