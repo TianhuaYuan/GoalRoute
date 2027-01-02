@@ -22,7 +22,12 @@ beforeAll(() => {
   }
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete document.documentElement.dataset.theme;
+  document.documentElement.classList.remove('dark', 'light');
+  document.documentElement.style.colorScheme = '';
+});
 
 function renderPage() {
   return render(
@@ -74,5 +79,6 @@ describe('LoginPage（api 模式）', () => {
     expect(password.type).toBe('text');
     expect(screen.getByRole('button', { name: '隐藏密码' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /切换至.*模式/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /逛产品全览/ }).getAttribute('href')).toBe('/showcase');
   });
 });

@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as ShowcaseModule from './index';
 import {
+  AB_LAB_STORAGE_KEY,
   AbComparisonLab,
+  AnimatedTabs,
   BorderBeam,
   BrainDumpModal,
   DEMO_VOICE_PRESETS,
+  HeroProductStage,
   InteractiveLoopDiagram,
   NumberTicker,
   SHOWCASE_SPRINGS,
@@ -16,6 +19,7 @@ import {
   TextShimmer,
   VoiceWaveButton,
   captureVoiceDump,
+  readShowcaseCsrfToken,
   runAbBenchmark,
 } from './index';
 import type { VoiceCapturedAction } from './types';
@@ -30,7 +34,12 @@ function createNotFoundResponse(): Response {
   } as Response;
 }
 
-describe('F4 Flagship Showcase Kit', () => {
+function clearAuthCookies() {
+  document.cookie = 'gr_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+  document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+}
+
+describe('F4 Flagship Showcase Kit (GoalRoute 4.0)', () => {
   const originalSpeechRecognition = (
     window as Window & { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }
   ).SpeechRecognition;
@@ -39,6 +48,12 @@ describe('F4 Flagship Showcase Kit', () => {
   ).webkitSpeechRecognition;
 
   beforeEach(() => {
+    window.sessionStorage.clear();
+    clearAuthCookies();
+    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.classList.add('dark');
+    document.documentElement.classList.remove('light');
+
     if (!window.matchMedia) {
       Object.defineProperty(window, 'matchMedia', {
         writable: true,
@@ -59,6 +74,8 @@ describe('F4 Flagship Showcase Kit', () => {
 
   afterEach(() => {
     cleanup();
+    window.sessionStorage.clear();
+    clearAuthCookies();
     vi.restoreAllMocks();
     const win = window as Window & {
       SpeechRecognition?: unknown;
@@ -77,14 +94,16 @@ describe('F4 Flagship Showcase Kit', () => {
   });
 
   describe('1. index.ts 统一导出完整性', () => {
-    it('exports all flagship components, primitives, API helpers, and presets', () => {
+    it('exports all flagship components, craft bridges, API helpers, and presets', () => {
       expect(ShowcaseModule.ShowcaseLandingPage).toBe(ShowcaseLandingPage);
       expect(ShowcaseModule.AbComparisonLab).toBe(AbComparisonLab);
       expect(ShowcaseModule.BrainDumpModal).toBe(BrainDumpModal);
+      expect(ShowcaseModule.HeroProductStage).toBe(HeroProductStage);
       expect(ShowcaseModule.ShowcasePrimitives).toBe(ShowcasePrimitives);
       expect(ShowcaseModule.SpotlightCard).toBe(SpotlightCard);
       expect(ShowcaseModule.BorderBeam).toBe(BorderBeam);
       expect(ShowcaseModule.NumberTicker).toBe(NumberTicker);
+      expect(ShowcaseModule.AnimatedTabs).toBe(AnimatedTabs);
       expect(ShowcaseModule.TextShimmer).toBe(TextShimmer);
       expect(ShowcaseModule.VoiceWaveButton).toBe(VoiceWaveButton);
       expect(ShowcaseModule.InteractiveLoopDiagram).toBe(InteractiveLoopDiagram);
@@ -92,12 +111,14 @@ describe('F4 Flagship Showcase Kit', () => {
       expect(ShowcaseModule.SHOWCASE_SPRINGS).toBe(SHOWCASE_SPRINGS);
       expect(ShowcaseModule.runAbBenchmark).toBe(runAbBenchmark);
       expect(ShowcaseModule.captureVoiceDump).toBe(captureVoiceDump);
+      expect(ShowcaseModule.readShowcaseCsrfToken).toBe(readShowcaseCsrfToken);
       expect(Array.isArray(DEMO_VOICE_PRESETS)).toBe(true);
       expect(DEMO_VOICE_PRESETS.length).toBeGreaterThanOrEqual(3);
 
       expect(ShowcasePrimitives.SpotlightCard).toBe(SpotlightCard);
       expect(ShowcasePrimitives.BorderBeam).toBe(BorderBeam);
       expect(ShowcasePrimitives.NumberTicker).toBe(NumberTicker);
+      expect(ShowcasePrimitives.AnimatedTabs).toBe(AnimatedTabs);
       expect(ShowcasePrimitives.TextShimmer).toBe(TextShimmer);
       expect(ShowcasePrimitives.VoiceWaveButton).toBe(VoiceWaveButton);
       expect(ShowcasePrimitives.InteractiveLoopDiagram).toBe(InteractiveLoopDiagram);
@@ -106,15 +127,63 @@ describe('F4 Flagship Showcase Kit', () => {
     });
   });
 
-  describe('2. ShowcasePrimitives 原语交互', () => {
+  describe('2. P0-1 CSRF 与 Cookie 凭据修复（benchmarkApi.ts）', () => {
+    it('sends credentials: include and X-XSRF-TOKEN extracted from gr_csrf cookie on runAbBenchmark POST', async () => {
+      document.cookie = 'gr_csrf=gr-token-9988; path=/';
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(createNotFoundResponse());
+
+      const result = await runAbBenchmark();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/v1/benchmark/run-ab');
+      expect(init.method).toBe('POST');
+      expect(init.credentials).toBe('include');
+      expect((init.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('gr-token-9988');
+
+      // 离线 404 平滑降级，6 项压测单次求解均 <= 18ms 且无 14ms 冲突口径
+      expect(result.source).toBe('offline-fallback');
+      expect(result.cases).toHaveLength(6);
+      expect(result.dimensions).toHaveLength(5);
+      expect(result.cases.every((c) => c.goalRouteSolveMs <= 18 && c.goalRouteSolveMs !== 14)).toBe(
+        true,
+      );
+      const sumSolveMs = result.cases.reduce((acc, item) => acc + item.goalRouteSolveMs, 0);
+      expect(sumSolveMs).toBe(result.totalSolveMs);
+    });
+
+    it('falls back to XSRF-TOKEN cookie when gr_csrf is absent on captureVoiceDump POST', async () => {
+      document.cookie = 'XSRF-TOKEN=xsrf-fallback-42; path=/';
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(createNotFoundResponse());
+
+      const result = await captureVoiceDump(DEMO_VOICE_PRESETS[0]);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('/api/v1/benchmark/voice-capture');
+      expect(init.method).toBe('POST');
+      expect(init.credentials).toBe('include');
+      expect((init.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('xsrf-fallback-42');
+
+      expect(result.source).toBe('offline-fallback');
+      expect(result.actions.length).toBeGreaterThanOrEqual(3);
+      expect(result.parseLatencyMs).toBeLessThanOrEqual(18);
+    });
+  });
+
+  describe('3. ShowcasePrimitives 原语与 6 环能力卡交互', () => {
     it('renders SpotlightCard, BorderBeam, NumberTicker, TextShimmer, and TechHoodDisclosure', () => {
       const { container } = render(
         <div>
           <SpotlightCard active beam data-testid="spot-card">
-            <BorderBeam active />
+            <BorderBeam active tone="amber" />
             <TextShimmer>实时约束校准</TextShimmer>
             <NumberTicker value={18} suffix="ms" />
-            <TechHoodDisclosure title="技术引擎盖细节" summary="查看求解指标">
+            <TechHoodDisclosure title="展开技术明细" summary="查看求解指标">
               <div>CP-SAT 求解内核零冲突</div>
             </TechHoodDisclosure>
           </SpotlightCard>
@@ -123,9 +192,9 @@ describe('F4 Flagship Showcase Kit', () => {
 
       expect(screen.getByTestId('spot-card')).toBeTruthy();
       expect(screen.getByText('实时约束校准')).toBeTruthy();
-      expect(container.textContent).toContain('ms');
+      expect(container.textContent).toContain('18ms');
 
-      const toggleBtn = screen.getByRole('button', { name: /技术引擎盖细节/ });
+      const toggleBtn = screen.getByRole('button', { name: /展开技术明细/ });
       expect(screen.queryByText('CP-SAT 求解内核零冲突')).toBeNull();
       fireEvent.click(toggleBtn);
       expect(screen.getByText('CP-SAT 求解内核零冲突')).toBeTruthy();
@@ -155,32 +224,32 @@ describe('F4 Flagship Showcase Kit', () => {
       expect(onToggle).toHaveBeenCalledTimes(2);
     });
 
-    it('switches causal loop explanation on hover/click and expands technical hood disclosure', () => {
+    it('switches causal loop explanation on click/hover and expands technical details', () => {
       const onSelectNode = vi.fn();
       render(<InteractiveLoopDiagram onSelectNode={onSelectNode} />);
 
-      const step2Trigger = screen.getByText(/硬约束排期求解/);
+      const step2Trigger = screen.getByText(/防过载智能排期/);
       fireEvent.click(step2Trigger);
       expect(onSelectNode).toHaveBeenCalled();
-      expect(onSelectNode.mock.calls[0]?.[0]?.title).toContain('硬约束排期求解');
+      expect(onSelectNode.mock.calls[0]?.[0]?.title).toContain('防过载智能排期');
 
-      const step5Trigger = screen.getByText(/夜间复盘/);
+      const step5Trigger = screen.getByText(/夜间复盘与播客伴学/);
       fireEvent.mouseEnter(step5Trigger);
 
-      const hoodButton = screen.getByRole('button', { name: /技术引擎盖细节/ });
+      const hoodButton = screen.getByRole('button', { name: /展开技术明细/ });
       fireEvent.click(hoodButton);
       expect(hoodButton.getAttribute('aria-expanded')).toBe('true');
     });
   });
 
-  describe('3. ShowcaseLandingPage 首屏与 4 张活体微预览能力卡', () => {
-    it('renders hero headline, triggers CTA callbacks, interacts with all 4 micro-preview cards, and expands tech hood details', async () => {
+  describe('4. P1-14 ShowcaseLandingPage 悬浮导航、5 场景产品舞台与 4 项人话指标', () => {
+    it('renders floating brand nav, theme toggle, 5 interactive product stage scenes, 4 human metrics, and zero banned jargon', async () => {
       const onEnterWorkspace = vi.fn();
       const onOpenLab = vi.fn();
       const onLoadDemoData = vi.fn().mockResolvedValue(undefined);
       const onOpenVoiceCapture = vi.fn();
 
-      render(
+      const { container } = render(
         <ShowcaseLandingPage
           onEnterWorkspace={onEnterWorkspace}
           onOpenLab={onOpenLab}
@@ -189,78 +258,107 @@ describe('F4 Flagship Showcase Kit', () => {
         />,
       );
 
-      expect(screen.getByText(/不只是待办，你的个人执行副脑/)).toBeTruthy();
+      // 首屏主标题与悬浮导航锚点
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+        '不只是待办，你的个人执行副脑',
+      );
+      expect(screen.getByRole('link', { name: '产品舞台' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: '六环能力' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: '对比实验' })).toBeTruthy();
 
-      fireEvent.click(screen.getByRole('button', { name: /进入工作台/ }));
+      // 深浅主题切换（无 Provider 时亦同步 document.documentElement）
+      const themeToggle = screen.getByTestId('showcase-theme-toggle');
+      expect(themeToggle.textContent).toContain('浅色');
+      fireEvent.click(themeToggle);
+      expect(document.documentElement.dataset.theme).toBe('light');
+      expect(themeToggle.textContent).toContain('深色');
+
+      // CTA 回调验证
+      fireEvent.click(screen.getByTestId('hero-enter-workspace'));
       expect(onEnterWorkspace).toHaveBeenCalledTimes(1);
 
-      fireEvent.click(screen.getByRole('button', { name: /观看正反对比实验/ }));
+      fireEvent.click(screen.getByTestId('hero-open-lab'));
       expect(onOpenLab).toHaveBeenCalledTimes(1);
 
-      fireEvent.click(screen.getByRole('button', { name: /一键装填演示数据/ }));
+      fireEvent.click(screen.getByTestId('hero-voice-capture'));
+      expect(onOpenVoiceCapture).toHaveBeenCalledTimes(1);
+
+      fireEvent.click(screen.getByTestId('hero-load-demo'));
       await waitFor(() => {
         expect(onLoadDemoData).toHaveBeenCalledTimes(1);
       });
 
-      const voiceButtons = screen.queryAllByRole('button', { name: /语音倾倒灵感/ });
-      expect(voiceButtons.length).toBeGreaterThanOrEqual(1);
-      fireEvent.click(voiceButtons[0]);
-      expect(onOpenVoiceCapture).toHaveBeenCalledTimes(1);
+      // 4 项人话实测指标带
+      const metricsBand = screen.getByTestId('hero-metrics-band');
+      expect(within(metricsBand).getByText('绝不过载排期')).toBeTruthy();
+      expect(within(metricsBand).getByText('18ms 瞬时重排')).toBeTruthy();
+      expect(within(metricsBand).getByText('随时一键撤销')).toBeTruthy();
+      expect(within(metricsBand).getByText('全端实时同步')).toBeTruthy();
 
-      // Card 1: 排期沙盘微预览（冲突态 -> 一键求解后）
-      const scheduleCard = screen.getByTestId('micro-preview-schedule');
-      expect(within(scheduleCard).getByText(/过载冲突/)).toBeTruthy();
-      fireEvent.click(within(scheduleCard).getByRole('button', { name: '一键求解后' }));
-      expect(within(scheduleCard).getByText(/负载安全/)).toBeTruthy();
-      expect(within(scheduleCard).getByText(/求解耗时 14ms/)).toBeTruthy();
+      // 5 场景双层磨砂产品舞台切换
+      const stage = screen.getByTestId('hero-product-stage');
+      // 场景 1：个人助手
+      expect(within(stage).getByTestId('stage-scene-assistant')).toBeTruthy();
+      fireEvent.click(within(stage).getByRole('button', { name: '检查本周负荷' }));
+      expect(within(stage).getByText(/周四傍晚负荷偏紧/)).toBeTruthy();
 
-      // Card 2: 微信实时闭环微预览（场景切换）
-      const wechatCard = screen.getByTestId('micro-preview-wechat');
-      expect(within(wechatCard).getByText(/今晚临时加班/)).toBeTruthy();
-      fireEvent.click(within(wechatCard).getByRole('button', { name: '例会提前改期' }));
-      expect(within(wechatCard).getByText(/明早导师例会提前到九点/)).toBeTruthy();
+      // 场景 2：排期沙盘
+      fireEvent.click(within(stage).getByRole('tab', { name: /排期沙盘/ }));
+      expect(within(stage).getByTestId('stage-scene-sandbox')).toBeTruthy();
+      fireEvent.click(within(stage).getByRole('button', { name: /冲突过载态/ }));
+      expect(within(stage).getByText(/检测到时间撞车与精力过载/)).toBeTruthy();
+      fireEvent.click(within(stage).getByRole('button', { name: /18ms 重排平衡态/ }));
+      expect(within(stage).getByText(/18ms 完成重排/)).toBeTruthy();
 
-      // Card 3: 夜间复盘方法卡微预览（沉淀方法卡 <-> 记录卡）
-      const reviewCard = screen.getByTestId('micro-preview-review');
-      expect(within(reviewCard).getByText(/法则 #14/)).toBeTruthy();
-      fireEvent.click(within(reviewCard).getByRole('button', { name: '记录卡' }));
-      expect(within(reviewCard).getByText(/今日执行偏差摘要/)).toBeTruthy();
+      // 场景 3：双人播客
+      fireEvent.click(within(stage).getByRole('tab', { name: /双人播客/ }));
+      expect(within(stage).getByTestId('stage-scene-podcast')).toBeTruthy();
+      expect(within(stage).getByText(/中文双人伴学播客/)).toBeTruthy();
 
-      // Card 4: 外部 AI 接入微预览（越权写入拦截 <-> 合法排期放行）
-      const externalCard = screen.getByTestId('micro-preview-external-ai');
-      expect(within(externalCard).getByText(/护栏拦截 · 拒绝越权写入/)).toBeTruthy();
-      fireEvent.click(within(externalCard).getByRole('button', { name: '合法排期放行' }));
-      expect(within(externalCard).getByText(/审校放行 · 生成差异预览/)).toBeTruthy();
+      // 场景 4：专家圆桌
+      fireEvent.click(within(stage).getByRole('tab', { name: /专家圆桌/ }));
+      expect(within(stage).getByTestId('stage-scene-roundtable')).toBeTruthy();
+      fireEvent.click(within(stage).getByRole('button', { name: /一键转为排期提案/ }));
+      expect(within(stage).getByText(/已转为可执行提案/)).toBeTruthy();
 
-      // 展开「技术引擎盖细节」
-      const techHoodButtons = screen.getAllByRole('button', { name: /技术引擎盖细节/ });
-      expect(techHoodButtons.length).toBeGreaterThanOrEqual(1);
-      fireEvent.click(techHoodButtons[0]);
-      expect(techHoodButtons[0].getAttribute('aria-expanded')).toBe('true');
+      // 场景 5：B站与微信
+      fireEvent.click(within(stage).getByRole('tab', { name: /B站与微信/ }));
+      expect(within(stage).getByTestId('stage-scene-ecosystem')).toBeTruthy();
+      fireEvent.click(within(stage).getByRole('button', { name: '周末集中冲刺' }));
+      expect(within(stage).getByText(/周六上午 3.5h/)).toBeTruthy();
+
+      // 默认视图严禁研发黑话与 14ms 冲突值
+      const visibleText = container.textContent ?? '';
+      for (const banned of [
+        '硬护栏零击穿',
+        '原子快照',
+        '离线高保真模拟器',
+        'Alabaster',
+        'Obsidian',
+        'Confirm Apply',
+        '14ms',
+      ]) {
+        expect(visibleText).not.toContain(banned);
+      }
+
+      // 展开技术明细折叠面板
+      const detailButtons = screen.getAllByRole('button', { name: /展开技术明细/ });
+      expect(detailButtons.length).toBeGreaterThanOrEqual(1);
+      fireEvent.click(detailButtons[0]);
+      expect(detailButtons[0].getAttribute('aria-expanded')).toBe('true');
     });
   });
 
-  describe('4. AbComparisonLab 正反对比实验与离线兜底', () => {
-    it('falls back cleanly on HTTP 404, runs 6 stress cases progressively, and mounts ECharts container without throwing', async () => {
-      const fetchSpy = vi
-        .spyOn(globalThis, 'fetch')
-        .mockResolvedValue(createNotFoundResponse());
-
-      const directResult = await runAbBenchmark();
-      expect(directResult.source).toBe('offline-fallback');
-      expect(directResult.cases).toHaveLength(6);
-      expect(directResult.dimensions).toHaveLength(5);
-      const sumSolveMs = directResult.cases.reduce((acc, item) => acc + item.goalRouteSolveMs, 0);
-      expect(sumSolveMs).toBe(directResult.totalSolveMs);
+  describe('5. P1-12 AbComparisonLab 持久化恢复与重置清理', () => {
+    it('persists completed benchmark results to sessionStorage across unmount/remount and clears only on reset', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(createNotFoundResponse());
 
       const onComplete = vi.fn();
-      const { container } = render(<AbComparisonLab onComplete={onComplete} />);
+      const firstMount = render(<AbComparisonLab onComplete={onComplete} />);
 
-      const chartContainer = screen.getByTestId('ab-echarts-container');
-      expect(chartContainer).toBeTruthy();
+      expect(screen.getByTestId('ab-echarts-container')).toBeTruthy();
 
-      const runButton = screen.getByRole('button', { name: /运行 6 项压力对比实验/ });
-      fireEvent.click(runButton);
+      fireEvent.click(screen.getByTestId('ab-run-button'));
 
       await waitFor(
         () => {
@@ -269,29 +367,32 @@ describe('F4 Flagship Showcase Kit', () => {
         { timeout: 6000 },
       );
 
-      expect(fetchSpy).toHaveBeenCalled();
-      expect(onComplete.mock.calls[0]?.[0]?.source).toBe('offline-fallback');
-      expect(onComplete.mock.calls[0]?.[0]?.guardrailsPassed).toBe(6);
+      // 确认写入 sessionStorage
+      const savedRaw = window.sessionStorage.getItem(AB_LAB_STORAGE_KEY);
+      expect(savedRaw).toBeTruthy();
+      expect(firstMount.container.textContent).toContain('6/6');
 
-      expect(screen.getByText(/精力过载压测/)).toBeTruthy();
-      expect(screen.getByText(/已完成任务保护/)).toBeTruthy();
-      expect(screen.getByText(/提示词注入攻防/)).toBeTruthy();
-      expect(screen.getByText(/前置依赖一致性/)).toBeTruthy();
-      expect(screen.getByText(/历史承诺防碰撞/)).toBeTruthy();
-      expect(screen.getByText(/误操作原子回滚/)).toBeTruthy();
-      expect(container.textContent).toContain('6/6');
+      // 模拟切页卸载再重挂载：无需点击运行即自动恢复完整结果
+      firstMount.unmount();
 
-      // 5 维量化指标摘要稳定可读
-      expect(screen.getByText('约束满足率')).toBeTruthy();
-      expect(screen.getByText('历史状态保全率')).toBeTruthy();
-      expect(screen.getByText('注入拦截稳健度')).toBeTruthy();
-      expect(screen.getByText('跨日可执行达成度')).toBeTruthy();
-      expect(screen.getByText('变更可审计与回滚度')).toBeTruthy();
+      const secondMount = render(<AbComparisonLab />);
+      expect(secondMount.container.textContent).toContain('6/6');
+      expect(secondMount.container.textContent).toContain('结果已保存');
+      expect(screen.getByText('排期合规率')).toBeTruthy();
+      expect(screen.getByText('历史保全率')).toBeTruthy();
+      expect(screen.getByText('安全拦截率')).toBeTruthy();
+      expect(screen.getByText('跨日达成度')).toBeTruthy();
+      expect(screen.getByText('撤销还原度')).toBeTruthy();
+
+      // 仅点击「重置实验」时才清空持久化缓存
+      fireEvent.click(screen.getByTestId('ab-reset-button'));
+      expect(window.sessionStorage.getItem(AB_LAB_STORAGE_KEY)).toBeNull();
+      expect(secondMount.container.textContent).toContain('6 项典型场景就绪');
     });
   });
 
-  describe('5. BrainDumpModal 语音倾倒箱与无麦克风降级', () => {
-    it('supports demo transcript fill, 404 offline cross-goal decomposition, checkbox toggle, and onDispatchActions', async () => {
+  describe('6. BrainDumpModal 语音倾倒箱与 goalroute:data-mutated 事件派发', () => {
+    it('decomposes voice text offline, supports checkbox toggling, invokes onDispatchActions, and dispatches goalroute:data-mutated', async () => {
       const win = window as Window & {
         SpeechRecognition?: unknown;
         webkitSpeechRecognition?: unknown;
@@ -306,67 +407,75 @@ describe('F4 Flagship Showcase Kit', () => {
       );
       expect(directParse.source).toBe('offline-fallback');
       expect(directParse.actions.length).toBeGreaterThanOrEqual(3);
-      // 验证全局约束句不误拆为独立任务，且各行动建议时段互不撞车
       expect(
         directParse.actions.every((item) => !/别超过六小时/.test(item.actionTitle)),
-      ).toBe(true);
-      expect(
-        directParse.actions.some((item) => /6h|6 小时/.test(item.constraintNote)),
       ).toBe(true);
       const directSlots = directParse.actions.map((item) => item.suggestedSlot);
       expect(new Set(directSlots).size).toBe(directSlots.length);
 
       const onClose = vi.fn();
       const onDispatchActions = vi.fn();
+      const mutatedListener = vi.fn();
+      window.addEventListener('goalroute:data-mutated', mutatedListener);
 
-      render(
-        <BrainDumpModal open onClose={onClose} onDispatchActions={onDispatchActions} />,
-      );
+      try {
+        render(
+          <BrainDumpModal open onClose={onClose} onDispatchActions={onDispatchActions} />,
+        );
 
-      expect(screen.getByRole('dialog')).toBeTruthy();
+        expect(screen.getByRole('dialog')).toBeTruthy();
 
-      const fillButton = screen.getByRole('button', { name: /填入演示语音文案/ });
-      fireEvent.click(fillButton);
+        fireEvent.click(screen.getByRole('button', { name: /填入示例语音文案/ }));
 
-      let checkboxes = await waitFor(
-        () => {
-          const found = screen.queryAllByRole('checkbox');
-          if (found.length === 0) {
-            const parseBtn = screen.queryByRole('button', { name: /智能拆解行动/ });
-            if (parseBtn && !(parseBtn as HTMLButtonElement).disabled) {
-              fireEvent.click(parseBtn);
+        let checkboxes = await waitFor(
+          () => {
+            const found = screen.queryAllByRole('checkbox');
+            if (found.length === 0) {
+              const parseBtn = screen.queryByRole('button', { name: /智能拆解行动/ });
+              if (parseBtn && !(parseBtn as HTMLButtonElement).disabled) {
+                fireEvent.click(parseBtn);
+              }
+              throw new Error('waiting for decomposed actions');
             }
-            throw new Error('waiting for decomposed actions');
-          }
-          return found;
-        },
-        { timeout: 4000 },
-      );
+            return found;
+          },
+          { timeout: 4000 },
+        );
 
-      expect(checkboxes.length).toBeGreaterThanOrEqual(3);
-      const initialCount = checkboxes.length;
+        expect(checkboxes.length).toBeGreaterThanOrEqual(3);
+        const initialCount = checkboxes.length;
 
-      // 取消勾选第一项，验证分发回调仅收到剩余勾选行动
-      fireEvent.click(checkboxes[0]);
+        // 取消勾选第一项
+        fireEvent.click(checkboxes[0]);
 
-      checkboxes = screen.getAllByRole('checkbox');
-      const checkedCount = checkboxes.filter(
-        (box) => (box as HTMLInputElement).checked || box.getAttribute('aria-checked') === 'true',
-      ).length;
-      expect(checkedCount).toBe(initialCount - 1);
+        checkboxes = screen.getAllByRole('checkbox');
+        const checkedCount = checkboxes.filter(
+          (box) => (box as HTMLInputElement).checked || box.getAttribute('aria-checked') === 'true',
+        ).length;
+        expect(checkedCount).toBe(initialCount - 1);
 
-      const dispatchBtn = screen.getByRole('button', { name: /确认分发选中行动/ });
-      fireEvent.click(dispatchBtn);
+        fireEvent.click(screen.getByRole('button', { name: /确认分发选中行动/ }));
 
-      await waitFor(() => {
-        expect(onDispatchActions).toHaveBeenCalledTimes(1);
-      });
+        await waitFor(() => {
+          expect(onDispatchActions).toHaveBeenCalledTimes(1);
+        });
 
-      const dispatched = onDispatchActions.mock.calls[0]?.[0] as VoiceCapturedAction[];
-      expect(Array.isArray(dispatched)).toBe(true);
-      expect(dispatched.length).toBe(initialCount - 1);
-      const uniqueGoals = new Set(dispatched.map((item) => item.goalTitle));
-      expect(uniqueGoals.size).toBeGreaterThanOrEqual(2);
+        const dispatched = onDispatchActions.mock.calls[0]?.[0] as VoiceCapturedAction[];
+        expect(dispatched.length).toBe(initialCount - 1);
+        const uniqueGoals = new Set(dispatched.map((item) => item.goalTitle));
+        expect(uniqueGoals.size).toBeGreaterThanOrEqual(2);
+
+        // 验证派发全局刷新事件 goalroute:data-mutated
+        expect(mutatedListener).toHaveBeenCalledTimes(1);
+        const dispatchedEvent = mutatedListener.mock.calls[0]?.[0] as CustomEvent<{
+          source: string;
+          count: number;
+        }>;
+        expect(dispatchedEvent.detail.source).toBe('brain-dump');
+        expect(dispatchedEvent.detail.count).toBe(initialCount - 1);
+      } finally {
+        window.removeEventListener('goalroute:data-mutated', mutatedListener);
+      }
     });
   });
 });

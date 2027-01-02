@@ -8,11 +8,29 @@ export type LoopNodeIconName =
   | 'moon'
   | 'sparkles';
 
+export type LoopNodeGemTone =
+  | 'amber'
+  | 'indigo'
+  | 'emerald'
+  | 'blue'
+  | 'rose'
+  | 'gold';
+
+export type ProductStageSceneId =
+  | 'assistant'
+  | 'sandbox'
+  | 'podcast'
+  | 'roundtable'
+  | 'ecosystem';
+
 export interface LoopNodeItem {
   id: string;
   step: string;
+  stageLabel?: string;
   title: string;
   subtitle: string;
+  takeaway?: string;
+  gemTone?: LoopNodeGemTone;
   upstreamTrigger: string;
   nodeDecision: string;
   downstreamEffect: string;
