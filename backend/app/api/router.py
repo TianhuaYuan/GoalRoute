@@ -14,6 +14,7 @@ from app.api.routes.benchmark import benchmark_router
 from app.api.routes.calendar_global import router as calendar_global_router
 from app.api.routes.cognitive import router as cognitive_router
 from app.api.routes.confirm import router as confirm_router
+from app.api.routes.connectors_export import connectors_export_router
 from app.api.routes.demo import router as demo_router
 from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.execution_logs import router as execution_logs_router
@@ -74,3 +75,5 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(mcp_a2a_v1_router, prefix="/api/v1")
     # GoalRoute 3.0 B4: A/B benchmark lab and multi-goal voice capture.
     app.include_router(benchmark_router, prefix="/api/v1")
+    # GoalRoute 3.0 B5: real GitHub connector pull, RFC 5545 .ics export, weekly brief.
+    app.include_router(connectors_export_router, prefix="/api/v1")
