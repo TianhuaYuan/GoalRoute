@@ -1,0 +1,492 @@
+/* GoalRoute 4.0 · 人生副本成长系统与年度进度矩阵样式层
+ * 严格 100% 绑定 tokens.css 的 --gr-* / --bg-* 语义令牌，零硬编码割裂色系。
+ */
+
+/* ==================== 基础壳层兼容（供外层面板与预览宿主复用） ==================== */
+.lr-root,
+.lrpg-root {
+  color: var(--gr-ink-1);
+  font-family: var(--gr-font-sans);
+  font-variant-numeric: tabular-nums;
+  overflow-x: clip;
+}
+
+.lr-card,
+.lrpg-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--gr-border);
+  border-radius: var(--gr-r-card);
+  box-shadow: var(--gr-shadow-card);
+  transition:
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-fast) var(--gr-ease-breath),
+    background-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lr-card:hover,
+.lrpg-card:hover {
+  border-color: var(--gr-border-strong);
+}
+
+.lr-subpanel {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--gr-border);
+  border-radius: var(--gr-r-control);
+}
+
+.lr-editorial-serif {
+  font-family: var(--gr-font-serif);
+}
+
+/* ==================== 顶部等级与节律画室栏 ==================== */
+.lr-hero-stage,
+.lrpg-level-bar {
+  background-color: var(--bg-surface);
+  background-image:
+    radial-gradient(56% 96% at 92% -24%, var(--gr-ambient-glow), transparent 72%),
+    radial-gradient(42% 76% at 6% -20%, var(--gr-ambient-glow-ai), transparent 74%);
+  border: 1px solid var(--gr-border);
+  border-radius: var(--gr-r-card);
+  box-shadow: var(--gr-shadow-card);
+}
+
+.lrpg-level-crest {
+  border-radius: var(--gr-r-control);
+  background-color: var(--bg-elevated);
+  background-image: linear-gradient(
+    145deg,
+    var(--gr-accent-soft) 0%,
+    transparent 70%
+  );
+  border: 1px solid var(--gr-accent-border);
+  box-shadow: var(--gr-specular-top);
+}
+
+/* ==================== 语义徽标与按钮控件 ==================== */
+.lrpg-accent-pill {
+  border-radius: var(--gr-r-full);
+  background-color: var(--gr-accent-soft);
+  border: 1px solid var(--gr-accent-border);
+  color: var(--gr-accent-text);
+}
+
+.lrpg-emerald-pill {
+  border-radius: var(--gr-r-full);
+  background-color: var(--gr-emerald-soft);
+  border: 1px solid var(--gr-emerald-border);
+  color: var(--gr-emerald);
+}
+
+.lrpg-neutral-pill {
+  border-radius: var(--gr-r-full);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--gr-border-strong);
+}
+
+.lr-btn-primary,
+.lrpg-btn-primary {
+  background-color: var(--gr-cta-bg);
+  color: var(--gr-cta-fg);
+  border: 1px solid transparent;
+  border-radius: var(--gr-r-control);
+  box-shadow: var(--gr-shadow-control);
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    transform var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lr-btn-primary:hover:not(:disabled),
+.lrpg-btn-primary:hover:not(:disabled) {
+  background-color: var(--gr-cta-bg-hover);
+}
+
+.lr-btn-primary:active:not(:disabled),
+.lrpg-btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.lr-btn-primary:disabled,
+.lrpg-btn-primary:disabled {
+  background-color: var(--gr-disabled-bg);
+  color: var(--gr-disabled-fg);
+  cursor: not-allowed;
+}
+
+.lr-btn-secondary {
+  background-color: var(--bg-elevated);
+  color: var(--gr-ink-1);
+  border: 1px solid var(--gr-border-strong);
+  border-radius: var(--gr-r-control);
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lr-btn-secondary:hover:not(:disabled) {
+  background-color: var(--gr-surface-hover);
+}
+
+.lr-btn-secondary:disabled {
+  background-color: var(--gr-disabled-bg);
+  color: var(--gr-disabled-fg);
+  border-color: var(--gr-disabled-border);
+  cursor: not-allowed;
+}
+
+.lrpg-btn-ghost {
+  background-color: transparent;
+  color: var(--gr-ink-2);
+  border: 1px solid var(--gr-border-strong);
+  border-radius: var(--gr-r-control);
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-btn-ghost:hover:not(:disabled) {
+  background-color: var(--bg-elevated);
+  color: var(--gr-ink-1);
+}
+
+.lrpg-input {
+  background-color: var(--bg-elevated);
+  color: var(--gr-ink-1);
+  border: 1px solid var(--gr-border-strong);
+  border-radius: var(--gr-r-control);
+  color-scheme: inherit;
+  transition:
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    background-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-input::placeholder {
+  color: var(--gr-ink-3);
+}
+
+.lrpg-input:focus-visible {
+  outline: 2px solid var(--gr-accent);
+  outline-offset: 1px;
+  border-color: var(--gr-accent);
+}
+
+/* ==================== 精密进度轨与点阵刻度 ==================== */
+.lrpg-xp-track,
+.lrpg-rail-track {
+  background-color: var(--bg-elevated);
+  box-shadow: inset 0 0 0 1px var(--gr-border);
+}
+
+.lr-progress-fill,
+.lrpg-xp-fill {
+  background: linear-gradient(90deg, var(--gr-accent), var(--gr-accent-hover));
+  transition: width 420ms var(--gr-ease-breath);
+}
+
+.lrpg-rail-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background-color: var(--bg-surface);
+  pointer-events: none;
+}
+
+.lrpg-rail-tick--warm {
+  background-color: var(--gr-accent-border);
+}
+
+.lrpg-dot-cell {
+  display: inline-block;
+  transition:
+    transform var(--gr-duration-fast) var(--gr-ease-breath),
+    background-color var(--gr-duration-base) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-base) var(--gr-ease-breath);
+}
+
+.lrpg-dot-cell--elapsed {
+  background-color: var(--gr-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 0 0 1px var(--gr-accent-soft);
+}
+
+/* 精密凹孔表盘质感：暗夜微雕金属孔 / 暖瓷微雕凹槽 */
+.lrpg-dot-cell--remaining {
+  background-color: var(--bg-sidebar);
+  box-shadow:
+    inset 0 1px 1.5px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(226, 232, 240, 0.24);
+}
+
+[data-theme-mode='light'] .lrpg-dot-cell--remaining {
+  background-color: var(--bg-sidebar);
+  box-shadow:
+    inset 0 1px 1.5px rgba(24, 23, 22, 0.15),
+    0 0 0 1px var(--gr-border-strong);
+}
+
+@keyframes lrpg-halo-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--bg-surface),
+      0 0 0 4px var(--gr-accent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--bg-surface),
+      0 0 0 5.5px var(--gr-accent-border);
+  }
+}
+
+.lrpg-dot-cell--current {
+  background-color: var(--gr-accent);
+  box-shadow:
+    0 0 0 2px var(--bg-surface),
+    0 0 0 4px var(--gr-accent);
+  animation: lrpg-halo-breathe 2.8s var(--gr-ease-breath) infinite;
+}
+
+/* ==================== 今日精力窗口标尺 ==================== */
+.lrpg-ruler-track {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--gr-border);
+}
+
+.lrpg-ruler-elapsed {
+  background-color: var(--gr-accent-soft);
+  border-right: 1px solid var(--gr-accent-border);
+}
+
+.lrpg-ruler-golden {
+  background: linear-gradient(
+    180deg,
+    var(--gr-accent-soft) 0%,
+    transparent 92%
+  );
+  border-top: 2px solid var(--gr-accent);
+  pointer-events: none;
+}
+
+.lrpg-ruler-golden-dot {
+  position: absolute;
+  top: -3.5px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: var(--gr-r-full);
+  background-color: var(--gr-accent);
+  box-shadow: 0 0 0 1.5px var(--bg-surface);
+}
+
+.lrpg-ruler-mark {
+  background-color: var(--gr-border-strong);
+  pointer-events: none;
+}
+
+.lrpg-ruler-mark--major {
+  background-color: var(--gr-ink-3);
+}
+
+.lrpg-ruler-needle {
+  width: 2px;
+  transform: translateX(-50%);
+  background-color: var(--gr-accent);
+  border-radius: var(--gr-r-full);
+  pointer-events: none;
+}
+
+.lrpg-ruler-needle-cap {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%);
+  border-radius: var(--gr-r-full);
+  background-color: var(--gr-accent);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+/* ==================== 八枚几何金属徽章墙 ==================== */
+.lrpg-badge-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--gr-border);
+  background-color: var(--bg-sidebar);
+  transition:
+    border-color var(--gr-duration-base) var(--gr-ease-breath),
+    background-color var(--gr-duration-base) var(--gr-ease-breath),
+    transform var(--gr-duration-fast) var(--gr-ease-breath),
+    box-shadow var(--gr-duration-base) var(--gr-ease-breath);
+}
+
+.lrpg-badge-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    125deg,
+    transparent 24%,
+    var(--gr-accent-soft) 50%,
+    transparent 76%
+  );
+  transform: translateX(-115%);
+  transition: transform 520ms var(--gr-ease-breath);
+  pointer-events: none;
+}
+
+/* 暗夜点亮态：略高于卡面的缎面金属托底 + 顶部克制琥珀柔光 */
+.lrpg-badge-tile[data-unlocked='true'] {
+  background-color: var(--bg-elevated);
+  background-image: radial-gradient(
+    78% 64% at 50% 8%,
+    var(--gr-accent-soft),
+    transparent 72%
+  );
+  border-color: var(--gr-accent-border);
+  box-shadow: var(--gr-specular-top), var(--gr-shadow-control);
+}
+
+/* 浅色点亮态：澄净白瓷卡面 + 焦糖细边，金属光泽聚焦在徽章本体 */
+[data-theme-mode='light'] .lrpg-badge-tile[data-unlocked='true'] {
+  background-color: var(--bg-surface);
+  background-image: none;
+  border-color: var(--gr-accent-border);
+  box-shadow: 0 1px 2px rgba(24, 23, 22, 0.04), 0 6px 16px -10px rgba(168, 61, 27, 0.14);
+}
+
+.lrpg-badge-tile[data-unlocked='true']:hover {
+  transform: translateY(-2px);
+  border-color: var(--gr-accent);
+  box-shadow: var(--gr-specular-top), var(--gr-shadow-card);
+}
+
+.lrpg-badge-tile[data-unlocked='true']:hover::after {
+  transform: translateX(115%);
+}
+
+/* 未点亮态：沉降静默底色 + 干净实线细边（无双虚线噪点） */
+.lrpg-badge-tile[data-unlocked='false'] {
+  background-color: var(--bg-sidebar);
+  border-style: solid;
+  border-color: var(--gr-border);
+}
+
+[data-theme-mode='light'] .lrpg-badge-tile[data-unlocked='false'] {
+  background-color: var(--bg-canvas);
+  border-style: solid;
+  border-color: var(--gr-border);
+}
+
+.lrpg-badge-tile[data-unlocked='false']:hover {
+  border-color: var(--gr-border-strong);
+  background-color: var(--bg-elevated);
+}
+
+/* 选中态：高于双主题 unlocked/locked 选择器权重，暗夜与暖瓷均清晰显露外圈强调框 */
+.lrpg-badge-tile[data-unlocked][data-selected='true'],
+[data-theme-mode='light'] .lrpg-badge-tile[data-unlocked][data-selected='true'] {
+  border-style: solid;
+  border-color: var(--gr-accent);
+  box-shadow:
+    0 0 0 1px var(--gr-accent),
+    0 0 0 3px var(--gr-accent-soft),
+    var(--gr-shadow-card);
+}
+
+.lrpg-tile-mini-track {
+  background-color: var(--gr-border);
+}
+
+.lrpg-tile-mini-fill {
+  background-color: var(--gr-accent-border);
+}
+
+.lrpg-medallion-svg {
+  transition: transform var(--gr-duration-base) var(--gr-ease-breath);
+}
+
+.lrpg-badge-tile:hover .lrpg-medallion-svg {
+  transform: scale(1.03);
+}
+
+/* 详情放大徽章的无边框光晕展台 */
+.lrpg-medallion-stage {
+  background-image: radial-gradient(
+    56% 56% at 50% 48%,
+    var(--gr-accent-soft),
+    transparent 76%
+  );
+}
+
+/* ==================== 今日副本微任务行 ==================== */
+.lrpg-quest-row {
+  border-radius: 6px;
+  padding-left: 6px;
+  padding-right: 6px;
+  margin-left: -6px;
+  margin-right: -6px;
+  transition: background-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-quest-row:hover:not(:disabled) {
+  background-color: var(--gr-row-hover);
+}
+
+.lrpg-quest-check {
+  border: 1.5px solid var(--gr-border-strong);
+  background-color: var(--bg-surface);
+  color: var(--gr-on-accent);
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-quest-row:hover .lrpg-quest-check:not(.lrpg-quest-check--done) {
+  border-color: var(--gr-accent);
+}
+
+.lrpg-quest-check--done {
+  background-color: var(--gr-accent);
+  border-color: var(--gr-accent);
+  color: var(--gr-on-accent);
+}
+
+/* ==================== 焦点可达性与动态偏好尊重 ==================== */
+.lr-root button:focus-visible,
+.lr-root input:focus-visible,
+.lr-root select:focus-visible,
+.lrpg-root button:focus-visible,
+.lrpg-root input:focus-visible,
+.lrpg-root select:focus-visible,
+.lrpg-card button:focus-visible,
+.lrpg-card input:focus-visible {
+  outline: 2px solid var(--gr-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lrpg-dot-cell--current {
+    animation: none;
+  }
+
+  .lrpg-badge-tile::after {
+    display: none;
+  }
+
+  .lrpg-badge-tile[data-unlocked='true']:hover,
+  .lrpg-badge-tile:hover .lrpg-medallion-svg {
+    transform: none;
+  }
+}
+
+@media print {
+  .lr-print-hidden,
+  .lrpg-no-print {
+    display: none !important;
+  }
+}

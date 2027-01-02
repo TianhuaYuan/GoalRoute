@@ -1,0 +1,616 @@
+/* GoalRoute 4.0 · 《个人成长周刊》杂志阅读器与双耳声场工作台样式
+ * 100% 绑定 tokens.css 的 --gr-* / --bg-* 语义令牌，按钮类独立命名空间（.lrpg-chr-*），零级联冲突。
+ * 暗夜：Midnight Atelier 黑胶画册材质；浅色：Editorial Warm Ivory 温润棉纸报刊。
+ */
+
+.lrpg-chronicle-root {
+  color: var(--gr-ink-1);
+  font-family: var(--gr-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.lrpg-serif {
+  font-family: var(--gr-font-serif);
+}
+
+/* ==================== 顶部双排编辑部工作台与双耳声场条（打印时自动隐藏） ==================== */
+.lrpg-studio-bar {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--gr-border);
+  border-radius: var(--gr-r-card);
+  box-shadow: var(--gr-shadow-control);
+}
+
+.lrpg-studio-row {
+  border-top: 1px solid var(--gr-border);
+}
+
+.lrpg-chr-btn-primary {
+  background-color: var(--gr-cta-bg);
+  color: var(--gr-cta-fg);
+  border: 1px solid transparent;
+  border-radius: var(--gr-r-control);
+  box-shadow: var(--gr-shadow-control);
+  font-size: 13.5px;
+  line-height: 1.35;
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    transform var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-chr-btn-primary:hover:not(:disabled) {
+  background-color: var(--gr-cta-bg-hover);
+}
+
+.lrpg-chr-btn-primary:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+
+.lrpg-chr-btn-primary:disabled {
+  background-color: var(--gr-disabled-bg);
+  color: var(--gr-disabled-fg);
+  cursor: not-allowed;
+}
+
+.lrpg-chr-btn-secondary {
+  background-color: var(--bg-elevated);
+  color: var(--gr-ink-1);
+  border: 1px solid var(--gr-border-strong);
+  border-radius: var(--gr-r-control);
+  font-size: 13.5px;
+  line-height: 1.35;
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-chr-btn-secondary:hover:not(:disabled) {
+  background-color: var(--gr-surface-hover);
+  border-color: var(--gr-accent-border);
+}
+
+.lrpg-chr-btn-secondary:disabled {
+  background-color: var(--gr-disabled-bg);
+  color: var(--gr-disabled-fg);
+  border-color: var(--gr-disabled-border);
+  cursor: not-allowed;
+}
+
+.lrpg-chr-btn-ghost {
+  background-color: transparent;
+  color: var(--gr-ink-2);
+  border: 1px solid var(--gr-border);
+  border-radius: var(--gr-r-control);
+  font-size: 13px;
+  line-height: 1.35;
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-chr-btn-ghost:hover:not(:disabled) {
+  background-color: var(--gr-row-hover);
+  border-color: var(--gr-border-strong);
+  color: var(--gr-ink-1);
+}
+
+.lrpg-chr-btn-ghost[aria-expanded='true'],
+.lrpg-chr-btn-ghost[aria-pressed='true'] {
+  background-color: var(--gr-accent-soft);
+  border-color: var(--gr-accent-border);
+  color: var(--gr-ink-1);
+}
+
+.lrpg-chr-preset-btn {
+  background-color: var(--bg-surface);
+  color: var(--gr-ink-2);
+  border: 1px solid var(--gr-border);
+  border-radius: var(--gr-r-control);
+  font-size: 13px;
+  line-height: 1.35;
+  transition:
+    background-color var(--gr-duration-fast) var(--gr-ease-breath),
+    border-color var(--gr-duration-fast) var(--gr-ease-breath),
+    color var(--gr-duration-fast) var(--gr-ease-breath);
+}
+
+.lrpg-chr-preset-btn:hover {
+  background-color: var(--bg-elevated);
+  border-color: var(--gr-border-strong);
+  color: var(--gr-ink-1);
+}
+
+.lrpg-chr-preset-btn[aria-pressed='true'] {
+  background-color: var(--gr-accent-soft);
+  border-color: var(--gr-accent-border);
+  color: var(--gr-ink-1);
+}
+
+/* 静谧声场脉动波形（3 根克制竖条） */
+@keyframes lrpg-wave-bar {
+  0%,
+  100% {
+    transform: scaleY(0.38);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.lrpg-wave-indicator {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.lrpg-wave-indicator span {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background-color: var(--gr-accent);
+  transform-origin: bottom center;
+  animation: lrpg-wave-bar 1.2s var(--gr-ease-breath) infinite;
+}
+
+.lrpg-wave-indicator span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.lrpg-wave-indicator span:nth-child(3) {
+  animation-delay: 0.42s;
+}
+
+/* 文案预览抽屉（单层水平细线延展，无嵌套圆角套娃） */
+.lrpg-copy-drawer {
+  background-color: var(--bg-elevated);
+  border-top: 1px solid var(--gr-border);
+  border-radius: 0 0 var(--gr-r-card) var(--gr-r-card);
+}
+
+.lrpg-copy-pre {
+  font-family: var(--gr-font-sans);
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--gr-ink-1);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-width: 68ch;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 8px;
+  margin: 0;
+}
+
+/* ==================== 《个人成长周刊》单层报刊版心 ==================== */
+.lrpg-chronicle-sheet {
+  position: relative;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--gr-border-strong);
+  border-radius: var(--gr-r-card);
+  box-shadow: var(--gr-shadow-card);
+  color: var(--gr-ink-1);
+}
+
+/* 暗夜黑胶典藏画册：精密顶边高光与画室暖琥珀斜照光晕 */
+[data-chronicle-theme='dark'] .lrpg-chronicle-sheet {
+  border-color: var(--gr-border-strong);
+  box-shadow:
+    var(--gr-specular-top),
+    inset 0 1px 0 var(--gr-accent-border),
+    var(--gr-shadow-card);
+  background-image:
+    radial-gradient(52% 28% at 90% 0%, var(--gr-ambient-glow), transparent 70%),
+    radial-gradient(40% 24% at 8% 0%, var(--gr-ambient-glow-ai), transparent 74%);
+}
+
+/* 浅色暖瓷棉纸刊印：宁静温润的纸面手感与墨色刊线 */
+[data-chronicle-theme='light'] .lrpg-chronicle-sheet {
+  box-shadow:
+    var(--gr-specular-top),
+    var(--gr-shadow-card);
+  background-image: linear-gradient(
+    180deg,
+    var(--bg-surface) 0%,
+    var(--bg-surface) 90%,
+    var(--bg-elevated) 100%
+  );
+}
+
+/* 经典报头双细线：暗夜流金双线 / 浅色深墨配焦糖陶土内线 */
+.lrpg-masthead-double-rule {
+  height: 7px;
+  border-top: 2px solid var(--gr-accent);
+  border-bottom: 1px solid var(--gr-accent-border);
+}
+
+[data-chronicle-theme='light'] .lrpg-masthead-double-rule {
+  border-top: 2px solid var(--gr-ink-1);
+  border-bottom: 1px solid var(--gr-accent);
+}
+
+.lrpg-masthead-bottom-rule {
+  border-bottom: 1px solid var(--gr-border-strong);
+}
+
+.lrpg-masthead-title {
+  font-family: var(--gr-font-serif);
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--gr-ink-1);
+}
+
+/* 大标题与副题 */
+.lrpg-headline {
+  font-family: var(--gr-font-serif);
+  font-size: clamp(30px, 2.7vw, 35px);
+  line-height: 1.24;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--gr-ink-1);
+  text-wrap: balance;
+}
+
+.lrpg-deck {
+  font-size: 15.5px;
+  line-height: 1.66;
+  color: var(--gr-ink-2);
+}
+
+/* 四栏编辑部指标带（纯 1px 细线分隔，零套娃卡片） */
+.lrpg-chronicle-telemetry {
+  border-top: 1px solid var(--gr-border-strong);
+  border-bottom: 1px solid var(--gr-border-strong);
+}
+
+.lrpg-telemetry-cell {
+  border-bottom: 1px solid var(--gr-border);
+  padding: 16px;
+}
+
+.lrpg-telemetry-cell:nth-last-child(-n + 2) {
+  border-bottom: none;
+}
+
+.lrpg-telemetry-cell:nth-child(odd) {
+  border-right: 1px solid var(--gr-border);
+  padding-left: 0;
+}
+
+.lrpg-telemetry-cell:nth-child(even) {
+  padding-right: 0;
+}
+
+@media (min-width: 768px) {
+  .lrpg-telemetry-cell {
+    border-bottom: none;
+    border-right: 1px solid var(--gr-border);
+    padding: 18px 20px;
+  }
+
+  .lrpg-telemetry-cell:nth-child(odd) {
+    padding-left: 20px;
+  }
+
+  .lrpg-telemetry-cell:nth-child(even) {
+    padding-right: 20px;
+  }
+
+  .lrpg-telemetry-cell:first-child {
+    padding-left: 0;
+  }
+
+  .lrpg-telemetry-cell:last-child {
+    border-right: none;
+    padding-right: 0;
+  }
+}
+
+.lrpg-telemetry-value {
+  font-family: var(--gr-font-serif);
+  font-size: 29px;
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--gr-ink-1);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 正文阅读韵律：硬锁 15px / line-height 1.72 / letter-spacing 0.01em */
+.lrpg-chronicle-prose {
+  font-size: 15px;
+  line-height: 1.72;
+  letter-spacing: 0.01em;
+  color: var(--gr-ink-2);
+}
+
+.lrpg-chronicle-lead-prose {
+  font-size: 15px;
+  line-height: 1.72;
+  letter-spacing: 0.01em;
+  color: var(--gr-ink-1);
+  display: flow-root;
+}
+
+/* 精准首字下沉（独立 span 锁齐前两行字高，零字距空洞） */
+.lrpg-dropcap {
+  font-family: var(--gr-font-serif);
+  float: left;
+  font-size: 2.45em;
+  line-height: 0.94;
+  font-weight: 600;
+  color: var(--gr-accent-text);
+  margin: 3px 8px 0 0;
+}
+
+/* 雕塑感摘句（3px 强调竖线 + 静谧纸面底色 + 刊物开篇引号饰符） */
+.lrpg-chronicle-pullquote {
+  border-left: 3px solid var(--gr-accent);
+  border-top: 1px solid var(--gr-border);
+  border-bottom: 1px solid var(--gr-border);
+  background-color: var(--bg-elevated);
+  padding: 20px 22px 20px 24px;
+}
+
+.lrpg-pullquote-ornament {
+  font-family: var(--gr-font-serif);
+  font-size: 30px;
+  line-height: 0.7;
+  font-weight: 600;
+  color: var(--gr-accent-text);
+  transform: translateY(5px);
+}
+
+.lrpg-pullquote-text {
+  font-family: var(--gr-font-serif);
+  font-size: 19px;
+  line-height: 1.62;
+  color: var(--gr-ink-1);
+  text-wrap: pretty;
+}
+
+/* 双栏深度文章排版（桌面端中轴 1px 报刊细线 + 左右摘注底线精准齐平） */
+.lrpg-chronicle-columns {
+  position: relative;
+  border-top: 1px solid var(--gr-border-strong);
+}
+
+.lrpg-chronicle-article {
+  min-width: 0;
+  padding-top: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--gr-border);
+}
+
+.lrpg-chronicle-article:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.lrpg-article-title {
+  font-family: var(--gr-font-serif);
+  font-size: 19px;
+  line-height: 1.42;
+  font-weight: 600;
+  color: var(--gr-ink-1);
+  text-wrap: balance;
+}
+
+.lrpg-article-takeaway {
+  border-top: 1px dashed var(--gr-border-strong);
+  padding-top: 14px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--gr-ink-1);
+}
+
+.lrpg-takeaway-label {
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--gr-accent-text);
+  padding-right: 12px;
+  border-right: 1px solid var(--gr-accent-border);
+}
+
+@media (min-width: 1024px) {
+  .lrpg-chronicle-columns--paired::before {
+    content: '';
+    position: absolute;
+    top: 28px;
+    bottom: 8px;
+    left: 50%;
+    width: 1px;
+    background-color: var(--gr-border-strong);
+    pointer-events: none;
+  }
+
+  .lrpg-chronicle-article {
+    padding-top: 28px;
+    padding-bottom: 28px;
+  }
+
+  .lrpg-chronicle-article:nth-child(odd) {
+    padding-right: 32px;
+  }
+
+  .lrpg-chronicle-article:nth-child(even) {
+    padding-left: 32px;
+  }
+
+  .lrpg-chronicle-article:nth-last-child(2):nth-child(odd) {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+/* 封底两栏：本周高光印记 & 下周只做减法 */
+.lrpg-chronicle-colophon {
+  border-top: 1px solid var(--gr-border-strong);
+}
+
+.lrpg-colophon-right {
+  border-top: 1px solid var(--gr-border);
+  padding-top: 24px;
+}
+
+@media (min-width: 1024px) {
+  .lrpg-colophon-left {
+    padding-right: 32px;
+    border-right: 1px solid var(--gr-border-strong);
+  }
+
+  .lrpg-colophon-right {
+    border-top: none;
+    padding-top: 0;
+    padding-left: 32px;
+  }
+}
+
+.lrpg-focus-numeral {
+  font-family: var(--gr-font-serif);
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--gr-accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.lrpg-chronicle-root button:focus-visible {
+  outline: 2px solid var(--gr-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lrpg-wave-indicator span {
+    animation: none;
+    transform: scaleY(0.75);
+  }
+}
+
+/* ==================== 专属杂志打印 / 存为 PDF 样式 ==================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm 14mm;
+  }
+
+  .lrpg-no-print {
+    display: none !important;
+  }
+
+  .lrpg-chronicle-root,
+  .lrpg-chronicle-sheet {
+    --bg-canvas: #ffffff !important;
+    --bg-surface: #ffffff !important;
+    --bg-elevated: #f6f3ee !important;
+    --gr-ink-1: #181716 !important;
+    --gr-ink-2: #3d3a35 !important;
+    --gr-ink-3: #59554e !important;
+    --gr-accent: #8f3214 !important;
+    --gr-accent-text: #8f3214 !important;
+    --gr-accent-border: rgba(143, 50, 20, 0.4) !important;
+    --gr-border: rgba(24, 23, 22, 0.14) !important;
+    --gr-border-strong: rgba(24, 23, 22, 0.3) !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #181716 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .lrpg-chronicle-sheet {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .lrpg-masthead-double-rule {
+    border-top-color: #181716 !important;
+    border-bottom-color: #8f3214 !important;
+  }
+
+  .lrpg-chronicle-telemetry {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .lrpg-telemetry-cell {
+    border-bottom: none !important;
+    border-right: 1px solid rgba(24, 23, 22, 0.16) !important;
+  }
+
+  .lrpg-telemetry-cell:last-child {
+    border-right: none !important;
+  }
+
+  .lrpg-chronicle-lead {
+    display: grid !important;
+    grid-template-columns: 1.35fr 0.65fr !important;
+    gap: 24px !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .lrpg-chronicle-pullquote {
+    background-color: #f6f3ee !important;
+    border-left-color: #8f3214 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .lrpg-chronicle-columns {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .lrpg-chronicle-columns--paired::before {
+    content: '';
+    position: absolute;
+    top: 20px;
+    bottom: 8px;
+    left: 50%;
+    width: 1px;
+    background-color: rgba(24, 23, 22, 0.24) !important;
+  }
+
+  .lrpg-chronicle-article {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    padding-top: 20px !important;
+    padding-bottom: 20px !important;
+  }
+
+  .lrpg-chronicle-article:nth-child(odd) {
+    padding-right: 22px !important;
+  }
+
+  .lrpg-chronicle-article:nth-child(even) {
+    padding-left: 22px !important;
+  }
+
+  .lrpg-chronicle-colophon {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .lrpg-colophon-left {
+    padding-right: 22px !important;
+    border-right: 1px solid rgba(24, 23, 22, 0.24) !important;
+  }
+
+  .lrpg-colophon-right {
+    border-top: none !important;
+    padding-top: 0 !important;
+    padding-left: 22px !important;
+  }
+}
