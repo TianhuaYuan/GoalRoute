@@ -85,16 +85,45 @@ def _truncate(text: str, max_len: int) -> str:
 
 
 def _dedup_key_from_alert(alert: PatrolAlert) -> tuple[str, int | None, str]:
-    payload = (
-        alert.suggested_action.get("payload")
-        if isinstance(alert.suggested_action, dict)
-        else None
-    )
-    if alert.rule_code == "CHRONIC_DEFERRAL" and isinstance(payload, dict):
-        task_id = payload.get("taskId")
+    action = alert.suggested_action if isinstance(alert.suggested_action, dict) else {}
+    payload = action.get("payload") if isinstance(action.get("payload"), dict) else None
+    if alert.rule_code == "CHRONIC_DEFERRAL":
+        task_id = (
+            payload.get("taskId")
+            if isinstance(payload, dict)
+            else None
+        ) or action.get("taskId")
         if isinstance(task_id, str) and task_id:
             return (alert.rule_code, alert.goal_id, f"task:{task_id}")
     return (alert.rule_code, alert.goal_id, "scope")
+
+
+def _merge_preserved_action_markers(
+    existing_action: Any,
+    candidate_action: dict[str, Any],
+) -> dict[str, Any]:
+    """Merge candidate suggested_action while preserving demoSeed markers in place."""
+    merged: dict[str, Any] = dict(candidate_action)
+    if isinstance(candidate_action.get("payload"), dict):
+        merged["payload"] = dict(candidate_action["payload"])
+
+    if not isinstance(existing_action, dict):
+        return merged
+
+    if existing_action.get("demoSeed"):
+        merged["demoSeed"] = existing_action["demoSeed"]
+
+    existing_payload = existing_action.get("payload")
+    if isinstance(existing_payload, dict) and existing_payload.get("demoSeed"):
+        merged_payload = (
+            dict(merged["payload"])
+            if isinstance(merged.get("payload"), dict)
+            else {}
+        )
+        merged_payload["demoSeed"] = existing_payload["demoSeed"]
+        merged["payload"] = merged_payload
+
+    return merged
 
 
 def _in_cooldown(
@@ -536,17 +565,21 @@ def run_patrol(
             key = (candidate.rule_code, candidate.goal_id, candidate.dedup_token)
             existing = open_by_key.get(key)
             if existing is not None:
+                merged_action = _merge_preserved_action_markers(
+                    existing.suggested_action,
+                    candidate.suggested_action,
+                )
                 # Refresh summary/severity/action in place without duplicating the OPEN alert
                 if (
                     existing.severity != candidate.severity
                     or existing.title != candidate.title
                     or existing.summary != candidate.summary
-                    or existing.suggested_action != candidate.suggested_action
+                    or existing.suggested_action != merged_action
                 ):
                     existing.severity = candidate.severity
                     existing.title = candidate.title
                     existing.summary = candidate.summary
-                    existing.suggested_action = candidate.suggested_action
+                    existing.suggested_action = merged_action
                     mutated = True
                 continue
 
