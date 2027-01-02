@@ -1,11 +1,15 @@
-"""Confirm Apply routes (Contract §5.1, §5.2).
+"""Confirm Apply routes (Contract §5.1, §5.2; GoalRoute 2.0 §3.6 telemetry).
 
 The POST endpoint is the only path that writes formal goal/stage/task rows.
 The original POST and key-based GET require an Idempotency-Key header (a UUID).
+Responses remain backwards-compatible and attach an optional read-only
+``telemetry`` object (``idempotencyMs``, ``lockAndCasMs``, ``auditMs``,
+``readbackMs``, ``versionBefore``, ``versionAfter``, ``replayed``).
 """
 
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -23,6 +27,24 @@ from app.services.confirm import get_confirmation, run_confirmation
 router = APIRouter(prefix="/proposals", tags=["confirmation"])
 
 NOT_FOUND = "The proposal or confirmation does not exist."
+
+
+def _ensure_telemetry(body: dict[str, Any]) -> dict[str, Any]:
+    """Ensure confirm responses carry the read-only camelCase telemetry block."""
+    telemetry = body.get("telemetry")
+    if isinstance(telemetry, dict):
+        return body
+    enriched = dict(body)
+    enriched["telemetry"] = {
+        "idempotencyMs": 0,
+        "lockAndCasMs": 0,
+        "auditMs": 0,
+        "readbackMs": 0,
+        "versionBefore": body.get("sourceVersion"),
+        "versionAfter": body.get("currentVersion"),
+        "replayed": bool(body.get("replayed", False)),
+    }
+    return enriched
 
 
 def _idempotency_key(raw: str | None) -> str:
@@ -66,7 +88,7 @@ def confirm_proposal(
         payload=payload,
         key=key,
     )
-    return JSONResponse(status_code=status_code, content=jsonable_encoder(body))
+    return JSONResponse(status_code=status_code, content=jsonable_encoder(_ensure_telemetry(body)))
 
 
 @router.get("/{proposalId}/confirmation", status_code=200)
@@ -96,7 +118,7 @@ def read_confirmation(
         settings=request.app.state.settings,
         execution_id=execution_id,
     )
-    return JSONResponse(status_code=status_code, content=jsonable_encoder(body))
+    return JSONResponse(status_code=status_code, content=jsonable_encoder(_ensure_telemetry(body)))
 
 
 @router.get('/{proposalId}/confirmations/{confirmationId}', status_code=200)
@@ -122,4 +144,4 @@ def read_confirmation_by_id(
             raise ApiError(404, 'RESOURCE_NOT_FOUND', NOT_FOUND)
         execution_id = row.id
     status_code, body = get_confirmation(request.app.state.session_factory, request.app.state.settings, execution_id)
-    return JSONResponse(status_code=status_code, content=jsonable_encoder(body))
+    return JSONResponse(status_code=status_code, content=jsonable_encoder(_ensure_telemetry(body)))

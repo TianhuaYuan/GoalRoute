@@ -20,6 +20,7 @@ from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.planning_quality import router as planning_quality_router
 from app.api.routes.proposals import router as proposals_router
+from app.api.routes.simulation import router as simulation_router
 from app.api.routes.tasks import router as tasks_router
 from app.api.routes.webhooks import router as webhooks_router
 from app.services.ag_ui import build_consumer, setup_layers
@@ -43,5 +44,6 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(demo_router, prefix="/api/v1")
     app.include_router(webhooks_router, prefix="/api/v1")
     app.include_router(planning_quality_router, prefix="/api/v1")
+    app.include_router(simulation_router, prefix="/api/v1")
     # AG-UI over WebSocket: one agent session per connection (ADR-0014 follow-up).
     app.router.routes.append(WebSocketRoute("/api/v1/agent-sessions/{thread_id}/ws", build_consumer().as_asgi(), name="agent-session-ws"))
