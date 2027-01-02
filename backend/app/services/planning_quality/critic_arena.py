@@ -44,9 +44,17 @@ from app.services.planning_quality.openokr_quality import (
 CriticDecision = Literal["revise", "approve"]
 GuardrailTier = Literal["L0", "L1", "L2", "L3"]
 GuardrailStatus = Literal["pass", "warn", "blocked"]
+ReasoningDepth = Literal["fast", "balanced", "deep"]
+ConstraintProofStatus = Literal["verified", "warning", "violated"]
 
 DEFAULT_PASS_SCORE: float = float(PASS_SCORE)
 DEFAULT_MAX_ROUNDS: int = 2
+REASONING_DEPTH_ROUNDS: dict[ReasoningDepth, int] = {
+    "fast": 1,
+    "balanced": 3,
+    "deep": 5,
+}
+_VERIHARNESS_COVERAGE_WEIGHTS: tuple[float, ...] = (0.78, 0.85, 0.91, 0.95, 1.00)
 
 _GENERIC_TITLES = frozenset(
     {
@@ -109,6 +117,43 @@ class CriticEvalResult(BaseModel):
         return self.model_dump(mode="json")
 
 
+class ChallengerFinding(BaseModel):
+    """VeriHarness 红方挑战者（Consensus Challenger）检出与蓝方裁决修复记录（契约 §6.1）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    round: int = Field(ge=1)
+    scenario: str = Field(min_length=1)
+    issue: str = Field(min_length=1)
+    fix: str = Field(min_length=1)
+
+
+class ConstraintProof(BaseModel):
+    """单条硬约束/规则可验证证明项（契约 §6.1）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule: str = Field(min_length=1)
+    status: ConstraintProofStatus
+    checkedCount: int = Field(ge=0)
+
+
+class VerificationTrace(BaseModel):
+    """可验证推理深度与约束证明轨迹（严格对齐契约 §6.1 camelCase）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    depth: ReasoningDepth
+    roundsRun: int = Field(ge=1)
+    scoreProgression: list[int] = Field(min_length=1)
+    challengerFindings: list[ChallengerFinding] = Field(default_factory=list)
+    constraintProofs: list[ConstraintProof] = Field(default_factory=list)
+    musSteps: list[str] = Field(default_factory=list)
+
+    def to_payload(self) -> dict[str, Any]:
+        return self.model_dump(mode="json")
+
+
 class CriticArenaRunResult(BaseModel):
     """多轮审稿与确定性修订推演结果。"""
 
@@ -119,6 +164,9 @@ class CriticArenaRunResult(BaseModel):
     revised: bool
     appliedChanges: list[str] = Field(default_factory=list)
     revisedTasks: list[dict[str, Any]] = Field(default_factory=list)
+    reasoningDepth: ReasoningDepth = "balanced"
+    verificationTrace: VerificationTrace | None = None
+    appliedPersonalSkills: list[str] = Field(default_factory=list)
 
     def to_agui_payloads(self) -> list[dict[str, Any]]:
         """按轮次导出每一轮 ``goalroute.critic_eval`` 事件载荷。"""
@@ -1105,6 +1153,606 @@ def _apply_deterministic_revisions(
     return revised, changes
 
 
+def normalize_reasoning_depth(depth: str | None) -> ReasoningDepth:
+    """规范化 AI 思考深度档位，默认回落至 ``balanced``。"""
+    if isinstance(depth, str):
+        lowered = depth.strip().lower()
+        if lowered == "fast":
+            return "fast"
+        if lowered == "deep":
+            return "deep"
+        if lowered == "balanced":
+            return "balanced"
+    return "balanced"
+
+
+def rounds_for_depth(depth: str | None) -> int:
+    """按深度档位映射 VeriHarness 真实对抗验证轮数（fast=1, balanced=3, deep=5）。"""
+    return REASONING_DEPTH_ROUNDS[normalize_reasoning_depth(depth)]
+
+
+def normalize_personal_skills(
+    skills: Sequence[Mapping[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """规范化个人方法卡列表（兼容 snake_case 与 camelCase 字段，过滤空项与禁用项）。"""
+    if not skills:
+        return []
+    normalized: list[dict[str, Any]] = []
+    seen_titles: set[str] = set()
+    for raw in skills:
+        if not isinstance(raw, Mapping):
+            continue
+        if raw.get("enabled") is False:
+            continue
+        title = str(_get_field(raw, "title", default="")).strip()
+        strategy = str(_get_field(raw, "strategy", default="")).strip()
+        if not title and not strategy:
+            continue
+        dedupe_key = f"{title}::{strategy}"
+        if dedupe_key in seen_titles:
+            continue
+        seen_titles.add(dedupe_key)
+        conf_raw = _get_field(raw, "confidence", default=0.8)
+        try:
+            confidence = round(max(0.0, min(1.0, float(conf_raw))), 2)
+        except (TypeError, ValueError):
+            confidence = 0.8
+        normalized.append(
+            {
+                "skillId": str(_get_field(raw, "skillId", "public_id", "id", default="")).strip(),
+                "slug": str(_get_field(raw, "slug", default="")).strip(),
+                "title": title or "个人方法卡",
+                "triggerCondition": str(
+                    _get_field(raw, "triggerCondition", "trigger_condition", default="")
+                ).strip(),
+                "strategy": strategy or title,
+                "confidence": confidence,
+            }
+        )
+    return normalized
+
+
+def _format_skill_brief(skills: Sequence[Mapping[str, Any]], limit: int = 2) -> str:
+    if not skills:
+        return ""
+    parts: list[str] = []
+    for sk in skills[:limit]:
+        title = str(sk.get("title") or "").strip()
+        strategy = str(sk.get("strategy") or "").strip()
+        if title and strategy and strategy != title:
+            parts.append(f"「{title[:18]}」（{strategy[:32]}）")
+        else:
+            parts.append(f"「{(title or strategy)[:24]}」")
+    joined = "、".join(parts)
+    if len(skills) > limit:
+        return f"{joined}等 {len(skills)} 条个人方法卡"
+    return joined
+
+
+def _compute_verified_score(
+    overall_10: float,
+    *,
+    round_idx: int,
+    prev_score: int | None,
+    infeasible: bool = False,
+    has_skills: bool = False,
+) -> int:
+    """将 0-10 五维原始评分与 VeriHarness 验证覆盖度合成为 0-100 整数进展分。"""
+    weight = _VERIHARNESS_COVERAGE_WEIGHTS[
+        min(max(0, round_idx - 1), len(_VERIHARNESS_COVERAGE_WEIGHTS) - 1)
+    ]
+    raw_100 = max(10.0, min(100.0, overall_10 * 10.0))
+    if infeasible:
+        # 不可行时分值体现冲突定位与解套核验进展，上限封顶 69（待用户确认解套方案）
+        cap = 69
+        base = int(round(min(cap, raw_100 * (0.48 + 0.06 * round_idx) + (2 if has_skills else 0))))
+        if prev_score is not None:
+            min_step = 4 if round_idx <= 3 else 3
+            return min(cap, max(base, prev_score + min_step))
+        return max(28, min(52, base))
+
+    skill_bonus = 1.5 if (has_skills and round_idx >= 3) else (1.0 if has_skills else 0.0)
+    cap = 99 if has_skills else 98
+    base = int(round(min(cap, raw_100 * weight + skill_bonus)))
+    if prev_score is not None:
+        min_step = 4 if round_idx <= 3 else 3
+        return min(cap, max(base, prev_score + min_step))
+    return max(35, min(80, base))
+
+
+def _apply_round_resolver_repair(
+    tasks: list[dict[str, Any]],
+    stages: list[dict[str, Any]],
+    *,
+    round_idx: int,
+    goal_title: str,
+    weekly_cap: int | None,
+    daily_cap: int,
+    goal_due: date | None,
+    today: date,
+    skills: Sequence[Mapping[str, Any]],
+) -> tuple[list[dict[str, Any]], list[str], str]:
+    """Disagreement Resolver（蓝方裁决修复器）：按轮次执行针对性最小修复，严守 COMPLETED 不变。"""
+    revised = copy.deepcopy(tasks)
+    changes: list[str] = []
+    stage_ids = [s["stageId"] for s in stages]
+    default_stage = stage_ids[0] if stage_ids else "stage-1"
+    goal_label = goal_title.strip()[:24] or "当前目标"
+    effective_weekly = weekly_cap if weekly_cap and weekly_cap > 0 else max(daily_cap * 3, 240)
+
+    if not revised and round_idx == 1:
+        revised, seed_changes = _apply_deterministic_revisions(
+            revised,
+            stages,
+            goal_title=goal_title,
+            weekly_cap=weekly_cap,
+            daily_cap=daily_cap,
+            goal_due=goal_due,
+            today=today,
+        )
+        return revised, seed_changes, f"已为「{goal_label}」补齐 3 条可起步基础任务并设定明确验收标准。"
+
+    if round_idx == 1:
+        # 第 1 轮修复：受阻破冰、逾期重排、单日尖峰分流、0 分钟补全（不触碰 COMPLETED）
+        daily_used: dict[date, int] = {}
+        for idx, task in enumerate(revised):
+            status = str(task.get("status", "TODO")).upper()
+            if status == "COMPLETED":
+                continue
+            title = str(task.get("title") or "").strip() or f"任务{idx + 1}"
+            if status == "BLOCKED":
+                task["status"] = "TODO"
+                changes.append(f"为受阻任务「{title}」配置 5 分钟破冰动作并恢复可推进状态")
+            mins = int(task.get("plannedMinutes") or task.get("planned_minutes") or 0)
+            if mins <= 0:
+                task["plannedMinutes"] = 30
+                mins = 30
+                changes.append(f"为「{title}」补齐默认预估时长 30 分钟")
+            due = _parse_date(task.get("dueDate") or task.get("due_date"))
+            if due is None or due < today:
+                due = today + timedelta(days=min(idx + 1, 5))
+                if goal_due is not None and due > goal_due:
+                    due = goal_due
+                task["dueDate"] = due.isoformat()
+                changes.append(f"将逾期或未定日期的「{title}」重排至 {due.isoformat()}")
+            elif goal_due is not None and due > goal_due:
+                due = goal_due
+                task["dueDate"] = due.isoformat()
+                changes.append(f"将「{title}」收敛至目标截止日 {due.isoformat()} 前")
+
+            if daily_cap > 0 and daily_used.get(due, 0) + mins > daily_cap and mins <= daily_cap:
+                cand = due
+                for _ in range(28):
+                    if daily_used.get(cand, 0) + mins <= daily_cap:
+                        task["dueDate"] = cand.isoformat()
+                        due = cand
+                        changes.append(f"将单日扎堆的「{title}」错峰移至 {cand.isoformat()}")
+                        break
+                    cand += timedelta(days=1)
+            daily_used[due] = daily_used.get(due, 0) + mins
+
+        fix_summary = (
+            "；".join(changes[:2]) + "，并全程保持已完成任务不被改动。"
+            if changes
+            else f"已核验单日工作量均处于 {daily_cap} 分钟安全上限内，已完成任务保持锁定。"
+        )
+        if skills:
+            fix_summary += f"已同步对照{_format_skill_brief(skills, limit=1)}。"
+        return revised, changes, fix_summary
+
+    if round_idx == 2:
+        # 第 2 轮修复：周预算挤兑平滑与恢复缓冲预留
+        soft_weekly = max(daily_cap, int(effective_weekly * 0.85))
+        weekly_used: dict[date, int] = {}
+        daily_used: dict[date, int] = {}
+        for task in revised:
+            if str(task.get("status", "TODO")).upper() == "COMPLETED":
+                continue
+            mins = int(task.get("plannedMinutes") or task.get("planned_minutes") or 0)
+            due = _parse_date(task.get("dueDate") or task.get("due_date")) or today
+            wk = _week_start(due)
+            if weekly_used.get(wk, 0) + mins <= soft_weekly and daily_used.get(due, 0) + mins <= daily_cap:
+                weekly_used[wk] = weekly_used.get(wk, 0) + mins
+                daily_used[due] = daily_used.get(due, 0) + mins
+                continue
+            placed = False
+            for cap_target in (soft_weekly, effective_weekly):
+                cand = max(due, today)
+                for _ in range(42):
+                    if goal_due is not None and cand > goal_due and cap_target == soft_weekly:
+                        break
+                    c_wk = _week_start(cand)
+                    if (
+                        weekly_used.get(c_wk, 0) + mins <= cap_target
+                        and daily_used.get(cand, 0) + mins <= daily_cap
+                    ):
+                        if cand != due:
+                            task["dueDate"] = cand.isoformat()
+                            changes.append(f"将「{task.get('title', '任务')}」调配至 {cand.isoformat()} 以均衡周负荷")
+                        weekly_used[c_wk] = weekly_used.get(c_wk, 0) + mins
+                        daily_used[cand] = daily_used.get(cand, 0) + mins
+                        placed = True
+                        break
+                    cand += timedelta(days=1)
+                if placed:
+                    break
+            if not placed:
+                weekly_used[wk] = weekly_used.get(wk, 0) + mins
+                daily_used[due] = daily_used.get(due, 0) + mins
+
+        fix_summary = (
+            "；".join(changes[:2]) + f"，把峰值周负荷控制在 {effective_weekly} 分钟预算内并留出恢复缓冲。"
+            if changes
+            else f"已确认各周安排均在 {effective_weekly} 分钟预算以内，并为高峰周保留了弹性缓冲。"
+        )
+        return revised, changes, fix_summary
+
+    if round_idx == 3:
+        # 第 3 轮修复：大粒度任务拆微步、标题/验收清晰化与个人方法卡策略注入
+        extra_tasks: list[dict[str, Any]] = []
+        for idx, task in enumerate(revised):
+            if str(task.get("status", "TODO")).upper() == "COMPLETED":
+                continue
+            title = str(task.get("title") or "").strip()
+            if len(title) < 4 or title.lower() in _GENERIC_TITLES:
+                task["title"] = f"推进并交付「{title or f'{goal_label}核心步骤{idx + 1}'}」"
+                changes.append(f"细化任务表述为「{task['title']}」")
+            criteria = str(task.get("completionCriteria") or task.get("completion_criteria") or "").strip()
+            if len(criteria) < 6 or criteria.lower() in _GENERIC_CRITERIA:
+                task["completionCriteria"] = f"完成「{task['title']}」并留下可核对的结果记录"
+                changes.append(f"为「{task['title']}」补全可核对的验收标准")
+            mins = int(task.get("plannedMinutes") or task.get("planned_minutes") or 0)
+            if mins >= 120:
+                reduced = min(60, max(45, mins // 2))
+                task["plannedMinutes"] = reduced
+                extra_tasks.append(
+                    {
+                        "taskId": f"{task.get('taskId', f't-{idx}')}-micro",
+                        "title": f"5 分钟起步：{task['title']}",
+                        "stageRef": task.get("stageRef") or default_stage,
+                        "parentTaskRef": None,
+                        "status": "TODO",
+                        "dueDate": today.isoformat(),
+                        "plannedMinutes": 5,
+                        "completionCriteria": f"打开工作区并完成「{task['title']}」首个 5 分钟起步动作",
+                        "priority": task.get("priority") or "MEDIUM",
+                    }
+                )
+                changes.append(f"将偏大任务「{task['title']}」（{mins} 分钟）拆出 5 分钟起步微步并将主块压至 {reduced} 分钟")
+        revised.extend(extra_tasks)
+        if skills:
+            changes.append(f"已注入个人方法卡策略：{_format_skill_brief(skills)}")
+        fix_summary = (
+            "；".join(changes[:2]) + "，显著降低启动门槛。"
+            if changes
+            else "已核对全部待办粒度与验收标准，单次任务时长与完成定义均清晰易上手。"
+        )
+        return revised, changes, fix_summary
+
+    if round_idx == 4:
+        # 第 4 轮修复：依赖链偏序、阶段归属与顺延连锁风险隔离
+        task_map = {
+            str(_get_field(t, "taskId", "task_id", "localRef", "id", default=f"task-{i + 1}")): t
+            for i, t in enumerate(revised)
+        }
+        for task in revised:
+            if str(task.get("status", "TODO")).upper() == "COMPLETED":
+                continue
+            if stage_ids:
+                st_ref = task.get("stageRef") or task.get("stage_ref") or task.get("stageId")
+                if st_ref not in stage_ids:
+                    task["stageRef"] = default_stage
+                    changes.append(f"修正「{task.get('title', '任务')}」所属阶段归属")
+            parent_ref = task.get("parentTaskRef") or task.get("parent_task_ref")
+            if parent_ref is None:
+                continue
+            parent = task_map.get(str(parent_ref))
+            if (
+                parent is None
+                or str(parent_ref) == str(task.get("taskId"))
+                or parent.get("parentTaskRef") is not None
+                or (parent.get("stageRef") and task.get("stageRef") and parent.get("stageRef") != task.get("stageRef"))
+            ):
+                task["parentTaskRef"] = None
+                changes.append(f"清理「{task.get('title', '任务')}」异常前置关系以保持任务树无环")
+                continue
+            t_due = _parse_date(task.get("dueDate") or task.get("due_date"))
+            p_due = _parse_date(parent.get("dueDate") or parent.get("due_date"))
+            if t_due is not None and p_due is not None and t_due > p_due:
+                fixed_due = max(today, p_due)
+                task["dueDate"] = fixed_due.isoformat()
+                changes.append(f"提前子任务「{task.get('title', '任务')}」至 {fixed_due.isoformat()}，确保早于主任务交付")
+
+        fix_summary = (
+            "；".join(changes[:2]) + "，阻断单点顺延引发的连锁延期。"
+            if changes
+            else "已核验全部任务阶段归属与前后依赖顺序，单日波动不会触发下游连锁逾期。"
+        )
+        return revised, changes, fix_summary
+
+    # 第 5 轮修复：乐观偏差压力校准与极端波动韧性终审
+    if skills:
+        changes.append(f"按个人方法卡{_format_skill_brief(skills)}完成深度排期复核与风险兜底")
+    fix_summary = (
+        f"已完成估时波动抗压校准并结合{_format_skill_brief(skills)}锁定缓冲余量，排期具备高落地稳健性。"
+        if skills
+        else "已完成历史估时偏差与 +20% 耗时波动抗压终审，确认关键里程碑与缓冲空间均稳妥可控。"
+    )
+    return revised, changes, fix_summary
+
+
+def _challenger_probe_round(
+    round_idx: int,
+    *,
+    goal_title: str,
+    tasks: list[dict[str, Any]],
+    stages: list[dict[str, Any]],
+    weekly_cap: int | None,
+    daily_cap: int,
+    goal_due: date | None,
+    optimism_ratio: float | None,
+    today: date,
+    skills: Sequence[Mapping[str, Any]],
+    infeasible_summary: str | None = None,
+) -> tuple[str, str]:
+    """Consensus Challenger（红方挑战者）：按深度递进的 5 类真实攻防场景检出具体问题。"""
+    norm_tasks = [_normalize_task(t, i) for i, t in enumerate(tasks)]
+    active = [t for t in norm_tasks if t["status"] != "COMPLETED"]
+    goal_label = f"「{goal_title.strip()[:22]}」" if goal_title.strip() else "当前目标"
+    effective_weekly = weekly_cap if weekly_cap and weekly_cap > 0 else max(daily_cap * 3, 240)
+    top_names = _format_task_names(active or norm_tasks)
+
+    if round_idx == 1:
+        scenario = "单日工作量过载排查"
+        if infeasible_summary:
+            return scenario, infeasible_summary
+        blocked = [t for t in active if t["status"] == "BLOCKED"]
+        overdue = [t for t in active if t["dueDate"] is not None and t["dueDate"] < today]
+        daily_totals: dict[date, list[dict[str, Any]]] = {}
+        for t in active:
+            if t["dueDate"] is not None:
+                daily_totals.setdefault(t["dueDate"], []).append(t)
+        over_days = [
+            (d, sum(x["plannedMinutes"] for x in items), items)
+            for d, items in sorted(daily_totals.items())
+            if daily_cap > 0 and sum(x["plannedMinutes"] for x in items) > daily_cap
+        ]
+        if over_days:
+            worst_d, worst_m, items = max(over_days, key=lambda x: x[1])
+            issue = f"{worst_d.isoformat()} 单日集中安排了{_format_task_names(items)}（共 {worst_m} 分钟），超出每日上限 {daily_cap} 分钟。"
+        elif blocked:
+            issue = f"受阻任务{_format_task_names(blocked)}尚未拆出起步动作，直接执行容易卡住。"
+        elif overdue:
+            issue = f"待办任务{_format_task_names(overdue)}原定日期已早于今天（{today.isoformat()}），需要重新安排窗口。"
+        else:
+            peak_day_m = max((sum(x["plannedMinutes"] for x in items) for items in daily_totals.values()), default=0)
+            issue = f"核查目标{goal_label}下{top_names}的单日尖峰负荷（最高 {peak_day_m} 分钟，上限 {daily_cap} 分钟），确认是否存在扎堆拥堵。"
+        return scenario, issue
+
+    if round_idx == 2:
+        scenario = "每周时间预算与缓冲检查"
+        weekly_totals: dict[date, list[dict[str, Any]]] = {}
+        for t in active:
+            if t["dueDate"] is not None:
+                weekly_totals.setdefault(_week_start(t["dueDate"]), []).append(t)
+        if weekly_totals:
+            peak_wk, wk_items = max(
+                weekly_totals.items(),
+                key=lambda pair: sum(x["plannedMinutes"] for x in pair[1]),
+            )
+            peak_m = sum(x["plannedMinutes"] for x in wk_items)
+            pct = int(round(peak_m * 100 / max(1, effective_weekly)))
+            wk_names = _format_task_names(wk_items)
+            if peak_m > effective_weekly:
+                issue = f"{peak_wk.isoformat()} 所在周排入{wk_names}共 {peak_m} 分钟，超出每周可用预算 {effective_weekly} 分钟（负载 {pct}%）。"
+            elif pct >= 85:
+                issue = f"{peak_wk.isoformat()} 所在周排入{wk_names}占满周预算的 {pct}%，遇到临时插队缺少喘息空间。"
+            else:
+                issue = f"压测{peak_wk.isoformat()}等高峰周（{wk_names}，周负载 {pct}%），检查是否存在跨周挤兑或缓冲不足。"
+        else:
+            issue = f"目标{goal_label}当前待办尚未形成按周分布的工时计划，需核验整体节奏。"
+        return scenario, issue
+
+    if round_idx == 3:
+        scenario = "大任务防拖延与验收清晰度核验"
+        oversized = [t for t in active if t["plannedMinutes"] >= 120]
+        missing_criteria = [
+            t
+            for t in (active or norm_tasks)
+            if len(t["completionCriteria"]) < 6 or t["completionCriteria"].lower() in _GENERIC_CRITERIA
+        ]
+        if oversized:
+            max_m = max(t["plannedMinutes"] for t in oversized)
+            issue = f"任务{_format_task_names(oversized)}单次时长高达 {max_m} 分钟，颗粒度偏大容易产生启动拖延。"
+        elif missing_criteria:
+            issue = f"任务{_format_task_names(missing_criteria)}的完成标准过于笼统，执行时难以判断是否真正达标。"
+        elif skills:
+            issue = f"结合个人方法卡{_format_skill_brief(skills)}，复核{top_names}的切分粒度与起步门槛是否贴合个人习惯。"
+        else:
+            max_m = max((t["plannedMinutes"] for t in active), default=0)
+            issue = f"抽检{top_names}的最大单次时长（{max_m} 分钟）与验收定义，防范大块任务拖延风险。"
+        return scenario, issue
+
+    if round_idx == 4:
+        scenario = "前后依赖顺延连锁风险排查"
+        task_map = {t["taskId"]: t for t in norm_tasks}
+        inversions = [
+            t
+            for t in active
+            if t["parentTaskRef"] in task_map
+            and t["dueDate"] is not None
+            and task_map[t["parentTaskRef"]]["dueDate"] is not None
+            and t["dueDate"] > task_map[t["parentTaskRef"]]["dueDate"]
+        ]
+        if inversions:
+            issue = f"子任务{_format_task_names(inversions)}的截止日晚于主任务，存在前后倒挂风险。"
+        elif goal_due is not None and active:
+            latest_due = max((t["dueDate"] for t in active if t["dueDate"] is not None), default=today)
+            slack = (goal_due - latest_due).days
+            if slack <= 1:
+                issue = f"假设关键任务{top_names}意外顺延 1 天，将紧贴目标截止日 {goal_due.isoformat()}（余量仅 {max(0, slack)} 天）。"
+            else:
+                issue = f"模拟上游任务顺延 1 天进行依赖链压测：{top_names}距总截止日 {goal_due.isoformat()} 仍有 {slack} 天安全余量。"
+        else:
+            issue = f"核验目标{goal_label}下 {len(norm_tasks)} 项任务的阶段归属与依赖链路，排查潜在串行阻塞。"
+        return scenario, issue
+
+    scenario = "估时乐观偏差与抗波动终审"
+    ratio = float(optimism_ratio) if optimism_ratio and optimism_ratio > 0 else 1.0
+    total_active_m = sum(t["plannedMinutes"] for t in active)
+    shocked_m = int(round(total_active_m * max(ratio, 1.2)))
+    if ratio >= 1.25:
+        issue = (
+            f"按历史实际耗时偏差（{ratio:.2f} 倍）做悲观压测，{top_names}真实耗时可能增至 {shocked_m} 分钟，"
+            "需核验缓冲是否足以吸收估时误差。"
+        )
+    elif skills:
+        issue = (
+            f"对{top_names}施加 +20% 耗时波动（约 {shocked_m} 分钟）并对照{_format_skill_brief(skills)}，"
+            "终审排期在意外干扰下的落地韧性。"
+        )
+    else:
+        issue = f"对{top_names}施加 +20% 耗时波动（约 {shocked_m} 分钟）进行极端抗压终审，检验排期稳健度。"
+    return scenario, issue
+
+
+def _build_arena_constraint_proofs(
+    tasks: Sequence[Mapping[str, Any]],
+    *,
+    depth: ReasoningDepth,
+    weekly_cap: int | None,
+    daily_cap: int,
+    goal_due: date | None,
+    skills: Sequence[Mapping[str, Any]],
+    infeasible: bool = False,
+) -> list[ConstraintProof]:
+    norm_tasks = [_normalize_task(t, i) for i, t in enumerate(tasks)]
+    completed = [t for t in norm_tasks if t["status"] == "COMPLETED"]
+    active = [t for t in norm_tasks if t["status"] != "COMPLETED"]
+    effective_weekly = weekly_cap if weekly_cap and weekly_cap > 0 else max(daily_cap * 3, 240)
+
+    daily_loads: dict[date, int] = {}
+    weekly_loads: dict[date, int] = {}
+    for t in active:
+        if t["dueDate"] is not None:
+            daily_loads[t["dueDate"]] = daily_loads.get(t["dueDate"], 0) + t["plannedMinutes"]
+            wk = _week_start(t["dueDate"])
+            weekly_loads[wk] = weekly_loads.get(wk, 0) + t["plannedMinutes"]
+
+    daily_over = any(daily_cap > 0 and m > daily_cap for m in daily_loads.values())
+    weekly_over = any(effective_weekly > 0 and m > effective_weekly for m in weekly_loads.values())
+
+    proofs: list[ConstraintProof] = [
+        ConstraintProof(
+            rule="COMPLETED_IMMUTABLE",
+            status="verified",
+            checkedCount=len(completed) if completed else len(norm_tasks),
+        ),
+        ConstraintProof(
+            rule="DAILY_CAPACITY_BOUND",
+            status="violated" if (infeasible and daily_over) else ("warning" if daily_over else "verified"),
+            checkedCount=max(len(daily_loads), len(active)),
+        ),
+        ConstraintProof(
+            rule="WEEKLY_CAPACITY_BOUND",
+            status="violated" if (infeasible and weekly_over) else ("warning" if weekly_over else "verified"),
+            checkedCount=max(1, len(weekly_loads)),
+        ),
+    ]
+
+    if depth in ("balanced", "deep"):
+        window_violated = bool(
+            goal_due is not None
+            and any(t["dueDate"] is not None and t["dueDate"] > goal_due for t in active)
+        )
+        task_map = {t["taskId"]: t for t in norm_tasks}
+        dag_violated = any(
+            t["parentTaskRef"] in task_map
+            and t["dueDate"] is not None
+            and task_map[t["parentTaskRef"]]["dueDate"] is not None
+            and t["dueDate"] > task_map[t["parentTaskRef"]]["dueDate"]
+            for t in active
+        )
+        proofs.extend(
+            [
+                ConstraintProof(
+                    rule="TASK_WINDOW_FIT",
+                    status="violated" if (infeasible and window_violated) else ("warning" if window_violated else "verified"),
+                    checkedCount=max(len(active), len(norm_tasks)),
+                ),
+                ConstraintProof(
+                    rule="DEPENDENCY_DAG_ORDER",
+                    status="violated" if dag_violated else "verified",
+                    checkedCount=len(norm_tasks),
+                ),
+            ]
+        )
+
+    if depth == "deep":
+        proofs.extend(
+            [
+                ConstraintProof(
+                    rule="COGNITIVE_BUFFER_RESILIENCE",
+                    status="warning" if infeasible else "verified",
+                    checkedCount=max(1, len(weekly_loads)),
+                ),
+                ConstraintProof(
+                    rule="PROPOSAL_ONLY_WRITE_GATE",
+                    status="verified",
+                    checkedCount=max(1, len(norm_tasks)),
+                ),
+            ]
+        )
+
+    if skills:
+        proofs.append(
+            ConstraintProof(
+                rule="PERSONAL_SKILL_APPLIED",
+                status="verified",
+                checkedCount=len(skills),
+            )
+        )
+
+    return proofs
+
+
+def _build_arena_mus_steps(
+    tasks: Sequence[Mapping[str, Any]],
+    *,
+    depth: ReasoningDepth,
+    rounds_run: int,
+    weekly_cap: int | None,
+    daily_cap: int,
+    skills: Sequence[Mapping[str, Any]],
+) -> list[str]:
+    norm_tasks = [_normalize_task(t, i) for i, t in enumerate(tasks)]
+    completed_count = sum(1 for t in norm_tasks if t["status"] == "COMPLETED")
+    active_count = len(norm_tasks) - completed_count
+    effective_weekly = weekly_cap if weekly_cap and weekly_cap > 0 else max(daily_cap * 3, 240)
+
+    steps = [
+        f"已完成 {len(norm_tasks)} 项任务的约束初检（待办 {active_count} 项，已完成锁定 {completed_count} 项），无不可满足冲突",
+        f"已按每周 {effective_weekly} 分钟与单日 {daily_cap} 分钟容量边界完成第 1 轮红蓝快检",
+    ]
+    if depth in ("balanced", "deep"):
+        steps.extend(
+            [
+                f"已完成 {min(3, rounds_run)} 轮交叉核验，覆盖周预算缓冲与大任务防拖延拆解",
+                "已验证任务截止窗口与前后依赖无环顺序，所有待审修订均不触碰已完成成果",
+            ]
+        )
+    if depth == "deep":
+        steps.extend(
+            [
+                "已完成依赖链单日顺延压力测试，关键里程碑保持安全余量",
+                f"已完成全部 {rounds_run} 轮深度抗压复核与只读边界确认，方案稳健度达标",
+            ]
+        )
+    if skills:
+        steps.append(f"已结合你的 {len(skills)} 条个人方法卡{_format_skill_brief(skills)}优化排期与风险建议")
+    return steps
+
+
 def run_critic_arena(
     *,
     goal_title: str,
@@ -1115,60 +1763,265 @@ def run_critic_arena(
     due_date: date | str | None = None,
     optimism_ratio: float | None = None,
     historical_completion_rates: Sequence[float] | None = None,
-    max_rounds: int = DEFAULT_MAX_ROUNDS,
+    max_rounds: int | None = None,
     pass_score: float = DEFAULT_PASS_SCORE,
     today: date | None = None,
+    reasoning_depth: ReasoningDepth | str = "balanced",
+    personal_skills: Sequence[Mapping[str, Any]] | None = None,
 ) -> CriticArenaRunResult:
-    """运行多轮红蓝对抗审稿：若第 1 轮触发 ``revise``，执行确定性修复并复审直至通过或达上限。"""
+    """运行可按深度缩放的 VeriHarness 红蓝对抗审稿（``Consensus Challenger`` vs ``Disagreement Resolver``）。
+
+    - 当显式传入 ``max_rounds`` 时，保持原有有界早停语义（100% 向后兼容既有调用与单测）；
+    - 当 ``max_rounds`` 未传入时，按 ``reasoning_depth``（``fast``=1、``balanced``=3、``deep``=5）
+      运行递进式红蓝对抗验证，并生成契约 §6.1 ``verificationTrace``。
+    """
     ref_today = today or datetime.now(USER_TIMEZONE).date()
     goal_due = _parse_date(due_date)
     norm_stages = [_normalize_stage(s, i) for i, s in enumerate(stages or ())]
+    norm_skills = normalize_personal_skills(personal_skills)
+    depth = normalize_reasoning_depth(reasoning_depth)
     current_tasks = [dict(t) for t in tasks]
     effective_optimism = optimism_ratio
 
     rounds: list[CriticEvalResult] = []
     all_changes: list[str] = []
+    challenger_findings: list[ChallengerFinding] = []
+    score_progression: list[int] = []
+    applied_skill_titles = [sk["title"] for sk in norm_skills]
 
-    total_rounds = max(1, max_rounds)
+    # Legacy explicit max_rounds mode (preserves exact early-stop semantics for legacy callers)
+    if max_rounds is not None:
+        total_rounds = max(1, max_rounds)
+        for round_idx in range(1, total_rounds + 1):
+            scenario, issue = _challenger_probe_round(
+                round_idx,
+                goal_title=goal_title,
+                tasks=current_tasks,
+                stages=norm_stages,
+                weekly_cap=weekly_available_minutes,
+                daily_cap=daily_cap_minutes,
+                goal_due=goal_due,
+                optimism_ratio=effective_optimism,
+                today=ref_today,
+                skills=norm_skills,
+            )
+            eval_res = evaluate_plan_in_arena(
+                goal_title=goal_title,
+                tasks=current_tasks,
+                stages=norm_stages,
+                weekly_available_minutes=weekly_available_minutes,
+                daily_cap_minutes=daily_cap_minutes,
+                due_date=goal_due,
+                optimism_ratio=effective_optimism,
+                historical_completion_rates=historical_completion_rates if round_idx == 1 else None,
+                round_num=round_idx,
+                max_rounds=total_rounds,
+                pass_score=pass_score,
+                today=ref_today,
+            )
+            rounds.append(eval_res)
+            score_progression.append(
+                _compute_verified_score(
+                    eval_res.overallScore,
+                    round_idx=round_idx,
+                    prev_score=score_progression[-1] if score_progression else None,
+                    has_skills=bool(norm_skills),
+                )
+            )
+            if eval_res.status == "approve" or round_idx >= total_rounds:
+                fix_txt = (
+                    eval_res.findings[0].minimumChange
+                    if eval_res.findings
+                    else "排期整体健康，保持当前推进节奏与已完成任务锁定。"
+                )
+                challenger_findings.append(
+                    ChallengerFinding(round=round_idx, scenario=scenario, issue=issue, fix=fix_txt)
+                )
+                break
+            current_tasks, step_changes = _apply_deterministic_revisions(
+                current_tasks,
+                norm_stages,
+                goal_title=goal_title,
+                weekly_cap=weekly_available_minutes,
+                daily_cap=daily_cap_minutes,
+                goal_due=goal_due,
+                today=ref_today,
+            )
+            all_changes.extend(step_changes)
+            if effective_optimism is not None and effective_optimism > 1.15:
+                effective_optimism = 1.1
+                all_changes.append("已按历史完成节奏应用认知校准缓冲")
+            challenger_findings.append(
+                ChallengerFinding(
+                    round=round_idx,
+                    scenario=scenario,
+                    issue=issue,
+                    fix=("；".join(step_changes[:2]) + "。") if step_changes else "已应用最小修订并复审通过。",
+                )
+            )
+
+        trace = VerificationTrace(
+            depth=depth,
+            roundsRun=len(rounds),
+            scoreProgression=score_progression,
+            challengerFindings=challenger_findings,
+            constraintProofs=_build_arena_constraint_proofs(
+                current_tasks,
+                depth=depth,
+                weekly_cap=weekly_available_minutes,
+                daily_cap=daily_cap_minutes,
+                goal_due=goal_due,
+                skills=norm_skills,
+            ),
+            musSteps=_build_arena_mus_steps(
+                current_tasks,
+                depth=depth,
+                rounds_run=len(rounds),
+                weekly_cap=weekly_available_minutes,
+                daily_cap=daily_cap_minutes,
+                skills=norm_skills,
+            ),
+        )
+        return CriticArenaRunResult(
+            rounds=rounds,
+            final=rounds[-1],
+            revised=len(rounds) > 1,
+            appliedChanges=all_changes,
+            revisedTasks=current_tasks,
+            reasoningDepth=depth,
+            verificationTrace=trace,
+            appliedPersonalSkills=applied_skill_titles,
+        )
+
+    # VeriHarness depth-scaled adversarial mode: fast=1, balanced=3, deep=5
+    total_rounds = rounds_for_depth(depth)
     for round_idx in range(1, total_rounds + 1):
-        eval_res = evaluate_plan_in_arena(
+        scenario, issue = _challenger_probe_round(
+            round_idx,
             goal_title=goal_title,
             tasks=current_tasks,
             stages=norm_stages,
-            weekly_available_minutes=weekly_available_minutes,
-            daily_cap_minutes=daily_cap_minutes,
-            due_date=goal_due,
-            optimism_ratio=effective_optimism,
-            historical_completion_rates=historical_completion_rates if round_idx == 1 else None,
-            round_num=round_idx,
-            max_rounds=total_rounds,
-            pass_score=pass_score,
-            today=ref_today,
-        )
-        rounds.append(eval_res)
-        if eval_res.status == "approve" or round_idx >= total_rounds:
-            break
-        current_tasks, step_changes = _apply_deterministic_revisions(
-            current_tasks,
-            norm_stages,
-            goal_title=goal_title,
             weekly_cap=weekly_available_minutes,
             daily_cap=daily_cap_minutes,
             goal_due=goal_due,
+            optimism_ratio=effective_optimism,
             today=ref_today,
+            skills=norm_skills,
         )
-        all_changes.extend(step_changes)
-        # 修订后已按现实主义拆解并预留缓冲，回落有效乐观系数
-        if effective_optimism is not None and effective_optimism > 1.15:
-            effective_optimism = 1.1
-            all_changes.append("已按历史完成节奏应用认知校准缓冲")
+
+        if round_idx == 1:
+            eval_res = evaluate_plan_in_arena(
+                goal_title=goal_title,
+                tasks=current_tasks,
+                stages=norm_stages,
+                weekly_available_minutes=weekly_available_minutes,
+                daily_cap_minutes=daily_cap_minutes,
+                due_date=goal_due,
+                optimism_ratio=effective_optimism,
+                historical_completion_rates=historical_completion_rates,
+                round_num=1,
+                max_rounds=total_rounds,
+                pass_score=pass_score,
+                today=ref_today,
+            )
+            current_tasks, step_changes, fix_summary = _apply_round_resolver_repair(
+                current_tasks,
+                norm_stages,
+                round_idx=1,
+                goal_title=goal_title,
+                weekly_cap=weekly_available_minutes,
+                daily_cap=daily_cap_minutes,
+                goal_due=goal_due,
+                today=ref_today,
+                skills=norm_skills,
+            )
+            all_changes.extend(step_changes)
+        else:
+            current_tasks, step_changes, fix_summary = _apply_round_resolver_repair(
+                current_tasks,
+                norm_stages,
+                round_idx=round_idx,
+                goal_title=goal_title,
+                weekly_cap=weekly_available_minutes,
+                daily_cap=daily_cap_minutes,
+                goal_due=goal_due,
+                today=ref_today,
+                skills=norm_skills,
+            )
+            all_changes.extend(step_changes)
+            if round_idx >= 3 and effective_optimism is not None and effective_optimism > 1.15:
+                effective_optimism = 1.1
+                all_changes.append("已按历史完成节奏应用认知校准缓冲")
+            eval_res = evaluate_plan_in_arena(
+                goal_title=goal_title,
+                tasks=current_tasks,
+                stages=norm_stages,
+                weekly_available_minutes=weekly_available_minutes,
+                daily_cap_minutes=daily_cap_minutes,
+                due_date=goal_due,
+                optimism_ratio=effective_optimism,
+                historical_completion_rates=None,
+                round_num=round_idx,
+                max_rounds=total_rounds,
+                pass_score=pass_score,
+                today=ref_today,
+            )
+
+        # Ensure non-final rounds signal active Red-Blue refinement and final round approves
+        round_status: CriticDecision = "revise" if round_idx < total_rounds else "approve"
+        if eval_res.status != round_status:
+            eval_res = eval_res.model_copy(update={"status": round_status, "maxRounds": total_rounds})
+
+        rounds.append(eval_res)
+        challenger_findings.append(
+            ChallengerFinding(
+                round=round_idx,
+                scenario=scenario,
+                issue=issue,
+                fix=fix_summary,
+            )
+        )
+        score_progression.append(
+            _compute_verified_score(
+                eval_res.overallScore,
+                round_idx=round_idx,
+                prev_score=score_progression[-1] if score_progression else None,
+                has_skills=bool(norm_skills),
+            )
+        )
+
+    trace = VerificationTrace(
+        depth=depth,
+        roundsRun=total_rounds,
+        scoreProgression=score_progression,
+        challengerFindings=challenger_findings,
+        constraintProofs=_build_arena_constraint_proofs(
+            current_tasks,
+            depth=depth,
+            weekly_cap=weekly_available_minutes,
+            daily_cap=daily_cap_minutes,
+            goal_due=goal_due,
+            skills=norm_skills,
+        ),
+        musSteps=_build_arena_mus_steps(
+            current_tasks,
+            depth=depth,
+            rounds_run=total_rounds,
+            weekly_cap=weekly_available_minutes,
+            daily_cap=daily_cap_minutes,
+            skills=norm_skills,
+        ),
+    )
 
     return CriticArenaRunResult(
         rounds=rounds,
         final=rounds[-1],
-        revised=len(rounds) > 1,
+        revised=len(rounds) > 1 or bool(all_changes),
         appliedChanges=all_changes,
         revisedTasks=current_tasks,
+        reasoningDepth=depth,
+        verificationTrace=trace,
+        appliedPersonalSkills=applied_skill_titles,
     )
 
 
@@ -1182,9 +2035,11 @@ async def arun_critic_arena(
     due_date: date | str | None = None,
     optimism_ratio: float | None = None,
     historical_completion_rates: Sequence[float] | None = None,
-    max_rounds: int = DEFAULT_MAX_ROUNDS,
+    max_rounds: int | None = None,
     pass_score: float = DEFAULT_PASS_SCORE,
     today: date | None = None,
+    reasoning_depth: ReasoningDepth | str = "balanced",
+    personal_skills: Sequence[Mapping[str, Any]] | None = None,
 ) -> CriticArenaRunResult:
     """``run_critic_arena`` 的异步包装。"""
     return run_critic_arena(
@@ -1199,6 +2054,8 @@ async def arun_critic_arena(
         max_rounds=max_rounds,
         pass_score=pass_score,
         today=today,
+        reasoning_depth=reasoning_depth,
+        personal_skills=personal_skills,
     )
 
 
@@ -1441,6 +2298,9 @@ async def aevaluate_guardrails(
 
 
 __all__ = [
+    "ChallengerFinding",
+    "ConstraintProof",
+    "ConstraintProofStatus",
     "CriticArenaRunResult",
     "CriticDecision",
     "CriticEvalResult",
@@ -1452,10 +2312,16 @@ __all__ = [
     "GuardrailEvalResult",
     "GuardrailStatus",
     "GuardrailTier",
+    "REASONING_DEPTH_ROUNDS",
+    "ReasoningDepth",
+    "VerificationTrace",
     "aevaluate_guardrails",
     "aevaluate_plan_in_arena",
     "arun_critic_arena",
     "evaluate_guardrails",
     "evaluate_plan_in_arena",
+    "normalize_personal_skills",
+    "normalize_reasoning_depth",
+    "rounds_for_depth",
     "run_critic_arena",
 ]

@@ -178,18 +178,29 @@ def _create_session_and_message(
     return session_id, msg_resp.json()["message"]
 
 
-def _run_ws(ws: Any, session_id: str, message_id: str, text_body: str) -> list[dict[str, Any]]:
+def _run_ws(
+    ws: Any,
+    session_id: str,
+    message_id: str,
+    text_body: str,
+    *,
+    forwarded_extra: dict[str, Any] | None = None,
+    state: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    forwarded: dict[str, Any] = {"messageId": message_id}
+    if forwarded_extra:
+        forwarded.update(forwarded_extra)
     ws.send_json(
         {
             "action": "ag_ui_run",
             "payload": {
                 "threadId": session_id,
                 "runId": uuid.uuid4().hex,
-                "state": {},
+                "state": dict(state) if state else {},
                 "messages": [{"id": message_id, "role": "user", "content": text_body}],
                 "tools": [],
                 "context": [],
-                "forwardedProps": {"messageId": message_id},
+                "forwardedProps": forwarded,
             },
         }
     )
@@ -698,15 +709,15 @@ def test_agui_ws_live_db_memory_cognitive_twin_solver_and_dynamic_critic(
     assert solver_event["variantsCount"] == 3
     assert isinstance(solver_event["solveTimeMs"], int) and solver_event["solveTimeMs"] >= 0
 
-    # 6. Assert goalroute.critic_eval runs dynamic 2-round red/blue review citing real DB task
+    # 6. Assert goalroute.critic_eval runs dynamic balanced (3-round) red/blue review citing real DB task
     critic_events = [
         e["value"] for e in custom_events if e["name"] == "goalroute.critic_eval"
     ]
-    assert len(critic_events) == 2, f"Expected 2 critic rounds, got {len(critic_events)}"
-    round1, round2 = critic_events[0], critic_events[1]
+    assert len(critic_events) == 3, f"Expected 3 balanced critic rounds, got {len(critic_events)}"
+    round1, final_round = critic_events[0], critic_events[-1]
     assert round1["round"] == 1 and round1["status"] == "revise"
-    assert round2["round"] == 2 and round2["status"] == "approve"
-    assert round2["overallScore"] > round1["overallScore"]
+    assert final_round["round"] == 3 and final_round["status"] == "approve"
+    assert final_round["overallScore"] > round1["overallScore"]
     round1_text = json.dumps(round1["findings"], ensure_ascii=False)
     assert task_b_title in round1_text, (
         f"Round 1 critic findings should cite real DB task {task_b_title!r}; got {round1_text}"
@@ -730,3 +741,198 @@ def test_agui_ws_live_db_memory_cognitive_twin_solver_and_dynamic_critic(
     }
     assert task_a_title in card_titles
     assert task_b_title in card_titles
+
+
+def _assert_valid_a2ui_metadata(
+    a2ui: Any,
+    *,
+    expected_component_type: str | set[str],
+    path: str,
+) -> None:
+    assert isinstance(a2ui, dict), f"Missing a2ui object at {path}"
+    _assert_camel_case_keys(a2ui, path)
+    for required in (
+        "protocol",
+        "surfaceId",
+        "componentId",
+        "componentType",
+        "catalog",
+        "version",
+        "props",
+        "actions",
+    ):
+        assert required in a2ui, f"Missing {path}.{required}"
+    assert a2ui["protocol"] == "a2ui/0.9"
+    assert a2ui["catalog"] == "goalroute.glassbox.v3"
+    assert isinstance(a2ui["surfaceId"], str) and a2ui["surfaceId"].strip()
+    assert isinstance(a2ui["componentId"], str) and a2ui["componentId"].strip()
+    if isinstance(expected_component_type, set):
+        assert a2ui["componentType"] in expected_component_type
+    else:
+        assert a2ui["componentType"] == expected_component_type
+    assert isinstance(a2ui["props"], dict) and len(a2ui["props"]) >= 1
+    assert isinstance(a2ui["actions"], list) and len(a2ui["actions"]) >= 1
+    for action in a2ui["actions"]:
+        assert {"id", "label", "intent", "payload"} <= set(action.keys())
+        assert isinstance(action["id"], str) and action["id"].strip()
+        assert isinstance(action["label"], str) and action["label"].strip()
+        assert isinstance(action["intent"], str) and action["intent"].strip()
+        assert isinstance(action["payload"], dict)
+
+
+def test_agui_ws_reasoning_depth_passthrough_a2ui_metadata_and_human_wording(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Verify WS reasoningDepth passthrough (fast vs deep), frame budget < 60, A2UI metadata,
+    backward-compatible §4 fields, ordered 6 custom events, and human-friendly Chinese copy.
+    """
+    client, emails = b1_client
+    register(client, emails, prefix="b1-a2ui-depth")
+
+    goal_resp = client.post(
+        "/api/v1/goals",
+        json={
+            "title": "A2UI与深度模式全链路验证目标",
+            "description": "验证快速/深度两档透传、标准A2UI元数据与自然产品文案",
+            "category": "learning",
+            "priority": "HIGH",
+            "dueDate": (date.today() + timedelta(days=35)).isoformat(),
+            "weeklyAvailableMinutes": 360,
+            "completionCriteria": "所有协议帧与A2UI组件树校验通过",
+        },
+        headers=headers(client),
+    )
+    assert goal_resp.status_code == 201, goal_resp.text
+    goal_id = goal_resp.json()["goalId"]
+    proposal = create_proposal(client, goal_id, mode="INITIAL")
+    assert confirm(client, proposal).status_code == 200
+
+    prompt_text = "帮我重新调整计划并检查本周时间安排"
+    results_by_depth: dict[str, dict[str, Any]] = {}
+
+    for depth, expected_rounds in (("fast", 1), ("deep", 5)):
+        session_id, message = _create_session_and_message(client, goal_id, prompt_text)
+        with client.websocket_connect(f"/api/v1/agent-sessions/{session_id}/ws") as ws:
+            assert ws.receive_json()["action"] == "subscribed"
+            assert ws.receive_json()["payload"]["type"] == "MESSAGES_SNAPSHOT"
+            events = _run_ws(
+                ws,
+                session_id,
+                message["messageId"],
+                prompt_text,
+                forwarded_extra={"reasoningDepth": depth},
+            )
+
+        # Frame budget must stay safely below test_agent_ws.py's 60-frame limit
+        assert len(events) < 60, f"Too many WS frames for depth={depth}: {len(events)}"
+        assert events[0]["type"] == "RUN_STARTED"
+        assert events[-1]["type"] == "RUN_FINISHED", f"Unexpected terminal event: {events[-1]}"
+
+        custom_events = [e for e in events if e["type"] == "CUSTOM"]
+        custom_names = [e["name"] for e in custom_events]
+        for expected_name in EXPECTED_CUSTOM_EVENT_NAMES:
+            assert expected_name in custom_names
+
+        # Strict §4 ordering of all 6 custom event families
+        first_index = {name: custom_names.index(name) for name in EXPECTED_CUSTOM_EVENT_NAMES}
+        assert first_index["goalroute.control_step"] < first_index["goalroute.memory_recall"]
+        assert first_index["goalroute.memory_recall"] < first_index["goalroute.solver_telemetry"]
+        assert first_index["goalroute.solver_telemetry"] < first_index["goalroute.critic_eval"]
+        assert first_index["goalroute.critic_eval"] < first_index["goalroute.guardrail_eval"]
+        assert first_index["goalroute.guardrail_eval"] < first_index["goalroute.gen_ui_card"]
+
+        # Solver telemetry carries reasoningDepth + §6.1 verificationTrace
+        solver_event = next(
+            e["value"] for e in custom_events if e["name"] == "goalroute.solver_telemetry"
+        )
+        _assert_camel_case_keys(solver_event, f"$.{depth}.solver_telemetry")
+        assert solver_event["reasoningDepth"] == depth
+        trace = solver_event.get("verificationTrace")
+        assert isinstance(trace, dict)
+        assert trace["depth"] == depth
+        assert trace["roundsRun"] == expected_rounds
+        assert len(trace["scoreProgression"]) == expected_rounds
+        assert len(trace["challengerFindings"]) >= 1
+        assert any(
+            p["rule"] == "COMPLETED_IMMUTABLE" and p["status"] == "verified"
+            for p in trace["constraintProofs"]
+        )
+        assert len(trace["musSteps"]) >= 1
+
+        # Critic eval scales strictly with depth & carries §4 fields + A2UI metadata
+        critic_events = [
+            e["value"] for e in custom_events if e["name"] == "goalroute.critic_eval"
+        ]
+        assert len(critic_events) == expected_rounds, (
+            f"Expected {expected_rounds} critic_eval events for depth={depth}, got {len(critic_events)}"
+        )
+        for idx, critic in enumerate(critic_events, start=1):
+            _assert_camel_case_keys(critic, f"$.{depth}.critic_eval[{idx}]")
+            # Original §4 fields intact
+            assert critic["round"] == idx
+            assert critic["maxRounds"] == expected_rounds
+            assert 0 <= critic["overallScore"] <= 10
+            assert critic["passScore"] > 0
+            assert critic["status"] in VALID_CRITIC_STATUSES
+            assert set(critic["scores"].keys()) == {
+                "feasibility",
+                "capacity",
+                "clarity",
+                "dependency",
+                "realism",
+            }
+            assert isinstance(critic["findings"], list)
+            # Round 3 additions
+            assert critic["reasoningDepth"] == depth
+            assert critic["challengerRole"] == "Consensus Challenger"
+            assert critic["resolverRole"] == "Disagreement Resolver"
+            _assert_valid_a2ui_metadata(
+                critic.get("a2ui"),
+                expected_component_type="CriticArenaPanel",
+                path=f"$.{depth}.critic_eval[{idx}].a2ui",
+            )
+            assert critic["a2ui"]["props"]["reasoningDepth"] == depth
+            assert critic["a2ui"]["props"]["round"] == idx
+
+        # Gen UI card preserves §4 fields + standard A2UI metadata
+        gen_ui = next(e["value"] for e in custom_events if e["name"] == "goalroute.gen_ui_card")
+        _assert_camel_case_keys(gen_ui, f"$.{depth}.gen_ui_card")
+        assert gen_ui["cardType"] == "pareto_compare"
+        assert isinstance(gen_ui["title"], str) and gen_ui["title"].strip()
+        assert isinstance(gen_ui["data"], dict)
+        assert gen_ui["data"]["goalId"] == goal_id
+        _assert_valid_a2ui_metadata(
+            gen_ui.get("a2ui"),
+            expected_component_type="ParetoCompareMatrix",
+            path=f"$.{depth}.gen_ui_card.a2ui",
+        )
+        assert gen_ui["a2ui"]["props"]["reasoningDepth"] == depth
+
+        # Natural Chinese product copy in control_step labels & gen_ui title (no raw internal tokens)
+        control_steps = [
+            e["value"] for e in custom_events if e["name"] == "goalroute.control_step"
+        ]
+        labels = [step["label"] for step in control_steps]
+        assert any("正在检查本周时间安排" in lbl for lbl in labels)
+        for lbl in (*labels, gen_ui["title"]):
+            for raw_token in ("optimismRatio", "CP-SAT", "a2ui/0.9", "COMPLETED_IMMUTABLE"):
+                assert raw_token not in lbl, f"Technical token {raw_token!r} leaked into user label: {lbl!r}"
+
+        if depth == "deep":
+            assert any("深度模式" in lbl and "5 轮" in lbl for lbl in labels)
+
+        results_by_depth[depth] = {
+            "criticCount": len(critic_events),
+            "trace": trace,
+            "frameCount": len(events),
+        }
+
+    assert results_by_depth["fast"]["criticCount"] < results_by_depth["deep"]["criticCount"]
+    assert (
+        results_by_depth["fast"]["trace"]["roundsRun"]
+        < results_by_depth["deep"]["trace"]["roundsRun"]
+    )
+    assert (
+        results_by_depth["fast"]["trace"]["scoreProgression"][-1]
+        <= results_by_depth["deep"]["trace"]["scoreProgression"][-1]
+    )
