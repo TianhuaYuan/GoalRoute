@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import time
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import uuid4
@@ -102,6 +103,30 @@ def _source_version(revision: int | None) -> str | None:
     return f"sv-{revision}" if revision is not None else None
 
 
+def _elapsed_ms(started_at: float) -> int:
+    return max(0, int(round((time.perf_counter() - started_at) * 1000)))
+
+
+def _build_telemetry(
+    row: ConfirmationExecution,
+    *,
+    idempotency_ms: int,
+    lock_and_cas_ms: int,
+    audit_ms: int,
+    readback_ms: int,
+    replayed: bool,
+) -> dict[str, Any]:
+    return {
+        "idempotencyMs": max(0, int(idempotency_ms)),
+        "lockAndCasMs": max(0, int(lock_and_cas_ms)),
+        "auditMs": max(0, int(audit_ms)),
+        "readbackMs": max(0, int(readback_ms)),
+        "versionBefore": _source_version(row.source_version),
+        "versionAfter": _source_version(row.current_version),
+        "replayed": replayed,
+    }
+
+
 # --------------------------------------------------------------------------- #
 # registration + replay
 # --------------------------------------------------------------------------- #
@@ -166,7 +191,13 @@ def _load_row(session: Session, row_id: int) -> ConfirmationExecution:
     return cast(ConfirmationExecution, session.get(ConfirmationExecution, row_id))
 
 
-def _row_result(row: ConfirmationExecution, replayed: bool, settings: Settings) -> dict[str, Any]:
+def _row_result(
+    row: ConfirmationExecution,
+    replayed: bool,
+    settings: Settings,
+    *,
+    telemetry: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     status_map = {
         "PROCESSING": "PROCESSING",
         "SUCCEEDED": "APPLIED" if row.readback else "RESULT_PENDING_CHECK",
@@ -194,6 +225,8 @@ def _row_result(row: ConfirmationExecution, replayed: bool, settings: Settings) 
         ),
         "readback": row.readback,
     }
+    if telemetry is not None:
+        body["telemetry"] = telemetry
     if row.status in {"PROCESSING", "INTERRUPTED_UNCERTAIN"} or (
         row.status == "SUCCEEDED" and not row.readback
     ):
@@ -324,13 +357,18 @@ def run_confirmation(
             raise ApiError(404, "RESOURCE_NOT_FOUND", "The proposal does not exist.")
         proposal_id = proposal.id
 
+    t_idempotency = time.perf_counter()
     existing_row, execution_id = register(factory, user, proposal, key, body, settings)
+    idempotency_ms = _elapsed_ms(t_idempotency)
     if existing_row is not None:
-        return replay(factory, settings, existing_row.id)
+        return replay(factory, settings, existing_row.id, idempotency_ms=idempotency_ms)
 
+    lock_and_cas_ms = 0
+    audit_ms = 0
     failure: ApiError | None = None
     try:
         with session_scope(factory) as session:
+            t_lock_cas = time.perf_counter()
             locked = session.execute(
                 text("SELECT pg_try_advisory_xact_lock(hashtext(:key))"),
                 {"key": f"goalroute.confirm:{proposal_id}"},
@@ -403,7 +441,9 @@ def run_confirmation(
             )
             _ = diffs  # validation only; the stored diffs stay untouched
 
-            applied_entities = _apply_commands(session, goal, proposal, execution_id, current)
+            applied_entities, pending_audits = _apply_commands(
+                session, goal, proposal, execution_id, current
+            )
 
             bumped = cast(Any, session.execute(
                 update(Goal)
@@ -414,6 +454,12 @@ def run_confirmation(
                 raise ApiError(
                     409, "SOURCE_VERSION_CONFLICT", _message("SOURCE_VERSION_CONFLICT")
                 )
+            lock_and_cas_ms = _elapsed_ms(t_lock_cas)
+
+            t_audit = time.perf_counter()
+            if pending_audits:
+                session.add_all(pending_audits)
+                session.flush()
 
             now = datetime.now(UTC)
             session.execute(
@@ -441,6 +487,7 @@ def run_confirmation(
                 )
             )
             session.commit()
+            audit_ms = _elapsed_ms(t_audit)
     except ApiError as exc:
         failure = exc
     except Exception:
@@ -456,7 +503,14 @@ def run_confirmation(
         _persist_failure(factory, execution_id, failure)
         raise failure
 
-    return _finalise(factory, settings, execution_id)
+    return _finalise(
+        factory,
+        settings,
+        execution_id,
+        idempotency_ms=idempotency_ms,
+        lock_and_cas_ms=lock_and_cas_ms,
+        audit_ms=audit_ms,
+    )
 
 
 def _persist_failure(factory, execution_id: int, failure: ApiError) -> None:
@@ -487,7 +541,7 @@ def _apply_commands(
     proposal: Proposal,
     execution_id: int,
     current: dict[str, Any],
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[GoalAudit]]:
     stage_rows = {
         row.public_id: row
         for row in session.execute(select(Stage).where(Stage.goal_id == goal.id)).scalars()
@@ -505,6 +559,7 @@ def _apply_commands(
     created_stages: dict[str, Stage] = {}
     created_tasks: dict[str, Task] = {}
     applied: list[dict[str, Any]] = []
+    audits: list[GoalAudit] = []
     now = datetime.now(UTC)
     before_revision = proposal.source_version
     after_revision = proposal.source_version + 1
@@ -517,7 +572,7 @@ def _apply_commands(
         after: dict | None,
         reason: str | None,
     ) -> None:
-        session.add(
+        audits.append(
             GoalAudit(
                 user_id=goal.user_id,
                 goal_id=goal.id,
@@ -647,7 +702,7 @@ def _apply_commands(
         audit("TASK", task.public_id, "UPDATE", before, after, command["reason"])
 
     session.flush()
-    return applied
+    return applied, audits
 
 
 def _resolve_stage(
@@ -665,9 +720,18 @@ def _parse_date(value: str | None) -> date | None:
     return date.fromisoformat(value) if value is not None else None
 
 
-def _finalise(factory, settings: Settings, execution_id: int) -> tuple[int, dict[str, Any]]:
+def _finalise(
+    factory,
+    settings: Settings,
+    execution_id: int,
+    *,
+    idempotency_ms: int = 0,
+    lock_and_cas_ms: int = 0,
+    audit_ms: int = 0,
+) -> tuple[int, dict[str, Any]]:
     """Read back in a new short session and backfill the stored readback."""
 
+    t_readback = time.perf_counter()
     readback: dict[str, Any] | None = None
     try:
         with session_scope(factory) as session:
@@ -698,10 +762,19 @@ def _finalise(factory, settings: Settings, execution_id: int) -> tuple[int, dict
                 session.commit()
     except Exception:
         readback = None
+    readback_ms = _elapsed_ms(t_readback)
 
     with session_scope(factory) as session:
         row = _load_row(session, execution_id)
-        result = _row_result(row, replayed=False, settings=settings)
+        telemetry = _build_telemetry(
+            row,
+            idempotency_ms=idempotency_ms,
+            lock_and_cas_ms=lock_and_cas_ms,
+            audit_ms=audit_ms,
+            readback_ms=readback_ms,
+            replayed=False,
+        )
+        result = _row_result(row, replayed=False, settings=settings, telemetry=telemetry)
         return _status_code_for(result), result
 
 
@@ -730,7 +803,14 @@ def _backfill_readback(factory, execution_id: int) -> None:
         session.commit()
 
 
-def replay(factory, settings: Settings, execution_id: int) -> tuple[int, dict[str, Any]]:
+def replay(
+    factory,
+    settings: Settings,
+    execution_id: int,
+    *,
+    idempotency_ms: int = 0,
+) -> tuple[int, dict[str, Any]]:
+    t_lookup = time.perf_counter()
     with session_scope(factory) as session:
         row = session.get(ConfirmationExecution, execution_id)
         if row is None:
@@ -742,13 +822,25 @@ def replay(factory, settings: Settings, execution_id: int) -> tuple[int, dict[st
         row = recover(factory, execution_id, settings)
         if row.status == "BUSINESS_FAILED":
             raise _error_from_row(row, replayed=True)
+
+    t_readback = time.perf_counter()
     if needs_readback:
         _backfill_readback(factory, execution_id)
 
     with session_scope(factory) as session:
         row = _load_row(session, execution_id)
+    readback_ms = _elapsed_ms(t_readback)
+    total_idempotency_ms = idempotency_ms if idempotency_ms > 0 else _elapsed_ms(t_lookup)
 
-    result = _row_result(row, replayed=True, settings=settings)
+    telemetry = _build_telemetry(
+        row,
+        idempotency_ms=total_idempotency_ms,
+        lock_and_cas_ms=0,
+        audit_ms=0,
+        readback_ms=readback_ms,
+        replayed=True,
+    )
+    result = _row_result(row, replayed=True, settings=settings, telemetry=telemetry)
     if result["status"] in {"BUSINESS_FAILED", "FAILED_ROLLED_BACK"}:
         raise _error_from_row(row, replayed=True)
     return _status_code_for(result), result
@@ -764,11 +856,21 @@ def get_confirmation(factory, settings: Settings, execution_id: int) -> tuple[in
 
     if needs_recovery:
         recover(factory, execution_id, settings)
+    t_readback = time.perf_counter()
     if needs_readback:
         _backfill_readback(factory, execution_id)
 
     with session_scope(factory) as session:
         row = _load_row(session, execution_id)
+    readback_ms = _elapsed_ms(t_readback)
 
-    result = _row_result(row, replayed=False, settings=settings)
+    telemetry = _build_telemetry(
+        row,
+        idempotency_ms=0,
+        lock_and_cas_ms=0,
+        audit_ms=0,
+        readback_ms=readback_ms,
+        replayed=False,
+    )
+    result = _row_result(row, replayed=False, settings=settings, telemetry=telemetry)
     return _status_code_for(result), result
