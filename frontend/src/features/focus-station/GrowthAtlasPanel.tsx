@@ -1,7 +1,9 @@
 import dayjs from 'dayjs';
 import * as echarts from 'echarts';
 import {
+  AlertTriangle,
   ArrowRight,
+  Award,
   BookOpen,
   Check,
   CheckCircle2,
@@ -11,21 +13,24 @@ import {
   FileText,
   Flame,
   Layers,
+  Play,
   RefreshCw,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
-import { fetchWeeklyBrief } from './api';
-import './focusStation.css';
+import { copyTextSafely, fetchWeeklyBrief } from './api';
 import {
   buildFocusHeatmapOption,
   buildFocusSankeyOption,
   computeHeatmapStats,
+  deriveGoalProgressFromSankey,
   formatFocusDuration,
   getFocusChartPalette,
   mergeSessionsIntoBrief,
 } from './chartOptions';
+import './focusStation.css';
+import { GrowthPosterModal } from './GrowthPosterModal';
 import type {
   FocusSessionRecord,
   FocusThemeMode,
@@ -54,42 +59,8 @@ function detectDocumentTheme(): FocusThemeMode {
 
 function readSurfaceColor(el: HTMLElement | null, fallback: string): string {
   if (!el || typeof window === 'undefined') return fallback;
-  const computed = window.getComputedStyle(el).getPropertyValue('--fs-surface').trim();
+  const computed = window.getComputedStyle(el).getPropertyValue('--bg-surface').trim();
   return computed || fallback;
-}
-
-async function copyTextToClipboard(text: string): Promise<boolean> {
-  if (
-    typeof navigator !== 'undefined' &&
-    navigator.clipboard &&
-    typeof navigator.clipboard.writeText === 'function'
-  ) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fall through to execCommand fallback
-    }
-  }
-
-  if (typeof document === 'undefined') return false;
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.top = '-9999px';
-    textarea.style.left = '-9999px';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
 }
 
 function countPrimaryGoals(brief: WeeklyBriefData): number {
@@ -110,6 +81,7 @@ export function GrowthAtlasPanel({
   goalId,
   theme,
   recentSessions = EMPTY_SESSIONS,
+  onStartFocusRequest,
 }: GrowthAtlasPanelProps) {
   const prefersReducedMotion = useReducedMotion();
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -128,6 +100,7 @@ export function GrowthAtlasPanel({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<BriefViewMode>('preview');
   const [copied, setCopied] = useState<boolean>(false);
+  const [posterOpen, setPosterOpen] = useState<boolean>(false);
 
   // Sync with host theme changes when theme prop is omitted
   useEffect(() => {
@@ -166,27 +139,46 @@ export function GrowthAtlasPanel({
     [goalId],
   );
 
+  // Initial load + live auto-refresh on goalroute:data-mutated
   useEffect(() => {
     let active = true;
     setLoading(true);
     setLoadError(null);
 
-    fetchWeeklyBrief(goalId)
-      .then((result) => {
-        if (!active) return;
-        setBriefResult(result);
-      })
-      .catch(() => {
-        if (!active) return;
-        setLoadError('周报暂未加载完成，请稍后重试。');
-      })
-      .finally(() => {
-        if (!active) return;
-        setLoading(false);
-      });
+    const runFetch = () => {
+      fetchWeeklyBrief(goalId)
+        .then((result) => {
+          if (!active) return;
+          setBriefResult(result);
+          setLoadError(null);
+        })
+        .catch(() => {
+          if (!active) return;
+          setLoadError('周报暂未加载完成，请稍后重试。');
+        })
+        .finally(() => {
+          if (!active) return;
+          setLoading(false);
+          setRefreshing(false);
+        });
+    };
+
+    runFetch();
+
+    const handleMutated = () => {
+      if (!active) return;
+      runFetch();
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('goalroute:data-mutated', handleMutated);
+    }
 
     return () => {
       active = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('goalroute:data-mutated', handleMutated);
+      }
     };
   }, [goalId]);
 
@@ -198,10 +190,19 @@ export function GrowthAtlasPanel({
     };
   }, []);
 
+  // Only merge local-only sessions when API is live (API sessions are already refreshed via event)
+  const sessionsToMerge = useMemo(() => {
+    if (!briefResult || recentSessions.length === 0) return EMPTY_SESSIONS;
+    if (briefResult.source === 'api') {
+      return recentSessions.filter((item) => item.persistedVia === 'local');
+    }
+    return recentSessions;
+  }, [briefResult, recentSessions]);
+
   const mergedBrief = useMemo<WeeklyBriefData | null>(() => {
     if (!briefResult) return null;
-    return mergeSessionsIntoBrief(briefResult.data, recentSessions);
-  }, [briefResult, recentSessions]);
+    return mergeSessionsIntoBrief(briefResult.data, sessionsToMerge);
+  }, [briefResult, sessionsToMerge]);
 
   const addedSessionMinutes = useMemo(() => {
     if (recentSessions.length === 0) return 0;
@@ -217,13 +218,32 @@ export function GrowthAtlasPanel({
 
   const palette = useMemo(() => getFocusChartPalette(resolvedTheme), [resolvedTheme]);
 
+  const hasSankeyData = Boolean(
+    mergedBrief && mergedBrief.sankey.nodes.length > 0 && mergedBrief.sankey.links.length > 0,
+  );
+  const hasHeatmapData = Boolean(
+    mergedBrief && mergedBrief.heatmap.some((item) => item.minutes > 0),
+  );
+  const isCompletelyEmpty = Boolean(
+    mergedBrief &&
+      mergedBrief.totalFocusMinutes === 0 &&
+      mergedBrief.completedSessions === 0 &&
+      mergedBrief.completedTasks === 0 &&
+      !hasSankeyData,
+  );
+
   const heatmapStats = useMemo(
-    () => (mergedBrief ? computeHeatmapStats(mergedBrief.heatmap) : null),
-    [mergedBrief],
+    () => (mergedBrief && hasHeatmapData ? computeHeatmapStats(mergedBrief.heatmap) : null),
+    [hasHeatmapData, mergedBrief],
   );
 
   const primaryGoalCount = useMemo(
-    () => (mergedBrief ? countPrimaryGoals(mergedBrief) : 0),
+    () => (mergedBrief && hasSankeyData ? countPrimaryGoals(mergedBrief) : 0),
+    [hasSankeyData, mergedBrief],
+  );
+
+  const posterGoalProgress = useMemo(
+    () => (mergedBrief ? deriveGoalProgressFromSankey(mergedBrief.sankey) : []),
     [mergedBrief],
   );
 
@@ -232,34 +252,29 @@ export function GrowthAtlasPanel({
     return Math.round(mergedBrief.totalFocusMinutes / mergedBrief.completedSessions);
   }, [mergedBrief]);
 
-  const hasBrief = mergedBrief !== null;
-
-  // Mount & dispose ECharts instances with ResizeObserver + window resize
+  // Mount & dispose Sankey chart
   useEffect(() => {
-    if (!hasBrief || typeof window === 'undefined' || isJsdomEnvironment()) {
+    if (!hasSankeyData || typeof window === 'undefined' || isJsdomEnvironment()) {
+      sankeyChartRef.current?.dispose();
+      sankeyChartRef.current = null;
       return undefined;
     }
 
     const sankeyEl = sankeyContainerRef.current;
-    const heatmapEl = heatmapContainerRef.current;
+    if (!sankeyEl) return undefined;
 
-    if (sankeyEl && !sankeyChartRef.current) {
+    if (!sankeyChartRef.current) {
       sankeyChartRef.current = echarts.init(sankeyEl);
-    }
-    if (heatmapEl && !heatmapChartRef.current) {
-      heatmapChartRef.current = echarts.init(heatmapEl);
     }
 
     const handleResize = () => {
       sankeyChartRef.current?.resize();
-      heatmapChartRef.current?.resize();
     };
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(handleResize);
-      if (sankeyEl) resizeObserver.observe(sankeyEl);
-      if (heatmapEl) resizeObserver.observe(heatmapEl);
+      resizeObserver.observe(sankeyEl);
     }
     window.addEventListener('resize', handleResize);
 
@@ -268,10 +283,42 @@ export function GrowthAtlasPanel({
       resizeObserver?.disconnect();
       sankeyChartRef.current?.dispose();
       sankeyChartRef.current = null;
+    };
+  }, [hasSankeyData]);
+
+  // Mount & dispose Heatmap chart
+  useEffect(() => {
+    if (!hasHeatmapData || typeof window === 'undefined' || isJsdomEnvironment()) {
+      heatmapChartRef.current?.dispose();
+      heatmapChartRef.current = null;
+      return undefined;
+    }
+
+    const heatmapEl = heatmapContainerRef.current;
+    if (!heatmapEl) return undefined;
+
+    if (!heatmapChartRef.current) {
+      heatmapChartRef.current = echarts.init(heatmapEl);
+    }
+
+    const handleResize = () => {
+      heatmapChartRef.current?.resize();
+    };
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(handleResize);
+      resizeObserver.observe(heatmapEl);
+    }
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       heatmapChartRef.current?.dispose();
       heatmapChartRef.current = null;
     };
-  }, [hasBrief]);
+  }, [hasHeatmapData]);
 
   // Update chart options reactively on data or theme switches
   useEffect(() => {
@@ -279,37 +326,32 @@ export function GrowthAtlasPanel({
       return;
     }
 
-    const sankeyEl = sankeyContainerRef.current;
-    const heatmapEl = heatmapContainerRef.current;
-
-    if (sankeyEl && !sankeyChartRef.current) {
-      sankeyChartRef.current = echarts.init(sankeyEl);
-    }
-    if (heatmapEl && !heatmapChartRef.current) {
-      heatmapChartRef.current = echarts.init(heatmapEl);
-    }
-
     const surfaceColor = readSurfaceColor(panelRef.current, palette.surfaceBg);
 
-    if (sankeyChartRef.current) {
-      const sankeyOption = buildFocusSankeyOption(mergedBrief.sankey, resolvedTheme);
-      sankeyChartRef.current.setOption(sankeyOption, { notMerge: true });
+    if (hasSankeyData && sankeyContainerRef.current) {
+      if (!sankeyChartRef.current) {
+        sankeyChartRef.current = echarts.init(sankeyContainerRef.current);
+      }
+      sankeyChartRef.current.setOption(
+        buildFocusSankeyOption(mergedBrief.sankey, resolvedTheme),
+        { notMerge: true },
+      );
     }
 
-    if (heatmapChartRef.current) {
-      const heatmapOption = buildFocusHeatmapOption(
-        mergedBrief.heatmap,
-        resolvedTheme,
-        undefined,
-        surfaceColor,
+    if (hasHeatmapData && heatmapContainerRef.current) {
+      if (!heatmapChartRef.current) {
+        heatmapChartRef.current = echarts.init(heatmapContainerRef.current);
+      }
+      heatmapChartRef.current.setOption(
+        buildFocusHeatmapOption(mergedBrief.heatmap, resolvedTheme, undefined, surfaceColor),
+        { notMerge: true },
       );
-      heatmapChartRef.current.setOption(heatmapOption, { notMerge: true });
     }
-  }, [mergedBrief, palette.surfaceBg, resolvedTheme]);
+  }, [hasHeatmapData, hasSankeyData, mergedBrief, palette.surfaceBg, resolvedTheme]);
 
   const handleCopyMarkdown = useCallback(async () => {
     if (!mergedBrief) return;
-    const success = await copyTextToClipboard(mergedBrief.markdown);
+    const success = await copyTextSafely(mergedBrief.markdown);
     if (!success) return;
 
     setCopied(true);
@@ -325,7 +367,7 @@ export function GrowthAtlasPanel({
   const formattedUpdatedTime = useMemo(() => {
     if (!mergedBrief) return '';
     const parsed = dayjs(mergedBrief.generatedAt);
-    return parsed.isValid() ? parsed.format('MM月DD日 HH:mm') : mergedBrief.generatedAt;
+    return parsed.isValid() ? parsed.format('MM 月 DD 日 HH:mm') : mergedBrief.generatedAt;
   }, [mergedBrief]);
 
   if (loading && !mergedBrief) {
@@ -334,24 +376,24 @@ export function GrowthAtlasPanel({
         ref={panelRef}
         aria-label="个人成长年鉴与周报"
         aria-busy="true"
-        data-fs-theme={resolvedTheme}
-        className="fs-root space-y-4"
+        data-theme={resolvedTheme}
+        className={cn('fs-root space-y-5', resolvedTheme)}
       >
         <div className="flex items-center justify-between">
-          <div className="h-5 w-44 animate-pulse rounded-md bg-[var(--fs-surface-subtle)]" />
-          <div className="h-8 w-24 animate-pulse rounded-lg bg-[var(--fs-surface-subtle)]" />
+          <div className="h-6 w-48 animate-pulse rounded-[8px] bg-[var(--bg-elevated)]" />
+          <div className="h-9 w-36 animate-pulse rounded-[8px] bg-[var(--bg-elevated)]" />
         </div>
-        <div className="fs-card grid grid-cols-2 gap-4 rounded-2xl p-5 lg:grid-cols-4">
+        <div className="fs-card grid grid-cols-2 gap-4 p-6 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, idx) => (
-            <div key={idx} className="space-y-2">
-              <div className="h-3 w-20 animate-pulse rounded bg-[var(--fs-surface-subtle)]" />
-              <div className="h-7 w-28 animate-pulse rounded bg-[var(--fs-surface-subtle)]" />
+            <div key={idx} className="space-y-2.5">
+              <div className="h-4 w-24 animate-pulse rounded bg-[var(--bg-elevated)]" />
+              <div className="h-8 w-28 animate-pulse rounded bg-[var(--bg-elevated)]" />
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="fs-card h-[340px] animate-pulse rounded-2xl lg:col-span-7" />
-          <div className="fs-card h-[340px] animate-pulse rounded-2xl lg:col-span-5" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="fs-card h-[340px] animate-pulse lg:col-span-7" />
+          <div className="fs-card h-[340px] animate-pulse lg:col-span-5" />
         </div>
       </section>
     );
@@ -362,193 +404,261 @@ export function GrowthAtlasPanel({
       <section
         ref={panelRef}
         aria-label="个人成长年鉴与周报"
-        data-fs-theme={resolvedTheme}
-        className="fs-root fs-card flex flex-col items-center justify-center gap-3 rounded-2xl px-6 py-12 text-center"
+        data-theme={resolvedTheme}
+        className={cn(
+          'fs-root fs-card flex flex-col items-center justify-center gap-3 px-6 py-12 text-center',
+          resolvedTheme,
+        )}
       >
-        <p className="text-sm text-[var(--fs-text-secondary)]">
+        <p className="text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
           {loadError ?? '暂无可展示的成长周报数据。'}
         </p>
         <button
           type="button"
           onClick={() => void loadWeeklyBrief(false)}
-          className="fs-btn-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium"
+          className="fs-btn-secondary inline-flex h-10 cursor-pointer items-center gap-1.5 px-4 text-[13.5px] font-medium"
         >
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           <span>重新加载</span>
         </button>
       </section>
     );
   }
 
-  const demoNoticeText =
-    briefResult?.source === 'demo'
-      ? briefResult.notice?.trim() || '离线示例数据 · 连接后端后自动同步真实周报'
-      : null;
-
   return (
     <section
       ref={panelRef}
       aria-label="个人成长年鉴与周报"
-      data-fs-theme={resolvedTheme}
+      data-theme={resolvedTheme}
       data-theme-mode={resolvedTheme}
-      className="fs-root space-y-4"
+      className={cn('fs-root space-y-5', resolvedTheme)}
     >
-      {/* 顶部标题与克制状态行 */}
+      {/* 顶部标题、周期与操作条（含「生成成长战报海报」入口） */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 className="text-[18px] font-semibold tracking-tight text-[var(--fs-text)]">
+            <h2 className="text-[20px] font-semibold tracking-tight text-[var(--gr-ink-1)]">
               个人成长年鉴与周报
             </h2>
-            <span className="text-xs text-[var(--fs-text-muted)] tabular-nums">
+            <span className="text-[13.5px] text-[var(--gr-ink-3)] tabular-nums">
               {mergedBrief.weekLabel}
             </span>
           </div>
-          {(demoNoticeText || addedSessionMinutes > 0) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              {demoNoticeText && (
-                <span className="text-[var(--fs-text-muted)]" data-testid="atlas-demo-notice">
-                  {demoNoticeText}
-                </span>
-              )}
-              {addedSessionMinutes > 0 && (
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px]">
+            {briefResult?.source === 'empty' && briefResult.notice ? (
+              <span className="text-[var(--gr-ink-3)]" data-testid="atlas-empty-notice">
+                {briefResult.notice}
+              </span>
+            ) : null}
+            {addedSessionMinutes > 0 ? (
+              <span
+                className="inline-flex items-center gap-1.5 font-medium text-[var(--gr-emerald)]"
+                data-testid="atlas-live-sync-note"
+              >
                 <span
-                  className="inline-flex items-center gap-1.5 text-[var(--fs-sage)]"
-                  data-testid="atlas-live-sync-note"
-                >
-                  <span
-                    className="h-1.5 w-1.5 rounded-full bg-[var(--fs-sage)]"
-                    aria-hidden="true"
-                  />
-                  已同步本次专注新增 {addedSessionMinutes} 分钟
-                </span>
-              )}
-            </div>
-          )}
+                  className="h-2 w-2 rounded-full bg-[var(--gr-emerald)]"
+                  aria-hidden="true"
+                />
+                已同步本次专注新增 {addedSessionMinutes} 分钟
+              </span>
+            ) : null}
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadWeeklyBrief(true)}
-          disabled={refreshing}
-          className="fs-btn-secondary inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-medium"
-        >
-          <RefreshCw className={cn('h-4 w-4 shrink-0', refreshing && 'animate-spin')} />
-          <span>{refreshing ? '同步中…' : '刷新周报'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setPosterOpen(true)}
+            data-testid="open-growth-poster-btn"
+            className="fs-btn-accent inline-flex h-10 cursor-pointer items-center gap-1.5 px-4 text-[13.5px] font-medium"
+          >
+            <Award className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span>生成成长战报海报</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void loadWeeklyBrief(true)}
+            disabled={refreshing}
+            className="fs-btn-secondary inline-flex h-10 cursor-pointer items-center gap-1.5 px-3.5 text-[13.5px] font-medium"
+          >
+            <RefreshCw
+              className={cn('h-4 w-4 shrink-0', refreshing && 'animate-spin')}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <span>{refreshing ? '同步中…' : '刷新周报'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* 顶部单行 4 列平铺轻指标条（零厚重套娃 KPI 盒） */}
+      {/* 顶部单行 4 列 Bento 指标条（13px 标签 → 30px 主值 → 13.5px 辅助说明） */}
       <div
-        className="fs-card grid grid-cols-2 divide-y divide-[var(--fs-border)] rounded-2xl lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+        className="fs-card grid grid-cols-2 divide-y divide-[var(--gr-border)] lg:grid-cols-4 lg:divide-x lg:divide-y-0"
         data-testid="atlas-kpi-strip"
       >
-        <div className="px-5 py-4">
-          <div className="flex items-center justify-between text-xs text-[var(--fs-text-muted)]">
-            <span>本周累计专注</span>
-            <Clock className="h-4 w-4 shrink-0 text-[var(--fs-text-muted)]" />
+        <div className="p-6">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[var(--gr-ink-3)]">
+            <span>本周期累计专注</span>
+            <Clock className="h-4 w-4 shrink-0 text-[var(--gr-ink-3)]" strokeWidth={1.5} />
           </div>
           <p
-            className="mt-2 text-2xl font-semibold tracking-tight text-[var(--fs-text)] tabular-nums"
+            className="mt-2.5 text-[30px] leading-tight font-semibold tracking-tight text-[var(--gr-ink-1)] tabular-nums"
             data-testid="atlas-total-minutes"
           >
             {mergedBrief.totalFocusMinutes}
-            <span className="ml-1 text-xs font-normal text-[var(--fs-text-muted)]">分钟</span>
+            <span className="ml-1.5 text-[14px] font-normal text-[var(--gr-ink-3)]">分钟</span>
           </p>
-          <p className="mt-1 text-xs text-[var(--fs-text-secondary)]">
-            折合 {formatFocusDuration(mergedBrief.totalFocusMinutes)}
+          <p className="mt-1.5 text-[13.5px] text-[var(--gr-ink-2)]">
+            {mergedBrief.totalFocusMinutes > 0
+              ? `折合 ${formatFocusDuration(mergedBrief.totalFocusMinutes)}`
+              : '开启第一轮专注后自动统计'}
           </p>
         </div>
 
-        <div className="border-l border-[var(--fs-border)] px-5 py-4 lg:border-l-0">
-          <div className="flex items-center justify-between text-xs text-[var(--fs-text-muted)]">
+        <div className="border-l border-[var(--gr-border)] p-6 lg:border-l-0">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[var(--gr-ink-3)]">
             <span>完成专注段</span>
-            <Layers className="h-4 w-4 shrink-0 text-[var(--fs-text-muted)]" />
+            <Layers className="h-4 w-4 shrink-0 text-[var(--gr-ink-3)]" strokeWidth={1.5} />
           </div>
           <p
-            className="mt-2 text-2xl font-semibold tracking-tight text-[var(--fs-text)] tabular-nums"
+            className="mt-2.5 text-[30px] leading-tight font-semibold tracking-tight text-[var(--gr-ink-1)] tabular-nums"
             data-testid="atlas-completed-sessions"
           >
             {mergedBrief.completedSessions}
-            <span className="ml-1 text-xs font-normal text-[var(--fs-text-muted)]">次</span>
+            <span className="ml-1.5 text-[14px] font-normal text-[var(--gr-ink-3)]">次</span>
           </p>
-          <p className="mt-1 text-xs text-[var(--fs-text-secondary)]">
-            平均单次 {averageSessionMinutes} 分钟
+          <p className="mt-1.5 text-[13.5px] text-[var(--gr-ink-2)] tabular-nums">
+            {mergedBrief.completedSessions > 0
+              ? `平均单次 ${averageSessionMinutes} 分钟`
+              : '计划总时长 ' + mergedBrief.totalPlannedMinutes + ' 分钟'}
           </p>
         </div>
 
-        <div className="px-5 py-4">
-          <div className="flex items-center justify-between text-xs text-[var(--fs-text-muted)]">
+        <div className="p-6">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[var(--gr-ink-3)]">
             <span>推进完成任务</span>
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--fs-text-muted)]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--gr-ink-3)]" strokeWidth={1.5} />
           </div>
           <p
-            className="mt-2 text-2xl font-semibold tracking-tight text-[var(--fs-text)] tabular-nums"
+            className="mt-2.5 text-[30px] leading-tight font-semibold tracking-tight text-[var(--gr-ink-1)] tabular-nums"
             data-testid="atlas-completed-tasks"
           >
             {mergedBrief.completedTasks}
-            <span className="ml-1 text-xs font-normal text-[var(--fs-text-muted)]">项</span>
+            <span className="ml-1.5 text-[14px] font-normal text-[var(--gr-ink-3)]">项</span>
           </p>
-          <p className="mt-1 text-xs text-[var(--fs-text-secondary)]">已计入本周阶段交付</p>
+          <p className="mt-1.5 text-[13.5px] text-[var(--gr-ink-2)] tabular-nums">
+            乐观纠偏系数 {mergedBrief.optimismRatio.toFixed(2)}×
+          </p>
         </div>
 
-        <div className="border-l border-[var(--fs-border)] px-5 py-4 lg:border-l-0">
-          <div className="flex items-center justify-between text-xs text-[var(--fs-text-muted)]">
+        <div className="border-l border-[var(--gr-border)] p-6 lg:border-l-0">
+          <div className="flex items-center justify-between text-[13px] font-medium text-[var(--gr-ink-3)]">
             <span>连续专注记录</span>
-            <Flame className="h-4 w-4 shrink-0 text-[var(--fs-text-muted)]" />
+            <Flame className="h-4 w-4 shrink-0 text-[var(--gr-ink-3)]" strokeWidth={1.5} />
           </div>
           <p
-            className="mt-2 text-2xl font-semibold tracking-tight text-[var(--fs-text)] tabular-nums"
+            className="mt-2.5 text-[30px] leading-tight font-semibold tracking-tight text-[var(--gr-ink-1)] tabular-nums"
             data-testid="atlas-streak-days"
           >
             {mergedBrief.streakDays}
-            <span className="ml-1 text-xs font-normal text-[var(--fs-text-muted)]">天</span>
+            <span className="ml-1.5 text-[14px] font-normal text-[var(--gr-ink-3)]">天</span>
           </p>
-          <p className="mt-1 truncate text-xs text-[var(--fs-text-secondary)]">
+          <p className="mt-1.5 truncate text-[13.5px] text-[var(--gr-ink-2)]">
             黄金时段 {mergedBrief.topFocusWindow}
           </p>
         </div>
       </div>
 
+      {/* 诚实温暖空态引导条（当尚未有任何真实记录时呈现） */}
+      {isCompletelyEmpty ? (
+        <div
+          data-testid="atlas-empty-guide"
+          className="fs-card flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center"
+        >
+          <div className="space-y-1">
+            <h3 className="text-[17px] font-semibold text-[var(--gr-ink-1)]">
+              还没有本周期的专注记录
+            </h3>
+            <p className="text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
+              先从心流专注舱开启第一轮 5 分钟起步，入账后这里会立刻绘制真实的多目标投入流向与专注热力图。
+            </p>
+          </div>
+          {onStartFocusRequest ? (
+            <button
+              type="button"
+              onClick={onStartFocusRequest}
+              className="fs-btn-primary inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 px-4 text-[14px] font-medium"
+            >
+              <Play className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span>开启第一轮专注</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* 中部双图：左 7 列多目标投入流向桑基图 + 右 5 列近 12 周专注热力矩阵 */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <article className="fs-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <article className="fs-card flex flex-col justify-between p-6 lg:col-span-7">
           <header className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h3 className="text-sm font-semibold text-[var(--fs-text)]">多目标投入流向</h3>
-              <span className="text-xs text-[var(--fs-text-muted)]">
-                目标 → 阶段 → 实际产出 / 待推进
+              <h3 className="text-[17px] font-semibold text-[var(--gr-ink-1)]">多目标投入流向</h3>
+              <span className="text-[13px] text-[var(--gr-ink-3)]">
+                目标 → 阶段 → 已完成 / 待推进
               </span>
             </div>
-            <span className="text-xs font-medium text-[var(--fs-text-secondary)] tabular-nums">
+            <span className="text-[13.5px] font-medium text-[var(--gr-ink-2)] tabular-nums">
               {primaryGoalCount} 项主线目标
             </span>
           </header>
 
-          <div
-            ref={sankeyContainerRef}
-            className="h-[268px] w-full"
-            role="img"
-            aria-label="多目标投入流向桑基图"
-            data-testid="growth-atlas-sankey-chart"
-            data-chart-theme={resolvedTheme}
-            data-sankey-nodes={mergedBrief.sankey.nodes.length}
-            data-sankey-links={mergedBrief.sankey.links.length}
-          />
+          {hasSankeyData ? (
+            <div
+              ref={sankeyContainerRef}
+              className="h-[276px] w-full"
+              role="img"
+              aria-label="多目标投入流向桑基图"
+              data-testid="growth-atlas-sankey-chart"
+              data-chart-theme={resolvedTheme}
+              data-sankey-nodes={mergedBrief.sankey.nodes.length}
+              data-sankey-links={mergedBrief.sankey.links.length}
+            />
+          ) : (
+            <div
+              data-testid="growth-atlas-sankey-empty"
+              className="flex h-[240px] flex-col items-center justify-center rounded-[10px] border border-dashed border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-6 text-center"
+            >
+              <p className="text-[14.5px] font-medium text-[var(--gr-ink-1)]">
+                暂无目标投入流向数据
+              </p>
+              <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[var(--gr-ink-3)]">
+                创建目标并完成首轮专注入账后，各目标与阶段的真实时间流向将自动呈现。
+              </p>
+            </div>
+          )}
 
-          <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--fs-border)] pt-3 text-xs text-[var(--fs-text-muted)]">
+          <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-3 text-[13px] text-[var(--gr-ink-3)]">
             <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="h-2 w-2 rounded-full"
+                  className="h-2.5 w-2.5 rounded-full"
                   style={{ backgroundColor: palette.sankeyOutcomeDone }}
                   aria-hidden="true"
                 />
-                <span>实际产出</span>
+                <span>已完成</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span
-                  className="h-2 w-2 rounded-full"
+                  className="h-2.5 w-2.5 rounded-full"
+                  style={{ backgroundColor: palette.sankeyOutcomeInProgress }}
+                  aria-hidden="true"
+                />
+                <span>进行中</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2.5 w-2.5 rounded-full"
                   style={{ backgroundColor: palette.sankeyOutcomePending }}
                   aria-hidden="true"
                 />
@@ -559,34 +669,50 @@ export function GrowthAtlasPanel({
           </footer>
         </article>
 
-        <article className="fs-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
+        <article className="fs-card flex flex-col justify-between p-6 lg:col-span-5">
           <header className="mb-3 space-y-1">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[var(--fs-text)]">近 12 周专注热力</h3>
-              <span className="text-xs font-medium text-[var(--fs-text-secondary)] tabular-nums">
-                {heatmapStats ? `${heatmapStats.activeDays} 天活跃 · ${heatmapStats.totalMinutes} 分钟` : ''}
+              <h3 className="text-[17px] font-semibold text-[var(--gr-ink-1)]">专注节奏热力</h3>
+              <span className="text-[13.5px] font-medium text-[var(--gr-ink-2)] tabular-nums">
+                {heatmapStats
+                  ? `${heatmapStats.activeDays} 天活跃 · ${heatmapStats.totalMinutes} 分钟`
+                  : '0 天活跃'}
               </span>
             </div>
-            <p className="text-xs text-[var(--fs-text-muted)]">
+            <p className="text-[13px] text-[var(--gr-ink-3)]">
               连续专注 {mergedBrief.streakDays} 天 · 黄金时段 {mergedBrief.topFocusWindow}
             </p>
           </header>
 
-          <div
-            ref={heatmapContainerRef}
-            className="h-[224px] w-full"
-            role="img"
-            aria-label="近 12 周专注热力矩阵"
-            data-testid="growth-atlas-heatmap-chart"
-            data-chart-theme={resolvedTheme}
-            data-heatmap-days={mergedBrief.heatmap.length}
-          />
+          {hasHeatmapData ? (
+            <div
+              ref={heatmapContainerRef}
+              className="h-[236px] w-full"
+              role="img"
+              aria-label="近 12 周专注热力矩阵"
+              data-testid="growth-atlas-heatmap-chart"
+              data-chart-theme={resolvedTheme}
+              data-heatmap-days={mergedBrief.heatmap.length}
+            />
+          ) : (
+            <div
+              data-testid="growth-atlas-heatmap-empty"
+              className="flex h-[224px] flex-col items-center justify-center rounded-[10px] border border-dashed border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-6 text-center"
+            >
+              <p className="text-[14.5px] font-medium text-[var(--gr-ink-1)]">
+                暂无每日专注热力记录
+              </p>
+              <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[var(--gr-ink-3)]">
+                每天哪怕完成 1 次 5 分钟专注，都会点亮当日热力方格。
+              </p>
+            </div>
+          )}
 
-          <footer className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--fs-border)] pt-3 text-[11px] text-[var(--fs-text-muted)]">
+          <footer className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-3 text-[13px] text-[var(--gr-ink-3)]">
             <span className="tabular-nums">
               {heatmapStats
                 ? `${heatmapStats.startDate.slice(5)} 至 ${heatmapStats.endDate.slice(5)}`
-                : '近 12 周'}
+                : '近 12 周节奏'}
             </span>
             <div className="flex items-center gap-1.5" aria-label="专注强度色阶图例">
               <span>少</span>
@@ -594,7 +720,7 @@ export function GrowthAtlasPanel({
                 {palette.heatmapColors.map((color, idx) => (
                   <span
                     key={idx}
-                    className="h-2.5 w-2.5 rounded-[2px]"
+                    className="h-3 w-3 rounded-[3px]"
                     style={{ backgroundColor: color }}
                     aria-hidden="true"
                   />
@@ -606,17 +732,21 @@ export function GrowthAtlasPanel({
         </article>
       </div>
 
-      {/* 底部个人执行周报馆：杂志 / Notion 清爽排版 + 一键复制 Markdown */}
-      <article className="fs-card rounded-2xl p-6" data-testid="atlas-weekly-brief-card">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--fs-border)] pb-4">
-          <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 shrink-0 text-[var(--fs-text-muted)]" />
-            <h3 className="text-sm font-semibold text-[var(--fs-text)]">个人执行周报</h3>
-            {formattedUpdatedTime && (
-              <span className="text-xs text-[var(--fs-text-muted)] tabular-nums">
+      {/* 底部个人执行周报馆：刊物级排版 + Markdown 源码 + 一键安全复制（零 clipboard-read） */}
+      <article className="fs-card p-6" data-testid="atlas-weekly-brief-card">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--gr-border)] pb-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <FileText
+              className="h-4 w-4 shrink-0 text-[var(--gr-ink-2)]"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <h3 className="text-[18px] font-semibold text-[var(--gr-ink-1)]">个人执行周报</h3>
+            {formattedUpdatedTime ? (
+              <span className="text-[13px] text-[var(--gr-ink-3)] tabular-nums">
                 更新于 {formattedUpdatedTime}
               </span>
-            )}
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -624,7 +754,7 @@ export function GrowthAtlasPanel({
             <div
               role="tablist"
               aria-label="周报展示形式"
-              className="inline-flex h-9 items-center rounded-xl border border-[var(--fs-border)] bg-[var(--fs-surface-subtle)] p-1"
+              className="inline-flex h-10 items-center rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
             >
               {(
                 [
@@ -642,13 +772,13 @@ export function GrowthAtlasPanel({
                     aria-selected={active}
                     onClick={() => setViewMode(tab.id)}
                     className={cn(
-                      'relative inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors',
+                      'relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 text-[13.5px] font-medium transition-colors',
                       active
-                        ? 'text-[var(--fs-text)]'
-                        : 'text-[var(--fs-text-muted)] hover:text-[var(--fs-text-secondary)]',
+                        ? 'text-[var(--gr-ink-1)]'
+                        : 'text-[var(--gr-ink-2)] hover:text-[var(--gr-ink-1)]',
                     )}
                   >
-                    {active && (
+                    {active ? (
                       <motion.span
                         layoutId="fs-atlas-brief-mode"
                         transition={
@@ -656,32 +786,41 @@ export function GrowthAtlasPanel({
                             ? { duration: 0 }
                             : { type: 'spring', bounce: 0.16, duration: 0.34 }
                         }
-                        className="absolute inset-0 rounded-lg border border-[var(--fs-border-strong)] bg-[var(--fs-surface)]"
+                        className="absolute inset-0 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)]"
                         aria-hidden="true"
                       />
-                    )}
-                    <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                    ) : null}
+                    <Icon className="relative z-10 h-4 w-4 shrink-0" strokeWidth={1.5} />
                     <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* 主 CTA：严格使用 --fs-cta-bg / --fs-cta-fg（暗雾白黑字 / 浅炭黑字白） */}
+            <button
+              type="button"
+              onClick={() => setPosterOpen(true)}
+              className="fs-btn-secondary inline-flex h-10 cursor-pointer items-center gap-1.5 px-3.5 text-[13.5px] font-medium"
+            >
+              <Award className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+              <span>导出战报海报</span>
+            </button>
+
+            {/* 主 CTA：一键安全复制 Markdown 周报 */}
             <button
               type="button"
               onClick={() => void handleCopyMarkdown()}
               data-testid="copy-weekly-brief-btn"
-              className="fs-btn-primary inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium"
+              className="fs-btn-primary inline-flex h-10 cursor-pointer items-center gap-1.5 px-4 text-[13.5px] font-medium"
             >
               {copied ? (
                 <>
-                  <Check className="h-4 w-4 shrink-0" />
+                  <Check className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>已复制，可直接粘贴到 Notion / 微信</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-4 w-4 shrink-0" />
+                  <Copy className="h-4 w-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                   <span>一键复制 Markdown 周报</span>
                 </>
               )}
@@ -692,52 +831,95 @@ export function GrowthAtlasPanel({
         {viewMode === 'preview' ? (
           <div className="pt-5">
             <div className="space-y-2 pb-5">
-              <h4 className="text-[17px] font-semibold tracking-tight text-[var(--fs-text)]">
+              <h4 className="text-[18px] font-semibold tracking-tight text-[var(--gr-ink-1)]">
                 执行复盘 · {mergedBrief.weekLabel}
               </h4>
-              <p className="max-w-3xl text-sm leading-relaxed text-[var(--fs-text-secondary)]">
-                本周累计专注 {formatFocusDuration(mergedBrief.totalFocusMinutes)}，完成{' '}
-                {mergedBrief.completedSessions} 次专注段与 {mergedBrief.completedTasks}{' '}
-                项阶段任务，已连续保持 {mergedBrief.streakDays} 天投入节奏，状态最稳定的黄金时段在{' '}
-                {mergedBrief.topFocusWindow}。
+              <p className="max-w-3xl text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
+                {mergedBrief.totalFocusMinutes > 0
+                  ? `本周期累计专注 ${formatFocusDuration(mergedBrief.totalFocusMinutes)}，完成 ${mergedBrief.completedSessions} 次专注段与 ${mergedBrief.completedTasks} 项关键任务，连续保持 ${mergedBrief.streakDays} 天节奏，乐观纠偏系数 ${mergedBrief.optimismRatio.toFixed(2)}×，黄金专注时段为 ${mergedBrief.topFocusWindow}。`
+                  : '当前周期尚无已入账的专注记录。完成第一轮专注并入账后，系统会自动提炼本周亮点、节奏提醒与下周推进重点。'}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 border-t border-[var(--fs-border)] pt-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 border-t border-[var(--gr-border)] pt-5 md:grid-cols-2">
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fs-text)]">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--fs-sage)]" />
+                <div className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]"
+                    strokeWidth={1.5}
+                  />
                   <span>本周完成亮点</span>
                 </div>
-                <ul className="space-y-2.5">
-                  {mergedBrief.highlights.map((item, idx) => (
-                    <li
-                      key={`highlight-${idx}`}
-                      className="flex items-start gap-2.5 text-[13.5px] leading-6 text-[var(--fs-text-secondary)]"
-                    >
-                      <span
-                        className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fs-sage)]"
-                        aria-hidden="true"
-                      />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+                {mergedBrief.highlights.length > 0 ? (
+                  <ul className="space-y-2.5">
+                    {mergedBrief.highlights.map((item, idx) => (
+                      <li
+                        key={`highlight-${idx}`}
+                        className="flex items-start gap-2.5 text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]"
+                      >
+                        <span
+                          className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gr-emerald)]"
+                          aria-hidden="true"
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[14px] leading-[1.65] text-[var(--gr-ink-3)]">
+                    完成首个任务或一轮专注后，亮点会自动汇总在此。
+                  </p>
+                )}
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--fs-text)]">
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[var(--fs-amber)]" />
+                <div className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 text-[var(--gr-accent-text)]"
+                    strokeWidth={1.5}
+                  />
                   <span>下周推进重点</span>
                 </div>
-                <ul className="space-y-2.5">
-                  {mergedBrief.nextWeekFocus.map((item, idx) => (
+                {mergedBrief.nextWeekFocus.length > 0 ? (
+                  <ul className="space-y-2.5">
+                    {mergedBrief.nextWeekFocus.map((item, idx) => (
+                      <li
+                        key={`next-${idx}`}
+                        className="flex items-start gap-2.5 text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]"
+                      >
+                        <span
+                          className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gr-accent)]"
+                          aria-hidden="true"
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[14px] leading-[1.65] text-[var(--gr-ink-3)]">
+                    建议挑选 1 项最重要任务，用 5 分钟零阻力起步打开本周节奏。
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {mergedBrief.risks.length > 0 ? (
+              <div className="mt-5 space-y-2.5 border-t border-[var(--gr-border)] pt-5">
+                <div className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
+                  <AlertTriangle
+                    className="h-4 w-4 shrink-0 text-[var(--gr-amber)]"
+                    strokeWidth={1.5}
+                  />
+                  <span>节奏提醒</span>
+                </div>
+                <ul className="space-y-2">
+                  {mergedBrief.risks.map((item, idx) => (
                     <li
-                      key={`next-${idx}`}
-                      className="flex items-start gap-2.5 text-[13.5px] leading-6 text-[var(--fs-text-secondary)]"
+                      key={`risk-${idx}`}
+                      className="flex items-start gap-2.5 text-[14px] leading-[1.65] text-[var(--gr-ink-2)]"
                     >
                       <span
-                        className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fs-amber)]"
+                        className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--gr-amber)]"
                         aria-hidden="true"
                       />
                       <span>{item}</span>
@@ -745,19 +927,28 @@ export function GrowthAtlasPanel({
                   ))}
                 </ul>
               </div>
-            </div>
+            ) : null}
           </div>
         ) : (
           <div className="pt-4">
             <pre
               data-testid="weekly-brief-markdown-source"
-              className="fs-scroll max-h-[340px] overflow-auto rounded-xl border border-[var(--fs-border)] bg-[var(--fs-surface-subtle)] p-4 font-mono text-xs leading-6 whitespace-pre-wrap break-words text-[var(--fs-text-secondary)]"
+              className="fs-scroll max-h-[360px] overflow-auto rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-4 font-mono text-[13.5px] leading-[1.65] whitespace-pre-wrap break-words text-[var(--gr-ink-2)]"
             >
               {mergedBrief.markdown}
             </pre>
           </div>
         )}
       </article>
+
+      {/* 小红书/朋友圈级 1080×1440 高清成长战报海报生成器 */}
+      <GrowthPosterModal
+        open={posterOpen}
+        onClose={() => setPosterOpen(false)}
+        brief={mergedBrief}
+        initialTheme={resolvedTheme}
+        goalProgress={posterGoalProgress}
+      />
     </section>
   );
 }

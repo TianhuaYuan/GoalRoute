@@ -1,12 +1,19 @@
 export { FocusStationPanel } from './FocusStationPanel';
-export { DeepFocusPod } from './DeepFocusPod';
+export { DeepFocusPod, buildDynamicMicroSteps } from './DeepFocusPod';
 export { GrowthAtlasPanel } from './GrowthAtlasPanel';
+export { GrowthPosterModal, POSTER_HEIGHT, POSTER_WIDTH, renderGrowthPosterToCanvas } from './GrowthPosterModal';
 export { EcosystemSyncPanel } from './EcosystemSyncPanel';
 
 export {
   buildFallbackIcsContent,
   buildFallbackWeeklyBrief,
+  buildWebcalSubscribeUrl,
+  copyTextSafely,
+  createCalendarSubscriptionToken,
+  createEmptyWeeklyBrief,
+  dispatchDataMutated,
   exportCalendarIcs,
+  fetchUpcomingSchedule,
   fetchWeeklyBrief,
   getUpcomingScheduleItems,
   pullGitHubCommits,
@@ -16,6 +23,7 @@ export {
 export type {
   AmbientSoundKind,
   CalendarExportResult,
+  CalendarTokenResult,
   DeepFocusPodProps,
   EcosystemSyncPanelProps,
   FocusExecutionLogPayload,
@@ -29,8 +37,14 @@ export type {
   GitHubPullResult,
   GitHubPulledCommit,
   GrowthAtlasPanelProps,
+  GrowthPosterGoalProgress,
+  GrowthPosterModalProps,
   SankeyLinkItem,
   SankeyNodeItem,
+  UpcomingGoalOption,
+  UpcomingScheduleItem,
+  UpcomingScheduleResult,
   WeeklyBriefData,
+  WeeklyBriefMetrics,
   WeeklyBriefResult,
 } from './types';

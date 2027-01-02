@@ -4,6 +4,7 @@ import type {
   FocusHeatmapDay,
   FocusSessionRecord,
   FocusThemeMode,
+  GrowthPosterGoalProgress,
   SankeyLinkItem,
   SankeyNodeItem,
   WeeklyBriefData,
@@ -24,7 +25,9 @@ export interface FocusChartPalette {
   sankeyGoalColors: readonly string[];
   sankeyStageColors: readonly string[];
   sankeyOutcomeDone: string;
+  sankeyOutcomeInProgress: string;
   sankeyOutcomePending: string;
+  sankeyOutcomeBlocked: string;
   sankeyOutcomeDefault: string;
   linkOpacity: number;
   linkEmphasisOpacity: number;
@@ -32,47 +35,56 @@ export interface FocusChartPalette {
   heatmapColors: readonly [string, string, string, string, string];
 }
 
+/**
+ * 100% 严格对齐 src/shared/styles/tokens.css 的 Midnight Atelier / Editorial Warm Ivory 令牌。
+ */
 export function getFocusChartPalette(theme: FocusThemeMode): FocusChartPalette {
   if (theme === 'light') {
     return {
       surfaceBg: '#FFFFFF',
-      textPrimary: '#171717',
-      textSecondary: '#57595F',
-      textMuted: '#787B82',
-      tooltipBg: 'rgba(255, 255, 255, 0.97)',
-      tooltipBorder: 'rgba(23, 23, 23, 0.10)',
-      tooltipText: '#171717',
-      tooltipSubtext: '#57595F',
-      nodeBorder: 'rgba(23, 23, 23, 0.08)',
-      sankeyGoalColors: ['#5B697A', '#73688E', '#547D6C', '#9E7850', '#585A63'],
-      sankeyStageColors: ['#667586', '#5F8475', '#A68057', '#7C7296', '#64666F'],
-      sankeyOutcomeDone: '#467B63',
-      sankeyOutcomePending: '#A97E49',
-      sankeyOutcomeDefault: '#5B6977',
-      linkOpacity: 0.22,
-      linkEmphasisOpacity: 0.46,
-      heatmapColors: ['#EFEFEF', '#D4E6DC', '#9EC7B3', '#619D81', '#347258'],
+      textPrimary: '#181716',
+      textSecondary: '#4B4843',
+      textMuted: '#66625B',
+      tooltipBg: 'rgba(255, 255, 255, 0.98)',
+      tooltipBorder: 'rgba(24, 23, 22, 0.14)',
+      tooltipText: '#181716',
+      tooltipSubtext: '#4B4843',
+      nodeBorder: 'rgba(24, 23, 22, 0.10)',
+      // Editorial Warm Ivory --gr-chart-1..5
+      sankeyGoalColors: ['#A83D1B', '#4338CA', '#046C4E', '#2563EB', '#BE123C'],
+      sankeyStageColors: ['#C2532B', '#584FD6', '#0E8A65', '#3B82F6', '#D42A54'],
+      sankeyOutcomeDone: '#046C4E',
+      sankeyOutcomeInProgress: '#2563EB',
+      sankeyOutcomePending: '#9A4306',
+      sankeyOutcomeBlocked: '#BE123C',
+      sankeyOutcomeDefault: '#4B4843',
+      linkOpacity: 0.24,
+      linkEmphasisOpacity: 0.48,
+      heatmapColors: ['#F3EFE9', '#D6EDE3', '#96D1BA', '#3FA17E', '#046C4E'],
     };
   }
 
   return {
-    surfaceBg: '#17181B',
-    textPrimary: '#F0F0F2',
-    textSecondary: '#A2A5AF',
-    textMuted: '#767A84',
-    tooltipBg: 'rgba(22, 23, 27, 0.96)',
-    tooltipBorder: 'rgba(255, 255, 255, 0.12)',
-    tooltipText: '#F3F3F4',
-    tooltipSubtext: '#A2A5AF',
-    nodeBorder: 'rgba(255, 255, 255, 0.10)',
-    sankeyGoalColors: ['#7E8B9B', '#9589B3', '#6F9A87', '#C49A6C', '#64646E'],
-    sankeyStageColors: ['#6D7B8B', '#668E7C', '#B48C61', '#877CA4', '#64646E'],
-    sankeyOutcomeDone: '#6F9A87',
-    sankeyOutcomePending: '#C49A6C',
-    sankeyOutcomeDefault: '#7E8B9B',
-    linkOpacity: 0.26,
-    linkEmphasisOpacity: 0.54,
-    heatmapColors: ['#22242A', '#223931', '#2E5849', '#417F69', '#64A88E'],
+    surfaceBg: '#141822',
+    textPrimary: '#F4F6FA',
+    textSecondary: '#B8C0D0',
+    textMuted: '#8E99AD',
+    tooltipBg: 'rgba(20, 24, 34, 0.97)',
+    tooltipBorder: 'rgba(226, 232, 240, 0.18)',
+    tooltipText: '#F4F6FA',
+    tooltipSubtext: '#B8C0D0',
+    nodeBorder: 'rgba(226, 232, 240, 0.14)',
+    // Midnight Atelier --gr-chart-1..5
+    sankeyGoalColors: ['#F5A623', '#818CF8', '#34D399', '#60A5FA', '#FB7185'],
+    sankeyStageColors: ['#FBBF49', '#A5B4FC', '#4ADE80', '#93C5FD', '#FDA4AF'],
+    sankeyOutcomeDone: '#34D399',
+    sankeyOutcomeInProgress: '#60A5FA',
+    sankeyOutcomePending: '#F5A623',
+    sankeyOutcomeBlocked: '#FB7185',
+    sankeyOutcomeDefault: '#818CF8',
+    linkOpacity: 0.28,
+    linkEmphasisOpacity: 0.56,
+    heatmapColors: ['#1C2130', '#1E3A34', '#215B4C', '#298B6E', '#34D399'],
   };
 }
 
@@ -108,7 +120,7 @@ function resolveNodeDepth(node: SankeyNodeItem): number | undefined {
 function resolveDepthLabel(depth: number | undefined): string {
   if (depth === 0) return '目标';
   if (depth === 1) return '阶段';
-  if (depth === 2) return '产出';
+  if (depth === 2) return '结果';
   return '节点';
 }
 
@@ -119,7 +131,13 @@ function pickSankeyNodeColor(
   palette: FocusChartPalette,
 ): string {
   if (depth === 2 || node.category === 'outcome') {
-    if (/待继续|待推进|待处理|待补|待定|阻塞|延期|未完|跟进|缓冲/u.test(node.name)) {
+    if (/受阻|阻塞|延期|风险/u.test(node.name)) {
+      return palette.sankeyOutcomeBlocked;
+    }
+    if (/进行中|推进中/u.test(node.name)) {
+      return palette.sankeyOutcomeInProgress;
+    }
+    if (/待开始|待继续|待推进|待处理|待补|待定|未完|缓冲/u.test(node.name)) {
       return palette.sankeyOutcomePending;
     }
     if (/产出|完成|交付|沉淀|落地|达成|通过|收官/u.test(node.name)) {
@@ -178,7 +196,6 @@ export function sanitizeSankeyGraph(sankey: WeeklyBriefData['sankey']): Sanitize
     }
   }
 
-  // Merge duplicate edges and guard against self-loops or DAG cycles
   const mergedLinks = new Map<string, SankeyLinkItem>();
   for (const rawLink of sankey.links) {
     const source = rawLink.source.trim();
@@ -206,7 +223,6 @@ export function sanitizeSankeyGraph(sankey: WeeklyBriefData['sankey']): Sanitize
   const safeLinks: SankeyLinkItem[] = [];
 
   for (const link of mergedLinks.values()) {
-    // Reject edge if adding source -> target creates a cycle
     if (hasPath(adjacency, link.target, link.source)) {
       continue;
     }
@@ -223,6 +239,59 @@ export function sanitizeSankeyGraph(sankey: WeeklyBriefData['sankey']): Sanitize
     nodes: [...nodeMap.values()],
     links: safeLinks,
   };
+}
+
+export function deriveGoalProgressFromSankey(
+  sankey: WeeklyBriefData['sankey'],
+): GrowthPosterGoalProgress[] {
+  const { nodes, links } = sanitizeSankeyGraph(sankey);
+  const goalNames = nodes
+    .filter((node) => resolveNodeDepth(node) === 0)
+    .map((node) => node.name);
+
+  if (goalNames.length === 0) return [];
+
+  const stageDoneRatio = new Map<string, number>();
+  const stageOutTotal = new Map<string, number>();
+  const stageDoneTotal = new Map<string, number>();
+
+  for (const link of links) {
+    const targetNode = nodes.find((n) => n.name === link.target);
+    if (targetNode && resolveNodeDepth(targetNode) === 2) {
+      stageOutTotal.set(link.source, (stageOutTotal.get(link.source) ?? 0) + link.value);
+      if (/完成|产出|交付|达成/u.test(link.target)) {
+        stageDoneTotal.set(link.source, (stageDoneTotal.get(link.source) ?? 0) + link.value);
+      }
+    }
+  }
+
+  for (const [stage, total] of stageOutTotal.entries()) {
+    stageDoneRatio.set(stage, total > 0 ? (stageDoneTotal.get(stage) ?? 0) / total : 0.65);
+  }
+
+  const goalTotals = goalNames.map((goalName) => {
+    const outgoing = links.filter((link) => link.source === goalName);
+    let totalMinutes = 0;
+    let completedMinutes = 0;
+    for (const edge of outgoing) {
+      totalMinutes += edge.value;
+      const ratio = stageDoneRatio.get(edge.target) ?? 0.65;
+      completedMinutes += Math.round(edge.value * ratio);
+    }
+    const progressPercent =
+      totalMinutes > 0 ? Math.min(100, Math.max(8, Math.round((completedMinutes / totalMinutes) * 100))) : 0;
+    return {
+      title: goalName,
+      minutes: totalMinutes,
+      completedMinutes,
+      progressPercent,
+    };
+  });
+
+  return goalTotals
+    .filter((item) => item.minutes > 0)
+    .sort((a, b) => b.minutes - a.minutes)
+    .slice(0, 4);
 }
 
 export function buildFocusSankeyOption(
@@ -266,13 +335,13 @@ export function buildFocusSankeyOption(
       backgroundColor: palette.tooltipBg,
       borderColor: palette.tooltipBorder,
       borderWidth: 1,
-      padding: [10, 12],
+      padding: [10, 14],
       textStyle: {
         color: palette.tooltipText,
-        fontSize: 12,
-        lineHeight: 18,
+        fontSize: 13,
+        lineHeight: 20,
       },
-      extraCssText: 'border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);',
+      extraCssText: 'border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);',
       formatter: (params: unknown) => {
         const item = params as {
           dataType?: 'edge' | 'node';
@@ -287,9 +356,9 @@ export function buildFocusSankeyOption(
           const target = escapeHtml(item.data.target);
           const durationHint = minutes >= 60 ? `（${formatFocusDuration(minutes)}）` : '';
           return [
-            `<div style="font-weight:500;color:${palette.tooltipText};">从 ${source} 流向 ${target} · 投入 ${minutes} 分钟</div>`,
+            `<div style="font-weight:500;font-size:13.5px;color:${palette.tooltipText};">从 ${source} 流向 ${target} · 投入 ${minutes} 分钟</div>`,
             durationHint
-              ? `<div style="margin-top:2px;font-size:11px;color:${palette.tooltipSubtext};">折合 ${durationHint.slice(1, -1)}</div>`
+              ? `<div style="margin-top:3px;font-size:13px;color:${palette.tooltipSubtext};">折合 ${durationHint.slice(1, -1)}</div>`
               : '',
           ].join('');
         }
@@ -298,20 +367,20 @@ export function buildFocusSankeyOption(
         const minutes = Math.round(item.value ?? 0);
         const depthTag = resolveDepthLabel(depthLookup.get(nodeName));
         return [
-          `<div style="font-weight:500;color:${palette.tooltipText};">${escapeHtml(nodeName)}</div>`,
-          `<div style="margin-top:2px;font-size:11px;color:${palette.tooltipSubtext};">${depthTag} · 累计投入 ${minutes} 分钟（${formatFocusDuration(minutes)}）</div>`,
+          `<div style="font-weight:500;font-size:13.5px;color:${palette.tooltipText};">${escapeHtml(nodeName)}</div>`,
+          `<div style="margin-top:3px;font-size:13px;color:${palette.tooltipSubtext};">${depthTag} · 累计投入 ${minutes} 分钟（${formatFocusDuration(minutes)}）</div>`,
         ].join('');
       },
     },
     series: [
       {
         type: 'sankey',
-        left: 8,
-        right: 108,
+        left: 4,
+        right: 84,
         top: 12,
         bottom: 12,
-        nodeWidth: 11,
-        nodeGap: 14,
+        nodeWidth: 12,
+        nodeGap: 16,
         nodeAlign: 'justify',
         layoutIterations: 32,
         draggable: false,
@@ -322,7 +391,7 @@ export function buildFocusSankeyOption(
             depth: 0,
             label: {
               position: 'right',
-              width: 152,
+              width: 210,
               overflow: 'truncate',
             },
           },
@@ -330,7 +399,7 @@ export function buildFocusSankeyOption(
             depth: 1,
             label: {
               position: 'right',
-              width: 132,
+              width: 148,
               overflow: 'truncate',
             },
           },
@@ -338,7 +407,7 @@ export function buildFocusSankeyOption(
             depth: 2,
             label: {
               position: 'right',
-              width: 96,
+              width: 82,
               overflow: 'truncate',
             },
           },
@@ -348,9 +417,9 @@ export function buildFocusSankeyOption(
           position: 'right',
           distance: 8,
           color: palette.textPrimary,
-          fontSize: 12,
+          fontSize: 13,
           fontWeight: 500,
-          width: 128,
+          width: 168,
           overflow: 'truncate',
         },
         lineStyle: {
@@ -394,7 +463,6 @@ function resolveHeatmapAnchorDate(heatmap: FocusHeatmapDay[], today?: string | D
   }
 
   if (!latest) return now;
-  // Support deterministic historical fixtures while keeping live views anchored to today
   if (now.diff(latest, 'day') > 7) {
     return latest;
   }
@@ -402,7 +470,7 @@ function resolveHeatmapAnchorDate(heatmap: FocusHeatmapDay[], today?: string | D
 }
 
 function mondayOfWeek(date: dayjs.Dayjs): dayjs.Dayjs {
-  const isoDayOffset = (date.day() + 6) % 7; // Mon=0 ... Sun=6
+  const isoDayOffset = (date.day() + 6) % 7;
   return date.subtract(isoDayOffset, 'day').startOf('day');
 }
 
@@ -503,7 +571,6 @@ export function buildFocusHeatmapOption(
     }
   }
 
-  // Build week column headers (show month label cleanly only where each month begins)
   const weekLabels: string[] = [];
   let prevMonth = -1;
   for (let weekIdx = 0; weekIdx < HEATMAP_WEEKS; weekIdx += 1) {
@@ -518,7 +585,6 @@ export function buildFocusHeatmapOption(
     }
   }
 
-  // Data tuple: [weekIdx, dayIdx, level, minutes, sessions, dateStr]
   const matrixData: Array<[number, number, number, number, number, string]> = [];
   for (let weekIdx = 0; weekIdx < HEATMAP_WEEKS; weekIdx += 1) {
     for (let dayIdx = 0; dayIdx < 7; dayIdx += 1) {
@@ -540,13 +606,13 @@ export function buildFocusHeatmapOption(
       backgroundColor: palette.tooltipBg,
       borderColor: palette.tooltipBorder,
       borderWidth: 1,
-      padding: [8, 12],
+      padding: [10, 14],
       textStyle: {
         color: palette.tooltipText,
-        fontSize: 12,
-        lineHeight: 18,
+        fontSize: 13,
+        lineHeight: 20,
       },
-      extraCssText: 'border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);',
+      extraCssText: 'border-radius: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);',
       formatter: (params: unknown) => {
         const item = params as {
           value?: [number, number, number, number, number, string];
@@ -560,16 +626,16 @@ export function buildFocusHeatmapOption(
             ? `专注 ${minutes} 分钟 · ${sessions} 次记录`
             : '当日暂无专注记录';
         return [
-          `<div style="font-weight:500;color:${palette.tooltipText};">${escapeHtml(dateStr)}（周${weekday}）</div>`,
-          `<div style="margin-top:2px;font-size:11px;color:${palette.tooltipSubtext};">${detail}</div>`,
+          `<div style="font-weight:500;font-size:13.5px;color:${palette.tooltipText};">${escapeHtml(dateStr)}（周${weekday}）</div>`,
+          `<div style="margin-top:3px;font-size:13px;color:${palette.tooltipSubtext};">${detail}</div>`,
         ].join('');
       },
     },
     grid: {
-      left: 26,
-      right: 4,
-      top: 22,
-      bottom: 4,
+      left: 30,
+      right: 6,
+      top: 26,
+      bottom: 6,
       containLabel: false,
     },
     xAxis: {
@@ -581,8 +647,8 @@ export function buildFocusHeatmapOption(
       splitLine: { show: false },
       axisLabel: {
         interval: 0,
-        color: palette.textMuted,
-        fontSize: 11,
+        color: palette.textSecondary,
+        fontSize: 13,
         margin: 8,
       },
     },
@@ -594,8 +660,8 @@ export function buildFocusHeatmapOption(
       axisTick: { show: false },
       splitLine: { show: false },
       axisLabel: {
-        color: palette.textMuted,
-        fontSize: 11,
+        color: palette.textSecondary,
+        fontSize: 13,
         margin: 10,
         formatter: (value: string, index: number) =>
           index === 0 || index === 2 || index === 4 || index === 6 ? value : '',
@@ -618,13 +684,13 @@ export function buildFocusHeatmapOption(
         type: 'heatmap',
         data: matrixData,
         itemStyle: {
-          borderRadius: 3,
+          borderRadius: 4,
           borderColor: cellGapColor,
           borderWidth: 3,
         },
         emphasis: {
           itemStyle: {
-            borderColor: palette.textSecondary,
+            borderColor: palette.textPrimary,
             borderWidth: 1.5,
           },
         },
@@ -645,8 +711,10 @@ export function formatWeeklyBriefMarkdown(brief: WeeklyBriefData): string {
     '',
     '## 本周投入概览',
     `- 累计专注时长：${brief.totalFocusMinutes} 分钟（${formatFocusDuration(brief.totalFocusMinutes)}）`,
+    `- 计划总时长：${brief.totalPlannedMinutes} 分钟`,
     `- 完成专注段：${brief.completedSessions} 次`,
     `- 推进完成任务：${brief.completedTasks} 项`,
+    `- 乐观纠偏系数：${brief.optimismRatio.toFixed(2)}×`,
     `- 连续专注记录：${brief.streakDays} 天`,
     `- 黄金专注时段：${brief.topFocusWindow}`,
   ];
@@ -669,22 +737,25 @@ export function formatWeeklyBriefMarkdown(brief: WeeklyBriefData): string {
     }
   }
 
-  lines.push('', '## 本周完成亮点');
   if (brief.highlights.length > 0) {
+    lines.push('', '## 本周完成亮点');
     for (const item of brief.highlights) {
       lines.push(`- ${item}`);
     }
-  } else {
-    lines.push('- 保持了稳定的专注节奏，继续按计划推进。');
   }
 
-  lines.push('', '## 下周推进重点');
+  if (brief.risks.length > 0) {
+    lines.push('', '## 节奏提醒');
+    for (const item of brief.risks) {
+      lines.push(`- ${item}`);
+    }
+  }
+
   if (brief.nextWeekFocus.length > 0) {
+    lines.push('', '## 下周推进重点');
     for (const item of brief.nextWeekFocus) {
       lines.push(`- ${item}`);
     }
-  } else {
-    lines.push('- 延续当前目标主线，优先攻克高价值核心任务。');
   }
 
   return lines.join('\n');
@@ -707,10 +778,7 @@ function computeStreakEndingAt(
   return streak;
 }
 
-function upsertSankeyNode(
-  nodes: SankeyNodeItem[],
-  candidate: SankeyNodeItem,
-): void {
+function upsertSankeyNode(nodes: SankeyNodeItem[], candidate: SankeyNodeItem): void {
   if (!nodes.some((n) => n.name === candidate.name)) {
     nodes.push(candidate);
   }
@@ -745,7 +813,10 @@ export function mergeSessionsIntoBrief(
     };
   }
 
-  // Deduplicate sessions by id
+  // Only locally persisted sessions need optimistic accumulation; API-persisted
+  // sessions are refreshed directly via goalroute:data-mutated -> fetchWeeklyBrief.
+  // However, we still merge any recentSession whose id hasn't been accounted for locally
+  // when passed in standalone / offline contexts.
   const uniqueSessions: FocusSessionRecord[] = [];
   const seenIds = new Set<string>();
   for (const session of recentSessions) {
@@ -789,7 +860,7 @@ export function mergeSessionsIntoBrief(
       (node) =>
         (resolveNodeDepth(node) === 2 || node.category === 'outcome') &&
         /产出|完成|交付|沉淀|落地|达成/u.test(node.name),
-    )?.name ?? '本周实际产出';
+    )?.name ?? '已完成';
 
   const addedHighlights: string[] = [];
   let latestSessionDateStr = dayjs().format('YYYY-MM-DD');
@@ -824,7 +895,6 @@ export function mergeSessionsIntoBrief(
       });
     }
 
-    // Merge into 3-layer Sankey: goal -> stage -> outcome
     const goalName = session.goalTitle.trim() || '日常专注投入';
     upsertSankeyNode(nextNodes, { name: goalName, depth: 0, category: 'goal' });
 
@@ -837,7 +907,7 @@ export function mergeSessionsIntoBrief(
     const outcomeName =
       defaultOutcomeNode !== stageName && defaultOutcomeNode !== goalName
         ? defaultOutcomeNode
-        : '本周实际产出';
+        : '已完成';
     upsertSankeyNode(nextNodes, { name: outcomeName, depth: 2, category: 'outcome' });
 
     incrementSankeyLink(nextLinks, goalName, stageName, minutes);

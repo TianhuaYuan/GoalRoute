@@ -16,7 +16,7 @@ import type {
 interface TabConfig {
   id: FocusStationTab;
   label: string;
-  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  icon: ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 }
 
 const STATION_TABS: readonly TabConfig[] = [
@@ -84,31 +84,31 @@ export function FocusStationPanel({
 
   return (
     <section
-      className={cn('fs-root w-full space-y-6', className)}
-      data-fs-theme={resolvedTheme}
+      className={cn('fs-root w-full space-y-6', resolvedTheme, className)}
+      data-theme={resolvedTheme}
       aria-label="心流专注站"
     >
       <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[22px] font-semibold tracking-tight text-[var(--fs-text)]">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[28px] leading-[1.25] font-semibold tracking-tight text-[var(--gr-ink-1)]">
               心流专注站
             </h1>
-            {sessionAddedMinutes > 0 && (
-              <span className="inline-flex items-center rounded-full border border-[var(--fs-sage-border)] bg-[var(--fs-sage-soft)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--fs-sage)] tabular-nums">
+            {sessionAddedMinutes > 0 ? (
+              <span className="inline-flex items-center rounded-full border border-[var(--gr-emerald-border)] bg-[var(--gr-emerald-soft)] px-3 py-0.5 text-[13px] font-medium text-[var(--gr-emerald)] tabular-nums">
                 本次已入账 +{sessionAddedMinutes} 分钟
               </span>
-            )}
+            ) : null}
           </div>
-          <p className="text-[13px] text-[var(--fs-text-secondary)]">
-            沉下心完成眼前的这一段，把每一次专注沉淀成看得见的成长脉络。
+          <p className="text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
+            沉下心完成眼前的这一段，把每一次专注沉淀成看得见的成长脉络与战报海报。
           </p>
         </div>
 
         <nav
           role="tablist"
           aria-label="心流专注站视图切换"
-          className="inline-flex h-10 w-fit max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--fs-border)] bg-[var(--fs-surface-subtle)] p-1"
+          className="inline-flex h-11 w-fit max-w-full items-center gap-1 overflow-x-auto rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
         >
           {STATION_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -123,13 +123,13 @@ export function FocusStationPanel({
                 aria-controls={`fs-tabpanel-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'relative inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium transition-colors',
+                  'relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] px-3.5 text-[13.5px] font-medium transition-colors',
                   isActive
-                    ? 'text-[var(--fs-text)]'
-                    : 'text-[var(--fs-text-secondary)] hover:text-[var(--fs-text)]',
+                    ? 'text-[var(--gr-ink-1)]'
+                    : 'text-[var(--gr-ink-2)] hover:text-[var(--gr-ink-1)]',
                 )}
               >
-                {isActive && (
+                {isActive ? (
                   <motion.span
                     layoutId="fs-station-active-tab"
                     transition={
@@ -137,20 +137,20 @@ export function FocusStationPanel({
                         ? { duration: 0.01 }
                         : { type: 'spring', bounce: 0.16, duration: 0.34 }
                     }
-                    className="absolute inset-0 rounded-lg border border-[var(--fs-border-strong)] bg-[var(--fs-surface)]"
+                    className="absolute inset-0 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)]"
                   />
-                )}
+                ) : null}
                 <span className="relative z-10 inline-flex items-center gap-1.5">
-                  <Icon className="h-4 w-4" aria-hidden={true} />
+                  <Icon className="h-4 w-4" strokeWidth={1.5} aria-hidden={true} />
                   <span>{tab.label}</span>
-                  {tab.id === 'atlas' && recentSessions.length > 0 && (
+                  {tab.id === 'atlas' && recentSessions.length > 0 ? (
                     <span
-                      className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--fs-sage-soft)] px-1 text-[11px] font-medium text-[var(--fs-sage)] tabular-nums"
+                      className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--gr-emerald-soft)] px-1.5 text-[13px] font-medium text-[var(--gr-emerald)] tabular-nums"
                       aria-label={`新增 ${recentSessions.length} 条专注记录`}
                     >
                       {recentSessions.length}
                     </span>
-                  )}
+                  ) : null}
                 </span>
               </button>
             );
@@ -168,7 +168,7 @@ export function FocusStationPanel({
         transition={prefersReducedMotion ? { duration: 0.01 } : { duration: 0.18 }}
         className="min-w-0"
       >
-        {activeTab === 'pod' && (
+        {activeTab === 'pod' ? (
           <DeepFocusPod
             taskId={taskId}
             taskTitle={taskTitle}
@@ -178,23 +178,24 @@ export function FocusStationPanel({
             recentSessions={recentSessions}
             onSessionLogged={handleSessionLogged}
           />
-        )}
+        ) : null}
 
-        {activeTab === 'atlas' && (
+        {activeTab === 'atlas' ? (
           <GrowthAtlasPanel
             goalId={goalId}
             theme={resolvedTheme}
             recentSessions={recentSessions}
+            onStartFocusRequest={() => setActiveTab('pod')}
           />
-        )}
+        ) : null}
 
-        {activeTab === 'ecosystem' && (
+        {activeTab === 'ecosystem' ? (
           <EcosystemSyncPanel
             goalId={goalId}
             defaultUsername={defaultUsername}
             theme={resolvedTheme}
           />
-        )}
+        ) : null}
       </motion.div>
     </section>
   );

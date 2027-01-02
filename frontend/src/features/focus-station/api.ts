@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import type {
   CalendarExportResult,
+  CalendarTokenResult,
   FocusExecutionLogPayload,
   FocusHeatmapDay,
   FocusSessionRecord,
@@ -8,6 +9,9 @@ import type {
   GitHubPulledCommit,
   SankeyLinkItem,
   SankeyNodeItem,
+  UpcomingGoalOption,
+  UpcomingScheduleItem,
+  UpcomingScheduleResult,
   WeeklyBriefData,
   WeeklyBriefResult,
 } from './types';
@@ -16,9 +20,9 @@ const BASE_URL = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '
   /\/$/,
   '',
 );
-const CSRF_COOKIE = 'XSRF-TOKEN';
+const CSRF_COOKIES = ['XSRF-TOKEN', 'gr_csrf'] as const;
 const CSRF_HEADER = 'X-XSRF-TOKEN';
-const FALLBACK_HTTP_STATUSES = new Set([401, 404, 501, 503]);
+const SOFT_EMPTY_STATUSES = new Set([401, 404, 501, 503]);
 
 class FocusStationHttpError extends Error {
   readonly status: number;
@@ -30,36 +34,58 @@ class FocusStationHttpError extends Error {
   }
 }
 
-function isMockMode(): boolean {
-  const envMode = import.meta.env.VITE_DATA_SOURCE as string | undefined;
-  if (envMode === 'mock') return true;
-  if (envMode === 'api') return false;
-  return typeof __DATA_SOURCE__ !== 'undefined' && __DATA_SOURCE__ === 'mock';
+export function dispatchDataMutated(detail?: { source?: string; entity?: string }): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent('goalroute:data-mutated', { detail }));
 }
 
 function readCookie(name: string): string | null {
   if (typeof document === 'undefined' || !document.cookie) return null;
   const prefix = `${name}=`;
-  for (const part of document.cookie.split('; ')) {
-    if (part.startsWith(prefix)) {
-      return decodeURIComponent(part.slice(prefix.length));
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
     }
   }
   return null;
 }
 
+function readCsrfCookie(): string | null {
+  for (const cookieName of CSRF_COOKIES) {
+    const found = readCookie(cookieName);
+    if (found) return found;
+  }
+  return null;
+}
+
 async function ensureCsrfToken(): Promise<string | null> {
-  const existing = readCookie(CSRF_COOKIE);
+  const existing = readCsrfCookie();
   if (existing) return existing;
   try {
-    await fetch(`${BASE_URL}/auth/csrf`, {
+    const res = await fetch(`${BASE_URL}/auth/csrf`, {
       credentials: 'include',
       headers: { Accept: 'application/json' },
     });
+    const cookieAfter = readCsrfCookie();
+    if (cookieAfter) return cookieAfter;
+    if (res.ok) {
+      try {
+        const body = (await res.json()) as Record<string, unknown> | null;
+        if (body && typeof body === 'object') {
+          const fromBody = body.csrfToken ?? body.csrf_token ?? body.token;
+          if (typeof fromBody === 'string' && fromBody.trim()) {
+            return fromBody.trim();
+          }
+        }
+      } catch {
+        // Ignore non-JSON csrf response
+      }
+    }
   } catch {
     return null;
   }
-  return readCookie(CSRF_COOKIE);
+  return readCsrfCookie();
 }
 
 interface RequestOptions {
@@ -106,28 +132,11 @@ async function requestJson<T>(path: string, options: RequestOptions = {}): Promi
     const message =
       envelope?.error?.message ??
       envelope?.detail ??
-      (rawText || response.statusText || `HTTP ${response.status}`);
+      (rawText || response.statusText || `请求失败（${response.status}）`);
     throw new FocusStationHttpError(response.status, message);
   }
 
   return parsed as T;
-}
-
-function shouldFallback(error: unknown): boolean {
-  if (error instanceof FocusStationHttpError) {
-    return FALLBACK_HTTP_STATUSES.has(error.status);
-  }
-  return true;
-}
-
-function buildFallbackNotice(error: unknown): string {
-  if (error instanceof FocusStationHttpError) {
-    if (error.status === 401) {
-      return '当前未登录，已展示本地示例数据';
-    }
-    return '离线示例数据 · 连接后端后自动同步真实记录';
-  }
-  return '离线示例数据 · 连接后端后自动同步真实记录';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -169,12 +178,11 @@ function pickNumber(
 function pickStringList(
   obj: Record<string, unknown>,
   keys: string[],
-  fallback: string[],
 ): string[] {
   for (const key of keys) {
     const val = obj[key];
     if (Array.isArray(val)) {
-      const list = val
+      return val
         .map((item) => {
           if (typeof item === 'string') return item.trim();
           if (isRecord(item)) {
@@ -183,89 +191,52 @@ function pickStringList(
           return '';
         })
         .filter((item) => item.length > 0);
-      if (list.length > 0) return list;
     }
   }
-  return fallback;
+  return [];
+}
+
+/**
+ * 安全的剪贴板复制：仅调用 navigator.clipboard.writeText + 隐藏 textarea execCommand 降级，
+ * 绝不触发 clipboard-read 权限弹窗。
+ */
+export async function copyTextSafely(text: string): Promise<boolean> {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function'
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fallback to hidden textarea copy
+    }
+  }
+
+  if (typeof document === 'undefined') return false;
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-9999px';
+    textarea.style.left = '-9999px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
-// 1. 成长年鉴与周报：GET /api/v1/export/weekly-brief
+// 1. 成长年鉴与周报：GET /api/v1/export/weekly-brief（0 伪造假数据）
 // ---------------------------------------------------------------------------
-
-function buildFallbackHeatmap84Days(reference = dayjs()): FocusHeatmapDay[] {
-  const days: FocusHeatmapDay[] = [];
-  // 84 天（12 周）真实感专注节律，末尾保持连续专注记录
-  for (let offset = 83; offset >= 0; offset -= 1) {
-    const date = reference.subtract(offset, 'day');
-    const dow = date.day(); // 0=周日 .. 6=周六
-    const weekIndex = Math.floor((83 - offset) / 7);
-    const wave = (offset * 7 + weekIndex * 5 + dow * 11) % 13;
-
-    let minutes = 0;
-    if (offset <= 8) {
-      // 近 9 天连续专注
-      const recentCurve = [50, 75, 45, 95, 65, 110, 40, 85, 60];
-      minutes = recentCurve[8 - offset] ?? 50;
-    } else if (dow === 0) {
-      // 周日以休整和轻度复盘为主
-      minutes = wave % 3 === 0 ? 25 : 0;
-    } else if (dow === 6) {
-      minutes = wave % 4 === 0 ? 0 : 30 + (wave % 3) * 15;
-    } else {
-      // 工作日
-      if (wave === 0 || wave === 9) {
-        minutes = 0;
-      } else if (wave <= 3) {
-        minutes = 25 + wave * 10;
-      } else if (wave <= 8) {
-        minutes = 55 + (wave - 3) * 10;
-      } else {
-        minutes = 95 + (wave - 8) * 15;
-      }
-    }
-
-    const sessions = minutes === 0 ? 0 : Math.max(1, Math.round(minutes / 30));
-    days.push({
-      date: date.format('YYYY-MM-DD'),
-      minutes,
-      sessions,
-    });
-  }
-  return days;
-}
-
-function buildFallbackSankey(): { nodes: SankeyNodeItem[]; links: SankeyLinkItem[] } {
-  const nodes: SankeyNodeItem[] = [
-    { name: 'Python 异步工程实战', depth: 0, category: 'goal' },
-    { name: '毕业设计论文写作', depth: 0, category: 'goal' },
-    { name: '算法与系统设计复习', depth: 0, category: 'goal' },
-    { name: '核心模块开发', depth: 1, category: 'stage' },
-    { name: '测试与排错验收', depth: 1, category: 'stage' },
-    { name: '实验整理与写作', depth: 1, category: 'stage' },
-    { name: '刷题与复盘整理', depth: 1, category: 'stage' },
-    { name: '已完成交付', depth: 2, category: 'outcome' },
-    { name: '待继续推进', depth: 2, category: 'outcome' },
-  ];
-
-  const links: SankeyLinkItem[] = [
-    { source: 'Python 异步工程实战', target: '核心模块开发', value: 145 },
-    { source: 'Python 异步工程实战', target: '测试与排错验收', value: 95 },
-    { source: '毕业设计论文写作', target: '实验整理与写作', value: 135 },
-    { source: '毕业设计论文写作', target: '测试与排错验收', value: 30 },
-    { source: '算法与系统设计复习', target: '刷题与复盘整理', value: 115 },
-    { source: '核心模块开发', target: '已完成交付', value: 115 },
-    { source: '核心模块开发', target: '待继续推进', value: 30 },
-    { source: '测试与排错验收', target: '已完成交付', value: 100 },
-    { source: '测试与排错验收', target: '待继续推进', value: 25 },
-    { source: '实验整理与写作', target: '已完成交付', value: 95 },
-    { source: '实验整理与写作', target: '待继续推进', value: 40 },
-    { source: '刷题与复盘整理', target: '已完成交付', value: 95 },
-    { source: '刷题与复盘整理', target: '待继续推进', value: 20 },
-  ];
-
-  return { nodes, links };
-}
 
 function formatDurationZh(totalMinutes: number): string {
   const safe = Math.max(0, Math.round(totalMinutes));
@@ -276,77 +247,78 @@ function formatDurationZh(totalMinutes: number): string {
   return `${hours} 小时 ${mins} 分钟`;
 }
 
-function buildWeeklyMarkdown(data: Omit<WeeklyBriefData, 'markdown'>): string {
-  const highlightLines = data.highlights.map((item) => `- ${item}`).join('\n');
-  const nextLines = data.nextWeekFocus.map((item) => `- ${item}`).join('\n');
-  return [
+function buildHonestWeeklyMarkdown(data: Omit<WeeklyBriefData, 'markdown'>): string {
+  const lines: string[] = [
     `# 个人执行周报（${data.weekLabel}）`,
     '',
     '## 本周投入概览',
-    `- 累计专注：${formatDurationZh(data.totalFocusMinutes)}（共 ${data.completedSessions} 次专注）`,
-    `- 完成任务：${data.completedTasks} 项关键交付`,
+    `- 累计专注：${formatDurationZh(data.totalFocusMinutes)}（共 ${data.completedSessions} 次记录）`,
+    `- 计划总时长：${formatDurationZh(data.totalPlannedMinutes)}`,
+    `- 完成任务：${data.completedTasks} 项`,
     `- 连续专注：${data.streakDays} 天`,
-    `- 黄金专注时段：${data.topFocusWindow}`,
-    '',
-    '## 本周完成亮点',
-    highlightLines,
-    '',
-    '## 下周推进重点',
-    nextLines,
-    '',
-    `> 生成时间：${dayjs(data.generatedAt).format('YYYY-MM-DD HH:mm')}`,
-  ].join('\n');
+    `- 乐观纠偏系数：${data.optimismRatio.toFixed(2)}×`,
+    `- 精力黄金窗口：${data.topFocusWindow}`,
+  ];
+
+  if (data.highlights.length > 0) {
+    lines.push('', '## 本周完成亮点', ...data.highlights.map((item) => `- ${item}`));
+  }
+  if (data.risks.length > 0) {
+    lines.push('', '## 节奏提醒', ...data.risks.map((item) => `- ${item}`));
+  }
+  if (data.nextWeekFocus.length > 0) {
+    lines.push('', '## 下周推进重点', ...data.nextWeekFocus.map((item) => `- ${item}`));
+  }
+
+  lines.push('', `> 生成时间：${dayjs(data.generatedAt).format('YYYY-MM-DD HH:mm')}`);
+  return lines.join('\n');
 }
 
-export function buildFallbackWeeklyBrief(goalId?: string): WeeklyBriefData {
+export function createEmptyWeeklyBrief(): WeeklyBriefData {
   const now = dayjs();
-  const weekStart = now.subtract(6, 'day');
-  const weekLabel = `${weekStart.format('MM 月 DD 日')} — ${now.format('MM 月 DD 日')}`;
-  const heatmap = buildFallbackHeatmap84Days(now);
-  const sankey = buildFallbackSankey();
-
-  const highlights = [
-    goalId
-      ? `围绕目标「${goalId}」完成了核心状态流转验证，并补齐关键边界回归测试。`
-      : '完成了异步任务调度器的核心状态流转与边界用例验证，主链路保持稳定通过。',
-    '整理出毕业设计第 4 章对比实验数据，并沉淀为可直接引用的表格与结论段落。',
-    '将 3 项容易拖延的大任务拆成 5 分钟起步微步，连续 9 天保持稳定专注节奏。',
-  ];
-
-  const nextWeekFocus = [
-    '收尾「测试与排错验收」剩余 25 分钟回归核对，锁定阶段里程碑交付。',
-    '利用上午 09:00–11:30 黄金窗口，优先推进第 4 章消融分析与图表定稿。',
-    '每天保留一段 25 分钟轻复盘，及时消化外部提交收件箱中的实际产出。',
-  ];
+  const periodStart = now.subtract(6, 'day');
+  const periodLabel = `${periodStart.format('YYYY-MM-DD')} ~ ${now.format('YYYY-MM-DD')}`;
+  const weekLabel = `${periodStart.format('MM 月 DD 日')} — ${now.format('MM 月 DD 日')}`;
 
   const base: Omit<WeeklyBriefData, 'markdown'> = {
     weekLabel,
+    periodLabel,
     generatedAt: now.toISOString(),
-    totalFocusMinutes: 520,
-    completedSessions: 14,
-    completedTasks: 9,
-    streakDays: 9,
-    topFocusWindow: '09:00 – 11:30',
-    highlights,
-    nextWeekFocus,
-    sankey,
-    heatmap,
+    totalFocusMinutes: 0,
+    totalPlannedMinutes: 0,
+    completedSessions: 0,
+    completedTasks: 0,
+    blockedTasks: 0,
+    optimismRatio: 1.0,
+    streakDays: 0,
+    topFocusWindow: '待积累',
+    highlights: [],
+    risks: [],
+    nextWeekFocus: [],
+    sankey: { nodes: [], links: [] },
+    heatmap: [],
   };
 
   return {
     ...base,
-    markdown: buildWeeklyMarkdown(base),
+    markdown: buildHonestWeeklyMarkdown(base),
   };
 }
 
-function normalizeSankey(
-  raw: unknown,
-  fallback: { nodes: SankeyNodeItem[]; links: SankeyLinkItem[] },
-): { nodes: SankeyNodeItem[]; links: SankeyLinkItem[] } {
-  if (!isRecord(raw)) return fallback;
+/**
+ * 兼容旧导出名：返回诚实空态基线（不再伪造 520 分钟 / 14 次 / 连续 9 天假数据）。
+ */
+export function buildFallbackWeeklyBrief(_goalId?: string): WeeklyBriefData {
+  return createEmptyWeeklyBrief();
+}
+
+function normalizeSankey(raw: unknown): { nodes: SankeyNodeItem[]; links: SankeyLinkItem[] } {
+  if (!isRecord(raw)) return { nodes: [], links: [] };
   const rawNodes = Array.isArray(raw.nodes) ? raw.nodes : [];
   const rawLinks = Array.isArray(raw.links) ? raw.links : [];
-  if (rawNodes.length === 0 || rawLinks.length === 0) return fallback;
+  if (rawNodes.length === 0 || rawLinks.length === 0) {
+    return { nodes: [], links: [] };
+  }
 
   const nodes: SankeyNodeItem[] = rawNodes
     .map((item): SankeyNodeItem | null => {
@@ -359,7 +331,16 @@ function normalizeSankey(
           ? rawCat
           : undefined;
       const depthRaw = item.depth;
-      const depth = typeof depthRaw === 'number' && Number.isFinite(depthRaw) ? depthRaw : undefined;
+      const depth =
+        typeof depthRaw === 'number' && Number.isFinite(depthRaw)
+          ? depthRaw
+          : category === 'goal'
+            ? 0
+            : category === 'stage'
+              ? 1
+              : category === 'outcome'
+                ? 2
+                : undefined;
       return { name, depth, category };
     })
     .filter((item): item is SankeyNodeItem => item !== null);
@@ -371,17 +352,16 @@ function normalizeSankey(
       const target = pickString(item, ['target', 'to']);
       const value = pickNumber(item, ['value', 'minutes', 'weight'], 0);
       if (!source || !target || value <= 0) return null;
-      return { source, target, value };
+      return { source, target, value: Math.round(value) };
     })
     .filter((item): item is SankeyLinkItem => item !== null);
 
-  if (nodes.length === 0 || links.length === 0) return fallback;
   return { nodes, links };
 }
 
-function normalizeHeatmap(raw: unknown, fallback: FocusHeatmapDay[]): FocusHeatmapDay[] {
-  if (!Array.isArray(raw) || raw.length === 0) return fallback;
-  const items: FocusHeatmapDay[] = raw
+function normalizeHeatmap(raw: unknown): FocusHeatmapDay[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  return raw
     .map((item): FocusHeatmapDay | null => {
       if (!isRecord(item)) return null;
       const date = pickString(item, ['date', 'day', 'recorded_date', 'recordedDate']);
@@ -395,7 +375,7 @@ function normalizeHeatmap(raw: unknown, fallback: FocusHeatmapDay[]): FocusHeatm
         Math.round(
           pickNumber(
             item,
-            ['sessions', 'sessionCount', 'session_count', 'count'],
+            ['count', 'sessions', 'sessionCount', 'session_count'],
             minutes > 0 ? 1 : 0,
           ),
         ),
@@ -403,13 +383,36 @@ function normalizeHeatmap(raw: unknown, fallback: FocusHeatmapDay[]): FocusHeatm
       return { date, minutes, sessions };
     })
     .filter((item): item is FocusHeatmapDay => item !== null);
-
-  return items.length > 0 ? items : fallback;
 }
 
-function normalizeWeeklyBriefResponse(raw: unknown, goalId?: string): WeeklyBriefData {
-  const fallback = buildFallbackWeeklyBrief(goalId);
-  if (!isRecord(raw)) return fallback;
+function extractGoldenWindowFromTexts(texts: string[]): string | null {
+  for (const text of texts) {
+    const match = text.match(/黄金(?:专注)?时段[：:]\s*([^\n。；;]+)/u);
+    if (match && match[1]) {
+      const cleaned = match[1].trim();
+      if (cleaned && !cleaned.includes('暂无足够样本')) {
+        return cleaned.split(/[、,，]/u)[0]?.trim() || cleaned;
+      }
+    }
+  }
+  return null;
+}
+
+function formatReadablePeriodLabel(rawPeriod: string): string {
+  const isoRange = rawPeriod.match(/^(\d{4}-\d{2}-\d{2})\s*[~—-]\s*(\d{4}-\d{2}-\d{2})$/);
+  if (isoRange) {
+    const start = dayjs(isoRange[1]);
+    const end = dayjs(isoRange[2]);
+    if (start.isValid() && end.isValid()) {
+      return `${start.format('MM 月 DD 日')} — ${end.format('MM 月 DD 日')}`;
+    }
+  }
+  return rawPeriod;
+}
+
+function normalizeWeeklyBriefResponse(raw: unknown): WeeklyBriefData {
+  const empty = createEmptyWeeklyBrief();
+  if (!isRecord(raw)) return empty;
 
   const root = isRecord(raw.data)
     ? raw.data
@@ -417,7 +420,11 @@ function normalizeWeeklyBriefResponse(raw: unknown, goalId?: string): WeeklyBrie
       ? raw.brief
       : raw;
 
-  const summary = isRecord(root.summary) ? root.summary : root;
+  const metricsObj = isRecord(root.metrics)
+    ? root.metrics
+    : isRecord(root.summary)
+      ? root.summary
+      : root;
 
   const sankeySource = isRecord(root.sankey)
     ? root.sankey
@@ -426,389 +433,411 @@ function normalizeWeeklyBriefResponse(raw: unknown, goalId?: string): WeeklyBrie
         links: root.sankeyLinks ?? root.sankey_links,
       };
 
+  const heatmap = normalizeHeatmap(
+    root.heatmap ?? root.focusHeatmap ?? root.focus_heatmap ?? root.dailyActivity,
+  );
+  const heatmapSessions = heatmap.reduce((sum, item) => sum + item.sessions, 0);
+
+  const rawPeriodLabel = pickString(
+    root,
+    ['periodLabel', 'period_label', 'weekLabel', 'week_label', 'period', 'range'],
+    empty.periodLabel,
+  );
+  const weekLabel = formatReadablePeriodLabel(rawPeriodLabel);
+
+  const totalFocusMinutes = Math.max(
+    0,
+    Math.round(
+      pickNumber(
+        metricsObj,
+        [
+          'totalActualMinutes',
+          'total_actual_minutes',
+          'totalFocusMinutes',
+          'total_focus_minutes',
+          'totalMinutes',
+          'total_minutes',
+        ],
+        0,
+      ),
+    ),
+  );
+
+  const totalPlannedMinutes = Math.max(
+    0,
+    Math.round(
+      pickNumber(
+        metricsObj,
+        ['totalPlannedMinutes', 'total_planned_minutes', 'plannedMinutes', 'planned_minutes'],
+        0,
+      ),
+    ),
+  );
+
+  const explicitSessions = pickNumber(
+    metricsObj,
+    ['completedSessions', 'completed_sessions', 'sessionCount', 'session_count', 'logCount'],
+    -1,
+  );
+  const completedSessions = Math.max(
+    0,
+    Math.round(explicitSessions >= 0 ? explicitSessions : heatmapSessions),
+  );
+
+  const completedTasks = Math.max(
+    0,
+    Math.round(
+      pickNumber(
+        metricsObj,
+        ['completedTasks', 'completed_tasks', 'taskCount', 'task_count'],
+        0,
+      ),
+    ),
+  );
+
+  const blockedTasks = Math.max(
+    0,
+    Math.round(pickNumber(metricsObj, ['blockedTasks', 'blocked_tasks'], 0)),
+  );
+
+  const rawOptimism = pickNumber(
+    metricsObj,
+    ['optimismRatio', 'optimism_ratio'],
+    1.0,
+  );
+  const optimismRatio = Number.isFinite(rawOptimism) && rawOptimism > 0 ? rawOptimism : 1.0;
+
+  const streakDays = Math.max(
+    0,
+    Math.round(pickNumber(metricsObj, ['streakDays', 'streak_days', 'streak'], 0)),
+  );
+
+  const highlights = pickStringList(root, [
+    'highlights',
+    'completedHighlights',
+    'completed_highlights',
+    'wins',
+  ]);
+  const risks = pickStringList(root, ['risks', 'warnings', 'riskAlerts', 'risk_alerts']);
+  const nextWeekFocus = pickStringList(root, [
+    'nextWeekFocus',
+    'next_week_focus',
+    'upcomingFocus',
+    'upcoming_focus',
+    'nextSteps',
+  ]);
+
+  const rawMarkdown = pickString(root, [
+    'markdown',
+    'markdownReport',
+    'markdown_report',
+    'content',
+  ]);
+
+  const explicitWindow = pickString(metricsObj, [
+    'topFocusWindow',
+    'top_focus_window',
+    'goldenWindow',
+    'golden_window',
+  ]) || pickString(root, ['topFocusWindow', 'top_focus_window', 'goldenWindow', 'golden_window']);
+
+  const topFocusWindow =
+    explicitWindow ||
+    extractGoldenWindowFromTexts([...highlights, rawMarkdown]) ||
+    '待积累';
+
   const base: Omit<WeeklyBriefData, 'markdown'> = {
-    weekLabel: pickString(root, ['weekLabel', 'week_label', 'period', 'range'], fallback.weekLabel),
+    weekLabel,
+    periodLabel: rawPeriodLabel,
     generatedAt: pickString(
       root,
       ['generatedAt', 'generated_at', 'updatedAt', 'updated_at'],
-      fallback.generatedAt,
+      empty.generatedAt,
     ),
-    totalFocusMinutes: Math.max(
-      0,
-      Math.round(
-        pickNumber(
-          summary,
-          ['totalFocusMinutes', 'total_focus_minutes', 'totalMinutes', 'total_minutes'],
-          fallback.totalFocusMinutes,
-        ),
-      ),
-    ),
-    completedSessions: Math.max(
-      0,
-      Math.round(
-        pickNumber(
-          summary,
-          ['completedSessions', 'completed_sessions', 'sessionCount', 'session_count'],
-          fallback.completedSessions,
-        ),
-      ),
-    ),
-    completedTasks: Math.max(
-      0,
-      Math.round(
-        pickNumber(
-          summary,
-          ['completedTasks', 'completed_tasks', 'taskCount', 'task_count'],
-          fallback.completedTasks,
-        ),
-      ),
-    ),
-    streakDays: Math.max(
-      0,
-      Math.round(pickNumber(summary, ['streakDays', 'streak_days', 'streak'], fallback.streakDays)),
-    ),
-    topFocusWindow: pickString(
-      summary,
-      ['topFocusWindow', 'top_focus_window', 'goldenWindow', 'golden_window'],
-      fallback.topFocusWindow,
-    ),
-    highlights: pickStringList(
-      root,
-      ['highlights', 'completedHighlights', 'completed_highlights', 'wins'],
-      fallback.highlights,
-    ),
-    nextWeekFocus: pickStringList(
-      root,
-      ['nextWeekFocus', 'next_week_focus', 'upcomingFocus', 'upcoming_focus', 'nextSteps'],
-      fallback.nextWeekFocus,
-    ),
-    sankey: normalizeSankey(sankeySource, fallback.sankey),
-    heatmap: normalizeHeatmap(
-      root.heatmap ?? root.focusHeatmap ?? root.focus_heatmap ?? root.dailyActivity,
-      fallback.heatmap,
-    ),
+    totalFocusMinutes,
+    totalPlannedMinutes,
+    completedSessions,
+    completedTasks,
+    blockedTasks,
+    optimismRatio,
+    streakDays,
+    topFocusWindow,
+    highlights,
+    risks,
+    nextWeekFocus,
+    sankey: normalizeSankey(sankeySource),
+    heatmap,
   };
 
-  const rawMarkdown = pickString(root, ['markdown', 'markdownReport', 'markdown_report', 'content']);
   return {
     ...base,
-    markdown: rawMarkdown || buildWeeklyMarkdown(base),
+    markdown: rawMarkdown || buildHonestWeeklyMarkdown(base),
   };
 }
 
-export async function fetchWeeklyBrief(goalId?: string): Promise<WeeklyBriefResult> {
-  if (isMockMode()) {
-    return {
-      data: buildFallbackWeeklyBrief(goalId),
-      source: 'demo',
-      notice: '离线示例数据 · 连接后端后自动同步真实周报',
-    };
-  }
+export async function fetchWeeklyBrief(goalId?: string, days = 7): Promise<WeeklyBriefResult> {
+  const params = new URLSearchParams();
+  if (days && days !== 7) params.set('days', String(days));
+  if (goalId) params.set('goalId', goalId);
+  const query = params.toString() ? `?${params.toString()}` : '';
 
-  const query = goalId ? `?goalId=${encodeURIComponent(goalId)}` : '';
   try {
     const raw = await requestJson<unknown>(`/export/weekly-brief${query}`);
+    const data = normalizeWeeklyBriefResponse(raw);
     return {
-      data: normalizeWeeklyBriefResponse(raw, goalId),
+      data,
       source: 'api',
     };
   } catch (error) {
-    if (shouldFallback(error)) {
-      return {
-        data: buildFallbackWeeklyBrief(goalId),
-        source: 'demo',
-        notice: buildFallbackNotice(error),
-      };
+    if (error instanceof FocusStationHttpError && !SOFT_EMPTY_STATUSES.has(error.status)) {
+      throw error;
     }
-    throw error;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 2. GitHub 公开提交同步：POST /api/v1/connectors/github/pull
-// ---------------------------------------------------------------------------
-
-function hashString(input: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-function makeShortSha(seed: string): string {
-  const hex = hashString(seed).toString(16).padStart(8, '0');
-  return hex.slice(0, 7);
-}
-
-function buildFallbackGitHubCommits(username: string): GitHubPulledCommit[] {
-  const cleanUser = username.trim() || 'TianhuaYuan';
-  const now = dayjs();
-
-  if (cleanUser.toLowerCase() === 'tianhuayuan') {
-    return [
-      {
-        id: 'gh_pull_tianhua_1',
-        repo: `${cleanUser}/GoalRoute`,
-        sha: 'a4c92f1',
-        message: 'feat(focus): 完善心流专注舱计时节奏与执行日志入账联动',
-        committedAt: now.subtract(38, 'minute').toISOString(),
-        estimatedMinutes: 45,
-        url: `https://github.com/${cleanUser}/GoalRoute/commit/a4c92f1`,
-        inboxStatus: 'pending',
-      },
-      {
-        id: 'gh_pull_tianhua_2',
-        repo: `${cleanUser}/GoalRoute`,
-        sha: '7e18d0b',
-        message: 'refactor(scheduler): 整理多目标排期冲突检测与边界单元测试',
-        committedAt: now.subtract(3, 'hour').subtract(15, 'minute').toISOString(),
-        estimatedMinutes: 35,
-        url: `https://github.com/${cleanUser}/GoalRoute/commit/7e18d0b`,
-        inboxStatus: 'pending',
-      },
-      {
-        id: 'gh_pull_tianhua_3',
-        repo: `${cleanUser}/async-task-lab`,
-        sha: '3b95e64',
-        message: 'test(worker): 补齐并发取消与幂等重试覆盖率至 94%',
-        committedAt: now.subtract(1, 'day').subtract(2, 'hour').toISOString(),
-        estimatedMinutes: 50,
-        url: `https://github.com/${cleanUser}/async-task-lab/commit/3b95e64`,
-        inboxStatus: 'pending',
-      },
-      {
-        id: 'gh_pull_tianhua_4',
-        repo: `${cleanUser}/thesis-experiments`,
-        sha: 'c8210af',
-        message: 'docs(eval): 更新第 4 章消融对比数据与复现脚本说明',
-        committedAt: now.subtract(2, 'day').subtract(4, 'hour').toISOString(),
-        estimatedMinutes: 30,
-        url: `https://github.com/${cleanUser}/thesis-experiments/commit/c8210af`,
-        inboxStatus: 'pending',
-      },
-    ];
-  }
-
-  const templates = [
-    {
-      repoSuffix: 'workspace-core',
-      message: 'feat: 优化核心任务流状态同步并补充边界校验',
-      offsetMinutes: 42,
-      estimatedMinutes: 40,
-    },
-    {
-      repoSuffix: 'workspace-core',
-      message: 'test: 新增关键服务路径集成测试与回归用例',
-      offsetMinutes: 215,
-      estimatedMinutes: 30,
-    },
-    {
-      repoSuffix: 'study-notes',
-      message: 'docs: 整理本周复盘要点与阶段里程碑清单',
-      offsetMinutes: 1520,
-      estimatedMinutes: 25,
-    },
-  ];
-
-  return templates.map((tpl, index) => {
-    const sha = makeShortSha(`${cleanUser}:${tpl.repoSuffix}:${index}`);
-    const repo = `${cleanUser}/${tpl.repoSuffix}`;
+    const notice =
+      error instanceof FocusStationHttpError && error.status === 401
+        ? '登录后即可自动同步你的个人成长年鉴与专注周报'
+        : '暂未获取到历史专注记录，开启第一轮专注后会在这里实时记录';
     return {
-      id: `gh_pull_${cleanUser.toLowerCase()}_${index + 1}`,
-      repo,
-      sha,
-      message: tpl.message,
-      committedAt: now.subtract(tpl.offsetMinutes, 'minute').toISOString(),
-      estimatedMinutes: tpl.estimatedMinutes,
-      url: `https://github.com/${repo}/commit/${sha}`,
-      inboxStatus: 'pending',
+      data: createEmptyWeeklyBrief(),
+      source: 'empty',
+      notice,
     };
-  });
-}
-
-function normalizeGitHubCommit(
-  raw: unknown,
-  username: string,
-  index: number,
-): GitHubPulledCommit | null {
-  if (!isRecord(raw)) return null;
-  const rawSha = pickString(raw, ['sha', 'commitSha', 'commit_sha', 'hash'], makeShortSha(`${username}:${index}`));
-  const sha = rawSha.slice(0, 7);
-  const repo = pickString(
-    raw,
-    ['repo', 'repository', 'repoName', 'repo_name', 'fullName', 'full_name'],
-    `${username}/public-repo`,
-  );
-  const message = pickString(
-    raw,
-    ['message', 'commitMessage', 'commit_message', 'title', 'summary'],
-    '同步公开代码提交记录',
-  );
-  const committedAt = pickString(
-    raw,
-    ['committedAt', 'committed_at', 'timestamp', 'createdAt', 'created_at', 'date'],
-    new Date().toISOString(),
-  );
-  const estimatedMinutes = Math.max(
-    5,
-    Math.round(
-      pickNumber(
-        raw,
-        ['estimatedMinutes', 'estimated_minutes', 'observedMinutes', 'observed_minutes', 'minutes'],
-        25,
-      ),
-    ),
-  );
-  const rawStatus = pickString(raw, ['inboxStatus', 'inbox_status', 'status'], 'pending').toLowerCase();
-  const inboxStatus: 'pending' | 'confirmed' = rawStatus === 'confirmed' ? 'confirmed' : 'pending';
-  const url = pickString(raw, ['url', 'htmlUrl', 'html_url', 'commitUrl', 'commit_url']);
-  const id = pickString(
-    raw,
-    ['id', 'recordId', 'record_id', 'commitId', 'commit_id'],
-    `gh_${sha}_${index}`,
-  );
-
-  return {
-    id,
-    repo,
-    sha,
-    message,
-    committedAt,
-    estimatedMinutes,
-    url: url || undefined,
-    inboxStatus,
-  };
-}
-
-function extractCommitArray(raw: unknown): unknown[] {
-  if (Array.isArray(raw)) return raw;
-  if (!isRecord(raw)) return [];
-  const candidates = [
-    raw.commits,
-    raw.items,
-    raw.records,
-    raw.events,
-    isRecord(raw.data) ? raw.data.commits : undefined,
-    isRecord(raw.data) ? raw.data.items : undefined,
-    isRecord(raw.data) ? raw.data.records : undefined,
-  ];
-  for (const candidate of candidates) {
-    if (Array.isArray(candidate)) return candidate;
   }
+}
+
+// ---------------------------------------------------------------------------
+// 2. 近期排期与活跃目标：GET /api/v1/export/upcoming-schedule（0 写死假日程）
+// ---------------------------------------------------------------------------
+
+function formatDayLabel(dueDate?: string | null): string {
+  if (!dueDate) return '近期安排';
+  const target = dayjs(dueDate);
+  if (!target.isValid()) return dueDate;
+  const diff = target.startOf('day').diff(dayjs().startOf('day'), 'day');
+  if (diff < 0) return `已逾期 ${Math.abs(diff)} 天`;
+  if (diff === 0) return '今天';
+  if (diff === 1) return '明天';
+  if (diff === 2) return '后天';
+  return target.format('MM 月 DD 日');
+}
+
+function normalizeUpcomingSchedule(raw: unknown): {
+  goals: UpcomingGoalOption[];
+  items: UpcomingScheduleItem[];
+} {
+  if (!isRecord(raw)) return { goals: [], items: [] };
+  const root = isRecord(raw.data) ? raw.data : raw;
+
+  const rawItems = Array.isArray(root.items)
+    ? root.items
+    : Array.isArray(root.tasks)
+      ? root.tasks
+      : [];
+
+  const rawGoals = Array.isArray(root.goals) ? root.goals : [];
+
+  const goalTitleLookup = new Map<string, string>();
+  const goals: UpcomingGoalOption[] = [];
+
+  for (const rawGoal of rawGoals) {
+    if (!isRecord(rawGoal)) continue;
+    const id = pickString(rawGoal, ['goalId', 'goal_id', 'id', 'publicId', 'public_id']);
+    const title = pickString(rawGoal, ['title', 'goalTitle', 'goal_title', 'name']);
+    if (!id || !title) continue;
+    goalTitleLookup.set(id, title);
+    const taskCount = Math.max(
+      0,
+      Math.round(pickNumber(rawGoal, ['taskCount', 'task_count', 'totalTasks', 'total_tasks'], 0)),
+    );
+    const completedTaskCount = Math.max(
+      0,
+      Math.round(
+        pickNumber(
+          rawGoal,
+          ['completedTaskCount', 'completed_task_count', 'completedTasks', 'completed_tasks'],
+          0,
+        ),
+      ),
+    );
+    const rawPct = pickNumber(
+      rawGoal,
+      ['progressPercent', 'progress_percent', 'completionPercent'],
+      taskCount > 0 ? Math.round((completedTaskCount / taskCount) * 100) : 0,
+    );
+    goals.push({
+      id,
+      title,
+      category: pickString(rawGoal, ['category', 'domain']) || undefined,
+      taskCount,
+      completedTaskCount,
+      progressPercent: Math.min(100, Math.max(0, Math.round(rawPct))),
+    });
+  }
+
+  const items: UpcomingScheduleItem[] = [];
+  for (let idx = 0; idx < rawItems.length; idx += 1) {
+    const rawItem = rawItems[idx];
+    if (!isRecord(rawItem)) continue;
+    const taskId = pickString(
+      rawItem,
+      ['taskId', 'task_id', 'id', 'publicId', 'public_id'],
+      `upcoming-${idx + 1}`,
+    );
+    const title = pickString(rawItem, ['title', 'taskTitle', 'task_title', 'name']);
+    if (!title) continue;
+
+    const goalId = pickString(rawItem, ['goalId', 'goal_id'], 'goal-default');
+    const goalTitle =
+      pickString(rawItem, ['goalTitle', 'goal_title']) ||
+      goalTitleLookup.get(goalId) ||
+      '进行中的目标';
+    const stageTitle = pickString(rawItem, ['stageTitle', 'stage_title']) || undefined;
+    const status = pickString(rawItem, ['status'], 'TODO').toUpperCase();
+    const dueDate = pickString(rawItem, ['dueDate', 'due_date', 'scheduledDate', 'date']) || null;
+    const durationMinutes = Math.max(
+      5,
+      Math.round(
+        pickNumber(
+          rawItem,
+          ['plannedMinutes', 'planned_minutes', 'durationMinutes', 'duration_minutes', 'minutes'],
+          25,
+        ),
+      ),
+    );
+    const dayLabel =
+      pickString(rawItem, ['dayLabel', 'day_label']) || formatDayLabel(dueDate);
+    const timeRange =
+      pickString(rawItem, ['timeRange', 'time_range']) ||
+      (dueDate ? `截止 ${dayjs(dueDate).isValid() ? dayjs(dueDate).format('MM/DD') : dueDate}` : '灵活安排');
+    const priority = pickString(rawItem, ['priority']) || undefined;
+
+    items.push({
+      id: taskId,
+      taskId,
+      goalId,
+      goalTitle,
+      stageTitle,
+      title,
+      status,
+      dueDate,
+      dayLabel,
+      timeRange,
+      durationMinutes,
+      priority,
+    });
+  }
+
+  // If backend returned items without explicit goals array, synthesize active goal filters from items.
+  if (goals.length === 0 && items.length > 0) {
+    const grouped = new Map<string, { title: string; total: number; done: number }>();
+    for (const item of items) {
+      const current = grouped.get(item.goalId) ?? {
+        title: item.goalTitle,
+        total: 0,
+        done: 0,
+      };
+      current.total += 1;
+      if (item.status === 'COMPLETED') current.done += 1;
+      grouped.set(item.goalId, current);
+    }
+    for (const [id, info] of grouped.entries()) {
+      goals.push({
+        id,
+        title: info.title,
+        taskCount: info.total,
+        completedTaskCount: info.done,
+        progressPercent: info.total > 0 ? Math.round((info.done / info.total) * 100) : 0,
+      });
+    }
+  }
+
+  return { goals, items };
+}
+
+export async function fetchUpcomingSchedule(goalId?: string): Promise<UpcomingScheduleResult> {
+  const query = goalId ? `?goalId=${encodeURIComponent(goalId)}` : '';
+  try {
+    const raw = await requestJson<unknown>(`/export/upcoming-schedule${query}`);
+    const parsed = normalizeUpcomingSchedule(raw);
+    return {
+      ...parsed,
+      source: 'api',
+    };
+  } catch (error) {
+    if (error instanceof FocusStationHttpError && !SOFT_EMPTY_STATUSES.has(error.status)) {
+      throw error;
+    }
+    return {
+      goals: [],
+      items: [],
+      source: 'empty',
+      notice: '暂未获取到待办排期，创建目标任务后会在这里自动同步',
+    };
+  }
+}
+
+/**
+ * 兼容旧导出名：返回空数组，绝不伪造写死假日程。
+ */
+export function getUpcomingScheduleItems(): UpcomingScheduleItem[] {
   return [];
 }
 
-export async function pullGitHubCommits(username: string): Promise<GitHubPullResult> {
-  const normalizedUsername = username.trim() || 'TianhuaYuan';
-  const nowIso = new Date().toISOString();
-
-  if (isMockMode()) {
-    return {
-      username: normalizedUsername,
-      pulledAt: nowIso,
-      commits: buildFallbackGitHubCommits(normalizedUsername),
-      source: 'demo',
-      notice: '离线示例数据 · 连接后端后将直接同步 GitHub 实时公开事件',
-    };
-  }
-
-  try {
-    const raw = await requestJson<unknown>('/connectors/github/pull', {
-      method: 'POST',
-      body: { username: normalizedUsername },
-    });
-    const commitItems = extractCommitArray(raw)
-      .map((item, idx) => normalizeGitHubCommit(item, normalizedUsername, idx))
-      .filter((item): item is GitHubPulledCommit => item !== null);
-
-    return {
-      username: normalizedUsername,
-      pulledAt:
-        isRecord(raw)
-          ? pickString(raw, ['pulledAt', 'pulled_at', 'syncedAt', 'synced_at'], nowIso)
-          : nowIso,
-      commits: commitItems,
-      source: 'api',
-    };
-  } catch (error) {
-    if (shouldFallback(error)) {
-      return {
-        username: normalizedUsername,
-        pulledAt: nowIso,
-        commits: buildFallbackGitHubCommits(normalizedUsername),
-        source: 'demo',
-        notice: buildFallbackNotice(error),
-      };
-    }
-    throw error;
-  }
-}
-
 // ---------------------------------------------------------------------------
-// 3. 日历行程导出：GET /api/v1/export/calendar.ics
+// 3. 日历订阅令牌与 .ics 导出：POST /api/v1/integrations/tokens & GET /api/v1/export/calendar.ics
 // ---------------------------------------------------------------------------
 
-export interface UpcomingScheduleItem {
-  id: string;
-  dayLabel: string;
-  timeRange: string;
-  title: string;
-  goalTitle: string;
-  durationMinutes: number;
-  offsetDays: number;
-  startHour: number;
-  startMinute: number;
+export async function createCalendarSubscriptionToken(
+  name = '日历永久订阅令牌',
+): Promise<CalendarTokenResult> {
+  const raw = await requestJson<unknown>('/integrations/tokens', {
+    method: 'POST',
+    body: {
+      name: name.trim() || '日历永久订阅令牌',
+      scope: 'calendar_ics',
+    },
+  });
+
+  const obj = isRecord(raw) && isRecord(raw.data) ? raw.data : isRecord(raw) ? raw : {};
+  const plainToken = pickString(obj, ['plainToken', 'plain_token', 'token']);
+  if (!plainToken) {
+    throw new Error('未能获取专属日历订阅令牌，请稍后重试');
+  }
+
+  dispatchDataMutated({ source: 'focus-station', entity: 'calendar_token' });
+
+  return {
+    tokenId: pickString(obj, ['tokenId', 'token_id', 'id'], `pat_${Date.now().toString(36)}`),
+    name: pickString(obj, ['name'], name),
+    scope: pickString(obj, ['scope'], 'calendar_ics'),
+    tokenPrefix: pickString(obj, ['tokenPrefix', 'token_prefix'], plainToken.slice(0, 12)),
+    plainToken,
+    createdAt: pickString(obj, ['createdAt', 'created_at']) || undefined,
+  };
 }
 
-export function getUpcomingScheduleItems(): UpcomingScheduleItem[] {
-  return [
-    {
-      id: 'focus-slot-1',
-      dayLabel: '今天上午',
-      timeRange: '09:30 – 10:15',
-      title: '完成异步调度边界测试与回归验证',
-      goalTitle: 'Python 异步工程实战',
-      durationMinutes: 45,
-      offsetDays: 0,
-      startHour: 9,
-      startMinute: 30,
-    },
-    {
-      id: 'focus-slot-2',
-      dayLabel: '明天上午',
-      timeRange: '09:30 – 10:15',
-      title: '整理第 4 章消融对比表格与文字结论',
-      goalTitle: '毕业设计论文写作',
-      durationMinutes: 45,
-      offsetDays: 1,
-      startHour: 9,
-      startMinute: 30,
-    },
-    {
-      id: 'focus-slot-3',
-      dayLabel: '后天晚间',
-      timeRange: '20:00 – 20:25',
-      title: '复盘系统设计高频题与缓存一致性笔记',
-      goalTitle: '算法与系统设计复习',
-      durationMinutes: 25,
-      offsetDays: 2,
-      startHour: 20,
-      startMinute: 0,
-    },
-    {
-      id: 'focus-slot-4',
-      dayLabel: '本周末',
-      timeRange: '15:00 – 15:25',
-      title: '核对本周执行周报并调整下周专注安排',
-      goalTitle: '每周复盘与节奏校准',
-      durationMinutes: 25,
-      offsetDays: 3,
-      startHour: 15,
-      startMinute: 0,
-    },
-  ];
+export function buildWebcalSubscribeUrl(options: {
+  token?: string;
+  goalIds?: string[];
+  host?: string;
+}): string {
+  const resolvedHost =
+    options.host?.trim() ||
+    (typeof window !== 'undefined' && window.location.host
+      ? window.location.host
+      : 'goalroute.local');
+  const params = new URLSearchParams();
+  if (options.token?.trim()) {
+    params.set('token', options.token.trim());
+  }
+  const cleanGoalIds = (options.goalIds ?? []).map((id) => id.trim()).filter(Boolean);
+  if (cleanGoalIds.length > 0) {
+    params.set('goalIds', cleanGoalIds.join(','));
+  }
+  const qs = params.toString();
+  const basePath = BASE_URL.startsWith('http')
+    ? BASE_URL.replace(/^https?:\/\//i, 'webcal://')
+    : `webcal://${resolvedHost}${BASE_URL.startsWith('/') ? BASE_URL : `/${BASE_URL}`}`;
+  return `${basePath}/export/calendar.ics${qs ? `?${qs}` : ''}`;
 }
 
 function escapeIcsText(value: string): string {
@@ -819,10 +848,9 @@ function escapeIcsText(value: string): string {
     .replace(/;/g, '\\;');
 }
 
-export function buildFallbackIcsContent(): string {
+export function buildFallbackIcsContent(items: UpcomingScheduleItem[] = []): string {
   const baseDate = dayjs();
   const dtStamp = baseDate.format('YYYYMMDDTHHmmss');
-  const slots = getUpcomingScheduleItems();
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -830,26 +858,24 @@ export function buildFallbackIcsContent(): string {
     'PRODID:-//GoalRoute//Focus Station//CN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:GoalRoute 本周专注行程',
+    'X-WR-CALNAME:GoalRoute 个人目标日程',
     'X-WR-TIMEZONE:Asia/Shanghai',
   ];
 
-  for (const slot of slots) {
-    const start = baseDate
-      .add(slot.offsetDays, 'day')
-      .hour(slot.startHour)
-      .minute(slot.startMinute)
-      .second(0);
-    const end = start.add(slot.durationMinutes, 'minute');
-
+  for (const item of items) {
+    const targetDay = item.dueDate && dayjs(item.dueDate).isValid()
+      ? dayjs(item.dueDate)
+      : baseDate;
+    const startDate = targetDay.format('YYYYMMDD');
+    const endDate = targetDay.add(1, 'day').format('YYYYMMDD');
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${slot.id}-${start.format('YYYYMMDD')}@goalroute.local`,
+      `UID:task-${item.taskId}@goalroute.local`,
       `DTSTAMP:${dtStamp}`,
-      `DTSTART;TZID=Asia/Shanghai:${start.format('YYYYMMDDTHHmmss')}`,
-      `DTEND;TZID=Asia/Shanghai:${end.format('YYYYMMDDTHHmmss')}`,
-      `SUMMARY:${escapeIcsText(slot.title)}`,
-      `DESCRIPTION:${escapeIcsText(`所属目标：${slot.goalTitle}（计划专注 ${slot.durationMinutes} 分钟）`)}`,
+      `DTSTART;VALUE=DATE:${startDate}`,
+      `DTEND;VALUE=DATE:${endDate}`,
+      `SUMMARY:${escapeIcsText(item.title)}`,
+      `DESCRIPTION:${escapeIcsText(`所属目标：${item.goalTitle}（计划 ${item.durationMinutes} 分钟）`)}`,
       'STATUS:CONFIRMED',
       'END:VEVENT',
     );
@@ -865,13 +891,13 @@ function countIcsEvents(icsContent: string): number {
 }
 
 function parseFilenameFromHeader(header: string | null): string {
-  if (!header) return 'goalroute-schedule.ics';
+  if (!header) return 'goalroute-calendar.ics';
   const match = header.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)/i);
   if (match && match[1]) {
     const cleaned = decodeURIComponent(match[1].replace(/"/g, '').trim());
     if (cleaned.length > 0) return cleaned;
   }
-  return 'goalroute-schedule.ics';
+  return 'goalroute-calendar.ics';
 }
 
 function triggerIcsDownload(filename: string, icsContent: string): void {
@@ -901,74 +927,212 @@ function triggerIcsDownload(filename: string, icsContent: string): void {
       }, 1000);
     }
   } catch {
-    // 测试环境或受限浏览器环境下静默降级，保证主流程不受阻
+    // 测试或受限浏览器环境下静默降级
   }
 }
 
-export async function exportCalendarIcs(goalId?: string): Promise<CalendarExportResult> {
-  const defaultFilename = 'goalroute-schedule.ics';
+export async function exportCalendarIcs(
+  options?: string | { goalId?: string; goalIds?: string[]; token?: string },
+): Promise<CalendarExportResult> {
+  const params = new URLSearchParams();
+  let selectedGoalIds: string[] | undefined;
 
-  if (isMockMode()) {
-    const icsContent = buildFallbackIcsContent();
-    triggerIcsDownload(defaultFilename, icsContent);
-    return {
-      filename: defaultFilename,
-      eventCount: countIcsEvents(icsContent),
-      source: 'demo',
-      icsContent,
-      notice: '离线示例日程 · 已生成标准 .ics 日历文件',
-    };
+  if (typeof options === 'string' && options.trim()) {
+    params.set('goalId', options.trim());
+    selectedGoalIds = [options.trim()];
+  } else if (options && typeof options === 'object') {
+    const cleanIds = (options.goalIds ?? []).map((id) => id.trim()).filter(Boolean);
+    if (cleanIds.length > 0) {
+      params.set('goalIds', cleanIds.join(','));
+      selectedGoalIds = cleanIds;
+    } else if (options.goalId?.trim()) {
+      params.set('goalId', options.goalId.trim());
+      selectedGoalIds = [options.goalId.trim()];
+    }
+    if (options.token?.trim()) {
+      params.set('token', options.token.trim());
+    }
   }
 
-  const query = goalId ? `?goalId=${encodeURIComponent(goalId)}` : '';
-  try {
-    const response = await fetch(`${BASE_URL}/export/calendar.ics${query}`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: {
-        Accept: 'text/calendar, text/plain;q=0.9, */*;q=0.8',
-      },
-    });
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const response = await fetch(`${BASE_URL}/export/calendar.ics${query}`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: {
+      Accept: 'text/calendar, text/plain;q=0.9, */*;q=0.8',
+    },
+  });
 
-    if (!response.ok) {
-      throw new FocusStationHttpError(
-        response.status,
-        response.statusText || `HTTP ${response.status}`,
-      );
-    }
-
-    const icsText = await response.text();
-    if (!icsText.includes('BEGIN:VCALENDAR')) {
-      throw new FocusStationHttpError(503, '返回内容不是有效的日历文件');
-    }
-
-    const filename = parseFilenameFromHeader(response.headers.get('Content-Disposition'));
-    triggerIcsDownload(filename, icsText);
-
-    return {
-      filename,
-      eventCount: Math.max(1, countIcsEvents(icsText)),
-      source: 'api',
-      icsContent: icsText,
-    };
-  } catch (error) {
-    if (shouldFallback(error)) {
-      const icsContent = buildFallbackIcsContent();
-      triggerIcsDownload(defaultFilename, icsContent);
-      return {
-        filename: defaultFilename,
-        eventCount: countIcsEvents(icsContent),
-        source: 'demo',
-        icsContent,
-        notice: buildFallbackNotice(error),
-      };
-    }
-    throw error;
+  if (!response.ok) {
+    throw new FocusStationHttpError(
+      response.status,
+      response.status === 401
+        ? '请先登录后再导出个人日历文件'
+        : `日历文件导出失败（${response.status}）`,
+    );
   }
+
+  const icsText = await response.text();
+  if (!icsText.includes('BEGIN:VCALENDAR')) {
+    throw new FocusStationHttpError(502, '服务端返回的日历内容格式不正确');
+  }
+
+  const filename = parseFilenameFromHeader(response.headers.get('Content-Disposition'));
+  triggerIcsDownload(filename, icsText);
+
+  return {
+    filename,
+    eventCount: countIcsEvents(icsText),
+    source: 'api',
+    icsContent: icsText,
+    goalIds: selectedGoalIds,
+  };
 }
 
 // ---------------------------------------------------------------------------
-// 4. 专注入账：POST /api/v1/tasks/${taskId}/execution-logs
+// 4. GitHub 公开提交同步：POST /api/v1/connectors/github/pull
+// ---------------------------------------------------------------------------
+
+function hashString(input: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function makeShortSha(seed: string): string {
+  return hashString(seed).toString(16).padStart(8, '0').slice(0, 7);
+}
+
+function normalizeGitHubCommit(
+  raw: unknown,
+  username: string,
+  index: number,
+): GitHubPulledCommit | null {
+  if (!isRecord(raw)) return null;
+  const payload = isRecord(raw.payload) ? raw.payload : {};
+
+  const rawSha =
+    pickString(raw, ['sha', 'commitSha', 'commit_sha', 'hash']) ||
+    pickString(payload, ['headSha', 'head_sha', 'sha']) ||
+    makeShortSha(`${username}:${index}`);
+  const sha = rawSha.slice(0, 7);
+
+  const repo =
+    pickString(raw, ['repo', 'repository', 'repoName', 'repo_name', 'fullName', 'full_name']) ||
+    pickString(payload, ['repository', 'repo']) ||
+    `${username}/public-repo`;
+
+  const message =
+    pickString(payload, ['firstCommitMessage', 'pullRequestTitle']) ||
+    pickString(raw, ['message', 'commitMessage', 'commit_message', 'summary', 'title']) ||
+    '公开代码提交记录';
+
+  const committedAt =
+    pickString(payload, ['eventCreatedAt', 'event_created_at']) ||
+    pickString(raw, ['committedAt', 'committed_at', 'timestamp', 'createdAt', 'created_at', 'date']) ||
+    new Date().toISOString();
+
+  const estimatedMinutes = Math.max(
+    5,
+    Math.round(
+      pickNumber(
+        raw,
+        ['observedMinutes', 'observed_minutes', 'estimatedMinutes', 'estimated_minutes', 'minutes'],
+        25,
+      ),
+    ),
+  );
+
+  const rawStatus = pickString(raw, ['inboxStatus', 'inbox_status', 'status'], 'pending').toLowerCase();
+  const inboxStatus: 'pending' | 'confirmed' =
+    rawStatus === 'confirmed' || rawStatus === 'accepted' ? 'confirmed' : 'pending';
+
+  const url =
+    pickString(raw, ['url', 'htmlUrl', 'html_url', 'commitUrl', 'commit_url']) ||
+    pickString(payload, ['url', 'htmlUrl']);
+
+  const id = pickString(
+    raw,
+    ['recordId', 'record_id', 'id', 'commitId', 'commit_id'],
+    `gh_${sha}_${index}`,
+  );
+
+  return {
+    id,
+    repo,
+    sha,
+    message,
+    committedAt,
+    estimatedMinutes,
+    url: url || undefined,
+    inboxStatus,
+  };
+}
+
+function extractCommitArray(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (!isRecord(raw)) return [];
+  const candidates = [
+    raw.items,
+    raw.commits,
+    raw.records,
+    raw.events,
+    isRecord(raw.data) ? raw.data.items : undefined,
+    isRecord(raw.data) ? raw.data.commits : undefined,
+    isRecord(raw.data) ? raw.data.records : undefined,
+  ];
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) return candidate;
+  }
+  return [];
+}
+
+export async function pullGitHubCommits(
+  username: string,
+  goalId?: string,
+): Promise<GitHubPullResult> {
+  const normalizedUsername = username.trim();
+  if (!normalizedUsername) {
+    throw new Error('请输入有效的 GitHub 用户名');
+  }
+  const nowIso = new Date().toISOString();
+
+  const raw = await requestJson<unknown>('/connectors/github/pull', {
+    method: 'POST',
+    body: {
+      username: normalizedUsername,
+      ...(goalId ? { goalId } : {}),
+    },
+  });
+
+  const commitItems = extractCommitArray(raw)
+    .map((item, idx) => normalizeGitHubCommit(item, normalizedUsername, idx))
+    .filter((item): item is GitHubPulledCommit => item !== null);
+
+  const rawSource = isRecord(raw) ? pickString(raw, ['source'], 'api') : 'api';
+  const source: GitHubPullResult['source'] =
+    rawSource === 'github_live' || rawSource === 'fallback' ? rawSource : 'api';
+
+  dispatchDataMutated({ source: 'focus-station', entity: 'github_pull' });
+
+  return {
+    username: normalizedUsername,
+    pulledAt: isRecord(raw)
+      ? pickString(raw, ['pulledAt', 'pulled_at', 'syncedAt', 'synced_at'], nowIso)
+      : nowIso,
+    commits: commitItems,
+    source,
+    fetched: isRecord(raw) ? pickNumber(raw, ['fetched'], commitItems.length) : commitItems.length,
+    stagedNew: isRecord(raw) ? pickNumber(raw, ['stagedNew', 'staged_new'], commitItems.length) : commitItems.length,
+    duplicates: isRecord(raw) ? pickNumber(raw, ['duplicates'], 0) : 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 5. 专注入账：POST /api/v1/tasks/${taskId}/execution-logs
 // ---------------------------------------------------------------------------
 
 function createIdempotencyKey(taskId: string): string {
@@ -980,11 +1144,10 @@ function createIdempotencyKey(taskId: string): string {
 }
 
 function buildLocalSessionRecord(payload: FocusExecutionLogPayload): FocusSessionRecord {
-  const nowIso = new Date().toISOString();
   return {
     ...payload,
     id: `focus_local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-    recordedAt: nowIso,
+    recordedAt: new Date().toISOString(),
     persistedVia: 'local',
   };
 }
@@ -997,10 +1160,6 @@ export async function recordFocusExecutionLog(
     ...payload,
     actualMinutes: safeActualMinutes,
   };
-
-  if (isMockMode()) {
-    return buildLocalSessionRecord(normalizedPayload);
-  }
 
   const noteSegment = normalizedPayload.note?.trim()
     ? `；复盘：${normalizedPayload.note.trim()}`
@@ -1045,6 +1204,8 @@ export async function recordFocusExecutionLog(
       new Date().toISOString(),
     );
 
+    dispatchDataMutated({ source: 'focus-station', entity: 'execution_log' });
+
     return {
       ...normalizedPayload,
       id,
@@ -1052,9 +1213,11 @@ export async function recordFocusExecutionLog(
       persistedVia: 'api',
     };
   } catch (error) {
-    if (shouldFallback(error)) {
-      return buildLocalSessionRecord(normalizedPayload);
+    if (error instanceof FocusStationHttpError && !SOFT_EMPTY_STATUSES.has(error.status)) {
+      throw error;
     }
-    throw error;
+    const localRecord = buildLocalSessionRecord(normalizedPayload);
+    dispatchDataMutated({ source: 'focus-station', entity: 'execution_log' });
+    return localRecord;
   }
 }
