@@ -7,14 +7,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Calendar,
-  CheckCircle2,
+  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Eye,
-  Film,
   History,
-  Layers,
   Loader2,
   Lock,
   RotateCcw,
@@ -32,6 +29,7 @@ import {
 import type {
   GlassboxProposalDto,
   GoalTimelineResponse,
+  TaskStatus,
   TimelineFrame,
   TimelineSnapshotResponse,
   TimelineSnapshotTask,
@@ -44,56 +42,69 @@ function cn(...inputs: ClassValue[]): string {
 export interface AuditTimelineScrubberProps {
   goalId?: string;
   demoMode?: boolean;
+  xray?: boolean;
   onRollbackProposalCreated?: (proposal: GlassboxProposalDto) => void;
   onTimelineLoaded?: (timeline: GoalTimelineResponse) => void;
   className?: string;
 }
 
-const SNAPSHOT_STATUS_META: Record<
-  TimelineSnapshotTask['status'],
-  { label: string; className: string }
-> = {
-  COMPLETED: {
-    label: '已完成',
-    className:
-      'border-[color-mix(in_srgb,var(--gb-emerald)_42%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]',
-  },
-  IN_PROGRESS: {
-    label: '进行中',
-    className:
-      'border-[color-mix(in_srgb,var(--gb-cyan)_42%,transparent)] bg-[var(--gb-cyan-soft)] text-[var(--gb-cyan)]',
-  },
-  TODO: {
-    label: '待办',
-    className:
-      'border-[var(--gb-border-strong)] bg-[var(--gb-surface)] text-[var(--gb-text-secondary)]',
-  },
-  BLOCKED: {
-    label: '阻塞',
-    className:
-      'border-[color-mix(in_srgb,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] text-[var(--gb-crimson)]',
-  },
-};
+function getTaskStatusMeta(status: TaskStatus): {
+  label: string;
+  badgeClass: string;
+} {
+  switch (status) {
+    case 'COMPLETED':
+      return {
+        label: '已完成',
+        badgeClass:
+          'border-[color-mix(in_oklab,var(--gb-emerald)_36%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]',
+      };
+    case 'IN_PROGRESS':
+      return {
+        label: '进行中',
+        badgeClass:
+          'border-[color-mix(in_oklab,var(--gb-cyan)_36%,transparent)] bg-[var(--gb-cyan-soft)] text-[var(--gb-cyan)]',
+      };
+    case 'BLOCKED':
+      return {
+        label: '阻塞',
+        badgeClass:
+          'border-[color-mix(in_oklab,var(--gb-crimson)_40%,transparent)] bg-[var(--gb-crimson-soft)] text-[var(--gb-crimson)]',
+      };
+    case 'TODO':
+    default:
+      return {
+        label: '待办',
+        badgeClass:
+          'border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-secondary)]',
+      };
+  }
+}
 
-function priorityBadgeClass(priority: string): string {
-  const norm = priority.trim().toUpperCase();
-  if (
-    norm === '高' ||
-    norm === 'P0' ||
-    norm === 'HIGH' ||
-    norm === 'CRITICAL'
-  ) {
-    return 'border-[color-mix(in_srgb,var(--gb-crimson)_42%,transparent)] bg-[var(--gb-crimson-soft)] text-[var(--gb-crimson)]';
+function formatPriorityLabel(priority: string): string {
+  switch (priority.trim().toUpperCase()) {
+    case 'HIGH':
+    case 'P0':
+    case 'CRITICAL':
+    case '高':
+      return '高优先';
+    case 'MEDIUM':
+    case 'P1':
+    case '中':
+      return '中优先';
+    case 'LOW':
+    case 'P2':
+    case '低':
+      return '低优先';
+    default:
+      return priority || '常规';
   }
-  if (norm === '中' || norm === 'P1' || norm === 'MEDIUM') {
-    return 'border-[color-mix(in_srgb,var(--gb-amber)_42%,transparent)] bg-[var(--gb-amber-soft)] text-[var(--gb-amber)]';
-  }
-  return 'border-[var(--gb-border-strong)] bg-[var(--gb-surface)] text-[var(--gb-text-muted)]';
 }
 
 export function AuditTimelineScrubber({
   goalId = 'goal_python_8w',
   demoMode = true,
+  xray = false,
   onRollbackProposalCreated,
   onTimelineLoaded,
   className,
@@ -123,7 +134,7 @@ export function AuditTimelineScrubber({
     new Map(),
   );
 
-  // Load goal timeline frames
+  // Load real or demo timeline frames
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
@@ -155,7 +166,7 @@ export function AuditTimelineScrubber({
         setTimelineError(
           err instanceof Error
             ? err.message
-            : '加载目标版本演化时间轴失败，请稍后重试。',
+            : '加载历史版本列表失败，请稍后重试。',
         );
       })
       .finally(() => {
@@ -173,10 +184,9 @@ export function AuditTimelineScrubber({
     [timeline],
   );
   const headFrame = frames.length > 0 ? frames[frames.length - 1] : null;
-  const selectedFrame =
-    frames.length > 0
-      ? frames[Math.min(selectedIndex, frames.length - 1)]
-      : null;
+  const safeSelectedIndex =
+    frames.length > 0 ? Math.min(selectedIndex, frames.length - 1) : 0;
+  const selectedFrame = frames.length > 0 ? frames[safeSelectedIndex] : null;
 
   const headRevision = headFrame?.revision ?? null;
   const selectedRevision = selectedFrame?.revision ?? null;
@@ -185,7 +195,7 @@ export function AuditTimelineScrubber({
     selectedRevision !== null &&
     selectedRevision === headRevision;
 
-  // Fetch HEAD snapshot once per timeline so we always know exact currently-COMPLETED tasks & HEAD deltas
+  // Fetch HEAD snapshot once per timeline to know currently COMPLETED tasks
   useEffect(() => {
     if (headRevision === null) return;
     const cached = snapshotCacheRef.current.get(headRevision);
@@ -207,7 +217,7 @@ export function AuditTimelineScrubber({
         setHeadSnapshot(res);
       })
       .catch(() => {
-        // Non-fatal: fallback to selected snapshot count if HEAD fetch fails
+        // Non-fatal: falls back to active snapshot
       });
 
     return () => {
@@ -249,7 +259,7 @@ export function AuditTimelineScrubber({
         setSnapshotError(
           err instanceof Error
             ? err.message
-            : `重建版本 rev-${selectedRevision} 快照失败。`,
+            : `读取版本 v${selectedRevision} 快照失败。`,
         );
       })
       .finally(() => {
@@ -314,7 +324,7 @@ export function AuditTimelineScrubber({
     if (orphanTasks.length > 0) {
       groups.push({
         stageId: '__unassigned__',
-        title: '未归属阶段任务',
+        title: '其他任务',
         order: groups.length + 1,
         tasks: orphanTasks,
       });
@@ -327,14 +337,6 @@ export function AuditTimelineScrubber({
     () =>
       snapshot
         ? snapshot.tasks.reduce((sum, task) => sum + task.plannedMinutes, 0)
-        : 0,
-    [snapshot],
-  );
-
-  const snapshotCompletedCount = useMemo(
-    () =>
-      snapshot
-        ? snapshot.tasks.filter((task) => task.status === 'COMPLETED').length
         : 0,
     [snapshot],
   );
@@ -375,20 +377,20 @@ export function AuditTimelineScrubber({
           err.violations.some((v) => v.code === 'NO_EFFECTIVE_CHANGE');
         setRollbackError(
           isNoChange
-            ? '目标历史快照与当前正式计划无实质差异，无需生成回滚提案。'
+            ? '目标历史版本与当前正式计划内容一致，无需生成回滚提案。'
             : err.violations[0]?.message
               ? `回滚提案校验未通过：${err.violations[0].message}`
               : err.message,
         );
       } else if (err instanceof GlassboxConflictError) {
         setRollbackError(
-          '目标计划版本已发生并发更新，请先刷新时间轴后再生成回滚提案。',
+          '目标计划已发生新的变更，请刷新版本轨后重试。',
         );
       } else {
         setRollbackError(
           err instanceof Error
             ? err.message
-            : '生成安全回滚待审提案失败，请稍后重试。',
+            : '生成安全回滚提案失败，请稍后重试。',
         );
       }
     } finally {
@@ -409,419 +411,356 @@ export function AuditTimelineScrubber({
     ).length;
   }, [rollbackResult]);
 
+  const activeProgressPct =
+    frames.length > 1 ? (safeSelectedIndex / (frames.length - 1)) * 100 : 100;
+
   return (
     <section
-      aria-label="计划演化时光机"
+      aria-label="历史版本时光机"
       className={cn(
-        'gb-card gb-card-sheen flex flex-col gap-4 p-4 text-[var(--gb-text)] sm:p-5',
+        'flex flex-col gap-6 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-6 text-[var(--gb-text)]',
         className,
       )}
     >
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--gb-border)] pb-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--gb-violet)_42%,transparent)] bg-[var(--gb-violet-soft)] text-[var(--gb-violet)]">
-              <Film className="h-4 w-4" />
-            </span>
+      {/* Clean Header Bar */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--gb-border)] pb-5">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <History className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
             <h2 className="text-base font-semibold tracking-tight text-[var(--gb-text)]">
-              计划演化时光机
+              历史版本时光机
             </h2>
             {timeline && (
-              <span className="gb-nums rounded-md border border-[color-mix(in_srgb,var(--gb-emerald)_40%,transparent)] bg-[var(--gb-emerald-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--gb-emerald)]">
-                HEAD · {timeline.currentVersion}
+              <span className="gb-nums rounded-full border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--gb-text-secondary)]">
+                共 {frames.length} 个版本 · 当前 {timeline.currentVersion}
               </span>
             )}
-            <span className="gb-nums rounded-md border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--gb-text-secondary)]">
-              {frames.length} 帧审计胶片
-            </span>
           </div>
           <p className="text-xs leading-relaxed text-[var(--gb-text-secondary)]">
-            沿不可变审计版本轨拖动播放头回放历史计划快照，并编译“强制保留全部已完成任务”的安全回滚提案。
+            沿版本轨迹查看任意历史计划快照，随时安全回退并自动保留所有已完成任务。
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {selectedFrame && (
-            <span
-              className={cn(
-                'gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold',
-                isOnHead
-                  ? 'border-[color-mix(in_srgb,var(--gb-emerald)_42%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]'
-                  : 'border-[color-mix(in_srgb,var(--gb-amber)_46%,transparent)] bg-[var(--gb-amber-soft)] text-[var(--gb-amber)]',
-              )}
-            >
-              <History className="h-3.5 w-3.5" />
-              {selectedFrame.sourceVersion}
-              {isOnHead ? ' (HEAD)' : ' (历史态)'}
-            </span>
-          )}
+        <div className="flex items-center gap-2">
           {!isOnHead && frames.length > 0 && (
             <button
               type="button"
               onClick={() => handleSelectFrame(frames.length - 1)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--gb-border-strong)] bg-[var(--gb-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-emerald)] hover:text-[var(--gb-emerald)]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--gb-border-strong)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)]"
             >
-              跳回最新 HEAD
+              回到当前版本
             </button>
           )}
         </div>
       </div>
 
       {/* Graceful Real-API Degraded Fallback Banner */}
-      {!demoMode && (timeline?._degradedFallback || snapshot?._degradedFallback) && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--gb-amber)_45%,transparent)] bg-[var(--gb-amber-soft)] px-3.5 py-2 text-xs text-[var(--gb-amber)]"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              实时接口暂不可达，已优雅回退至演示数据 · 可重试
-              {(timeline?._degradedReason ?? snapshot?._degradedReason)
-                ? `（${timeline?._degradedReason ?? snapshot?._degradedReason}）`
-                : ''}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReloadNonce((n) => n + 1)}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[color-mix(in_srgb,var(--gb-amber)_50%,transparent)] bg-[var(--gb-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--gb-amber)] hover:opacity-85"
+      {!demoMode &&
+        (timeline?._degradedFallback || snapshot?._degradedFallback) && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-amber)_38%,transparent)] bg-[var(--gb-amber-soft)] px-4 py-2.5 text-xs text-[var(--gb-amber)]"
           >
-            <RotateCcw className="h-3 w-3" />
-            重试连接
-          </button>
-        </div>
-      )}
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                实时接口暂不可达，已优雅回退至演示数据 · 可重试
+                {(timeline?._degradedReason ?? snapshot?._degradedReason)
+                  ? `（${timeline?._degradedReason ?? snapshot?._degradedReason}）`
+                  : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_oklab,var(--gb-amber)_45%,transparent)] bg-[var(--gb-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--gb-amber)] hover:opacity-85"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              重试连接
+            </button>
+          </div>
+        )}
 
-      {/* Loading / Error State for Timeline */}
+      {/* Loading / Error / Empty States */}
       {isLoadingTimeline ? (
-        <div className="flex items-center justify-center gap-2 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] py-10 text-xs text-[var(--gb-text-secondary)]">
-          <Loader2 className="h-4 w-4 animate-spin text-[var(--gb-violet)]" />
-          正在重建计划版本演化胶片轨...
+        <div className="flex items-center justify-center gap-2 py-12 text-xs text-[var(--gb-text-secondary)]">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--gb-text-muted)]" />
+          正在加载历史版本记录...
         </div>
       ) : timelineError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--gb-crimson)_48%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-3 text-xs text-[var(--gb-crimson)]"
+          className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-3 text-xs text-[var(--gb-crimson)]"
         >
           <XCircle className="h-4 w-4 shrink-0" />
           <span>{timelineError}</span>
         </div>
+      ) : frames.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--gb-border-strong)] py-12 text-center">
+          <History className="h-5 w-5 text-[var(--gb-text-muted)]" />
+          <p className="mt-3 text-sm font-medium text-[var(--gb-text)]">
+            暂无历史版本记录
+          </p>
+          <p className="mt-1 text-xs text-[var(--gb-text-secondary)]">
+            每次确认计划变更后，系统会自动留存一个不可变版本快照以便随时回溯。
+          </p>
+        </div>
       ) : (
         <>
-          {/* Horizontal Cinema Filmstrip Scrubber Rail */}
-          <div className="gb-dot-grid rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] p-3.5">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <span className="gb-eyebrow">
-                Immutable Audit Filmstrip Rail · 版本演化胶片轨
-              </span>
-              <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
-                {selectedFrame
-                  ? `Frame ${selectedIndex + 1} / ${frames.length}`
-                  : ''}
-              </span>
-            </div>
-
-            {/* Hairline Horizontal Rail + Clickable Frame Cards */}
-            <div className="relative">
-              {/* Hairline connector behind cards on desktop */}
+          {/* 21st.dev Minimal Horizontal Timeline Rail */}
+          <div className="space-y-5">
+            {/* Horizontal 1px Hairline Rail + Interactive Node Markers */}
+            <div className="overflow-x-auto pb-1">
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-4 top-1/2 hidden h-px -translate-y-1/2 bg-[var(--gb-border-strong)] lg:block"
-              />
-
-              <div
-                role="list"
-                aria-label="版本胶片帧列表"
-                className="relative grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+                className="mx-auto px-6 py-7"
+                style={{
+                  minWidth:
+                    frames.length > 7 ? `${frames.length * 76}px` : '280px',
+                }}
               >
-                {frames.map((frame, idx) => {
-                  const isSelected = idx === selectedIndex;
-                  const isFrameHead = idx === frames.length - 1;
-                  const isConfirmation = frame.actor === 'CONFIRMATION';
+                <div
+                  role="list"
+                  aria-label="历史版本节点列表"
+                  className={cn(
+                    'gb-rail-track',
+                    frames.length === 1 && 'justify-center',
+                  )}
+                >
+                  {/* High-contrast progress fill along the 1px rail */}
+                  {frames.length > 1 && (
+                    <motion.div
+                      aria-hidden="true"
+                      initial={false}
+                      animate={{ width: `${activeProgressPct}%` }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="pointer-events-none absolute top-1/2 left-0 h-[1.5px] -translate-y-1/2 bg-[var(--gb-text)]"
+                    />
+                  )}
 
-                  return (
-                    <button
-                      key={frame.revision}
-                      type="button"
-                      role="listitem"
-                      aria-pressed={isSelected}
-                      onClick={() => handleSelectFrame(idx)}
-                      style={{
-                        boxShadow: isSelected
-                          ? 'var(--gb-shadow-glow-cyan)'
-                          : undefined,
-                      }}
-                      className={cn(
-                        'relative flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border p-2.5 text-left transition-all',
-                        isSelected
-                          ? 'border-[var(--gb-cyan)] bg-[var(--gb-surface-elevated)]'
-                          : 'border-[var(--gb-border)] bg-[var(--gb-surface)] hover:border-[var(--gb-border-strong)]',
-                      )}
-                    >
-                      {isSelected && (
-                        <motion.span
-                          layoutId="gb-timeline-playhead"
-                          transition={{
-                            duration: 0.24,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          aria-hidden="true"
-                          className="absolute inset-x-3 -top-px h-0.5 rounded-full bg-[var(--gb-cyan)] shadow-[0_0_10px_var(--gb-cyan)]"
-                        />
-                      )}
+                  {frames.map((frame, idx) => {
+                    const isActive = idx === safeSelectedIndex;
+                    const isReached = idx < safeSelectedIndex;
+                    const isHead = idx === frames.length - 1;
 
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="gb-nums inline-flex items-center gap-1 text-xs font-bold text-[var(--gb-text)]">
-                          <span
-                            className={cn(
-                              'h-1.5 w-1.5 rounded-full',
-                              isSelected
-                                ? 'bg-[var(--gb-cyan)] shadow-[0_0_6px_var(--gb-cyan)]'
-                                : isFrameHead
-                                  ? 'bg-[var(--gb-emerald)]'
-                                  : 'bg-[var(--gb-text-muted)]',
-                            )}
-                          />
-                          {frame.sourceVersion}
-                          {isFrameHead && (
-                            <span className="rounded bg-[var(--gb-emerald-soft)] px-1 py-0.2 text-[9px] font-bold text-[var(--gb-emerald)]">
-                              HEAD
-                            </span>
+                    return (
+                      <div
+                        key={frame.revision}
+                        role="listitem"
+                        className="relative z-10 flex items-center justify-center"
+                      >
+                        {isHead && (
+                          <span className="pointer-events-none absolute bottom-full mb-2 text-[10px] font-medium whitespace-nowrap text-[var(--gb-emerald)]">
+                            当前
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          data-active={isActive ? 'true' : 'false'}
+                          aria-pressed={isActive}
+                          aria-label={`选择版本 v${frame.revision} ${frame.label}`}
+                          onClick={() => handleSelectFrame(idx)}
+                          className={cn(
+                            'gb-rail-node',
+                            isReached &&
+                              '!border-[var(--gb-text-secondary)] !bg-[var(--gb-text-secondary)]',
                           )}
-                        </span>
-                        <span className="gb-nums rounded bg-[var(--gb-surface-subtle)] px-1.5 py-0.5 text-[10px] text-[var(--gb-text-secondary)]">
-                          ±{frame.changedCount}
-                        </span>
-                      </div>
+                        />
 
-                      <div className="line-clamp-1 text-xs font-medium text-[var(--gb-text)]">
-                        {frame.label}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-1 pt-0.5 text-[10px]">
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium',
-                            isConfirmation
-                              ? 'bg-[var(--gb-violet-soft)] text-[var(--gb-violet)]'
-                              : 'bg-[var(--gb-amber-soft)] text-[var(--gb-amber)]',
+                            'gb-nums pointer-events-none absolute top-full mt-2 text-[11px] whitespace-nowrap transition-colors',
+                            isActive
+                              ? 'font-semibold text-[var(--gb-text)]'
+                              : 'text-[var(--gb-text-muted)]',
                           )}
                         >
-                          {isConfirmation ? (
-                            <ShieldCheck className="h-2.5 w-2.5 shrink-0" />
-                          ) : (
-                            <User className="h-2.5 w-2.5 shrink-0" />
-                          )}
-                          <span className="gb-nums text-[9.5px]">
-                            {frame.actor}
-                          </span>
-                        </span>
-                        <span className="gb-nums text-[var(--gb-text-muted)]">
-                          {dayjs(frame.createdAt).format('MM-DD')}
+                          {xray ? frame.sourceVersion : `v${frame.revision}`}
                         </span>
                       </div>
-                    </button>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            {/* Synchronized Precision Scrubber Range Slider + Step Controls */}
-            <div className="mt-3.5 flex flex-col gap-2.5 border-t border-[var(--gb-border)] pt-3">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  aria-label="上一版本"
-                  disabled={selectedIndex <= 0}
-                  onClick={() => handleStep(-1)}
-                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--gb-border-strong)] bg-[var(--gb-surface)] text-[var(--gb-text)] transition-colors hover:border-[var(--gb-cyan)] hover:text-[var(--gb-cyan)] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
+            {/* Synchronized Slim Range Scrubber + Prev/Next Buttons */}
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                aria-label="上一版本"
+                disabled={safeSelectedIndex <= 0}
+                onClick={() => handleStep(-1)}
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--gb-border-strong)] bg-transparent text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
 
-                <div className="flex flex-1 flex-col gap-1.5">
-                  <input
-                    type="range"
-                    aria-label="计划版本时间轴滑轨"
-                    min={0}
-                    max={Math.max(0, frames.length - 1)}
-                    step={1}
-                    value={selectedIndex}
-                    onChange={(e) =>
-                      handleSelectFrame(Number.parseInt(e.target.value, 10))
-                    }
-                    className="gb-range"
-                  />
-                  <div className="gb-nums flex items-center justify-between px-0.5 text-[10px] text-[var(--gb-text-muted)]">
-                    {frames.map((frame, idx) => (
-                      <span
-                        key={frame.revision}
-                        className={cn(
-                          idx === selectedIndex &&
-                            'font-bold text-[var(--gb-cyan)]',
-                        )}
-                      >
-                        {frame.sourceVersion}
-                      </span>
-                    ))}
-                  </div>
+              <input
+                type="range"
+                aria-label="计划版本时间轴滑轨"
+                min={0}
+                max={Math.max(0, frames.length - 1)}
+                step={1}
+                value={safeSelectedIndex}
+                disabled={frames.length <= 1}
+                onChange={(e) =>
+                  handleSelectFrame(Number.parseInt(e.target.value, 10))
+                }
+                className="gb-range flex-1"
+              />
+
+              <button
+                type="button"
+                aria-label="下一版本"
+                disabled={safeSelectedIndex >= frames.length - 1}
+                onClick={() => handleStep(1)}
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--gb-border-strong)] bg-transparent text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)] disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Active Version Narrative Strip */}
+            {selectedFrame && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--gb-border)] py-3 text-xs">
+                <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                  <span className="gb-nums font-semibold text-[var(--gb-text)]">
+                    v{selectedFrame.revision}
+                  </span>
+                  <span className="font-medium text-[var(--gb-text)]">
+                    {selectedFrame.label}
+                  </span>
+                  <span className="text-[var(--gb-text-secondary)]">
+                    {selectedFrame.summary}
+                  </span>
                 </div>
 
-                <button
-                  type="button"
-                  aria-label="下一版本"
-                  disabled={selectedIndex >= frames.length - 1}
-                  onClick={() => handleStep(1)}
-                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--gb-border-strong)] bg-[var(--gb-surface)] text-[var(--gb-text)] transition-colors hover:border-[var(--gb-cyan)] hover:text-[var(--gb-cyan)] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Active Frame Narrative Strip */}
-              {selectedFrame && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--gb-border)] bg-[var(--gb-surface)] px-3 py-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="gb-nums font-bold text-[var(--gb-cyan)]">
-                      {selectedFrame.sourceVersion}
-                    </span>
-                    <span className="font-semibold text-[var(--gb-text)]">
-                      {selectedFrame.label}
-                    </span>
-                    <span className="text-[var(--gb-text-secondary)]">
-                      — {selectedFrame.summary}
-                    </span>
-                  </div>
-                  <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
+                <div className="gb-nums flex flex-wrap items-center gap-3 text-[11px] text-[var(--gb-text-muted)]">
+                  <span>
                     {dayjs(selectedFrame.createdAt).format('YYYY-MM-DD HH:mm')}
                   </span>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+
+            {/* X-Ray Raw Version Metadata */}
+            {xray && selectedFrame && (
+              <div className="gb-xray-panel gb-nums flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-4 py-2.5 text-[11px] text-[var(--gb-text-secondary)]">
+                <span className="inline-flex items-center gap-1.5">
+                  {selectedFrame.actor === 'CONFIRMATION' ? (
+                    <ShieldCheck className="h-4 w-4 text-[var(--gb-text-muted)]" />
+                  ) : (
+                    <User className="h-4 w-4 text-[var(--gb-text-muted)]" />
+                  )}
+                  Actor:{' '}
+                  <strong className="font-medium text-[var(--gb-text)]">
+                    {selectedFrame.actor}
+                  </strong>
+                </span>
+                <span>
+                  sourceVersion:{' '}
+                  <strong className="font-medium text-[var(--gb-text)]">
+                    {selectedFrame.sourceVersion}
+                  </strong>
+                </span>
+                <span>
+                  变更计数:{' '}
+                  <strong className="font-medium text-[var(--gb-text)]">
+                    ±{selectedFrame.changedCount}
+                  </strong>
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Read-Only Historical Snapshot Preview */}
-          <div className="rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] p-4">
-            {/* Snapshot Version Banner */}
-            <div
-              className={cn(
-                'flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5',
-                isOnHead
-                  ? 'border-[color-mix(in_srgb,var(--gb-emerald)_38%,transparent)] bg-[var(--gb-emerald-soft)]'
-                  : 'border-[color-mix(in_srgb,var(--gb-amber)_42%,transparent)] bg-[var(--gb-amber-soft)]',
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <Eye
-                  className={cn(
-                    'h-4 w-4',
-                    isOnHead
-                      ? 'text-[var(--gb-emerald)]'
-                      : 'text-[var(--gb-amber)]',
-                  )}
-                />
-                <span
-                  className={cn(
-                    'text-xs font-bold',
-                    isOnHead
-                      ? 'text-[var(--gb-emerald)]'
-                      : 'text-[var(--gb-amber)]',
-                  )}
-                >
+          {/* Flat Read-Only Snapshot List */}
+          <div className="space-y-4">
+            {/* Snapshot Summary Row */}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-medium text-[var(--gb-text)]">
                   {isOnHead
-                    ? `当前最新 HEAD · ${selectedFrame?.sourceVersion ?? ''}`
-                    : `只读历史快照 · ${selectedFrame?.sourceVersion ?? ''}`}
+                    ? `当前版本快照（v${selectedFrame?.revision ?? ''}）`
+                    : `历史版本快照（v${selectedFrame?.revision ?? ''}）`}
                 </span>
                 {!isOnHead &&
                   headRevision !== null &&
                   selectedRevision !== null && (
-                    <span className="gb-nums rounded border border-[var(--gb-border)] bg-[var(--gb-surface)] px-2 py-0.5 text-[11px] text-[var(--gb-text-secondary)]">
-                      落后 HEAD {headRevision - selectedRevision} 个版本
+                    <span className="gb-nums text-[var(--gb-amber)]">
+                      落后当前 {headRevision - selectedRevision} 个版本
                     </span>
                   )}
+                {snapshot && (
+                  <span className="gb-nums text-[var(--gb-text-muted)]">
+                    {snapshot.stages.length} 阶段 · {snapshot.tasks.length} 项任务 ·{' '}
+                    {snapshotTotalMinutes} 分钟
+                  </span>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                {snapshot && (
-                  <>
-                    <span className="gb-nums inline-flex items-center gap-1 rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface)] px-2 py-0.5 text-[var(--gb-text-secondary)]">
-                      <Layers className="h-3 w-3 text-[var(--gb-violet)]" />
-                      {snapshot.stages.length} 阶段 · {snapshot.tasks.length} 任务
-                    </span>
-                    <span className="gb-nums inline-flex items-center gap-1 rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface)] px-2 py-0.5 text-[var(--gb-text-secondary)]">
-                      <Clock className="h-3 w-3 text-[var(--gb-cyan)]" />
-                      {snapshotTotalMinutes}m（快照已完成 {snapshotCompletedCount} 项）
-                    </span>
-                  </>
-                )}
-                <span className="gb-nums inline-flex items-center gap-1 rounded-md border border-[color-mix(in_srgb,var(--gb-emerald)_45%,transparent)] bg-[var(--gb-emerald-soft)] px-2 py-0.5 font-semibold text-[var(--gb-emerald)]">
-                  <Lock className="h-3 w-3" />
-                  现网 {preservedCompletedCount} 项已完成任务回滚将强制 KEEP
-                </span>
-              </div>
+              <span className="gb-nums inline-flex items-center gap-1.5 text-[var(--gb-text-secondary)]">
+                <Lock className="h-4 w-4 text-[var(--gb-text-muted)]" />
+                现网 {preservedCompletedCount} 项已完成任务回滚自动保留
+              </span>
             </div>
 
-            {/* Snapshot Stages & Task Cards */}
-            <div className="mt-3.5">
-              {isLoadingSnapshot && !snapshot ? (
-                <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--gb-text-secondary)]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[var(--gb-cyan)]" />
-                  正在重建 {selectedFrame?.sourceVersion} 历史快照...
-                </div>
-              ) : snapshotError ? (
-                <div
-                  role="alert"
-                  className="flex items-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-3 py-2.5 text-xs text-[var(--gb-crimson)]"
-                >
-                  <XCircle className="h-4 w-4 shrink-0" />
-                  <span>{snapshotError}</span>
-                </div>
-              ) : (
-                <AnimatePresence mode="wait">
-                  {snapshot && (
-                    <motion.div
-                      key={`${snapshot.sourceVersion}-${snapshot.revision}`}
-                      initial={{ opacity: 0.4, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0.4, y: -4 }}
-                      transition={{ duration: 0.18 }}
-                      className="grid grid-cols-1 gap-3 lg:grid-cols-2"
-                    >
-                      {groupedStages.map((group) => {
-                        const stageMinutes = group.tasks.reduce(
-                          (acc, item) => acc + item.plannedMinutes,
-                          0,
-                        );
-                        return (
-                          <div
-                            key={group.stageId}
-                            className="flex flex-col gap-2 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-3"
-                          >
-                            <div className="flex items-center justify-between gap-2 border-b border-[var(--gb-border)] pb-2">
-                              <div className="flex items-center gap-2">
-                                <span className="gb-nums rounded bg-[var(--gb-violet-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--gb-violet)]">
-                                  S{String(group.order).padStart(2, '0')}
-                                </span>
-                                <h3 className="text-xs font-semibold tracking-tight text-[var(--gb-text)]">
-                                  {group.title}
-                                </h3>
-                              </div>
-                              <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
-                                {group.tasks.length} 项 · {stageMinutes}m
+            {isLoadingSnapshot && !snapshot ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--gb-text-secondary)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--gb-text-muted)]" />
+                正在读取版本快照...
+              </div>
+            ) : snapshotError ? (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-3 text-xs text-[var(--gb-crimson)]"
+              >
+                <XCircle className="h-4 w-4 shrink-0" />
+                <span>{snapshotError}</span>
+              </div>
+            ) : (
+              <AnimatePresence mode="wait">
+                {snapshot && (
+                  <motion.div
+                    key={`${snapshot.sourceVersion}-${snapshot.revision}`}
+                    initial={{ opacity: 0.45, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0.45, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                    className="space-y-5"
+                  >
+                    {groupedStages.map((group) => {
+                      const stageMinutes = group.tasks.reduce(
+                        (acc, item) => acc + item.plannedMinutes,
+                        0,
+                      );
+                      return (
+                        <div key={group.stageId} className="space-y-2">
+                          <div className="flex items-center justify-between gap-2 px-1 text-xs">
+                            <div className="flex items-center gap-2">
+                              <span className="gb-nums text-[11px] font-semibold text-[var(--gb-text-muted)]">
+                                S{String(group.order).padStart(2, '0')}
                               </span>
+                              <h3 className="font-medium text-[var(--gb-text)]">
+                                {group.title}
+                              </h3>
                             </div>
+                            <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
+                              {group.tasks.length} 项 · {stageMinutes}m
+                            </span>
+                          </div>
 
-                            <div className="space-y-2">
-                              {group.tasks.length === 0 ? (
-                                <div className="py-2 text-center text-[11px] text-[var(--gb-text-muted)]">
-                                  该阶段在此版本暂无任务
-                                </div>
-                              ) : (
-                                group.tasks.map((task) => {
-                                  const statusMeta =
-                                    SNAPSHOT_STATUS_META[task.status];
+                          <div className="overflow-hidden rounded-xl border border-[var(--gb-border)]">
+                            {group.tasks.length === 0 ? (
+                              <div className="px-4 py-4 text-center text-xs text-[var(--gb-text-muted)]">
+                                该阶段在此版本暂无任务
+                              </div>
+                            ) : (
+                              <ul className="divide-y divide-[var(--gb-border)]">
+                                {group.tasks.map((task) => {
+                                  const statusMeta = getTaskStatusMeta(
+                                    task.status,
+                                  );
                                   const isSnapshotCompleted =
                                     task.status === 'COMPLETED';
                                   const headTask = headTasksById.get(
@@ -844,124 +783,107 @@ export function AuditTimelineScrubber({
                                       task.plannedMinutes;
 
                                   return (
-                                    <div
+                                    <li
                                       key={task.taskId}
-                                      className={cn(
-                                        'flex flex-col gap-1.5 rounded-lg border p-2.5 transition-colors',
-                                        isSnapshotCompleted || isPreservedByHead
-                                          ? 'border-[color-mix(in_srgb,var(--gb-emerald)_36%,transparent)] bg-[var(--gb-surface-elevated)]'
-                                          : 'border-[var(--gb-border)] bg-[var(--gb-surface-elevated)]',
-                                      )}
+                                      className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 text-xs transition-colors hover:bg-[var(--gb-surface-subtle)]"
                                     >
-                                      <div className="flex flex-wrap items-start justify-between gap-2">
-                                        <span className="text-xs font-semibold text-[var(--gb-text)]">
+                                      <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-2.5">
+                                        <span className="min-w-0 text-sm font-medium text-[var(--gb-text)]">
                                           {task.title}
                                         </span>
-                                        <div className="flex flex-wrap items-center gap-1">
-                                          <span
-                                            className={cn(
-                                              'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold',
-                                              statusMeta.className,
-                                            )}
-                                          >
-                                            {isSnapshotCompleted
-                                              ? '🔒 已完成强锁'
-                                              : statusMeta.label}
-                                          </span>
-                                          <span
-                                            className={cn(
-                                              'gb-nums rounded border px-1.5 py-0.5 text-[10px] font-semibold',
-                                              priorityBadgeClass(task.priority),
-                                            )}
-                                          >
-                                            {task.priority}
-                                          </span>
-                                        </div>
-                                      </div>
 
-                                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--gb-text-muted)]">
-                                        <div className="gb-nums flex flex-wrap items-center gap-2.5">
-                                          <span className="inline-flex items-center gap-1">
-                                            <Calendar className="h-3 w-3 text-[var(--gb-cyan)]" />
-                                            {task.dueDate || '未设截止日'}
-                                          </span>
-                                          <span className="inline-flex items-center gap-1">
-                                            <Clock className="h-3 w-3 text-[var(--gb-amber)]" />
-                                            {task.plannedMinutes}m
-                                          </span>
-                                        </div>
+                                        <span
+                                          className={cn(
+                                            'inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium',
+                                            statusMeta.badgeClass,
+                                          )}
+                                        >
+                                          {isSnapshotCompleted && (
+                                            <Lock className="h-3.5 w-3.5" />
+                                          )}
+                                          {isSnapshotCompleted
+                                            ? '已完成锁定'
+                                            : statusMeta.label}
+                                        </span>
 
                                         {isPreservedByHead && (
-                                          <span className="inline-flex items-center gap-1 rounded border border-[color-mix(in_srgb,var(--gb-emerald)_42%,transparent)] bg-[var(--gb-emerald-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--gb-emerald)]">
-                                            🔒 现网已完成 · 回滚强制 KEEP
+                                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--gb-text-secondary)]">
+                                            <Lock className="h-3.5 w-3.5" />
+                                            现网已完成 · 回滚保留
                                           </span>
                                         )}
                                       </div>
 
-                                      {/* Clean Rollback Diff Delta Chips (HEAD -> Target Snapshot) */}
-                                      {(hasDueDelta || hasMinDelta) && headTask && (
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--gb-border)] pt-1.5 text-[10px]">
-                                          <span className="text-[var(--gb-text-muted)]">
-                                            回滚差异:
-                                          </span>
-                                          {hasDueDelta && (
-                                            <span className="gb-nums inline-flex items-center gap-1 rounded bg-[var(--gb-surface)] px-1.5 py-0.5">
-                                              <span className="text-[var(--gb-crimson)] line-through">
-                                                {headTask.dueDate ? headTask.dueDate.slice(5) : '待定'}
-                                              </span>
-                                              <ArrowRight className="h-2.5 w-2.5 text-[var(--gb-text-muted)]" />
-                                              <span className="font-semibold text-[var(--gb-emerald)]">
-                                                {task.dueDate ? task.dueDate.slice(5) : '待定'}
-                                              </span>
+                                      <div className="gb-nums flex flex-wrap items-center gap-3 text-[11px] text-[var(--gb-text-muted)]">
+                                        {(hasDueDelta || hasMinDelta) &&
+                                          headTask && (
+                                            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[var(--gb-text-secondary)]">
+                                              {hasDueDelta && (
+                                                <span className="inline-flex items-center gap-1">
+                                                  <span className="line-through opacity-65">
+                                                    {headTask.dueDate
+                                                      ? headTask.dueDate.slice(5)
+                                                      : '待定'}
+                                                  </span>
+                                                  <ArrowRight className="h-3 w-3" />
+                                                  <span className="font-medium text-[var(--gb-text)]">
+                                                    {task.dueDate
+                                                      ? task.dueDate.slice(5)
+                                                      : '待定'}
+                                                  </span>
+                                                </span>
+                                              )}
+                                              {hasMinDelta && (
+                                                <span className="inline-flex items-center gap-1">
+                                                  <span className="line-through opacity-65">
+                                                    {headTask.plannedMinutes}m
+                                                  </span>
+                                                  <ArrowRight className="h-3 w-3" />
+                                                  <span className="font-medium text-[var(--gb-text)]">
+                                                    {task.plannedMinutes}m
+                                                  </span>
+                                                </span>
+                                              )}
                                             </span>
                                           )}
-                                          {hasMinDelta && (
-                                            <span className="gb-nums inline-flex items-center gap-1 rounded bg-[var(--gb-surface)] px-1.5 py-0.5">
-                                              <span className="text-[var(--gb-crimson)] line-through">
-                                                {headTask.plannedMinutes}m
-                                              </span>
-                                              <ArrowRight className="h-2.5 w-2.5 text-[var(--gb-text-muted)]" />
-                                              <span className="font-semibold text-[var(--gb-emerald)]">
-                                                {task.plannedMinutes}m
-                                              </span>
-                                            </span>
-                                          )}
-                                        </div>
-                                      )}
-                                    </div>
+
+                                        <span className="inline-flex items-center gap-1">
+                                          <Calendar className="h-3.5 w-3.5" />
+                                          {task.dueDate || '待定'}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1">
+                                          <Clock className="h-3.5 w-3.5" />
+                                          {task.plannedMinutes}m
+                                        </span>
+                                        <span>
+                                          {formatPriorityLabel(task.priority)}
+                                        </span>
+                                      </div>
+                                    </li>
                                   );
-                                })
-                              )}
-                            </div>
+                                })}
+                              </ul>
+                            )}
                           </div>
-                        );
-                      })}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              )}
-            </div>
+                        </div>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            )}
           </div>
 
-          {/* Safe Rollback Action Footer */}
-          <div className="flex flex-col gap-3 rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1 text-xs">
-                <div className="flex items-center gap-1.5 font-semibold text-[var(--gb-text)]">
-                  <ShieldCheck className="h-4 w-4 text-[var(--gb-emerald)]" />
-                  <span>
-                    安全回滚保障：当前已有{' '}
-                    <strong className="gb-nums text-[var(--gb-emerald)]">
-                      {preservedCompletedCount}
-                    </strong>{' '}
-                    项 COMPLETED 任务，回滚将全部强制保留为 KEEP
-                  </span>
-                </div>
-                <p className="text-[11px] text-[var(--gb-text-muted)]">
+          {/* Safe Rollback Footer */}
+          <div className="space-y-3 border-t border-[var(--gb-border)] pt-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-2 text-xs text-[var(--gb-text-secondary)]">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gb-text-muted)]" />
+                <span>
                   {isOnHead
-                    ? '当前已在最新 HEAD 版本，请拖动上方时间轴或点击任意历史版本帧以启用安全回滚。'
-                    : `将调用 POST /api/v1/goals/${goalId}/timeline/${selectedRevision}/rollback-proposal 生成逆向待审提案，经原子 Diff 审查库确认后再写入。`}
-                </p>
+                    ? '当前处于最新版本，点击或拖动上方版本轨选择任意历史节点即可发起安全回滚。'
+                    : `将基于 v${selectedRevision} 生成回滚待确认提案，现网 ${preservedCompletedCount} 项已完成任务自动保留不被覆盖。`}
+                </span>
               </div>
 
               <button
@@ -971,21 +893,21 @@ export function AuditTimelineScrubber({
                 }
                 onClick={() => void handleCreateRollbackProposal()}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all',
+                  'inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium transition-opacity',
                   isOnHead || selectedRevision === null
-                    ? 'cursor-not-allowed border border-[var(--gb-border-strong)] bg-[var(--gb-surface)] text-[var(--gb-text-muted)]'
-                    : 'gb-cta-primary',
+                    ? 'cursor-not-allowed border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-muted)]'
+                    : 'gb-btn-mist cursor-pointer',
                 )}
               >
                 {isCreatingRollback ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    正在编译安全回滚提案...
+                    正在生成回滚提案...
                   </>
                 ) : (
                   <>
                     <RotateCcw className="h-4 w-4" />
-                    安全回滚到此版本（强制保留全部已完成任务）
+                    安全回滚到此版本（保留全部已完成任务）
                   </>
                 )}
               </button>
@@ -994,7 +916,7 @@ export function AuditTimelineScrubber({
             {rollbackError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--gb-crimson)_48%,transparent)] bg-[var(--gb-crimson-soft)] px-3 py-2 text-xs text-[var(--gb-crimson)]"
+                className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-2.5 text-xs text-[var(--gb-crimson)]"
               >
                 <XCircle className="h-4 w-4 shrink-0" />
                 <span>{rollbackError}</span>
@@ -1005,25 +927,23 @@ export function AuditTimelineScrubber({
               {rollbackResult && (
                 <motion.div
                   key={rollbackResult.proposalId}
-                  initial={{ opacity: 0, y: 6 }}
+                  initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 6 }}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[color-mix(in_srgb,var(--gb-emerald)_42%,transparent)] bg-[var(--gb-emerald-soft)] px-3.5 py-2.5 text-xs text-[var(--gb-emerald)]"
+                  exit={{ opacity: 0, y: 4 }}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-emerald)_38%,transparent)] bg-[var(--gb-emerald-soft)] px-4 py-2.5 text-xs text-[var(--gb-emerald)]"
                 >
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <Check className="h-4 w-4 shrink-0" />
                     <span>
-                      已生成安全回滚待审提案{' '}
-                      <strong className="gb-nums">
-                        #{rollbackResult.proposalId}
-                      </strong>
-                      （共 {rollbackResult.diffs.length} 项 Diff，含{' '}
-                      {rollbackKeptCount} 项已完成任务强制 KEEP），已送往原子 Diff 审查库。
+                      已生成安全回滚提案（共 {rollbackResult.diffs.length}{' '}
+                      项变更，其中 {rollbackKeptCount} 项已完成任务自动保留），已送往变更确认。
                     </span>
                   </div>
-                  <span className="gb-nums text-[11px] opacity-90">
-                    Base: {rollbackResult.sourceVersion}
-                  </span>
+                  {xray && (
+                    <span className="gb-nums text-[11px] opacity-85">
+                      #{rollbackResult.proposalId} · {rollbackResult.sourceVersion}
+                    </span>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type {
+  ChallengerFinding,
+  ConstraintProof,
   ControlStepKey,
   ControlStepStatus,
+  CriticDimensions,
   CriticEvalEventPayload,
   GenUiCardEventPayload,
   GoalRouteCustomEvent,
   GuardrailEvalEventPayload,
   MemoryRecallEventPayload,
+  ReasoningDepth,
   SolverTelemetryEventPayload,
+  VerificationTrace,
 } from './types';
 
 export const COGNITIVE_STEP_ORDER: readonly ControlStepKey[] = [
@@ -66,8 +71,8 @@ const STEP_META: Record<
 > = {
   snapshot_read: {
     order: 1,
-    label: '快照读取',
-    subtitle: 'State Snapshot & CAS Lock',
+    label: '读取当前计划',
+    subtitle: '锁定当前进度与已完成项',
     defaultInput: {
       goalId: 'goal_python_8w',
       captureMode: 'consistent_read',
@@ -76,8 +81,8 @@ const STEP_META: Record<
   },
   memory_calibrate: {
     order: 2,
-    label: '记忆校准',
-    subtitle: 'Episodic Recall & Optimism Ratio',
+    label: '校准历史节奏',
+    subtitle: '结合近期执行偏差修正耗时',
     defaultInput: {
       topK: 3,
       channels: ['execution_habit', 'estimate_bias', 'calendar_friction'],
@@ -85,18 +90,17 @@ const STEP_META: Record<
   },
   llm_draft: {
     order: 3,
-    label: 'LLM 草案',
-    subtitle: 'PydanticAI Structured Synthesis',
+    label: '生成候选排程',
+    subtitle: '按阶段与优先级拟定排程',
     defaultInput: {
-      model: 'openai/gpt-4.1',
-      schema: 'GoalPlanDraftV2',
+      schema: 'GoalPlanDraftV3',
       respectLockedCompleted: true,
     },
   },
   cpsat_solve: {
     order: 4,
-    label: 'CP-SAT 求解',
-    subtitle: 'OR-Tools Constraint & Pareto Kernel',
+    label: '校验时间与依赖',
+    subtitle: '核验容量红线与前后依赖',
     defaultInput: {
       weeklyBudgetMinutes: 300,
       dailyCapMinutes: 120,
@@ -105,24 +109,218 @@ const STEP_META: Record<
   },
   critic_arena: {
     order: 5,
-    label: '红蓝 Critic 审稿',
-    subtitle: 'Red-Blue Adversarial Quality Gate',
+    label: '红蓝对抗自检',
+    subtitle: '多轮挑刺与定向自检修补',
     defaultInput: {
       passScore: 78,
-      maxRounds: 2,
+      maxRounds: 3,
       dimensions: ['feasibility', 'capacity', 'clarity', 'dependency', 'realism'],
     },
   },
   proposal_stage: {
     order: 6,
-    label: '提案暂存',
-    subtitle: 'L0-L3 Guardrails & Atomic Diff Stage',
+    label: '整理待确认变更',
+    subtitle: '通过安全规则并暂存变更',
     defaultInput: {
       guardrailTiers: ['L0', 'L1', 'L2', 'L3'],
       requireZeroL3Block: true,
     },
   },
 };
+
+export interface ReasoningDepthDescriptor {
+  depth: ReasoningDepth;
+  label: string;
+  rounds: number;
+  summary: string;
+  scoreProgression: readonly number[];
+}
+
+export const REASONING_DEPTH_PROFILES: Record<ReasoningDepth, ReasoningDepthDescriptor> = {
+  fast: {
+    depth: 'fast',
+    label: '极速',
+    rounds: 1,
+    summary: '1 轮快检 · 核验关键冲突，快速生成可用排程',
+    scoreProgression: [81],
+  },
+  balanced: {
+    depth: 'balanced',
+    label: '均衡',
+    rounds: 3,
+    summary: '3 轮均衡校验 · 兼顾响应速度与排程稳健度',
+    scoreProgression: [68, 84, 89],
+  },
+  deep: {
+    depth: 'deep',
+    label: '深度推演',
+    rounds: 5,
+    summary: '5 轮深度对抗推演 · 多场景压力测试，追求最高可行性',
+    scoreProgression: [64, 76, 85, 91, 94],
+  },
+};
+
+const DEMO_CONSTRAINT_PROOFS: readonly ConstraintProof[] = [
+  { rule: 'COMPLETED_IMMUTABLE', status: 'verified', checkedCount: 2 },
+  { rule: 'WEEKLY_CAPACITY_CAP', status: 'verified', checkedCount: 4 },
+  { rule: 'DAILY_FOCUS_LIMIT', status: 'verified', checkedCount: 14 },
+  { rule: 'DAG_ACYCLIC_DEPENDENCY', status: 'verified', checkedCount: 6 },
+];
+
+export function buildDemoVerificationTrace(
+  depth: ReasoningDepth,
+  state?: GlassboxEventState,
+): VerificationTrace {
+  const lockedCount =
+    typeof state?.nodes.snapshot_read.detail.completedLockedTasks === 'number'
+      ? state.nodes.snapshot_read.detail.completedLockedTasks
+      : 2;
+
+  const proofs: ConstraintProof[] = DEMO_CONSTRAINT_PROOFS.map((item) =>
+    item.rule === 'COMPLETED_IMMUTABLE' ? { ...item, checkedCount: lockedCount } : { ...item },
+  );
+
+  switch (depth) {
+    case 'fast': {
+      const findings: ChallengerFinding[] = [
+        {
+          round: 1,
+          scenario: '基础容量与单日上限快检',
+          issue: '周四晚间排程接近 120 分钟上限，缺少小幅缓冲。',
+          fix: '将非核心复习微调至周六上午，四周排程均落在安全范围内。',
+        },
+      ];
+      return {
+        depth: 'fast',
+        roundsRun: 1,
+        scoreProgression: [81],
+        challengerFindings: findings,
+        constraintProofs: proofs,
+        musSteps: ['初始硬约束 10 条', '快速可行性检验通过', '零不可满足冲突核'],
+      };
+    }
+    case 'deep': {
+      const findings: ChallengerFinding[] = [
+        {
+          round: 1,
+          scenario: '第 2 周容量过载压力测试',
+          issue: '按历史节奏校准后，第 2 周预计耗时达 378 分钟，超出 300 分钟上限 26%。',
+          fix: '将 180 分钟的系统设计演练拆为两段 90 分钟，第二段平滑迁至第 3 周。',
+        },
+        {
+          round: 2,
+          scenario: '前置依赖缓冲检查',
+          issue: '并发模型精讲与系统设计演练紧贴同一天，一旦延期容易产生连锁挤压。',
+          fix: '在两项任务间插入 2 天缓冲窗口，同时锁定已完成记录不做改动。',
+        },
+        {
+          round: 3,
+          scenario: '周四晚间会议冲突校验',
+          issue: '周四单日投入达 155 分钟，与例会时段重叠且突破单日上限。',
+          fix: '将周四负载收紧至 105 分钟，溢出部分迁移到周六上午高专注时段。',
+        },
+        {
+          round: 4,
+          scenario: '突发加班韧性演练',
+          issue: '若某工作日临时减少 45 分钟可用时间，第 3 周末尾仍有轻微赶工风险。',
+          fix: '预留第 3 周周日为弹性兜底日，保持整体完工日期不变。',
+        },
+        {
+          round: 5,
+          scenario: '全链路稳健度终审',
+          issue: '复验全部容量上限、依赖顺序与已完成锁定条件，确认无残留瓶颈。',
+          fix: '各项指标达到 94 分，方案可直接锁定进入变更确认。',
+        },
+      ];
+      return {
+        depth: 'deep',
+        roundsRun: 5,
+        scoreProgression: [64, 76, 85, 91, 94],
+        challengerFindings: findings,
+        constraintProofs: [
+          ...proofs,
+          { rule: 'RESILIENCE_BUFFER_2D', status: 'verified', checkedCount: 3 },
+        ],
+        musSteps: [
+          '初始硬约束 14 条',
+          '第 1 轮检出周负载与单日上限重叠',
+          '任务拆分 + 2 天依赖缓冲后全约束可满足',
+          '5 轮深度压力复验收敛至全局最优解',
+        ],
+      };
+    }
+    case 'balanced':
+    default: {
+      const findings: ChallengerFinding[] = [
+        {
+          round: 1,
+          scenario: '第 2 周容量过载检查',
+          issue: '结合历史耗时偏差后，第 2 周排入 378 分钟，超过每周 300 分钟预算。',
+          fix: '将系统设计演练拆分为两段 90 分钟，后半段顺延至第 3 周低负载时段。',
+        },
+        {
+          round: 2,
+          scenario: '依赖缓冲与周四上限校验',
+          issue: '前后关联任务缺少缓冲间隔，且周四晚间单日排程达到 155 分钟。',
+          fix: '注入 2 天依赖缓冲，并将周四压降至 105 分钟，溢出迁至周六上午。',
+        },
+        {
+          round: 3,
+          scenario: '整体排程稳健度复验',
+          issue: '复核四周负载峰值与已完成项保护，峰值已回落至 78% 安全区间。',
+          fix: '综合评分提升至 89 分，通过全部校验并整理待确认变更。',
+        },
+      ];
+      return {
+        depth: 'balanced',
+        roundsRun: 3,
+        scoreProgression: [68, 84, 89],
+        challengerFindings: findings,
+        constraintProofs: proofs,
+        musSteps: [
+          '初始硬约束 12 条',
+          '第 1 轮定位周容量与周四单日瓶颈',
+          '重排修订后全部 12 条硬约束满足，零冲突核',
+        ],
+      };
+    }
+  }
+}
+
+export function deriveRadarDimensionsForScore(
+  targetScore: number,
+  reference?: CriticDimensions,
+): CriticDimensions {
+  const clamp = (n: number) => Math.max(35, Math.min(99, Math.round(n)));
+  if (reference) {
+    const refAvg =
+      (reference.feasibility +
+        reference.capacity +
+        reference.clarity +
+        reference.dependency +
+        reference.realism) /
+      5;
+    if (Math.abs(refAvg - targetScore) <= 2) {
+      return { ...reference };
+    }
+    const offset = targetScore - refAvg;
+    return {
+      feasibility: clamp(reference.feasibility + offset),
+      capacity: clamp(reference.capacity + offset),
+      clarity: clamp(reference.clarity + offset * 0.85),
+      dependency: clamp(reference.dependency + offset),
+      realism: clamp(reference.realism + offset * 0.95),
+    };
+  }
+  const spread = targetScore < 75 ? 1 : 0.45;
+  return {
+    feasibility: clamp(targetScore - 2 * spread),
+    capacity: clamp(targetScore - 8 * spread),
+    clarity: clamp(targetScore + 6 * spread),
+    dependency: clamp(targetScore + 1 * spread),
+    realism: clamp(targetScore + 3 * spread),
+  };
+}
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -176,7 +374,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873600120,
       value: {
         stepKey: 'snapshot_read',
-        label: '快照读取',
+        label: '读取当前计划',
         status: 'running',
         detail: {
           goalId: 'goal_python_8w',
@@ -193,7 +391,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873600380,
       value: {
         stepKey: 'snapshot_read',
-        label: '快照读取',
+        label: '读取当前计划',
         status: 'passed',
         durationMs: 18,
         detail: {
@@ -213,10 +411,10 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873600600,
       value: {
         stepKey: 'memory_calibrate',
-        label: '记忆校准',
+        label: '校准历史节奏',
         status: 'running',
         detail: {
-          query: '系统设计面试 晚间专注 估算偏差',
+          query: '系统设计演练 晚间专注 估算偏差',
           topK: 3,
         },
       },
@@ -234,17 +432,17 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
           {
             memoryId: 'mem_est_bias_01',
             kind: 'estimate_bias',
-            content: '过去 14 次系统设计类任务实际耗时均值是预估值的 1.38x，需触发现实度膨胀校准。',
+            content: '过去 14 次深度实践任务实际耗时约为预估的 1.38 倍，已自动加权校准。',
           },
           {
             memoryId: 'mem_thu_meeting_02',
             kind: 'calendar_friction',
-            content: '周四晚 19:30–21:00 常有研发周会，单日专注上限不宜突破 120m。',
+            content: '周四晚间常有例会，单日专注安排建议控制在 120 分钟以内。',
           },
           {
             memoryId: 'mem_sat_deepwork_03',
             kind: 'execution_habit',
-            content: '周六 09:30–11:30 完课率达 92%，适合承接拆分后的高脑力深度演练模块。',
+            content: '周六上午 09:30–11:30 完成率达 92%，适合承接拆分后的深度演练。',
           },
         ],
       },
@@ -257,7 +455,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873601120,
       value: {
         stepKey: 'memory_calibrate',
-        label: '记忆校准',
+        label: '校准历史节奏',
         status: 'passed',
         durationMs: 42,
         detail: {
@@ -275,25 +473,24 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873601380,
       value: {
         stepKey: 'llm_draft',
-        label: 'LLM 草案',
+        label: '生成候选排程',
         status: 'running',
         detail: {
           revision: 0,
           mode: 'initial_draft',
-          model: 'openai/gpt-4.1',
           promptTokens: 1480,
         },
       },
     },
   },
   {
-    delayMs: 460,
+    delayMs: 440,
     event: {
       name: 'goalroute.control_step',
       timestamp: 1798873601840,
       value: {
         stepKey: 'llm_draft',
-        label: 'LLM 草案',
+        label: '生成候选排程',
         status: 'passed',
         durationMs: 680,
         detail: {
@@ -313,7 +510,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873602080,
       value: {
         stepKey: 'cpsat_solve',
-        label: 'CP-SAT 求解',
+        label: '校验时间与依赖',
         status: 'running',
         detail: {
           revision: 0,
@@ -325,7 +522,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
     },
   },
   {
-    delayMs: 280,
+    delayMs: 260,
     event: {
       name: 'goalroute.solver_telemetry',
       timestamp: 1798873602360,
@@ -345,12 +542,12 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873602580,
       value: {
         stepKey: 'cpsat_solve',
-        label: 'CP-SAT 求解',
+        label: '校验时间与依赖',
         status: 'passed',
         durationMs: 46,
         detail: {
           solverStatus: 'FEASIBLE',
-          tightnessWarning: 'W2 校准负载 378m / 300m (126%)，周四单日达 155m',
+          tightnessWarning: '第 2 周校准负载 378 分钟 / 300 分钟上限，周四单日达 155 分钟',
           optimalityGapPct: '4.2%',
         },
       },
@@ -363,7 +560,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873602840,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝 Critic 审稿',
+        label: '红蓝对抗自检',
         status: 'running',
         detail: {
           round: 1,
@@ -374,7 +571,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
     },
   },
   {
-    delayMs: 420,
+    delayMs: 400,
     event: {
       name: 'goalroute.critic_eval',
       timestamp: 1798873603260,
@@ -393,28 +590,28 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
         },
         findings: [
           {
-            scenario: 'W2 容量过载压力测试',
+            scenario: '第 2 周容量过载检查',
             score: 56,
             vulnerability:
-              'W2 经 1.38x 个人乐观偏差校准后排入 378m，超载达 126%（预算 300m），中段弃坑风险极高。',
+              '按个人历史节奏校准后，第 2 周排入 378 分钟，超出每周 300 分钟上限 26%。',
             minimumChange:
-              '将《系统设计演练 180m》拆分为 90m + 90m 两段，并将第二段顺延至 W3 低负载窗口。',
+              '将「系统设计演练 180 分钟」拆分为两段 90 分钟，并将第二段顺延至第 3 周。',
           },
           {
-            scenario: '闭环依赖缓冲审计',
+            scenario: '前后依赖缓冲检查',
             score: 68,
             vulnerability:
-              '前置任务 t2（并发模型精讲）与后置任务 t3（系统设计演练）零间隔紧贴，缺乏缓冲导致单点延期引发连锁跳票。',
+              '前置任务「并发模型精讲」与后置任务「系统设计演练」紧贴排期，缺少容错缓冲。',
             minimumChange:
-              '在 t2 → t3 依赖边强制注入 2 天安全缓冲窗（bufferDays ≥ 2），保持已完成任务强锁不动。',
+              '在两项任务之间插入 2 天安全缓冲窗，同时锁定已完成记录不动。',
           },
           {
-            scenario: '周四单日上限击穿检查',
+            scenario: '周四单日时长上限检查',
             score: 64,
             vulnerability:
-              '周四单日排程达到 155m，冲破 120m 硬上限（+35m），且与召回记忆中的周四晚间例会正面冲突。',
+              '周四单日排程达到 155 分钟，超出 120 分钟上限且与周四晚间例会冲突。',
             minimumChange:
-              '收紧周四单日排程至 ≤105m，将溢出的 50m 迁移至周六 09:30–11:30 黄金专注时段。',
+              '将周四压缩至 105 分钟以内，溢出的 50 分钟迁移至周六上午高专注时段。',
           },
         ],
       },
@@ -427,7 +624,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873603400,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝 Critic 审稿',
+        label: '红蓝对抗自检',
         status: 'revised',
         durationMs: 164,
         detail: {
@@ -441,34 +638,34 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
     },
   },
   {
-    delayMs: 660,
+    delayMs: 620,
     event: {
       name: 'goalroute.control_step',
       timestamp: 1798873604060,
       value: {
         stepKey: 'llm_draft',
-        label: 'LLM 草案',
+        label: '生成候选排程',
         status: 'running',
         detail: {
           revision: 1,
           mode: 'critic_guided_revision',
           appliedFixes: [
             '拆分系统设计演练 180m -> 90m + 90m',
-            '注入 t2 -> t3 2d 依赖缓冲',
-            '周四减负至 105m 并迁移至周六上午',
+            '注入 2 天依赖缓冲',
+            '周四压降至 105m 并迁至周六上午',
           ],
         },
       },
     },
   },
   {
-    delayMs: 420,
+    delayMs: 400,
     event: {
       name: 'goalroute.control_step',
       timestamp: 1798873604440,
       value: {
         stepKey: 'llm_draft',
-        label: 'LLM 草案',
+        label: '生成候选排程',
         status: 'revised',
         durationMs: 410,
         detail: {
@@ -488,7 +685,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873604680,
       value: {
         stepKey: 'cpsat_solve',
-        label: 'CP-SAT 求解',
+        label: '校验时间与依赖',
         status: 'running',
         detail: {
           revision: 1,
@@ -499,7 +696,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
     },
   },
   {
-    delayMs: 300,
+    delayMs: 280,
     event: {
       name: 'goalroute.solver_telemetry',
       timestamp: 1798873604980,
@@ -519,7 +716,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873605200,
       value: {
         stepKey: 'cpsat_solve',
-        label: 'CP-SAT 求解',
+        label: '校验时间与依赖',
         status: 'passed',
         durationMs: 34,
         detail: {
@@ -539,7 +736,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873605440,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝 Critic 审稿',
+        label: '红蓝对抗自检',
         status: 'running',
         detail: {
           round: 2,
@@ -550,7 +747,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
     },
   },
   {
-    delayMs: 380,
+    delayMs: 360,
     event: {
       name: 'goalroute.critic_eval',
       timestamp: 1798873605820,
@@ -569,18 +766,18 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
         },
         findings: [
           {
-            scenario: 'W2 容量过载压力测试（复验通过）',
+            scenario: '第 2 周容量过载复验',
             score: 88,
             vulnerability:
-              'W2 校准峰值已由 126%（378m）收敛至 78%（234m），四周负载全部回归安全绿区。',
-            minimumChange: '维持 90m + 90m 任务拆分结构，无需进一步削减范围。',
+              '第 2 周校准峰值已从 126%（378 分钟）回落至 78%（234 分钟），四周负载均衡。',
+            minimumChange: '维持两段 90 分钟拆分结构，无需进一步削减计划范围。',
           },
           {
-            scenario: '闭环依赖缓冲与单日上限复验',
+            scenario: '依赖缓冲与单日上限复验',
             score: 90,
             vulnerability:
-              't2 → t3 已确立 2 天安全缓冲窗，周四单日降至 105m（≤120m 上限），CP-SAT 证明全局 OPTIMAL。',
-            minimumChange: '满足全部 5 维质量门槛（89 ≥ 78），放行进入确定性护栏与提案暂存。',
+              '前后依赖已保留 2 天安全缓冲，周四单日压降至 105 分钟，全部约束均已满足。',
+            minimumChange: '综合质量达 89 分，高于 78 分门槛，放行进入变更确认。',
           },
         ],
       },
@@ -593,7 +790,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873605960,
       value: {
         stepKey: 'critic_arena',
-        label: '红蓝 Critic 审稿',
+        label: '红蓝对抗自检',
         status: 'passed',
         durationMs: 148,
         detail: {
@@ -616,58 +813,58 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
         checks: [
           {
             id: 'gr_schema',
-            label: 'Schema 契约完整性',
+            label: '字段结构完整性',
             tier: 'L0',
             status: 'pass',
-            message: '全部 6 条 Diff 字段与时间格式通过强类型校验。',
+            message: '全部 6 项变更字段与日期格式通过校验。',
           },
           {
             id: 'gr_no_delete',
-            label: '禁删保护门禁',
+            label: '禁止误删保护',
             tier: 'L3',
             status: 'pass',
-            message: '0 条非法 DELETE 操作，所有既有任务保持可追溯。',
+            message: '未包含破坏性删除操作，所有历史任务保持可追溯。',
           },
           {
             id: 'gr_completed_lock',
-            label: '已完成任务强锁',
+            label: '已完成任务锁定',
             tier: 'L3',
             status: 'pass',
-            message: '2 项 COMPLETED 任务全部维持 KEEP 强锁未篡改。',
+            message: '2 项已完成任务全部锁定保持原状，未被改写。',
           },
           {
             id: 'gr_dag_depth',
-            label: 'DAG 无环与深度 ≤ 2',
+            label: '依赖无环与层级校验',
             tier: 'L1',
             status: 'pass',
-            message: '拓扑检测无环，依赖链最大深度 2，缓冲 ≥ 2d。',
+            message: '依赖顺序无环，层级清晰，关键节点保留缓冲。',
           },
           {
             id: 'gr_weekly_cap',
-            label: 'Q1 周容量与单日红线',
+            label: '周容量与单日上限',
             tier: 'L2',
             status: 'pass',
-            message: '校准后峰值周负载 78% ≤ 100%，单日峰值 105m ≤ 120m。',
+            message: '峰值周负载 78% 未超载，单日峰值 105 分钟在上限内。',
           },
           {
             id: 'gr_injection',
-            label: '提示词注入防护',
+            label: '异常指令安全防护',
             tier: 'L2',
             status: 'pass',
-            message: '语义边界扫描 0 风险，未检出越权覆盖指令。',
+            message: '未检出异常越权覆盖指令。',
           },
         ],
       },
     },
   },
   {
-    delayMs: 180,
+    delayMs: 160,
     event: {
       name: 'goalroute.gen_ui_card',
       timestamp: 1798873606240,
       value: {
         cardType: 'approval_diff',
-        title: 'Rev #1 原子变更提案就绪（6 项 Diff · 6/6 护栏通过）',
+        title: '待确认变更已就绪（6 项调整 · 6/6 规则通过）',
         data: {
           proposalId: 'prop_demo_rev1',
           sourceVersion: 'sv-5',
@@ -685,7 +882,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873606400,
       value: {
         stepKey: 'proposal_stage',
-        label: '提案暂存',
+        label: '整理待确认变更',
         status: 'running',
         detail: {
           sourceVersion: 'sv-5',
@@ -702,7 +899,7 @@ export const DEMO_REPLAY_SEQUENCE: ReadonlyArray<{
       timestamp: 1798873606620,
       value: {
         stepKey: 'proposal_stage',
-        label: '提案暂存',
+        label: '整理待确认变更',
         status: 'passed',
         durationMs: 22,
         detail: {
@@ -733,6 +930,8 @@ export function glassboxEventReducer(
           isReplaying: action.isReplaying,
           replayStepIndex: action.replayStepIndex,
         };
+      default:
+        return state;
     }
   }
 
@@ -743,6 +942,8 @@ export function glassboxEventReducer(
     case 'goalroute.control_step': {
       const payload = action.value;
       const prevNode = state.nodes[payload.stepKey];
+      if (!prevNode) return state;
+
       const detail = payload.detail ? { ...prevNode.detail, ...payload.detail } : prevNode.detail;
 
       let nextRevisionCount = prevNode.revisionCount;
@@ -984,6 +1185,9 @@ export function glassboxEventReducer(
         eventLog: nextEventLog,
       };
     }
+
+    default:
+      return state;
   }
 }
 
@@ -1042,7 +1246,10 @@ export function useGlassboxEventStream(
     }
 
     clearTimers();
-    if (appliedExternalCountRef.current === 0 || externalEvents.length < appliedExternalCountRef.current) {
+    if (
+      appliedExternalCountRef.current === 0 ||
+      externalEvents.length < appliedExternalCountRef.current
+    ) {
       dispatch({ type: 'RESET' });
       appliedExternalCountRef.current = 0;
     }

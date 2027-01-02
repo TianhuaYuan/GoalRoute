@@ -1,23 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clsx, type ClassValue } from 'clsx';
+import { AnimatePresence, motion } from 'motion/react';
 import {
-  AlertOctagon,
+  AlertTriangle,
   ArrowRight,
+  Calendar,
   CalendarClock,
+  Check,
   Clock,
-  Crosshair,
   GitBranch,
-  Hexagon,
+  Layers,
   Loader2,
-  Puzzle,
-  Radar,
   RotateCcw,
-  Sparkles,
-  Unlock,
-  UserCheck,
-  Zap,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
+import { resolveKnownDemoTaskTitle } from './api';
 import type { MusConflictItem, MusConflictSet, MusCounterfactual } from './types';
 
 function cn(...inputs: ClassValue[]) {
@@ -27,285 +25,84 @@ function cn(...inputs: ClassValue[]) {
 const IS_JSDOM =
   typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 
+const DISSOLVE_DURATION_MS = 260;
+const NODE_HEIGHT = 52;
+const NODE_GAP = 10;
+const NODE_PITCH = NODE_HEIGHT + NODE_GAP;
+const PLAN_LETTERS = ['A', 'B', 'C', 'D'] as const;
+const MAX_XRAY_ASSUMPTION_CHIPS = 3;
+
 export interface ConflictMusXrayProps {
   conflict: MusConflictSet;
   relaxedAssumptions: string[];
   onToggleRelax: (assumptionId: string) => void;
   onApplyCounterfactual: (counterfactual: MusCounterfactual) => void;
-  onResetRelaxations: () => void;
+  onResetRelaxations?: () => void;
+  musSteps?: string[];
+  taskTitleMap?: Record<string, string>;
+  xray?: boolean;
   isSolving?: boolean;
+  isResolving?: boolean;
   className?: string;
 }
 
 interface ConstraintGroupMeta {
-  cnLabel: string;
+  label: string;
   shortLabel: string;
   icon: typeof Clock;
-  accentVar: string;
-  softVar: string;
 }
 
 function getGroupMeta(group: string): ConstraintGroupMeta {
   switch (group) {
     case 'daily_capacity':
       return {
-        cnLabel: '单日容量上限',
-        shortLabel: '单日容量',
+        label: '单日时长上限',
+        shortLabel: '单日上限',
         icon: Clock,
-        accentVar: 'var(--gb-crimson)',
-        softVar: 'var(--gb-crimson-soft)',
+      };
+    case 'weekly_capacity':
+      return {
+        label: '每周时长上限',
+        shortLabel: '周时长上限',
+        icon: Clock,
       };
     case 'task_window':
       return {
-        cnLabel: '任务截止窗口',
-        shortLabel: '时间窗口',
+        label: '任务截止窗口',
+        shortLabel: '截止窗口',
         icon: CalendarClock,
-        accentVar: 'var(--gb-amber)',
-        softVar: 'var(--gb-amber-soft)',
       };
     case 'dependency':
       return {
-        cnLabel: '拓扑前置依赖',
+        label: '前置依赖约束',
         shortLabel: '前置依赖',
         icon: GitBranch,
-        accentVar: 'var(--gb-violet)',
-        softVar: 'var(--gb-violet-soft)',
       };
     case 'task_fit':
       return {
-        cnLabel: '工时槽位适配',
-        shortLabel: '工时匹配',
-        icon: Puzzle,
-        accentVar: 'var(--gb-cyan)',
-        softVar: 'var(--gb-cyan-soft)',
+        label: '单次工时约束',
+        shortLabel: '工时约束',
+        icon: SlidersHorizontal,
       };
     case 'assignment':
       return {
-        cnLabel: '任务槽位分配',
-        shortLabel: '任务分配',
-        icon: UserCheck,
-        accentVar: 'var(--gb-cyan)',
-        softVar: 'var(--gb-cyan-soft)',
+        label: '时段分配约束',
+        shortLabel: '时段分配',
+        icon: Calendar,
       };
     default:
       return {
-        cnLabel: group,
-        shortLabel: group,
-        icon: AlertOctagon,
-        accentVar: 'var(--gb-crimson)',
-        softVar: 'var(--gb-crimson-soft)',
+        label: '排期硬约束',
+        shortLabel: '硬约束',
+        icon: AlertTriangle,
       };
   }
 }
 
-function formatSpecEntityLabel(specId: string): { kind: string; display: string } {
-  if (specId.startsWith('day:')) {
-    const raw = specId.slice(4);
-    const short = raw.length >= 10 ? raw.slice(5) : raw;
-    return { kind: '日期槽', display: short };
-  }
-  if (/^\d{4}-\d{2}-\d{2}$/.test(specId)) {
-    return { kind: '日期槽', display: specId.slice(5) };
-  }
-  if (specId.startsWith('task_') || specId.startsWith('task-')) {
-    return { kind: '任务节点', display: specId };
-  }
-  if (specId.startsWith('stage_') || specId.startsWith('stage-')) {
-    return { kind: '阶段节点', display: specId };
-  }
-  return { kind: '约束实体', display: specId };
+function truncateMiddle(value: string, head = 8, tail = 4): string {
+  if (value.length <= head + tail + 1) return value;
+  return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }
-
-interface DiagramConstraintNode {
-  item: MusConflictItem;
-  index: number;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  anchorX: number;
-  anchorY: number;
-  isRelaxed: boolean;
-}
-
-interface DiagramEntityNode {
-  specId: string;
-  kind: string;
-  display: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  anchorX: number;
-  anchorY: number;
-  conflictCount: number;
-  activeConflictCount: number;
-  linkedAssumptions: string[];
-}
-
-interface DiagramEdge {
-  id: string;
-  assumptionId: string;
-  specId: string;
-  path: string;
-  isRelaxed: boolean;
-  startX: number;
-  startY: number;
-  endX: number;
-  endY: number;
-}
-
-interface DependencyArc {
-  id: string;
-  assumptionId: string;
-  fromSpecId: string;
-  toSpecId: string;
-  path: string;
-  isRelaxed: boolean;
-}
-
-function buildXrayTopology(
-  involves: MusConflictItem[],
-  relaxedSet: ReadonlySet<string>,
-): {
-  svgHeight: number;
-  constraintNodes: DiagramConstraintNode[];
-  entityNodes: DiagramEntityNode[];
-  edges: DiagramEdge[];
-  dependencyArcs: DependencyArc[];
-} {
-  const uniqueSpecs: string[] = [];
-  const specLinks = new Map<string, string[]>();
-
-  for (const item of involves) {
-    const specs = item.specIds.length > 0 ? item.specIds : [item.assumptionId];
-    for (const sid of specs) {
-      if (!specLinks.has(sid)) {
-        uniqueSpecs.push(sid);
-        specLinks.set(sid, []);
-      }
-      specLinks.get(sid)?.push(item.assumptionId);
-    }
-  }
-
-  const leftCount = Math.max(involves.length, 1);
-  const rightCount = Math.max(uniqueSpecs.length, 1);
-  const maxRows = Math.max(leftCount, rightCount);
-  const rowPitch = 62;
-  const topPad = 28;
-  const bottomPad = 20;
-  const svgHeight = Math.max(210, topPad + bottomPad + maxRows * rowPitch);
-
-  const leftHeight = 46;
-  const leftWidth = 186;
-  const leftX = 14;
-  const leftSpan = svgHeight - topPad - bottomPad;
-  const leftStep = leftCount > 1 ? (leftSpan - leftHeight) / (leftCount - 1) : 0;
-
-  const constraintNodes: DiagramConstraintNode[] = involves.map((item, idx) => {
-    const y =
-      leftCount === 1
-        ? topPad + (leftSpan - leftHeight) / 2
-        : topPad + idx * leftStep;
-    return {
-      item,
-      index: idx,
-      x: leftX,
-      y,
-      width: leftWidth,
-      height: leftHeight,
-      anchorX: leftX + leftWidth,
-      anchorY: y + leftHeight / 2,
-      isRelaxed: relaxedSet.has(item.assumptionId),
-    };
-  });
-
-  const rightHeight = 44;
-  const rightWidth = 148;
-  const rightX = 310;
-  const rightSpan = svgHeight - topPad - bottomPad;
-  const rightStep =
-    rightCount > 1 ? (rightSpan - rightHeight) / (rightCount - 1) : 0;
-
-  const entityMap = new Map<string, DiagramEntityNode>();
-  const entityNodes: DiagramEntityNode[] = uniqueSpecs.map((specId, idx) => {
-    const y =
-      rightCount === 1
-        ? topPad + (rightSpan - rightHeight) / 2
-        : topPad + idx * rightStep;
-    const formatted = formatSpecEntityLabel(specId);
-    const linked = specLinks.get(specId) ?? [];
-    const activeConflictCount = linked.filter((id) => !relaxedSet.has(id)).length;
-    const node: DiagramEntityNode = {
-      specId,
-      kind: formatted.kind,
-      display: formatted.display,
-      x: rightX,
-      y,
-      width: rightWidth,
-      height: rightHeight,
-      anchorX: rightX,
-      anchorY: y + rightHeight / 2,
-      conflictCount: linked.length,
-      activeConflictCount,
-      linkedAssumptions: linked,
-    };
-    entityMap.set(specId, node);
-    return node;
-  });
-
-  const edges: DiagramEdge[] = [];
-  for (const cNode of constraintNodes) {
-    const specs =
-      cNode.item.specIds.length > 0 ? cNode.item.specIds : [cNode.item.assumptionId];
-    for (const sid of specs) {
-      const eNode = entityMap.get(sid);
-      if (!eNode) continue;
-      const dx = (eNode.anchorX - cNode.anchorX) * 0.52;
-      const path = `M ${cNode.anchorX} ${cNode.anchorY} C ${cNode.anchorX + dx} ${cNode.anchorY}, ${eNode.anchorX - dx} ${eNode.anchorY}, ${eNode.anchorX} ${eNode.anchorY}`;
-      edges.push({
-        id: `${cNode.item.assumptionId}::${sid}`,
-        assumptionId: cNode.item.assumptionId,
-        specId: sid,
-        path,
-        isRelaxed: cNode.isRelaxed,
-        startX: cNode.anchorX,
-        startY: cNode.anchorY,
-        endX: eNode.anchorX,
-        endY: eNode.anchorY,
-      });
-    }
-  }
-
-  const dependencyArcs: DependencyArc[] = [];
-  for (const cNode of constraintNodes) {
-    if (cNode.item.group !== 'dependency' || cNode.item.specIds.length < 2) {
-      continue;
-    }
-    const [firstId, secondId] = cNode.item.specIds;
-    const a = entityMap.get(firstId);
-    const b = entityMap.get(secondId);
-    if (!a || !b) continue;
-    const startX = a.x + a.width;
-    const startY = a.anchorY;
-    const endX = b.x + b.width;
-    const endY = b.anchorY;
-    const ctrlX = Math.max(startX, endX) + 28;
-    dependencyArcs.push({
-      id: `dep::${cNode.item.assumptionId}::${firstId}->${secondId}`,
-      assumptionId: cNode.item.assumptionId,
-      fromSpecId: firstId,
-      toSpecId: secondId,
-      path: `M ${startX} ${startY} C ${ctrlX} ${startY}, ${ctrlX} ${endY}, ${endX} ${endY}`,
-      isRelaxed: cNode.isRelaxed,
-    });
-  }
-
-  return { svgHeight, constraintNodes, entityNodes, edges, dependencyArcs };
-}
-
-const PLAN_LETTERS = ['A', 'B', 'C', 'D'] as const;
-const MAX_VISIBLE_ASSUMPTION_CHIPS = 3;
 
 function formatCompactAssumptionId(aid: string): string {
   if (aid.length <= 22) return aid;
@@ -317,7 +114,228 @@ function formatCompactAssumptionId(aid: string): string {
       return `${prefix}${rest.slice(0, 6)}…${rest.slice(-4)}`;
     }
   }
-  return `${aid.slice(0, 12)}…${aid.slice(-5)}`;
+  return truncateMiddle(aid, 11, 5);
+}
+
+interface TaskNodeInfo {
+  specId: string;
+  displayTitle: string;
+  subtitle: string;
+  fullTooltip: string;
+  isDateNode: boolean;
+  linkedAssumptions: string[];
+  activeConflictCount: number;
+}
+
+interface ConstraintNodeInfo {
+  item: MusConflictItem;
+  meta: ConstraintGroupMeta;
+  isRelaxed: boolean;
+}
+
+interface CausalEdge {
+  id: string;
+  specId: string;
+  assumptionId: string;
+  path: string;
+  leftY: number;
+  rightY: number;
+  isRelaxed: boolean;
+}
+
+function extractQuotedNames(descriptor: string): string[] {
+  const results: string[] = [];
+  const regex = /「([^」]{2,36})」/g;
+  let match: RegExpExecArray | null = regex.exec(descriptor);
+  while (match !== null) {
+    results.push(match[1]);
+    match = regex.exec(descriptor);
+  }
+  return results;
+}
+
+function extractTaskNodeInfo(
+  specId: string,
+  linkedItems: MusConflictItem[],
+  relaxedSet: ReadonlySet<string>,
+  taskTitleMap?: Record<string, string>,
+): TaskNodeInfo {
+  const linkedAssumptions = linkedItems.map((i) => i.assumptionId);
+  const activeConflictCount = linkedAssumptions.filter(
+    (id) => !relaxedSet.has(id),
+  ).length;
+
+  if (specId.startsWith('day:')) {
+    const dateText = specId.slice(4);
+    const shortDate = dateText.length >= 10 ? dateText.slice(5) : dateText;
+    return {
+      specId,
+      displayTitle: `${shortDate} 当日排期`,
+      subtitle: '日程槽位',
+      fullTooltip: `${specId} · ${linkedItems[0]?.descriptor ?? ''}`.trim(),
+      isDateNode: true,
+      linkedAssumptions,
+      activeConflictCount,
+    };
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(specId)) {
+    return {
+      specId,
+      displayTitle: `${specId.slice(5)} 当日排期`,
+      subtitle: '日程槽位',
+      fullTooltip: `${specId} · ${linkedItems[0]?.descriptor ?? ''}`.trim(),
+      isDateNode: true,
+      linkedAssumptions,
+      activeConflictCount,
+    };
+  }
+
+  // 1. Prefer real task titles captured from goal simulation variants
+  let resolvedName: string | null = taskTitleMap?.[specId]?.trim() || null;
+
+  // 2. Fallback to clean built-in demo catalog titles (for demo task_1..task_8)
+  if (!resolvedName) {
+    resolvedName = resolveKnownDemoTaskTitle(specId);
+  }
+
+  // 3. Fallback to strict positional 1-to-1 quoted title match in descriptor
+  if (!resolvedName) {
+    for (const item of linkedItems) {
+      const quoted = extractQuotedNames(item.descriptor);
+      const specIdx = item.specIds.indexOf(specId);
+      if (
+        specIdx >= 0 &&
+        quoted.length === item.specIds.length &&
+        quoted[specIdx]
+      ) {
+        resolvedName = quoted[specIdx];
+        break;
+      }
+      if (item.specIds.length === 1 && quoted.length === 1) {
+        resolvedName = quoted[0];
+        break;
+      }
+    }
+  }
+
+  const compactId = truncateMiddle(specId, 9, 4);
+  const displayTitle = resolvedName
+    ? resolvedName
+    : specId.startsWith('task_') || specId.startsWith('task-')
+      ? `任务 ${compactId}`
+      : compactId;
+
+  return {
+    specId,
+    displayTitle,
+    subtitle: resolvedName
+      ? `涉及 ${linkedAssumptions.length} 项约束`
+      : `关联 ${linkedAssumptions.length} 项约束`,
+    fullTooltip: resolvedName
+      ? `${resolvedName} (${specId})`
+      : `${specId}${linkedItems[0]?.descriptor ? ` · ${linkedItems[0].descriptor}` : ''}`,
+    isDateNode: false,
+    linkedAssumptions,
+    activeConflictCount,
+  };
+}
+
+function buildCausalGraph(
+  involves: MusConflictItem[],
+  relaxedSet: ReadonlySet<string>,
+  taskTitleMap?: Record<string, string>,
+): {
+  taskNodes: TaskNodeInfo[];
+  constraintNodes: ConstraintNodeInfo[];
+  edges: CausalEdge[];
+  svgHeight: number;
+  leftYList: number[];
+  rightYList: number[];
+} {
+  const uniqueSpecs: string[] = [];
+  const itemsBySpec = new Map<string, MusConflictItem[]>();
+
+  for (const item of involves) {
+    const specs = item.specIds.length > 0 ? item.specIds : [item.assumptionId];
+    for (const sid of specs) {
+      if (!itemsBySpec.has(sid)) {
+        uniqueSpecs.push(sid);
+        itemsBySpec.set(sid, []);
+      }
+      itemsBySpec.get(sid)?.push(item);
+    }
+  }
+
+  const taskNodes: TaskNodeInfo[] = uniqueSpecs.map((specId) =>
+    extractTaskNodeInfo(
+      specId,
+      itemsBySpec.get(specId) ?? [],
+      relaxedSet,
+      taskTitleMap,
+    ),
+  );
+
+  const constraintNodes: ConstraintNodeInfo[] = involves.map((item) => ({
+    item,
+    meta: getGroupMeta(item.group),
+    isRelaxed: relaxedSet.has(item.assumptionId),
+  }));
+
+  const leftCount = Math.max(taskNodes.length, 1);
+  const rightCount = Math.max(constraintNodes.length, 1);
+  const leftStackH = leftCount * NODE_HEIGHT + (leftCount - 1) * NODE_GAP;
+  const rightStackH = rightCount * NODE_HEIGHT + (rightCount - 1) * NODE_GAP;
+  const svgHeight = Math.max(leftStackH, rightStackH, 114);
+  const leftOffset = (svgHeight - leftStackH) / 2;
+  const rightOffset = (svgHeight - rightStackH) / 2;
+
+  const leftYMap = new Map<string, number>();
+  const leftYList = taskNodes.map((node, idx) => {
+    const cy = leftOffset + idx * NODE_PITCH + NODE_HEIGHT / 2;
+    leftYMap.set(node.specId, cy);
+    return cy;
+  });
+
+  const rightYMap = new Map<string, number>();
+  const rightYList = constraintNodes.map((node, idx) => {
+    const cy = rightOffset + idx * NODE_PITCH + NODE_HEIGHT / 2;
+    rightYMap.set(node.item.assumptionId, cy);
+    return cy;
+  });
+
+  const edges: CausalEdge[] = [];
+  for (const cNode of constraintNodes) {
+    const ry = rightYMap.get(cNode.item.assumptionId);
+    if (ry === undefined) continue;
+    const specs =
+      cNode.item.specIds.length > 0
+        ? cNode.item.specIds
+        : [cNode.item.assumptionId];
+    for (const sid of specs) {
+      const ly = leftYMap.get(sid);
+      if (ly === undefined) continue;
+      const path = `M 2 ${ly} C 58 ${ly}, 82 ${ry}, 138 ${ry}`;
+      edges.push({
+        id: `${sid}::${cNode.item.assumptionId}`,
+        specId: sid,
+        assumptionId: cNode.item.assumptionId,
+        path,
+        leftY: ly,
+        rightY: ry,
+        isRelaxed: cNode.isRelaxed,
+      });
+    }
+  }
+
+  return {
+    taskNodes,
+    constraintNodes,
+    edges,
+    svgHeight,
+    leftYList,
+    rightYList,
+  };
 }
 
 export function ConflictMusXray({
@@ -326,792 +344,727 @@ export function ConflictMusXray({
   onToggleRelax,
   onApplyCounterfactual,
   onResetRelaxations,
+  musSteps,
+  taskTitleMap,
+  xray = false,
   isSolving = false,
+  isResolving = false,
   className,
 }: ConflictMusXrayProps) {
-  const [hoveredAssumptionId, setHoveredAssumptionId] = useState<string | null>(null);
   const [hoveredSpecId, setHoveredSpecId] = useState<string | null>(null);
+  const [hoveredAssumptionId, setHoveredAssumptionId] = useState<string | null>(
+    null,
+  );
+  const [dissolvingKey, setDissolvingKey] = useState<string | null>(null);
+  const dissolveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const relaxedSet = useMemo(() => new Set(relaxedAssumptions), [relaxedAssumptions]);
+  useEffect(() => {
+    return () => {
+      if (dissolveTimerRef.current) {
+        clearTimeout(dissolveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const relaxedSet = useMemo(
+    () => new Set(relaxedAssumptions),
+    [relaxedAssumptions],
+  );
 
   const relaxedCoreCount = useMemo(
     () =>
-      conflict.involves.filter((item) => relaxedSet.has(item.assumptionId)).length,
+      conflict.involves.filter((item) => relaxedSet.has(item.assumptionId))
+        .length,
     [conflict.involves, relaxedSet],
   );
 
-  const topology = useMemo(
-    () => buildXrayTopology(conflict.involves, relaxedSet),
-    [conflict.involves, relaxedSet],
+  const graph = useMemo(
+    () => buildCausalGraph(conflict.involves, relaxedSet, taskTitleMap),
+    [conflict.involves, relaxedSet, taskTitleMap],
   );
 
-  const hasActiveHover = hoveredAssumptionId !== null || hoveredSpecId !== null;
-  const activeSpotlightLabel = hoveredAssumptionId ?? hoveredSpecId;
+  const isDissolving = isResolving || dissolvingKey !== null;
+  const hasActiveHover = hoveredSpecId !== null || hoveredAssumptionId !== null;
+  const busy = isSolving || isDissolving;
+
+  const handleUnblockClick = useCallback(
+    (counterfactual: MusCounterfactual) => {
+      if (busy) return;
+      if (dissolveTimerRef.current) {
+        clearTimeout(dissolveTimerRef.current);
+        dissolveTimerRef.current = null;
+      }
+
+      if (IS_JSDOM) {
+        onApplyCounterfactual(counterfactual);
+        return;
+      }
+
+      setDissolvingKey(counterfactual.key);
+      dissolveTimerRef.current = setTimeout(() => {
+        dissolveTimerRef.current = null;
+        onApplyCounterfactual(counterfactual);
+        setDissolvingKey(null);
+      }, DISSOLVE_DURATION_MS);
+    },
+    [busy, onApplyCounterfactual],
+  );
+
+  const resolvedMusSteps = useMemo(() => {
+    if (Array.isArray(musSteps) && musSteps.length > 0) {
+      return musSteps;
+    }
+    return [
+      `冲突核收敛：共 ${conflict.coreSize} 条核心硬约束`,
+      conflict.minimal
+        ? '已验证为最小不可满足集合（删去任意一条即可恢复可行）'
+        : '当前冲突集合可进一步收缩',
+    ];
+  }, [musSteps, conflict.coreSize, conflict.minimal]);
 
   return (
-    <section
+    <motion.section
       data-testid="conflict-mus-xray"
-      aria-label="MUS 最小冲突核 X-Ray 诊断仪"
-      className={cn(
-        'gb-xray-surface rounded-[14px] border p-4 transition-colors sm:p-5',
-        className,
-      )}
+      aria-label="冲突透视：为什么排不下"
+      animate={
+        isDissolving
+          ? { opacity: 0.16, scale: 0.985 }
+          : { opacity: 1, scale: 1 }
+      }
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      className={cn('rounded-xl border p-5 sm:p-6', className)}
+      style={{
+        backgroundColor: 'var(--gb-surface)',
+        borderColor:
+          'color-mix(in oklch, var(--gb-crimson) 28%, var(--gb-border))',
+      }}
     >
-      {/* Subtle Surgical X-Ray Scanline */}
-      {!IS_JSDOM && <div aria-hidden="true" className="gb-xray-scanline" />}
-
-      {/* Header Telemetry Bar */}
-      <div
-        className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b pb-3.5"
-        style={{
-          borderColor:
-            'color-mix(in oklch, var(--gb-crimson) 24%, var(--gb-border))',
-        }}
-      >
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* INFEASIBLE pulsing core badge */}
-          <span
-            className={cn(
-              'gb-nums inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase',
-              !IS_JSDOM && 'gb-mus-core-pulse',
-            )}
-            style={{
-              backgroundColor: 'var(--gb-crimson-soft)',
-              borderColor: 'color-mix(in oklch, var(--gb-crimson) 50%, transparent)',
-              color: 'var(--gb-crimson)',
-            }}
-          >
-            <span className="relative flex h-2 w-2">
-              <span
-                className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
-                style={{ backgroundColor: 'var(--gb-crimson)' }}
-              />
-              <span
-                className="relative inline-flex h-2 w-2 rounded-full"
-                style={{ backgroundColor: 'var(--gb-crimson)' }}
-              />
-            </span>
-            <Radar className="h-3.5 w-3.5" />
-            <span>INFEASIBLE · X-RAY 冲突剖析</span>
-          </span>
-
-          {/* MUS Proven Minimal Badge */}
-          <span
-            className="gb-nums inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
-            style={{
-              backgroundColor: 'var(--gb-surface-elevated)',
-              borderColor:
-                'color-mix(in oklch, var(--gb-crimson) 32%, var(--gb-border-strong))',
-              color: 'var(--gb-text)',
-            }}
-          >
-            <Hexagon
-              className="h-3.5 w-3.5"
+      {/* 1. Calm Human Heading & Summary */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <AlertTriangle
+              className="h-4 w-4 shrink-0"
               style={{ color: 'var(--gb-crimson)' }}
             />
-            <span>
-              {conflict.minimal
-                ? `MUS Proven Minimal · Core Size ${conflict.coreSize}`
-                : `UNSAT Core · Core Size ${conflict.coreSize}`}
-            </span>
-          </span>
-
-          <span
-            className="gb-nums text-[11px]"
-            style={{ color: 'var(--gb-text-muted)' }}
-          >
-            已松弛 {relaxedCoreCount}/{conflict.involves.length}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {isSolving && (
+            <h3
+              className="text-[15px] font-semibold tracking-tight"
+              style={{ color: 'var(--gb-text)' }}
+            >
+              冲突透视：为什么排不下
+            </h3>
             <span
-              className="gb-nums inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+              className="gb-nums inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
               style={{
-                backgroundColor: 'var(--gb-cyan-soft)',
-                borderColor: 'color-mix(in oklch, var(--gb-cyan) 38%, transparent)',
-                color: 'var(--gb-cyan)',
+                backgroundColor: 'var(--gb-crimson-soft)',
+                borderColor:
+                  'color-mix(in oklch, var(--gb-crimson) 32%, transparent)',
+                color: 'var(--gb-crimson)',
               }}
             >
-              <Loader2 className="h-3 w-3 animate-spin" />
-              CP-SAT 重算中…
+              {conflict.coreSize} 项约束冲突
+            </span>
+            {relaxedCoreCount > 0 && (
+              <span
+                className="gb-nums inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                style={{
+                  backgroundColor: 'var(--gb-emerald-soft)',
+                  borderColor:
+                    'color-mix(in oklch, var(--gb-emerald) 32%, transparent)',
+                  color: 'var(--gb-emerald)',
+                }}
+              >
+                已放宽 {relaxedCoreCount}/{conflict.involves.length}
+              </span>
+            )}
+          </div>
+          <p
+            className="mt-1.5 text-[13px] leading-relaxed"
+            style={{ color: 'var(--gb-text-secondary)' }}
+          >
+            {conflict.summary}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          {busy && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs"
+              style={{
+                backgroundColor: 'var(--gb-surface-subtle)',
+                borderColor: 'var(--gb-border)',
+                color: 'var(--gb-text-secondary)',
+              }}
+            >
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>{isDissolving ? '正在解套重排…' : '正在重算…'}</span>
             </span>
           )}
 
-          {relaxedAssumptions.length > 0 && (
+          {relaxedAssumptions.length > 0 && onResetRelaxations && (
             <button
               type="button"
               onClick={onResetRelaxations}
-              disabled={isSolving}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--gb-surface-elevated)',
-                borderColor: 'var(--gb-border-strong)',
-                color: 'var(--gb-text)',
-              }}
+              disabled={busy}
+              className="gb-btn-ghost px-3 py-1.5 text-xs"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>恢复原始硬约束</span>
+              <span>恢复原始约束</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Conflict Summary Callout */}
+      {/* 2. Easter Egg ②: Two-Column Breathing Crimson Causal Graph */}
       <div
-        className="relative z-10 mt-3.5 flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5"
-        style={{
-          backgroundColor: 'var(--gb-surface)',
-          borderColor:
-            'color-mix(in oklch, var(--gb-crimson) 34%, var(--gb-border))',
-          boxShadow: 'var(--gb-shadow-card)',
-        }}
+        className="mt-5 border-t pt-5"
+        style={{ borderColor: 'var(--gb-border)' }}
       >
-        <AlertOctagon
-          className="mt-0.5 h-4 w-4 shrink-0"
-          style={{ color: 'var(--gb-crimson)' }}
-        />
-        <div className="min-w-0 flex-1">
-          <p
-            className="text-sm font-semibold leading-snug tracking-tight"
-            style={{ color: 'var(--gb-text)' }}
-          >
-            {conflict.summary}
-          </p>
-          <p
-            className="mt-1 text-xs leading-relaxed"
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <span
+            className="text-xs font-medium"
             style={{ color: 'var(--gb-text-secondary)' }}
           >
-            基于 CP-SAT UNSAT Core + Deletion-Filter 收缩定位最小冲突核：以下任意一条硬约束临时松弛即可打破死锁并立即重算可行解。
-          </p>
-        </div>
-      </div>
-
-      {/* Two-Column Diagnostic Core */}
-      <div className="relative z-10 mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Interactive SVG Crimson Laser Conflict Graph */}
-        <div
-          className="gb-dot-grid flex flex-col rounded-xl border p-3.5 lg:col-span-5"
-          style={{
-            backgroundColor: 'var(--gb-surface)',
-            borderColor: 'var(--gb-border-strong)',
-            boxShadow: 'var(--gb-shadow-card)',
-          }}
-        >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="gb-eyebrow">冲突核拓扑图 · MUS LASER GRAPH</span>
-            <div className="gb-nums flex items-center gap-2.5 text-[10px]">
-              {activeSpotlightLabel ? (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-semibold"
-                  style={{
-                    backgroundColor: 'var(--gb-crimson-soft)',
-                    borderColor: 'color-mix(in oklch, var(--gb-crimson) 42%, transparent)',
-                    color: 'var(--gb-crimson)',
-                  }}
-                >
-                  <Crosshair className="h-2.5 w-2.5" />
-                  <span className="max-w-[120px] truncate">{activeSpotlightLabel}</span>
-                </span>
-              ) : (
-                <>
-                  <span
-                    className="inline-flex items-center gap-1"
-                    style={{ color: 'var(--gb-crimson)' }}
-                  >
-                    <span
-                      className="inline-block h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: 'var(--gb-crimson)' }}
-                    />
-                    激光死锁
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-1"
-                    style={{ color: 'var(--gb-emerald)' }}
-                  >
-                    <span
-                      className="inline-block h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: 'var(--gb-emerald)' }}
-                    />
-                    已松弛
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-1 items-center justify-center overflow-hidden">
-            <svg
-              role="img"
-              aria-label="MUS 最小冲突核关系图"
-              viewBox={`0 0 492 ${topology.svgHeight}`}
-              className="h-auto w-full max-w-full select-none"
-            >
-              <defs>
-                <linearGradient id="mus-laser-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="var(--gb-crimson)" stopOpacity="0.95" />
-                  <stop offset="50%" stopColor="var(--gb-amber)" stopOpacity="0.9" />
-                  <stop offset="100%" stopColor="var(--gb-crimson)" stopOpacity="1" />
-                </linearGradient>
-                <marker
-                  id="mus-arrow-crimson"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--gb-crimson)" />
-                </marker>
-                <marker
-                  id="mus-arrow-emerald"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--gb-emerald)" />
-                </marker>
-              </defs>
-
-              <text
-                x="16"
-                y="15"
-                fontSize="10"
-                fontWeight="600"
-                fontFamily="var(--gb-font-mono, monospace)"
-                fill="var(--gb-text-muted)"
-              >
-                CONFLICT ASSUMPTIONS ({conflict.involves.length})
-              </text>
-              <text
-                x="312"
-                y="15"
-                fontSize="10"
-                fontWeight="600"
-                fontFamily="var(--gb-font-mono, monospace)"
-                fill="var(--gb-text-muted)"
-              >
-                INVOLVED SPEC IDS ({topology.entityNodes.length})
-              </text>
-
-              {/* Surgical Crimson Focus Laser Paths + Quiet Base Rail + Photon Pulses */}
-              {topology.edges.map((edge, edgeIdx) => {
-                const isFocused =
-                  hoveredAssumptionId === edge.assumptionId ||
-                  hoveredSpecId === edge.specId;
-                const dim = hasActiveHover && !isFocused;
-                const strokeColor = edge.isRelaxed
-                  ? 'var(--gb-emerald)'
-                  : isFocused
-                    ? 'url(#mus-laser-grad)'
-                    : 'var(--gb-crimson)';
-
-                return (
-                  <g key={edge.id}>
-                    {/* Quiet precision base rail */}
-                    <path
-                      d={edge.path}
-                      fill="none"
-                      stroke={edge.isRelaxed ? 'var(--gb-emerald)' : 'var(--gb-crimson)'}
-                      strokeWidth={isFocused ? 7 : 4}
-                      strokeOpacity={dim ? 0.05 : isFocused ? 0.24 : edge.isRelaxed ? 0.12 : 0.16}
-                    />
-                    {/* Animated crimson laser core */}
-                    <path
-                      d={edge.path}
-                      fill="none"
-                      stroke={strokeColor}
-                      strokeWidth={isFocused ? 2.6 : 1.75}
-                      strokeOpacity={dim ? 0.16 : edge.isRelaxed ? 0.58 : 0.94}
-                      strokeDasharray={edge.isRelaxed ? '4 4' : '7 5'}
-                      className={
-                        !edge.isRelaxed && !dim && !IS_JSDOM
-                          ? 'gb-mus-laser'
-                          : undefined
-                      }
-                    />
-                    {/* Traveling surgical crimson photon along active laser beam */}
-                    {!IS_JSDOM && !edge.isRelaxed && !dim && (
-                      <circle
-                        r={isFocused ? 3.5 : 2.4}
-                        fill="var(--gb-crimson)"
-                        opacity={isFocused ? 1 : 0.85}
-                      >
-                        <animateMotion
-                          dur={isFocused ? '1.05s' : '1.9s'}
-                          begin={`${(edgeIdx % 4) * 0.28}s`}
-                          repeatCount="indefinite"
-                          path={edge.path}
-                        />
-                      </circle>
-                    )}
-                  </g>
-                );
-              })}
-
-              {/* Dependency Arcs between entities */}
-              {topology.dependencyArcs.map((arc) => {
-                const isFocused =
-                  hoveredAssumptionId === arc.assumptionId ||
-                  hoveredSpecId === arc.fromSpecId ||
-                  hoveredSpecId === arc.toSpecId;
-                const dim = hasActiveHover && !isFocused;
-                return (
-                  <g key={arc.id}>
-                    <path
-                      d={arc.path}
-                      fill="none"
-                      stroke={arc.isRelaxed ? 'var(--gb-emerald)' : 'var(--gb-crimson)'}
-                      strokeWidth={isFocused ? 5.5 : 3.5}
-                      strokeOpacity={dim ? 0.05 : 0.18}
-                    />
-                    <path
-                      d={arc.path}
-                      fill="none"
-                      stroke={arc.isRelaxed ? 'var(--gb-emerald)' : 'var(--gb-crimson)'}
-                      strokeWidth={isFocused ? 2.3 : 1.65}
-                      strokeOpacity={dim ? 0.16 : 0.92}
-                      strokeDasharray="4 3"
-                      className={
-                        !arc.isRelaxed && !dim && !IS_JSDOM ? 'gb-mus-laser' : undefined
-                      }
-                      markerEnd={
-                        arc.isRelaxed
-                          ? 'url(#mus-arrow-emerald)'
-                          : 'url(#mus-arrow-crimson)'
-                      }
-                    />
-                  </g>
-                );
-              })}
-
-              {/* Left Column: Constraint Assumption Nodes */}
-              {topology.constraintNodes.map((node) => {
-                const meta = getGroupMeta(node.item.group);
-                const isHovered = hoveredAssumptionId === node.item.assumptionId;
-                const isLinkedToSpec =
-                  hoveredSpecId !== null && node.item.specIds.includes(hoveredSpecId);
-                const isHighlighted = isHovered || isLinkedToSpec;
-                const isDimmed = hasActiveHover && !isHighlighted;
-                const strokeColor = node.isRelaxed
-                  ? 'var(--gb-emerald)'
-                  : isHighlighted
-                    ? 'var(--gb-crimson)'
-                    : 'color-mix(in oklch, var(--gb-crimson) 52%, var(--gb-border-strong))';
-
-                const compactId =
-                  node.item.assumptionId.length > 22
-                    ? `${node.item.assumptionId.slice(0, 21)}…`
-                    : node.item.assumptionId;
-
-                return (
-                  <g
-                    key={node.item.assumptionId}
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredAssumptionId(node.item.assumptionId)}
-                    onMouseLeave={() => setHoveredAssumptionId(null)}
-                    onClick={() => {
-                      if (!isSolving) {
-                        onToggleRelax(node.item.assumptionId);
-                      }
-                    }}
-                  >
-                    {/* Pulsing focus halo on spotlighted active constraint */}
-                    {!node.isRelaxed && isHighlighted && (
-                      <rect
-                        x={node.x - 3}
-                        y={node.y - 3}
-                        width={node.width + 6}
-                        height={node.height + 6}
-                        rx={10}
-                        fill="none"
-                        stroke="var(--gb-crimson)"
-                        strokeWidth={1.5}
-                        strokeOpacity={0.42}
-                      />
-                    )}
-                    <rect
-                      x={node.x}
-                      y={node.y}
-                      width={node.width}
-                      height={node.height}
-                      rx={8}
-                      fill="var(--gb-surface-elevated)"
-                      stroke={strokeColor}
-                      strokeWidth={isHighlighted ? 2 : 1.25}
-                      strokeDasharray={node.isRelaxed ? '4 3' : undefined}
-                      opacity={isDimmed ? 0.36 : node.isRelaxed ? 0.8 : 1}
-                    />
-                    <text
-                      x={node.x + 10}
-                      y={node.y + 18}
-                      fontSize="11"
-                      fontWeight="600"
-                      fill={node.isRelaxed ? 'var(--gb-emerald)' : 'var(--gb-text)'}
-                      opacity={isDimmed ? 0.45 : 1}
-                    >
-                      #{node.index + 1} {meta.shortLabel}
-                    </text>
-                    <text
-                      x={node.x + 10}
-                      y={node.y + 34}
-                      fontSize="10"
-                      fontFamily="var(--gb-font-mono, monospace)"
-                      fill="var(--gb-text-muted)"
-                      opacity={isDimmed ? 0.45 : 1}
-                    >
-                      {compactId}
-                    </text>
-                    {/* Concentric anchor port */}
-                    <circle
-                      cx={node.anchorX}
-                      cy={node.anchorY}
-                      r={6}
-                      fill="none"
-                      stroke={node.isRelaxed ? 'var(--gb-emerald)' : 'var(--gb-crimson)'}
-                      strokeWidth={1}
-                      strokeOpacity={isDimmed ? 0.15 : isHighlighted ? 0.6 : 0.32}
-                    />
-                    <circle
-                      cx={node.anchorX}
-                      cy={node.anchorY}
-                      r={3.2}
-                      fill={node.isRelaxed ? 'var(--gb-emerald)' : 'var(--gb-crimson)'}
-                      opacity={isDimmed ? 0.3 : 1}
-                    />
-                  </g>
-                );
-              })}
-
-              {/* Right Column: Involved Spec IDs */}
-              {topology.entityNodes.map((node) => {
-                const isHovered = hoveredSpecId === node.specId;
-                const isLinkedToAssumption =
-                  hoveredAssumptionId !== null &&
-                  node.linkedAssumptions.includes(hoveredAssumptionId);
-                const isHighlighted = isHovered || isLinkedToAssumption;
-                const isDimmed = hasActiveHover && !isHighlighted;
-                const hasLiveConflict = node.activeConflictCount > 0;
-                const isHotBottleneck = hasLiveConflict && node.activeConflictCount >= 2;
-                const strokeColor = !hasLiveConflict
-                  ? 'var(--gb-emerald)'
-                  : isHighlighted
-                    ? 'var(--gb-crimson)'
-                    : 'color-mix(in oklch, var(--gb-crimson) 44%, var(--gb-border-strong))';
-
-                const compactDisplay =
-                  node.display.length > 16
-                    ? `${node.display.slice(0, 15)}…`
-                    : node.display;
-
-                return (
-                  <g
-                    key={node.specId}
-                    className="cursor-pointer"
-                    onMouseEnter={() => setHoveredSpecId(node.specId)}
-                    onMouseLeave={() => setHoveredSpecId(null)}
-                  >
-                    {hasLiveConflict && (isHighlighted || isHotBottleneck) && !isDimmed && (
-                      <rect
-                        x={node.x - 3}
-                        y={node.y - 3}
-                        width={node.width + 6}
-                        height={node.height + 6}
-                        rx={10}
-                        fill="none"
-                        stroke="var(--gb-crimson)"
-                        strokeWidth={isHighlighted ? 1.6 : 1.1}
-                        strokeOpacity={isHighlighted ? 0.48 : 0.26}
-                      />
-                    )}
-                    <rect
-                      x={node.x}
-                      y={node.y}
-                      width={node.width}
-                      height={node.height}
-                      rx={8}
-                      fill="var(--gb-surface-elevated)"
-                      stroke={strokeColor}
-                      strokeWidth={isHighlighted ? 2 : 1.25}
-                      opacity={isDimmed ? 0.36 : 1}
-                    />
-                    <circle
-                      cx={node.anchorX}
-                      cy={node.anchorY}
-                      r={6}
-                      fill="none"
-                      stroke={hasLiveConflict ? 'var(--gb-crimson)' : 'var(--gb-emerald)'}
-                      strokeWidth={1}
-                      strokeOpacity={isDimmed ? 0.15 : isHighlighted ? 0.6 : 0.32}
-                    />
-                    <circle
-                      cx={node.anchorX}
-                      cy={node.anchorY}
-                      r={3.2}
-                      fill={hasLiveConflict ? 'var(--gb-crimson)' : 'var(--gb-emerald)'}
-                      opacity={isDimmed ? 0.3 : 1}
-                    />
-                    <text
-                      x={node.x + 12}
-                      y={node.y + 18}
-                      fontSize="10"
-                      fill="var(--gb-text-muted)"
-                      opacity={isDimmed ? 0.45 : 1}
-                    >
-                      {node.kind} · ×{node.conflictCount}
-                    </text>
-                    <text
-                      x={node.x + 12}
-                      y={node.y + 33}
-                      fontSize="11"
-                      fontWeight="600"
-                      fontFamily="var(--gb-font-mono, monospace)"
-                      fill="var(--gb-text)"
-                      opacity={isDimmed ? 0.45 : 1}
-                    >
-                      {compactDisplay}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-
-          <p
-            className="mt-2 text-[11px]"
-            style={{ color: 'var(--gb-text-muted)' }}
-          >
-            悬停任意约束卡片或节点可激光聚焦猩红死锁路径，点击节点或开关即时松弛。
-          </p>
-        </div>
-
-        {/* Right: Per-Constraint One-Click Relaxation Toggles */}
-        <div className="flex flex-col gap-2.5 lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <span className="gb-eyebrow">最小不可满足约束集 · 一键临时松弛</span>
+            冲突因果连线（悬停任意任务或约束可聚焦对应红线）
+          </span>
+          <div className="flex items-center gap-4 text-[11px]">
             <span
-              className="gb-nums text-[11px]"
+              className="inline-flex items-center gap-1.5"
               style={{ color: 'var(--gb-text-muted)' }}
             >
-              切换开关立即触发 CP-SAT 重算
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: 'var(--gb-causal-stroke)' }}
+              />
+              冲突路径
+            </span>
+            <span
+              className="inline-flex items-center gap-1.5"
+              style={{ color: 'var(--gb-text-muted)' }}
+            >
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: 'var(--gb-emerald)' }}
+              />
+              已放宽
             </span>
           </div>
+        </div>
 
-          <div className="flex flex-col gap-2.5">
-            {conflict.involves.map((item, idx) => {
-              const isRelaxed = relaxedSet.has(item.assumptionId);
-              const meta = getGroupMeta(item.group);
-              const GroupIcon = meta.icon;
-              const isHighlighted =
-                hoveredAssumptionId === item.assumptionId ||
-                (hoveredSpecId !== null && item.specIds.includes(hoveredSpecId));
-              const isDimmed = hasActiveHover && !isHighlighted;
+        {/* Column Titles */}
+        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_116px_minmax(0,1fr)]">
+          <span
+            className="text-[11px] font-medium"
+            style={{ color: 'var(--gb-text-muted)' }}
+          >
+            涉及任务（{graph.taskNodes.length}）
+          </span>
+          <span className="sr-only">因果连线</span>
+          <span
+            className="text-right text-[11px] font-medium"
+            style={{ color: 'var(--gb-text-muted)' }}
+          >
+            触发约束（{graph.constraintNodes.length}）
+          </span>
+        </div>
 
-              return (
-                <div
-                  key={item.assumptionId}
-                  onMouseEnter={() => setHoveredAssumptionId(item.assumptionId)}
-                  onMouseLeave={() => setHoveredAssumptionId(null)}
-                  className="gb-card-elevated rounded-xl p-3.5 transition-all duration-150"
-                  style={{
-                    borderColor: isRelaxed
-                      ? 'color-mix(in oklch, var(--gb-emerald) 48%, transparent)'
-                      : isHighlighted
-                        ? 'color-mix(in oklch, var(--gb-crimson) 68%, transparent)'
-                        : 'var(--gb-border-strong)',
-                    boxShadow: isHighlighted && !isRelaxed
-                      ? 'var(--gb-shadow-glow-crimson)'
-                      : 'var(--gb-shadow-card)',
-                    opacity: isDimmed ? 0.64 : 1,
-                  }}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className="gb-nums inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold"
-                          style={{
-                            backgroundColor: isRelaxed
-                              ? 'var(--gb-emerald-soft)'
-                              : 'var(--gb-crimson-soft)',
-                            color: isRelaxed
-                              ? 'var(--gb-emerald)'
-                              : 'var(--gb-crimson)',
-                          }}
+        {/* Synchronized Two-Column DOM + Center SVG Bezier Bridge */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={isDissolving ? 'causal-dissolving' : 'causal-active'}
+            initial={false}
+            animate={
+              isDissolving
+                ? { opacity: 0, scale: 0.98 }
+                : { opacity: 1, scale: 1 }
+            }
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_116px_minmax(0,1fr)]"
+            style={{ minHeight: `${graph.svgHeight}px` }}
+          >
+            {/* Left Column: Task Nodes */}
+            <div className="flex flex-col justify-center gap-[10px]">
+              {graph.taskNodes.map((node) => {
+                const isDirectHover = hoveredSpecId === node.specId;
+                const isLinkedHover =
+                  hoveredAssumptionId !== null &&
+                  node.linkedAssumptions.includes(hoveredAssumptionId);
+                const isFocused = isDirectHover || isLinkedHover;
+                const isDimmed = hasActiveHover && !isFocused;
+                const hasLiveClash = node.activeConflictCount > 0;
+                const NodeIcon = node.isDateNode ? Calendar : Layers;
+
+                return (
+                  <button
+                    key={node.specId}
+                    type="button"
+                    title={node.fullTooltip}
+                    onMouseEnter={() => setHoveredSpecId(node.specId)}
+                    onMouseLeave={() => setHoveredSpecId(null)}
+                    onFocus={() => setHoveredSpecId(node.specId)}
+                    onBlur={() => setHoveredSpecId(null)}
+                    className="flex h-[52px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-left transition-all duration-150"
+                    style={{
+                      backgroundColor: isFocused
+                        ? 'var(--gb-surface-elevated)'
+                        : 'var(--gb-surface-subtle)',
+                      borderColor: !hasLiveClash
+                        ? 'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))'
+                        : isFocused
+                          ? 'color-mix(in oklch, var(--gb-crimson) 62%, var(--gb-border))'
+                          : 'var(--gb-border)',
+                      opacity: isDimmed ? 0.42 : 1,
+                    }}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <NodeIcon
+                        className="h-4 w-4 shrink-0"
+                        style={{
+                          color: hasLiveClash
+                            ? 'var(--gb-crimson)'
+                            : 'var(--gb-emerald)',
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <div
+                          className="truncate text-xs font-medium leading-tight"
+                          style={{ color: 'var(--gb-text)' }}
                         >
-                          #{idx + 1}
-                        </span>
-
-                        <span
-                          className="gb-nums inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium"
-                          style={{
-                            backgroundColor: meta.softVar,
-                            borderColor: `color-mix(in oklch, ${meta.accentVar} 34%, transparent)`,
-                            color: meta.accentVar,
-                          }}
-                        >
-                          <GroupIcon className="h-3 w-3" />
-                          <span>{meta.cnLabel}</span>
-                          <span className="opacity-75">· {item.group}</span>
-                        </span>
-
-                        {isRelaxed && (
-                          <span
-                            className="gb-nums inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                            style={{
-                              backgroundColor: 'var(--gb-emerald-soft)',
-                              color: 'var(--gb-emerald)',
-                            }}
-                          >
-                            <Unlock className="h-2.5 w-2.5" />
-                            已松弛
-                          </span>
-                        )}
-                      </div>
-
-                      <p
-                        className="mt-2 text-sm font-medium leading-snug"
-                        style={{ color: 'var(--gb-text)' }}
-                      >
-                        {item.descriptor}
-                      </p>
-
-                      {item.specIds.length > 0 && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span
-                            className="gb-nums text-[10px] uppercase"
-                            style={{ color: 'var(--gb-text-muted)' }}
-                          >
-                            涉及实体:
-                          </span>
-                          {item.specIds.map((specId) => (
-                            <span
-                              key={specId}
-                              onMouseEnter={() => setHoveredSpecId(specId)}
-                              onMouseLeave={() => setHoveredSpecId(null)}
-                              className="gb-nums cursor-pointer rounded-md border px-1.5 py-0.5 text-[11px] transition-colors"
-                              style={{
-                                backgroundColor:
-                                  hoveredSpecId === specId
-                                    ? 'var(--gb-crimson-soft)'
-                                    : 'var(--gb-surface-subtle)',
-                                borderColor:
-                                  hoveredSpecId === specId
-                                    ? 'color-mix(in oklch, var(--gb-crimson) 52%, transparent)'
-                                    : 'var(--gb-border)',
-                                color:
-                                  hoveredSpecId === specId
-                                    ? 'var(--gb-crimson)'
-                                    : 'var(--gb-text-secondary)',
-                              }}
-                            >
-                              {specId}
-                            </span>
-                          ))}
+                          {node.displayTitle}
                         </div>
-                      )}
+                        <div
+                          className="gb-nums mt-0.5 truncate text-[10px]"
+                          style={{ color: 'var(--gb-text-muted)' }}
+                        >
+                          {node.subtitle}
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Accessible Switch Toggle */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isRelaxed}
-                      aria-label={`松弛约束：${item.relaxLabel}`}
-                      disabled={isSolving}
-                      onClick={() => onToggleRelax(item.assumptionId)}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-medium transition-all disabled:cursor-not-allowed disabled:opacity-55"
+                    <span
+                      className="gb-nums shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
                       style={{
-                        backgroundColor: isRelaxed
-                          ? 'var(--gb-emerald-soft)'
-                          : 'var(--gb-surface-subtle)',
-                        borderColor: isRelaxed
-                          ? 'color-mix(in oklch, var(--gb-emerald) 48%, transparent)'
-                          : 'var(--gb-border-strong)',
-                        color: isRelaxed ? 'var(--gb-emerald)' : 'var(--gb-text)',
+                        backgroundColor: hasLiveClash
+                          ? 'var(--gb-crimson-soft)'
+                          : 'var(--gb-emerald-soft)',
+                        color: hasLiveClash
+                          ? 'var(--gb-crimson)'
+                          : 'var(--gb-emerald)',
                       }}
                     >
-                      <span className="max-w-[196px] truncate text-left">
-                        {item.relaxLabel}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors"
-                        style={{
-                          backgroundColor: isRelaxed
-                            ? 'var(--gb-emerald)'
-                            : 'color-mix(in oklch, var(--gb-crimson) 42%, var(--gb-border-strong))',
-                        }}
-                      >
-                        <span
-                          className={cn(
-                            'inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
-                            isRelaxed ? 'translate-x-4' : 'translate-x-0',
-                          )}
+                      {hasLiveClash ? `${node.activeConflictCount} 处` : '已解'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Center Bridge: Breathing Crimson Causal Bezier Lines */}
+            <div
+              className="relative flex items-center justify-center"
+              style={{ height: `${graph.svgHeight}px` }}
+            >
+              <svg
+                role="img"
+                aria-label="任务与约束冲突因果连线图"
+                viewBox={`0 0 140 ${graph.svgHeight}`}
+                preserveAspectRatio="none"
+                className="h-full w-full overflow-visible select-none"
+              >
+                {graph.edges.map((edge, idx) => {
+                  const isFocused =
+                    hoveredSpecId === edge.specId ||
+                    hoveredAssumptionId === edge.assumptionId;
+                  const isDimmed = hasActiveHover && !isFocused;
+
+                  return (
+                    <g key={edge.id}>
+                      {/* Subtle Base Rail */}
+                      <path
+                        d={edge.path}
+                        fill="none"
+                        stroke={
+                          edge.isRelaxed
+                            ? 'var(--gb-emerald-soft)'
+                            : 'var(--gb-causal-rail)'
+                        }
+                        strokeWidth={isFocused ? 5 : 2.8}
+                        strokeOpacity={isDimmed ? 0.12 : 1}
+                      />
+
+                      {/* Flowing Breathing Crimson Path (or Calm Emerald when Relaxed) */}
+                      {edge.isRelaxed ? (
+                        <path
+                          d={edge.path}
+                          fill="none"
+                          stroke="var(--gb-emerald)"
+                          strokeWidth={isFocused ? 1.8 : 1.3}
+                          strokeDasharray="3 4"
+                          strokeOpacity={isDimmed ? 0.16 : 0.65}
                         />
+                      ) : (
+                        <path
+                          d={edge.path}
+                          data-causal-edge={edge.id}
+                          className={
+                            !IS_JSDOM && !isDimmed
+                              ? 'gb-causal-line'
+                              : undefined
+                          }
+                          fill="none"
+                          stroke="var(--gb-causal-stroke)"
+                          strokeWidth={isFocused ? 2.2 : 1.5}
+                          strokeDasharray="6 6"
+                          strokeLinecap="round"
+                          style={
+                            isDimmed
+                              ? { opacity: 0.14 }
+                              : isFocused
+                                ? { opacity: 0.98 }
+                                : undefined
+                          }
+                        />
+                      )}
+
+                      {/* Soft Traveling Light Pulse along Active Crimson Line */}
+                      {!IS_JSDOM &&
+                        !edge.isRelaxed &&
+                        !isDimmed &&
+                        !isDissolving && (
+                          <circle
+                            r={isFocused ? 3.2 : 2.3}
+                            fill="var(--gb-causal-stroke)"
+                            className="gb-causal-glow"
+                          >
+                            <animateMotion
+                              dur={isFocused ? '1.35s' : '2.3s'}
+                              begin={`${(idx % 4) * 0.35}s`}
+                              repeatCount="indefinite"
+                              path={edge.path}
+                            />
+                          </circle>
+                        )}
+                    </g>
+                  );
+                })}
+
+                {/* Gentle Breathing Glow Endpoints (Left & Right Anchors) */}
+                {graph.leftYList.map((cy, idx) => {
+                  const node = graph.taskNodes[idx];
+                  if (!node) return null;
+                  const isFocused =
+                    hoveredSpecId === node.specId ||
+                    (hoveredAssumptionId !== null &&
+                      node.linkedAssumptions.includes(hoveredAssumptionId));
+                  const isDimmed = hasActiveHover && !isFocused;
+                  const live = node.activeConflictCount > 0;
+                  return (
+                    <circle
+                      key={`l-dot-${node.specId}`}
+                      cx={2}
+                      cy={cy}
+                      r={isFocused ? 3.6 : 2.8}
+                      fill={
+                        live ? 'var(--gb-causal-stroke)' : 'var(--gb-emerald)'
+                      }
+                      className={
+                        !IS_JSDOM && live && !isDimmed
+                          ? 'gb-causal-glow'
+                          : undefined
+                      }
+                      opacity={isDimmed ? 0.2 : 0.95}
+                    />
+                  );
+                })}
+
+                {graph.rightYList.map((cy, idx) => {
+                  const node = graph.constraintNodes[idx];
+                  if (!node) return null;
+                  const isFocused =
+                    hoveredAssumptionId === node.item.assumptionId ||
+                    (hoveredSpecId !== null &&
+                      node.item.specIds.includes(hoveredSpecId));
+                  const isDimmed = hasActiveHover && !isFocused;
+                  const live = !node.isRelaxed;
+                  return (
+                    <circle
+                      key={`r-dot-${node.item.assumptionId}`}
+                      cx={138}
+                      cy={cy}
+                      r={isFocused ? 3.6 : 2.8}
+                      fill={
+                        live ? 'var(--gb-causal-stroke)' : 'var(--gb-emerald)'
+                      }
+                      className={
+                        !IS_JSDOM && live && !isDimmed
+                          ? 'gb-causal-glow'
+                          : undefined
+                      }
+                      opacity={isDimmed ? 0.2 : 0.95}
+                    />
+                  );
+                })}
+              </svg>
+            </div>
+
+            {/* Right Column: Time Limit / Dependency Constraint Nodes */}
+            <div className="flex flex-col justify-center gap-[10px]">
+              {graph.constraintNodes.map((node) => {
+                const GroupIcon = node.meta.icon;
+                const isDirectHover =
+                  hoveredAssumptionId === node.item.assumptionId;
+                const isLinkedHover =
+                  hoveredSpecId !== null &&
+                  node.item.specIds.includes(hoveredSpecId);
+                const isFocused = isDirectHover || isLinkedHover;
+                const isDimmed = hasActiveHover && !isFocused;
+
+                return (
+                  <button
+                    key={node.item.assumptionId}
+                    type="button"
+                    disabled={busy}
+                    title={`${node.meta.label}：${node.item.descriptor}`}
+                    onMouseEnter={() =>
+                      setHoveredAssumptionId(node.item.assumptionId)
+                    }
+                    onMouseLeave={() => setHoveredAssumptionId(null)}
+                    onFocus={() =>
+                      setHoveredAssumptionId(node.item.assumptionId)
+                    }
+                    onBlur={() => setHoveredAssumptionId(null)}
+                    onClick={() => onToggleRelax(node.item.assumptionId)}
+                    className="flex h-[52px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-left transition-all duration-150 disabled:cursor-not-allowed"
+                    style={{
+                      backgroundColor: isFocused
+                        ? 'var(--gb-surface-elevated)'
+                        : 'var(--gb-surface-subtle)',
+                      borderColor: node.isRelaxed
+                        ? 'color-mix(in oklch, var(--gb-emerald) 40%, var(--gb-border))'
+                        : isFocused
+                          ? 'color-mix(in oklch, var(--gb-crimson) 62%, var(--gb-border))'
+                          : 'var(--gb-border)',
+                      opacity: isDimmed ? 0.42 : 1,
+                    }}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <GroupIcon
+                        className="h-4 w-4 shrink-0"
+                        style={{
+                          color: node.isRelaxed
+                            ? 'var(--gb-emerald)'
+                            : 'var(--gb-crimson)',
+                        }}
+                      />
+                      <div className="min-w-0">
+                        <div
+                          className="truncate text-xs font-medium leading-tight"
+                          style={{ color: 'var(--gb-text)' }}
+                        >
+                          {node.meta.label}
+                        </div>
+                        <div
+                          className="mt-0.5 truncate text-[10px]"
+                          style={{ color: 'var(--gb-text-muted)' }}
+                        >
+                          {node.item.relaxLabel}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span
+                      className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                      style={{
+                        backgroundColor: node.isRelaxed
+                          ? 'var(--gb-emerald-soft)'
+                          : 'var(--gb-crimson-soft)',
+                        color: node.isRelaxed
+                          ? 'var(--gb-emerald)'
+                          : 'var(--gb-crimson)',
+                      }}
+                    >
+                      {node.isRelaxed ? '已放宽' : '受限'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* 3. Per-Constraint Gentle Relaxation Toggles (Flat Hairline Divider List) */}
+      <div
+        className="mt-5 border-t pt-5"
+        style={{ borderColor: 'var(--gb-border)' }}
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <span
+            className="text-xs font-medium"
+            style={{ color: 'var(--gb-text-secondary)' }}
+          >
+            按条微调放宽
+          </span>
+          <span
+            className="text-[11px]"
+            style={{ color: 'var(--gb-text-muted)' }}
+          >
+            打开任意开关后将立即重新试算排期
+          </span>
+        </div>
+
+        <div
+          className="divide-y rounded-lg border"
+          style={{
+            borderColor: 'var(--gb-border)',
+            backgroundColor: 'var(--gb-surface-subtle)',
+          }}
+        >
+          {conflict.involves.map((item) => {
+            const isRelaxed = relaxedSet.has(item.assumptionId);
+            const meta = getGroupMeta(item.group);
+            const GroupIcon = meta.icon;
+            const isHighlighted =
+              hoveredAssumptionId === item.assumptionId ||
+              (hoveredSpecId !== null && item.specIds.includes(hoveredSpecId));
+
+            return (
+              <div
+                key={item.assumptionId}
+                onMouseEnter={() => setHoveredAssumptionId(item.assumptionId)}
+                onMouseLeave={() => setHoveredAssumptionId(null)}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors"
+                style={{
+                  borderColor: 'var(--gb-border)',
+                  backgroundColor: isHighlighted
+                    ? 'var(--gb-surface-hover)'
+                    : 'transparent',
+                }}
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <GroupIcon
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    style={{
+                      color: isRelaxed
+                        ? 'var(--gb-emerald)'
+                        : 'var(--gb-text-muted)',
+                    }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="text-xs font-medium"
+                        style={{ color: 'var(--gb-text)' }}
+                      >
+                        {meta.label}
                       </span>
-                    </button>
+                      {xray && (
+                        <span
+                          title={item.assumptionId}
+                          className="gb-nums max-w-[200px] truncate rounded border px-1.5 py-0.5 text-[10px]"
+                          style={{
+                            borderColor: 'var(--gb-border)',
+                            color: 'var(--gb-text-muted)',
+                          }}
+                        >
+                          {formatCompactAssumptionId(item.assumptionId)}
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className="mt-0.5 text-xs leading-relaxed"
+                      style={{ color: 'var(--gb-text-secondary)' }}
+                    >
+                      {item.descriptor}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={isRelaxed}
+                  aria-label={`放宽约束：${item.relaxLabel}`}
+                  disabled={busy}
+                  onClick={() => onToggleRelax(item.assumptionId)}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  style={{
+                    backgroundColor: isRelaxed
+                      ? 'var(--gb-emerald-soft)'
+                      : 'var(--gb-surface)',
+                    borderColor: isRelaxed
+                      ? 'color-mix(in oklch, var(--gb-emerald) 38%, transparent)'
+                      : 'var(--gb-border)',
+                    color: isRelaxed
+                      ? 'var(--gb-emerald)'
+                      : 'var(--gb-text-secondary)',
+                  }}
+                >
+                  <span className="max-w-[180px] truncate text-left">
+                    {item.relaxLabel}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors"
+                    style={{
+                      backgroundColor: isRelaxed
+                        ? 'var(--gb-emerald)'
+                        : 'var(--gb-border-strong)',
+                    }}
+                  >
+                    <span
+                      className={cn(
+                        'inline-block h-3 w-3 rounded-full bg-white transition-transform',
+                        isRelaxed ? 'translate-x-3' : 'translate-x-0',
+                      )}
+                    />
+                  </span>
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Counterfactual Unblock Bento Cards (方案 A / B / C) */}
+      {/* 4. One-Click Counterfactual Unblock Cards (Mist-White CTA) */}
       {conflict.counterfactuals.length > 0 && (
         <div
-          className="relative z-10 mt-5 border-t pt-4"
-          style={{
-            borderColor:
-              'color-mix(in oklch, var(--gb-crimson) 20%, var(--gb-border))',
-          }}
+          className="mt-5 border-t pt-5"
+          style={{ borderColor: 'var(--gb-border)' }}
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles
-                className="h-4 w-4"
-                style={{ color: 'var(--gb-emerald)' }}
-              />
-              <h4
-                className="text-xs font-semibold tracking-tight"
-                style={{ color: 'var(--gb-text)' }}
-              >
-                反事实解套方案（Counterfactual Unblock）
-              </h4>
-            </div>
+            <h4
+              className="text-xs font-medium"
+              style={{ color: 'var(--gb-text-secondary)' }}
+            >
+              推荐解套方案
+            </h4>
             <span
-              className="gb-nums text-[11px]"
+              className="text-[11px]"
               style={{ color: 'var(--gb-text-muted)' }}
             >
-              最小松弛路径 · 毫秒级从 INFEASIBLE 恢复 OPTIMAL
+              选择一项最小调整，冲突红线将自动消解并恢复排期
             </span>
           </div>
 
           <div
-            className={cn(
-              'grid grid-cols-1 gap-3',
-              conflict.counterfactuals.length === 2
-                ? 'md:grid-cols-2'
-                : conflict.counterfactuals.length >= 3
-                  ? 'md:grid-cols-3'
-                  : 'md:grid-cols-1',
-            )}
+            className="grid gap-3"
+            style={{
+              gridTemplateColumns:
+                conflict.counterfactuals.length === 1
+                  ? 'minmax(0, 1fr)'
+                  : 'repeat(auto-fit, minmax(210px, 1fr))',
+            }}
           >
             {conflict.counterfactuals.map((cf, cfIndex) => {
               const isApplied =
                 cf.relaxedAssumptions.length > 0 &&
                 cf.relaxedAssumptions.every((id) => relaxedSet.has(id));
+              const isThisDissolving = dissolvingKey === cf.key;
               const letter = PLAN_LETTERS[cfIndex] ?? String(cfIndex + 1);
               const visibleAssumptions = cf.relaxedAssumptions.slice(
                 0,
-                MAX_VISIBLE_ASSUMPTION_CHIPS,
+                MAX_XRAY_ASSUMPTION_CHIPS,
               );
               const hiddenCount = Math.max(
                 0,
@@ -1121,63 +1074,40 @@ export function ConflictMusXray({
               return (
                 <div
                   key={cf.key}
-                  className="gb-card-elevated gb-card-sheen flex flex-col justify-between rounded-xl p-4 transition-all"
+                  className="flex flex-col justify-between rounded-xl border p-4 transition-colors"
                   style={{
+                    backgroundColor: 'var(--gb-surface-subtle)',
                     borderColor: isApplied
-                      ? 'color-mix(in oklch, var(--gb-emerald) 52%, transparent)'
-                      : 'var(--gb-border-strong)',
+                      ? 'color-mix(in oklch, var(--gb-emerald) 44%, var(--gb-border))'
+                      : 'var(--gb-border)',
                   }}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="gb-nums inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[10.5px] font-bold"
+                          className="gb-nums inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-medium"
                           style={{
-                            backgroundColor: isApplied
-                              ? 'var(--gb-emerald-soft)'
-                              : 'var(--gb-cyan-soft)',
-                            borderColor: isApplied
-                              ? 'color-mix(in oklch, var(--gb-emerald) 40%, transparent)'
-                              : 'color-mix(in oklch, var(--gb-cyan) 40%, transparent)',
-                            color: isApplied ? 'var(--gb-emerald)' : 'var(--gb-cyan)',
+                            borderColor: 'var(--gb-border-strong)',
+                            backgroundColor: 'var(--gb-surface)',
+                            color: 'var(--gb-text-secondary)',
                           }}
                         >
                           {letter}
                         </span>
                         <span
-                          className="text-sm font-semibold leading-snug tracking-tight"
+                          className="text-[13px] font-semibold leading-snug tracking-tight"
                           style={{ color: 'var(--gb-text)' }}
                         >
                           {cf.label}
                         </span>
                       </div>
                       <span
-                        className="gb-nums shrink-0 rounded-full border px-2 py-0.5 text-[10px]"
-                        style={{
-                          backgroundColor: 'var(--gb-surface-subtle)',
-                          borderColor: 'var(--gb-border)',
-                          color: 'var(--gb-text-secondary)',
-                        }}
-                      >
-                        松弛 {cf.relaxedAssumptions.length} 项
-                      </span>
-                    </div>
-
-                    {/* Before -> After Delta Pill */}
-                    <div
-                      className="gb-nums mt-2.5 inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold"
-                      style={{
-                        backgroundColor: 'var(--gb-surface-subtle)',
-                        borderColor: 'var(--gb-border)',
-                      }}
-                    >
-                      <span style={{ color: 'var(--gb-crimson)' }}>INFEASIBLE</span>
-                      <ArrowRight
-                        className="h-2.5 w-2.5"
+                        className="gb-nums shrink-0 text-[11px]"
                         style={{ color: 'var(--gb-text-muted)' }}
-                      />
-                      <span style={{ color: 'var(--gb-emerald)' }}>OPTIMAL</span>
+                      >
+                        放宽 {cf.relaxedAssumptions.length} 项
+                      </span>
                     </div>
 
                     <p
@@ -1187,15 +1117,16 @@ export function ConflictMusXray({
                       {cf.summary}
                     </p>
 
-                    {visibleAssumptions.length > 0 && (
-                      <div className="mt-2.5 flex flex-wrap items-center gap-1">
+                    {/* Raw assumption IDs ONLY revealed in X-Ray mode */}
+                    {xray && visibleAssumptions.length > 0 && (
+                      <div className="mt-3 flex flex-wrap items-center gap-1">
                         {visibleAssumptions.map((aid) => (
                           <span
                             key={aid}
                             title={aid}
-                            className="gb-nums max-w-[168px] truncate rounded border px-1.5 py-0.5 text-[10px]"
+                            className="gb-nums max-w-[156px] truncate rounded border px-1.5 py-0.5 text-[10px]"
                             style={{
-                              backgroundColor: 'var(--gb-surface-subtle)',
+                              backgroundColor: 'var(--gb-surface)',
                               borderColor: 'var(--gb-border)',
                               color: 'var(--gb-text-muted)',
                             }}
@@ -1206,15 +1137,13 @@ export function ConflictMusXray({
                         {hiddenCount > 0 && (
                           <span
                             title={cf.relaxedAssumptions.join('\n')}
-                            className="gb-nums rounded border px-1.5 py-0.5 text-[10px] font-semibold"
+                            className="gb-nums rounded border px-1.5 py-0.5 text-[10px]"
                             style={{
-                              backgroundColor: 'var(--gb-cyan-soft)',
-                              borderColor:
-                                'color-mix(in oklch, var(--gb-cyan) 34%, transparent)',
-                              color: 'var(--gb-cyan)',
+                              borderColor: 'var(--gb-border)',
+                              color: 'var(--gb-text-secondary)',
                             }}
                           >
-                            +{hiddenCount} 项约束
+                            +{hiddenCount} 项
                           </span>
                         )}
                       </div>
@@ -1223,15 +1152,26 @@ export function ConflictMusXray({
 
                   <button
                     type="button"
-                    disabled={isSolving}
-                    onClick={() => onApplyCounterfactual(cf)}
-                    className={cn(
-                      'mt-3.5 w-full rounded-lg px-3 py-2 text-xs',
-                      isApplied ? 'gb-cta-emerald' : 'gb-cta-primary',
-                    )}
+                    disabled={busy}
+                    onClick={() => handleUnblockClick(cf)}
+                    className="gb-btn-mist mt-4 w-full px-3 py-2 text-xs"
                   >
-                    <Zap className="h-3.5 w-3.5" />
-                    <span>{isApplied ? '已应用该解套方案' : '一键解套'}</span>
+                    {isThisDissolving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>正在解套重排…</span>
+                      </>
+                    ) : isApplied ? (
+                      <>
+                        <Check className="h-4 w-4" />
+                        <span>已应用解套</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>一键帮我解套</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
                   </button>
                 </div>
               );
@@ -1239,6 +1179,84 @@ export function ConflictMusXray({
           </div>
         </div>
       )}
-    </section>
+
+      {/* 5. X-Ray Technical Glass Hood: MUS Proof Steps & Raw Assumption IDs */}
+      <AnimatePresence>
+        {xray && (
+          <motion.div
+            key="mus-xray-proof"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="gb-xray-panel mt-5 p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className="font-medium"
+                  style={{ color: 'var(--gb-text)' }}
+                >
+                  MUS 最小不可满足核证明步
+                </span>
+                <span style={{ color: 'var(--gb-text-muted)' }}>
+                  coreSize={conflict.coreSize} · minimal=
+                  {String(conflict.minimal)}
+                </span>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {resolvedMusSteps.map((step, idx) => (
+                  <span
+                    key={`${idx}-${step}`}
+                    className="inline-flex items-center gap-1.5"
+                  >
+                    <span
+                      className="rounded border px-2 py-0.5 text-[11px]"
+                      style={{
+                        borderColor: 'var(--gb-border)',
+                        backgroundColor: 'var(--gb-surface)',
+                        color: 'var(--gb-text-secondary)',
+                      }}
+                    >
+                      {step}
+                    </span>
+                    {idx < resolvedMusSteps.length - 1 && (
+                      <ArrowRight
+                        className="h-3 w-3 shrink-0"
+                        style={{ color: 'var(--gb-text-muted)' }}
+                      />
+                    )}
+                  </span>
+                ))}
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span
+                  className="text-[11px]"
+                  style={{ color: 'var(--gb-text-muted)' }}
+                >
+                  assumptionIds:
+                </span>
+                {conflict.involves.map((item) => (
+                  <span
+                    key={`xray-aid-${item.assumptionId}`}
+                    title={item.assumptionId}
+                    className="max-w-[210px] truncate rounded border px-1.5 py-0.5 text-[10px]"
+                    style={{
+                      borderColor: 'var(--gb-border)',
+                      backgroundColor: 'var(--gb-surface)',
+                      color: 'var(--gb-text-secondary)',
+                    }}
+                  >
+                    {formatCompactAssumptionId(item.assumptionId)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.section>
   );
 }
