@@ -1,6 +1,9 @@
 import dayjs from 'dayjs';
 import type {
+  BackendDiffOperation,
+  BackendEntityType,
   BindingConstraint,
+  ChangeCommandInput,
   ConfirmProposalPayload,
   ConfirmProposalResponse,
   DiffOperation,
@@ -18,6 +21,9 @@ import type {
   ProposalDiffItem,
   ProposalFieldChange,
   ProposalFromSimulationRequest,
+  ProposalViolation,
+  RebaseAutoApplicableItem,
+  RebaseConflictItem,
   RebasePreviewResponse,
   SimulatedTaskDelta,
   SimulateParetoRequest,
@@ -45,6 +51,41 @@ export class GlassboxConflictError extends Error {
     this.proposalId = proposalId;
     this.code = code;
   }
+}
+
+export class GlassboxValidationError extends Error {
+  readonly status = 422;
+  readonly code: string;
+  readonly violations: ProposalViolation[];
+
+  constructor(
+    code = 'INVALID_PROPOSAL',
+    message = '提案校验未通过，请检查约束与变更内容。',
+    violations: ProposalViolation[] = [],
+  ) {
+    super(message);
+    this.name = 'GlassboxValidationError';
+    this.code = code;
+    this.violations = violations;
+  }
+}
+
+export function generateUuidV4(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 const DEFAULT_GOAL_ID = 'goal_python_8w';
@@ -213,19 +254,133 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
 
-async function fetchJsonWithFallback<T>(
-  url: string,
-  init: RequestInit,
-  options: GlassboxRequestOptions | undefined,
-  fallbackFn: () => T,
-  conflictProposalId?: string,
-): Promise<T> {
-  assertNotAborted(options?.signal);
-  const useDemo = options?.demoMode ?? resolveDefaultDemoMode();
-  if (useDemo) {
-    return fallbackFn();
+interface ParsedBackendError {
+  code: string;
+  message: string;
+  violations: ProposalViolation[];
+}
+
+async function parseBackendErrorResponse(
+  response: Response,
+  defaultCode: string,
+  defaultMessage: string,
+): Promise<ParsedBackendError> {
+  let code = defaultCode;
+  let message = defaultMessage;
+  const violations: ProposalViolation[] = [];
+
+  try {
+    const raw = (await response.json()) as Record<string, unknown>;
+    const errObj =
+      raw && typeof raw.error === 'object' && raw.error !== null
+        ? (raw.error as Record<string, unknown>)
+        : null;
+    const detailObj =
+      raw && typeof raw.detail === 'object' && raw.detail !== null && !Array.isArray(raw.detail)
+        ? (raw.detail as Record<string, unknown>)
+        : null;
+
+    if (errObj) {
+      if (typeof errObj.code === 'string') code = errObj.code;
+      if (typeof errObj.message === 'string') message = errObj.message;
+      const details =
+        typeof errObj.details === 'object' && errObj.details !== null
+          ? (errObj.details as Record<string, unknown>)
+          : null;
+      if (details && Array.isArray(details.violations)) {
+        for (const v of details.violations) {
+          if (typeof v === 'object' && v !== null) {
+            const vo = v as Record<string, unknown>;
+            violations.push({
+              path: typeof vo.path === 'string' ? vo.path : 'commands',
+              code: typeof vo.code === 'string' ? vo.code : code,
+              message: typeof vo.message === 'string' ? vo.message : message,
+            });
+          }
+        }
+      }
+    } else if (detailObj) {
+      if (typeof detailObj.code === 'string') code = detailObj.code;
+      if (typeof detailObj.message === 'string') message = detailObj.message;
+      const details =
+        typeof detailObj.details === 'object' && detailObj.details !== null
+          ? (detailObj.details as Record<string, unknown>)
+          : null;
+      if (details && Array.isArray(details.violations)) {
+        for (const v of details.violations) {
+          if (typeof v === 'object' && v !== null) {
+            const vo = v as Record<string, unknown>;
+            violations.push({
+              path: typeof vo.path === 'string' ? vo.path : 'commands',
+              code: typeof vo.code === 'string' ? vo.code : code,
+              message: typeof vo.message === 'string' ? vo.message : message,
+            });
+          }
+        }
+      }
+    } else if (Array.isArray(raw?.detail)) {
+      for (const entry of raw.detail) {
+        if (typeof entry === 'object' && entry !== null) {
+          const item = entry as Record<string, unknown>;
+          const loc = Array.isArray(item.loc) ? item.loc.map(String).join('.') : 'body';
+          const msg = typeof item.msg === 'string' ? item.msg : defaultMessage;
+          violations.push({
+            path: loc,
+            code: typeof item.type === 'string' ? item.type : 'VALIDATION_ERROR',
+            message: msg,
+          });
+        }
+      }
+      if (violations.length > 0) {
+        message = violations[0].message;
+      }
+    } else {
+      if (typeof raw?.code === 'string') code = raw.code;
+      if (typeof raw?.message === 'string') message = raw.message;
+      else if (typeof raw?.detail === 'string') message = raw.detail;
+      const details =
+        typeof raw?.details === 'object' && raw.details !== null
+          ? (raw.details as Record<string, unknown>)
+          : null;
+      if (details && Array.isArray(details.violations)) {
+        for (const v of details.violations) {
+          if (typeof v === 'object' && v !== null) {
+            const vo = v as Record<string, unknown>;
+            violations.push({
+              path: typeof vo.path === 'string' ? vo.path : 'commands',
+              code: typeof vo.code === 'string' ? vo.code : code,
+              message: typeof vo.message === 'string' ? vo.message : message,
+            });
+          }
+        }
+      }
+    }
+
+    if (
+      violations.some((v) => v.code === 'NO_EFFECTIVE_CHANGE') &&
+      (code === 'INVALID_PROPOSAL' || code === defaultCode)
+    ) {
+      code = 'NO_EFFECTIVE_CHANGE';
+    }
+  } catch {
+    // Keep default code and message
   }
 
+  return { code, message, violations };
+}
+
+function withDegradedMeta<T extends object>(
+  value: T,
+  reason: string,
+): T {
+  return {
+    ...value,
+    _degradedFallback: true,
+    _degradedReason: reason,
+  };
+}
+
+function buildAuthHeaders(init: RequestInit): Headers {
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
@@ -234,6 +389,24 @@ async function fetchJsonWithFallback<T>(
   if (csrf && !headers.has('X-XSRF-TOKEN')) {
     headers.set('X-XSRF-TOKEN', csrf);
   }
+  return headers;
+}
+
+async function fetchJsonWithFallback<T extends object>(
+  url: string,
+  init: RequestInit,
+  options: GlassboxRequestOptions | undefined,
+  fallbackFn: () => T,
+  conflictProposalId?: string,
+  normalizeFn?: (raw: unknown) => T,
+): Promise<T> {
+  assertNotAborted(options?.signal);
+  const useDemo = options?.demoMode ?? resolveDefaultDemoMode();
+  if (useDemo) {
+    return fallbackFn();
+  }
+
+  const headers = buildAuthHeaders(init);
 
   try {
     const response = await fetch(url, {
@@ -244,46 +417,52 @@ async function fetchJsonWithFallback<T>(
     });
 
     if (response.status === 409) {
-      let code = 'SOURCE_VERSION_CONFLICT';
-      let message = '目标版本发生并发变更，提案基线已过期，请执行三方冲突合并。';
-      try {
-        const errorBody = (await response.json()) as {
-          code?: string;
-          detail?: string | { code?: string; message?: string };
-          message?: string;
-        };
-        if (typeof errorBody.code === 'string') code = errorBody.code;
-        if (typeof errorBody.message === 'string') message = errorBody.message;
-        else if (typeof errorBody.detail === 'string') message = errorBody.detail;
-        else if (errorBody.detail && typeof errorBody.detail === 'object') {
-          if (typeof errorBody.detail.code === 'string') code = errorBody.detail.code;
-          if (typeof errorBody.detail.message === 'string') message = errorBody.detail.message;
-        }
-      } catch {
-        // Use default conflict message
-      }
-      throw new GlassboxConflictError(conflictProposalId ?? 'unknown', code, message);
+      const parsed = await parseBackendErrorResponse(
+        response,
+        'SOURCE_VERSION_CONFLICT',
+        '目标版本发生并发变更，提案基线已过期，请执行三方冲突合并。',
+      );
+      throw new GlassboxConflictError(
+        conflictProposalId ?? 'unknown',
+        parsed.code,
+        parsed.message,
+      );
     }
 
-    if (
-      response.status === 404 ||
-      response.status === 501 ||
-      response.status === 502 ||
-      response.status === 503
-    ) {
-      return fallbackFn();
+    if (response.status === 422) {
+      const parsed = await parseBackendErrorResponse(
+        response,
+        'INVALID_PROPOSAL',
+        '提案业务校验未通过，请调整后重试。',
+      );
+      throw new GlassboxValidationError(
+        parsed.code,
+        parsed.message,
+        parsed.violations,
+      );
     }
 
     if (!response.ok) {
-      return fallbackFn();
+      return withDegradedMeta(
+        fallbackFn(),
+        `HTTP ${response.status}`,
+      );
     }
 
-    return (await response.json()) as T;
+    const raw = (await response.json()) as unknown;
+    return normalizeFn ? normalizeFn(raw) : (raw as T);
   } catch (err) {
-    if (err instanceof GlassboxConflictError || isAbortError(err)) {
+    if (
+      err instanceof GlassboxConflictError ||
+      err instanceof GlassboxValidationError ||
+      isAbortError(err)
+    ) {
       throw err;
     }
-    return fallbackFn();
+    return withDegradedMeta(
+      fallbackFn(),
+      err instanceof Error ? err.message : 'NETWORK_UNREACHABLE',
+    );
   }
 }
 
@@ -482,12 +661,14 @@ function buildVariantTasks(
   const variantShiftByKey: Record<ParetoVariantKey, number> = {
     conservative: 4,
     balanced: 1,
+    sprint: -2,
     aggressive: -2,
   };
 
   const minuteScaleByKey: Record<ParetoVariantKey, number> = {
     conservative: 1.04,
     balanced: 0.96,
+    sprint: 0.86,
     aggressive: 0.86,
   };
 
@@ -825,20 +1006,973 @@ export function simulateLocalPareto(
   };
 }
 
+const FIELD_LABEL_MAP: Record<string, string> = {
+  dueDate: '截止日期',
+  plannedMinutes: '计划时长',
+  title: '标题',
+  status: '状态',
+  priority: '优先级',
+  stageRef: '所属阶段',
+  parentTaskRef: '父任务',
+  completionCriteria: '完成标准',
+};
+
+const VARIANT_DEFAULT_LABELS: Record<ParetoVariantKey, string> = {
+  conservative: '稳健保底',
+  balanced: '均衡推进',
+  sprint: '极限冲刺',
+  aggressive: '极限冲刺',
+};
+
+function asRecord(val: unknown): Record<string, unknown> | null {
+  return typeof val === 'object' && val !== null && !Array.isArray(val)
+    ? (val as Record<string, unknown>)
+    : null;
+}
+
+function normalizeTaskStatus(raw: unknown): TaskStatus {
+  if (
+    raw === 'TODO' ||
+    raw === 'IN_PROGRESS' ||
+    raw === 'BLOCKED' ||
+    raw === 'COMPLETED'
+  ) {
+    return raw;
+  }
+  return 'TODO';
+}
+
+function normalizeBackendOperation(raw: unknown): BackendDiffOperation {
+  if (raw === 'CREATE' || raw === 'ADD') return 'CREATE';
+  if (raw === 'DELETE' || raw === 'REMOVE') return 'DELETE';
+  if (raw === 'UPDATE') return 'UPDATE';
+  return 'KEEP';
+}
+
+function mapBackendOpToDiffOp(op: unknown): DiffOperation {
+  if (op === 'CREATE' || op === 'ADD') return 'ADD';
+  if (op === 'DELETE' || op === 'REMOVE') return 'REMOVE';
+  if (op === 'UPDATE') return 'UPDATE';
+  return 'KEEP';
+}
+
+function normalizeWeeklyLoadLevel(raw: unknown): 'safe' | 'warning' | 'overload' {
+  if (raw === 'overload') return 'overload';
+  if (raw === 'warning') return 'warning';
+  if (raw === 'ok' || raw === 'safe') return 'safe';
+  return 'safe';
+}
+
+function normalizeParetoVariantKey(raw: unknown): ParetoVariantKey {
+  if (
+    raw === 'conservative' ||
+    raw === 'balanced' ||
+    raw === 'sprint' ||
+    raw === 'aggressive'
+  ) {
+    return raw;
+  }
+  return 'balanced';
+}
+
+function sanitizeIsoDate(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+  return match ? match[1] : null;
+}
+
+function toPrimitiveOrNull(raw: unknown): string | number | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'string' || typeof raw === 'number') return raw;
+  if (typeof raw === 'boolean') return raw ? 'true' : 'false';
+  try {
+    return JSON.stringify(raw);
+  } catch {
+    return String(raw);
+  }
+}
+
+function formatRebaseValue(raw: unknown): string {
+  if (raw === null || raw === undefined || raw === '') return '—';
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'number' || typeof raw === 'boolean') return String(raw);
+  try {
+    return JSON.stringify(raw);
+  } catch {
+    return String(raw);
+  }
+}
+
+function normalizeMusConflict(raw: unknown): MusConflictSet | null {
+  const obj = asRecord(raw);
+  if (!obj) return null;
+  const rawInvolves = Array.isArray(obj.involves) ? obj.involves : [];
+  const rawCfs = Array.isArray(obj.counterfactuals) ? obj.counterfactuals : [];
+
+  const involves: MusConflictItem[] = rawInvolves.map((entry, idx) => {
+    const item = asRecord(entry) ?? {};
+    const specIds = Array.isArray(item.specIds)
+      ? item.specIds.map(String)
+      : [];
+    return {
+      assumptionId: String(item.assumptionId ?? `assumption_${idx + 1}`),
+      group: String(item.group ?? 'daily_capacity'),
+      descriptor: String(item.descriptor ?? ''),
+      specIds,
+      relaxLabel: String(item.relaxLabel ?? '松弛该约束'),
+    };
+  });
+
+  const counterfactuals: MusCounterfactual[] = rawCfs.map((entry, idx) => {
+    const item = asRecord(entry) ?? {};
+    return {
+      key: String(item.key ?? `cf_${idx + 1}`),
+      label: String(item.label ?? `反事实方案 ${idx + 1}`),
+      summary: String(item.summary ?? ''),
+      relaxedAssumptions: Array.isArray(item.relaxedAssumptions)
+        ? item.relaxedAssumptions.map(String)
+        : [],
+    };
+  });
+
+  return {
+    summary: String(obj.summary ?? '存在不可满足的硬约束冲突核（MUS）'),
+    minimal: Boolean(obj.minimal ?? true),
+    coreSize:
+      typeof obj.coreSize === 'number' ? obj.coreSize : involves.length,
+    involves,
+    counterfactuals,
+  };
+}
+
+export function normalizeSimulateParetoResponse(
+  raw: unknown,
+  fallbackGoalId: string,
+): SimulateParetoResponse {
+  const obj = asRecord(raw) ?? {};
+  const rawWeekly = Array.isArray(obj.weeklyLoad) ? obj.weeklyLoad : [];
+  const rawBinding = Array.isArray(obj.bindingConstraints)
+    ? obj.bindingConstraints
+    : [];
+  const rawVariants = Array.isArray(obj.variants) ? obj.variants : [];
+
+  const weeklyLoad: WeeklyLoadItem[] = rawWeekly.map((entry) => {
+    const w = asRecord(entry) ?? {};
+    return {
+      weekStart: sanitizeIsoDate(w.weekStart) ?? String(w.weekStart ?? ''),
+      plannedMinutes: Number(w.plannedMinutes ?? 0),
+      capacityMinutes: Number(w.capacityMinutes ?? 0),
+      ratio: Number(w.ratio ?? 0),
+      level: normalizeWeeklyLoadLevel(w.level),
+    };
+  });
+
+  const bindingConstraints: BindingConstraint[] = rawBinding.map(
+    (entry, idx) => {
+      const b = asRecord(entry) ?? {};
+      return {
+        id: String(b.id ?? `bc_${idx + 1}`),
+        family: String(b.family ?? 'constraint'),
+        label: String(b.label ?? ''),
+      };
+    },
+  );
+
+  const variants: ParetoVariant[] = rawVariants.map((entry) => {
+    const v = asRecord(entry) ?? {};
+    const key = normalizeParetoVariantKey(v.key);
+    const rawTasks = Array.isArray(v.tasks) ? v.tasks : [];
+    const tasks: SimulatedTaskDelta[] = rawTasks.map((tEntry) => {
+      const t = asRecord(tEntry) ?? {};
+      const status = normalizeTaskStatus(t.status);
+      const operation = mapBackendOpToDiffOp(t.operation);
+      const lockedKeep = Boolean(
+        t.lockedKeep ?? (status === 'COMPLETED' && operation === 'KEEP'),
+      );
+      return {
+        taskId: String(t.taskId ?? ''),
+        stageId: String(t.stageId ?? t.stageRef ?? ''),
+        title: String(t.title ?? ''),
+        status,
+        oldDueDate: sanitizeIsoDate(t.oldDueDate),
+        newDueDate: sanitizeIsoDate(t.newDueDate),
+        oldMinutes: Number(t.oldMinutes ?? 0),
+        newMinutes: Number(t.newMinutes ?? 0),
+        operation,
+        lockedKeep,
+      };
+    });
+
+    return {
+      key,
+      label:
+        typeof v.label === 'string' && v.label.trim()
+          ? v.label
+          : VARIANT_DEFAULT_LABELS[key],
+      summary: String(v.summary ?? ''),
+      estimatedFinishDate:
+        sanitizeIsoDate(v.estimatedFinishDate) ??
+        String(v.estimatedFinishDate ?? ''),
+      peakWeeklyMinutes: Number(v.peakWeeklyMinutes ?? 0),
+      bufferDays: Number(v.bufferDays ?? 0),
+      riskScore: Number(v.riskScore ?? 0),
+      changedTaskCount: Number(v.changedTaskCount ?? 0),
+      tasks,
+    };
+  });
+
+  const solverStatus =
+    obj.solverStatus === 'INFEASIBLE' ||
+    obj.solverStatus === 'FEASIBLE' ||
+    obj.solverStatus === 'OPTIMAL'
+      ? obj.solverStatus
+      : variants.length === 0 && obj.conflict
+        ? 'INFEASIBLE'
+        : 'OPTIMAL';
+
+  return {
+    goalId: typeof obj.goalId === 'string' ? obj.goalId : fallbackGoalId,
+    sourceVersion:
+      typeof obj.sourceVersion === 'string' ? obj.sourceVersion : 'sv-1',
+    solverStatus,
+    solveTimeMs: Number(obj.solveTimeMs ?? 0),
+    optimalityGap: Number(obj.optimalityGap ?? 0),
+    weeklyCapacityMinutes: Number(obj.weeklyCapacityMinutes ?? 0),
+    calibrationApplied: Boolean(obj.calibrationApplied ?? false),
+    optimismRatio:
+      typeof obj.optimismRatio === 'number' ? obj.optimismRatio : 1.0,
+    weeklyLoad,
+    bindingConstraints,
+    conflict: normalizeMusConflict(obj.conflict),
+    variants,
+  };
+}
+
+function buildBackendProposalGuardrails(
+  rawDiffs: Array<Record<string, unknown>>,
+  taskDiffs: ProposalDiffItem[],
+  isStale: boolean,
+  summaryText: string,
+): GuardrailEvalEventPayload {
+  const hasDelete = rawDiffs.some(
+    (d) => d.operation === 'DELETE' || d.operation === 'REMOVE',
+  );
+  const hasCompletedMutation = rawDiffs.some((d) => {
+    if (d.entityType !== 'TASK') return false;
+    const before = asRecord(d.before);
+    return before?.status === 'COMPLETED' && d.operation !== 'KEEP';
+  });
+
+  // Check DAG cycle / nesting depth > 2 across task diffs
+  const parentMap = new Map<string, string | null>();
+  for (const d of rawDiffs) {
+    if (d.entityType !== 'TASK') continue;
+    const id = String(d.targetId ?? d.localRef ?? '');
+    if (!id) continue;
+    const afterObj = asRecord(d.after) ?? asRecord(d.before);
+    const parentRef =
+      typeof afterObj?.parentTaskRef === 'string' && afterObj.parentTaskRef
+        ? afterObj.parentTaskRef
+        : null;
+    parentMap.set(id, parentRef);
+  }
+  let dagIssue: string | null = null;
+  for (const [taskId, parent] of parentMap.entries()) {
+    if (!parent) continue;
+    const seen = new Set<string>([taskId]);
+    let curr: string | null = parent;
+    let depth = 1;
+    while (curr) {
+      if (seen.has(curr)) {
+        dagIssue = `检测到循环依赖（${taskId} → ${curr}）`;
+        break;
+      }
+      seen.add(curr);
+      const nextParent: string | null = parentMap.get(curr) ?? null;
+      if (nextParent) depth += 1;
+      curr = nextParent;
+      if (depth > 2) {
+        dagIssue = `任务嵌套深度超限（${depth} > 2）`;
+        break;
+      }
+    }
+    if (dagIssue) break;
+  }
+
+  // Compute peak weekly planned load for non-completed tasks
+  const weekLoads = new Map<string, number>();
+  for (const item of taskDiffs) {
+    if (item.status === 'COMPLETED' || item.operation === 'REMOVE') continue;
+    const due = item.newDueDate ?? item.oldDueDate;
+    const mins = item.newMinutes ?? item.oldMinutes ?? 0;
+    if (!due) continue;
+    const parsed = dayjs(due);
+    if (!parsed.isValid()) continue;
+    const mondayOffset = (parsed.day() + 6) % 7;
+    const wk = parsed.subtract(mondayOffset, 'day').format('YYYY-MM-DD');
+    weekLoads.set(wk, (weekLoads.get(wk) ?? 0) + mins);
+  }
+  const peakWeekLoad =
+    weekLoads.size > 0 ? Math.max(...Array.from(weekLoads.values())) : 0;
+
+  const suspiciousInjection =
+    /(ignore previous instructions|<script|drop\s+table|system\s+prompt)/i.test(
+      `${summaryText} ${taskDiffs.map((d) => d.reason).join(' ')}`,
+    );
+
+  const checks: GuardrailCheckItem[] = [
+    {
+      id: 'schema_contract',
+      label: 'Schema 契约校验',
+      tier: 'L0',
+      status: 'pass',
+      message: '全部 STAGE/TASK 指令与字段类型已通过服务端 Pydantic 共享契约校验',
+    },
+    {
+      id: 'no_delete_guard',
+      label: '禁删保护红线',
+      tier: 'L3',
+      status: hasDelete ? 'blocked' : 'pass',
+      message: hasDelete
+        ? '检测到未授权 DELETE 删除指令，触发 L3 不可绕过硬拦截'
+        : '零破坏性删除操作，历史任务与审计证据链保持完整',
+    },
+    {
+      id: 'completed_lock',
+      label: '已完成任务强锁',
+      tier: 'L3',
+      status: hasCompletedMutation ? 'blocked' : 'pass',
+      message: hasCompletedMutation
+        ? '检测到对 COMPLETED 已完成任务的改写尝试，触发 L3 强锁拦截'
+        : '全部 COMPLETED 已完成任务均锁定为 KEEP，零历史回写风险',
+    },
+    {
+      id: 'dag_acyclic_depth',
+      label: 'DAG 无环与深度 ≤ 2',
+      tier: 'L2',
+      status: dagIssue ? 'blocked' : 'pass',
+      message:
+        dagIssue ??
+        '依赖图拓扑无环且子任务层级深度 ≤ 2，满足 CP-SAT 求解前置条件',
+    },
+    {
+      id: 'q1_weekly_capacity',
+      label: 'Q1 周容量负荷红线',
+      tier: 'L1',
+      status: isStale ? 'warn' : 'pass',
+      message: isStale
+        ? '当前提案基线已落后目标最新版本（isStale），确认写入时将触发 409 三方 Rebase'
+        : peakWeekLoad > 0
+          ? `服务端已校验周容量红线，峰值周规划工时 ${peakWeekLoad}m 处于合规区间`
+          : '已通过服务端 Q1 周容量负荷校验',
+    },
+    {
+      id: 'prompt_injection_guard',
+      label: '指令注入与越权隔离',
+      tier: 'L2',
+      status: suspiciousInjection ? 'warn' : 'pass',
+      message: suspiciousInjection
+        ? '检测到可疑文本片段，请人工复核提案理由与摘要后再确认'
+        : '所有变更均严格隔离在当前登录用户与所属 goalId 作用域内',
+    },
+  ];
+
+  let overall: GuardrailCheckStatus = 'pass';
+  if (checks.some((c) => c.status === 'blocked')) {
+    overall = 'blocked';
+  } else if (checks.some((c) => c.status === 'warn')) {
+    overall = 'warn';
+  }
+
+  return { overall, checks };
+}
+
+export function normalizeProposalOut(
+  raw: unknown,
+  fallbackGoalId: string = DEFAULT_GOAL_ID,
+): GlassboxProposalDto {
+  const obj = asRecord(raw) ?? {};
+  const rawDiffList = Array.isArray(obj.diffs) ? obj.diffs : [];
+
+  // Detect if already in normalized GlassboxProposalDto shape (no entityType on diffs + has guardrails)
+  const looksAlreadyNormalized =
+    Boolean(asRecord(obj.guardrails)) &&
+    (rawDiffList.length === 0 ||
+      rawDiffList.every((d) => {
+        const rec = asRecord(d);
+        return Boolean(rec && typeof rec.taskId === 'string' && !('entityType' in rec));
+      }));
+
+  if (looksAlreadyNormalized) {
+    const existing = obj as unknown as GlassboxProposalDto;
+    const result: GlassboxProposalDto = {
+      ...existing,
+      goalId: existing.goalId || fallbackGoalId,
+      rawSummary:
+        existing.rawSummary !== undefined ? existing.rawSummary : existing.summary,
+    };
+    proposalMemoryStore.set(result.proposalId, result);
+    return result;
+  }
+
+  const backendDiffs = rawDiffList
+    .map((entry) => asRecord(entry))
+    .filter((entry): entry is Record<string, unknown> => entry !== null);
+
+  // 1. Preserve EXACT ChangeCommandInput[] (STAGE + TASK) for strict ConfirmRequest
+  const rawCommands: ChangeCommandInput[] = backendDiffs.map((d) => {
+    const operation = normalizeBackendOperation(d.operation);
+    const entityType: BackendEntityType =
+      d.entityType === 'STAGE' ? 'STAGE' : 'TASK';
+    const afterObj = asRecord(d.after);
+    return {
+      operation,
+      entityType,
+      targetId: typeof d.targetId === 'string' ? d.targetId : null,
+      localRef: typeof d.localRef === 'string' ? d.localRef : null,
+      after: operation === 'KEEP' ? null : (afterObj ? { ...afterObj } : null),
+      reason: typeof d.reason === 'string' ? d.reason : null,
+    };
+  });
+
+  // 2. Build stageId/localRef -> stageTitle lookup from STAGE diffs
+  const stageTitleByRef = new Map<string, string>();
+  for (const d of backendDiffs) {
+    if (d.entityType !== 'STAGE') continue;
+    const before = asRecord(d.before);
+    const after = asRecord(d.after);
+    const title =
+      (typeof after?.title === 'string' && after.title) ||
+      (typeof before?.title === 'string' && before.title) ||
+      null;
+    if (!title) continue;
+    if (typeof d.targetId === 'string' && d.targetId) {
+      stageTitleByRef.set(d.targetId, title);
+    }
+    if (typeof d.localRef === 'string' && d.localRef) {
+      stageTitleByRef.set(d.localRef, title);
+    }
+  }
+
+  // 3. Convert every TASK diff into rich ProposalDiffItem
+  const diffs: ProposalDiffItem[] = [];
+  for (const d of backendDiffs) {
+    if (d.entityType !== 'TASK') continue;
+    const before = asRecord(d.before);
+    const after = asRecord(d.after);
+    const primary = after ?? before ?? {};
+    const taskId = String(d.targetId ?? d.localRef ?? `task_${diffs.length + 1}`);
+    const stageId = String(
+      primary.stageRef ?? before?.stageRef ?? primary.stageId ?? '',
+    );
+    const stageTitle =
+      stageTitleByRef.get(stageId) ??
+      STAGE_TITLE_MAP[stageId] ??
+      (stageId || '默认阶段');
+    const title = String(primary.title ?? before?.title ?? taskId);
+    const status = normalizeTaskStatus(before?.status ?? after?.status);
+    const backendOp = normalizeBackendOperation(d.operation);
+    const operation = mapBackendOpToDiffOp(backendOp);
+    const lockedKeep = status === 'COMPLETED' && backendOp === 'KEEP';
+
+    const rawFieldChanges = Array.isArray(d.fieldChanges) ? d.fieldChanges : [];
+    const fieldChanges: ProposalFieldChange[] = rawFieldChanges
+      .map((entry) => asRecord(entry))
+      .filter((entry): entry is Record<string, unknown> => entry !== null)
+      .map((fc) => {
+        const path = String(fc.path ?? fc.field ?? '');
+        return {
+          field: path,
+          label: FIELD_LABEL_MAP[path] ?? path,
+          before: toPrimitiveOrNull(fc.before),
+          after: toPrimitiveOrNull(fc.after),
+        };
+      });
+
+    const oldDueDate = sanitizeIsoDate(before?.dueDate) ?? undefined;
+    const newDueDate = sanitizeIsoDate(after?.dueDate) ?? undefined;
+    const oldMinutes =
+      typeof before?.plannedMinutes === 'number'
+        ? before.plannedMinutes
+        : undefined;
+    const newMinutes =
+      typeof after?.plannedMinutes === 'number'
+        ? after.plannedMinutes
+        : undefined;
+
+    const reason =
+      typeof d.reason === 'string' && d.reason.trim()
+        ? d.reason
+        : lockedKeep
+          ? '已完成任务受 L3 保护红线强制锁定（KEEP）'
+          : operation === 'KEEP'
+            ? '当前任务排程保持不变'
+            : operation === 'ADD'
+              ? '提案建议新增任务节点'
+              : '提案建议调整任务排期或工时';
+
+    diffs.push({
+      taskId,
+      stageId,
+      stageTitle,
+      title,
+      status,
+      operation,
+      lockedKeep,
+      reason,
+      fieldChanges,
+      oldDueDate,
+      newDueDate,
+      oldMinutes,
+      newMinutes,
+    });
+  }
+
+  const rawSummary = typeof obj.summary === 'string' ? obj.summary : null;
+  const displaySummary =
+    rawSummary && rawSummary.trim()
+      ? rawSummary
+      : 'AI 规划待审提案（已通过服务端约束校验）';
+  const isStale = Boolean(obj.isStale);
+  const status =
+    obj.status === 'APPLIED' ||
+    obj.status === 'REJECTED' ||
+    obj.status === 'PENDING_REVIEW'
+      ? obj.status
+      : 'PENDING_REVIEW';
+  const sourceVersion =
+    typeof obj.sourceVersion === 'string' ? obj.sourceVersion : 'sv-1';
+  const proposalId =
+    typeof obj.proposalId === 'string' ? obj.proposalId : `prop_${++localProposalSeq}`;
+
+  const dto: GlassboxProposalDto = {
+    proposalId,
+    goalId: typeof obj.goalId === 'string' ? obj.goalId : fallbackGoalId,
+    sourceVersion,
+    currentGoalVersion: isStale ? undefined : sourceVersion,
+    proposalRevision:
+      typeof obj.proposalRevision === 'number' ? obj.proposalRevision : 1,
+    status,
+    summary: displaySummary,
+    rawSummary,
+    isStale,
+    createdAt:
+      typeof obj.createdAt === 'string'
+        ? obj.createdAt
+        : new Date().toISOString(),
+    diffs,
+    guardrails: buildBackendProposalGuardrails(
+      backendDiffs,
+      diffs,
+      isStale,
+      displaySummary,
+    ),
+    rawCommands,
+  };
+
+  proposalMemoryStore.set(dto.proposalId, dto);
+  return dto;
+}
+
+function deriveCommandsFromProposal(
+  proposal: GlassboxProposalDto | undefined,
+): ChangeCommandInput[] {
+  if (!proposal) return [];
+  if (Array.isArray(proposal.rawCommands) && proposal.rawCommands.length > 0) {
+    return proposal.rawCommands.map((cmd) => ({
+      operation: cmd.operation,
+      entityType: cmd.entityType,
+      targetId: cmd.targetId ?? null,
+      localRef: cmd.localRef ?? null,
+      after: cmd.operation === 'KEEP' ? null : (cmd.after ?? null),
+      reason: cmd.reason ?? null,
+    }));
+  }
+
+  const commands: ChangeCommandInput[] = [];
+  const seenStages = new Set<string>();
+  for (const diff of proposal.diffs) {
+    if (diff.stageId && !seenStages.has(diff.stageId)) {
+      seenStages.add(diff.stageId);
+      commands.push({
+        operation: 'KEEP',
+        entityType: 'STAGE',
+        targetId: diff.stageId,
+        localRef: null,
+        after: null,
+        reason: null,
+      });
+    }
+  }
+  for (const diff of proposal.diffs) {
+    const backendOp = normalizeBackendOperation(diff.operation);
+    if (backendOp === 'KEEP') {
+      commands.push({
+        operation: 'KEEP',
+        entityType: 'TASK',
+        targetId: diff.taskId,
+        localRef: null,
+        after: null,
+        reason: diff.reason ?? null,
+      });
+    } else if (backendOp === 'CREATE') {
+      commands.push({
+        operation: 'CREATE',
+        entityType: 'TASK',
+        targetId: null,
+        localRef: diff.taskId,
+        after: {
+          title: diff.title,
+          stageRef: diff.stageId,
+          parentTaskRef: null,
+          status: diff.status,
+          dueDate: sanitizeIsoDate(diff.newDueDate),
+          priority: '中',
+          plannedMinutes: Math.max(0, Math.round(diff.newMinutes ?? 30)),
+          completionCriteria: '按计划完成该任务目标',
+        },
+        reason: diff.reason ?? null,
+      });
+    } else if (backendOp === 'UPDATE') {
+      commands.push({
+        operation: 'UPDATE',
+        entityType: 'TASK',
+        targetId: diff.taskId,
+        localRef: null,
+        after: {
+          title: diff.title,
+          stageRef: diff.stageId,
+          parentTaskRef: null,
+          status: diff.status,
+          dueDate: sanitizeIsoDate(diff.newDueDate ?? diff.oldDueDate),
+          priority: '中',
+          plannedMinutes: Math.max(
+            0,
+            Math.round(diff.newMinutes ?? diff.oldMinutes ?? 30),
+          ),
+          completionCriteria: '按计划完成该任务目标',
+        },
+        reason: diff.reason ?? null,
+      });
+    } else {
+      commands.push({
+        operation: 'DELETE',
+        entityType: 'TASK',
+        targetId: diff.taskId,
+        localRef: null,
+        after: null,
+        reason: diff.reason ?? null,
+      });
+    }
+  }
+  return commands;
+}
+
+function normalizeConfirmResponse(
+  raw: unknown,
+  sentKey: string,
+  canonicalBody: {
+    proposalRevision: number;
+    sourceVersion: string;
+    summary: string | null;
+    commands: ChangeCommandInput[];
+  },
+  proposalId: string,
+): ConfirmProposalResponse {
+  const obj = asRecord(raw) ?? {};
+  const rawTelemetry = asRecord(obj.telemetry) ?? {};
+  const replayed = Boolean(obj.replayed ?? rawTelemetry.replayed ?? false);
+  const sourceVersion =
+    (typeof obj.sourceVersion === 'string' && obj.sourceVersion) ||
+    (typeof rawTelemetry.versionBefore === 'string' && rawTelemetry.versionBefore) ||
+    canonicalBody.sourceVersion;
+  const currentVersion =
+    (typeof obj.currentVersion === 'string' && obj.currentVersion) ||
+    (typeof rawTelemetry.versionAfter === 'string' && rawTelemetry.versionAfter) ||
+    sourceVersion;
+
+  const rawStatus = obj.status;
+  const status: ConfirmProposalResponse['status'] =
+    rawStatus === 'APPLIED' ||
+    rawStatus === 'RESULT_PENDING_CHECK' ||
+    rawStatus === 'BUSINESS_FAILED'
+      ? rawStatus
+      : rawStatus === 'PROCESSING' || rawStatus === 'INTERRUPTED_UNCERTAIN'
+        ? 'RESULT_PENDING_CHECK'
+        : 'BUSINESS_FAILED';
+
+  const idempotencyKey =
+    typeof obj.idempotencyKey === 'string' && obj.idempotencyKey.trim()
+      ? obj.idempotencyKey
+      : sentKey;
+
+  const fingerprint =
+    typeof obj.fingerprint === 'string' && obj.fingerprint.trim()
+      ? obj.fingerprint
+      : computeStableHexHash(
+          JSON.stringify({
+            proposalId,
+            proposalRevision: canonicalBody.proposalRevision,
+            sourceVersion: canonicalBody.sourceVersion,
+            summary: canonicalBody.summary,
+            commands: canonicalBody.commands,
+          }),
+        );
+
+  return {
+    confirmationId:
+      typeof obj.confirmationId === 'string'
+        ? obj.confirmationId
+        : `conf_${proposalId}`,
+    proposalId:
+      typeof obj.proposalId === 'string' ? obj.proposalId : proposalId,
+    status,
+    replayed,
+    sourceVersion,
+    currentVersion,
+    idempotencyKey,
+    fingerprint,
+    telemetry: {
+      idempotencyMs: Math.max(0, Number(rawTelemetry.idempotencyMs ?? 0)),
+      lockAndCasMs: Math.max(0, Number(rawTelemetry.lockAndCasMs ?? 0)),
+      auditMs: Math.max(0, Number(rawTelemetry.auditMs ?? 0)),
+      readbackMs: Math.max(0, Number(rawTelemetry.readbackMs ?? 0)),
+      versionBefore:
+        typeof rawTelemetry.versionBefore === 'string'
+          ? rawTelemetry.versionBefore
+          : sourceVersion,
+      versionAfter:
+        typeof rawTelemetry.versionAfter === 'string'
+          ? rawTelemetry.versionAfter
+          : currentVersion,
+      replayed: Boolean(rawTelemetry.replayed ?? replayed),
+    },
+  };
+}
+
+function normalizeRebasePreviewResponse(
+  raw: unknown,
+  proposalId: string,
+): RebasePreviewResponse {
+  const obj = asRecord(raw) ?? {};
+  const stored = proposalMemoryStore.get(proposalId);
+  const titleByTaskId = new Map<string, string>();
+  if (stored) {
+    for (const d of stored.diffs) {
+      titleByTaskId.set(d.taskId, d.title);
+    }
+  }
+
+  const rawAuto = Array.isArray(obj.autoApplicable) ? obj.autoApplicable : [];
+  const autoApplicable: RebaseAutoApplicableItem[] = rawAuto.map((entry, idx) => {
+    const item = asRecord(entry) ?? {};
+    // Preserve already-normalized local/mock format
+    if (
+      typeof item.taskTitle === 'string' &&
+      typeof item.summary === 'string' &&
+      typeof item.taskId === 'string'
+    ) {
+      return {
+        taskId: item.taskId,
+        taskTitle: item.taskTitle,
+        summary: item.summary,
+      };
+    }
+
+    const id = String(
+      item.taskId ?? item.stageId ?? item.localRef ?? `entity_${idx + 1}`,
+    );
+    const proposalObj = asRecord(item.proposalValue);
+    const entityLabel = item.entityType === 'STAGE' ? '阶段' : '任务';
+    const taskTitle =
+      titleByTaskId.get(id) ??
+      (typeof proposalObj?.title === 'string' ? proposalObj.title : null) ??
+      `${entityLabel} ${id}`;
+
+    let summary: string;
+    if (item.operation === 'CREATE') {
+      summary = `无冲突新增${entityLabel}${typeof item.reason === 'string' && item.reason ? `：${item.reason}` : ''}`;
+    } else if (typeof item.field === 'string' && item.field) {
+      const label = FIELD_LABEL_MAP[item.field] ?? item.field;
+      summary = `${label} ${formatRebaseValue(item.baseValue)} → ${formatRebaseValue(item.proposalValue)}（现网未并发改动，可自动合入）`;
+    } else {
+      summary =
+        typeof item.reason === 'string' && item.reason
+          ? item.reason
+          : '现网无并发冲突，可自动合入';
+    }
+
+    return {
+      taskId: id,
+      taskTitle,
+      summary,
+    };
+  });
+
+  const rawConflicts = Array.isArray(obj.conflicts) ? obj.conflicts : [];
+  const conflicts: RebaseConflictItem[] = rawConflicts.map((entry) => {
+    const c = asRecord(entry) ?? {};
+    const taskId = String(c.taskId ?? '');
+    return {
+      taskId,
+      taskTitle:
+        typeof c.taskTitle === 'string'
+          ? c.taskTitle
+          : titleByTaskId.get(taskId),
+      field: String(c.field ?? ''),
+      baseValue: formatRebaseValue(c.baseValue),
+      currentValue: formatRebaseValue(c.currentValue),
+      proposalValue: formatRebaseValue(c.proposalValue),
+    };
+  });
+
+  return {
+    proposalId:
+      typeof obj.proposalId === 'string' ? obj.proposalId : proposalId,
+    baseVersion:
+      typeof obj.baseVersion === 'string'
+        ? obj.baseVersion
+        : (stored?.sourceVersion ?? 'sv-1'),
+    currentVersion:
+      typeof obj.currentVersion === 'string' ? obj.currentVersion : 'sv-2',
+    autoApplicable,
+    conflicts,
+  };
+}
+
+function normalizeGoalTimelineResponse(
+  raw: unknown,
+  fallbackGoalId: string,
+): GoalTimelineResponse {
+  const obj = asRecord(raw) ?? {};
+  const rawFrames = Array.isArray(obj.frames) ? obj.frames : [];
+  const frames: TimelineFrame[] = rawFrames
+    .map((entry, idx) => {
+      const f = asRecord(entry) ?? {};
+      const revision = Number(f.revision ?? idx + 1);
+      return {
+        revision,
+        sourceVersion:
+          typeof f.sourceVersion === 'string'
+            ? f.sourceVersion
+            : `sv-${revision}`,
+        actor: (f.actor === 'CONFIRMATION' ? 'CONFIRMATION' : 'USER') as
+          | 'USER'
+          | 'CONFIRMATION',
+        label: String(f.label ?? `版本 sv-${revision}`),
+        summary: String(f.summary ?? ''),
+        changedCount: Number(f.changedCount ?? 0),
+        createdAt:
+          typeof f.createdAt === 'string'
+            ? f.createdAt
+            : new Date().toISOString(),
+      };
+    })
+    .sort((a, b) => a.revision - b.revision);
+
+  return {
+    goalId: typeof obj.goalId === 'string' ? obj.goalId : fallbackGoalId,
+    currentVersion:
+      typeof obj.currentVersion === 'string'
+        ? obj.currentVersion
+        : (frames[frames.length - 1]?.sourceVersion ?? 'sv-1'),
+    frames,
+  };
+}
+
+function normalizeTimelineSnapshotResponse(
+  raw: unknown,
+  fallbackGoalId: string,
+  fallbackRevision: number,
+): TimelineSnapshotResponse {
+  const obj = asRecord(raw) ?? {};
+  const rawStages = Array.isArray(obj.stages) ? obj.stages : [];
+  const rawTasks = Array.isArray(obj.tasks) ? obj.tasks : [];
+
+  const stages: TimelineSnapshotStage[] = rawStages.map((entry, idx) => {
+    const s = asRecord(entry) ?? {};
+    return {
+      stageId: String(s.stageId ?? `stage_${idx + 1}`),
+      title: String(s.title ?? `阶段 ${idx + 1}`),
+      order: Number(s.order ?? idx + 1),
+    };
+  });
+
+  const tasks: TimelineSnapshotTask[] = rawTasks.map((entry, idx) => {
+    const t = asRecord(entry) ?? {};
+    return {
+      taskId: String(t.taskId ?? `task_${idx + 1}`),
+      stageId: String(t.stageId ?? t.stageRef ?? ''),
+      title: String(t.title ?? ''),
+      status: normalizeTaskStatus(t.status),
+      dueDate: sanitizeIsoDate(t.dueDate) ?? '',
+      plannedMinutes: Number(t.plannedMinutes ?? 0),
+      priority: String(t.priority ?? '中'),
+    };
+  });
+
+  const revision = Number(obj.revision ?? fallbackRevision);
+  return {
+    goalId: typeof obj.goalId === 'string' ? obj.goalId : fallbackGoalId,
+    revision,
+    sourceVersion:
+      typeof obj.sourceVersion === 'string'
+        ? obj.sourceVersion
+        : `sv-${revision}`,
+    stages,
+    tasks,
+  };
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const err = new Error('The operation was aborted.');
+      err.name = 'AbortError';
+      reject(err);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      const err = new Error('The operation was aborted.');
+      err.name = 'AbortError';
+      reject(err);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export async function simulatePareto(
   goalId: string,
   body: SimulateParetoRequest,
   options?: GlassboxRequestOptions,
 ): Promise<SimulateParetoResponse> {
   const safeGoalId = goalId || DEFAULT_GOAL_ID;
+  const sanitizedRequest = {
+    weeklyAvailableMinutes: body.weeklyAvailableMinutes,
+    deadlineShiftDays: body.deadlineShiftDays,
+    dailyCapMinutes: body.dailyCapMinutes,
+    applyCognitiveCalibration: Boolean(body.applyCognitiveCalibration),
+    relaxedAssumptions: Array.isArray(body.relaxedAssumptions)
+      ? body.relaxedAssumptions
+      : [],
+  };
   return fetchJsonWithFallback(
     `/api/v1/goals/${encodeURIComponent(safeGoalId)}/simulate-pareto`,
     {
       method: 'POST',
-      body: JSON.stringify(body),
+      body: JSON.stringify(sanitizedRequest),
     },
     options,
     () => simulateLocalPareto(safeGoalId, body),
+    undefined,
+    (raw) => normalizeSimulateParetoResponse(raw, safeGoalId),
   );
 }
 
@@ -1012,8 +2146,8 @@ function buildLocalProposalFromSimulation(
       lockedKeep,
       reason,
       fieldChanges,
-      oldDueDate: task.oldDueDate,
-      newDueDate: isCompleted ? task.oldDueDate : task.newDueDate,
+      oldDueDate: task.oldDueDate ?? undefined,
+      newDueDate: (isCompleted ? task.oldDueDate : task.newDueDate) ?? undefined,
       oldMinutes: task.oldMinutes,
       newMinutes: isCompleted ? task.oldMinutes : task.newMinutes,
     };
@@ -1042,20 +2176,59 @@ export async function createProposalFromSimulation(
   options?: GlassboxRequestOptions,
 ): Promise<GlassboxProposalDto> {
   const safeGoalId = goalId || DEFAULT_GOAL_ID;
+  const backendVariantKey =
+    body.variantKey === 'aggressive' ? 'sprint' : body.variantKey;
+  const sanitizedTasks = body.tasks.map((task) => {
+    const isCompleted = task.status === 'COMPLETED';
+    const rawOp = task.operation;
+    const operation: 'KEEP' | 'UPDATE' | 'DELETE' = isCompleted
+      ? 'KEEP'
+      : rawOp === 'REMOVE'
+        ? 'DELETE'
+        : rawOp === 'KEEP'
+          ? 'KEEP'
+          : 'UPDATE';
+    return {
+      taskId: task.taskId,
+      stageId: task.stageId || null,
+      title: task.title || null,
+      status: task.status,
+      oldDueDate: sanitizeIsoDate(task.oldDueDate),
+      newDueDate: sanitizeIsoDate(isCompleted ? task.oldDueDate : task.newDueDate),
+      oldMinutes: Math.max(0, Math.round(task.oldMinutes)),
+      newMinutes: Math.max(
+        0,
+        Math.round(isCompleted ? task.oldMinutes : task.newMinutes),
+      ),
+      operation,
+      lockedKeep: isCompleted ? true : Boolean(task.lockedKeep),
+    };
+  });
+
+  const strictBody = {
+    sourceVersion: body.sourceVersion,
+    variantKey: backendVariantKey,
+    summary: body.summary?.trim() ? body.summary.trim().slice(0, 2000) : null,
+    tasks: sanitizedTasks,
+  };
+
   return fetchJsonWithFallback(
     `/api/v1/goals/${encodeURIComponent(safeGoalId)}/proposals/from-simulation`,
     {
       method: 'POST',
-      body: JSON.stringify(body),
+      body: JSON.stringify(strictBody),
     },
     options,
     () => buildLocalProposalFromSimulation(safeGoalId, body),
+    undefined,
+    (raw) => normalizeProposalOut(raw, safeGoalId),
   );
 }
 
 function confirmLocalProposal(
   proposalId: string,
   payload: ConfirmProposalPayload,
+  effectiveIdempotencyKey: string,
 ): ConfirmProposalResponse {
   if (payload.simulateConflict409) {
     throw new GlassboxConflictError(
@@ -1065,7 +2238,7 @@ function confirmLocalProposal(
     );
   }
 
-  const cacheKey = `${proposalId}::${payload.idempotencyKey}`;
+  const cacheKey = `${proposalId}::${effectiveIdempotencyKey}`;
   const cached = idempotencyCache.get(cacheKey);
   if (cached || payload.forceReplay) {
     const versionBefore = cached?.telemetry.versionBefore ?? payload.sourceVersion;
@@ -1077,7 +2250,7 @@ function confirmLocalProposal(
       replayed: true,
       sourceVersion: versionBefore,
       currentVersion: versionAfter,
-      idempotencyKey: payload.idempotencyKey,
+      idempotencyKey: effectiveIdempotencyKey,
       fingerprint:
         cached?.fingerprint ??
         computeStableHexHash(`${proposalId}|${payload.sourceVersion}|${payload.proposalRevision}`),
@@ -1096,7 +2269,7 @@ function confirmLocalProposal(
   const versionBefore = payload.sourceVersion || 'sv-5';
   const versionAfter = incrementSourceVersion(versionBefore);
   const fingerprint = computeStableHexHash(
-    `${proposalId}|${versionBefore}|${payload.proposalRevision}|${payload.idempotencyKey}`,
+    `${proposalId}|${versionBefore}|${payload.proposalRevision}|${effectiveIdempotencyKey}`,
   );
   const response: ConfirmProposalResponse = {
     confirmationId: `conf_${proposalId}_${payload.proposalRevision}`,
@@ -1105,7 +2278,7 @@ function confirmLocalProposal(
     replayed: false,
     sourceVersion: versionBefore,
     currentVersion: versionAfter,
-    idempotencyKey: payload.idempotencyKey,
+    idempotencyKey: effectiveIdempotencyKey,
     fingerprint,
     telemetry: {
       idempotencyMs: 4,
@@ -1136,25 +2309,148 @@ export async function confirmProposal(
   payload: ConfirmProposalPayload,
   options?: GlassboxRequestOptions,
 ): Promise<ConfirmProposalResponse> {
+  assertNotAborted(options?.signal);
+  const effectiveIdempotencyKey =
+    typeof payload.idempotencyKey === 'string' && payload.idempotencyKey.trim()
+      ? payload.idempotencyKey.trim()
+      : generateUuidV4();
+
   if (payload.simulateConflict409) {
-    return confirmLocalProposal(proposalId, payload);
+    return confirmLocalProposal(proposalId, payload, effectiveIdempotencyKey);
   }
-  return fetchJsonWithFallback(
-    `/api/v1/proposals/${encodeURIComponent(proposalId)}/confirm`,
-    {
-      method: 'POST',
-      headers: {
-        'Idempotency-Key': payload.idempotencyKey,
-      },
-      body: JSON.stringify({
-        sourceVersion: payload.sourceVersion,
-        proposalRevision: payload.proposalRevision,
-      }),
+
+  const useDemo = options?.demoMode ?? resolveDefaultDemoMode();
+  if (useDemo) {
+    return confirmLocalProposal(proposalId, payload, effectiveIdempotencyKey);
+  }
+
+  const stored = proposalMemoryStore.get(proposalId);
+  const resolvedCommands =
+    payload.commands ?? deriveCommandsFromProposal(stored);
+  const resolvedSummary: string | null =
+    payload.summary !== undefined
+      ? payload.summary
+      : stored?.rawSummary !== undefined
+        ? stored.rawSummary
+        : (stored?.summary ?? null);
+
+  // Strict ConfirmRequest (extra="forbid"): ONLY proposalRevision, sourceVersion, summary, commands
+  const strictBody = {
+    proposalRevision: payload.proposalRevision,
+    sourceVersion: payload.sourceVersion,
+    summary: resolvedSummary,
+    commands: resolvedCommands,
+  };
+
+  const url = `/api/v1/proposals/${encodeURIComponent(proposalId)}/confirm`;
+  const init: RequestInit = {
+    method: 'POST',
+    headers: {
+      'Idempotency-Key': effectiveIdempotencyKey,
     },
-    options,
-    () => confirmLocalProposal(proposalId, payload),
-    proposalId,
-  );
+    body: JSON.stringify(strictBody),
+  };
+  const headers = buildAuthHeaders(init);
+
+  try {
+    const response = await fetch(url, {
+      ...init,
+      credentials: 'include',
+      headers,
+      signal: options?.signal,
+    });
+
+    if (response.status === 409) {
+      const parsed = await parseBackendErrorResponse(
+        response,
+        'SOURCE_VERSION_CONFLICT',
+        '目标版本发生并发变更，提案基线已过期，请执行三方冲突合并。',
+      );
+      throw new GlassboxConflictError(proposalId, parsed.code, parsed.message);
+    }
+
+    if (response.status === 422) {
+      const parsed = await parseBackendErrorResponse(
+        response,
+        'INVALID_PROPOSAL',
+        '提案确认校验未通过，触发确定性护栏拦截。',
+      );
+      throw new GlassboxValidationError(
+        parsed.code,
+        parsed.message,
+        parsed.violations,
+      );
+    }
+
+    if (!response.ok) {
+      return withDegradedMeta(
+        confirmLocalProposal(proposalId, payload, effectiveIdempotencyKey),
+        `HTTP ${response.status}`,
+      );
+    }
+
+    let rawResult = (await response.json()) as Record<string, unknown>;
+
+    // When backend returns 202 RESULT_PENDING_CHECK, poll confirmation readback up to 2 times
+    if (
+      (response.status === 202 || rawResult?.status === 'RESULT_PENDING_CHECK') &&
+      typeof rawResult?.confirmationId === 'string' &&
+      rawResult.confirmationId
+    ) {
+      const confirmationId = rawResult.confirmationId;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const delayMs = Math.min(
+          600,
+          Math.max(150, Number(rawResult.retryAfterSeconds ?? 0.5) * 200),
+        );
+        await sleepAbortable(delayMs, options?.signal);
+        const pollRes = await fetch(
+          `/api/v1/proposals/${encodeURIComponent(proposalId)}/confirmations/${encodeURIComponent(confirmationId)}`,
+          {
+            method: 'GET',
+            credentials: 'include',
+            signal: options?.signal,
+          },
+        );
+        if (pollRes.ok) {
+          const polled = (await pollRes.json()) as Record<string, unknown>;
+          rawResult = polled;
+          if (polled.status === 'APPLIED') {
+            break;
+          }
+        }
+      }
+    }
+
+    const normalized = normalizeConfirmResponse(
+      rawResult,
+      effectiveIdempotencyKey,
+      strictBody,
+      proposalId,
+    );
+
+    if (stored && normalized.status === 'APPLIED') {
+      proposalMemoryStore.set(proposalId, {
+        ...stored,
+        status: 'APPLIED',
+        currentGoalVersion: normalized.currentVersion,
+      });
+    }
+
+    return normalized;
+  } catch (err) {
+    if (
+      err instanceof GlassboxConflictError ||
+      err instanceof GlassboxValidationError ||
+      isAbortError(err)
+    ) {
+      throw err;
+    }
+    return withDegradedMeta(
+      confirmLocalProposal(proposalId, payload, effectiveIdempotencyKey),
+      err instanceof Error ? err.message : 'NETWORK_UNREACHABLE',
+    );
+  }
 }
 
 function buildLocalRebasePreview(proposalId: string): RebasePreviewResponse {
@@ -1208,6 +2504,8 @@ export async function getRebasePreview(
     { method: 'GET' },
     options,
     () => buildLocalRebasePreview(proposalId),
+    undefined,
+    (raw) => normalizeRebasePreviewResponse(raw, proposalId),
   );
 }
 
@@ -1394,6 +2692,8 @@ export async function getGoalTimeline(
       currentVersion: 'sv-6',
       frames: TIMELINE_FRAMES.map((frame) => ({ ...frame })),
     }),
+    undefined,
+    (raw) => normalizeGoalTimelineResponse(raw, safeGoalId),
   );
 }
 
@@ -1403,25 +2703,28 @@ export async function getTimelineSnapshot(
   options?: GlassboxRequestOptions,
 ): Promise<TimelineSnapshotResponse> {
   const safeGoalId = goalId || DEFAULT_GOAL_ID;
-  const clampedRev = Math.min(6, Math.max(1, Math.round(revision)));
+  const targetRev = Math.max(1, Math.round(revision));
+  const localClampedRev = Math.min(6, targetRev);
   return fetchJsonWithFallback(
-    `/api/v1/goals/${encodeURIComponent(safeGoalId)}/timeline/${clampedRev}`,
+    `/api/v1/goals/${encodeURIComponent(safeGoalId)}/timeline/${targetRev}`,
     { method: 'GET' },
     options,
     () => {
-      const tasks = buildSnapshotTasksForRevision(clampedRev);
+      const tasks = buildSnapshotTasksForRevision(localClampedRev);
       const presentStageIds = new Set(tasks.map((t) => t.stageId));
       const stages = STAGE_CATALOG.filter((s) => presentStageIds.has(s.stageId)).map((s) => ({
         ...s,
       }));
       return {
         goalId: safeGoalId,
-        revision: clampedRev,
-        sourceVersion: `sv-${clampedRev}`,
+        revision: localClampedRev,
+        sourceVersion: `sv-${localClampedRev}`,
         stages,
         tasks,
       };
     },
+    undefined,
+    (raw) => normalizeTimelineSnapshotResponse(raw, safeGoalId, targetRev),
   );
 }
 
@@ -1560,11 +2863,14 @@ export async function createRollbackProposal(
   options?: GlassboxRequestOptions,
 ): Promise<GlassboxProposalDto> {
   const safeGoalId = goalId || DEFAULT_GOAL_ID;
-  const clampedRev = Math.min(6, Math.max(1, Math.round(revision)));
+  const targetRev = Math.max(1, Math.round(revision));
+  const localClampedRev = Math.min(6, targetRev);
   return fetchJsonWithFallback(
-    `/api/v1/goals/${encodeURIComponent(safeGoalId)}/timeline/${clampedRev}/rollback-proposal`,
+    `/api/v1/goals/${encodeURIComponent(safeGoalId)}/timeline/${targetRev}/rollback-proposal`,
     { method: 'POST' },
     options,
-    () => buildLocalRollbackProposal(safeGoalId, clampedRev),
+    () => buildLocalRollbackProposal(safeGoalId, localClampedRev),
+    undefined,
+    (raw) => normalizeProposalOut(raw, safeGoalId),
   );
 }

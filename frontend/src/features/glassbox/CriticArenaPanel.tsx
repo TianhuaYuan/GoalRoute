@@ -22,6 +22,9 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const IS_JSDOM =
+  typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
+
 export interface CriticArenaPanelProps {
   state: GlassboxEventState;
   onTriggerReplay?: () => void;
@@ -51,24 +54,55 @@ function toRadarVector(scores: CriticDimensions): [number, number, number, numbe
 }
 
 function readThemePalette(el: HTMLElement) {
-  const studioEl = el.closest('.gb-studio');
+  const studioEl = el.closest('.gb-studio') as HTMLElement | null;
   const gbTheme = studioEl?.getAttribute('data-gb-theme');
-  const isLight =
-    gbTheme === 'light' ||
-    (gbTheme === 'auto' &&
-      !document.documentElement.classList.contains('dark') &&
-      document.documentElement.getAttribute('data-theme') !== 'dark');
+  const isHostLight =
+    typeof document !== 'undefined' &&
+    (document.documentElement.getAttribute('data-theme') === 'light' ||
+      document.documentElement.classList.contains('light') ||
+      Boolean(studioEl?.closest('[data-theme="light"], .light')));
 
-  // Return zrender-safe hex/rgba values matching glassbox.css tokens for both Obsidian Dark & Light
+  const isLight = gbTheme === 'light' || (gbTheme === 'auto' && isHostLight);
+
+  // ZRender-safe hex/rgba values calibrated to F1 Obsidian Precision & Alabaster Editorial
+  if (isLight) {
+    return {
+      isLight: true,
+      text: '#0f172a',
+      textSecondary: '#475569',
+      gridLine: 'rgba(15, 23, 42, 0.10)',
+      axisLine: 'rgba(15, 23, 42, 0.14)',
+      splitArea: ['rgba(248, 250, 252, 0.72)', 'rgba(241, 245, 249, 0.45)'],
+      tooltipBg: '#ffffff',
+      tooltipBorder: 'rgba(15, 23, 42, 0.14)',
+      tooltipShadow: '0 10px 28px -8px rgba(15, 23, 42, 0.18)',
+      amber: '#b45309',
+      amberArea: 'rgba(180, 83, 9, 0.12)',
+      cyan: '#0369a1',
+      emerald: '#047857',
+      rev1AreaStart: 'rgba(3, 105, 161, 0.25)',
+      rev1AreaEnd: 'rgba(4, 120, 87, 0.15)',
+      rev1Glow: 'rgba(3, 105, 161, 0.22)',
+    };
+  }
+
   return {
-    isLight,
-    text: isLight ? '#14151a' : '#f3f5f9',
-    textSecondary: isLight ? '#4b505d' : '#a1a8b8',
-    border: isLight ? 'rgba(17, 17, 19, 0.14)' : 'rgba(255, 255, 255, 0.14)',
-    surface: isLight ? '#ffffff' : '#161923',
-    amber: isLight ? '#a16207' : '#fbbf24',
-    cyan: isLight ? '#036988' : '#22d3ee',
-    emerald: isLight ? '#047857' : '#34d399',
+    isLight: false,
+    text: '#f1f4fa',
+    textSecondary: '#a6b0c4',
+    gridLine: 'rgba(255, 255, 255, 0.11)',
+    axisLine: 'rgba(255, 255, 255, 0.15)',
+    splitArea: ['rgba(18, 22, 34, 0.44)', 'rgba(28, 34, 52, 0.24)'],
+    tooltipBg: '#181c28',
+    tooltipBorder: 'rgba(255, 255, 255, 0.14)',
+    tooltipShadow: '0 14px 36px -10px rgba(0, 0, 0, 0.65)',
+    amber: '#f5b82e',
+    amberArea: 'rgba(245, 184, 46, 0.15)',
+    cyan: '#2ad4ee',
+    emerald: '#38d39f',
+    rev1AreaStart: 'rgba(42, 212, 238, 0.34)',
+    rev1AreaEnd: 'rgba(56, 211, 159, 0.18)',
+    rev1Glow: 'rgba(42, 212, 238, 0.42)',
   };
 }
 
@@ -105,6 +139,7 @@ export function CriticArenaPanel({
   className,
 }: CriticArenaPanelProps) {
   const radarContainerRef = useRef<HTMLDivElement>(null);
+  const chartInstanceRef = useRef<echarts.ECharts | null>(null);
   const [selectedRoundNumber, setSelectedRoundNumber] = useState<number | null>(null);
   const [themeRevision, setThemeRevision] = useState(0);
 
@@ -131,7 +166,7 @@ export function CriticArenaPanel({
   const passThreshold = latestRound?.passScore ?? 78;
   const isApproved = latestRound?.status === 'approve';
 
-  // Observe Obsidian Dark <-> Light theme toggles so ECharts re-renders with crisp contrast
+  // Observe Obsidian Dark <-> Alabaster Light toggles so ECharts re-styles with zero stale colors
   useEffect(() => {
     const el = radarContainerRef.current;
     if (!el || typeof MutationObserver === 'undefined') return;
@@ -142,7 +177,10 @@ export function CriticArenaPanel({
     });
 
     if (studio) {
-      observer.observe(studio, { attributes: true, attributeFilter: ['data-gb-theme', 'class'] });
+      observer.observe(studio, {
+        attributes: true,
+        attributeFilter: ['data-gb-theme', 'class'],
+      });
     }
     observer.observe(document.documentElement, {
       attributes: true,
@@ -152,41 +190,74 @@ export function CriticArenaPanel({
     return () => observer.disconnect();
   }, []);
 
-  // ECharts 6 Five-Dimension Quality Radar Chart (jsdom-safe)
+  // Initialize ECharts 6 once + bind ResizeObserver (smooth live polygon updates without flicker)
   useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom')) {
-      return;
-    }
+    if (IS_JSDOM) return;
     const container = radarContainerRef.current;
     if (!container) return;
 
-    let chart: echarts.ECharts | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let rafId: number | null = null;
+
+    try {
+      const instance = echarts.init(container, undefined, { renderer: 'canvas' });
+      chartInstanceRef.current = instance;
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          if (rafId !== null) window.cancelAnimationFrame(rafId);
+          rafId = window.requestAnimationFrame(() => {
+            chartInstanceRef.current?.resize();
+          });
+        });
+        resizeObserver.observe(container);
+      }
+    } catch {
+      chartInstanceRef.current = null;
+    }
+
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+      chartInstanceRef.current?.dispose();
+      chartInstanceRef.current = null;
+    };
+  }, []);
+
+  // Update ECharts 6 Five-Dimension Quality Radar options smoothly on data or theme change
+  useEffect(() => {
+    if (IS_JSDOM) return;
+    const container = radarContainerRef.current;
+    const chart = chartInstanceRef.current;
+    if (!container || !chart) return;
 
     try {
       const palette = readThemePalette(container);
-      chart = echarts.init(container, undefined, { renderer: 'canvas' });
+      const rev1Gradient = new echarts.graphic.LinearGradient(0, 0, 1, 1, [
+        { offset: 0, color: palette.rev1AreaStart },
+        { offset: 1, color: palette.rev1AreaEnd },
+      ]);
 
-      const seriesData: Array<{
-        value: number[];
-        name: string;
-        symbol: string;
-        symbolSize: number;
-        lineStyle: { color: string; width: number; type?: 'dashed' | 'solid' };
-        itemStyle: { color: string };
-        areaStyle: { color: string };
-      }> = [];
+      const seriesData: Array<Record<string, unknown>> = [];
 
       if (round1) {
         seriesData.push({
           value: toRadarVector(round1.scores),
           name: `Rev #0 驳回 ${round1.overallScore}分`,
           symbol: 'circle',
-          symbolSize: 5,
-          lineStyle: { color: palette.amber, width: 2, type: 'dashed' },
-          itemStyle: { color: palette.amber },
+          symbolSize: 5.5,
+          lineStyle: {
+            color: palette.amber,
+            width: 2,
+            type: 'dashed',
+          },
+          itemStyle: {
+            color: palette.amber,
+            borderColor: palette.tooltipBg,
+            borderWidth: 1.5,
+          },
           areaStyle: {
-            color: palette.isLight ? 'rgba(217, 119, 6, 0.14)' : 'rgba(245, 158, 11, 0.16)',
+            color: palette.amberArea,
           },
         });
       }
@@ -196,81 +267,119 @@ export function CriticArenaPanel({
           value: toRadarVector(round2.scores),
           name: `Rev #1 放行 ${round2.overallScore}分`,
           symbol: 'circle',
-          symbolSize: 6,
-          lineStyle: { color: palette.cyan, width: 2.5, type: 'solid' },
-          itemStyle: { color: palette.emerald },
+          symbolSize: 6.5,
+          lineStyle: {
+            color: palette.cyan,
+            width: 2.6,
+            type: 'solid',
+            shadowBlur: palette.isLight ? 8 : 14,
+            shadowColor: palette.rev1Glow,
+          },
+          itemStyle: {
+            color: palette.emerald,
+            borderColor: palette.tooltipBg,
+            borderWidth: 1.5,
+          },
           areaStyle: {
-            color: palette.isLight ? 'rgba(2, 132, 199, 0.22)' : 'rgba(34, 211, 238, 0.26)',
+            color: rev1Gradient,
           },
         });
       }
 
-      chart.setOption({
-        backgroundColor: 'transparent',
-        animationDuration: 520,
-        animationDurationUpdate: 420,
-        tooltip: {
-          trigger: 'item',
-          backgroundColor: palette.surface,
-          borderColor: palette.border,
-          textStyle: { color: palette.text, fontSize: 12 },
-        },
-        legend: {
-          bottom: 2,
-          itemWidth: 14,
-          itemHeight: 8,
-          itemGap: 16,
-          textStyle: { color: palette.textSecondary, fontSize: 11 },
-        },
-        radar: {
-          center: ['50%', '46%'],
-          radius: '66%',
-          splitNumber: 4,
-          indicator: DIMENSION_META.map((dim) => ({
-            name: dim.label,
-            max: 100,
-          })),
-          axisName: {
-            color: palette.text,
-            fontSize: 11.5,
-            fontWeight: 600,
-          },
-          axisLine: {
-            lineStyle: { color: palette.border },
-          },
-          splitLine: {
-            lineStyle: { color: palette.border },
-          },
-          splitArea: {
-            areaStyle: {
-              color: palette.isLight
-                ? ['rgba(241, 245, 249, 0.55)', 'rgba(226, 232, 240, 0.28)']
-                : ['rgba(15, 23, 42, 0.36)', 'rgba(30, 41, 59, 0.22)'],
+      chart.setOption(
+        {
+          backgroundColor: 'transparent',
+          animation: true,
+          animationDuration: 750,
+          animationDurationUpdate: 520,
+          animationEasing: 'cubicOut',
+          animationEasingUpdate: 'cubicOut',
+          tooltip: {
+            trigger: 'item',
+            confine: true,
+            backgroundColor: palette.tooltipBg,
+            borderColor: palette.tooltipBorder,
+            borderWidth: 1,
+            padding: [10, 12],
+            extraCssText: `border-radius: 10px; box-shadow: ${palette.tooltipShadow};`,
+            textStyle: {
+              color: palette.text,
+              fontSize: 12,
+            },
+            formatter: (params: { name?: string; value?: number[]; color?: string }) => {
+              const vals = Array.isArray(params.value) ? params.value : [];
+              const header = `<div style="font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px;color:${palette.text}">
+                <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:${params.color ?? palette.cyan}"></span>
+                <span>${params.name ?? ''}</span>
+              </div>`;
+              const rows = DIMENSION_META.map((dim, idx) => {
+                const score = vals[idx] ?? 0;
+                const r1Val = round1?.scores[dim.key];
+                const isR2Series = Boolean(round2 && params.name?.includes('Rev #1'));
+                const deltaHtml =
+                  isR2Series && typeof r1Val === 'number'
+                    ? `<span style="color:${palette.emerald};font-weight:600;margin-left:6px">+${score - r1Val}</span>`
+                    : '';
+                return `<div style="display:flex;justify-content:space-between;gap:16px;font-size:11.5px;line-height:1.65">
+                  <span style="color:${palette.textSecondary}">${dim.label}</span>
+                  <span style="font-family:var(--gb-font-mono,monospace);font-variant-numeric:tabular-nums;font-weight:600;color:${palette.text}">${score}${deltaHtml}</span>
+                </div>`;
+              }).join('');
+              return header + rows;
             },
           },
-        },
-        series: [
-          {
-            type: 'radar',
-            data: seriesData,
+          legend: {
+            bottom: 2,
+            itemWidth: 14,
+            itemHeight: 8,
+            itemGap: 16,
+            textStyle: {
+              color: palette.textSecondary,
+              fontSize: 11,
+              fontWeight: 500,
+            },
           },
-        ],
-      });
-
-      if (typeof ResizeObserver !== 'undefined') {
-        resizeObserver = new ResizeObserver(() => {
-          chart?.resize();
-        });
-        resizeObserver.observe(container);
-      }
+          radar: {
+            center: ['50%', '46%'],
+            radius: '61%',
+            splitNumber: 4,
+            axisNameGap: 10,
+            indicator: DIMENSION_META.map((dim) => ({
+              name: dim.label,
+              max: 100,
+            })),
+            axisName: {
+              color: palette.text,
+              fontSize: 11.5,
+              fontWeight: 600,
+            },
+            axisLine: {
+              lineStyle: { color: palette.axisLine },
+            },
+            splitLine: {
+              lineStyle: { color: palette.gridLine, width: 1 },
+            },
+            splitArea: {
+              areaStyle: {
+                color: palette.splitArea,
+              },
+            },
+          },
+          series: [
+            {
+              type: 'radar',
+              emphasis: {
+                lineStyle: { width: 3 },
+              },
+              data: seriesData,
+            },
+          ],
+        },
+        { notMerge: true },
+      );
     } catch {
-      // Gracefully skip canvas rendering in unsupported environments
+      // Gracefully ignore canvas errors in unsupported environments
     }
-
-    return () => {
-      resizeObserver?.disconnect();
-      chart?.dispose();
-    };
   }, [round1, round2, themeRevision]);
 
   return (
@@ -280,15 +389,13 @@ export function CriticArenaPanel({
     >
       {/* Header Bar */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
             style={{
-              background:
-                'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 14%, transparent)',
-              borderColor:
-                'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 42%, transparent)',
-              color: 'var(--gb-amber, oklch(0.80 0.16 78))',
+              background: 'var(--gb-amber-soft)',
+              borderColor: 'color-mix(in oklch, var(--gb-amber) 42%, transparent)',
+              color: 'var(--gb-amber)',
             }}
           >
             <Swords className="h-4 w-4" />
@@ -297,22 +404,20 @@ export function CriticArenaPanel({
             <div className="flex flex-wrap items-center gap-2">
               <h3
                 className="text-sm font-semibold tracking-tight sm:text-[15px]"
-                style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+                style={{ color: 'var(--gb-text)' }}
               >
                 红蓝对抗审稿庭 · Critic Quality Arena
               </h3>
               <span
-                className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+                className="gb-nums rounded-full px-2 py-0.5 text-[10px] font-semibold"
                 style={{
                   background: isApproved
-                    ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 16%, transparent)'
-                    : 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 16%, transparent)',
+                    ? 'var(--gb-emerald-soft)'
+                    : 'var(--gb-amber-soft)',
                   border: isApproved
-                    ? '1px solid color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 48%, transparent)'
-                    : '1px solid color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 48%, transparent)',
-                  color: isApproved
-                    ? 'var(--gb-emerald, oklch(0.76 0.16 158))'
-                    : 'var(--gb-amber, oklch(0.80 0.16 78))',
+                    ? '1px solid color-mix(in oklch, var(--gb-emerald) 44%, transparent)'
+                    : '1px solid color-mix(in oklch, var(--gb-amber) 44%, transparent)',
+                  color: isApproved ? 'var(--gb-emerald)' : 'var(--gb-amber)',
                 }}
               >
                 PASS ≥ {passThreshold}
@@ -320,7 +425,7 @@ export function CriticArenaPanel({
             </div>
             <p
               className="mt-0.5 text-[11px]"
-              style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}
+              style={{ color: 'var(--gb-text-muted)' }}
             >
               红方对抗场景攻击暴露隐患 · 蓝方按最小修改建议定向自检修复并抬升五维质量面积
             </p>
@@ -330,13 +435,11 @@ export function CriticArenaPanel({
         <div className="flex flex-wrap items-center gap-2">
           {round1 && round2 && (
             <div
-              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold tabular-nums"
+              className="gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold"
               style={{
-                background:
-                  'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 12%, var(--gb-surface-subtle, oklch(0.19 0.015 255)))',
-                borderColor:
-                  'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 45%, transparent)',
-                color: 'var(--gb-emerald, oklch(0.76 0.16 158))',
+                background: 'var(--gb-emerald-soft)',
+                borderColor: 'color-mix(in oklch, var(--gb-emerald) 42%, transparent)',
+                color: 'var(--gb-emerald)',
               }}
             >
               <TrendingUp className="h-3.5 w-3.5" />
@@ -348,7 +451,7 @@ export function CriticArenaPanel({
                   className="rounded px-1.5 py-0.5 text-[10px]"
                   style={{
                     background:
-                      'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 20%, transparent)',
+                      'color-mix(in oklch, var(--gb-emerald) 18%, var(--gb-surface))',
                   }}
                 >
                   +{scoreDelta}分
@@ -362,13 +465,7 @@ export function CriticArenaPanel({
               type="button"
               onClick={onTriggerReplay}
               disabled={state.isReplaying}
-              className="gb-shimmer-btn inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-60"
-              style={{
-                background: 'var(--gb-cyan-soft, oklch(0.80 0.14 205 / 0.13))',
-                borderColor:
-                  'color-mix(in oklch, var(--gb-cyan, oklch(0.80 0.14 205)) 48%, transparent)',
-                color: 'var(--gb-cyan, oklch(0.80 0.14 205))',
-              }}
+              className="gb-cta-primary rounded-lg px-3 py-1.5 text-xs"
             >
               <Play className="h-3.5 w-3.5" />
               {state.isReplaying ? '红蓝对抗推演中…' : '重演红蓝对抗'}
@@ -379,42 +476,45 @@ export function CriticArenaPanel({
 
       {/* Main 2-Column Arena */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left Column: ECharts 6 Five-Dimension Radar + Accessible Numeric Table */}
+        {/* Left Column: ECharts 6 Five-Dimension Radar + Animated Dimension Jump Bars */}
         <div
           className="flex flex-col rounded-xl border p-3.5 lg:col-span-5"
           style={{
-            background:
-              'radial-gradient(circle at 50% 28%, color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 7%, transparent) 0%, var(--gb-surface-subtle, oklch(0.185 0.015 255)) 75%)',
-            borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.55))',
+            background: 'var(--gb-surface-subtle)',
+            borderColor: 'var(--gb-border)',
           }}
         >
           <div className="flex items-center justify-between gap-2">
             <div>
               <div
                 className="text-xs font-semibold tracking-tight"
-                style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+                style={{ color: 'var(--gb-text)' }}
               >
                 五维质量雷达图 · ECharts 6
               </div>
               <div
                 className="text-[10px]"
-                style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}
+                style={{ color: 'var(--gb-text-muted)' }}
               >
                 虚线琥珀 Rev #0 初稿 vs 实线青绿 Rev #1 自检后
               </div>
             </div>
             {latestRound && (
               <span
-                className="rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
+                className="gb-nums rounded-md border px-2 py-0.5 text-[11px] font-semibold"
                 style={{
                   background:
                     latestRound.status === 'approve'
-                      ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 16%, transparent)'
-                      : 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 16%, transparent)',
+                      ? 'var(--gb-emerald-soft)'
+                      : 'var(--gb-amber-soft)',
+                  borderColor:
+                    latestRound.status === 'approve'
+                      ? 'color-mix(in oklch, var(--gb-emerald) 38%, transparent)'
+                      : 'color-mix(in oklch, var(--gb-amber) 38%, transparent)',
                   color:
                     latestRound.status === 'approve'
-                      ? 'var(--gb-emerald, oklch(0.76 0.16 158))'
-                      : 'var(--gb-amber, oklch(0.80 0.16 78))',
+                      ? 'var(--gb-emerald)'
+                      : 'var(--gb-amber)',
                 }}
               >
                 {latestRound.overallScore} / 100
@@ -422,28 +522,29 @@ export function CriticArenaPanel({
             )}
           </div>
 
-          <div
-            ref={radarContainerRef}
-            role="img"
-            aria-label="红蓝审稿五维质量雷达图"
-            className="mt-2 h-[300px] min-h-[300px] w-full"
-          />
+          {/* Subtle Radial Telemetry Shell around ECharts 6 Radar */}
+          <div className="gb-radar-shell mt-2.5 p-1">
+            <div
+              ref={radarContainerRef}
+              role="img"
+              aria-label="红蓝审稿五维质量雷达图"
+              className="h-[296px] min-h-[296px] w-full"
+            />
+          </div>
 
-          {/* Accessible Numeric Dimension Breakdown + Score Deltas */}
+          {/* Accessible Numeric Dimension Breakdown + Animated Score Deltas */}
           <div
-            className="mt-2 rounded-lg border p-2.5"
+            className="mt-2.5 rounded-lg border p-2.5"
             style={{
-              background: 'var(--gb-surface, oklch(0.155 0.014 255))',
-              borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
+              background: 'var(--gb-surface)',
+              borderColor: 'var(--gb-border)',
             }}
           >
             <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
-              <span style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}>
-                五维量化跃迁
-              </span>
+              <span style={{ color: 'var(--gb-text-muted)' }}>五维量化跃迁</span>
               <span
-                className="font-mono tabular-nums"
-                style={{ color: 'var(--gb-text-secondary, oklch(0.76 0.014 255))' }}
+                className="gb-nums"
+                style={{ color: 'var(--gb-text-secondary)' }}
               >
                 {round1 && round2
                   ? `${round1.overallScore} → ${round2.overallScore} (+${round2.overallScore - round1.overallScore}分)`
@@ -453,8 +554,8 @@ export function CriticArenaPanel({
               </span>
             </div>
 
-            <div className="space-y-2">
-              {DIMENSION_META.map((dim) => {
+            <div className="space-y-2.5">
+              {DIMENSION_META.map((dim, idx) => {
                 const v1 = round1?.scores[dim.key];
                 const v2 = round2?.scores[dim.key];
                 const delta = v1 !== undefined && v2 !== undefined ? v2 - v1 : undefined;
@@ -466,31 +567,27 @@ export function CriticArenaPanel({
                       <div className="flex items-center gap-1.5">
                         <span
                           className="font-medium"
-                          style={{ color: 'var(--gb-text, oklch(0.94 0.008 255))' }}
+                          style={{ color: 'var(--gb-text)' }}
                         >
                           {dim.label}
                         </span>
                         <span
-                          className="font-mono text-[9.5px]"
-                          style={{ color: 'var(--gb-text-muted, oklch(0.56 0.015 255))' }}
+                          className="gb-nums text-[9.5px]"
+                          style={{ color: 'var(--gb-text-muted)' }}
                         >
                           {dim.english}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                      <div className="gb-nums flex items-center gap-1.5 text-[11px]">
                         {v1 !== undefined && (
-                          <span style={{ color: 'var(--gb-amber, oklch(0.80 0.16 78))' }}>
-                            {v1}
-                          </span>
+                          <span style={{ color: 'var(--gb-amber)' }}>{v1}</span>
                         )}
                         {v2 !== undefined && (
                           <>
-                            <span style={{ color: 'var(--gb-text-muted, oklch(0.56 0.015 255))' }}>
-                              →
-                            </span>
+                            <span style={{ color: 'var(--gb-text-muted)' }}>→</span>
                             <span
                               className="font-semibold"
-                              style={{ color: 'var(--gb-cyan, oklch(0.79 0.14 205))' }}
+                              style={{ color: 'var(--gb-cyan)' }}
                             >
                               {v2}
                             </span>
@@ -498,11 +595,10 @@ export function CriticArenaPanel({
                         )}
                         {delta !== undefined && (
                           <span
-                            className="rounded px-1 py-0.2 text-[10px] font-semibold"
+                            className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
                             style={{
-                              background:
-                                'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 15%, transparent)',
-                              color: 'var(--gb-emerald, oklch(0.76 0.16 158))',
+                              background: 'var(--gb-emerald-soft)',
+                              color: 'var(--gb-emerald)',
                             }}
                           >
                             +{delta}
@@ -512,29 +608,39 @@ export function CriticArenaPanel({
                     </div>
 
                     <div
-                      className="relative h-1.5 w-full overflow-hidden rounded-full"
+                      className="relative h-2 w-full overflow-hidden rounded-full border"
                       style={{
-                        background:
-                          'color-mix(in oklch, var(--gb-border, oklch(0.32 0.018 255)) 55%, transparent)',
+                        background: 'var(--gb-track-bg)',
+                        borderColor: 'var(--gb-border)',
                       }}
                     >
                       {v1 !== undefined && (
-                        <div
-                          className="absolute inset-y-0 left-0 rounded-full opacity-55"
-                          style={{
-                            width: `${Math.min(100, v1)}%`,
-                            background: 'var(--gb-amber, oklch(0.80 0.16 78))',
+                        <motion.div
+                          initial={IS_JSDOM ? false : { width: 0 }}
+                          animate={{ width: `${Math.min(100, v1)}%` }}
+                          transition={{
+                            duration: 0.45,
+                            delay: idx * 0.04,
+                            ease: [0.22, 1, 0.36, 1],
                           }}
+                          className="absolute inset-y-0 left-0 rounded-full opacity-45"
+                          style={{ background: 'var(--gb-amber)' }}
                         />
                       )}
-                      <div
-                        className="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
+                      <motion.div
+                        initial={IS_JSDOM ? false : { width: `${Math.min(100, v1 ?? 0)}%` }}
+                        animate={{ width: `${Math.min(100, current)}%` }}
+                        transition={{
+                          duration: 0.65,
+                          delay: 0.08 + idx * 0.05,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        className="absolute inset-y-0 left-0 rounded-full"
                         style={{
-                          width: `${Math.min(100, current)}%`,
                           background:
                             v2 !== undefined
-                              ? 'linear-gradient(90deg, var(--gb-cyan, oklch(0.79 0.14 205)), var(--gb-emerald, oklch(0.76 0.16 158)))'
-                              : 'var(--gb-amber, oklch(0.80 0.16 78))',
+                              ? 'linear-gradient(90deg, var(--gb-cyan), var(--gb-emerald))'
+                              : 'var(--gb-amber)',
                         }}
                       />
                     </div>
@@ -554,14 +660,14 @@ export function CriticArenaPanel({
               aria-label="审稿轮次切换"
               className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border p-1"
               style={{
-                background: 'var(--gb-surface-subtle, oklch(0.185 0.015 255))',
-                borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.55))',
+                background: 'var(--gb-surface-subtle)',
+                borderColor: 'var(--gb-border)',
               }}
             >
               {rounds.length === 0 ? (
                 <span
                   className="px-2.5 py-1 text-xs"
-                  style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}
+                  style={{ color: 'var(--gb-text-muted)' }}
                 >
                   等待 Critic 审稿事件…
                 </span>
@@ -576,11 +682,11 @@ export function CriticArenaPanel({
                       role="tab"
                       aria-selected={isSelected}
                       onClick={() => setSelectedRoundNumber(round.round)}
-                      className="relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold tabular-nums transition-colors"
+                      className="gb-nums relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors"
                       style={{
                         color: isSelected
-                          ? 'var(--gb-text, oklch(0.96 0.008 255))'
-                          : 'var(--gb-text-secondary, oklch(0.74 0.015 255))',
+                          ? 'var(--gb-text)'
+                          : 'var(--gb-text-secondary)',
                       }}
                     >
                       {isSelected && (
@@ -588,12 +694,11 @@ export function CriticArenaPanel({
                           layoutId="critic-round-pill"
                           className="absolute inset-0 rounded-lg"
                           style={{
-                            background: isPass
-                              ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 18%, var(--gb-surface-elevated, oklch(0.22 0.018 255)))'
-                              : 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 18%, var(--gb-surface-elevated, oklch(0.22 0.018 255)))',
+                            background: 'var(--gb-surface-elevated)',
                             border: isPass
-                              ? '1px solid color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 52%, transparent)'
-                              : '1px solid color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 52%, transparent)',
+                              ? '1px solid color-mix(in oklch, var(--gb-emerald) 52%, transparent)'
+                              : '1px solid color-mix(in oklch, var(--gb-amber) 52%, transparent)',
+                            boxShadow: 'inset 0 1px 0 0 var(--gb-specular-top)',
                           }}
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                         />
@@ -602,12 +707,12 @@ export function CriticArenaPanel({
                         {isPass ? (
                           <ShieldCheck
                             className="h-3.5 w-3.5"
-                            style={{ color: 'var(--gb-emerald, oklch(0.76 0.16 158))' }}
+                            style={{ color: 'var(--gb-emerald)' }}
                           />
                         ) : (
                           <Flame
                             className="h-3.5 w-3.5"
-                            style={{ color: 'var(--gb-amber, oklch(0.80 0.16 78))' }}
+                            style={{ color: 'var(--gb-amber)' }}
                           />
                         )}
                         Round {round.round} · {isPass ? '放行' : '驳回'} {round.overallScore}分
@@ -620,8 +725,8 @@ export function CriticArenaPanel({
 
             {activeRound && (
               <span
-                className="font-mono text-[11px] tabular-nums"
-                style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}
+                className="gb-nums text-[11px]"
+                style={{ color: 'var(--gb-text-muted)' }}
               >
                 {activeRound.status === 'revise'
                   ? `检出 ${activeRound.findings.length} 项高危漏洞 · 触发 Rev #1 重排`
@@ -634,8 +739,8 @@ export function CriticArenaPanel({
           <div
             className="rounded-xl border p-3.5"
             style={{
-              background: 'var(--gb-surface-subtle, oklch(0.185 0.015 255))',
-              borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.55))',
+              background: 'var(--gb-surface-subtle)',
+              borderColor: 'var(--gb-border)',
             }}
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -643,15 +748,15 @@ export function CriticArenaPanel({
                 {activeRound?.status === 'approve' ? (
                   <ShieldCheck
                     className="h-4 w-4"
-                    style={{ color: 'var(--gb-emerald, oklch(0.76 0.16 158))' }}
+                    style={{ color: 'var(--gb-emerald)' }}
                   />
                 ) : (
                   <ShieldAlert
                     className="h-4 w-4"
-                    style={{ color: 'var(--gb-crimson, oklch(0.66 0.21 24))' }}
+                    style={{ color: 'var(--gb-crimson)' }}
                   />
                 )}
-                <span style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}>
+                <span style={{ color: 'var(--gb-text)' }}>
                   {activeRound?.status === 'approve'
                     ? '红方对抗复验记录（已全部闭环）'
                     : '红方场景攻击漏洞（Red-Team Vulnerabilities）'}
@@ -659,16 +764,20 @@ export function CriticArenaPanel({
               </div>
               {activeRound && (
                 <span
-                  className="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                  className="gb-nums rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase"
                   style={{
                     background:
                       activeRound.status === 'approve'
-                        ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 16%, transparent)'
-                        : 'color-mix(in oklch, var(--gb-crimson, oklch(0.66 0.21 24)) 16%, transparent)',
+                        ? 'var(--gb-emerald-soft)'
+                        : 'var(--gb-crimson-soft)',
+                    borderColor:
+                      activeRound.status === 'approve'
+                        ? 'color-mix(in oklch, var(--gb-emerald) 38%, transparent)'
+                        : 'color-mix(in oklch, var(--gb-crimson) 38%, transparent)',
                     color:
                       activeRound.status === 'approve'
-                        ? 'var(--gb-emerald, oklch(0.76 0.16 158))'
-                        : 'var(--gb-crimson, oklch(0.66 0.21 24))',
+                        ? 'var(--gb-emerald)'
+                        : 'var(--gb-crimson)',
                   }}
                 >
                   {activeRound.status === 'approve' ? 'VERIFIED' : 'ATTACK FINDINGS'}
@@ -693,32 +802,36 @@ export function CriticArenaPanel({
                         key={`${activeRound.round}-${finding.scenario}-${idx}`}
                         className="rounded-lg border p-3 transition-colors"
                         style={{
-                          background: 'var(--gb-surface, oklch(0.16 0.015 255))',
+                          background: 'var(--gb-surface)',
                           borderColor: isLowScore
-                            ? 'color-mix(in oklch, var(--gb-crimson, oklch(0.66 0.21 24)) 42%, var(--gb-border, oklch(0.30 0.018 255)))'
-                            : 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 38%, var(--gb-border, oklch(0.30 0.018 255)))',
+                            ? 'color-mix(in oklch, var(--gb-crimson) 38%, var(--gb-border))'
+                            : 'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))',
                           borderLeftWidth: 3,
                           borderLeftColor: isLowScore
-                            ? 'var(--gb-crimson, oklch(0.66 0.21 24))'
-                            : 'var(--gb-emerald, oklch(0.76 0.16 158))',
+                            ? 'var(--gb-crimson)'
+                            : 'var(--gb-emerald)',
+                          boxShadow: 'var(--gb-shadow-card)',
                         }}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span
                             className="text-xs font-semibold tracking-tight"
-                            style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+                            style={{ color: 'var(--gb-text)' }}
                           >
                             {finding.scenario}
                           </span>
                           <span
-                            className="rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums"
+                            className="gb-nums rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold"
                             style={{
                               background: isLowScore
-                                ? 'color-mix(in oklch, var(--gb-crimson, oklch(0.66 0.21 24)) 16%, transparent)'
-                                : 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 16%, transparent)',
+                                ? 'var(--gb-crimson-soft)'
+                                : 'var(--gb-emerald-soft)',
+                              borderColor: isLowScore
+                                ? 'color-mix(in oklch, var(--gb-crimson) 36%, transparent)'
+                                : 'color-mix(in oklch, var(--gb-emerald) 36%, transparent)',
                               color: isLowScore
-                                ? 'var(--gb-crimson, oklch(0.66 0.21 24))'
-                                : 'var(--gb-emerald, oklch(0.76 0.16 158))',
+                                ? 'var(--gb-crimson)'
+                                : 'var(--gb-emerald)',
                             }}
                           >
                             {finding.score} / 100
@@ -727,7 +840,7 @@ export function CriticArenaPanel({
 
                         <p
                           className="mt-1.5 text-[11.5px] leading-relaxed"
-                          style={{ color: 'var(--gb-text-secondary, oklch(0.78 0.014 255))' }}
+                          style={{ color: 'var(--gb-text-secondary)' }}
                         >
                           {finding.vulnerability}
                         </p>
@@ -736,35 +849,29 @@ export function CriticArenaPanel({
                           className="mt-2 flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px]"
                           style={{
                             background: isLowScore
-                              ? 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 10%, transparent)'
-                              : 'color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 10%, transparent)',
+                              ? 'var(--gb-amber-soft)'
+                              : 'var(--gb-cyan-soft)',
                             borderColor: isLowScore
-                              ? 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 35%, transparent)'
-                              : 'color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 32%, transparent)',
+                              ? 'color-mix(in oklch, var(--gb-amber) 34%, transparent)'
+                              : 'color-mix(in oklch, var(--gb-cyan) 32%, transparent)',
                           }}
                         >
                           <Wrench
                             className="mt-0.5 h-3.5 w-3.5 shrink-0"
                             style={{
-                              color: isLowScore
-                                ? 'var(--gb-amber, oklch(0.80 0.16 78))'
-                                : 'var(--gb-cyan, oklch(0.79 0.14 205))',
+                              color: isLowScore ? 'var(--gb-amber)' : 'var(--gb-cyan)',
                             }}
                           />
                           <div className="min-w-0">
                             <span
-                              className="mr-1.5 font-mono text-[10px] font-semibold"
+                              className="gb-nums mr-1.5 text-[10px] font-semibold"
                               style={{
-                                color: isLowScore
-                                  ? 'var(--gb-amber, oklch(0.80 0.16 78))'
-                                  : 'var(--gb-cyan, oklch(0.79 0.14 205))',
+                                color: isLowScore ? 'var(--gb-amber)' : 'var(--gb-cyan)',
                               }}
                             >
                               最小修改建议
                             </span>
-                            <span
-                              style={{ color: 'var(--gb-text, oklch(0.92 0.01 255))' }}
-                            >
+                            <span style={{ color: 'var(--gb-text)' }}>
                               {finding.minimumChange}
                             </span>
                           </div>
@@ -776,8 +883,8 @@ export function CriticArenaPanel({
                   <div
                     className="rounded-lg border border-dashed py-6 text-center text-xs"
                     style={{
-                      borderColor: 'var(--gb-border, oklch(0.32 0.018 255 / 0.5))',
-                      color: 'var(--gb-text-muted, oklch(0.60 0.015 255))',
+                      borderColor: 'var(--gb-border-strong)',
+                      color: 'var(--gb-text-muted)',
                     }}
                   >
                     点击“重演红蓝对抗”或发起规划，查看实时红方攻击与最小修改建议。
@@ -791,31 +898,30 @@ export function CriticArenaPanel({
           <div
             className="rounded-xl border p-3.5"
             style={{
-              background:
-                'linear-gradient(180deg, color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 6%, var(--gb-surface-subtle, oklch(0.185 0.015 255))) 0%, var(--gb-surface-subtle, oklch(0.185 0.015 255)) 100%)',
+              background: 'var(--gb-surface-subtle)',
               borderColor:
                 round2?.status === 'approve'
-                  ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 40%, var(--gb-border, oklch(0.30 0.018 255)))'
-                  : 'var(--gb-border, oklch(0.30 0.018 255 / 0.55))',
+                  ? 'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))'
+                  : 'var(--gb-border)',
             }}
           >
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold">
                 <Sparkles
                   className="h-4 w-4"
-                  style={{ color: 'var(--gb-cyan, oklch(0.79 0.14 205))' }}
+                  style={{ color: 'var(--gb-cyan)' }}
                 />
-                <span style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}>
+                <span style={{ color: 'var(--gb-text)' }}>
                   蓝方修订前后对比（Blue-Team Self-Correction Delta）
                 </span>
               </div>
               {round1 && round2 ? (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums"
+                  className="gb-nums inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-semibold"
                   style={{
-                    background:
-                      'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 16%, transparent)',
-                    color: 'var(--gb-emerald, oklch(0.76 0.16 158))',
+                    background: 'var(--gb-emerald-soft)',
+                    borderColor: 'color-mix(in oklch, var(--gb-emerald) 38%, transparent)',
+                    color: 'var(--gb-emerald)',
                   }}
                 >
                   <CheckCircle2 className="h-3 w-3" />
@@ -823,8 +929,8 @@ export function CriticArenaPanel({
                 </span>
               ) : (
                 <span
-                  className="font-mono text-[10.5px]"
-                  style={{ color: 'var(--gb-amber, oklch(0.80 0.16 78))' }}
+                  className="gb-nums text-[10.5px]"
+                  style={{ color: 'var(--gb-amber)' }}
                 >
                   {round1 ? '蓝方正在根据最小修改建议生成 Rev #1…' : '等待首轮审稿完成'}
                 </span>
@@ -838,42 +944,43 @@ export function CriticArenaPanel({
                     key={row.metric}
                     className="rounded-lg border p-2.5"
                     style={{
-                      background: 'var(--gb-surface, oklch(0.16 0.015 255))',
-                      borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
+                      background: 'var(--gb-surface)',
+                      borderColor: 'var(--gb-border)',
+                      boxShadow: 'var(--gb-shadow-card)',
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="text-[11px] font-medium"
-                        style={{ color: 'var(--gb-text, oklch(0.93 0.008 255))' }}
+                        className="text-[11px] font-semibold"
+                        style={{ color: 'var(--gb-text)' }}
                       >
                         {row.metric}
                       </span>
                       <span
-                        className="rounded px-1.5 py-0.5 font-mono text-[9.5px]"
+                        className="gb-nums rounded border px-1.5 py-0.5 text-[9.5px] font-medium"
                         style={{
-                          background:
-                            'color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 12%, transparent)',
-                          color: 'var(--gb-cyan, oklch(0.79 0.14 205))',
+                          background: 'var(--gb-cyan-soft)',
+                          borderColor: 'color-mix(in oklch, var(--gb-cyan) 30%, transparent)',
+                          color: 'var(--gb-cyan)',
                         }}
                       >
                         {row.fixTag}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                    <div className="gb-nums mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span
-                        className="line-through opacity-75"
-                        style={{ color: 'var(--gb-crimson, oklch(0.66 0.21 24))' }}
+                        className="line-through opacity-80"
+                        style={{ color: 'var(--gb-crimson)' }}
                       >
                         {row.before}
                       </span>
                       <ArrowRight
                         className="h-3 w-3 shrink-0"
-                        style={{ color: 'var(--gb-text-muted, oklch(0.58 0.015 255))' }}
+                        style={{ color: 'var(--gb-text-muted)' }}
                       />
                       <span
                         className="font-semibold"
-                        style={{ color: 'var(--gb-emerald, oklch(0.76 0.16 158))' }}
+                        style={{ color: 'var(--gb-emerald)' }}
                       >
                         {row.after}
                       </span>
@@ -885,9 +992,9 @@ export function CriticArenaPanel({
               <div
                 className="rounded-lg border px-3 py-2.5 text-[11.5px]"
                 style={{
-                  background: 'var(--gb-surface, oklch(0.16 0.015 255))',
-                  borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
-                  color: 'var(--gb-text-secondary, oklch(0.76 0.014 255))',
+                  background: 'var(--gb-surface)',
+                  borderColor: 'var(--gb-border)',
+                  color: 'var(--gb-text-secondary)',
                 }}
               >
                 {round1

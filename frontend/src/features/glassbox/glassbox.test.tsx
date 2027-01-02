@@ -10,16 +10,19 @@ import {
   DEMO_REPLAY_SEQUENCE,
   GlassboxConflictError,
   GlassboxStudioPanel,
+  GlassboxValidationError,
   confirmProposal,
   createCompletedDemoState,
   createInitialGlassboxState,
   createProposalFromSimulation,
   createRollbackProposal,
+  generateUuidV4,
   getDefaultDemoProposal,
   getGoalTimeline,
   getRebasePreview,
   getTimelineSnapshot,
   glassboxEventReducer,
+  normalizeProposalOut,
   resetGlassboxDemoCache,
   resolveDefaultDemoMode,
   simulateLocalPareto,
@@ -584,6 +587,808 @@ describe('F2 Glassbox Neuro-Symbolic Studio', () => {
         expect(screen.getByLabelText('原子 Diff 审查库')).toBeTruthy();
         expect(screen.getAllByText(/安全回滚提案/).length).toBeGreaterThanOrEqual(2);
       });
+    });
+  });
+
+  describe('7. Round 2 Real-API Contract Normalization & Graceful Degradation', () => {
+    const UUID_V4_REGEX =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    it('normalizes real backend simulatePareto sprint key, ok level, stageRef, and nullable dates', async () => {
+      const realBackendSim = {
+        goalId: 'goal_real_1',
+        sourceVersion: 'sv-7',
+        solverStatus: 'OPTIMAL',
+        solveTimeMs: 27,
+        optimalityGap: 0,
+        weeklyCapacityMinutes: 240,
+        calibrationApplied: true,
+        optimismRatio: 1.25,
+        weeklyLoad: [
+          {
+            weekStart: '2027-01-04',
+            plannedMinutes: 150,
+            capacityMinutes: 240,
+            ratio: 0.625,
+            level: 'ok',
+          },
+          {
+            weekStart: '2027-01-11',
+            plannedMinutes: 210,
+            capacityMinutes: 240,
+            ratio: 0.875,
+            level: 'warning',
+          },
+          {
+            weekStart: '2027-01-18',
+            plannedMinutes: 280,
+            capacityMinutes: 240,
+            ratio: 1.17,
+            level: 'overload',
+          },
+        ],
+        bindingConstraints: [
+          { id: 'bc_1', family: 'weekly_capacity', label: 'W3 超载' },
+        ],
+        conflict: null,
+        variants: [
+          {
+            key: 'conservative',
+            label: '稳健保底',
+            summary: '低峰稳态',
+            estimatedFinishDate: '2027-01-30',
+            peakWeeklyMinutes: 180,
+            bufferDays: 5,
+            riskScore: 18,
+            changedTaskCount: 1,
+            tasks: [],
+          },
+          {
+            key: 'balanced',
+            label: '均衡推进',
+            summary: '推荐方案',
+            estimatedFinishDate: '2027-01-25',
+            peakWeeklyMinutes: 220,
+            bufferDays: 2,
+            riskScore: 34,
+            changedTaskCount: 2,
+            tasks: [],
+          },
+          {
+            key: 'sprint',
+            label: '',
+            summary: '前置冲刺',
+            estimatedFinishDate: '2027-01-20',
+            peakWeeklyMinutes: 260,
+            bufferDays: 0,
+            riskScore: 68,
+            changedTaskCount: 2,
+            tasks: [
+              {
+                taskId: 't_done',
+                stageRef: 'stg_be_1',
+                title: '已完成基建',
+                status: 'COMPLETED',
+                oldDueDate: null,
+                newDueDate: null,
+                oldMinutes: 45,
+                newMinutes: 45,
+                operation: 'KEEP',
+              },
+              {
+                taskId: 't_unsched',
+                stageRef: 'stg_be_2',
+                title: '待排期核心冲刺',
+                status: 'TODO',
+                oldDueDate: null,
+                newDueDate: '2027-01-14',
+                oldMinutes: 60,
+                newMinutes: 90,
+                operation: 'UPDATE',
+                lockedKeep: false,
+              },
+            ],
+          },
+        ],
+      };
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify(realBackendSim), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+      const res = await simulatePareto(
+        'goal_real_1',
+        {
+          weeklyAvailableMinutes: 240,
+          deadlineShiftDays: 0,
+          dailyCapMinutes: 120,
+          applyCognitiveCalibration: true,
+          relaxedAssumptions: [],
+        },
+        { demoMode: false },
+      );
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/goals/goal_real_1/simulate-pareto');
+      expect(res._degradedFallback).toBeUndefined();
+      expect(res.weeklyLoad.map((w) => w.level)).toEqual(['safe', 'warning', 'overload']);
+
+      const sprint = res.variants.find((v) => v.key === 'sprint');
+      expect(sprint).toBeDefined();
+      expect(sprint?.label).toBe('极限冲刺');
+      expect(sprint?.tasks[0]).toMatchObject({
+        taskId: 't_done',
+        stageId: 'stg_be_1',
+        oldDueDate: null,
+        newDueDate: null,
+        lockedKeep: true,
+      });
+      expect(sprint?.tasks[1]).toMatchObject({
+        taskId: 't_unsched',
+        stageId: 'stg_be_2',
+        oldDueDate: null,
+        newDueDate: '2027-01-14',
+        operation: 'UPDATE',
+      });
+    });
+
+    it('normalizes real ProposalOut (STAGE+TASK diffs, fieldChanges.path, rawCommands) and surfaces 422 NO_EFFECTIVE_CHANGE cleanly', async () => {
+      const realProposalOut = {
+        proposalId: 'prop_be_901',
+        attemptId: 'att_1',
+        goalId: 'goal_real_1',
+        mode: 'REPLAN',
+        status: 'PENDING_REVIEW',
+        proposalRevision: 1,
+        sourceVersion: 'sv-7',
+        summary: '极限冲刺重排提案',
+        isStale: false,
+        createdAt: '2027-01-02T16:00:00Z',
+        updatedAt: '2027-01-02T16:00:00Z',
+        confirmation: null,
+        diffs: [
+          {
+            operation: 'KEEP',
+            entityType: 'STAGE',
+            targetId: 'stg_be_1',
+            localRef: null,
+            before: { title: '阶段一 · 服务端真实基座', order: 1 },
+            after: null,
+            fieldChanges: [],
+            reason: null,
+          },
+          {
+            operation: 'KEEP',
+            entityType: 'TASK',
+            targetId: 't_done',
+            localRef: null,
+            before: {
+              title: '已完成基建',
+              stageRef: 'stg_be_1',
+              status: 'COMPLETED',
+              dueDate: '2027-01-05',
+              plannedMinutes: 45,
+            },
+            after: null,
+            fieldChanges: [],
+            reason: null,
+          },
+          {
+            operation: 'UPDATE',
+            entityType: 'TASK',
+            targetId: 't_edit',
+            localRef: null,
+            before: {
+              title: '核心求解联调',
+              stageRef: 'stg_be_1',
+              status: 'TODO',
+              dueDate: '2027-01-10',
+              plannedMinutes: 60,
+            },
+            after: {
+              title: '核心求解联调',
+              stageRef: 'stg_be_1',
+              status: 'TODO',
+              dueDate: '2027-01-14',
+              plannedMinutes: 90,
+            },
+            fieldChanges: [
+              { path: 'dueDate', before: '2027-01-10', after: '2027-01-14' },
+              { path: 'plannedMinutes', before: 60, after: 90 },
+            ],
+            reason: '平滑峰值周负荷',
+          },
+          {
+            operation: 'CREATE',
+            entityType: 'TASK',
+            targetId: null,
+            localRef: 'tmp_micro_1',
+            before: null,
+            after: {
+              title: '新增破冰微步',
+              stageRef: 'stg_be_1',
+              status: 'TODO',
+              dueDate: '2027-01-09',
+              plannedMinutes: 15,
+            },
+            fieldChanges: [],
+            reason: '降低启动摩擦',
+          },
+        ],
+      };
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify(realProposalOut), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'INVALID_PROPOSAL',
+                message: 'Proposal has no effective change',
+                details: {
+                  violations: [
+                    {
+                      path: 'commands',
+                      code: 'NO_EFFECTIVE_CHANGE',
+                      message: '所选方案与现网正式计划完全一致',
+                    },
+                  ],
+                },
+              },
+            }),
+            { status: 422, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+
+      const proposal = await createProposalFromSimulation(
+        'goal_real_1',
+        {
+          sourceVersion: 'sv-7',
+          variantKey: 'aggressive',
+          summary: '极限冲刺重排提案',
+          tasks: [
+            {
+              taskId: 't_done',
+              stageId: 'stg_be_1',
+              title: '已完成基建',
+              status: 'COMPLETED',
+              oldDueDate: '2027-01-05',
+              newDueDate: '2027-01-09',
+              oldMinutes: 45,
+              newMinutes: 60,
+              operation: 'UPDATE',
+              lockedKeep: false,
+            },
+            {
+              taskId: 't_edit',
+              stageId: 'stg_be_1',
+              title: '核心求解联调',
+              status: 'TODO',
+              oldDueDate: null,
+              newDueDate: '2027-01-14',
+              oldMinutes: 60,
+              newMinutes: 90,
+              operation: 'ADD',
+              lockedKeep: false,
+            },
+          ],
+        },
+        { demoMode: false },
+      );
+
+      // Verify sanitized strict request body
+      const sentBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as {
+        variantKey: string;
+        tasks: Array<Record<string, unknown>>;
+      };
+      expect(sentBody.variantKey).toBe('sprint');
+      expect(sentBody.tasks[0]).toMatchObject({
+        taskId: 't_done',
+        operation: 'KEEP',
+        lockedKeep: true,
+        newDueDate: '2027-01-05',
+        newMinutes: 45,
+      });
+      expect(sentBody.tasks[1]).toMatchObject({
+        taskId: 't_edit',
+        operation: 'UPDATE',
+        oldDueDate: null,
+        newDueDate: '2027-01-14',
+      });
+
+      // Verify ProposalOut normalization & rawCommands preservation
+      expect(proposal._degradedFallback).toBeUndefined();
+      expect(proposal.proposalId).toBe('prop_be_901');
+      expect(proposal.rawCommands).toHaveLength(4);
+      expect(proposal.rawCommands?.[0]).toMatchObject({
+        operation: 'KEEP',
+        entityType: 'STAGE',
+        targetId: 'stg_be_1',
+        after: null,
+      });
+      expect(proposal.rawCommands?.[3]).toMatchObject({
+        operation: 'CREATE',
+        entityType: 'TASK',
+        targetId: null,
+        localRef: 'tmp_micro_1',
+      });
+
+      expect(proposal.diffs).toHaveLength(3);
+      expect(proposal.diffs[0]).toMatchObject({
+        taskId: 't_done',
+        stageTitle: '阶段一 · 服务端真实基座',
+        operation: 'KEEP',
+        lockedKeep: true,
+      });
+      expect(proposal.diffs[1].fieldChanges).toEqual([
+        { field: 'dueDate', label: '截止日期', before: '2027-01-10', after: '2027-01-14' },
+        { field: 'plannedMinutes', label: '计划时长', before: 60, after: 90 },
+      ]);
+      expect(proposal.diffs[2]).toMatchObject({
+        taskId: 'tmp_micro_1',
+        operation: 'ADD',
+        stageTitle: '阶段一 · 服务端真实基座',
+      });
+      expect(proposal.guardrails.checks).toHaveLength(6);
+      expect(proposal.guardrails.overall).toBe('pass');
+
+      // 422 NO_EFFECTIVE_CHANGE must reject with GlassboxValidationError (never silent mock swap)
+      let caught: unknown = null;
+      try {
+        await createProposalFromSimulation(
+          'goal_real_1',
+          {
+            sourceVersion: 'sv-7',
+            variantKey: 'balanced',
+            summary: '无变更方案',
+            tasks: [],
+          },
+          { demoMode: false },
+        );
+      } catch (err) {
+        caught = err;
+      }
+
+      expect(caught).toBeInstanceOf(GlassboxValidationError);
+      const validationErr = caught as GlassboxValidationError;
+      expect(validationErr.status).toBe(422);
+      expect(validationErr.code).toBe('NO_EFFECTIVE_CHANGE');
+      expect(validationErr.violations[0]?.code).toBe('NO_EFFECTIVE_CHANGE');
+    });
+
+    it('renders actionable inline banner on 422 NO_EFFECTIVE_CHANGE inside ChronoSimSandbox (demoMode=false)', async () => {
+      const realSimPayload = {
+        goalId: 'goal_real_1',
+        sourceVersion: 'sv-7',
+        solverStatus: 'OPTIMAL',
+        solveTimeMs: 19,
+        optimalityGap: 0,
+        weeklyCapacityMinutes: 300,
+        calibrationApplied: true,
+        optimismRatio: 1.38,
+        weeklyLoad: [
+          {
+            weekStart: '2027-01-04',
+            plannedMinutes: 120,
+            capacityMinutes: 300,
+            ratio: 0.4,
+            level: 'ok',
+          },
+        ],
+        bindingConstraints: [],
+        conflict: null,
+        variants: [
+          {
+            key: 'sprint',
+            label: '极限冲刺',
+            summary: '测试零改动方案',
+            estimatedFinishDate: '2027-01-12',
+            peakWeeklyMinutes: 120,
+            bufferDays: 1,
+            riskScore: 42,
+            changedTaskCount: 0,
+            tasks: [
+              {
+                taskId: 't_null_date',
+                stageRef: 'stg_1',
+                title: '待排期任务',
+                status: 'TODO',
+                oldDueDate: null,
+                newDueDate: null,
+                oldMinutes: 60,
+                newMinutes: 60,
+                operation: 'KEEP',
+                lockedKeep: false,
+              },
+            ],
+          },
+        ],
+      };
+
+      vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify(realSimPayload), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              error: {
+                code: 'NO_EFFECTIVE_CHANGE',
+                message: 'No effective change',
+                details: {
+                  violations: [
+                    {
+                      path: 'commands',
+                      code: 'NO_EFFECTIVE_CHANGE',
+                      message: 'No effective change',
+                    },
+                  ],
+                },
+              },
+            }),
+            { status: 422, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+
+      const onProposalCreated = vi.fn();
+      render(
+        <ChronoSimSandbox
+          goalId="goal_real_1"
+          demoMode={false}
+          onProposalCreated={onProposalCreated}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(screen.getAllByText('极限冲刺').length).toBeGreaterThan(0);
+      });
+      expect(screen.getByText('待排期 · 未设日期')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: /锁定该方案生成待审提案/ }));
+
+      const alertBanner = await screen.findByRole('alert');
+      expect(alertBanner.textContent).toContain('该方案与当前正式计划无实质差异');
+      expect(onProposalCreated).not.toHaveBeenCalled();
+    });
+
+    it('sends RFC 4122 UUID Idempotency-Key & strict ConfirmRequest body (zero extra keys) and normalizes backend telemetry', async () => {
+      expect(generateUuidV4()).toMatch(UUID_V4_REGEX);
+
+      // Seed proposal with real STAGE+TASK rawCommands into store
+      const normalized = normalizeProposalOut(
+        {
+          proposalId: 'prop_strict_confirm',
+          goalId: 'goal_real_1',
+          status: 'PENDING_REVIEW',
+          proposalRevision: 2,
+          sourceVersion: 'sv-7',
+          summary: '严格确认摘要',
+          isStale: false,
+          diffs: [
+            {
+              operation: 'KEEP',
+              entityType: 'STAGE',
+              targetId: 'stg_1',
+              localRef: null,
+              before: { title: '阶段一' },
+              after: null,
+              fieldChanges: [],
+              reason: null,
+            },
+            {
+              operation: 'UPDATE',
+              entityType: 'TASK',
+              targetId: 't_1',
+              localRef: null,
+              before: { title: '核心任务', stageRef: 'stg_1', status: 'TODO' },
+              after: {
+                title: '核心任务',
+                stageRef: 'stg_1',
+                status: 'TODO',
+                dueDate: '2027-01-16',
+                plannedMinutes: 75,
+              },
+              fieldChanges: [],
+              reason: '顺延缓冲',
+            },
+          ],
+        },
+        'goal_real_1',
+      );
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              confirmationId: 'conf_202_poll',
+              proposalId: 'prop_strict_confirm',
+              status: 'RESULT_PENDING_CHECK',
+              retryAfterSeconds: 0.01,
+              replayed: false,
+              sourceVersion: 'sv-7',
+              currentVersion: 'sv-7',
+            }),
+            { status: 202, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              confirmationId: 'conf_202_poll',
+              proposalId: 'prop_strict_confirm',
+              status: 'APPLIED',
+              replayed: false,
+              sourceVersion: 'sv-7',
+              currentVersion: 'sv-8',
+              telemetry: {
+                idempotencyMs: 3,
+                lockAndCasMs: 14,
+                auditMs: 5,
+                readbackMs: 8,
+                versionBefore: 'sv-7',
+                versionAfter: 'sv-8',
+                replayed: false,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+
+      // Deliberately pass client-only forceReplay flag and omit idempotencyKey to verify auto UUID + strict stripping
+      const result = await confirmProposal(
+        normalized.proposalId,
+        {
+          sourceVersion: 'sv-7',
+          proposalRevision: 2,
+          forceReplay: true,
+        },
+        { demoMode: false },
+      );
+
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/proposals/prop_strict_confirm/confirm');
+      expect(fetchSpy.mock.calls[1][0]).toBe(
+        '/api/v1/proposals/prop_strict_confirm/confirmations/conf_202_poll',
+      );
+
+      const reqHeaders = fetchSpy.mock.calls[0][1]?.headers as Headers;
+      const sentIdemKey = reqHeaders.get('Idempotency-Key') ?? '';
+      expect(sentIdemKey).toMatch(UUID_V4_REGEX);
+
+      const sentBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as Record<
+        string,
+        unknown
+      >;
+      expect(Object.keys(sentBody).sort()).toEqual([
+        'commands',
+        'proposalRevision',
+        'sourceVersion',
+        'summary',
+      ]);
+      expect(sentBody).not.toHaveProperty('idempotencyKey');
+      expect(sentBody).not.toHaveProperty('forceReplay');
+      expect(sentBody).not.toHaveProperty('simulateConflict409');
+      expect(sentBody.proposalRevision).toBe(2);
+      expect(sentBody.sourceVersion).toBe('sv-7');
+      expect(sentBody.summary).toBe('严格确认摘要');
+      expect(sentBody.commands).toEqual(normalized.rawCommands);
+
+      expect(result._degradedFallback).toBeUndefined();
+      expect(result.status).toBe('APPLIED');
+      expect(result.idempotencyKey).toBe(sentIdemKey);
+      expect(result.fingerprint).toMatch(/^sha256:[0-9a-f]{32}$/);
+      expect(result.telemetry).toEqual({
+        idempotencyMs: 3,
+        lockAndCasMs: 14,
+        auditMs: 5,
+        readbackMs: 8,
+        versionBefore: 'sv-7',
+        versionAfter: 'sv-8',
+        replayed: false,
+      });
+    });
+
+    it('normalizes real getTimelineSnapshot (stageRef -> stageId, nullable dueDate), getRebasePreview, and rollback ProposalOut', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              goalId: 'goal_real_1',
+              revision: 8,
+              sourceVersion: 'sv-8',
+              stages: [{ stageId: 'stg_be_1', title: '阶段一 · 现网阶段', order: 1 }],
+              tasks: [
+                {
+                  taskId: 't_81',
+                  stageRef: 'stg_be_1',
+                  title: '无截止日期任务',
+                  status: 'IN_PROGRESS',
+                  dueDate: null,
+                  plannedMinutes: 45,
+                  priority: 'HIGH',
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              proposalId: 'prop_rebase_1',
+              baseVersion: 'sv-7',
+              currentVersion: 'sv-8',
+              autoApplicable: [
+                {
+                  entityType: 'TASK',
+                  operation: 'UPDATE',
+                  taskId: 't_5',
+                  stageId: null,
+                  localRef: null,
+                  field: 'dueDate',
+                  baseValue: '2027-01-10',
+                  currentValue: '2027-01-10',
+                  proposalValue: '2027-01-15',
+                  reason: null,
+                },
+                {
+                  entityType: 'STAGE',
+                  operation: 'CREATE',
+                  taskId: null,
+                  stageId: null,
+                  localRef: 'stg_new',
+                  field: null,
+                  baseValue: null,
+                  currentValue: null,
+                  proposalValue: { title: '新增压测阶段' },
+                  reason: '扩展里程碑',
+                },
+              ],
+              conflicts: [
+                {
+                  taskId: 't_3',
+                  field: 'plannedMinutes',
+                  baseValue: 90,
+                  currentValue: 120,
+                  proposalValue: null,
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              proposalId: 'prop_rb_real',
+              goalId: 'goal_real_1',
+              status: 'PENDING_REVIEW',
+              proposalRevision: 1,
+              sourceVersion: 'sv-8',
+              summary: '回滚至 sv-2',
+              isStale: false,
+              diffs: [
+                {
+                  operation: 'KEEP',
+                  entityType: 'STAGE',
+                  targetId: 'stg_be_1',
+                  localRef: null,
+                  before: { title: '阶段一 · 现网阶段' },
+                  after: null,
+                  fieldChanges: [],
+                  reason: null,
+                },
+                {
+                  operation: 'KEEP',
+                  entityType: 'TASK',
+                  targetId: 't_completed',
+                  localRef: null,
+                  before: {
+                    title: '已完成里程碑',
+                    stageRef: 'stg_be_1',
+                    status: 'COMPLETED',
+                    dueDate: '2027-01-05',
+                    plannedMinutes: 60,
+                  },
+                  after: null,
+                  fieldChanges: [],
+                  reason: null,
+                },
+              ],
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+
+      const snap = await getTimelineSnapshot('goal_real_1', 8, { demoMode: false });
+      expect(fetchSpy.mock.calls[0][0]).toBe('/api/v1/goals/goal_real_1/timeline/8');
+      expect(snap._degradedFallback).toBeUndefined();
+      expect(snap.revision).toBe(8);
+      expect(snap.sourceVersion).toBe('sv-8');
+      expect(snap.tasks[0]).toMatchObject({
+        taskId: 't_81',
+        stageId: 'stg_be_1',
+        dueDate: '',
+        plannedMinutes: 45,
+      });
+
+      const rebase = await getRebasePreview('prop_rebase_1', { demoMode: false });
+      expect(rebase._degradedFallback).toBeUndefined();
+      expect(rebase.autoApplicable).toHaveLength(2);
+      expect(rebase.autoApplicable[0]).toMatchObject({
+        taskId: 't_5',
+        summary: expect.stringContaining('截止日期 2027-01-10 → 2027-01-15'),
+      });
+      expect(rebase.autoApplicable[1]).toMatchObject({
+        taskId: 'stg_new',
+        taskTitle: '新增压测阶段',
+        summary: expect.stringContaining('无冲突新增阶段'),
+      });
+      expect(rebase.conflicts[0]).toEqual({
+        taskId: 't_3',
+        taskTitle: undefined,
+        field: 'plannedMinutes',
+        baseValue: '90',
+        currentValue: '120',
+        proposalValue: '—',
+      });
+
+      const rbProposal = await createRollbackProposal('goal_real_1', 2, { demoMode: false });
+      expect(fetchSpy.mock.calls[2][0]).toBe(
+        '/api/v1/goals/goal_real_1/timeline/2/rollback-proposal',
+      );
+      expect(rbProposal.proposalId).toBe('prop_rb_real');
+      expect(rbProposal.rawCommands).toHaveLength(2);
+      expect(rbProposal.diffs[0]).toMatchObject({
+        taskId: 't_completed',
+        stageTitle: '阶段一 · 现网阶段',
+        operation: 'KEEP',
+        lockedKeep: true,
+      });
+    });
+
+    it('shows graceful degradation notice with retry when real endpoints fail (no crash / white screen)', async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }))
+        .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }));
+
+      render(<ChronoSimSandbox goalId="goal_real_offline" demoMode={false} />);
+
+      const simBanner = await screen.findByRole('status');
+      expect(simBanner.textContent).toContain('实时接口暂不可达，已优雅回退至演示数据');
+      expect(simBanner.textContent).toContain('HTTP 503');
+      expect(screen.getAllByText('均衡推进').length).toBeGreaterThan(0);
+
+      fireEvent.click(within(simBanner).getByRole('button', { name: /重试连接/ }));
+      await waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+      });
+
+      cleanup();
+
+      // Also verify AuditTimelineScrubber degrades gracefully on network error without crashing
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+      render(<AuditTimelineScrubber goalId="goal_real_offline" demoMode={false} />);
+
+      const timelineBanner = await screen.findByRole('status');
+      expect(timelineBanner.textContent).toContain('实时接口暂不可达，已优雅回退至演示数据');
+      expect(screen.getByLabelText('计划版本时间轴滑轨')).toBeTruthy();
+      expect(within(timelineBanner).getByRole('button', { name: /重试连接/ })).toBeTruthy();
     });
   });
 });

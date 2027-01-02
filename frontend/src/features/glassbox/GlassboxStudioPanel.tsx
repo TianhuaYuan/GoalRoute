@@ -31,6 +31,7 @@ import type {
   ControlStepKey,
   GlassboxProposalDto,
   GoalRouteCustomEvent,
+  GoalTimelineResponse,
   SimulateParetoResponse,
 } from './types';
 
@@ -109,10 +110,34 @@ export function GlassboxStudioPanel({
   );
   const [handoffNotice, setHandoffNotice] = useState<HandoffNotice | null>(null);
   const [lastSimulation, setLastSimulation] = useState<SimulateParetoResponse | null>(null);
+  const [loadedTimeline, setLoadedTimeline] = useState<GoalTimelineResponse | null>(null);
   const [liveVersion, setLiveVersion] = useState<string>(
     () => initialProposal?.currentGoalVersion ?? initialProposal?.sourceVersion ?? 'sv-5',
   );
   const [lastConfirmation, setLastConfirmation] = useState<ConfirmProposalResponse | null>(null);
+
+  useEffect(() => {
+    if (initialProposal) {
+      setActiveProposal(initialProposal);
+      setLiveVersion(
+        initialProposal.currentGoalVersion ?? initialProposal.sourceVersion,
+      );
+    }
+  }, [initialProposal]);
+
+  const handleSimulationChange = useCallback((res: SimulateParetoResponse) => {
+    setLastSimulation(res);
+    if (res.sourceVersion && !res._degradedFallback) {
+      setLiveVersion(res.sourceVersion);
+    }
+  }, []);
+
+  const handleTimelineLoaded = useCallback((timeline: GoalTimelineResponse) => {
+    setLoadedTimeline(timeline);
+    if (timeline.currentVersion && !timeline._degradedFallback) {
+      setLiveVersion(timeline.currentVersion);
+    }
+  }, []);
 
   const {
     state: streamState,
@@ -225,14 +250,25 @@ export function GlassboxStudioPanel({
             return { text: 'L3 拦截', tone: 'crimson' };
           }
           return { text: `${telemetrySummary.changedDiffs} 项待审`, tone: 'amber' };
-        case 'timeline':
+        case 'timeline': {
+          const frameList = loadedTimeline?.frames;
+          if (frameList && frameList.length > 0) {
+            const first = frameList[0].sourceVersion;
+            const last = frameList[frameList.length - 1].sourceVersion;
+            return {
+              text: first === last ? first : `${first}..${last}`,
+              tone: 'cyan',
+            };
+          }
           return { text: 'sv-1..sv-6', tone: 'cyan' };
+        }
       }
     },
     [
       activeProposal.status,
       isReplaying,
       liveVersion,
+      loadedTimeline?.frames,
       replayStepIndex,
       replayTotalSteps,
       telemetrySummary,
@@ -319,7 +355,7 @@ export function GlassboxStudioPanel({
               >
                 HEAD {liveVersion}
               </span>
-              {demoMode && (
+              {demoMode ? (
                 <span
                   className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
                   style={{
@@ -330,6 +366,22 @@ export function GlassboxStudioPanel({
                 >
                   <Sparkles className="h-3 w-3" />
                   高保真本地求解引擎
+                </span>
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                  style={{
+                    borderColor:
+                      'color-mix(in oklab, var(--gb-emerald) 38%, transparent)',
+                    backgroundColor: 'var(--gb-emerald-soft)',
+                    color: 'var(--gb-emerald)',
+                  }}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: 'var(--gb-emerald)' }}
+                  />
+                  实时后端引擎 · LIVE API
                 </span>
               )}
             </div>
@@ -549,7 +601,7 @@ export function GlassboxStudioPanel({
             </div>
             <span className="gb-nums flex items-center gap-1 text-[11px]" style={{ color: 'var(--gb-text-muted)' }}>
               <Clock className="h-3 w-3" />
-              6 帧可溯
+              {loadedTimeline ? `${loadedTimeline.frames.length} 帧可溯` : '6 帧可溯'}
             </span>
           </button>
         </div>
@@ -682,7 +734,7 @@ export function GlassboxStudioPanel({
                 goalId={goalId}
                 demoMode={demoMode}
                 onProposalCreated={handleProposalFromChronoSim}
-                onSimulationChange={setLastSimulation}
+                onSimulationChange={handleSimulationChange}
               />
             </motion.div>
           )}
@@ -721,6 +773,7 @@ export function GlassboxStudioPanel({
                 goalId={goalId}
                 demoMode={demoMode}
                 onRollbackProposalCreated={handleRollbackProposalCreated}
+                onTimelineLoaded={handleTimelineLoaded}
               />
             </motion.div>
           )}
