@@ -1,11 +1,15 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BaseEvent } from '@ag-ui/core';
 import type { AgentSessionDetailDto, AgentSessionDto } from '../../api/adapter';
 import * as api from '../../api/client';
 import { createAppQueryClient } from '../../shared/api/queryClient';
 import type { V2WorkspaceStore } from '../workspace/workspaceStore';
 import { useApiWorkspaceStore } from '../workspace/useApiWorkspaceStore';
+import { initialState } from './agui/chatState';
+import { toWhiteboxBaseEvent, type GoalRouteWhiteboxEvent } from './agui/wsClient';
+import { useApiChatStore, type ApiChatStore } from './useApiChatStore';
 
 vi.mock('../../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../api/client')>();
@@ -212,5 +216,219 @@ describe('useApiWorkspaceStore 的规划助手会话', () => {
     await store!.newChat();
     expect(vi.mocked(api.createAgentSession).mock.calls[0][0]).toEqual({ goalId: 'g1' });
     await waitFor(() => expect(store?.activeSessionId).toBe('sess-2'));
+  });
+});
+
+const LIVE_WHITEBOX_EVENTS: GoalRouteWhiteboxEvent[] = [
+  {
+    name: 'goalroute.control_step',
+    value: { stepKey: 'snapshot_read', label: '快照读取', status: 'passed', durationMs: 11 },
+  },
+  {
+    name: 'goalroute.memory_recall',
+    value: {
+      memoryIds: ['mem-1'],
+      optimismRatio: 1.32,
+      items: [{ memoryId: 'mem-1', kind: 'HABIT', content: '周中晚间专注力更稳定' }],
+    },
+  },
+  {
+    name: 'goalroute.solver_telemetry',
+    value: { solverStatus: 'OPTIMAL', solveTimeMs: 29, optimalityGap: 0, conflict: null, variantsCount: 3 },
+  },
+  {
+    name: 'goalroute.critic_eval',
+    value: {
+      round: 1,
+      maxRounds: 3,
+      overallScore: 86,
+      passScore: 80,
+      status: 'approve',
+      scores: { feasibility: 88, capacity: 85, clarity: 87, dependency: 84, realism: 86 },
+      findings: [],
+    },
+  },
+  {
+    name: 'goalroute.guardrail_eval',
+    value: {
+      overall: 'pass',
+      checks: [{ id: 'gr-keep', label: '已完成任务锁定 KEEP', tier: 'L3', status: 'pass', message: '通过' }],
+    },
+  },
+  {
+    name: 'goalroute.gen_ui_card',
+    value: {
+      cardType: 'capacity_tune',
+      title: '目标周容量与排期微调',
+      data: { goalId: 'g1', weeklyCapacityMinutes: 300, optimismRatio: 1.32 },
+    },
+  },
+];
+
+describe('useApiChatStore 白盒 AG-UI WS 流式状态与清理生命周期', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubStreamingWebSocket(eventsToEmit: GoalRouteWhiteboxEvent[]) {
+    class ScriptedWebSocket {
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      close = vi.fn();
+      constructor() {
+        queueMicrotask(() => this.onopen?.());
+      }
+      send(raw: string) {
+        const parsed = JSON.parse(raw) as { payload: { runId: string; threadId: string } };
+        const { runId, threadId } = parsed.payload;
+        const emit = (seq: number, payload: BaseEvent) => {
+          this.onmessage?.({ data: JSON.stringify({ action: 'ag_ui_event', seq, payload }) });
+        };
+        emit(1, { type: 'RUN_STARTED', threadId, runId } as BaseEvent);
+        // Intentionally swap seq 2 & 3 to verify orderer inside useApiChatStore -> streamReply
+        if (eventsToEmit.length >= 2) {
+          emit(3, toWhiteboxBaseEvent(eventsToEmit[1]));
+          emit(2, toWhiteboxBaseEvent(eventsToEmit[0]));
+          eventsToEmit.slice(2).forEach((wb, idx) => emit(idx + 4, toWhiteboxBaseEvent(wb)));
+        } else {
+          eventsToEmit.forEach((wb, idx) => emit(idx + 2, toWhiteboxBaseEvent(wb)));
+        }
+        const deltaSeq = eventsToEmit.length + 2;
+        emit(deltaSeq, { type: 'TEXT_MESSAGE_CONTENT', messageId: 'a-live', delta: '排期已校准完成。', runId } as BaseEvent);
+        emit(deltaSeq + 1, { type: 'RUN_FINISHED', threadId, runId } as BaseEvent);
+      }
+    }
+    vi.stubGlobal('WebSocket', ScriptedWebSocket);
+  }
+
+  it('通过 WS 实时更新 whiteboxEvents、streamState 与 options.onWhiteboxEvent，且回复结束后完整保留', async () => {
+    stubStreamingWebSocket(LIVE_WHITEBOX_EVENTS);
+    const forwarded: GoalRouteWhiteboxEvent[] = [];
+    let chatStore: ApiChatStore | null = null;
+
+    function ChatHarness() {
+      chatStore = useApiChatStore(async () => {}, 'g1', {
+        enableWebSocketInTest: true,
+        onWhiteboxEvent: (ev) => forwarded.push(ev),
+      });
+      return null;
+    }
+
+    vi.mocked(api.appendAgentMessage).mockResolvedValue({
+      message: { ...userMessage, messageId: 'u-live', sequenceNo: 3 },
+      replayed: false,
+    });
+
+    const client = createAppQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <ChatHarness />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(chatStore?.chatLoading).toBe(false));
+    expect(chatStore?.whiteboxEvents).toEqual([]);
+    expect(chatStore?.streamState).toEqual(initialState);
+
+    await act(async () => {
+      const sent = await chatStore!.sendChat('请帮我做一次完整的神经符号排期诊断');
+      expect(sent).toBe(true);
+    });
+
+    // WS succeeded: HTTP reply fallback must not be called
+    expect(api.replyToAgentMessage).not.toHaveBeenCalled();
+    expect(chatStore?.replyingSessionId).toBeNull();
+    expect(chatStore?.streamingText).toBeNull();
+
+    // All 6 whitebox events delivered in order and retained after reply finishes
+    const expectedNames = LIVE_WHITEBOX_EVENTS.map((e) => e.name);
+    expect(forwarded.map((e) => e.name)).toEqual(expectedNames);
+    expect(chatStore?.whiteboxEvents.map((e) => e.name)).toEqual(expectedNames);
+    expect(chatStore?.streamState.running).toBe(false);
+    expect(chatStore?.streamState.controlSteps.map((s) => s.stepKey)).toEqual(['snapshot_read']);
+    expect(chatStore?.streamState.memoryRecalls[0]?.optimismRatio).toBe(1.32);
+    expect(chatStore?.streamState.latestSolverTelemetry?.solverStatus).toBe('OPTIMAL');
+    expect(chatStore?.streamState.latestCriticEval?.overallScore).toBe(86);
+    expect(chatStore?.streamState.latestGuardrailEval?.overall).toBe('pass');
+    expect(
+      chatStore?.streamState.items.some(
+        (item) => item.kind === 'gen_ui_card' && item.cardType === 'capacity_tune',
+      ),
+    ).toBe(true);
+
+    // Explicit clear resets both whiteboxEvents and streamState
+    act(() => chatStore!.clearWhiteboxEvents());
+    expect(chatStore?.whiteboxEvents).toEqual([]);
+    expect(chatStore?.streamState).toEqual(initialState);
+  });
+
+  it('切换会话、新建会话以及发起新一轮回复时重置上一轮白盒状态', async () => {
+    stubStreamingWebSocket(LIVE_WHITEBOX_EVENTS.slice(0, 3));
+    let chatStore: ApiChatStore | null = null;
+
+    function ChatHarness() {
+      chatStore = useApiChatStore(async () => {}, 'g1', {
+        enableWebSocketInTest: true,
+      });
+      return null;
+    }
+
+    const session2: AgentSessionDto = { ...session, sessionId: 'sess-2', title: '第二个会话' };
+    vi.mocked(api.listAgentSessions).mockResolvedValue({
+      items: [session, session2],
+      total: 2,
+      limit: 20,
+      offset: 0,
+    });
+    vi.mocked(api.appendAgentMessage).mockResolvedValue({
+      message: { ...userMessage, messageId: 'u-live-2', sequenceNo: 3 },
+      replayed: false,
+    });
+    vi.mocked(api.createAgentSession).mockResolvedValue({ ...session, sessionId: 'sess-3', title: null });
+
+    const client = createAppQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <ChatHarness />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(chatStore?.chatLoading).toBe(false));
+
+    await act(async () => {
+      await chatStore!.sendChat('第一轮诊断');
+    });
+    expect(chatStore?.whiteboxEvents).toHaveLength(3);
+    expect(chatStore?.streamState.latestSolverTelemetry?.solverStatus).toBe('OPTIMAL');
+
+    // selectSession clears whitebox state
+    act(() => chatStore!.selectSession('sess-2'));
+    expect(chatStore?.activeSessionId).toBe('sess-2');
+    expect(chatStore?.whiteboxEvents).toEqual([]);
+    expect(chatStore?.streamState).toEqual(initialState);
+
+    // Trigger another round, then verify newChat clears whitebox state
+    await act(async () => {
+      await chatStore!.sendChat('第二轮诊断');
+    });
+    expect(chatStore?.whiteboxEvents).toHaveLength(3);
+
+    await act(async () => {
+      await chatStore!.newChat();
+    });
+    expect(chatStore?.whiteboxEvents).toEqual([]);
+    expect(chatStore?.streamState).toEqual(initialState);
+
+    // Starting a new round replaces prior round events instead of appending indefinitely
+    await act(async () => {
+      await chatStore!.sendChat('第三轮诊断');
+    });
+    expect(chatStore?.whiteboxEvents).toHaveLength(3);
+    stubStreamingWebSocket([LIVE_WHITEBOX_EVENTS[0]]);
+    await act(async () => {
+      await chatStore!.sendChat('第四轮诊断');
+    });
+    expect(chatStore?.whiteboxEvents).toHaveLength(1);
+    expect(chatStore?.streamState.latestSolverTelemetry).toBeNull();
   });
 });

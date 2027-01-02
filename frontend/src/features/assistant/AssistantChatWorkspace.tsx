@@ -380,15 +380,30 @@ export function AssistantChatWorkspace({
   const boundGoal = goals.find((g) => g.id === session?.goalId) ?? goals[0] ?? null;
   const messageCount = session?.messages.length ?? 0;
 
-  // 合并外部流状态、外部白盒事件与本地演示白盒事件
+  // 合并外部流状态、外部白盒事件与本地演示白盒事件（避免父级回传或双源并行时重复渲染）
   const effectiveWhiteboxState = useMemo<ChatState>(() => {
+    const streamHasWhitebox = Boolean(
+      streamState &&
+        (streamState.controlSteps.length > 0 ||
+          streamState.memoryRecalls.length > 0 ||
+          streamState.latestCriticEval !== null ||
+          streamState.latestSolverTelemetry !== null ||
+          streamState.latestGuardrailEval !== null ||
+          streamState.items.some((item) => item.kind === 'gen_ui_card')),
+    );
     const base = streamState ?? initialState;
-    const withExternal =
-      whiteboxEvents && whiteboxEvents.length > 0
-        ? reduceWhiteboxEvents(whiteboxEvents, base)
-        : base;
-    return localWhiteboxEvents.length > 0
-      ? reduceWhiteboxEvents(localWhiteboxEvents, withExternal)
+    const applyExternalEvents =
+      !streamHasWhitebox && Boolean(whiteboxEvents && whiteboxEvents.length > 0);
+    const withExternal = applyExternalEvents
+      ? reduceWhiteboxEvents(whiteboxEvents!, base)
+      : base;
+    if (localWhiteboxEvents.length === 0) return withExternal;
+    const reflectedSet = applyExternalEvents ? new Set(whiteboxEvents) : null;
+    const unreflectedLocal = reflectedSet
+      ? localWhiteboxEvents.filter((event) => !reflectedSet.has(event))
+      : localWhiteboxEvents;
+    return unreflectedLocal.length > 0
+      ? reduceWhiteboxEvents(unreflectedLocal, withExternal)
       : withExternal;
   }, [streamState, whiteboxEvents, localWhiteboxEvents]);
 
@@ -496,14 +511,16 @@ export function AssistantChatWorkspace({
         <div className={`mx-auto ${compact ? 'max-w-full space-y-3.5' : 'max-w-[740px] space-y-5'}`}>
           {sessions.length > 0 && (
             <div className="flex items-center gap-1 overflow-x-auto rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] p-1">
-              <button
-                type="button"
-                onClick={onNewSession}
-                aria-label="新建规划对话"
-                className="gr-v2-nums shrink-0 rounded-[8px] px-2.5 py-1 text-xs font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-surface-hover)]"
-              >
-                + 新对话
-              </button>
+              {!compact && (
+                <button
+                  type="button"
+                  onClick={onNewSession}
+                  aria-label="新建规划对话"
+                  className="gr-v2-nums shrink-0 rounded-[8px] px-2.5 py-1 text-xs font-medium text-[var(--gr-accent-ink)] transition-all hover:bg-[var(--gr-surface-hover)] active:scale-[0.98]"
+                >
+                  + 新对话
+                </button>
+              )}
               {sessions.slice(0, 6).map((item) => {
                 const active = item.id === session?.id;
                 return (
@@ -513,10 +530,10 @@ export function AssistantChatWorkspace({
                     onClick={() => onSelectSession(item.id)}
                     aria-pressed={active}
                     className={`${
-                      compact ? 'max-w-[140px]' : 'max-w-[200px]'
-                    } shrink-0 truncate rounded-[8px] px-2.5 py-1 text-xs font-medium transition-colors ${
+                      compact ? 'max-w-[168px]' : 'max-w-[200px]'
+                    } shrink-0 truncate rounded-[8px] px-2.5 py-1 text-xs font-medium transition-all active:scale-[0.98] ${
                       active
-                        ? 'bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] dark:shadow-[inset_0_1px_0_var(--gr-border)]'
+                        ? 'bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)]'
                         : 'text-[var(--gr-text-secondary)] hover:text-[var(--gr-text)]'
                     }`}
                   >
@@ -536,7 +553,7 @@ export function AssistantChatWorkspace({
               <button
                 type="button"
                 onClick={onOpenRoutePreview}
-                className="shrink-0 font-medium text-[var(--gr-accent)] hover:underline"
+                className="shrink-0 font-medium text-[var(--gr-accent-ink)] hover:underline"
               >
                 回到路线图
               </button>
@@ -546,7 +563,7 @@ export function AssistantChatWorkspace({
           {loading && messageCount === 0 ? (
             <div
               role="status"
-              className="flex items-center justify-center gap-2 py-16 text-[13px] text-[var(--m3-on-surface-variant)]"
+              className="flex items-center justify-center gap-2 py-16 text-[13px] text-[var(--gr-text-secondary)]"
             >
               <MessageSquare className="h-4 w-4 animate-pulse" />
               正在读取对话记录…
@@ -598,8 +615,8 @@ export function AssistantChatWorkspace({
                         }
                       })()
                     }
-                    className={`rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-left text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] dark:shadow-[inset_0_1px_0_var(--gr-border)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-subtle)] disabled:opacity-50 ${
-                      compact ? 'px-3 py-2 text-xs' : 'px-3.5 py-2.5 text-[13px]'
+                    className={`rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] text-left text-[var(--gr-text)] shadow-[var(--gr-specular-top)] transition-all hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] active:scale-[0.98] disabled:opacity-50 ${
+                      compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-[13px]'
                     }`}
                   >
                     {starter}
@@ -633,7 +650,7 @@ export function AssistantChatWorkspace({
 
                       {msg.actionCard && (
                         <div
-                          className="overflow-hidden rounded-[14px] border bg-[var(--gr-surface)] shadow-[var(--gr-shadow-card)] dark:shadow-[inset_0_1px_0_var(--gr-border),var(--gr-shadow-card)]"
+                          className="overflow-hidden rounded-[14px] border bg-[var(--gr-surface)] shadow-[var(--gr-shadow-card)]"
                           style={
                             msg.actionCard.applied
                               ? { borderColor: 'var(--gr-success-border)' }
@@ -659,7 +676,7 @@ export function AssistantChatWorkspace({
                               <button
                                 type="button"
                                 onClick={onOpenRoutePreview}
-                                className="shrink-0 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] dark:shadow-[inset_0_1px_0_var(--gr-focus-rule)] hover:bg-[var(--gr-accent-hover)]"
+                                className="shrink-0 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.98]"
                               >
                                 在路线图上预览差异
                               </button>
@@ -668,7 +685,7 @@ export function AssistantChatWorkspace({
                                 type="button"
                                 disabled={confirming !== null}
                                 onClick={() => void handleConfirmCard(msg.id, msg.actionCard!)}
-                                className="shrink-0 rounded-[8px] bg-[var(--gr-accent-soft)] px-3 py-1.5 text-xs font-medium text-[var(--gr-accent-ink)] transition-opacity disabled:opacity-50"
+                                className="shrink-0 rounded-[8px] border border-[var(--gr-info-border)] bg-[var(--gr-accent-soft)] px-3 py-1.5 text-xs font-medium text-[var(--gr-accent-ink)] transition-all hover:bg-[var(--gr-accent)] hover:text-[var(--gr-on-accent)] active:scale-[0.98] disabled:opacity-50"
                               >
                                 {confirming === msg.id ? '正在保存…' : '确认保存'}
                               </button>
@@ -787,7 +804,7 @@ export function AssistantChatWorkspace({
               </div>
             )}
 
-          <div className="overflow-hidden rounded-[14px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] shadow-[var(--gr-shadow-control)] dark:shadow-[inset_0_1px_0_var(--gr-border),var(--gr-shadow-control)] transition-all focus-within:border-[var(--gr-accent)] focus-within:ring-2 focus-within:ring-[var(--gr-accent-soft)]">
+          <div className="overflow-hidden rounded-[14px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] shadow-[var(--gr-shadow-control)] transition-all focus-within:border-[var(--gr-ai-border,var(--gr-cyan-border,var(--gr-accent)))] focus-within:ring-2 focus-within:ring-[var(--gr-ai-soft,var(--gr-accent-soft))]">
             {attachedTask && (
               <div className="flex items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-1.5 text-[11px]">
                 <span className="truncate text-[var(--gr-text-secondary)]">
@@ -806,13 +823,22 @@ export function AssistantChatWorkspace({
             )}
 
             <div className="px-3.5 pt-2.5 pb-2">
-              <input
-                type="text"
+              <textarea
+                rows={1}
                 value={draft}
                 disabled={loading}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  e.target.style.height = 'auto';
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 112)}px`;
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
+                  if (
+                    e.key === 'Enter' &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing &&
+                    e.nativeEvent.keyCode !== 229
+                  ) {
                     e.preventDefault();
                     void submit();
                   }
@@ -822,7 +848,7 @@ export function AssistantChatWorkspace({
                     ? '让副驾调参、拆解微步或审阅提案…'
                     : '问 GoalRoute 规划新目标或调整现有路线…'
                 }
-                className={`w-full bg-transparent text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none disabled:opacity-60 ${
+                className={`block max-h-28 w-full resize-none bg-transparent leading-relaxed text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] outline-none disabled:opacity-60 ${
                   compact ? 'text-[13px]' : 'text-[14.5px]'
                 }`}
               />
@@ -838,10 +864,10 @@ export function AssistantChatWorkspace({
                   type="button"
                   aria-pressed={activeScenario === 'capacity_tune'}
                   onClick={() => emitWhiteboxScenario('capacity_tune')}
-                  className={`inline-flex items-center gap-1 rounded-[8px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.97] ${
                     activeScenario === 'capacity_tune'
                       ? 'border-[var(--gr-info-border)] bg-[var(--gr-accent-soft)] text-[var(--gr-accent-ink)]'
-                      : 'border-transparent text-[var(--gr-text-secondary)] hover:border-[var(--gr-border)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
+                      : 'border-[var(--gr-border)] bg-[var(--gr-surface)]/70 text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
                   }`}
                 >
                   <SlidersHorizontal className="size-3" aria-hidden />
@@ -851,10 +877,10 @@ export function AssistantChatWorkspace({
                   type="button"
                   aria-pressed={activeScenario === 'friction_break'}
                   onClick={() => emitWhiteboxScenario('friction_break')}
-                  className={`inline-flex items-center gap-1 rounded-[8px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.97] ${
                     activeScenario === 'friction_break'
                       ? 'border-[var(--gr-warning-border)] bg-[var(--gr-warning-soft)] text-[var(--gr-warning)]'
-                      : 'border-transparent text-[var(--gr-text-secondary)] hover:border-[var(--gr-border)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
+                      : 'border-[var(--gr-border)] bg-[var(--gr-surface)]/70 text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
                   }`}
                 >
                   <Zap className="size-3" aria-hidden />
@@ -864,10 +890,10 @@ export function AssistantChatWorkspace({
                   type="button"
                   aria-pressed={activeScenario === 'approval_diff'}
                   onClick={() => emitWhiteboxScenario('approval_diff')}
-                  className={`inline-flex items-center gap-1 rounded-[8px] border px-2 py-1 text-[11px] font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-[0.97] ${
                     activeScenario === 'approval_diff'
                       ? 'border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] text-[var(--gr-success)]'
-                      : 'border-transparent text-[var(--gr-text-secondary)] hover:border-[var(--gr-border)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
+                      : 'border-[var(--gr-border)] bg-[var(--gr-surface)]/70 text-[var(--gr-text-secondary)] hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface)] hover:text-[var(--gr-text)]'
                   }`}
                 >
                   <ShieldCheck className="size-3" aria-hidden />
@@ -880,7 +906,7 @@ export function AssistantChatWorkspace({
                 onClick={() => void submit()}
                 disabled={!draft.trim() || sending || replying || loading}
                 aria-label="发送消息"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-[var(--gr-accent)] text-[var(--gr-on-accent)] dark:shadow-[inset_0_1px_0_var(--gr-focus-rule)] transition-colors hover:bg-[var(--gr-accent-hover)] disabled:opacity-35"
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--gr-accent)] text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.96] disabled:opacity-35"
               >
                 <ArrowUp className="size-3.5" aria-hidden />
               </button>

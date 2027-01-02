@@ -318,7 +318,8 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
 
     const step1Check = screen.getByRole('checkbox', { name: /标记微步 1/ });
     expect(step1Check.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(step1Check);
+    // Full-row clickable hit area: clicking step title text toggles checkbox directly
+    fireEvent.click(screen.getByText('新建 closure_demo.py 写出 3 个空函数签名'));
     expect(step1Check.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('progressbar', { name: '微步模拟进度' }).getAttribute('aria-valuenow')).toBe('50');
 
@@ -424,6 +425,49 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
       action: 'apply_counterfactual',
       data: { key: 'delay_secondary', relaxedAssumptions: ['task_window:t3'] },
     });
+  });
+
+  it('GenUiCardRenderer adapts real backend payloads (weeklyCapacityMinutes, nested conflict, action)', () => {
+    const { rerender } = render(
+      <GenUiCardRenderer
+        cardType="capacity_tune"
+        title="目标周容量与排期微调"
+        data={{ goalId: 'g1', weeklyCapacityMinutes: 420, optimismRatio: 1.25 }}
+      />,
+    );
+    expect(screen.getByTestId('capacity-hours-readout').textContent).toBe('7.0h');
+
+    rerender(
+      <GenUiCardRenderer
+        cardType="mus_xray"
+        title="排期冲突 X-Ray 最小冲突核"
+        data={{
+          goalId: 'g1',
+          conflict: {
+            summary: '当日容量与截止时间冲突',
+            coreSize: 2,
+            involves: [{ assumptionId: 'daily:2', descriptor: '当日上限 90m', relaxLabel: '当日扩容 +60m' }],
+            counterfactuals: [{ key: 'cf-1', label: '顺延 2 天', relaxedAssumptions: ['task_window:t1'] }],
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText(/INFEASIBLE · 2 条冲突/)).toBeTruthy();
+    expect(screen.getByText('当日上限 90m')).toBeTruthy();
+
+    rerender(
+      <GenUiCardRenderer
+        cardType="approval_diff"
+        title="待确认变更审阅卡"
+        data={{
+          sourceVersion: 'sv-9',
+          actionType: 'task_status',
+          action: { type: 'task_status', title: '跑 5 公里', before: 'TODO', after: 'IN_PROGRESS' },
+        }}
+      />,
+    );
+    expect(screen.getByText('跑 5 公里')).toBeTruthy();
+    expect(screen.getByText('IN_PROGRESS')).toBeTruthy();
   });
 });
 

@@ -5,7 +5,8 @@ import type { BaseEvent } from '@ag-ui/core';
 
 import { AssistantChatWorkspace } from '../AssistantChatWorkspace';
 import { ChatStreamView, MemoryRecallBadges, ThoughtChainCapsule } from './ChatStreamView';
-import { chatReducer, initialState, type ChatItem } from './chatState';
+import { chatReducer, initialState, type ChatItem, type ChatState } from './chatState';
+import { streamReply } from './streamReply';
 import {
   createOrderer,
   frameToEvent,
@@ -422,6 +423,9 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
       />,
     );
 
+    // Compact mode hides duplicate "+ 新对话" inside the session bar (WorkspaceShell header owns it)
+    expect(screen.queryByRole('button', { name: '新建规划对话' })).toBeNull();
+
     fireEvent.click(screen.getByRole('button', { name: '5m 微步粉碎' }));
     expect(onWhiteboxEvent).toHaveBeenCalled();
     expect(onWhiteboxEvent.mock.calls.some((call) => call[0].name === 'goalroute.gen_ui_card')).toBe(true);
@@ -434,5 +438,298 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
         action: 'create_micro_step_proposal',
       }),
     );
+  });
+
+  it('deduplicates gen_ui_card when parent echoes onWhiteboxEvent back into whiteboxEvents or supplies streamState', () => {
+    const firstGenUi = SAMPLE_WHITEBOX_EVENTS[5];
+    const preReduced = chatReducer(initialState, {
+      type: 'event',
+      event: toWhiteboxBaseEvent(firstGenUi),
+    });
+
+    const { rerender } = render(
+      <AssistantChatWorkspace
+        session={{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        streamState={preReduced}
+        whiteboxEvents={[firstGenUi]}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    // Passing both streamState and whiteboxEvents for the same run renders only 1 card, not 2
+    expect(screen.getAllByRole('button', { name: '投射到路线图试算' })).toHaveLength(1);
+
+    // Parent echoing emitted local events back into whiteboxEvents also renders only 1 card
+    const echoed: GoalRouteWhiteboxEvent[] = [];
+    rerender(
+      <AssistantChatWorkspace
+        session={{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        whiteboxEvents={echoed}
+        onWhiteboxEvent={(ev) => echoed.push(ev)}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    // Compact mode hides duplicate "+ 新对话" inside the session bar (WorkspaceShell header owns it)
+    expect(screen.queryByRole('button', { name: '新建规划对话' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '5m 微步粉碎' }));
+    rerender(
+      <AssistantChatWorkspace
+        session={{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        whiteboxEvents={[...echoed]}
+        onWhiteboxEvent={(ev) => echoed.push(ev)}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByRole('button', { name: '生成微步提案' })).toHaveLength(1);
+  });
+});
+
+describe('streamReply live AG-UI WebSocket bridge', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('orders out-of-order/replayed 6 goalroute.* CUSTOM frames, filters foreign runIds, and drives onWhiteboxEvent + onStreamStateChange', async () => {
+    const sockets: MockWs[] = [];
+    class MockWs {
+      url: string;
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      sent: string[] = [];
+      closed = false;
+      constructor(url: string) {
+        this.url = url;
+        sockets.push(this);
+      }
+      send(data: string) {
+        this.sent.push(data);
+      }
+      close() {
+        this.closed = true;
+      }
+    }
+    vi.stubGlobal('WebSocket', MockWs);
+
+    const deltas: string[] = [];
+    const whiteboxReceived: GoalRouteWhiteboxEvent[] = [];
+    const states: ChatState[] = [];
+
+    const promise = streamReply('sess-live', 'msg-u1', '帮我优化周排期', {
+      onDelta: (d) => deltas.push(d),
+      onWhiteboxEvent: (e) => whiteboxReceived.push(e),
+      onStreamStateChange: (s) => states.push(s),
+    });
+
+    expect(sockets).toHaveLength(1);
+    const ws = sockets[0];
+    ws.onopen?.();
+    expect(ws.sent).toHaveLength(1);
+    const sentRun = JSON.parse(ws.sent[0]) as { action: string; payload: { runId: string; threadId: string } };
+    expect(sentRun.action).toBe('ag_ui_run');
+    const activeRunId = sentRun.payload.runId;
+
+    const pushFrame = (seq: number | null | undefined, payload: BaseEvent) => {
+      ws.onmessage?.({
+        data: JSON.stringify({
+          action: 'ag_ui_event',
+          ...(seq !== undefined ? { seq } : {}),
+          payload,
+        }),
+      });
+    };
+
+    // Initial MESSAGES_SNAPSHOT with seq: null (mirrors GoalRouteAgUiTopic.on_subscribe)
+    pushFrame(null, {
+      type: 'MESSAGES_SNAPSHOT',
+      messages: [{ id: 'msg-u1', role: 'user', content: '帮我优化周排期' }],
+    } as BaseEvent);
+
+    // seq 1: RUN_STARTED
+    pushFrame(1, { type: 'RUN_STARTED', threadId: 'sess-live', runId: activeRunId } as BaseEvent);
+    expect(states.at(-1)?.running).toBe(true);
+
+    // seq 3 arrives BEFORE seq 2 (out of order) without runId — must wait for seq 2
+    pushFrame(3, toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[1])); // memory_recall
+    expect(whiteboxReceived).toHaveLength(0);
+
+    // seq 2 arrives (control_step, no runId) -> flushes seq 2 then seq 3 in order
+    pushFrame(2, toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[0])); // control_step
+    expect(whiteboxReceived.map((e) => e.name)).toEqual([
+      'goalroute.control_step',
+      'goalroute.memory_recall',
+    ]);
+
+    // Duplicate replay of seq 2 must be dropped
+    pushFrame(2, toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[0]));
+    expect(whiteboxReceived).toHaveLength(2);
+
+    // Event stamped with a foreign runId must be ignored
+    pushFrame(4, {
+      ...toWhiteboxBaseEvent({
+        name: 'goalroute.control_step',
+        value: { stepKey: 'proposal_stage', label: '异会话噪音', status: 'blocked' },
+      }),
+      runId: 'foreign-run-id',
+    } as BaseEvent);
+    expect(whiteboxReceived).toHaveLength(2);
+
+    // Assistant text delta + tool call lifecycle
+    pushFrame(5, {
+      type: 'TEXT_MESSAGE_CONTENT',
+      messageId: 'msg-a1',
+      delta: '已完成容量校准与红蓝审稿。',
+      runId: activeRunId,
+    } as BaseEvent);
+    pushFrame(6, {
+      type: 'TOOL_CALL_START',
+      toolCallId: 'tc-1',
+      toolCallName: 'prepare_plan_review',
+      runId: activeRunId,
+    } as BaseEvent);
+    pushFrame(7, {
+      type: 'TOOL_CALL_ARGS',
+      toolCallId: 'tc-1',
+      delta: '{"goalId":"g1"}',
+      runId: activeRunId,
+    } as BaseEvent);
+    pushFrame(8, {
+      type: 'TOOL_CALL_RESULT',
+      toolCallId: 'tc-1',
+      messageId: 'tc-res-1',
+      content: '{"ok":true}',
+      runId: activeRunId,
+    } as BaseEvent);
+
+    // Remaining 4 whitebox event types (mix of matching runId and omitted runId), out of order (10, 9, 12, 11)
+    pushFrame(10, toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[3])); // critic_eval (no runId)
+    pushFrame(9, { ...toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[2]), runId: activeRunId } as BaseEvent); // solver_telemetry (matching runId)
+    pushFrame(12, toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[5])); // gen_ui_card (no runId)
+    pushFrame(11, toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[4])); // guardrail_eval (no runId)
+
+    // seq 13: RUN_FINISHED
+    pushFrame(13, { type: 'RUN_FINISHED', threadId: 'sess-live', runId: activeRunId } as BaseEvent);
+
+    const result = await promise;
+    expect(result).toEqual({ outcome: 'finished' });
+    expect(ws.closed).toBe(true);
+    expect(deltas).toEqual(['已完成容量校准与红蓝审稿。']);
+    expect(whiteboxReceived.map((e) => e.name)).toEqual([
+      'goalroute.control_step',
+      'goalroute.memory_recall',
+      'goalroute.solver_telemetry',
+      'goalroute.critic_eval',
+      'goalroute.guardrail_eval',
+      'goalroute.gen_ui_card',
+    ]);
+
+    const finalState = states.at(-1)!;
+    expect(finalState.running).toBe(false);
+    expect(finalState.controlSteps).toHaveLength(1);
+    expect(finalState.controlSteps[0].stepKey).toBe('snapshot_read');
+    expect(finalState.memoryRecalls).toHaveLength(1);
+    expect(finalState.memoryRecalls[0].optimismRatio).toBe(1.38);
+    expect(finalState.latestSolverTelemetry?.solverStatus).toBe('OPTIMAL');
+    expect(finalState.latestCriticEval?.overallScore).toBe(88);
+    expect(finalState.latestGuardrailEval?.overall).toBe('pass');
+    expect(finalState.items.some((item) => item.kind === 'tool' && item.status === 'done')).toBe(true);
+    expect(finalState.items.some((item) => item.kind === 'gen_ui_card' && item.cardType === 'capacity_tune')).toBe(true);
+  });
+
+  it('respects initialStreamState, surfaces RUN_ERROR into ChatState, and clears running on mid-run disconnect', async () => {
+    const sockets: MockWs[] = [];
+    class MockWs {
+      onopen: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      send = vi.fn();
+      close = vi.fn();
+      constructor() {
+        sockets.push(this);
+      }
+    }
+    vi.stubGlobal('WebSocket', MockWs);
+
+    const priorState = chatReducer(initialState, {
+      type: 'event',
+      event: toWhiteboxBaseEvent(SAMPLE_WHITEBOX_EVENTS[0]),
+    });
+
+    const statesRunErr: ChatState[] = [];
+    const pErr = streamReply('sess-err', 'm1', '重试', {
+      initialStreamState: priorState,
+      onStreamStateChange: (s) => statesRunErr.push(s),
+    });
+    sockets[0].onmessage?.({
+      data: JSON.stringify({
+        action: 'ag_ui_event',
+        seq: 1,
+        payload: { type: 'RUN_ERROR', message: '目标数据已变化' },
+      }),
+    });
+    expect(await pErr).toEqual({ outcome: 'run_error', error: '目标数据已变化' });
+    expect(statesRunErr.at(-1)?.controlSteps).toHaveLength(1);
+    expect(statesRunErr.at(-1)?.items.at(-1)).toMatchObject({ kind: 'error', detail: '目标数据已变化' });
+
+    const statesDrop: ChatState[] = [];
+    const pDrop = streamReply('sess-drop', 'm2', '测试断连', {
+      onStreamStateChange: (s) => statesDrop.push(s),
+    });
+    sockets[1].onopen?.();
+    const runId = (JSON.parse(sockets[1].send.mock.calls[0][0]) as { payload: { runId: string } }).payload.runId;
+    sockets[1].onmessage?.({
+      data: JSON.stringify({
+        action: 'ag_ui_event',
+        seq: 1,
+        payload: { type: 'RUN_STARTED', threadId: 'sess-drop', runId },
+      }),
+    });
+    expect(statesDrop.at(-1)?.running).toBe(true);
+    sockets[1].onclose?.();
+    expect(await pDrop).toEqual({ outcome: 'transport_error' });
+    expect(statesDrop.at(-1)?.running).toBe(false);
   });
 });

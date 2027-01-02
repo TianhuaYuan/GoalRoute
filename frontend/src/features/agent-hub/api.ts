@@ -241,7 +241,209 @@ class AgentHubHttpError extends Error {
   }
 }
 
-const FALLBACK_HTTP_STATUSES = new Set([404, 501, 503]);
+const FALLBACK_HTTP_STATUSES = new Set([401, 404, 501, 503]);
+
+const KNOWN_TELEMETRY_SOURCES: ReadonlySet<TelemetrySource> = new Set([
+  'github',
+  'leetcode',
+  'anki',
+  'wakatime',
+  'mcp',
+  'webhook',
+]);
+
+function normalizeOptionalId(value?: string | null): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeMemoryNode(raw: Partial<MemoryNodeDto>): MemoryNodeDto {
+  return {
+    memoryId: String(raw.memoryId ?? ''),
+    goalId: raw.goalId ?? null,
+    kind: raw.kind ?? 'FACT',
+    content: String(raw.content ?? ''),
+    tags: Array.isArray(raw.tags) ? raw.tags.map((t) => String(t)) : [],
+    confidence: typeof raw.confidence === 'number' && !Number.isNaN(raw.confidence) ? raw.confidence : 0.8,
+    validFrom: raw.validFrom ? String(raw.validFrom) : new Date().toISOString(),
+    validTo: raw.validTo ?? null,
+    recallCount: typeof raw.recallCount === 'number' && !Number.isNaN(raw.recallCount) ? raw.recallCount : 0,
+  };
+}
+
+function normalizeMemoryGraph(raw: Partial<MemoryGraphDto> | null | undefined): MemoryGraphDto {
+  const nodes = Array.isArray(raw?.nodes) ? raw.nodes.map(normalizeMemoryNode) : [];
+  const edges = Array.isArray(raw?.edges)
+    ? raw.edges.map((edge) => ({
+        source: String(edge.source ?? ''),
+        target: String(edge.target ?? ''),
+        relation: edge.relation === 'supersedes' ? ('supersedes' as const) : ('same_tag' as const),
+      }))
+    : [];
+  const fallbackAvg =
+    nodes.length === 0
+      ? 1
+      : Math.round((nodes.reduce((sum, node) => sum + node.confidence, 0) / nodes.length) * 100) / 100;
+  const avgRecallConfidence =
+    typeof raw?.drift?.avgRecallConfidence === 'number' && !Number.isNaN(raw.drift.avgRecallConfidence)
+      ? raw.drift.avgRecallConfidence
+      : fallbackAvg;
+  const status = raw?.drift?.status === 'watch' ? 'watch' : 'healthy';
+
+  return {
+    nodes,
+    edges,
+    drift: {
+      status,
+      avgRecallConfidence,
+    },
+  };
+}
+
+function normalizeCognitiveProfile(raw: Partial<CognitiveProfileDto> | null | undefined): CognitiveProfileDto {
+  return {
+    sampleCount: typeof raw?.sampleCount === 'number' && !Number.isNaN(raw.sampleCount) ? raw.sampleCount : 0,
+    confidence: raw?.confidence === 'high' || raw?.confidence === 'medium' ? raw.confidence : 'low',
+    optimismRatio: typeof raw?.optimismRatio === 'number' && !Number.isNaN(raw.optimismRatio) ? raw.optimismRatio : 1,
+    completionRate30d:
+      typeof raw?.completionRate30d === 'number' && !Number.isNaN(raw.completionRate30d) ? raw.completionRate30d : 0,
+    deferralRateOver90m:
+      typeof raw?.deferralRateOver90m === 'number' && !Number.isNaN(raw.deferralRateOver90m)
+        ? raw.deferralRateOver90m
+        : 0,
+    byCategory: Array.isArray(raw?.byCategory) ? raw.byCategory : [],
+    energyCurve24h: Array.isArray(raw?.energyCurve24h) ? raw.energyCurve24h : [],
+    goldenWindows: Array.isArray(raw?.goldenWindows) ? raw.goldenWindows : [],
+    frictionCandidates: Array.isArray(raw?.frictionCandidates) ? raw.frictionCandidates : [],
+  };
+}
+
+function normalizePatrolAlertsResponse(
+  raw: Partial<PatrolAlertsResponseDto> | null | undefined,
+): PatrolAlertsResponseDto {
+  const items = Array.isArray(raw?.items)
+    ? raw.items.map((item) => ({
+        ...item,
+        goalId: item.goalId ?? null,
+        suggestedAction: {
+          type: item.suggestedAction?.type ?? 'plan_review',
+          payload:
+            item.suggestedAction?.payload && typeof item.suggestedAction.payload === 'object'
+              ? item.suggestedAction.payload
+              : {},
+        },
+        status: item.status ?? 'OPEN',
+        createdAt: item.createdAt ? String(item.createdAt) : new Date().toISOString(),
+      }))
+    : [];
+  return {
+    generatedAt: raw?.generatedAt ? String(raw.generatedAt) : new Date().toISOString(),
+    ranTick: Boolean(raw?.ranTick),
+    items,
+  };
+}
+
+function normalizeWeChatStatus(raw: Partial<WeChatStatusDto> | null | undefined): WeChatStatusDto {
+  const rawMessages = Array.isArray(raw?.recentMessages) ? raw.recentMessages : [];
+  const confirmedProposals = new Set<string>();
+  for (const msg of rawMessages) {
+    if (msg.proposalId && (msg.confirmed || (msg.direction === 'out' && /已通过 Confirm Apply|已确认|原子落库/.test(msg.text ?? '')))) {
+      confirmedProposals.add(msg.proposalId);
+    }
+  }
+  const recentMessages: WeChatMessageDto[] = rawMessages.map((msg, idx) => ({
+    id: msg.id ? String(msg.id) : `wx_msg_${idx}`,
+    direction: msg.direction === 'in' ? 'in' : 'out',
+    text: String(msg.text ?? ''),
+    proposalId: msg.proposalId ?? null,
+    actionCard: msg.actionCard ?? null,
+    confirmed: Boolean(msg.confirmed || (msg.proposalId && confirmedProposals.has(msg.proposalId))),
+    createdAt: msg.createdAt ? String(msg.createdAt) : new Date().toISOString(),
+  }));
+
+  return {
+    mode: raw?.mode === 'ILINK' ? 'ILINK' : 'SIMULATOR',
+    status: raw?.status === 'BOUND' || raw?.status === 'WAITING_SCAN' ? raw.status : 'UNBOUND',
+    displayName: raw?.displayName && raw.displayName.trim() ? raw.displayName : 'GoalRoute 个人助手 · 微信通道',
+    qrUrl: raw?.qrUrl ?? null,
+    lastActiveAt: raw?.lastActiveAt ? String(raw.lastActiveAt) : null,
+    recentMessages,
+  };
+}
+
+function normalizeWeChatBindCode(raw: Partial<WeChatBindCodeDto> | null | undefined): WeChatBindCodeDto {
+  return {
+    status: raw?.status === 'WAITING_SCAN' ? 'WAITING_SCAN' : 'BOUND',
+    mode: raw?.mode === 'ILINK' ? 'ILINK' : 'SIMULATOR',
+    qrPayload: raw?.qrPayload ? String(raw.qrPayload) : '',
+    expiresInSec: typeof raw?.expiresInSec === 'number' && !Number.isNaN(raw.expiresInSec) ? raw.expiresInSec : 180,
+    note: raw?.note ? String(raw.note) : '',
+  };
+}
+
+function normalizeWeChatSimulateReply(
+  raw: Partial<WeChatSimulateReplyDto> | null | undefined,
+): WeChatSimulateReplyDto {
+  return {
+    replyText: String(raw?.replyText ?? ''),
+    intent:
+      raw?.intent === 'confirm_proposal' ||
+      raw?.intent === 'friction_break' ||
+      raw?.intent === 'status_query'
+        ? raw.intent
+        : 'plan_adjust',
+    proposalId: raw?.proposalId ?? null,
+    actionCard: raw?.actionCard ?? null,
+    confirmed: Boolean(raw?.confirmed),
+  };
+}
+
+function normalizeTelemetryRecord(raw: Partial<PendingTelemetryDto>): PendingTelemetryDto {
+  const rawSource = String(raw.source ?? 'webhook').toLowerCase() as TelemetrySource;
+  const source: TelemetrySource = KNOWN_TELEMETRY_SOURCES.has(rawSource) ? rawSource : 'webhook';
+  return {
+    recordId: String(raw.recordId ?? ''),
+    source,
+    goalId: raw.goalId ?? null,
+    taskId: raw.taskId ?? null,
+    title: String(raw.title ?? '外部遥测事件'),
+    summary: String(raw.summary ?? ''),
+    observedMinutes:
+      typeof raw.observedMinutes === 'number' && !Number.isNaN(raw.observedMinutes)
+        ? Math.max(0, raw.observedMinutes)
+        : 0,
+    status: raw.status === 'CONFIRMED' || raw.status === 'DISMISSED' ? raw.status : 'PENDING',
+    createdAt: raw.createdAt ? String(raw.createdAt) : new Date().toISOString(),
+  };
+}
+
+function normalizeReviewCard(raw: Partial<ReviewCardDto>): ReviewCardDto {
+  return {
+    cardId: String(raw.cardId ?? ''),
+    goalId: raw.goalId ?? null,
+    taskId: raw.taskId ?? null,
+    front: String(raw.front ?? ''),
+    back: String(raw.back ?? ''),
+    easinessFactor:
+      typeof raw.easinessFactor === 'number' && !Number.isNaN(raw.easinessFactor)
+        ? raw.easinessFactor
+        : INITIAL_EASINESS,
+    intervalDays:
+      typeof raw.intervalDays === 'number' && !Number.isNaN(raw.intervalDays) ? raw.intervalDays : 1,
+    repetitions:
+      typeof raw.repetitions === 'number' && !Number.isNaN(raw.repetitions) ? raw.repetitions : 0,
+    dueDate: raw.dueDate ? String(raw.dueDate) : dayjs().format('YYYY-MM-DD'),
+  };
+}
+
+function normalizeDueReviewCards(raw: Partial<DueReviewCardsDto> | null | undefined): DueReviewCardsDto {
+  const items = Array.isArray(raw?.items) ? raw.items.map(normalizeReviewCard) : [];
+  return {
+    dueCount: typeof raw?.dueCount === 'number' && !Number.isNaN(raw.dueCount) ? raw.dueCount : items.length,
+    items,
+  };
+}
 
 function isMockMode(): boolean {
   const envMode = import.meta.env.VITE_DATA_SOURCE as string | undefined;
@@ -264,10 +466,14 @@ function readCookie(name: string): string | null {
 async function ensureCsrfToken(): Promise<string | null> {
   const existing = readCookie(CSRF_COOKIE);
   if (existing) return existing;
-  await fetch(`${BASE_URL}/auth/csrf`, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
+  try {
+    await fetch(`${BASE_URL}/auth/csrf`, {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+  } catch {
+    return null;
+  }
   return readCookie(CSRF_COOKIE);
 }
 
@@ -328,6 +534,9 @@ function shouldFallbackToDemo(error: unknown): boolean {
 
 function fallbackNotice(error: unknown): string {
   if (error instanceof AgentHubHttpError) {
+    if (error.status === 401) {
+      return '未登录或会话已过期（HTTP 401），已切换本地高保真演示态';
+    }
     return `接口暂未就绪（HTTP ${error.status}），已切换本地高保真演示态`;
   }
   return '离线演示模式：当前使用本地状态演示数据';
@@ -751,7 +960,7 @@ const TELEMETRY_SAMPLE_TEMPLATES: Record<
 
 export function getCognitiveProfile(): Promise<AgentHubResult<CognitiveProfileDto>> {
   return callWithDemoFallback(
-    () => requestJson<CognitiveProfileDto>('/assistant/cognitive-profile'),
+    async () => normalizeCognitiveProfile(await requestJson<CognitiveProfileDto>('/assistant/cognitive-profile')),
     () => clone(demoStore.profile),
   );
 }
@@ -759,7 +968,7 @@ export function getCognitiveProfile(): Promise<AgentHubResult<CognitiveProfileDt
 export function getPatrolAlerts(tick = true): Promise<AgentHubResult<PatrolAlertsResponseDto>> {
   const query = `?tick=${tick ? 'true' : 'false'}`;
   return callWithDemoFallback(
-    () => requestJson<PatrolAlertsResponseDto>(`/assistant/patrol/alerts${query}`),
+    async () => normalizePatrolAlertsResponse(await requestJson<PatrolAlertsResponseDto>(`/assistant/patrol/alerts${query}`)),
     () => ({
       generatedAt: demoStore.patrolGeneratedAt,
       ranTick: tick,
@@ -770,7 +979,10 @@ export function getPatrolAlerts(tick = true): Promise<AgentHubResult<PatrolAlert
 
 export function runPatrolNow(): Promise<AgentHubResult<PatrolAlertsResponseDto>> {
   return callWithDemoFallback(
-    () => requestJson<PatrolAlertsResponseDto>('/assistant/patrol/run', { method: 'POST' }),
+    async () =>
+      normalizePatrolAlertsResponse(
+        await requestJson<PatrolAlertsResponseDto>('/assistant/patrol/run', { method: 'POST' }),
+      ),
     () => {
       const nowIso = new Date().toISOString();
       demoStore.patrolGeneratedAt = nowIso;
@@ -825,11 +1037,22 @@ export function triggerFrictionBreak(
   createProposal = true,
 ): Promise<AgentHubResult<FrictionBreakResultDto>> {
   return callWithDemoFallback(
-    () =>
-      requestJson<FrictionBreakResultDto>(`/tasks/${encodeURIComponent(taskId)}/friction-break`, {
-        method: 'POST',
-        body: { reason, createProposal },
-      }),
+    async () => {
+      const raw = await requestJson<FrictionBreakResultDto>(
+        `/tasks/${encodeURIComponent(taskId)}/friction-break`,
+        {
+          method: 'POST',
+          body: { reason: reason.trim() || null, createProposal },
+        },
+      );
+      return {
+        taskId: String(raw?.taskId ?? taskId),
+        goalId: String(raw?.goalId ?? ''),
+        diagnosis: String(raw?.diagnosis ?? ''),
+        microSteps: Array.isArray(raw?.microSteps) ? raw.microSteps : [],
+        proposalId: raw?.proposalId ?? null,
+      };
+    },
     () => {
       const candidate = demoStore.profile.frictionCandidates.find((c) => c.taskId === taskId);
       const goalId = candidate?.goalId ?? 'goal_python_8w';
@@ -868,7 +1091,7 @@ export function triggerFrictionBreak(
 
 export function getMemoryGraph(): Promise<AgentHubResult<MemoryGraphDto>> {
   return callWithDemoFallback(
-    () => requestJson<MemoryGraphDto>('/memory/graph'),
+    async () => normalizeMemoryGraph(await requestJson<MemoryGraphDto>('/memory/graph')),
     () => buildMemoryGraphFromNodes(demoStore.memories),
   );
 }
@@ -876,20 +1099,29 @@ export function getMemoryGraph(): Promise<AgentHubResult<MemoryGraphDto>> {
 export function createMemoryEvent(
   payload: CreateMemoryEventPayload,
 ): Promise<AgentHubResult<MemoryNodeDto>> {
+  const sanitizedBody: CreateMemoryEventPayload = {
+    kind: payload.kind,
+    content: payload.content.trim(),
+    tags: payload.tags.map((t) => t.trim()).filter(Boolean),
+    goalId: normalizeOptionalId(payload.goalId),
+    confidence: payload.confidence,
+  };
   return callWithDemoFallback(
-    () =>
-      requestJson<MemoryNodeDto>('/memory/events', {
-        method: 'POST',
-        body: payload,
-      }),
+    async () =>
+      normalizeMemoryNode(
+        await requestJson<MemoryNodeDto>('/memory/events', {
+          method: 'POST',
+          body: sanitizedBody,
+        }),
+      ),
     () => {
       const node: MemoryNodeDto = {
         memoryId: `mem_custom_${nextDemoSeq()}`,
-        goalId: payload.goalId ?? null,
-        kind: payload.kind,
-        content: payload.content.trim(),
-        tags: payload.tags.length > 0 ? [...payload.tags] : ['个人约束'],
-        confidence: payload.confidence ?? 0.88,
+        goalId: sanitizedBody.goalId ?? null,
+        kind: sanitizedBody.kind,
+        content: sanitizedBody.content,
+        tags: sanitizedBody.tags.length > 0 ? [...sanitizedBody.tags] : ['个人约束'],
+        confidence: sanitizedBody.confidence ?? 0.88,
         validFrom: new Date().toISOString(),
         validTo: null,
         recallCount: 1,
@@ -924,7 +1156,7 @@ export function deleteMemoryEvent(
 
 export function getWeChatStatus(): Promise<AgentHubResult<WeChatStatusDto>> {
   return callWithDemoFallback(
-    () => requestJson<WeChatStatusDto>('/channels/wechat/status'),
+    async () => normalizeWeChatStatus(await requestJson<WeChatStatusDto>('/channels/wechat/status')),
     () => clone(demoStore.wechat),
   );
 }
@@ -933,11 +1165,13 @@ export function requestWeChatBindCode(
   mode: WeChatMode,
 ): Promise<AgentHubResult<WeChatBindCodeDto>> {
   return callWithDemoFallback(
-    () =>
-      requestJson<WeChatBindCodeDto>('/channels/wechat/bind-code', {
-        method: 'POST',
-        body: { mode },
-      }),
+    async () =>
+      normalizeWeChatBindCode(
+        await requestJson<WeChatBindCodeDto>('/channels/wechat/bind-code', {
+          method: 'POST',
+          body: { mode },
+        }),
+      ),
     () => {
       demoStore.wechat.mode = mode;
       demoStore.wechat.lastActiveAt = new Date().toISOString();
@@ -970,12 +1204,15 @@ export function sendWeChatSimulation(
   text: string,
   goalId?: string | null,
 ): Promise<AgentHubResult<WeChatSimulateReplyDto>> {
+  const sanitizedGoalId = normalizeOptionalId(goalId);
   return callWithDemoFallback(
-    () =>
-      requestJson<WeChatSimulateReplyDto>('/channels/wechat/simulate', {
-        method: 'POST',
-        body: { text, goalId: goalId ?? null },
-      }),
+    async () =>
+      normalizeWeChatSimulateReply(
+        await requestJson<WeChatSimulateReplyDto>('/channels/wechat/simulate', {
+          method: 'POST',
+          body: { text, goalId: sanitizedGoalId },
+        }),
+      ),
     () => {
       const trimmed = text.trim();
       const nowIso = new Date().toISOString();
@@ -1072,15 +1309,20 @@ export function sendWeChatSimulation(
 // ---------------------------------------------------------------------------
 
 export function getPendingTelemetry(
-  status?: TelemetryStatus,
+  status?: TelemetryStatus | 'ALL',
 ): Promise<AgentHubResult<{ items: PendingTelemetryDto[] }>> {
   const query = status ? `?status=${encodeURIComponent(status)}` : '';
   return callWithDemoFallback(
-    () => requestJson<{ items: PendingTelemetryDto[] }>(`/telemetry/pending${query}`),
+    async () => {
+      const raw = await requestJson<{ items?: PendingTelemetryDto[] }>(`/telemetry/pending${query}`);
+      const items = Array.isArray(raw?.items) ? raw.items.map(normalizeTelemetryRecord) : [];
+      return { items };
+    },
     () => {
-      const items = status
-        ? demoStore.telemetryRecords.filter((item) => item.status === status)
-        : demoStore.telemetryRecords;
+      const items =
+        status && status !== 'ALL'
+          ? demoStore.telemetryRecords.filter((item) => item.status === status)
+          : demoStore.telemetryRecords;
       return { items: clone(items) };
     },
   );
@@ -1090,12 +1332,15 @@ export function simulateTelemetrySample(
   source: 'github' | 'leetcode' | 'anki' | 'wakatime',
   goalId?: string | null,
 ): Promise<AgentHubResult<PendingTelemetryDto>> {
+  const sanitizedGoalId = normalizeOptionalId(goalId);
   return callWithDemoFallback(
-    () =>
-      requestJson<PendingTelemetryDto>('/telemetry/simulate-sample', {
-        method: 'POST',
-        body: { source, goalId: goalId ?? null },
-      }),
+    async () =>
+      normalizeTelemetryRecord(
+        await requestJson<PendingTelemetryDto>('/telemetry/simulate-sample', {
+          method: 'POST',
+          body: { source, goalId: sanitizedGoalId },
+        }),
+      ),
     () => {
       const templates = TELEMETRY_SAMPLE_TEMPLATES[source];
       const cursor = demoStore.telemetrySampleCursor[source];
@@ -1123,12 +1368,22 @@ export function confirmTelemetryRecord(
   recordId: string,
   payload: { action: 'confirm_log' | 'dismiss'; taskId?: string | null; minutes?: number },
 ): Promise<AgentHubResult<PendingTelemetryDto>> {
+  const sanitizedBody: { action: 'confirm_log' | 'dismiss'; taskId?: string | null; minutes?: number } = {
+    action: payload.action,
+    taskId: normalizeOptionalId(payload.taskId),
+    ...(payload.minutes !== undefined ? { minutes: payload.minutes } : {}),
+  };
   return callWithDemoFallback(
-    () =>
-      requestJson<PendingTelemetryDto>(`/telemetry/pending/${encodeURIComponent(recordId)}/confirm`, {
-        method: 'POST',
-        body: payload,
-      }),
+    async () =>
+      normalizeTelemetryRecord(
+        await requestJson<PendingTelemetryDto>(
+          `/telemetry/pending/${encodeURIComponent(recordId)}/confirm`,
+          {
+            method: 'POST',
+            body: sanitizedBody,
+          },
+        ),
+      ),
     () => {
       const record = demoStore.telemetryRecords.find((item) => item.recordId === recordId);
       const nextStatus: TelemetryStatus = payload.action === 'confirm_log' ? 'CONFIRMED' : 'DISMISSED';
@@ -1160,16 +1415,17 @@ export function confirmTelemetryRecord(
 export function getDueReviewCards(
   goalId?: string | null,
 ): Promise<AgentHubResult<DueReviewCardsDto>> {
-  const query = goalId ? `?goalId=${encodeURIComponent(goalId)}` : '';
+  const normalizedGoalId = normalizeOptionalId(goalId);
+  const query = normalizedGoalId ? `?goalId=${encodeURIComponent(normalizedGoalId)}` : '';
   return callWithDemoFallback(
-    () => requestJson<DueReviewCardsDto>(`/learning/review-cards/due${query}`),
+    async () => normalizeDueReviewCards(await requestJson<DueReviewCardsDto>(`/learning/review-cards/due${query}`)),
     () => {
       const todayStr = dayjs().format('YYYY-MM-DD');
       const items = demoStore.reviewCards.filter((card) => {
         const due = card.dueDate <= todayStr;
         if (!due) return false;
-        if (!goalId) return true;
-        return card.goalId === null || card.goalId === goalId;
+        if (!normalizedGoalId) return true;
+        return card.goalId === null || card.goalId === normalizedGoalId;
       });
       return {
         dueCount: items.length,
@@ -1185,19 +1441,27 @@ export function createReviewCard(payload: {
   front: string;
   back: string;
 }): Promise<AgentHubResult<ReviewCardDto>> {
+  const sanitizedBody = {
+    goalId: normalizeOptionalId(payload.goalId),
+    taskId: normalizeOptionalId(payload.taskId),
+    front: payload.front.trim(),
+    back: payload.back.trim(),
+  };
   return callWithDemoFallback(
-    () =>
-      requestJson<ReviewCardDto>('/learning/review-cards', {
-        method: 'POST',
-        body: payload,
-      }),
+    async () =>
+      normalizeReviewCard(
+        await requestJson<ReviewCardDto>('/learning/review-cards', {
+          method: 'POST',
+          body: sanitizedBody,
+        }),
+      ),
     () => {
       const card: ReviewCardDto = {
         cardId: `card_sm2_${nextDemoSeq()}`,
-        goalId: payload.goalId ?? null,
-        taskId: payload.taskId ?? null,
-        front: payload.front.trim(),
-        back: payload.back.trim(),
+        goalId: sanitizedBody.goalId,
+        taskId: sanitizedBody.taskId,
+        front: sanitizedBody.front,
+        back: sanitizedBody.back,
         easinessFactor: INITIAL_EASINESS,
         intervalDays: 1,
         repetitions: 0,
@@ -1214,11 +1478,29 @@ export function gradeReviewCard(
   quality: ReviewGrade,
 ): Promise<AgentHubResult<ReviewGradeResultDto>> {
   return callWithDemoFallback(
-    () =>
-      requestJson<ReviewGradeResultDto>(`/learning/review-cards/${encodeURIComponent(cardId)}/grade`, {
-        method: 'POST',
-        body: { quality },
-      }),
+    async () => {
+      const raw = await requestJson<ReviewGradeResultDto>(
+        `/learning/review-cards/${encodeURIComponent(cardId)}/grade`,
+        {
+          method: 'POST',
+          body: { quality },
+        },
+      );
+      return {
+        cardId: String(raw?.cardId ?? cardId),
+        easinessFactor:
+          typeof raw?.easinessFactor === 'number' && !Number.isNaN(raw.easinessFactor)
+            ? raw.easinessFactor
+            : INITIAL_EASINESS,
+        intervalDays:
+          typeof raw?.intervalDays === 'number' && !Number.isNaN(raw.intervalDays)
+            ? raw.intervalDays
+            : 1,
+        repetitions:
+          typeof raw?.repetitions === 'number' && !Number.isNaN(raw.repetitions) ? raw.repetitions : 0,
+        nextDueDate: raw?.nextDueDate ? String(raw.nextDueDate) : dayjs().add(1, 'day').format('YYYY-MM-DD'),
+      };
+    },
     () => {
       const today = dayjs();
       const target = demoStore.reviewCards.find((card) => card.cardId === cardId);

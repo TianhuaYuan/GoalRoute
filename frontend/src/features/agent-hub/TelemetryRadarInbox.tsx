@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from 'dayjs';
 import {
   CheckCircle2,
@@ -58,37 +58,37 @@ const SOURCE_META: Record<
 > = {
   github: {
     label: 'GitHub',
-    bgVar: 'var(--gr-surface-subtle)',
+    bgVar: 'var(--bg-elevated)',
     fgVar: 'var(--gr-text)',
     borderVar: 'var(--gr-border-strong)',
   },
   leetcode: {
     label: 'LeetCode',
-    bgVar: 'var(--gr-warning-soft)',
-    fgVar: 'var(--gr-warning)',
-    borderVar: 'var(--gr-warning-border)',
+    bgVar: 'var(--gr-amber-soft)',
+    fgVar: 'var(--gr-amber)',
+    borderVar: 'var(--gr-amber-border)',
   },
   anki: {
     label: 'Anki',
-    bgVar: 'var(--gr-violet-soft)',
-    fgVar: 'var(--gr-violet)',
-    borderVar: 'var(--gr-border-strong)',
+    bgVar: 'var(--gr-ai-soft)',
+    fgVar: 'var(--gr-ai)',
+    borderVar: 'var(--gr-ai-border)',
   },
   wakatime: {
     label: 'WakaTime',
-    bgVar: 'var(--gr-info-soft)',
+    bgVar: 'var(--gr-cyan-soft)',
     fgVar: 'var(--gr-accent-ink)',
-    borderVar: 'var(--gr-info-border)',
+    borderVar: 'var(--gr-cyan-border)',
   },
   mcp: {
     label: 'MCP',
-    bgVar: 'var(--gr-accent-soft)',
+    bgVar: 'var(--gr-cyan-soft)',
     fgVar: 'var(--gr-accent-ink)',
-    borderVar: 'var(--gr-info-border)',
+    borderVar: 'var(--gr-cyan-border)',
   },
   webhook: {
     label: 'Webhook',
-    bgVar: 'var(--gr-surface-subtle)',
+    bgVar: 'var(--bg-elevated)',
     fgVar: 'var(--gr-text-secondary)',
     borderVar: 'var(--gr-border-strong)',
   },
@@ -107,6 +107,7 @@ function renderSourceIcon(source: TelemetrySource, className = 'h-3.5 w-3.5') {
     case 'mcp':
       return <Cpu className={className} aria-hidden="true" />;
     case 'webhook':
+    default:
       return <Webhook className={className} aria-hidden="true" />;
   }
 }
@@ -126,6 +127,7 @@ export function TelemetryRadarInbox({
   const [records, setRecords] = useState<PendingTelemetryDto[]>([]);
   const [dataSource, setDataSource] = useState<'api' | 'demo'>('demo');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const [filterSource, setFilterSource] = useState<FilterSource>('ALL');
@@ -135,57 +137,63 @@ export function TelemetryRadarInbox({
   const [busyRecordIds, setBusyRecordIds] = useState<Record<string, boolean>>({});
   const [minutesDraft, setMinutesDraft] = useState<Record<string, number>>({});
 
-  const loadRecords = useCallback(async () => {
-    setLoading(true);
-    setErrorText(null);
-    try {
-      const res = await getPendingTelemetry();
-      const items = res.data.items ?? [];
-      setRecords(items);
-      setDataSource(res.source);
-      setMinutesDraft((prev) => {
-        const next = { ...prev };
-        for (const item of items) {
-          if (next[item.recordId] === undefined) {
-            next[item.recordId] = Math.max(1, item.observedMinutes);
-          }
-        }
-        return next;
-      });
-    } catch {
-      setErrorText('遥测暂存箱加载失败，请稍后重试。');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const unmountedRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setErrorText(null);
-    getPendingTelemetry()
-      .then((res) => {
-        if (!active) return;
-        const items = res.data.items ?? [];
-        setRecords(items);
-        setDataSource(res.source);
-        const initialDrafts: Record<string, number> = {};
-        for (const item of items) {
-          initialDrafts[item.recordId] = Math.max(1, item.observedMinutes);
-        }
-        setMinutesDraft(initialDrafts);
-      })
-      .catch(() => {
-        if (!active) return;
-        setErrorText('遥测暂存箱加载失败，请稍后重试。');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    unmountedRef.current = false;
     return () => {
-      active = false;
+      unmountedRef.current = true;
     };
   }, []);
+
+  const syncRecordsFromResponse = useCallback((items: PendingTelemetryDto[]) => {
+    setRecords(items);
+    setMinutesDraft((prev) => {
+      const next = { ...prev };
+      for (const item of items) {
+        if (next[item.recordId] === undefined) {
+          next[item.recordId] = Math.max(1, item.observedMinutes);
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const loadRecords = useCallback(
+    async (isManualRefresh = false) => {
+      if (isManualRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setErrorText(null);
+      try {
+        const res = await getPendingTelemetry('ALL');
+        if (unmountedRef.current) return;
+        const items = res.data.items ?? [];
+        syncRecordsFromResponse(items);
+        setDataSource(res.source);
+        if (isManualRefresh) {
+          toast.success(
+            res.source === 'api' ? '已刷新实时遥测暂存箱' : '已刷新本地演示暂存箱',
+          );
+        }
+      } catch {
+        if (unmountedRef.current) return;
+        setErrorText('遥测暂存箱加载失败，请稍后重试。');
+      } finally {
+        if (!unmountedRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [syncRecordsFromResponse],
+  );
+
+  useEffect(() => {
+    void loadRecords(false);
+  }, [loadRecords]);
 
   const stats = useMemo(() => {
     let pending = 0;
@@ -242,6 +250,7 @@ export function TelemetryRadarInbox({
     setInjecting(true);
     try {
       const res = await simulateTelemetrySample(injectSource, goalId);
+      if (unmountedRef.current) return;
       const created = res.data;
       setDataSource(res.source);
       setRecords((prev) => [
@@ -256,13 +265,25 @@ export function TelemetryRadarInbox({
       if (filterSource !== 'ALL' && filterSource !== created.source) {
         setFilterSource('ALL');
       }
-      toast.success(
-        `已安全暂存 ${SOURCE_META[created.source].label} 事件「${created.title}」`,
-      );
+      const meta = SOURCE_META[created.source] ?? SOURCE_META.webhook;
+      toast.success(`已安全暂存 ${meta.label} 事件「${created.title}」`);
+
+      if (res.source === 'api') {
+        void getPendingTelemetry('ALL')
+          .then((fresh) => {
+            if (unmountedRef.current || fresh.source !== 'api') return;
+            syncRecordsFromResponse(fresh.data.items ?? []);
+          })
+          .catch(() => {
+            // 后台强一致同步异常时保留本地最新条目
+          });
+      }
     } catch {
       toast.error('模拟遥测事件注入失败，请重试');
     } finally {
-      setInjecting(false);
+      if (!unmountedRef.current) {
+        setInjecting(false);
+      }
     }
   };
 
@@ -288,6 +309,7 @@ export function TelemetryRadarInbox({
         taskId: item.taskId,
         minutes: action === 'confirm_log' ? minutes : undefined,
       });
+      if (unmountedRef.current) return;
       const updated: PendingTelemetryDto = {
         ...item,
         ...res.data,
@@ -305,6 +327,17 @@ export function TelemetryRadarInbox({
       } else {
         toast.info(`已忽略暂存事件：${item.title}`);
       }
+
+      if (res.source === 'api') {
+        void getPendingTelemetry('ALL')
+          .then((fresh) => {
+            if (unmountedRef.current || fresh.source !== 'api') return;
+            syncRecordsFromResponse(fresh.data.items ?? []);
+          })
+          .catch(() => {
+            // 静默忽略后台刷新失败
+          });
+      }
     } catch {
       toast.error(
         action === 'confirm_log'
@@ -312,11 +345,13 @@ export function TelemetryRadarInbox({
           : '忽略事件失败，请重试',
       );
     } finally {
-      setBusyRecordIds((prev) => {
-        const next = { ...prev };
-        delete next[item.recordId];
-        return next;
-      });
+      if (!unmountedRef.current) {
+        setBusyRecordIds((prev) => {
+          const next = { ...prev };
+          delete next[item.recordId];
+          return next;
+        });
+      }
     }
   };
 
@@ -332,16 +367,17 @@ export function TelemetryRadarInbox({
       <div
         role="region"
         aria-label="GRTP-v1 安全暂存隔离声明"
-        className="rounded-[14px] border border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] px-4 py-3.5 shadow-[inset_0_1px_0_var(--gr-focus-rule)]"
+        className="rounded-[14px] border border-[var(--gr-emerald-border)] bg-[var(--gr-emerald-soft)] px-4 py-3.5"
+        style={{ boxShadow: 'var(--gr-shadow-card)' }}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <span
               className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--gr-r-md)] border"
               style={{
-                backgroundColor: 'var(--gr-surface)',
-                borderColor: 'var(--gr-success-border)',
-                color: 'var(--gr-success)',
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--gr-emerald-border)',
+                color: 'var(--gr-emerald)',
               }}
             >
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
@@ -354,22 +390,40 @@ export function TelemetryRadarInbox({
                 <span
                   className="gr-v2-mono rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.04em]"
                   style={{
-                    backgroundColor: 'var(--gr-surface)',
-                    borderColor: 'var(--gr-success-border)',
-                    color: 'var(--gr-success)',
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--gr-emerald-border)',
+                    color: 'var(--gr-emerald)',
                   }}
                 >
                   GRTP-v1 隔离箱
                 </span>
                 <span
-                  className="rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10px] font-medium"
-                  style={{
-                    backgroundColor: 'var(--gr-surface)',
-                    borderColor: 'var(--gr-border)',
-                    color: 'var(--gr-text-secondary)',
-                  }}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium"
+                  style={
+                    dataSource === 'api'
+                      ? {
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--gr-emerald-border)',
+                          color: 'var(--gr-emerald)',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--gr-border)',
+                          color: 'var(--gr-text-secondary)',
+                        }
+                  }
                 >
-                  {dataSource === 'api' ? '在线同步' : '本地演示'}
+                  <span
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor:
+                        dataSource === 'api'
+                          ? 'var(--gr-emerald)'
+                          : 'var(--gr-text-muted)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>{dataSource === 'api' ? '实时接口' : '本地演示'}</span>
                 </span>
               </div>
               <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
@@ -383,7 +437,7 @@ export function TelemetryRadarInbox({
             <div
               className="rounded-[var(--gr-r-md)] border px-2.5 py-1.5 text-right"
               style={{
-                backgroundColor: 'var(--gr-surface)',
+                backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--gr-border)',
               }}
             >
@@ -397,7 +451,7 @@ export function TelemetryRadarInbox({
             <div
               className="rounded-[var(--gr-r-md)] border px-2.5 py-1.5 text-right"
               style={{
-                backgroundColor: 'var(--gr-surface)',
+                backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--gr-border)',
               }}
             >
@@ -406,7 +460,7 @@ export function TelemetryRadarInbox({
               </div>
               <div
                 className="gr-v2-nums text-[15px] font-semibold leading-tight"
-                style={{ color: 'var(--gr-success)' }}
+                style={{ color: 'var(--gr-emerald)' }}
               >
                 {stats.confirmed}
               </div>
@@ -414,7 +468,7 @@ export function TelemetryRadarInbox({
             <div
               className="rounded-[var(--gr-r-md)] border px-2.5 py-1.5 text-right"
               style={{
-                backgroundColor: 'var(--gr-surface)',
+                backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--gr-border)',
               }}
             >
@@ -431,16 +485,14 @@ export function TelemetryRadarInbox({
 
       {/* 模拟注入工具条 */}
       <div
-        className="rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] p-4 transition-colors hover:border-[var(--gr-border-strong)]"
-        style={{
-          boxShadow: 'inset 0 1px 0 var(--gr-focus-rule), var(--gr-shadow-card)',
-        }}
+        className="rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--gr-border-strong)]"
+        style={{ boxShadow: 'var(--gr-shadow-card)' }}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Radar
-                className="h-4 w-4 text-[var(--gr-accent)]"
+                className="h-4 w-4 text-[var(--gr-cyan)]"
                 aria-hidden="true"
               />
               <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
@@ -465,13 +517,13 @@ export function TelemetryRadarInbox({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setInjectSource(src.id)}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2.5 py-1 text-[12px] font-medium transition-colors duration-150"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2.5 py-1 text-[12px] font-medium transition-all duration-150 active:scale-[0.98]"
                     style={{
                       backgroundColor: selected
-                        ? 'var(--gr-accent-soft)'
-                        : 'var(--gr-surface-subtle)',
+                        ? 'var(--gr-cyan-soft)'
+                        : 'var(--bg-elevated)',
                       borderColor: selected
-                        ? 'var(--gr-info-border)'
+                        ? 'var(--gr-cyan-border)'
                         : 'var(--gr-border)',
                       color: selected
                         ? 'var(--gr-accent-ink)'
@@ -490,13 +542,12 @@ export function TelemetryRadarInbox({
             <button
               type="button"
               disabled={injecting}
-              onClick={handleInjectSample}
-              className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-md)] px-3.5 py-2 text-[13px] font-semibold transition-opacity duration-150 hover:opacity-95 disabled:opacity-60"
+              onClick={() => void handleInjectSample()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--gr-r-md)] px-3.5 py-2 text-[13px] font-semibold transition-all duration-150 hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               style={{
                 backgroundColor: 'var(--gr-accent)',
                 color: 'var(--gr-on-accent)',
-                boxShadow:
-                  'inset 0 1px 0 var(--gr-focus-rule), var(--gr-shadow-control)',
+                boxShadow: 'var(--gr-shadow-control)',
               }}
             >
               <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -510,18 +561,19 @@ export function TelemetryRadarInbox({
             <button
               type="button"
               aria-label="刷新暂存箱"
-              disabled={loading}
-              onClick={loadRecords}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--gr-r-md)] border text-[var(--gr-text-secondary)] transition-colors hover:text-[var(--gr-text)] disabled:opacity-50"
+              disabled={loading || refreshing}
+              onClick={() => void loadRecords(true)}
+              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--gr-r-md)] border px-3 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-all hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               style={{
-                backgroundColor: 'var(--gr-surface-subtle)',
+                backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--gr-border)',
               }}
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+                className={`h-3.5 w-3.5 ${(loading || refreshing) && !prefersReducedMotion ? 'animate-spin' : ''}`}
                 aria-hidden="true"
               />
+              <span>刷新</span>
             </button>
           </div>
         </div>
@@ -532,34 +584,30 @@ export function TelemetryRadarInbox({
         <div
           role="tablist"
           aria-label="按遥测来源筛选"
-          className="flex flex-wrap items-center gap-1.5"
+          className="inline-flex flex-wrap items-center gap-1 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={filterSource === 'ALL'}
             onClick={() => setFilterSource('ALL')}
-            className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-md)] border px-2.5 py-1 text-[12px] font-medium transition-colors"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[12px] font-medium transition-all active:scale-[0.98]"
             style={{
               backgroundColor:
-                filterSource === 'ALL'
-                  ? 'var(--gr-surface)'
-                  : 'var(--gr-surface-subtle)',
+                filterSource === 'ALL' ? 'var(--bg-surface)' : 'transparent',
               borderColor:
                 filterSource === 'ALL'
                   ? 'var(--gr-border-strong)'
-                  : 'var(--gr-border)',
+                  : 'transparent',
               color:
-                filterSource === 'ALL'
-                  ? 'var(--gr-text)'
-                  : 'var(--gr-text-secondary)',
+                filterSource === 'ALL' ? 'var(--gr-text)' : 'var(--gr-ink-2)',
               boxShadow:
                 filterSource === 'ALL' ? 'var(--gr-shadow-card)' : 'none',
             }}
           >
             <Inbox className="h-3.5 w-3.5" aria-hidden="true" />
             <span>全部</span>
-            <span className="gr-v2-nums rounded-[var(--gr-r-full)] bg-[var(--gr-surface-hover)] px-1.5 py-0.2 text-[11px] text-[var(--gr-text-secondary)]">
+            <span className="gr-v2-nums rounded-[var(--gr-r-full)] bg-[var(--gr-surface-hover)] px-1.5 py-0.5 text-[10.5px] text-[var(--gr-text-secondary)]">
               {stats.pending}
             </span>
           </button>
@@ -574,23 +622,17 @@ export function TelemetryRadarInbox({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilterSource(src.id)}
-                className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-md)] border px-2.5 py-1 text-[12px] font-medium transition-colors"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[12px] font-medium transition-all active:scale-[0.98]"
                 style={{
-                  backgroundColor: active
-                    ? 'var(--gr-surface)'
-                    : 'var(--gr-surface-subtle)',
-                  borderColor: active
-                    ? 'var(--gr-border-strong)'
-                    : 'var(--gr-border)',
-                  color: active
-                    ? 'var(--gr-text)'
-                    : 'var(--gr-text-secondary)',
+                  backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                  borderColor: active ? 'var(--gr-border-strong)' : 'transparent',
+                  color: active ? 'var(--gr-text)' : 'var(--gr-ink-2)',
                   boxShadow: active ? 'var(--gr-shadow-card)' : 'none',
                 }}
               >
                 {renderSourceIcon(src.id, 'h-3.5 w-3.5')}
                 <span>{src.label}</span>
-                <span className="gr-v2-nums rounded-[var(--gr-r-full)] bg-[var(--gr-surface-hover)] px-1.5 py-0.2 text-[11px] text-[var(--gr-text-secondary)]">
+                <span className="gr-v2-nums rounded-[var(--gr-r-full)] bg-[var(--gr-surface-hover)] px-1.5 py-0.5 text-[10.5px] text-[var(--gr-text-secondary)]">
                   {count}
                 </span>
               </button>
@@ -601,9 +643,9 @@ export function TelemetryRadarInbox({
         <div
           role="tablist"
           aria-label="切换待确认与已处理遥测队列"
-          className="inline-flex items-center rounded-[var(--gr-r-md)] border p-0.5"
+          className="inline-flex items-center rounded-[10px] border p-1"
           style={{
-            backgroundColor: 'var(--gr-surface-subtle)',
+            backgroundColor: 'var(--bg-elevated)',
             borderColor: 'var(--gr-border)',
           }}
         >
@@ -612,14 +654,18 @@ export function TelemetryRadarInbox({
             role="tab"
             aria-selected={viewBucket === 'PENDING'}
             onClick={() => setViewBucket('PENDING')}
-            className="gr-v2-nums rounded-[var(--gr-r-xs)] px-2.5 py-1 text-[12px] font-medium transition-colors"
+            className="gr-v2-nums cursor-pointer rounded-[8px] border px-2.5 py-1 text-[12px] font-medium transition-all"
             style={{
               backgroundColor:
-                viewBucket === 'PENDING' ? 'var(--gr-surface)' : 'transparent',
+                viewBucket === 'PENDING' ? 'var(--bg-surface)' : 'transparent',
+              borderColor:
+                viewBucket === 'PENDING'
+                  ? 'var(--gr-border-strong)'
+                  : 'transparent',
               color:
                 viewBucket === 'PENDING'
                   ? 'var(--gr-text)'
-                  : 'var(--gr-text-secondary)',
+                  : 'var(--gr-ink-2)',
               boxShadow:
                 viewBucket === 'PENDING' ? 'var(--gr-shadow-card)' : 'none',
             }}
@@ -631,16 +677,18 @@ export function TelemetryRadarInbox({
             role="tab"
             aria-selected={viewBucket === 'PROCESSED'}
             onClick={() => setViewBucket('PROCESSED')}
-            className="gr-v2-nums rounded-[var(--gr-r-xs)] px-2.5 py-1 text-[12px] font-medium transition-colors"
+            className="gr-v2-nums cursor-pointer rounded-[8px] border px-2.5 py-1 text-[12px] font-medium transition-all"
             style={{
               backgroundColor:
+                viewBucket === 'PROCESSED' ? 'var(--bg-surface)' : 'transparent',
+              borderColor:
                 viewBucket === 'PROCESSED'
-                  ? 'var(--gr-surface)'
+                  ? 'var(--gr-border-strong)'
                   : 'transparent',
               color:
                 viewBucket === 'PROCESSED'
                   ? 'var(--gr-text)'
-                  : 'var(--gr-text-secondary)',
+                  : 'var(--gr-ink-2)',
               boxShadow:
                 viewBucket === 'PROCESSED' ? 'var(--gr-shadow-card)' : 'none',
             }}
@@ -664,10 +712,10 @@ export function TelemetryRadarInbox({
           <span>{errorText}</span>
           <button
             type="button"
-            onClick={loadRecords}
-            className="rounded-[var(--gr-r-sm)] border px-2.5 py-1 text-[12px] font-medium"
+            onClick={() => void loadRecords(false)}
+            className="cursor-pointer rounded-[var(--gr-r-sm)] border px-2.5 py-1 text-[12px] font-medium"
             style={{
-              backgroundColor: 'var(--gr-surface)',
+              backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--gr-danger-border)',
               color: 'var(--gr-text)',
             }}
@@ -682,7 +730,7 @@ export function TelemetryRadarInbox({
               key={idx}
               className="h-24 animate-pulse rounded-[var(--gr-r-xl)] border"
               style={{
-                backgroundColor: 'var(--gr-surface-subtle)',
+                backgroundColor: 'var(--bg-elevated)',
                 borderColor: 'var(--gr-border)',
               }}
             />
@@ -692,14 +740,14 @@ export function TelemetryRadarInbox({
         <div
           className="flex flex-col items-center justify-center rounded-[var(--gr-r-xl)] border border-dashed px-6 py-10 text-center"
           style={{
-            backgroundColor: 'var(--gr-surface)',
+            backgroundColor: 'var(--bg-surface)',
             borderColor: 'var(--gr-border-strong)',
           }}
         >
           <span
             className="flex h-10 w-10 items-center justify-center rounded-[var(--gr-r-lg)] border"
             style={{
-              backgroundColor: 'var(--gr-surface-subtle)',
+              backgroundColor: 'var(--bg-elevated)',
               borderColor: 'var(--gr-border)',
               color: 'var(--gr-text-muted)',
             }}
@@ -721,7 +769,7 @@ export function TelemetryRadarInbox({
         <div className="space-y-2.5">
           <AnimatePresence initial={false}>
             {visibleRecords.map((item) => {
-              const meta = SOURCE_META[item.source];
+              const meta = SOURCE_META[item.source] ?? SOURCE_META.webhook;
               const isPending = item.status === 'PENDING';
               const isBusy = Boolean(busyRecordIds[item.recordId]);
               const currentMinutes =
@@ -747,11 +795,8 @@ export function TelemetryRadarInbox({
                       ? { duration: 0 }
                       : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
                   }
-                  className="rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] p-4 transition-colors hover:border-[var(--gr-border-strong)]"
-                  style={{
-                    boxShadow:
-                      'inset 0 1px 0 var(--gr-focus-rule), var(--gr-shadow-card)',
-                  }}
+                  className="rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--gr-border-strong)]"
+                  style={{ boxShadow: 'var(--gr-shadow-card)' }}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
@@ -772,9 +817,9 @@ export function TelemetryRadarInbox({
                           <span
                             className="rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
                             style={{
-                              backgroundColor: 'var(--gr-warning-soft)',
-                              borderColor: 'var(--gr-warning-border)',
-                              color: 'var(--gr-warning)',
+                              backgroundColor: 'var(--gr-amber-soft)',
+                              borderColor: 'var(--gr-amber-border)',
+                              color: 'var(--gr-amber)',
                             }}
                           >
                             待确认暂存
@@ -783,9 +828,9 @@ export function TelemetryRadarInbox({
                           <span
                             className="inline-flex items-center gap-1 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
                             style={{
-                              backgroundColor: 'var(--gr-success-soft)',
-                              borderColor: 'var(--gr-success-border)',
-                              color: 'var(--gr-success)',
+                              backgroundColor: 'var(--gr-emerald-soft)',
+                              borderColor: 'var(--gr-emerald-border)',
+                              color: 'var(--gr-emerald)',
                             }}
                           >
                             <CheckCircle2
@@ -798,24 +843,24 @@ export function TelemetryRadarInbox({
                           <span
                             className="rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[11px] font-medium"
                             style={{
-                              backgroundColor: 'var(--gr-surface-subtle)',
+                              backgroundColor: 'var(--bg-elevated)',
                               borderColor: 'var(--gr-border)',
-                              color: 'var(--gr-text-muted)',
+                              color: 'var(--gr-text-secondary)',
                             }}
                           >
                             已忽略
                           </span>
                         )}
 
-                        <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
+                        <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-text-muted)]">
                           {formatEventTime(item.createdAt)}
                         </span>
 
                         {item.taskId ? (
                           <span
-                            className="gr-v2-mono rounded-[var(--gr-r-xs)] border px-1.5 py-0.5 text-[10.5px] text-[var(--gr-text-muted)]"
+                            className="gr-v2-mono rounded-[var(--gr-r-xs)] border px-1.5 py-0.5 text-[10.5px] text-[var(--gr-text-secondary)]"
                             style={{
-                              backgroundColor: 'var(--gr-surface-subtle)',
+                              backgroundColor: 'var(--bg-elevated)',
                               borderColor: 'var(--gr-border)',
                             }}
                           >
@@ -827,23 +872,25 @@ export function TelemetryRadarInbox({
                       <h4 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
                         {item.title}
                       </h4>
-                      <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
-                        {item.summary}
-                      </p>
+                      {item.summary ? (
+                        <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+                          {item.summary}
+                        </p>
+                      ) : null}
                     </div>
 
                     {/* 右侧时长微调与动作 */}
                     <div className="flex flex-col items-end gap-2.5 sm:shrink-0">
                       {isPending ? (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-medium text-[var(--gr-text-muted)]">
+                          <span className="text-[11px] font-medium text-[var(--gr-text-secondary)]">
                             观测时长
                           </span>
                           <div
                             className="inline-flex items-center rounded-[var(--gr-r-md)] border p-0.5"
                             style={{
-                              backgroundColor: 'var(--gr-surface-subtle)',
-                              borderColor: 'var(--gr-border)',
+                              backgroundColor: 'var(--bg-elevated)',
+                              borderColor: 'var(--gr-border-strong)',
                             }}
                           >
                             <button
@@ -856,7 +903,7 @@ export function TelemetryRadarInbox({
                                   currentMinutes - 5,
                                 )
                               }
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--gr-r-xs)] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:opacity-40"
+                              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--gr-r-xs)] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Minus className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -875,7 +922,7 @@ export function TelemetryRadarInbox({
                               }}
                               className="gr-v2-nums w-11 bg-transparent text-center text-[12.5px] font-semibold text-[var(--gr-text)] focus:outline-none"
                             />
-                            <span className="pr-1 text-[11px] text-[var(--gr-text-muted)]">
+                            <span className="pr-1 text-[11px] text-[var(--gr-text-secondary)]">
                               分钟
                             </span>
                             <button
@@ -888,7 +935,7 @@ export function TelemetryRadarInbox({
                                   currentMinutes + 5,
                                 )
                               }
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--gr-r-xs)] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:opacity-40"
+                              className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[var(--gr-r-xs)] text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Plus className="h-3 w-3" aria-hidden="true" />
                             </button>
@@ -898,7 +945,7 @@ export function TelemetryRadarInbox({
                         <span
                           className="gr-v2-nums inline-flex items-center gap-1 rounded-[var(--gr-r-md)] border px-2.5 py-1 text-[12px] font-medium"
                           style={{
-                            backgroundColor: 'var(--gr-surface-subtle)',
+                            backgroundColor: 'var(--bg-elevated)',
                             borderColor: 'var(--gr-border)',
                             color: 'var(--gr-text-secondary)',
                           }}
@@ -913,8 +960,8 @@ export function TelemetryRadarInbox({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => handleAction(item, 'dismiss')}
-                            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:opacity-50"
+                            onClick={() => void handleAction(item, 'dismiss')}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-all hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <EyeOff
                               className="h-3.5 w-3.5"
@@ -926,8 +973,8 @@ export function TelemetryRadarInbox({
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => handleAction(item, 'confirm_log')}
-                            className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-md)] px-3 py-1.5 text-[12px] font-semibold transition-opacity hover:opacity-95 disabled:opacity-50"
+                            onClick={() => void handleAction(item, 'confirm_log')}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--gr-r-md)] px-3 py-1.5 text-[12px] font-semibold transition-all hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                             style={{
                               backgroundColor: 'var(--gr-accent)',
                               color: 'var(--gr-on-accent)',

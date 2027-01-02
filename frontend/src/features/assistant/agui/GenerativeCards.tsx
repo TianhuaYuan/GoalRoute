@@ -124,7 +124,22 @@ export interface MiniChartProps {
 }
 
 function useChartCss() {
+  const [themeRevision, setThemeRevision] = useState(0);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => {
+      setThemeRevision((prev) => prev + 1);
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
   return useMemo(() => {
+    void themeRevision;
     const palette = getChartPalette();
     return {
       text: palette.text,
@@ -134,7 +149,7 @@ function useChartCss() {
       primary: palette.accent,
       series: palette.series,
     };
-  }, []);
+  }, [themeRevision]);
 }
 
 /** 把类目和序列拼成 echarts 的行数据，缺值补 0，与 LeAgent `cartesianData` 一致。 */
@@ -385,13 +400,13 @@ export function PomodoroCard({ minutes = POMODORO_MINUTES, onComplete }: Pomodor
  * ============================================================================ */
 
 const OBSIDIAN_CARD_CLASS =
-  'w-full min-w-0 overflow-hidden rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] dark:shadow-[inset_0_1px_0_var(--gr-border),var(--gr-shadow-card)] transition-colors hover:border-[var(--gr-border-strong)]';
+  'w-full min-w-0 overflow-hidden rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] transition-colors hover:border-[var(--gr-border-strong)]';
 
 const OBSIDIAN_HEADER_BAR_CLASS =
   'flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-2';
 
 const PRIMARY_BTN_CLASS =
-  'inline-flex shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] dark:shadow-[inset_0_1px_0_var(--gr-focus-rule)] transition-colors hover:bg-[var(--gr-accent-hover)] disabled:cursor-not-allowed disabled:opacity-45';
+  'inline-flex shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45';
 
 export interface GenUiActionPayload {
   cardType: GenUiCardType;
@@ -530,7 +545,7 @@ export function CapacityTuneCard({
             calibrationOn
               ? {
                   backgroundColor: 'var(--gr-violet-soft)',
-                  borderColor: 'var(--gr-border-strong)',
+                  borderColor: 'var(--gr-violet-border, var(--gr-border-strong))',
                   color: 'var(--gr-violet)',
                 }
               : {
@@ -607,7 +622,7 @@ export function CapacityTuneCard({
                   onClick={() => setWeeklyMinutes(preset)}
                   className={`gr-v2-mono rounded-[8px] py-1 text-[11px] font-medium transition-colors ${
                     active
-                      ? 'bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] dark:shadow-[inset_0_1px_0_var(--gr-border)]'
+                      ? 'bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)]'
                       : 'text-[var(--gr-text-muted)] hover:text-[var(--gr-text)]'
                   }`}
                 >
@@ -806,25 +821,24 @@ export function FrictionBreakCard({
             const checked = checkedSet.has(index);
             const isStarter = index === 0;
             return (
-              <li
-                key={`${step.title}-${index}`}
-                className="rounded-[10px] border px-2.5 py-2 transition-colors"
-                style={{
-                  backgroundColor: isStarter ? 'var(--gr-accent-soft)' : 'var(--gr-surface-subtle)',
-                  borderColor: checked
-                    ? 'var(--gr-success-border)'
-                    : isStarter
-                      ? 'var(--gr-info-border)'
-                      : 'var(--gr-border)',
-                }}
-              >
-                <div className="flex items-start gap-2">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={checked}
-                    aria-label={`标记微步 ${index + 1}：${step.title}`}
-                    onClick={() => toggleStep(index)}
+              <li key={`${step.title}-${index}`}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  aria-label={`标记微步 ${index + 1}：${step.title}`}
+                  onClick={() => toggleStep(index)}
+                  className="flex w-full cursor-pointer items-start gap-2 rounded-[10px] border px-2.5 py-2 text-left transition-all hover:border-[var(--gr-border-strong)] active:scale-[0.99]"
+                  style={{
+                    backgroundColor: isStarter ? 'var(--gr-accent-soft)' : 'var(--gr-surface-subtle)',
+                    borderColor: checked
+                      ? 'var(--gr-success-border)'
+                      : isStarter
+                        ? 'var(--gr-info-border)'
+                        : 'var(--gr-border)',
+                  }}
+                >
+                  <span
                     className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-[6px] transition-colors"
                     style={{ color: checked ? 'var(--gr-success)' : 'var(--gr-text-muted)' }}
                   >
@@ -833,9 +847,9 @@ export function FrictionBreakCard({
                     ) : (
                       <Circle className="size-4" aria-hidden />
                     )}
-                  </button>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  </span>
+                  <span className="min-w-0 flex-1 space-y-1">
+                    <span className="flex flex-wrap items-center justify-between gap-1.5">
                       <span
                         className={`text-[12px] font-medium leading-snug ${
                           checked ? 'text-[var(--gr-text-muted)] line-through' : 'text-[var(--gr-text)]'
@@ -846,8 +860,8 @@ export function FrictionBreakCard({
                       <span className="gr-v2-mono shrink-0 rounded-[6px] border border-[var(--gr-border)] bg-[var(--gr-surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--gr-text-secondary)]">
                         {step.plannedMinutes}m
                       </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1.5">
                       {isStarter && (
                         <span
                           className="rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold"
@@ -862,9 +876,9 @@ export function FrictionBreakCard({
                       <span className="text-[11px] leading-relaxed text-[var(--gr-text-secondary)]">
                         验收标准：{step.completionCriteria}
                       </span>
-                    </div>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </button>
               </li>
             );
           })}
@@ -1496,7 +1510,10 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
           title={title || '周容量沙盘调参'}
           goalId={typeof data.goalId === 'string' ? data.goalId : undefined}
           goalTitle={typeof data.goalTitle === 'string' ? data.goalTitle : undefined}
-          initialWeeklyMinutes={asNumber(data.weeklyAvailableMinutes ?? data.initialWeeklyMinutes, 300)}
+          initialWeeklyMinutes={asNumber(
+            data.weeklyAvailableMinutes ?? data.weeklyCapacityMinutes ?? data.initialWeeklyMinutes,
+            300,
+          )}
           optimismRatio={asNumber(data.optimismRatio, 1.38)}
           calibrationApplied={data.calibrationApplied !== false}
           weeklyLoads={parseWeeklyLoads(data.weeklyLoads ?? data.weeklyLoad)}
@@ -1513,6 +1530,8 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
 
     case 'friction_break': {
       const steps = parseMicroSteps(data.microSteps);
+      const taskTitle = typeof data.taskTitle === 'string' ? data.taskTitle : undefined;
+      const plannedMinutes = typeof data.plannedMinutes === 'number' ? data.plannedMinutes : null;
       const fallbackSteps: FrictionMicroStep[] =
         steps.length > 0
           ? steps
@@ -1528,16 +1547,16 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
                 completionCriteria: '通过至少 1 条自测校验',
               },
             ];
+      const fallbackDiagnosis = taskTitle
+        ? `任务「${taskTitle}」${plannedMinutes ? `预计 ${plannedMinutes}m，` : ''}启动阻力偏高，建议先切出 5 分钟零阻力起步步。`
+        : '任务体量偏大导致启动阻力升高，建议先切出 5 分钟零阻力起步步。';
       return (
         <FrictionBreakCard
           title={title || '5 分钟微步粉碎器'}
           taskId={typeof data.taskId === 'string' ? data.taskId : undefined}
           goalId={typeof data.goalId === 'string' ? data.goalId : undefined}
-          taskTitle={typeof data.taskTitle === 'string' ? data.taskTitle : undefined}
-          diagnosis={asString(
-            data.diagnosis,
-            '任务体量偏大导致启动阻力升高，建议先切出 5 分钟零阻力起步步。',
-          )}
+          taskTitle={taskTitle}
+          diagnosis={asString(data.diagnosis, fallbackDiagnosis)}
           microSteps={fallbackSteps}
           proposalId={typeof data.proposalId === 'string' ? data.proposalId : null}
           onCreateProposal={(payload) =>
@@ -1565,6 +1584,22 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
         data.guardrailStatus === 'blocked'
           ? data.guardrailStatus
           : 'pass';
+      const parsedDiffs = parseApprovalDiffs(data.diffs ?? data.fields);
+      const actionRec = asRecord(data.action);
+      const fallbackDiffs: ApprovalDiffRow[] =
+        parsedDiffs.length > 0 || !actionRec
+          ? parsedDiffs
+          : [
+              {
+                label: asString(actionRec.title || actionRec.field || data.actionType, '待确认变更'),
+                ...(actionRec.before !== undefined ? { before: String(actionRec.before) } : {}),
+                after:
+                  actionRec.after !== undefined
+                    ? String(actionRec.after)
+                    : asString(actionRec.content, '确认后写入'),
+                operation: actionRec.type === 'execution_log' ? 'CREATE' : 'UPDATE',
+              },
+            ];
       return (
         <InlineApprovalDiffCard
           title={title || '提案结构化 Diff 审批'}
@@ -1575,7 +1610,7 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
           guardrailStatus={status}
           guardrailMessage={typeof data.guardrailMessage === 'string' ? data.guardrailMessage : undefined}
           lockedCompletedCount={asNumber(data.lockedCompletedCount, 0)}
-          diffs={parseApprovalDiffs(data.diffs ?? data.fields)}
+          diffs={fallbackDiffs}
           onConfirm={(payload) =>
             onAction?.({ cardType: 'approval_diff', action: 'confirm_proposal', data: payload })
           }
@@ -1632,7 +1667,12 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
     }
 
     case 'mus_xray': {
-      const rawInvolves = Array.isArray(data.involves) ? data.involves : [];
+      const conflict = asRecord(data.conflict);
+      const rawInvolves = Array.isArray(data.involves)
+        ? data.involves
+        : Array.isArray(conflict?.involves)
+          ? conflict.involves
+          : [];
       const involves: MusConflictAssumption[] = [];
       for (const item of rawInvolves) {
         const rec = asRecord(item);
@@ -1643,7 +1683,11 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
           ...(typeof rec.relaxLabel === 'string' ? { relaxLabel: rec.relaxLabel } : {}),
         });
       }
-      const rawCounterfactuals = Array.isArray(data.counterfactuals) ? data.counterfactuals : [];
+      const rawCounterfactuals = Array.isArray(data.counterfactuals)
+        ? data.counterfactuals
+        : Array.isArray(conflict?.counterfactuals)
+          ? conflict.counterfactuals
+          : [];
       const counterfactuals: MusCounterfactualOption[] = [];
       for (const item of rawCounterfactuals) {
         const rec = asRecord(item);
@@ -1661,11 +1705,20 @@ export function GenUiCardRenderer({ cardType, title, data, onAction }: GenUiCard
             : {}),
         });
       }
+      const resolvedCoreSize =
+        typeof data.coreSize === 'number'
+          ? data.coreSize
+          : typeof conflict?.coreSize === 'number'
+            ? conflict.coreSize
+            : involves.length || undefined;
       return (
         <MusXrayCard
           title={title || 'MUS 冲突 X-Ray 诊断'}
-          summary={asString(data.summary, '存在硬约束冲突，需要松弛至少 1 条容量或截止日约束。')}
-          coreSize={typeof data.coreSize === 'number' ? data.coreSize : involves.length || undefined}
+          summary={asString(
+            data.summary ?? conflict?.summary,
+            '存在硬约束冲突，需要松弛至少 1 条容量或截止日约束。',
+          )}
+          coreSize={resolvedCoreSize}
           involves={involves}
           counterfactuals={counterfactuals}
           onApplyCounterfactual={(option) =>
