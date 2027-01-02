@@ -67,7 +67,6 @@ export function InlineTitleEditor({ title, onSave, className = '' }: InlineTitle
       <button
         type="button"
         className={`gr-inline-title ${className}`.trim()}
-        title={title}
         aria-label={`修改「${title}」的标题`}
         onClick={start}
         onDoubleClick={start}

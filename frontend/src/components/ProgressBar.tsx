@@ -32,7 +32,7 @@ export function ProgressBar({ value, label, size = 'md', track = 'track', classN
       className={cn('w-full overflow-hidden rounded-full', SIZE_CLASS[size], TRACK_CLASS[track], className)}
     >
       <div
-        className="h-full rounded-full bg-[var(--gr-accent)] transition-[width] duration-200 ease-out"
+        className="h-full rounded-full bg-[var(--gr-accent)] transition-[width] duration-200 ease-[var(--gr-ease-breath)]"
         style={{ width: `${percent}%` }}
       />
     </div>

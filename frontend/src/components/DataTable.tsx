@@ -383,7 +383,6 @@ export function DataTable<T extends object>({
                             column.fixed === 'right' &&
                               'gr-sticky-right sticky right-0 z-10 bg-card text-right group-hover:bg-row-hover',
                           )}
-                          title={column.ellipsis ? String(raw ?? '') : undefined}
                         >
                           {content}
                         </td>

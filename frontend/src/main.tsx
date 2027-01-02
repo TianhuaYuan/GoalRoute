@@ -2,8 +2,9 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, useLocation } from 'react-router';
+import { BrowserRouter } from 'react-router';
 import { Toaster } from 'sonner';
+import { TooltipProvider } from './components/ui/tooltip';
 import { AppRoutes } from './App';
 import { ApiStoreProvider } from './api/store';
 import { DATA_SOURCE } from './data/source';
@@ -21,33 +22,24 @@ const StoreProvider = DATA_SOURCE === 'api' ? ApiStoreProvider : DemoStoreProvid
 function ThemedRoot() {
   const { dark } = useThemeMode();
   return (
-    <>
+    <TooltipProvider delayDuration={250}>
       <DemoSessionProvider>
         <StoreProvider>
           <BrowserRouter>
             <AppRoutes />
-            <AppToaster dark={dark} />
+            <Toaster
+              theme={dark ? 'dark' : 'light'}
+              position="bottom-right"
+              offset={{ bottom: 88, right: 24 }}
+              visibleToasts={3}
+              richColors
+              closeButton
+              toastOptions={{ duration: 3200 }}
+            />
           </BrowserRouter>
         </StoreProvider>
       </DemoSessionProvider>
-    </>
-  );
-}
-
-/** `/v2` 自带跟随皮肤的 Toaster；同一页面只保留一个，否则每条提示会重复弹出两次。 */
-function AppToaster({ dark }: { dark: boolean }) {
-  const { pathname } = useLocation();
-  if (pathname === '/v2' || pathname === '/v2/') return null;
-  return (
-    <Toaster
-      theme={dark ? 'dark' : 'light'}
-      position="bottom-right"
-      /* 方案预览底部的确认条是 sticky 的（56–64px），toast 统一离底 72px，不压住主按钮。 */
-      offset={{ bottom: 72 }}
-      richColors
-      closeButton
-      toastOptions={{ duration: 3200 }}
-    />
+    </TooltipProvider>
   );
 }
 

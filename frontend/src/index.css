@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import './shared/styles/tokens.css';
 
 /* 主题靠根节点的 .dark 类切换；data-theme 同步写一份，供不认 class 的外部脚本读取 */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -7,10 +8,8 @@
 /* Tailwind 只放尺度，不放颜色值：颜色一律引用下方的语义变量，
    与 --gr-*（设计文档 05 T01–T98）保持单一来源。 */
 @theme {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
-  --font-mono:
-    ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --font-sans: var(--gr-font-sans);
+  --font-mono: var(--gr-font-mono);
 
   /* 字号 6 档（12 / 13 / 16 / 20 / 24 / 28），行高按用途分 7 档。
      12px 只给表头、单位、徽章；任务名、完成条件、阶段副行、「最近执行」一律 13px 起。
@@ -55,108 +54,94 @@
   --default-transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
 
   /* 阴影只给浮层 */
-  --shadow-popover: 0 8px 24px rgb(28 31 36 / 0.08);
-  --shadow-dialog: 0 16px 48px rgb(28 31 36 / 0.16);
+  --shadow-popover: var(--gr-shadow-popover);
+  --shadow-dialog: var(--gr-shadow-popover);
 }
 
-/* ------------------------------------------------------------------ 统一语义令牌层
-   Cartographic Atelier（墨石纸面 × 制图松石绿）：
-   浅色以温润纸面 #f6f5f1 承托纯白内容面，强调色统一回到品牌墨绿 #0e6b5c；
-   深色以暖曜石 #0d0f12 承托四层明度，强调色用松石青 #5fc9b3。
-   色值只在这里定义一次；studio/workspace/review/forms/execution 全部消费此处的语义变量。
-   ------------------------------------------------------------------------- */
+/* tokens via tokens.css */
 :root {
   /* 温润纸面画布 + 纯白工作面：柔和降眩光，靠明度差与 1px 温灰发丝线分层 */
-  --background: #f6f5f1;
-  --foreground: #171614;
-  --card: #ffffff;
-  --card-foreground: #171614;
-  --popover: #ffffff;
-  --popover-foreground: #171614;
-  --primary: #171614;
-  --primary-foreground: #faf9f6;
-  --secondary: #efece6;
-  --secondary-foreground: #171614;
-  --muted: #f1efe9;
-  --muted-foreground: #5c5952; /* 对 #ffffff 6.7:1，对 #f6f5f1 6.1:1 */
-  --accent: #efece6;
-  --accent-foreground: #171614;
-  /* 唯一品牌强调色：制图墨绿 #0e6b5c（与 BRAND.accent 一致，对白底 6.32:1） */
-  --accent-strong: #0e6b5c;
-  --destructive: #c8332b;
-  --destructive-foreground: #ffffff;
-  --border: #d9d6ce;
-  --border-muted: #e5e2da;
-  --input: #d5d1c8;
+  --background: var(--gr-bg);
+  --foreground: var(--gr-text);
+  --card: var(--gr-surface);
+  --card-foreground: var(--gr-text);
+  --popover: var(--gr-surface);
+  --popover-foreground: var(--gr-text);
+  --primary: var(--gr-accent);
+  --primary-foreground: var(--gr-on-accent);
+  --secondary: var(--gr-surface-subtle);
+  --secondary-foreground: var(--gr-text);
+  --muted: var(--gr-surface-subtle);
+  --muted-foreground: var(--gr-text-secondary);
+  --accent: var(--gr-surface-subtle);
+  --accent-foreground: var(--gr-text);
+  /* tokens via tokens.css */
+  --accent-strong: var(--gr-accent);
+  --destructive: var(--gr-danger);
+  --destructive-foreground: var(--gr-on-accent);
+  --border: var(--gr-border);
+  --border-muted: var(--gr-border);
+  --input: var(--gr-border-strong);
   --ring: var(--accent-strong);
-  --row-hover: rgb(23 22 20 / 0.035);
-  --disabled-bg: #efede8;
-  --disabled-fg: #8c887e;
-  --disabled-border: #e2dfd7;
+  --row-hover: var(--gr-row-hover);
+  --disabled-bg: var(--gr-disabled-bg);
+  --disabled-fg: var(--gr-disabled-fg);
+  --disabled-border: var(--gr-disabled-border);
   /* 桌面侧栏比画布微沉半档（温亚麻），由 1px 细线隔开，形成平静的空间锚点 */
-  --sidebar: #efece6;
-  --sidebar-foreground: #171614;
-  --sidebar-accent: #e5e1d8;
-  --sidebar-accent-foreground: #171614;
-  --hover: #ece9e1;
-  --overlay: rgb(20 19 17 / 0.48);
+  --sidebar: var(--gr-sidebar);
+  --sidebar-foreground: var(--gr-text);
+  --sidebar-accent: var(--gr-surface-hover);
+  --sidebar-accent-foreground: var(--gr-text);
+  --hover: var(--gr-surface-hover);
+  --overlay: var(--gr-overlay);
 
   /* 工作台扩展语义变量（统一收口，不再由 studio.css 覆写） */
   --gr-rail: var(--sidebar);
   --gr-selected: color-mix(in oklab, var(--accent-strong) 11%, var(--card));
   --gr-studio-rule: var(--border-muted);
-  --gr-focus-bg: #102420;
-  --gr-focus-ink: #f5f7f5;
-  --gr-focus-muted: #b6ccc5;
-  --gr-focus-rule: #23453e;
 }
 
-/* 深色主题：暖曜石四层明度（画布 0d0f12 < 侧栏 111419 < 看板列 12161c < 卡片 161a20 < 浮层 1f242d），
-   结构靠清晰描边与顶部 1px 微光分层，品牌强调色为松石青 #5fc9b3。 */
+/* tokens via tokens.css */
 .dark {
-  --background: #0d0f12;
-  --foreground: #f2f1ed;
-  --card: #161a20;
-  --card-foreground: #f2f1ed;
-  --popover: #1f242d;
-  --popover-foreground: #f2f1ed;
-  --primary: #ecebe6;
-  --primary-foreground: #121417;
-  --secondary: #20252e;
-  --secondary-foreground: #ecebe6;
-  --muted: #1e232c;
-  --muted-foreground: #969aa3;
-  --accent: color-mix(in oklab, #5fc9b3 16%, var(--popover));
-  --accent-foreground: #f2f1ed;
-  /* 品牌松石青 #5fc9b3（与 BRAND.accentDark 一致，对卡片 8.7:1） */
-  --accent-strong: #5fc9b3;
-  --destructive: #f04438;
-  --destructive-foreground: #1b0806;
+  --background: var(--gr-bg);
+  --foreground: var(--gr-text);
+  --card: var(--gr-surface);
+  --card-foreground: var(--gr-text);
+  --popover: var(--gr-surface);
+  --popover-foreground: var(--gr-text);
+  --primary: var(--gr-accent);
+  --primary-foreground: var(--gr-on-accent);
+  --secondary: var(--gr-surface-subtle);
+  --secondary-foreground: var(--gr-text);
+  --muted: var(--gr-surface-subtle);
+  --muted-foreground: var(--gr-text-secondary);
+  --accent: var(--gr-surface-subtle);
+  --accent-foreground: var(--gr-text);
+  /* tokens via tokens.css */
+  --accent-strong: var(--gr-accent);
+  --destructive: var(--gr-danger);
+  --destructive-foreground: var(--gr-on-accent);
   /* 深色描边保持高辨识度（≥3:1 对比） */
-  --border: #5c6472;
-  --border-muted: #2d333e;
-  --input: #5c6472;
+  --border: var(--gr-border);
+  --border-muted: var(--gr-border);
+  --input: var(--gr-border-strong);
   --ring: var(--accent-strong);
-  --row-hover: rgb(255 255 255 / 0.045);
-  --disabled-bg: #1e232b;
-  --disabled-fg: #666d7a;
-  --disabled-border: #2a303a;
-  --sidebar: #111419;
-  --sidebar-foreground: #f2f1ed;
-  --sidebar-accent: #222832;
-  --sidebar-accent-foreground: #f2f1ed;
-  --hover: #222833;
-  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.07), 0 12px 32px rgb(0 0 0 / 0.55);
-  --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.09), 0 24px 64px rgb(0 0 0 / 0.68);
-  --overlay: rgb(5 7 10 / 0.72);
+  --row-hover: var(--gr-row-hover);
+  --disabled-bg: var(--gr-disabled-bg);
+  --disabled-fg: var(--gr-disabled-fg);
+  --disabled-border: var(--gr-disabled-border);
+  --sidebar: var(--gr-sidebar);
+  --sidebar-foreground: var(--gr-text);
+  --sidebar-accent: var(--gr-surface-hover);
+  --sidebar-accent-foreground: var(--gr-text);
+  --hover: var(--gr-surface-hover);
+  --shadow-popover: var(--gr-shadow-popover);
+  --shadow-dialog: var(--gr-shadow-popover);
+  --overlay: var(--gr-overlay);
 
   --gr-rail: var(--sidebar);
   --gr-selected: color-mix(in oklab, var(--accent-strong) 16%, var(--card));
   --gr-studio-rule: var(--border-muted);
-  --gr-focus-bg: #102420;
-  --gr-focus-ink: #f2f5f4;
-  --gr-focus-muted: #a9c5bc;
-  --gr-focus-rule: #254a42;
 }
 
 @theme inline {
@@ -217,16 +202,14 @@
   color-scheme: light;
   /* --gr-* 只剩语义别名，值全部指回上面的 shadcn token，不再维护第二套色阶 */
   --gr-canvas: var(--background);
-  --gr-surface: var(--card);
   --gr-elevated: var(--popover);
-  --gr-sidebar: var(--sidebar);
   --gr-sidebar-border: var(--border);
   --gr-ink: var(--foreground);
   /* 文字三档：default（--gr-ink）/ muted / disabled；Primer 已无 subtle，这里不再留第四档 */
   --gr-slate: var(--muted-foreground);
   --gr-muted: var(--muted-foreground);
-  /* 日历跨月日期：压在 #fafafa 上 4.54:1，低于当月日期但达到正文 4.5:1 下限 */
-  --gr-cal-outside-fg: #737373;
+  /* tokens via tokens.css */
+  --gr-cal-outside-fg: var(--gr-text-muted);
   --gr-hairline: var(--border-muted);
   --gr-rule: var(--input);
   /* 表格行线：浅色用分隔线（70% α）；深色单独校准，避免轮廓线在密集行间过重 */
@@ -234,31 +217,27 @@
   /* 进度条轨道：浅色沿用分隔线；深色单独提亮，保证能看出总量 */
   --gr-track: var(--gr-hairline);
   --gr-primary: var(--accent-strong);
-  --gr-accent: var(--accent-strong);
-  --gr-amber: #b45309;
+  --gr-amber: var(--gr-warning);
   --gr-brick: var(--destructive);
   /* 语义三族：底色 + 文字 + 边框成对出现，胶囊远看也能区分 */
-  --gr-danger-fg: #b42318;
-  --gr-danger-bg: color-mix(in oklab, #d92d20 9%, var(--background));
-  --gr-danger-border: color-mix(in oklab, #d92d20 26%, var(--background));
-  --gr-warning-fg: #93370d;
-  --gr-warning-bg: color-mix(in oklab, #f79009 12%, var(--background));
-  --gr-warning-border: color-mix(in oklab, #f79009 32%, var(--background));
-  --gr-caution-fg: #b93815;
-  --gr-caution-bg: color-mix(in oklab, #ef6820 10%, var(--background));
-  --gr-caution-border: color-mix(in oklab, #ef6820 28%, var(--background));
-  --gr-success-fg: #067647;
-  --gr-success-bg: color-mix(in oklab, #17b26a 10%, var(--background));
-  --gr-success-border: color-mix(in oklab, #17b26a 26%, var(--background));
+  --gr-danger-fg: var(--gr-danger);
+  --gr-danger-bg: var(--gr-danger-soft);
+  --gr-warning-fg: var(--gr-warning);
+  --gr-warning-bg: var(--gr-warning-soft);
+  --gr-caution-fg: var(--gr-warning);
+  --gr-caution-bg: var(--gr-warning-soft);
+  --gr-caution-border: var(--gr-warning-border);
+  --gr-success-fg: var(--gr-success);
+  --gr-success-bg: var(--gr-success-soft);
   --gr-indigo: var(--accent-strong);
-  --gr-status-todo: #737373;
+  --gr-status-todo: var(--gr-text-secondary);
   --gr-status-in-progress: var(--accent-strong);
-  --gr-status-blocked: #b45309;
-  --gr-status-completed: #a3a3a3;
+  --gr-status-blocked: var(--gr-warning);
+  --gr-status-completed: var(--gr-text-muted);
 
   /* 语义底色由强调色/状态色与画布混出，不再写死米色 */
   --gr-primary-bg: color-mix(in oklab, var(--accent-strong) 10%, var(--background));
-  --gr-amber-bg: color-mix(in oklab, #b45309 10%, var(--background));
+  --gr-amber-bg: var(--gr-warning-soft);
   --gr-brick-bg: color-mix(in oklab, var(--destructive) 8%, var(--background));
   --gr-indigo-bg: var(--muted);
   --gr-neutral-bg: var(--muted);
@@ -306,12 +285,10 @@
   --gr-ease-enter: cubic-bezier(0.3, 0.8, 0.6, 1);
 
   /* 统一卡片 elevation：1px 描边 + 极轻阴影；悬停把描边与阴影各提一档（12 M5 修订） */
-  --gr-shadow-drag: 0 8px 24px rgba(28, 31, 36, 0.14);
+  --gr-shadow-drag: var(--gr-shadow-popover);
   --gr-card-border: var(--border);
   --gr-card-border-hover: color-mix(in oklab, var(--foreground) 16%, var(--border));
-  --gr-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
-  --gr-shadow-card-hover:
-    0 2px 4px -1px rgb(16 24 40 / 0.06), 0 8px 20px -4px rgb(16 24 40 / 0.1);
+  --gr-shadow-card-hover: var(--gr-shadow-control);
 
   --gr-space-1: 4px;
   --gr-space-2: 8px;
@@ -340,52 +317,46 @@
   --gr-slate: var(--muted-foreground);
   --gr-muted: var(--muted-foreground);
   /* 日历跨月日期：在深色画布上明显低于当月日期，避免与 11/2 混读 */
-  --gr-cal-outside-fg: #757e8f;
-  --gr-hairline: #2a2f39; /* 纯分隔线，不承担轮廓职责 */
-  --gr-rule: #3f4757;
-  --gr-row-line: #3a4150; /* 表格行线：装饰档，和卡片约 1.6:1 */
+  --gr-cal-outside-fg: var(--gr-text-muted);
+  --gr-hairline: var(--gr-border); /* 纯分隔线，不承担轮廓职责 */
+  --gr-rule: var(--gr-border-strong);
+  --gr-row-line: var(--gr-border); /* 表格行线：装饰档，和卡片约 1.6:1 */
   /* 进度条轨道：必须和卡片底色明确分开，否则只剩一截蓝线悬着 */
-  --gr-track: #454d5b; /* 对卡片 1.91:1、对主色 3.13:1，两条都守住 */
+  --gr-track: var(--gr-surface-subtle); /* 对卡片 1.91:1、对主色 3.13:1，两条都守住 */
   --gr-primary: var(--accent-strong);
-  --gr-accent: var(--accent-strong);
-  --gr-amber: #f5b544;
-  --gr-brick: #f04438;
+  --gr-amber: var(--gr-warning);
+  --gr-brick: var(--gr-danger);
 
   /* 四组语义色：文字均 ≥4.5:1（对卡片），底色是 15% 语义色 + 卡片的深色混合 */
-  --gr-danger-fg: #ff9a90; /* 8.86:1 */
-  --gr-danger-bg: color-mix(in oklab, #f04438 16%, var(--card));
-  --gr-danger-border: color-mix(in oklab, #f04438 46%, var(--card));
-  --gr-warning-fg: #ffc86b; /* 11.84:1 */
-  --gr-warning-bg: color-mix(in oklab, #f79009 16%, var(--card));
-  --gr-warning-border: color-mix(in oklab, #f79009 46%, var(--card));
-  --gr-caution-fg: #ff9f6b; /* 8.99:1 */
-  --gr-caution-bg: color-mix(in oklab, #ef6820 15%, var(--card));
-  --gr-caution-border: color-mix(in oklab, #ef6820 44%, var(--card));
-  --gr-success-fg: #63e6a4; /* 11.54:1 */
-  --gr-success-bg: color-mix(in oklab, #17b26a 15%, var(--card));
-  --gr-success-border: color-mix(in oklab, #17b26a 44%, var(--card));
+  --gr-danger-fg: var(--gr-danger); /* 8.86:1 */
+  --gr-danger-bg: var(--gr-danger-soft);
+  --gr-warning-fg: var(--gr-warning); /* 11.84:1 */
+  --gr-warning-bg: var(--gr-warning-soft);
+  --gr-caution-fg: var(--gr-warning); /* 8.99:1 */
+  --gr-caution-bg: var(--gr-warning-soft);
+  --gr-caution-border: var(--gr-warning-border);
+  --gr-success-fg: var(--gr-success); /* 11.54:1 */
+  --gr-success-bg: var(--gr-success-soft);
 
   --gr-indigo: var(--accent-strong);
-  --gr-status-todo: #a4abba;
+  --gr-status-todo: var(--gr-text-secondary);
   --gr-status-in-progress: var(--accent-strong);
-  --gr-status-blocked: #f5b544;
-  --gr-status-completed: #7d8696;
+  --gr-status-blocked: var(--gr-warning);
+  --gr-status-completed: var(--gr-text-muted);
 
   --gr-primary-bg: color-mix(in oklab, var(--accent-strong) 16%, var(--card));
-  --gr-amber-bg: color-mix(in oklab, #f5b544 14%, var(--card));
-  --gr-brick-bg: color-mix(in oklab, #f04438 14%, var(--card));
+  --gr-amber-bg: var(--gr-warning-soft);
+  --gr-brick-bg: var(--gr-danger-soft);
   --gr-indigo-bg: var(--muted);
-  --gr-neutral-bg: #2a2f39;
+  --gr-neutral-bg: var(--gr-surface-subtle);
   /* 画布 0b0d10 < 列 12151a < 卡片 1c2029，三层各自可辨 */
-  --gr-board-col: #12151a;
+  --gr-board-col: var(--gr-surface-subtle);
 
   /* 深色不靠投影做层级：描边 + 顶部 1px 提亮，投影只留极轻的环境暗角 */
-  --gr-card-border: #666e7c;
-  --gr-card-border-hover: #8b95a7;
-  --gr-shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.045), 0 1px 2px rgb(0 0 0 / 0.5);
-  --gr-shadow-card-hover:
-    inset 0 1px 0 rgb(255 255 255 / 0.08), 0 6px 18px -6px rgb(0 0 0 / 0.7);
-  --gr-shadow-drag: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 12px 32px rgb(0 0 0 / 0.6);
+  --gr-card-border: var(--gr-border);
+  --gr-card-border-hover: var(--gr-border-strong);
+  --gr-shadow-card-hover: var(--gr-shadow-control);
+  --gr-shadow-drag: var(--gr-shadow-popover);
   --gr-focus-ring: 0 0 0 2px var(--gr-accent);
 }
 
@@ -535,8 +506,8 @@ body {
    只作用于 <1024，桌面版式不动。12px 正好落在粘性列右内边距里，不糊图标。 */
 @media (max-width: 1023px) {
   .gr-table .gr-hscroll {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
-    mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, var(--gr-text) calc(100% - 12px), transparent 100%);
+    mask-image: linear-gradient(to right, var(--gr-text) calc(100% - 12px), transparent 100%);
   }
 }
 
@@ -715,7 +686,7 @@ body {
   color: var(--gr-cal-fg);
   background-color: var(--gr-cal-bg);
   border: 1px solid var(--gr-cal-border);
-  border-left: 3px solid var(--gr-cal-bar);
+  border-left: 2px solid var(--gr-cal-bar);
   border-radius: var(--gr-radius-xs);
   font-weight: 500;
 }
@@ -790,7 +761,7 @@ body {
   margin: var(--gr-space-2) 0 0;
   background: var(--gr-hairline);
   border-radius: 999px;
-  animation: gr-pulse 1.4s ease-in-out infinite;
+  animation: gr-pulse 1.4s var(--gr-ease-breath) infinite;
 }
 
 .detail-summary__counts,
@@ -1013,7 +984,7 @@ body {
   color: var(--gr-status-in-progress);
   font-size: 13px;
   line-height: 1.6;
-  animation: gr-fade-in 180ms ease-out;
+  animation: gr-fade-in 180ms var(--gr-ease-breath);
 }
 
 .execution-result-table {
@@ -1628,7 +1599,7 @@ body {
   margin: var(--gr-space-4) 0 0;
   font-size: 13px;
   line-height: 1.6;
-  animation: gr-fade-in 180ms ease-out;
+  animation: gr-fade-in 180ms var(--gr-ease-breath);
 }
 
 .planning-result--success {
@@ -2666,7 +2637,7 @@ body {
   width: 16px;
   height: 12px;
   border: 1px solid var(--gr-cal-border);
-  border-left: 3px solid var(--gr-cal-bar);
+  border-left: 2px solid var(--gr-cal-bar);
   border-radius: var(--gr-radius-xs);
   background: var(--gr-cal-bg);
 }
@@ -2698,7 +2669,7 @@ body {
    浅色主题不进入本段，取值与上一轮完全一致。
    ------------------------------------------------------------------------- */
 .dark [data-slot='skeleton'] {
-  background: #343b47;
+  background: var(--gr-surface-hover);
 }
 
 .dark .detail-history-skeleton span {

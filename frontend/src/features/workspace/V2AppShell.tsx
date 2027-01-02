@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { Link } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
-import { Toaster } from 'sonner';
 import {
   CalendarCheck2,
   FolderKanban,
@@ -18,6 +17,7 @@ import {
 import { createAppQueryClient } from '../../shared/api/queryClient';
 import { IS_API } from '../../data/source';
 import { useDemoSession } from '../../session';
+import { useThemeMode } from '../../theme';
 import '../../shared/styles/tokens-v2.css';
 import { TaskExecutionDrawer } from '../execution/TaskExecutionDrawer';
 import { emptyProposalFor } from '../goals/v2Mappers';
@@ -25,6 +25,7 @@ import { GoalCreateDialog } from '../goals/GoalCreateDialog';
 import { LivingRouteView, type GoalSubTab } from '../goals/LivingRouteView';
 import { SettingsV2View, TodayFocusView } from '../goals/V2SecondaryViews';
 import { AssistantChatWorkspace } from '../assistant/AssistantChatWorkspace';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../components/ui/tooltip';
 import { CommandPaletteV2 } from './CommandPaletteV2';
 import { useApiV2Store } from './useApiV2Store';
 import { useDemoV2Store } from './useDemoV2Store';
@@ -32,17 +33,9 @@ import type { V2TaskItem } from './v2DemoData';
 import type { V2WorkspaceStore } from './v2Store';
 
 type M3Nav = 'goal' | 'today' | 'chat' | 'settings';
-type V2Skin = 'aurora' | 'cyber' | 'blueprint' | 'frost';
-
-const SKIN_LIST: Array<{ id: V2Skin; label: string; dot: string }> = [
-  { id: 'aurora', label: '深空极光', dot: '#3b82f6' },
-  { id: 'cyber', label: '赛博量子', dot: '#a855f7' },
-  { id: 'blueprint', label: '工程蓝图', dot: '#38bdf8' },
-  { id: 'frost', label: '晶透极昼', dot: '#ffffff' },
-];
 
 const PRIMARY_ACTION_CLASS =
-  'rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90';
+  'rounded-[var(--gr-r-md)] bg-[var(--gr-accent)] px-4 py-2 text-[13px] font-medium text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)] hover:bg-[var(--gr-accent-hover)]';
 
 /** 路由入口：构建期常量决定数据源。演示构建使用内存数据，接口构建访问真实后端。 */
 export function V2WorkspacePreview() {
@@ -130,15 +123,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
     retryLoad,
   } = store;
 
-  // Multica-inspired 4-skin Theme Studio (defaults to Deep Space Aurora)
-  const [skin, setSkin] = useState<V2Skin>('aurora');
-  const dark = skin !== 'frost';
-  const setDark = (updater: boolean | ((prev: boolean) => boolean)) => {
-    setSkin((prev) => {
-      const nextDark = typeof updater === 'function' ? updater(prev !== 'frost') : updater;
-      return nextDark ? 'aurora' : 'frost';
-    });
-  };
+  const { dark, toggle: toggleTheme } = useThemeMode();
   const [nav, setNav] = useState<M3Nav>('goal');
   const [goalSubTab, setGoalSubTab] = useState<GoalSubTab>('graph');
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -167,7 +152,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCmdOpen((v) => !v);
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' && !e.isComposing) {
         if (cmdOpen) setCmdOpen(false);
         else if (selectedTaskId) setSelectedTaskId(null);
       }
@@ -224,8 +209,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
     const expanded = forceExpanded ? true : sidebarOpen;
     return (
       <div
-        className="flex h-full flex-col bg-[var(--m3-sidebar)] text-[var(--m3-on-surface)] backdrop-blur-2xl"
-        style={{ borderRight: '1px solid var(--m3-hairline)' }}
+        className="flex h-full flex-col border-r border-[var(--gr-border)] bg-[var(--gr-sidebar)] text-[var(--gr-text)]"
       >
         <div className={`flex h-14 items-center ${expanded ? 'justify-between px-3.5' : 'justify-center'}`}>
           <div className="flex items-center gap-2.5">
@@ -233,16 +217,13 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
               type="button"
               onClick={() => (forceExpanded ? setMobileMenuOpen(false) : setSidebarOpen((v) => !v))}
               aria-label={expanded ? '收起导航栏' : '展开导航栏'}
-              className="rounded-lg p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+              className="rounded-[var(--gr-r-sm)] p-1.5 text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)]"
             >
               {forceExpanded ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
             {expanded && (
-              <span className="inline-flex items-center gap-2 text-[15.5px] font-bold tracking-[-0.03em]">
-                <span
-                  className="flex h-6 w-6 items-center justify-center rounded-lg text-white"
-                  style={{ background: 'var(--m3-gemini-rail)' }}
-                >
+              <span className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-[var(--gr-r-xs)] bg-[var(--gr-accent)] text-[var(--gr-on-accent)]">
                   <Sparkles className="h-3.5 w-3.5" />
                 </span>
                 GoalRoute
@@ -254,17 +235,16 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
         <nav aria-label="主导航" className="mt-1 space-y-0.5 px-2.5">
           <button
             type="button"
-            title="今天"
             onClick={() => {
               setNav('today');
               setMobileMenuOpen(false);
             }}
-            className={`flex w-full items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
+            className={`flex w-full items-center rounded-[var(--gr-r-md)] py-2 text-[13px] font-medium transition-colors ${
               expanded ? 'justify-between px-3' : 'justify-center px-0'
             }`}
             style={{
-              backgroundColor: nav === 'today' ? 'var(--m3-primary-container)' : 'transparent',
-              color: nav === 'today' ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+              backgroundColor: nav === 'today' ? 'var(--gr-accent-soft)' : 'transparent',
+              color: nav === 'today' ? 'var(--gr-accent-ink)' : 'var(--gr-text-secondary)',
             }}
           >
             <span className="flex items-center gap-2.5 truncate">
@@ -272,7 +252,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
               {expanded && <span>今天</span>}
             </span>
             {expanded && attentionCount > 0 && (
-              <span className="gr-v2-nums rounded-full bg-[var(--m3-danger-container)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--m3-danger)]">
+              <span className="gr-v2-nums rounded-[var(--gr-r-xs)] bg-[var(--gr-danger-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--gr-danger)]">
                 {attentionCount}
               </span>
             )}
@@ -282,49 +262,51 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              title="规划助手"
               onClick={() => {
                 setNav('chat');
                 setMobileMenuOpen(false);
               }}
-              className={`flex min-w-0 flex-1 items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
+              className={`flex min-w-0 flex-1 items-center rounded-[var(--gr-r-md)] py-2 text-[13px] font-medium transition-colors ${
                 expanded ? 'gap-2.5 px-3' : 'justify-center px-0'
               }`}
               style={{
-                backgroundColor: nav === 'chat' ? 'var(--m3-primary-container)' : 'transparent',
-                color: nav === 'chat' ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                backgroundColor: nav === 'chat' ? 'var(--gr-accent-soft)' : 'transparent',
+                color: nav === 'chat' ? 'var(--gr-accent-ink)' : 'var(--gr-text-secondary)',
               }}
             >
               <MessageSquare className="h-4 w-4 shrink-0" />
               {expanded && <span className="truncate">规划助手</span>}
             </button>
             {expanded && capabilities.chat && (
-              <button
-                type="button"
-                onClick={() => void handleNewChat()}
-                aria-label="新建规划对话"
-                title="新建规划对话"
-                className="rounded-lg p-1.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => void handleNewChat()}
+                    aria-label="新建规划对话"
+                    className="rounded-[var(--gr-r-sm)] p-1.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">新建规划对话</TooltipContent>
+              </Tooltip>
             )}
           </div>
           )}
 
           <button
             type="button"
-            title="设置"
             onClick={() => {
               setNav('settings');
               setMobileMenuOpen(false);
             }}
-            className={`flex w-full items-center rounded-xl py-2 text-[13px] font-medium transition-colors ${
+            className={`flex w-full items-center rounded-[var(--gr-r-md)] py-2 text-[13px] font-medium transition-colors ${
               expanded ? 'gap-2.5 px-3' : 'justify-center px-0'
             }`}
             style={{
-              backgroundColor: nav === 'settings' ? 'var(--m3-primary-container)' : 'transparent',
-              color: nav === 'settings' ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+              backgroundColor: nav === 'settings' ? 'var(--gr-accent-soft)' : 'transparent',
+              color: nav === 'settings' ? 'var(--gr-accent-ink)' : 'var(--gr-text-secondary)',
             }}
           >
             <Settings className="h-4 w-4 shrink-0" />
@@ -335,18 +317,22 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
         <div className="gr-v2-scroll mt-6 flex-1 overflow-y-auto px-2.5">
           {expanded && (
             <div className="flex items-center justify-between px-3 pb-1.5">
-              <span className="text-[11.5px] font-medium text-[var(--m3-on-surface-muted)]">我的目标</span>
-              <button
-                type="button"
-                onClick={() =>
-                  capabilities.goalCreation === 'inline' ? setAddingGoal((v) => !v) : setGoalDialogOpen(true)
-                }
-                aria-label="新建目标"
-                title="新建目标"
-                className="rounded-md p-0.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+              <span className="text-[11.5px] font-medium text-[var(--gr-text-muted)]">我的目标</span>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      capabilities.goalCreation === 'inline' ? setAddingGoal((v) => !v) : setGoalDialogOpen(true)
+                    }
+                    aria-label="新建目标"
+                    className="rounded-[var(--gr-r-xs)] p-0.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">新建目标</TooltipContent>
+              </Tooltip>
             </div>
           )}
 
@@ -358,14 +344,13 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
                 value={newGoalTitle}
                 onChange={(e) => setNewGoalTitle(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
+                  if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
                     setAddingGoal(false);
                     setNewGoalTitle('');
                   }
                 }}
                 placeholder="输入新目标名称后回车…"
-                className="w-full rounded-lg bg-[var(--m3-card)] px-2.5 py-1.5 text-[12.5px] text-[var(--m3-on-surface)] outline-none"
-                style={{ border: '1px solid var(--m3-primary)' }}
+                className="w-full rounded-[var(--gr-r-sm)] border border-[var(--gr-accent)] bg-[var(--gr-surface)] px-2.5 py-1.5 text-[12.5px] text-[var(--gr-text)] outline-none"
               />
             </form>
           )}
@@ -380,18 +365,18 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
                 <button
                   key={g.id}
                   type="button"
-                  title={g.title}
+                  aria-label={g.title}
                   onClick={() => {
                     setActiveGoalId(g.id);
                     setNav('goal');
                     setMobileMenuOpen(false);
                   }}
-                  className={`flex w-full items-start rounded-xl py-2 text-left text-[12.5px] transition-colors ${
+                  className={`flex w-full items-start rounded-[var(--gr-r-md)] py-2 text-left text-[12.5px] transition-colors ${
                     expanded ? 'justify-between gap-2 px-3' : 'justify-center px-0'
                   }`}
                   style={{
-                    backgroundColor: active ? 'var(--m3-primary-container)' : 'transparent',
-                    color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
+                    backgroundColor: active ? 'var(--gr-accent-soft)' : 'transparent',
+                    color: active ? 'var(--gr-accent-ink)' : 'var(--gr-text-secondary)',
                     fontWeight: active ? 600 : 400,
                   }}
                 >
@@ -424,47 +409,19 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
         </div>
 
         <div
-          className={`mt-auto py-3 ${expanded ? 'space-y-2.5 px-3.5' : 'flex justify-center'}`}
-          style={{ borderTop: '1px solid var(--m3-hairline)' }}
+          className={`mt-auto border-t border-[var(--gr-border)] py-3 ${expanded ? 'px-3.5' : 'flex justify-center'}`}
         >
-          {expanded && (
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="text-[11px] font-medium text-[var(--m3-on-surface-muted)]">
-                {SKIN_LIST.find((s) => s.id === skin)?.label}
-              </span>
-              <div className="flex items-center gap-1.5">
-                {SKIN_LIST.map((item) => {
-                  const active = skin === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSkin(item.id)}
-                      title={item.label}
-                      aria-label={`切换至${item.label}皮肤`}
-                      className="h-4 w-4 rounded-full transition-transform hover:scale-110"
-                      style={{
-                        backgroundColor: item.dot,
-                        border: active ? '2px solid var(--m3-primary)' : '1px solid var(--m3-hairline-strong)',
-                        boxShadow: active ? '0 0 8px var(--m3-primary)' : 'none',
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
           <div className={`flex items-center ${expanded ? 'justify-between' : 'justify-center'}`}>
             {expanded && (
-              <span className="truncate text-xs font-medium text-[var(--m3-on-surface-variant)]">
+              <span className="truncate text-xs font-medium text-[var(--gr-text-secondary)]">
                 {IS_API ? userLabel.split(' <')[0] : 'Tianhua'}
               </span>
             )}
             <button
               type="button"
-              onClick={() => setDark((d) => !d)}
+              onClick={toggleTheme}
               aria-label={dark ? '切换浅色模式' : '切换深色模式'}
-              className="rounded-lg p-1.5 text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)]"
+              className="rounded-[var(--gr-r-sm)] p-1.5 text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)]"
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
@@ -475,23 +432,14 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
   };
 
   return (
-    <div
-      className="gr-v2 flex h-screen w-full overflow-hidden"
-      data-v2-theme={dark ? 'dark' : 'light'}
-      data-v2-skin={skin}
-    >
-      {/* /v2 下只挂这一个 Toaster（根入口在 /v2 不再挂载），提示浮在底部指令栏上方 */}
-      <Toaster
-        position="bottom-right"
-        theme={dark ? 'dark' : 'light'}
-        richColors
-        offset={{ bottom: 80 }}
-        mobileOffset={{ bottom: 136 }}
-      />
-
+    <TooltipProvider delayDuration={250}>
+      <div
+        className="gr-v2 flex h-screen w-full overflow-hidden"
+        data-v2-theme={dark ? 'dark' : 'light'}
+      >
       <aside
         className={`hidden shrink-0 transition-all duration-200 lg:block ${
-          sidebarOpen ? 'w-[248px]' : 'w-[58px]'
+          sidebarOpen ? 'w-[248px]' : 'w-[72px]'
         }`}
       >
         {renderSidebar(false)}
@@ -500,29 +448,28 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div className="w-[272px] max-w-[82vw]">{renderSidebar(true)}</div>
-          <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-black/45" />
+          <button type="button" aria-label="关闭遮罩" onClick={() => setMobileMenuOpen(false)} className="flex-1 bg-[var(--gr-overlay)]" />
         </div>
       )}
 
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header
-          className="flex h-12 shrink-0 items-center justify-between bg-[var(--m3-sidebar)] px-3 backdrop-blur-xl lg:hidden"
-          style={{ borderBottom: '1px solid var(--m3-hairline)' }}
+          className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--gr-border)] bg-[var(--gr-sidebar)] px-3 lg:hidden"
         >
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="打开导航菜单"
-            className="rounded-lg p-2 text-[var(--m3-on-surface)]"
+            className="rounded-[var(--gr-r-sm)] p-2 text-[var(--gr-text)]"
           >
             <Menu className="h-4 w-4" />
           </button>
-          <span className="text-[15px] font-bold tracking-[-0.02em]">GoalRoute</span>
+          <span className="text-[15px] font-semibold tracking-[-0.02em]">GoalRoute</span>
           <button
             type="button"
-            onClick={() => setDark((d) => !d)}
+            onClick={toggleTheme}
             aria-label="切换主题"
-            className="rounded-lg p-2 text-[var(--m3-on-surface-variant)]"
+            className="rounded-[var(--gr-r-sm)] p-2 text-[var(--gr-text-secondary)]"
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -532,25 +479,25 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
           {loadError && (
             <WorkspaceMessage title={loadError}>
               {sessionExpired ? (
-                <Link to="/login" className={PRIMARY_ACTION_CLASS} style={{ background: 'var(--m3-gemini-rail)' }}>
+                <Link to="/login" className={PRIMARY_ACTION_CLASS}>
                   重新登录
                 </Link>
               ) : (
-                <button type="button" onClick={retryLoad} className={PRIMARY_ACTION_CLASS} style={{ background: 'var(--m3-gemini-rail)' }}>
+                <button type="button" onClick={retryLoad} className={PRIMARY_ACTION_CLASS}>
                   重试
                 </button>
               )}
             </WorkspaceMessage>
           )}
           {!loadError && loading && (
-            <div role="status" className="flex h-full items-center justify-center gap-2 text-[13px] text-[var(--m3-on-surface-variant)]">
+            <div role="status" className="flex h-full items-center justify-center gap-2 text-[13px] text-[var(--gr-text-secondary)]">
               <Sparkles className="h-4 w-4 animate-spin" />
               正在读取目标与计划…
             </div>
           )}
           {!loadError && !loading && nav === 'goal' && !activeGoal && (
             <WorkspaceMessage title="还没有目标" description="先创建一个目标，再回到这里查看路线与排期。">
-              <button type="button" onClick={() => setGoalDialogOpen(true)} className={PRIMARY_ACTION_CLASS} style={{ background: 'var(--m3-gemini-rail)' }}>
+              <button type="button" onClick={() => setGoalDialogOpen(true)} className={PRIMARY_ACTION_CLASS}>
                 新建第一个目标
               </button>
             </WorkspaceMessage>
@@ -620,10 +567,10 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
               streamingText={streamingText ?? null}
             />
           )}
-          {nav === 'settings' && <SettingsV2View skin={skin} onSelectSkin={setSkin} />}
+          {nav === 'settings' && <SettingsV2View />}
         </main>
 
-        {/* Framer Motion Spring Floating Glass Inspector Sheet */}
+        {/* Drawer Backdrop & Panel */}
         <AnimatePresence>
           {selectedTask && (
             <>
@@ -635,16 +582,16 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
                 exit={{ opacity: 0 }}
                 aria-label="点击遮罩关闭任务面板"
                 onClick={() => setSelectedTaskId(null)}
-                className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[2px]"
+                className="fixed inset-0 z-30 bg-[var(--gr-overlay)]"
               />
               <motion.div
                 key="drawer-panel"
                 initial={{ x: 420, opacity: 0.6 }}
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: 420, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-                className="fixed inset-y-0 right-0 z-40 w-full max-w-[404px] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-2xl"
-                style={{ boxShadow: 'var(--m3-shadow-float)' }}
+                transition={{ duration: 0.24, ease: [0.32, 0.72, 0, 1] }}
+                className="fixed inset-y-0 right-0 z-40 w-full max-w-[404px] sm:inset-y-3 sm:right-3 sm:overflow-hidden sm:rounded-[var(--gr-r-xl)]"
+                style={{ boxShadow: 'var(--gr-shadow-popover)' }}
               >
                 <TaskExecutionDrawer
                   key={selectedTask.id}
@@ -692,7 +639,7 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
         <CommandPaletteV2
           open={cmdOpen}
           showChatActions={capabilities.chat}
-            showReview={capabilities.review}
+          showReview={capabilities.review}
           goals={goals}
           hasPendingProposal={proposal.status === 'PENDING_REVIEW'}
           onClose={() => setCmdOpen(false)}
@@ -704,15 +651,14 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
             setNav('goal');
             setGoalSubTab(tab);
           }}
-          onSelectSkin={(nextSkin) => setSkin(nextSkin)}
+          onToggleTheme={toggleTheme}
           onApplyProposal={handleConfirmProposal}
           onNewChat={() => void handleNewChat()}
         />
 
         <nav
           aria-label="移动端底栏导航"
-          className="grid h-15 shrink-0 auto-cols-fr grid-flow-col bg-[var(--m3-sidebar)] backdrop-blur-xl lg:hidden"
-          style={{ borderTop: '1px solid var(--m3-hairline)' }}
+          className="grid h-15 shrink-0 auto-cols-fr grid-flow-col border-t border-[var(--gr-border)] bg-[var(--gr-sidebar)] lg:hidden"
         >
           {[
             { id: 'goal' as const, label: '星图', icon: FolderKanban },
@@ -740,5 +686,6 @@ function V2WorkspaceShell({ store }: { store: V2WorkspaceStore }) {
         </nav>
       </div>
     </div>
+    </TooltipProvider>
   );
 }

@@ -43,7 +43,7 @@ export function WorkspaceBrief({ goal, review, firstTask, needsPlan, summary, we
           <div><strong>{minutes}<small>分钟</small></strong><p>{records ? `来自 ${records} 条执行记录` : '今天还没有执行记录'}</p></div>
           <figure>
             <figcaption>近七天投入</figcaption>
-            <ol>{week.map((day) => <li key={day.date} title={`${day.date} · ${day.minutes} 分钟`}><span className="sr-only">{day.date}，{day.minutes} 分钟</span><i aria-hidden="true" style={{ height: day.minutes ? `${Math.max(4, day.minutes / peak * 36)}px` : '2px' }} /><small aria-hidden="true">{day.label}</small></li>)}</ol>
+            <ol>{week.map((day) => <li key={day.date}><span className="sr-only">{day.date}，{day.minutes} 分钟</span><i aria-hidden="true" style={{ height: day.minutes ? `${Math.max(4, day.minutes / peak * 36)}px` : '2px' }} /><small aria-hidden="true">{day.label}</small></li>)}</ol>
           </figure>
         </div>
         <div className="studio-activity-foot"><Flag size={14} aria-hidden="true" />{summary}</div>

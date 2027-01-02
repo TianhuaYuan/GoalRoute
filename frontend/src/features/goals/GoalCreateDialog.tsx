@@ -132,14 +132,14 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
         type="button"
         aria-label="关闭新建目标"
         onClick={onClose}
-        className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+        className="fixed inset-0 bg-[var(--gr-overlay)]"
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="goal-create-title"
-        className="gr-v2-card relative z-10 w-full max-w-[460px] rounded-2xl p-6"
-        style={{ borderColor: 'var(--m3-hairline-strong)', boxShadow: 'var(--m3-shadow-float)' }}
+        className="gr-v2-card relative z-10 w-full max-w-[520px] rounded-[var(--gr-r-2xl)] p-6"
+        style={{ borderColor: 'var(--gr-border-strong)', boxShadow: 'var(--gr-shadow-popover)' }}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -258,7 +258,7 @@ export function GoalCreateDialog({ open, onClose, onCreate }: GoalCreateDialogPr
               type="submit"
               disabled={saving}
               className="rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-              style={{ background: 'var(--m3-gemini-rail)' }}
+              style={{ background: 'var(--gr-accent)' }}
             >
               {saving ? '正在保存…' : '创建目标'}
             </button>

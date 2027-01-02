@@ -8,6 +8,7 @@ import { PageContainer } from '../components/PageContainer';
 import '../studio-forms.css';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
+import { Checkbox } from '../components/ui/checkbox';
 import { Input } from '../components/ui/input';
 import { Select } from '../components/ui/select';
 import { useDemoStore } from '../store';
@@ -293,8 +294,14 @@ export function ModelSettingsPage() {
                     {inputRow('apiKey', 'API 密钥', keyHint)}
                     {(settings.apiKeyState === 'database' || undecryptable) && (
                       <label className="sf-check">
-                        <input type="checkbox" checked={clearKey} disabled={Boolean(form.apiKey.trim())}
-                          onChange={event => { setClearKey(event.target.checked); setTestResult(null); }} />
+                        <Checkbox
+                          checked={clearKey}
+                          disabled={Boolean(form.apiKey.trim())}
+                          onCheckedChange={(checked) => {
+                            setClearKey(checked === true);
+                            setTestResult(null);
+                          }}
+                        />
                         保存时清除已存密钥，恢复环境默认值
                       </label>
                     )}

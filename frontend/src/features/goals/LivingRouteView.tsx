@@ -100,14 +100,12 @@ export function LivingRouteView({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-transparent text-[var(--m3-on-surface)]">
-      {/* Frosted Spatial Workspace Header */}
       <header
-        className="flex shrink-0 flex-col gap-3 bg-[var(--m3-sidebar)] px-5 py-3.5 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:px-7"
-        style={{ borderBottom: '1px solid var(--m3-hairline)' }}
+        className="flex shrink-0 flex-col gap-3 border-b border-[var(--gr-border)] bg-[var(--gr-surface)] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-7"
       >
         <div className="min-w-0 space-y-1">
-          <div className="gr-v2-nums flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--m3-on-surface-muted)]">
-            <span className="rounded-full bg-[var(--m3-primary-container)] px-2.5 py-0.5 font-semibold text-[var(--m3-on-primary-container)]">
+          <div className="gr-v2-nums flex flex-wrap items-center gap-2 text-[11.5px] text-[var(--gr-text-muted)]">
+            <span className="rounded-[var(--gr-r-xs)] bg-[var(--gr-accent-soft)] px-2 py-0.5 font-medium text-[var(--gr-accent-ink)]">
               {goal.category}
             </span>
             <span>截止 {goal.dueDate.replace(/-/g, '/')}</span>
@@ -135,7 +133,7 @@ export function LivingRouteView({
                   key={tab.id}
                   type="button"
                   onClick={() => onChangeSubTab(tab.id)}
-                  className="relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors"
+                  className="relative inline-flex items-center gap-1 whitespace-nowrap rounded-[var(--gr-r-sm)] px-2 py-1 text-[12px] font-medium transition-colors sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-[12.5px]"
                   style={{
                     color: active ? 'var(--m3-on-surface)' : 'var(--m3-on-surface-variant)',
                   }}
@@ -184,8 +182,7 @@ export function LivingRouteView({
       {proposal.status === 'APPLIED' && proposal.goalId === goal.id && !bannerDismissed && (
         <div
           role="status"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-[var(--m3-success-container)] px-5 py-2 text-[13px] text-[var(--m3-success)] backdrop-blur-md sm:px-7"
-          style={{ borderBottom: '1px solid rgba(16, 185, 129, 0.22)' }}
+          className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] px-5 py-2 text-[13px] text-[var(--gr-success)] sm:px-7"
         >
           <span className="inline-flex items-center gap-2 font-medium">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -264,10 +261,8 @@ export function LivingRouteView({
         <LearningRoutePanel goal={goal} tasks={tasks} dark={dark} />
       )}
 
-      {/* Frosted Bottom AI Command Dock */}
       <footer
-        className="shrink-0 bg-[var(--m3-sidebar)] px-4 py-2.5 backdrop-blur-xl sm:px-7"
-        style={{ borderTop: '1px solid var(--m3-hairline)' }}
+        className="shrink-0 border-t border-[var(--gr-border)] bg-[var(--gr-surface)] px-4 py-2.5 sm:px-7"
       >
         <div className="mx-auto max-w-[920px] space-y-2">
           {copilotReply && (
@@ -321,8 +316,8 @@ export function LivingRouteView({
               onClick={() => submitPrompt()}
               disabled={!prompt.trim()}
               aria-label="发送给规划助手"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white transition-opacity hover:opacity-90 disabled:opacity-30"
-              style={{ background: 'var(--m3-gemini-rail)' }}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--gr-r-sm)] bg-[var(--gr-accent)] text-[var(--gr-on-accent)] transition-colors hover:bg-[var(--gr-accent-hover)] disabled:bg-[var(--gr-disabled-bg)] disabled:text-[var(--gr-disabled-fg)]"
+              style={undefined}
             >
               <ArrowUp className="h-4 w-4" />
             </button>

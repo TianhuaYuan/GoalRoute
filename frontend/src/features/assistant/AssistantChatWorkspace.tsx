@@ -79,7 +79,7 @@ export function AssistantChatWorkspace({
     }
   };
 
-  const confirm = async (messageId: string, card: V2InlineActionCard) => {
+  const handleConfirmCard = async (messageId: string, card: V2InlineActionCard) => {
     if (confirming) return;
     setConfirming(messageId);
     try {
@@ -90,7 +90,7 @@ export function AssistantChatWorkspace({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--m3-bg)] text-[var(--m3-on-surface)]">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--gr-bg)] text-[var(--gr-text)]">
       <div ref={scrollRef} className="gr-v2-scroll flex-1 overflow-y-auto px-5 py-7 sm:px-10">
         <div className="mx-auto max-w-[740px] space-y-6">
           {sessions.length > 0 && (
@@ -99,8 +99,7 @@ export function AssistantChatWorkspace({
                 type="button"
                 onClick={onNewSession}
                 aria-label="新建规划对话"
-                title="新建规划对话"
-                className="gr-v2-nums shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--m3-primary)] transition-colors hover:bg-[var(--m3-surface-low)]"
+                className="gr-v2-nums shrink-0 rounded-[var(--gr-r-sm)] px-3 py-1.5 text-xs font-medium text-[var(--gr-accent)] transition-colors hover:bg-[var(--gr-surface-subtle)]"
               >
                 + 新对话
               </button>
@@ -111,9 +110,8 @@ export function AssistantChatWorkspace({
                     key={item.id}
                     type="button"
                     onClick={() => onSelectSession(item.id)}
-                    title={item.title}
                     aria-pressed={active}
-                    className="max-w-[220px] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
+                    className="max-w-[220px] shrink-0 truncate rounded-[var(--gr-r-sm)] px-3 py-1.5 text-xs font-medium transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--m3-primary-container)' : 'var(--m3-surface-low)',
                       color: active ? 'var(--m3-on-primary-container)' : 'var(--m3-on-surface-variant)',
@@ -212,14 +210,14 @@ export function AssistantChatWorkspace({
                             )}
                           </div>
                           {msg.actionCard.applied ? (
-                            <span className="gr-v2-nums shrink-0 rounded-full bg-[var(--m3-success-container)] px-3 py-1 text-xs font-medium text-[var(--m3-success)]">
+                            <span className="gr-v2-nums shrink-0 rounded-[var(--gr-r-xs)] bg-[var(--gr-success-soft)] px-2.5 py-1 text-xs font-medium text-[var(--gr-success)]">
                               {msg.actionCard.appliedVersion ?? '已生效'}
                             </span>
                           ) : msg.actionCard.kind === 'plan_review' ? (
                             <button
                               type="button"
                               onClick={onOpenRoutePreview}
-                              className="shrink-0 rounded-full bg-[var(--m3-primary)] px-4 py-1.5 text-xs font-medium text-[var(--m3-on-primary)] hover:bg-[var(--m3-primary-hover)]"
+                              className="shrink-0 rounded-[var(--gr-r-md)] bg-[var(--gr-accent)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-on-accent)] hover:bg-[var(--gr-accent-hover)]"
                             >
                               在路线图上预览差异
                             </button>
@@ -227,8 +225,8 @@ export function AssistantChatWorkspace({
                             <button
                               type="button"
                               disabled={confirming !== null}
-                              onClick={() => void confirm(msg.id, msg.actionCard!)}
-                              className="shrink-0 rounded-full bg-[var(--m3-primary-container)] px-4 py-1.5 text-xs font-medium text-[var(--m3-on-primary-container)] transition-opacity disabled:opacity-50"
+                              onClick={() => void handleConfirmCard(msg.id, msg.actionCard!)}
+                              className="shrink-0 rounded-[var(--gr-r-md)] bg-[var(--gr-accent-soft)] px-3.5 py-1.5 text-xs font-medium text-[var(--gr-accent-ink)] transition-opacity disabled:opacity-50"
                             >
                               {confirming === msg.id ? '正在保存…' : '确认保存'}
                             </button>

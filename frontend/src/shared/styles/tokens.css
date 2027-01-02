@@ -1,0 +1,195 @@
+/* GoalRoute Single Design Token Source (ADR-0017 / porter-frontend-aesthetics)
+ * All color, radius, shadow, typography, and motion easing tokens live ONLY here.
+ */
+
+:root {
+  /* Typography */
+  --gr-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --gr-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Light Canvas & Surfaces (Default) */
+  --gr-bg: #f5f5f7;
+  --gr-surface: #ffffff;
+  --gr-surface-subtle: #f2f3f5;
+  --gr-surface-hover: #eaeaef;
+  --gr-sidebar: #f5f5f7;
+  --gr-row-hover: rgb(0 0 0 / 3.5%);
+  --gr-overlay: rgb(29 29 31 / 42%);
+
+  /* Text Hierarchy */
+  --gr-text: #1d1d1f;
+  --gr-text-secondary: #6e6e73;
+  --gr-text-muted: #86868b;
+  --gr-on-accent: #ffffff;
+
+  /* Hairlines */
+  --gr-border: rgb(0 0 0 / 8%);
+  --gr-border-strong: rgb(0 0 0 / 16%);
+
+  /* Brand Accent (Unique primary accent) */
+  --gr-accent: #0071e3;
+  --gr-accent-hover: #0062c4;
+  --gr-accent-soft: rgb(0 113 227 / 10%);
+  --gr-accent-ink: #0058b0;
+
+  /* Semantic Status Colors (Unique meaning, zero cross-contamination) */
+  --gr-success: #0b6b3a;
+  --gr-success-soft: rgb(11 107 58 / 10%);
+  --gr-success-border: rgb(11 107 58 / 24%);
+  --gr-warning: #9a6700;
+  --gr-warning-soft: rgb(154 103 0 / 11%);
+  --gr-warning-border: rgb(154 103 0 / 26%);
+  --gr-danger: #b3261e;
+  --gr-danger-soft: rgb(179 38 30 / 10%);
+  --gr-danger-border: rgb(179 38 30 / 24%);
+  --gr-info: #0071e3;
+  --gr-info-soft: rgb(0 113 227 / 10%);
+  --gr-info-border: rgb(0 113 227 / 24%);
+  --gr-violet: #6d28d9;
+  --gr-violet-soft: rgb(109 40 217 / 10%);
+
+  /* Disabled & Focus */
+  --gr-disabled-bg: #efeff2;
+  --gr-disabled-fg: #86868b;
+  --gr-disabled-border: rgb(0 0 0 / 8%);
+  --gr-focus-bg: #1d1d1f;
+  --gr-focus-ink: #f5f5f7;
+  --gr-focus-muted: #a1a1aa;
+  --gr-focus-rule: rgb(255 255 255 / 14%);
+
+  /* Concentric Radii Ladder (No oversized pills) */
+  --gr-r-xs: 6px;
+  --gr-r-sm: 8px;
+  --gr-r-md: 10px;
+  --gr-r-lg: 14px;
+  --gr-r-xl: 16px;
+  --gr-r-2xl: 20px;
+  --gr-r-full: 9999px;
+
+  /* 3-Tier Shadows */
+  --gr-shadow-card: 0 1px 2px rgb(0 0 0 / 4%);
+  --gr-shadow-control: 0 1px 3px rgb(0 0 0 / 6%);
+  --gr-shadow-popover: 0 14px 36px rgb(0 0 0 / 14%);
+
+  /* Motion Easing Tokens (Zero bare ease) */
+  --gr-ease-breath: cubic-bezier(0.22, 1, 0.36, 1);
+  --gr-ease-flow: cubic-bezier(0.32, 0.72, 0, 1);
+  --gr-ease-spring: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --gr-duration-fast: 150ms;
+  --gr-duration-base: 200ms;
+  --gr-duration-flow: 240ms;
+
+  /* Chart Series Tokens (Accessible distinct palette, zero pure black bars) */
+  --gr-chart-1: #0071e3;
+  --gr-chart-2: #0b6b3a;
+  --gr-chart-3: #9a6700;
+  --gr-chart-4: #6d28d9;
+  --gr-chart-5: #0891b2;
+  --gr-chart-grid: rgb(0 0 0 / 7%);
+  --gr-chart-axis: #6e6e73;
+
+  color-scheme: light;
+}
+
+.dark,
+[data-theme="dark"] {
+  --gr-bg: #111114;
+  --gr-surface: #18181c;
+  --gr-surface-subtle: #222228;
+  --gr-surface-hover: #2b2b33;
+  --gr-sidebar: #141418;
+  --gr-row-hover: rgb(255 255 255 / 4%);
+  --gr-overlay: rgb(0 0 0 / 64%);
+
+  --gr-text: #f5f5f7;
+  --gr-text-secondary: #b4b4bd;
+  --gr-text-muted: #9ca3af;
+  --gr-on-accent: #ffffff;
+
+  --gr-border: rgb(255 255 255 / 10%);
+  --gr-border-strong: rgb(255 255 255 / 20%);
+
+  --gr-accent: #2997ff;
+  --gr-accent-hover: #52adff;
+  --gr-accent-soft: rgb(41 151 255 / 16%);
+  --gr-accent-ink: #7cc0ff;
+
+  --gr-success: #34d399;
+  --gr-success-soft: rgb(52 211 153 / 14%);
+  --gr-success-border: rgb(52 211 153 / 28%);
+  --gr-warning: #fbbf24;
+  --gr-warning-soft: rgb(251 191 36 / 14%);
+  --gr-warning-border: rgb(251 191 36 / 28%);
+  --gr-danger: #f87171;
+  --gr-danger-soft: rgb(248 113 113 / 14%);
+  --gr-danger-border: rgb(248 113 113 / 28%);
+  --gr-info: #2997ff;
+  --gr-info-soft: rgb(41 151 255 / 16%);
+  --gr-info-border: rgb(41 151 255 / 28%);
+  --gr-violet: #a78bfa;
+  --gr-violet-soft: rgb(167 139 250 / 16%);
+
+  --gr-disabled-bg: #202026;
+  --gr-disabled-fg: #71717a;
+  --gr-disabled-border: rgb(255 255 255 / 10%);
+  --gr-focus-bg: #18181c;
+  --gr-focus-ink: #f5f5f7;
+  --gr-focus-muted: #a1a1aa;
+  --gr-focus-rule: rgb(255 255 255 / 12%);
+
+  --gr-shadow-card: 0 1px 2px rgb(0 0 0 / 28%);
+  --gr-shadow-control: 0 1px 3px rgb(0 0 0 / 34%);
+  --gr-shadow-popover: 0 14px 36px rgb(0 0 0 / 56%), 0 0 0 1px rgb(255 255 255 / 10%);
+
+  --gr-chart-1: #2997ff;
+  --gr-chart-2: #34d399;
+  --gr-chart-3: #fbbf24;
+  --gr-chart-4: #a78bfa;
+  --gr-chart-5: #22d3ee;
+  --gr-chart-grid: rgb(255 255 255 / 8%);
+  --gr-chart-axis: #a1a1aa;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--gr-font-sans);
+    background-color: var(--gr-bg);
+    color: var(--gr-text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+
+  table,
+  td,
+  th,
+  input[type="number"],
+  .gr-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

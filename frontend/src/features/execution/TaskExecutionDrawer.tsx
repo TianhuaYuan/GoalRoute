@@ -82,8 +82,8 @@ export function TaskExecutionDrawer({
     >
       <header className="flex items-start justify-between gap-3 px-6 pb-4 pt-6">
         <div className="min-w-0">
-          <p className="truncate text-[12px] font-medium text-[var(--m3-on-surface-muted)]" title={goal?.title}>
-            {task.stageTitle}
+          <p className="truncate text-[12px] font-medium text-[var(--gr-text-muted)]">
+            {goal?.title ? `${goal.title} · ${task.stageTitle}` : task.stageTitle}
           </p>
           <h2 className="mt-1 text-[17px] font-semibold leading-snug tracking-[-0.02em]">{task.title}</h2>
         </div>
@@ -91,14 +91,13 @@ export function TaskExecutionDrawer({
           type="button"
           onClick={onClose}
           aria-label="关闭任务面板"
-          className="rounded-full p-1.5 text-[var(--m3-on-surface-muted)] transition-colors hover:bg-[var(--m3-surface-low)] hover:text-[var(--m3-on-surface)]"
+          className="rounded-[var(--gr-r-sm)] p-1.5 text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-subtle)] hover:text-[var(--gr-text)]"
         >
           <X className="h-4 w-4" />
         </button>
       </header>
 
       <div className="gr-v2-scroll flex-1 space-y-5 overflow-y-auto px-6 pb-6">
-        {/* M3 Semantic Pill Status Selector */}
         <div className="flex flex-wrap gap-1.5">
           {STATUS_OPTIONS.map((opt) => {
             const active = task.status === opt.value;
@@ -107,7 +106,7 @@ export function TaskExecutionDrawer({
                 key={opt.value}
                 type="button"
                 onClick={() => onStatusChange(task.id, opt.value)}
-                className="rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
+                className="rounded-[var(--gr-r-sm)] px-3 py-1.5 text-xs font-medium transition-colors"
                 style={{
                   backgroundColor: active ? opt.activeBg : 'var(--m3-surface-low)',
                   color: active ? opt.activeColor : 'var(--m3-on-surface-variant)',
@@ -128,7 +127,7 @@ export function TaskExecutionDrawer({
             <span
               aria-hidden="true"
               className="absolute bottom-3 left-0 top-3 w-[3px] rounded-r-full"
-              style={{ background: 'var(--m3-gemini-rail)' }}
+              style={{ background: 'var(--gr-accent)' }}
             />
             <div className="gr-v2-nums flex items-center gap-1.5 font-semibold text-[var(--m3-on-primary-container)]">
               <span>建议调整</span>

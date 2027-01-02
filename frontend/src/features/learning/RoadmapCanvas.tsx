@@ -34,7 +34,7 @@ interface RoadmapCanvasProps {
   onSubtopicClick: (subtopic: Subtopic) => void;
 }
 
-export function RoadmapCanvas({ nodes, edges, dark, onSubtopicClick }: RoadmapCanvasProps) {
+export function RoadmapCanvas({ nodes, edges, dark: _dark, onSubtopicClick }: RoadmapCanvasProps) {
   const nodesWithClick = useMemo(
     () => nodes.map((node) => (node.type === 'circle' ? { ...node, data: { ...node.data, onSubtopicClick } } : node)),
     [nodes, onSubtopicClick],
@@ -69,7 +69,7 @@ export function RoadmapCanvas({ nodes, edges, dark, onSubtopicClick }: RoadmapCa
         onInit={onInit}
       >
         <Controls showInteractive={false} />
-        <Background variant={BackgroundVariant.Lines} bgColor="transparent" gap={24} size={1} color={dark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(37, 99, 235, 0.16)'} />
+        <Background variant={BackgroundVariant.Lines} bgColor="transparent" gap={24} size={1} color="var(--gr-border)" />
 
         <Panel position="top-right" className="gr-v2-card rounded-xl p-4">
           <h3 className="mb-2 text-sm font-semibold text-[var(--m3-on-surface)]">图例</h3>

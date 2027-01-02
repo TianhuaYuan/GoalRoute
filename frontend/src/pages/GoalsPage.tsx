@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
+import { Select } from '../components/ui/select';
 import { stagesForGoal } from '../mock/engine';
 import { useDemoStore } from '../store';
 import type { ExecutionLog, Goal, GoalStats, Task } from '../types';
@@ -236,9 +237,18 @@ export function GoalsPage() {
                 onChange={(event) => setKeyword(event.target.value)}
                 className="h-8 w-full max-w-[240px]"
               />
-              <select className="studio-sort" aria-label="目标排序" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
-                <option value="default">默认排序</option><option value="deadline">截止日从近到远</option><option value="title">按目标名称</option>
-              </select>
+              <Select
+                ariaLabel="目标排序"
+                size="sm"
+                className="w-[156px]"
+                value={sort}
+                options={[
+                  { value: 'default', label: '默认排序' },
+                  { value: 'deadline', label: '截止日从近到远' },
+                  { value: 'title', label: '按目标名称' },
+                ]}
+                onChange={(value) => setSort(value as typeof sort)}
+              />
               {keyword || segment !== 'all' ? (
                 <Button
                   variant="ghost"

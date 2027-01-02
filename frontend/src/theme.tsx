@@ -1,25 +1,27 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
- * 视觉方向与 token 以 docs/design/05-视觉方向与设计令牌.md（T01–T98）为准。
- * antd 已经从生产代码清零；页面只引用 index.css 的 --gr-* 语义变量，
- * 这里只保留品牌常量与深浅主题切换，不再生成组件库主题配置。
+ * 视觉方向与 token 以 ADR-0017（tokens.css）为准：
+ * 默认浅色 #f5f5f7/#ffffff + 暗色 #111114/#18181c，唯一主强调 #0071e3。
  */
 export const BRAND = {
-  accent: '#0E6B5C',
-  accentDark: '#5FC9B3',
+  accent: '#0071E3',
+  accentDark: '#2997FF',
   fontFamily:
-    '-apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
-  fontFamilyCode: 'ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace',
+    '"Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", system-ui, sans-serif',
+  fontFamilyCode: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
 } as const;
 
 type ThemeMode = 'light' | 'dark';
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 interface ThemeModeApi {
   dark: boolean;
   mode: ThemeMode;
+  preference: ThemePreference;
   /** 是否已经手动选过主题；未选过时跟随系统 */
   explicit: boolean;
+  setPreference: (pref: ThemePreference) => void;
   toggle: () => void;
 }
 
@@ -36,7 +38,14 @@ function systemDark(): boolean {
   return typeof window !== 'undefined' && Boolean(window.matchMedia?.(DARK_QUERY).matches);
 }
 
-const defaultApi: ThemeModeApi = { dark: false, mode: 'light', explicit: false, toggle: () => {} };
+const defaultApi: ThemeModeApi = {
+  dark: false,
+  mode: 'light',
+  preference: 'system',
+  explicit: false,
+  setPreference: () => {},
+  toggle: () => {},
+};
 
 const ThemeModeContext = createContext<ThemeModeApi>(defaultApi);
 
@@ -66,7 +75,17 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     () => ({
       dark: mode === 'dark',
       mode,
+      preference: choice ?? 'system',
       explicit: choice !== null,
+      setPreference: (pref: ThemePreference) => {
+        if (pref === 'system') {
+          window.localStorage.removeItem(STORAGE_KEY);
+          setChoice(null);
+        } else {
+          window.localStorage.setItem(STORAGE_KEY, pref);
+          setChoice(pref);
+        }
+      },
       toggle: () => {
         const next: ThemeMode = mode === 'dark' ? 'light' : 'dark';
         window.localStorage.setItem(STORAGE_KEY, next);

@@ -14,6 +14,7 @@ import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { useDemoStore } from '../store';
 import { useThemeMode } from '../theme';
+import { readCssToken } from '../shared/styles/themeTokens';
 import { formatDateCN, formatMinutes, relativeDueLabel } from '../utils/format';
 import type { Goal, GoalStats, TaskStatus } from '../types';
 
@@ -54,12 +55,6 @@ function currentStageNo(
   return firstOpen ? firstOpen.order : null;
 }
 
-function cssColor(name: string, fallback: string): string {
-  if (typeof document === 'undefined') return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
-}
-
 function GoalComparisonChart({ rows, dark, unit }: { rows: { title: string; value: number }[]; dark: boolean; unit: '%' | ' 分钟' }) {
   const ref = useRef<HTMLDivElement>(null);
   const signature = JSON.stringify(rows);
@@ -68,10 +63,10 @@ function GoalComparisonChart({ rows, dark, unit }: { rows: { title: string; valu
     const node = ref.current;
     if (!node) return;
     const chart = init(node);
-    const ink = cssColor('--foreground', dark ? '#f2f4f7' : '#0a0a0a');
-    const muted = cssColor('--muted-foreground', dark ? '#9198a1' : '#59636e');
-    const accent = cssColor('--accent-strong', dark ? '#9aa6ff' : '#3d4ec9');
-    const hairline = cssColor('--gr-hairline', dark ? '#2a2f39' : '#d1d9e0');
+    const ink = readCssToken('--gr-text');
+    const muted = readCssToken('--gr-text-secondary');
+    const accent = readCssToken('--gr-accent');
+    const hairline = readCssToken('--gr-border');
     const reduce =
       typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     chart.setOption({

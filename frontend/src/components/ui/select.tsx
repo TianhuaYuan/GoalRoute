@@ -30,6 +30,8 @@ interface SelectProps {
   describedBy?: string;
 }
 
+const EMPTY_SENTINEL = '__GR_EMPTY__';
+
 export function Select({
   value,
   options,
@@ -44,19 +46,22 @@ export function Select({
   invalid = false,
   describedBy,
 }: SelectProps) {
+  const mappedValue = value === '' ? EMPTY_SENTINEL : value;
+  const handleValueChange = (next: string) => onChange(next === EMPTY_SENTINEL ? '' : next);
+
   return (
-    <SelectPrimitive.Root value={value} onValueChange={onChange} disabled={disabled}>
+    <SelectPrimitive.Root value={mappedValue} onValueChange={handleValueChange} disabled={disabled}>
       <SelectPrimitive.Trigger
         id={id}
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-control border border-input bg-background text-foreground',
+          'flex w-full items-center justify-between gap-2 border border-input bg-card text-foreground',
           'transition-colors outline-none focus-visible:outline-2! focus-visible:outline-solid! focus-visible:outline-offset-2! focus-visible:outline-[var(--ring)]!',
           'aria-invalid:border-destructive',
           'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border',
-          size === 'sm' ? 'h-7 px-2 text-[14px] leading-5' : 'h-8 px-3 text-[14px] leading-5',
+          size === 'sm' ? 'h-7 rounded-[var(--gr-r-sm)] px-2.5 text-[12px] leading-5' : 'h-9 rounded-[var(--gr-r-md)] px-3 text-[13px] leading-5',
           className,
         )}
       >
@@ -77,8 +82,8 @@ export function Select({
           <SelectPrimitive.Viewport className="p-1">
             {options.map((option) => (
               <SelectPrimitive.Item
-                key={option.value}
-                value={option.value}
+                key={option.value || EMPTY_SENTINEL}
+                value={option.value === '' ? EMPTY_SENTINEL : option.value}
                 disabled={option.disabled}
                 className={cn(
                   'relative flex cursor-pointer select-none items-center rounded-sm py-1.5 pr-8 pl-2 text-sm outline-none',

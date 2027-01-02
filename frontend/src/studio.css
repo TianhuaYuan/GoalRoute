@@ -46,11 +46,11 @@
   border-radius: 8px;
   color: var(--gr-focus-ink);
   background: var(--gr-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  box-shadow: var(--gr-shadow-card);
 }
 
 .dark .studio-wordmark > span {
-  color: #0b1917;
+  color: var(--gr-on-accent);
 }
 
 .studio-rail-label {
@@ -71,7 +71,7 @@
   height: 26px;
   border-radius: 6px;
   color: var(--muted-foreground);
-  transition: background-color 100ms ease, color 100ms ease;
+  transition: background-color 100ms var(--gr-ease-breath), color 100ms var(--gr-ease-breath);
 }
 
 .studio-rail-label a:hover {
@@ -106,7 +106,7 @@
   min-width: 0;
   border-radius: 8px;
   color: var(--muted-foreground);
-  transition: background-color 100ms ease, color 100ms ease;
+  transition: background-color 100ms var(--gr-ease-breath), color 100ms var(--gr-ease-breath);
 }
 
 .studio-nav a {
@@ -238,8 +238,7 @@
   min-height: 54px;
   padding-inline: clamp(20px, 3vw, 44px);
   border-bottom: 1px solid var(--gr-studio-rule);
-  background: color-mix(in oklab, var(--card) 92%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--card);
 }
 
 .studio-location,
@@ -300,7 +299,7 @@
   background: var(--background);
   color: var(--muted-foreground);
   font-size: var(--gr-text-sm);
-  transition: border-color 100ms ease, color 100ms ease, background-color 100ms ease;
+  transition: border-color 100ms var(--gr-ease-breath), color 100ms var(--gr-ease-breath), background-color 100ms var(--gr-ease-breath);
 }
 
 .studio-search:hover {
@@ -419,9 +418,9 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: radial-gradient(rgb(255 255 255 / 0.065) 1px, transparent 1px);
+  background-image: radial-gradient(var(--gr-focus-rule) 1px, transparent 1px);
   background-size: 18px 18px;
-  mask-image: linear-gradient(135deg, transparent 35%, #000 100%);
+  mask-image: linear-gradient(135deg, transparent 35%, var(--gr-text) 100%);
 }
 
 .studio-focus > * {
@@ -467,16 +466,16 @@
   min-height: 36px;
   margin-top: 18px;
   padding: 7px 14px;
-  background: #f6f5f1;
-  color: #102420;
+  background: var(--gr-bg);
+  color: var(--gr-text);
   border-radius: 8px;
   font-size: var(--gr-text-sm);
   font-weight: 600;
-  transition: background-color 100ms ease, transform 100ms ease;
+  transition: background-color 100ms var(--gr-ease-breath), transform 100ms var(--gr-ease-breath);
 }
 
 .studio-action:hover {
-  background: #ffffff;
+  background: var(--gr-surface);
 }
 
 .studio-activity {
@@ -565,7 +564,7 @@
   max-width: 14px;
   background: color-mix(in oklab, var(--gr-accent) 42%, var(--gr-hairline));
   border-radius: 3px 3px 1px 1px;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms var(--gr-ease-breath);
 }
 
 .studio-activity li:last-child i {
@@ -613,7 +612,7 @@
   font-size: var(--gr-text-xs);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: border-color 100ms ease, color 100ms ease, background-color 100ms ease;
+  transition: border-color 100ms var(--gr-ease-breath), color 100ms var(--gr-ease-breath), background-color 100ms var(--gr-ease-breath);
 }
 
 .gr-quick-chip:hover {
@@ -643,7 +642,7 @@
   min-height: 28px;
   color: var(--muted-foreground);
   font-size: var(--gr-text-sm);
-  transition: color 100ms ease;
+  transition: color 100ms var(--gr-ease-breath);
 }
 
 .studio-backlink:hover {
@@ -692,7 +691,7 @@
   color: var(--muted-foreground);
   white-space: nowrap;
   border-radius: 6px 6px 0 0;
-  transition: color 100ms ease, background-color 100ms ease, border-color 100ms ease;
+  transition: color 100ms var(--gr-ease-breath), background-color 100ms var(--gr-ease-breath), border-color 100ms var(--gr-ease-breath);
 }
 
 .studio-goal-tab[aria-current] {
@@ -749,7 +748,7 @@
   border-radius: 8px;
   background: var(--background);
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 120ms var(--gr-ease-breath), background-color 120ms var(--gr-ease-breath);
 }
 
 .route-station:hover {
@@ -928,7 +927,7 @@
   align-items: start;
   gap: clamp(10px, 1.8vw, 22px);
   padding: clamp(16px, 2vw, 22px);
-  transition: background-color 100ms ease;
+  transition: background-color 100ms var(--gr-ease-breath);
 }
 
 .studio-library-row:hover {
@@ -957,7 +956,7 @@
 .studio-open-icon {
   margin-top: 6px;
   color: var(--muted-foreground);
-  transition: transform 120ms ease, color 120ms ease;
+  transition: transform 120ms var(--gr-ease-breath), color 120ms var(--gr-ease-breath);
 }
 
 .studio-library-row:hover .studio-open-icon {
@@ -991,10 +990,10 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    linear-gradient(to right, var(--gr-focus-rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--gr-focus-rule) 1px, transparent 1px);
   background-size: 40px 40px;
-  mask-image: radial-gradient(circle at 30% 45%, #000 0%, transparent 82%);
+  mask-image: radial-gradient(circle at 30% 45%, var(--gr-text) 0%, transparent 82%);
 }
 
 .studio-login-art > * {
@@ -1008,8 +1007,8 @@
 }
 
 .studio-login-art .studio-wordmark > span {
-  background: #5fc9b3;
-  color: #0d1f1c;
+  background: var(--gr-accent);
+  color: var(--gr-on-accent);
 }
 
 .studio-login-story {
@@ -1025,7 +1024,7 @@
   font-size: var(--gr-text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #7cdcc8;
+  color: var(--gr-accent);
   margin-bottom: 14px;
 }
 
@@ -1045,9 +1044,9 @@
 }
 
 .studio-login-sample {
-  background: rgb(255 255 255 / 0.055);
+  background: color-mix(in oklab, var(--gr-focus-ink) 7%, transparent);
   color: var(--gr-focus-ink);
-  border: 1px solid rgb(255 255 255 / 0.14);
+  border: 1px solid var(--gr-focus-rule);
   border-radius: 12px;
   padding: 20px 22px;
   margin: 0;
@@ -1058,7 +1057,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  color: #8fd9c8;
+  color: var(--gr-accent);
   font-size: var(--gr-text-xs);
   font-weight: 500;
 }
@@ -1081,7 +1080,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 0;
-  border-top: 1px solid rgb(255 255 255 / 0.11);
+  border-top: 1px solid var(--gr-focus-rule);
   font-size: var(--gr-text-sm);
 }
 
@@ -1089,21 +1088,21 @@
   flex: none;
   width: 16px;
   height: 16px;
-  border: 1.5px solid rgb(255 255 255 / 0.35);
+  border: 1.5px solid var(--gr-focus-rule);
   border-radius: 50%;
   display: grid;
   place-items: center;
 }
 
 .studio-login-sample li:first-child > :first-child {
-  border-color: #5fc9b3;
-  background: rgb(95 201 179 / 0.2);
-  color: #7cdcc8;
+  border-color: var(--gr-accent);
+  background: var(--gr-accent-soft);
+  color: var(--gr-accent);
 }
 
 .studio-login-sample li:nth-child(2) > span {
-  border: 4px solid #5fc9b3;
-  box-shadow: 0 0 0 3px rgb(95 201 179 / 0.22);
+  border: 4px solid var(--gr-accent);
+  box-shadow: 0 0 0 3px var(--gr-accent-soft);
 }
 
 .studio-login-sample small {
@@ -1130,6 +1129,7 @@
   width: min(calc(100% - 40px), 380px);
   padding: 36px 28px;
   background: var(--card);
+  color: var(--card-foreground);
   border: 1px solid var(--gr-studio-rule);
   border-radius: 12px;
   box-shadow: var(--gr-shadow-card);

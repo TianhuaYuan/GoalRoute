@@ -7,32 +7,28 @@ import { Slot } from "radix-ui"
    按钮、输入框、链接共用这一套，只用 focus-visible，鼠标点击不出环。
    过渡只走颜色，80ms，按下不位移。 */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-control text-[14px] leading-5 font-medium whitespace-nowrap transition-colors duration-[80ms] ease-[cubic-bezier(0.65,0,0.35,1)] outline-none focus-visible:outline-2! focus-visible:outline-solid! focus-visible:outline-offset-2! focus-visible:outline-[var(--ring)]! disabled:pointer-events-none disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border disabled:shadow-none aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-[var(--gr-r-md)] text-[13px] leading-5 font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)] active:translate-y-[0.5px] outline-none focus-visible:outline-2! focus-visible:outline-solid! focus-visible:outline-offset-2! focus-visible:outline-[var(--ring)]! disabled:pointer-events-none disabled:bg-disabled disabled:text-disabled-foreground disabled:border-disabled-border disabled:shadow-none aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
+        default: "bg-primary text-primary-foreground shadow-[var(--gr-shadow-control)] hover:bg-[var(--gr-accent-hover)] active:opacity-90",
         destructive:
-          // 深色下 destructive 底色是 60% 红压在近黑画布上（#94462e 一档），
-          // 蓝色外环对它只有 2.88:1，不到 3:1；改为前景色外环（对按钮 7.10:1、对页面 17.66:1）。
-          "bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80 dark:bg-destructive/60 dark:focus-visible:outline-[var(--gr-ink)]!",
+          "bg-destructive text-white shadow-[var(--gr-shadow-control)] hover:bg-destructive/90 active:opacity-90 dark:focus-visible:outline-[var(--gr-text)]!",
         outline:
-          "border border-border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground active:bg-accent/70 dark:bg-input/30 dark:hover:bg-input/50",
+          "border border-border bg-card text-foreground shadow-[var(--gr-shadow-card)] hover:bg-accent hover:text-accent-foreground active:bg-accent/70",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70",
+          "bg-secondary text-secondary-foreground hover:bg-hover active:bg-hover/80",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground active:bg-accent/80 dark:hover:bg-accent/50",
+          "text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80",
       },
       size: {
-        // 控件高度只有三档：40（lg）/ 32（default）/ 28（sm、xs、icon-sm）。
-        // xs 与 sm 同高，只靠内边距区分密度；表格内联控件不低 28。
-        default: "h-8 px-3 py-1.5 has-[>svg]:px-2.5",
-        xs: "h-7 gap-1 px-2 py-1 has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        sm: "h-7 gap-1 px-3 py-1 has-[>svg]:px-2.5",
-        "icon-xs": "size-7 [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
-        lg: "h-10 px-4 py-2 has-[>svg]:px-3.5",
+        default: "h-9 px-3.5 py-1.5 has-[>svg]:px-3",
+        xs: "h-7 gap-1 rounded-[var(--gr-r-sm)] px-2 py-1 text-[12px] has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+        sm: "h-7 gap-1 rounded-[var(--gr-r-sm)] px-2.5 py-1 text-[12px] has-[>svg]:px-2",
+        "icon-xs": "size-7 rounded-[var(--gr-r-sm)] [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-sm": "size-8 rounded-[var(--gr-r-sm)]",
+        "icon-lg": "size-10 rounded-[var(--gr-r-md)]",
+        lg: "h-10 px-4 py-2 text-[14px] has-[>svg]:px-3.5",
       },
     },
     defaultVariants: {

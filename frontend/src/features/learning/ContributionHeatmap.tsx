@@ -7,6 +7,7 @@
 import * as echarts from 'echarts';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useRef } from 'react';
+import { getChartPalette, readCssToken } from '../../shared/styles/themeTokens';
 import { aggregateContributions, buildHeatmapOption, lastYearRange, type ContributionEntry, type HeatmapTheme } from './contributionHeatmapOption';
 
 interface ContributionHeatmapProps {
@@ -18,14 +19,20 @@ interface ContributionHeatmapProps {
   title?: string;
 }
 
-function resolveTheme(dark: boolean): HeatmapTheme {
-  const styles = typeof window === 'undefined' ? null : window.getComputedStyle(document.documentElement);
-  const primary = styles?.getPropertyValue('--m3-primary').trim() || (dark ? '#60a5fa' : '#2563eb');
-  const surface = styles?.getPropertyValue('--m3-surface-container').trim() || (dark ? 'rgba(148,163,184,0.12)' : 'rgba(15,23,42,0.06)');
+function resolveTheme(_dark: boolean): HeatmapTheme {
+  const palette = getChartPalette();
+  const primary = palette.accent;
+  const surface = readCssToken('--gr-surface-subtle');
   return {
-    text: dark ? '#94a3b8' : '#475569',
-    gridLine: dark ? 'rgba(148,163,184,0.14)' : 'rgba(255,255,255,0.9)',
-    colors: [surface, `${primary}33`, `${primary}66`, `${primary}aa`, primary],
+    text: palette.axis,
+    gridLine: palette.border,
+    colors: [
+      surface,
+      readCssToken('--gr-accent-soft'),
+      primary,
+      primary,
+      primary,
+    ],
   };
 }
 

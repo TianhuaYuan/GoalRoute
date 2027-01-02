@@ -1,4 +1,5 @@
-import { Check, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { Check, Monitor, Moon, ShieldCheck, SlidersHorizontal, Sun } from 'lucide-react';
+import { useThemeMode, type ThemePreference } from '../../theme';
 import type { TaskStatus } from '../../types';
 import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/v2DemoData';
 
@@ -87,9 +88,9 @@ export function TodayFocusView({
             aria-label={isCompleted ? `标记「${task.title}」为未完成` : `标记「${task.title}」为已完成`}
             className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors"
             style={{
-              backgroundColor: isCompleted ? 'var(--m3-success)' : 'transparent',
+              backgroundColor: isCompleted ? 'var(--gr-success)' : 'transparent',
               border: `1.5px solid ${st.dot}`,
-              color: '#ffffff',
+              color: 'var(--gr-on-accent)',
             }}
           >
             {isCompleted && <Check className="h-2.5 w-2.5 stroke-[3]" />}
@@ -149,90 +150,85 @@ export function TodayFocusView({
   );
 }
 
-interface SettingsV2ViewProps {
-  skin: 'aurora' | 'cyber' | 'blueprint' | 'frost';
-  onSelectSkin: (skin: 'aurora' | 'cyber' | 'blueprint' | 'frost') => void;
-}
-
-const SETTINGS_SKINS: Array<{
-  id: 'aurora' | 'cyber' | 'blueprint' | 'frost';
+const THEME_MODES: Array<{
+  id: ThemePreference;
   label: string;
   desc: string;
-  dot: string;
+  icon: typeof Sun;
 }> = [
-  { id: 'aurora', label: '深空极光', desc: '深蓝极光玻璃态', dot: '#3b82f6' },
-  { id: 'cyber', label: '赛博量子', desc: '紫粉霓虹空间光感', dot: '#a855f7' },
-  { id: 'blueprint', label: '工程蓝图', desc: 'CAD 精密网格制图', dot: '#38bdf8' },
-  { id: 'frost', label: '晶透极昼', desc: '高透亮色玻璃', dot: '#e2e8f0' },
+  { id: 'light', label: '浅色（默认）', desc: '高可读纸感白底，适合日常读写与排期', icon: Sun },
+  { id: 'dark', label: '深色', desc: '低眩光深灰层级，对比度 ≥ 4.5:1', icon: Moon },
+  { id: 'system', label: '跟随系统', desc: '自动匹配操作系统深浅模式', icon: Monitor },
 ];
 
-export function SettingsV2View({ skin, onSelectSkin }: SettingsV2ViewProps) {
+export function SettingsV2View() {
+  const { preference, setPreference } = useThemeMode();
+
   return (
     <div className="gr-v2-scroll h-full overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-[680px] space-y-5">
         <header className="space-y-1">
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">设置</h1>
-          <p className="text-xs text-[var(--m3-on-surface-muted)]">管理视觉皮肤主题、每周时间预算与规划保护规则。</p>
+          <p className="text-xs text-[var(--gr-text-muted)]">管理外观主题、默认周预算与规划保护规则（即选即生效）。</p>
         </header>
 
-        <div className="gr-v2-card space-y-3 rounded-2xl px-5 py-4">
+        <section className="gr-v2-card space-y-3 rounded-[var(--gr-r-lg)] px-5 py-4">
           <div>
-            <p className="text-[14.5px] font-medium">视觉皮肤引擎（4 套预设）</p>
-            <p className="mt-0.5 text-xs text-[var(--m3-on-surface-muted)]">
-              当前皮肤：{SETTINGS_SKINS.find((s) => s.id === skin)?.label ?? '深空极光'}
+            <p className="text-[14.5px] font-semibold text-[var(--gr-text)]">外观主题</p>
+            <p className="mt-0.5 text-xs text-[var(--gr-text-muted)]">
+              当前模式：{THEME_MODES.find((item) => item.id === preference)?.label ?? '跟随系统'}
             </p>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {SETTINGS_SKINS.map((item) => {
-              const active = skin === item.id;
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {THEME_MODES.map((item) => {
+              const active = preference === item.id;
+              const Icon = item.icon;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => onSelectSkin(item.id)}
-                  className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-left transition-all"
+                  aria-pressed={active}
+                  onClick={() => setPreference(item.id)}
+                  className="flex items-start gap-2.5 rounded-[var(--gr-r-md)] border px-3 py-2.5 text-left transition-colors duration-[var(--gr-duration-fast)] ease-[var(--gr-ease-breath)]"
                   style={{
-                    backgroundColor: active ? 'var(--m3-primary-container)' : 'var(--m3-sidebar)',
-                    border: active ? '1px solid var(--m3-primary)' : '1px solid var(--m3-hairline)',
+                    backgroundColor: active ? 'var(--gr-accent-soft)' : 'var(--gr-surface-subtle)',
+                    borderColor: active ? 'var(--gr-accent)' : 'var(--gr-border)',
                   }}
                 >
-                  <span className="h-4 w-4 shrink-0 rounded-full" style={{ backgroundColor: item.dot }} />
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gr-accent)]" />
                   <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-[var(--m3-on-surface)]">{item.label}</p>
-                    <p className="text-[11px] text-[var(--m3-on-surface-muted)]">{item.desc}</p>
+                    <p className="text-[13px] font-semibold text-[var(--gr-text)]">{item.label}</p>
+                    <p className="mt-0.5 text-[11px] leading-snug text-[var(--gr-text-muted)]">{item.desc}</p>
                   </div>
                 </button>
               );
             })}
           </div>
-        </div>
+        </section>
 
-        <div className="gr-v2-card space-y-3 rounded-2xl px-5 py-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-medium">
-            <SlidersHorizontal className="h-4 w-4 text-[var(--m3-primary)]" />
-            <span>默认周预算与临期提醒</span>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl bg-[var(--m3-sidebar)] px-4 py-3" style={{ border: '1px solid var(--m3-hairline)' }}>
-              <p className="text-xs text-[var(--m3-on-surface-muted)]">每周默认可用上限</p>
-              <p className="gr-v2-nums mt-1 text-[14.5px] font-semibold">300 分钟 / 周</p>
+        <section className="gr-v2-card divide-y divide-[var(--gr-border)] rounded-[var(--gr-r-lg)] px-5">
+          <div className="flex items-center justify-between gap-4 py-3.5">
+            <div className="flex items-center gap-2 text-[13.5px] font-medium text-[var(--gr-text)]">
+              <SlidersHorizontal className="h-4 w-4 text-[var(--gr-accent)]" />
+              <span>每周默认可用上限</span>
             </div>
-            <div className="rounded-xl bg-[var(--m3-sidebar)] px-4 py-3" style={{ border: '1px solid var(--m3-hairline)' }}>
-              <p className="text-xs text-[var(--m3-on-surface-muted)]">临期提醒窗口</p>
-              <p className="gr-v2-nums mt-1 text-[14.5px] font-semibold">提前 3 天提醒</p>
-            </div>
+            <span className="gr-v2-nums text-[14px] font-semibold text-[var(--gr-text)]">300 分钟 / 周</span>
           </div>
-        </div>
+          <div className="flex items-center justify-between gap-4 py-3.5">
+            <span className="text-[13.5px] font-medium text-[var(--gr-text)]">临期提醒窗口</span>
+            <span className="gr-v2-nums text-[14px] font-semibold text-[var(--gr-text)]">提前 3 天提醒</span>
+          </div>
+        </section>
 
-        <div className="gr-v2-card space-y-2 rounded-2xl px-5 py-4">
-          <div className="flex items-center gap-2 text-[14.5px] font-medium">
-            <ShieldCheck className="h-4 w-4 text-[var(--m3-success)]" />
+        <section className="gr-v2-card space-y-2 rounded-[var(--gr-r-lg)] px-5 py-4">
+          <div className="flex items-center gap-2 text-[14.5px] font-semibold text-[var(--gr-text)]">
+            <ShieldCheck className="h-4 w-4 text-[var(--gr-success)]" />
             <span>排期保护规则</span>
           </div>
-          <p className="text-xs leading-relaxed text-[var(--m3-on-surface-variant)]">
-            助手的所有排期调整与新增任务均先在时间轴上生成变更预览；未经你点击「应用变更」，不会改动当前计划，且永久保留已完成任务与历史执行记录。
+          <p className="text-xs leading-relaxed text-[var(--gr-text-secondary)]">
+            所有排期调整与新增任务均先在时间轴上生成变更预览；未经你点击「应用变更」，不会改动当前计划，且永久保留已完成任务与历史执行记录。
           </p>
-        </div>
+        </section>
       </div>
     </div>
   );
