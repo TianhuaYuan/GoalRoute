@@ -1,11 +1,26 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../data/source', () => ({ DATA_SOURCE: 'api', IS_API: true }));
 
 import { DemoSessionProvider } from '../../session';
 import { LoginPage } from './LoginPage';
+
+beforeAll(() => {
+  if (!window.matchMedia) {
+    window.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+  }
+});
 
 afterEach(cleanup);
 
@@ -45,5 +60,19 @@ describe('LoginPage（api 模式）', () => {
     fireEvent.change(password, { target: { value: 'x' } });
     expect(password.getAttribute('aria-invalid')).toBeNull();
     expect(screen.queryByText('填写密码')).toBeNull();
+  });
+
+  it('支持密码可见性切换并保持标题与主题切换入口可用', () => {
+    renderPage();
+
+    expect(document.title).toBe('登录 · GoalRoute');
+    const password = screen.getByLabelText('密码') as HTMLInputElement;
+    expect(password.type).toBe('password');
+
+    const toggle = screen.getByRole('button', { name: '显示密码' });
+    fireEvent.click(toggle);
+    expect(password.type).toBe('text');
+    expect(screen.getByRole('button', { name: '隐藏密码' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /切换至.*模式/ })).toBeTruthy();
   });
 });

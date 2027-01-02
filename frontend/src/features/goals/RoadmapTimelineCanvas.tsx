@@ -747,7 +747,11 @@ export function RoadmapTimelineCanvas({
                               <div className="relative flex items-center">
                                 {showOrigBar && (
                                   <div
-                                    className="group/bar absolute z-20 flex h-8 items-center justify-between gap-1 overflow-hidden rounded-lg px-2.5 text-[11.5px] font-medium transition-all duration-200"
+                                    className={`group/bar absolute z-20 flex h-8 items-center gap-1 overflow-hidden rounded-lg text-[11.5px] font-medium transition-all duration-200 ${
+                                      isCompleted
+                                        ? 'min-w-[68px] justify-center px-2'
+                                        : 'justify-between px-2.5'
+                                    }`}
                                     style={{
                                       ...spanStyle(origSpan.startIdx, origSpan.endIdx),
                                       backgroundColor:
@@ -790,7 +794,7 @@ export function RoadmapTimelineCanvas({
                                       </button>
                                     )}
 
-                                    <span className="gr-v2-nums truncate">
+                                    <span className={`gr-v2-nums ${isCompleted ? 'whitespace-nowrap' : 'truncate'}`}>
                                       {ghostUpdate && mode === 'compare'
                                         ? `原 ${formatShortDate(task.dueDate)}`
                                         : isCompleted

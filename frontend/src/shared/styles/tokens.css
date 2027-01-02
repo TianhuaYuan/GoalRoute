@@ -72,10 +72,10 @@
   --gr-on-accent: oklch(0.14 0.014 262);
 
   /* Micro Keycap Tokens */
-  --gr-kbd-bg: oklch(0.245 0.014 262);
-  --gr-kbd-border: oklch(1 0 0 / 0.2);
-  --gr-kbd-fg: oklch(0.84 0.01 262);
-  --gr-kbd-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 1px 0 oklch(0 0 0 / 0.35);
+  --gr-kbd-bg: oklch(0.25 0.014 262);
+  --gr-kbd-border: oklch(1 0 0 / 0.24);
+  --gr-kbd-fg: oklch(0.89 0.01 262);
+  --gr-kbd-shadow: inset 0 1px 0 oklch(1 0 0 / 0.16), 0 1px 0 oklch(0 0 0 / 0.4);
 
   /* 1px Hairline Borders & Zenith Inner Specular Highlight */
   --gr-border: oklch(1 0 0 / 0.08);
@@ -202,6 +202,9 @@
   --gr-shadow-popover:
     inset 0 1px 0 oklch(1 0 0 / 0.1), 0 20px 48px -12px oklch(0 0 0 / 0.65),
     0 0 0 1px oklch(1 0 0 / 0.1);
+  --gr-shadow-drawer:
+    inset 0 1px 0 oklch(1 0 0 / 0.11), -16px 0 42px -12px oklch(0 0 0 / 0.56),
+    0 20px 48px -12px oklch(0 0 0 / 0.62);
   --gr-shadow-float: var(--gr-shadow-popover);
 
   /* Motion Easing & Duration Tokens */
@@ -257,10 +260,10 @@
   --gr-on-accent: oklch(0.99 0 0);
 
   /* Micro Keycap Tokens */
-  --gr-kbd-bg: oklch(0.955 0.005 258);
-  --gr-kbd-border: rgba(15, 23, 42, 0.18);
-  --gr-kbd-fg: oklch(0.36 0.015 262);
-  --gr-kbd-shadow: inset 0 1px 0 oklch(1 0 0 / 0.95), 0 1px 0 rgba(15, 23, 42, 0.06);
+  --gr-kbd-bg: oklch(0.968 0.004 258);
+  --gr-kbd-border: rgba(15, 23, 42, 0.22);
+  --gr-kbd-fg: oklch(0.3 0.015 262);
+  --gr-kbd-shadow: inset 0 1px 0 oklch(1 0 0 / 0.98), 0 1px 0 rgba(15, 23, 42, 0.08);
 
   /* Hairlines & Inner Specular Highlight */
   --gr-border: rgba(15, 23, 42, 0.08);
@@ -371,8 +374,11 @@
     var(--gr-specular-top), 0 0 0 1px rgba(15, 23, 42, 0.06),
     0 3px 10px -2px rgba(15, 23, 42, 0.08);
   --gr-shadow-popover:
-    var(--gr-specular-top), 0 0 0 1px rgba(15, 23, 42, 0.06),
-    0 18px 40px -12px rgba(15, 23, 42, 0.16);
+    var(--gr-specular-top), 0 0 0 1px rgba(15, 23, 42, 0.08),
+    0 18px 40px -12px rgba(15, 23, 42, 0.18);
+  --gr-shadow-drawer:
+    var(--gr-specular-top), 0 0 0 1px rgba(15, 23, 42, 0.1),
+    -14px 0 36px -10px rgba(15, 23, 42, 0.18), 0 22px 48px -14px rgba(15, 23, 42, 0.16);
   --gr-shadow-float: var(--gr-shadow-popover);
 
   --gr-chart-1: oklch(0.51 0.138 218);
@@ -556,12 +562,28 @@
   }
 
   .gr-btn-ai:disabled {
-    opacity: 0.58;
+    opacity: 1;
+    color: var(--gr-text-secondary);
     cursor: not-allowed;
   }
 
+  .gr-btn-ai:disabled::before {
+    background: var(--gr-surface-subtle);
+    border: 1px solid var(--gr-border-strong);
+    box-shadow: none;
+  }
+
   .gr-btn-ai:disabled::after {
-    opacity: 0.1;
+    opacity: 0;
+  }
+
+  /* Safe bottom inset when DirectorBar floating dock is expanded */
+  .gr-v2[data-director-open='true'] .gr-director-pad {
+    padding-bottom: 7.5rem;
+  }
+
+  .gr-v2[data-director-open='true'] .gr-route-footer {
+    padding-bottom: 6.75rem;
   }
 
   /* Semantic 1px Glow Border Card Helper (with optional CSS pointer spotlight vars) */

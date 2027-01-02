@@ -300,7 +300,7 @@ export function LivingRouteView({
         <LearningRoutePanel goal={goal} tasks={tasks} dark={dark} />
       )}
 
-      <footer className="shrink-0 border-t border-[var(--gr-border)] bg-[var(--gr-surface)]/85 px-4 py-2.5 sm:px-7">
+      <footer className="gr-route-footer shrink-0 border-t border-[var(--gr-border)] bg-[var(--gr-surface)]/85 px-4 py-2.5 sm:px-7">
         <div className="mx-auto max-w-[920px] space-y-2">
           {copilotReply && (
             <div className="flex items-start justify-between gap-3 rounded-[var(--gr-r-md)] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-4 py-2 text-[13px] leading-relaxed text-[var(--gr-text)]">

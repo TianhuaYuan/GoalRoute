@@ -7,7 +7,9 @@ import {
   CalendarDays,
   CalendarRange,
   CheckCircle2,
+  Clapperboard,
   Cpu,
+  DatabaseZap,
   GitBranch,
   GitCompare,
   History,
@@ -42,6 +44,7 @@ export interface CommandPaletteProps {
   selectedTask: V2TaskItem | null;
   hasPendingProposal: boolean;
   copilotOpen: boolean;
+  directorOpen?: boolean;
   onClose: () => void;
   onSelectGoal: (goalId: string) => void;
   onSelectTask: (taskId: string) => void;
@@ -53,6 +56,8 @@ export interface CommandPaletteProps {
   onOpenStudioView: (view: GlassboxStudioView) => void;
   onOpenAgentHubTab: (tab: AgentHubTab) => void;
   onToggleCopilot: () => void;
+  onToggleDirector?: () => void;
+  onSeedDemoData?: () => void;
   onToggleTheme: () => void;
   onApplyProposal: () => void;
   onNewChat: () => void;
@@ -70,8 +75,7 @@ const ITEM_CLASS =
 const GROUP_CLASS =
   'mt-2 first:mt-0 [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.06em] [&_[cmdk-group-heading]]:text-[var(--gr-text-muted)]';
 
-const KBD_CLASS =
-  'gr-kbd gr-v2-mono inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[5px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface-subtle)] px-1 text-[10px] leading-none text-[var(--gr-text-secondary)]';
+const KBD_CLASS = 'gr-kbd gr-v2-mono text-[10px]';
 
 export function CommandPalette({
   open,
@@ -81,6 +85,7 @@ export function CommandPalette({
   selectedTask,
   hasPendingProposal,
   copilotOpen,
+  directorOpen = false,
   onClose,
   onSelectGoal,
   onSelectTask,
@@ -92,6 +97,8 @@ export function CommandPalette({
   onOpenStudioView,
   onOpenAgentHubTab,
   onToggleCopilot,
+  onToggleDirector,
+  onSeedDemoData,
   onToggleTheme,
   onApplyProposal,
   onNewChat,
@@ -125,7 +132,7 @@ export function CommandPalette({
             transition={GR_REDUCED_FADE}
             aria-label="关闭命令面板"
             onClick={onClose}
-            className="fixed inset-0 bg-[var(--gr-overlay)]"
+            className="fixed inset-0 bg-[var(--gr-overlay)] backdrop-blur-[2px]"
           />
 
           <motion.div
@@ -261,6 +268,34 @@ export function CommandPalette({
                         <span>新建规划对话</span>
                       </span>
                       <span className="text-[11px] text-[var(--gr-text-muted)]">副驾</span>
+                    </Command.Item>
+                  )}
+                  {onToggleDirector && (
+                    <Command.Item
+                      value="开启答辩导览模式 关闭答辩导览模式 答辩导览 导演条 director tour demo"
+                      onSelect={() => run(onToggleDirector)}
+                      className={ITEM_CLASS}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Clapperboard className="h-4 w-4 text-[var(--gr-cyan,var(--gr-accent))]" />
+                        <span>{directorOpen ? '关闭答辩导览模式' : '开启答辩导览模式'}</span>
+                      </span>
+                      <span className="text-[11px] text-[var(--gr-text-muted)]">
+                        {directorOpen ? '运行中' : '6 步导览'}
+                      </span>
+                    </Command.Item>
+                  )}
+                  {onSeedDemoData && (
+                    <Command.Item
+                      value="载入 2.0 演示数据 重置演示数据 seed demo data"
+                      onSelect={() => run(onSeedDemoData)}
+                      className={ITEM_CLASS}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <DatabaseZap className="h-4 w-4 text-[var(--gr-ai,var(--gr-violet))]" />
+                        <span>载入 2.0 演示数据</span>
+                      </span>
+                      <span className="text-[11px] text-[var(--gr-text-muted)]">一键预置</span>
                     </Command.Item>
                   )}
                   <Command.Item

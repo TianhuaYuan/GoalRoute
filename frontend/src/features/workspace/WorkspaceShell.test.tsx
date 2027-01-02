@@ -313,4 +313,61 @@ describe('WorkspaceShell 2.0 (Bento Cockpit + Living Route & Calendar + Studio/H
     expect(extraTask).not.toBeNull();
     expect(ghost?.style.transform).not.toBe(extraTask?.style.transform);
   });
+
+  it('opens DirectorBar via top bar capsule, ?director=1 deep link, and ⌘K, and drives all 6 defense tour steps + copilot handoff', async () => {
+    renderWorkspace(['/?director=1']);
+
+    // ?director=1 opens DirectorBar immediately and syncs document.title
+    expect(screen.getByLabelText('答辩导览控制条')).toBeTruthy();
+    expect(document.title).toBe('今日驾驶舱 · GoalRoute 2.0');
+
+    // Top bar toggle closes and re-opens DirectorBar
+    fireEvent.click(screen.getByRole('button', { name: '关闭答辩导览' }));
+    await waitFor(() => {
+      expect(screen.queryByLabelText('答辩导览控制条')).toBeNull();
+    });
+
+    // ⌘K opens DirectorBar via 「开启答辩导览模式」 and also exposes 「载入 2.0 演示数据」
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    expect(screen.getByText('载入 2.0 演示数据')).toBeTruthy();
+    fireEvent.click(screen.getByText('开启答辩导览模式'));
+    await waitFor(() => {
+      expect(screen.getByLabelText('答辩导览控制条')).toBeTruthy();
+    });
+
+    // Step 02: 路线星图 & 全局日历 + sub-view switch
+    fireEvent.click(screen.getByRole('button', { name: '02 路线星图 & 全局日历' }));
+    expect(screen.getByLabelText('交互式路线星图画布')).toBeTruthy();
+    expect(document.title).toBe('路线与日历 · GoalRoute 2.0');
+    fireEvent.click(screen.getByRole('button', { name: '全局日历' }));
+    expect(screen.getByRole('tab', { name: '全局日历' }).getAttribute('aria-selected')).toBe('true');
+
+    // Step 03: 白盒拓扑 & 红蓝审稿庭 + sub-action opens right 380px AI copilot split
+    fireEvent.click(screen.getByRole('button', { name: '03 白盒拓扑 & 红蓝审稿庭' }));
+    expect(screen.getByLabelText('白盒可视化演播室')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '联动 AI 副驾' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('AI 副驾分屏')).toBeTruthy();
+    });
+
+    // Step 04: 沙盘 & MUS X-Ray
+    fireEvent.click(screen.getByRole('button', { name: '04 沙盘 & MUS X-Ray' }));
+    fireEvent.click(screen.getByRole('button', { name: 'MUS 冲突' }));
+    expect(screen.getByText(/MUS · Minimal/)).toBeTruthy();
+
+    // Step 05: 时光机 & Diff 落锁
+    fireEvent.click(screen.getByRole('button', { name: '05 时光机 & Diff 落锁' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Diff 审查' }));
+    expect(screen.getAllByText('Diff 审查库').length).toBeGreaterThan(0);
+
+    // Step 06: 认知记忆 & 微信/遥测
+    fireEvent.click(screen.getByRole('button', { name: '06 认知记忆 & 微信/遥测' }));
+    expect(screen.getByLabelText('个人智能体中枢')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '微信模拟' }));
+    expect(screen.getAllByText('微信模拟器').length).toBeGreaterThan(0);
+
+    // Step 01: Back to Today Bento
+    fireEvent.click(screen.getByRole('button', { name: '01 今日 Bento 速记' }));
+    expect(screen.getByRole('heading', { name: '今日驾驶舱' })).toBeTruthy();
+  });
 });

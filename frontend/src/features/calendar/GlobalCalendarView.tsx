@@ -516,6 +516,7 @@ export function GlobalCalendarView({
     const isBlocked = task?.status === 'BLOCKED';
     const isInProgress = task?.status === 'IN_PROGRESS';
     const isTimeGrid = info.view.type === 'timeGridWeek';
+    const isCompactTimeGrid = isTimeGrid && (task?.plannedMinutes ?? 60) <= 60;
 
     const style = {
       '--event-bar': palette.bar,
@@ -530,30 +531,38 @@ export function GlobalCalendarView({
         aria-label={`${task?.goalTitle ?? '目标'} · ${info.event.title} · ${task?.plannedMinutes ?? 0} 分钟`}
         className={`gr-fc-event-pill ${isSelected ? 'gr-fc-event-pill--selected' : ''} ${
           isCompleted ? 'gr-fc-event-pill--completed' : ''
-        } ${isTimeGrid ? 'gr-fc-event-pill--timegrid' : ''}`}
+        } ${
+          isCompactTimeGrid
+            ? 'gr-fc-event-pill--timegrid-compact'
+            : isTimeGrid
+              ? 'gr-fc-event-pill--timegrid'
+              : ''
+        }`}
         style={style}
       >
         <div
-          className={`flex min-w-0 gap-1.5 ${
-            isTimeGrid ? 'w-full items-start' : 'flex-1 items-center'
+          className={`flex min-w-0 flex-1 gap-1.5 ${
+            isTimeGrid && !isCompactTimeGrid ? 'items-start' : 'items-center'
           }`}
         >
           {isCompleted ? (
             <Check
               aria-hidden="true"
-              className={`h-3 w-3 shrink-0 ${isTimeGrid ? 'mt-0.5' : ''}`}
+              className={`h-3 w-3 shrink-0 ${isTimeGrid && !isCompactTimeGrid ? 'mt-0.5' : ''}`}
               style={{ color: 'var(--gr-success)' }}
             />
           ) : isBlocked ? (
             <AlertTriangle
               aria-hidden="true"
-              className={`h-3 w-3 shrink-0 ${isTimeGrid ? 'mt-0.5' : ''}`}
+              className={`h-3 w-3 shrink-0 ${isTimeGrid && !isCompactTimeGrid ? 'mt-0.5' : ''}`}
               style={{ color: 'var(--gr-danger)' }}
             />
           ) : (
             <span
               aria-hidden="true"
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${isTimeGrid ? 'mt-1.5' : ''}`}
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                isTimeGrid && !isCompactTimeGrid ? 'mt-1.5' : ''
+              }`}
               style={{
                 backgroundColor: isInProgress ? palette.bar : 'var(--gr-text-muted)',
               }}
@@ -561,7 +570,9 @@ export function GlobalCalendarView({
           )}
           <span
             className={`min-w-0 flex-1 font-medium ${
-              isTimeGrid ? 'line-clamp-2 whitespace-normal break-words leading-snug' : 'truncate'
+              isTimeGrid && !isCompactTimeGrid
+                ? 'line-clamp-2 whitespace-normal break-words leading-snug'
+                : 'truncate'
             } ${isCompleted ? 'line-through opacity-75' : ''}`}
           >
             {info.event.title}
@@ -569,7 +580,9 @@ export function GlobalCalendarView({
         </div>
 
         <span
-          className="gr-v2-nums shrink-0 text-[10.5px] font-semibold"
+          className={`gr-v2-nums shrink-0 text-[10.5px] font-semibold leading-none ${
+            isTimeGrid && !isCompactTimeGrid ? 'mt-0.5' : ''
+          }`}
           style={{ color: palette.ink }}
         >
           {task?.plannedMinutes ?? 30}m
@@ -610,7 +623,7 @@ export function GlobalCalendarView({
       aria-label="跨目标全局日历"
       data-theme={dark ? 'dark' : 'light'}
       data-color-scheme={dark ? 'dark' : 'light'}
-      className="gr-global-calendar gr-v2-scroll flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-4 sm:px-6"
+      className="gr-global-calendar gr-v2-scroll gr-director-pad flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 py-4 sm:px-6"
     >
       {/* Top Toolbar: Period Navigation + View Switcher */}
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -748,7 +761,15 @@ export function GlobalCalendarView({
           >
             <Layers className="h-3 w-3" />
             <span>全部目标</span>
-            <span className="gr-v2-nums rounded-full bg-black/10 px-1.5 py-0.2 text-[10.5px] font-semibold">
+            <span
+              className="gr-v2-nums rounded-full border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-1.5 py-0.5 text-[10.5px] font-semibold"
+              style={{
+                color:
+                  selectedGoalIds.size === 0
+                    ? 'var(--gr-text)'
+                    : 'var(--gr-text-secondary)',
+              }}
+            >
               {mergedTasks.length}
             </span>
           </button>
@@ -877,11 +898,7 @@ export function GlobalCalendarView({
                 type="button"
                 onClick={() => handleJumpToWeek(week.weekStart)}
                 aria-label={`跳转到 ${formatWeekShort(week.weekStart)} 周，计划 ${filteredPlanned} / ${week.totalCapacityMinutes} 分钟`}
-                className="group flex flex-col gap-1.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[var(--gr-surface-hover)]"
-                style={{
-                  backgroundColor: 'var(--bg-elevated, var(--gr-surface-subtle))',
-                  border: '1px solid var(--gr-border)',
-                }}
+                className="group flex flex-col gap-1.5 rounded-xl border border-[var(--gr-border)] bg-[var(--bg-elevated,var(--gr-surface-subtle))] px-3 py-2 text-left transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)]"
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="gr-v2-nums text-[11.5px] font-medium text-[var(--gr-text)]">
