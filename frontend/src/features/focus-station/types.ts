@@ -4,7 +4,7 @@ export type FocusStationTab = 'pod' | 'atlas' | 'ecosystem';
 
 export type FocusPresetMinutes = 5 | 25 | 45;
 
-export type AmbientSoundKind = 'off' | 'rain' | 'white';
+export type AmbientSoundKind = 'off' | 'rain' | 'white' | 'cafe';
 
 export interface FocusMicroStep {
   id: string;
@@ -52,15 +52,29 @@ export interface FocusHeatmapDay {
   sessions: number;
 }
 
+export interface WeeklyBriefMetrics {
+  totalPlannedMinutes: number;
+  totalActualMinutes: number;
+  completedTasks: number;
+  blockedTasks: number;
+  optimismRatio: number;
+  streakDays: number;
+}
+
 export interface WeeklyBriefData {
   weekLabel: string;
+  periodLabel: string;
   generatedAt: string;
   totalFocusMinutes: number;
+  totalPlannedMinutes: number;
   completedSessions: number;
   completedTasks: number;
+  blockedTasks: number;
+  optimismRatio: number;
   streakDays: number;
   topFocusWindow: string;
   highlights: string[];
+  risks: string[];
   nextWeekFocus: string[];
   sankey: {
     nodes: SankeyNodeItem[];
@@ -72,8 +86,48 @@ export interface WeeklyBriefData {
 
 export interface WeeklyBriefResult {
   data: WeeklyBriefData;
-  source: 'api' | 'demo';
+  source: 'api' | 'empty';
   notice?: string;
+}
+
+export interface UpcomingGoalOption {
+  id: string;
+  title: string;
+  category?: string;
+  taskCount: number;
+  completedTaskCount: number;
+  progressPercent: number;
+}
+
+export interface UpcomingScheduleItem {
+  id: string;
+  taskId: string;
+  goalId: string;
+  goalTitle: string;
+  stageTitle?: string;
+  title: string;
+  status: string;
+  dueDate?: string | null;
+  dayLabel: string;
+  timeRange: string;
+  durationMinutes: number;
+  priority?: string;
+}
+
+export interface UpcomingScheduleResult {
+  goals: UpcomingGoalOption[];
+  items: UpcomingScheduleItem[];
+  source: 'api' | 'empty';
+  notice?: string;
+}
+
+export interface CalendarTokenResult {
+  tokenId: string;
+  name: string;
+  scope: string;
+  tokenPrefix: string;
+  plainToken: string;
+  createdAt?: string;
 }
 
 export interface GitHubPulledCommit {
@@ -91,16 +145,35 @@ export interface GitHubPullResult {
   username: string;
   pulledAt: string;
   commits: GitHubPulledCommit[];
-  source: 'api' | 'demo';
+  source: 'api' | 'github_live' | 'fallback';
+  fetched?: number;
+  stagedNew?: number;
+  duplicates?: number;
   notice?: string;
 }
 
 export interface CalendarExportResult {
   filename: string;
   eventCount: number;
-  source: 'api' | 'demo';
+  source: 'api';
   icsContent: string;
+  goalIds?: string[];
   notice?: string;
+}
+
+export interface GrowthPosterGoalProgress {
+  title: string;
+  minutes: number;
+  completedMinutes: number;
+  progressPercent: number;
+}
+
+export interface GrowthPosterModalProps {
+  open: boolean;
+  onClose: () => void;
+  brief: WeeklyBriefData;
+  initialTheme?: FocusThemeMode;
+  goalProgress?: GrowthPosterGoalProgress[];
 }
 
 export interface DeepFocusPodProps {
@@ -117,6 +190,7 @@ export interface GrowthAtlasPanelProps {
   goalId?: string;
   theme?: FocusThemeMode;
   recentSessions?: FocusSessionRecord[];
+  onStartFocusRequest?: () => void;
 }
 
 export interface EcosystemSyncPanelProps {

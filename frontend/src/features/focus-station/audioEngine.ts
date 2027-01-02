@@ -146,7 +146,67 @@ function createRainDropletBuffer(ctx: AudioContext, durationSeconds: number): Au
 }
 
 /**
+ * Generates a warm indoor wooden-room texture buffer for the 'cafe' soundscape:
+ * soft low-mid diffused room swells with gentle stereo spatial spread and zero harsh transients.
+ */
+function createCafeRoomTextureBuffer(ctx: AudioContext, durationSeconds: number): AudioBuffer {
+  const sampleRate = ctx.sampleRate || 44100;
+  const frameCount = Math.max(1024, Math.floor(sampleRate * durationSeconds));
+  const buffer = ctx.createBuffer(2, frameCount, sampleRate);
+  const left = buffer.getChannelData(0);
+  const right = buffer.getChannelData(1);
+
+  // Soft vocal-formant-like room murmur swells (never intelligible, purely warm presence)
+  const swellCount = Math.max(14, Math.floor(durationSeconds * 3.5));
+  for (let s = 0; s < swellCount; s += 1) {
+    const startFrame = Math.floor(Math.random() * frameCount);
+    const swellLength = Math.floor(sampleRate * (0.28 + Math.random() * 0.55));
+    const amplitude = 0.05 + Math.random() * 0.08;
+    const pan = 0.18 + Math.random() * 0.64;
+    const leftGain = Math.cos(pan * Math.PI * 0.5) * amplitude;
+    const rightGain = Math.sin(pan * Math.PI * 0.5) * amplitude;
+    let lpState = 0;
+    const alpha = 0.06 + Math.random() * 0.06;
+
+    for (let i = 0; i < swellLength; i += 1) {
+      const idx = (startFrame + i) % frameCount;
+      const t = i / swellLength;
+      // Smooth Hann-like envelope for warm wooden room diffusion.
+      const env = Math.sin(t * Math.PI) ** 1.6;
+      const raw = Math.random() * 2 - 1;
+      lpState = lpState + alpha * (raw - lpState);
+      left[idx] += lpState * env * leftGain;
+      right[idx] += lpState * env * rightGain;
+    }
+  }
+
+  // Ultra-subtle wooden/ceramic room resonance hints (soft warm decays)
+  const accentCount = Math.max(4, Math.floor(durationSeconds * 0.85));
+  for (let a = 0; a < accentCount; a += 1) {
+    const startFrame = Math.floor(Math.random() * frameCount);
+    const decayLength = Math.floor(sampleRate * (0.045 + Math.random() * 0.06));
+    const freq = 360 + Math.random() * 340;
+    const amplitude = 0.018 + Math.random() * 0.02;
+    const pan = 0.25 + Math.random() * 0.5;
+    const leftGain = Math.cos(pan * Math.PI * 0.5) * amplitude;
+    const rightGain = Math.sin(pan * Math.PI * 0.5) * amplitude;
+
+    for (let i = 0; i < decayLength; i += 1) {
+      const idx = (startFrame + i) % frameCount;
+      const progress = i / decayLength;
+      const env = Math.sin(Math.min(1, progress * 8) * Math.PI * 0.5) * Math.exp(-progress * 6.2);
+      const tone = Math.sin((2 * Math.PI * freq * i) / sampleRate) * env;
+      left[idx] += tone * leftGain;
+      right[idx] += tone * rightGain;
+    }
+  }
+
+  return buffer;
+}
+
+/**
  * Pure Web Audio API ambient sound synthesizer for DeepFocusPod.
+ * Supports: off | rain | white | cafe.
  * Zero external audio assets; degrades safely in jsdom / headless environments.
  */
 export class FocusAmbientAudioEngine {
@@ -164,6 +224,8 @@ export class FocusAmbientAudioEngine {
   private cachedWhiteBuffer: AudioBuffer | null = null;
   private cachedRainWashBuffer: AudioBuffer | null = null;
   private cachedRainDropsBuffer: AudioBuffer | null = null;
+  private cachedCafeBedBuffer: AudioBuffer | null = null;
+  private cachedCafeRoomBuffer: AudioBuffer | null = null;
 
   constructor(options?: FocusAudioEngineOptions) {
     this.volume = clampVolume(options?.initialVolume ?? DEFAULT_VOLUME);
@@ -301,6 +363,8 @@ export class FocusAmbientAudioEngine {
     this.cachedWhiteBuffer = null;
     this.cachedRainWashBuffer = null;
     this.cachedRainDropsBuffer = null;
+    this.cachedCafeBedBuffer = null;
+    this.cachedCafeRoomBuffer = null;
 
     if (this.ctx) {
       const closingCtx = this.ctx;
@@ -316,7 +380,6 @@ export class FocusAmbientAudioEngine {
   }
 
   private computeMasterGain(volume: number): number {
-    // Mild perceptual curve so lower volume slider positions feel fine-grained.
     const curved = Math.pow(clampVolume(volume), 1.35);
     return curved * MASTER_HEADROOM_SCALE;
   }
@@ -367,6 +430,9 @@ export class FocusAmbientAudioEngine {
     try {
       if (kind === 'white') {
         return this.buildSoftWhiteNoiseLayer(ctx, destination);
+      }
+      if (kind === 'cafe') {
+        return this.buildCafeAmbienceLayer(ctx, destination);
       }
       return this.buildGentleRainLayer(ctx, destination);
     } catch {
@@ -423,7 +489,6 @@ export class FocusAmbientAudioEngine {
     layerGain.gain.setValueAtTime(0, now);
     layerGain.connect(destination);
 
-    // Layer 1: soft steady rain wash with slow organic breathing modulation.
     const washSource = ctx.createBufferSource();
     washSource.buffer = this.cachedRainWashBuffer;
     washSource.loop = true;
@@ -456,7 +521,6 @@ export class FocusAmbientAudioEngine {
     washLowpass.connect(washGain);
     washGain.connect(layerGain);
 
-    // Layer 2: subtle high-mid droplet texture on a non-commensurate loop length.
     const dropSource = ctx.createBufferSource();
     dropSource.buffer = this.cachedRainDropsBuffer;
     dropSource.loop = true;
@@ -487,6 +551,108 @@ export class FocusAmbientAudioEngine {
         dropSource,
         dropBandpass,
         dropGain,
+        layerGain,
+      ],
+      cleanupTimer: null,
+    };
+  }
+
+  /**
+   * Warm indoor cafe ambience: low-frequency wooden room warmth + subtle diffused
+   * acoustic murmur & soft reverb-like bandpass filtering, zero external files.
+   */
+  private buildCafeAmbienceLayer(ctx: AudioContext, destination: GainNode): ActiveAudioLayer {
+    if (!this.cachedCafeBedBuffer) {
+      this.cachedCafeBedBuffer = createSeamlessPinkNoiseBuffer(ctx, 4.9, { warmSlope: 0.48 });
+    }
+    if (!this.cachedCafeRoomBuffer) {
+      this.cachedCafeRoomBuffer = createCafeRoomTextureBuffer(ctx, 6.3);
+    }
+
+    const now = ctx.currentTime;
+    const layerGain = ctx.createGain();
+    layerGain.gain.setValueAtTime(0, now);
+    layerGain.connect(destination);
+
+    // Layer 1: warm low-mid indoor room bed shaped with gentle wooden body resonance
+    const bedSource = ctx.createBufferSource();
+    bedSource.buffer = this.cachedCafeBedBuffer;
+    bedSource.loop = true;
+
+    const bedHighpass = ctx.createBiquadFilter();
+    bedHighpass.type = 'highpass';
+    bedHighpass.frequency.setValueAtTime(85, now);
+    bedHighpass.Q.setValueAtTime(0.55, now);
+
+    const woodBody = ctx.createBiquadFilter();
+    woodBody.type = 'peaking';
+    woodBody.frequency.setValueAtTime(260, now);
+    woodBody.Q.setValueAtTime(0.85, now);
+    woodBody.gain.setValueAtTime(2.6, now);
+
+    const bedLowpass = ctx.createBiquadFilter();
+    bedLowpass.type = 'lowpass';
+    bedLowpass.frequency.setValueAtTime(860, now);
+    bedLowpass.Q.setValueAtTime(0.6, now);
+
+    const bedGain = ctx.createGain();
+    bedGain.gain.setValueAtTime(0.88, now);
+
+    const roomLfo = ctx.createOscillator();
+    roomLfo.type = 'sine';
+    roomLfo.frequency.setValueAtTime(0.09, now);
+
+    const roomLfoDepth = ctx.createGain();
+    roomLfoDepth.gain.setValueAtTime(0.05, now);
+
+    roomLfo.connect(roomLfoDepth);
+    roomLfoDepth.connect(bedGain.gain);
+
+    bedSource.connect(bedHighpass);
+    bedHighpass.connect(woodBody);
+    woodBody.connect(bedLowpass);
+    bedLowpass.connect(bedGain);
+    bedGain.connect(layerGain);
+
+    // Layer 2: soft diffused wooden-room ambience swells on an offset loop length
+    const roomSource = ctx.createBufferSource();
+    roomSource.buffer = this.cachedCafeRoomBuffer;
+    roomSource.loop = true;
+
+    const roomBandpass = ctx.createBiquadFilter();
+    roomBandpass.type = 'bandpass';
+    roomBandpass.frequency.setValueAtTime(580, now);
+    roomBandpass.Q.setValueAtTime(0.85, now);
+
+    const roomLowpass = ctx.createBiquadFilter();
+    roomLowpass.type = 'lowpass';
+    roomLowpass.frequency.setValueAtTime(1400, now);
+    roomLowpass.Q.setValueAtTime(0.6, now);
+
+    const roomGain = ctx.createGain();
+    roomGain.gain.setValueAtTime(0.45, now);
+
+    roomSource.connect(roomBandpass);
+    roomBandpass.connect(roomLowpass);
+    roomLowpass.connect(roomGain);
+    roomGain.connect(layerGain);
+
+    return {
+      kind: 'cafe',
+      layerGain,
+      sources: [bedSource, roomSource, roomLfo],
+      nodes: [
+        bedSource,
+        bedHighpass,
+        woodBody,
+        bedLowpass,
+        bedGain,
+        roomLfo,
+        roomLfoDepth,
+        roomSource,
+        roomBandpass,
+        roomLowpass,
+        roomGain,
         layerGain,
       ],
       cleanupTimer: null,
