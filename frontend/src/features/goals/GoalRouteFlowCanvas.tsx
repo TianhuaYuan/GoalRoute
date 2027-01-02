@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import type { TaskStatus } from '../../types';
+import { addDays, todayISO } from '../../utils/due';
 import type { V2GoalSummary, V2ProposalDiffItem, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
 
 interface GoalRouteFlowCanvasProps {
@@ -73,6 +74,10 @@ const SIMULATION_STEPS = [
 
 function formatShortDate(iso: string) {
   return iso.slice(5).replace('-', '/');
+}
+
+function defaultGhostDueDate() {
+  return addDays(todayISO(), 5);
 }
 
 import { readCssToken } from '../../shared/styles/themeTokens';
@@ -349,7 +354,7 @@ function GhostCreateFlowNode({ data }: NodeProps<Node<GhostNodeData>>) {
       />
       <div className="flex items-center justify-between gap-2">
         <span
-          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold text-white"
+          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--gr-on-accent)]"
           style={{ background: 'var(--gr-accent)' }}
         >
           <Sparkles className="h-2.5 w-2.5" />
@@ -368,7 +373,7 @@ function GhostCreateFlowNode({ data }: NodeProps<Node<GhostNodeData>>) {
         {diff.title}
       </p>
       <p className="gr-v2-nums mt-2 text-[11px] font-medium text-[var(--m3-primary)]">
-        新增建议 · {formatShortDate(diff.newDueDate ?? '2026-12-17')} · {diff.plannedMinutes} 分钟
+        新增建议 · {formatShortDate(diff.newDueDate ?? defaultGhostDueDate())} · {diff.plannedMinutes} 分钟
       </p>
       <Handle
         type="source"
@@ -490,7 +495,7 @@ function EmptyRouteState({
             <button
               type="button"
               onClick={onAddFirstTask}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-semibold text-[var(--gr-on-accent)] transition-opacity hover:opacity-90"
               style={{ background: 'var(--gr-accent)' }}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -945,7 +950,7 @@ export function GoalRouteFlowCanvas({
             >
               <div className="flex min-w-0 items-center gap-2.5 text-[12.5px]">
                 <span
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white"
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[var(--gr-on-accent)]"
                   style={{ background: 'var(--gr-accent)' }}
                 >
                   {simStep !== null ? <Cpu className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
@@ -1024,7 +1029,7 @@ export function GoalRouteFlowCanvas({
                     <button
                       type="button"
                       onClick={onConfirmProposal}
-                      className="rounded-xl px-3.5 py-1.5 text-[12px] font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+                      className="rounded-xl px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-on-accent)] shadow-sm transition-opacity hover:opacity-90"
                       style={{ background: 'var(--gr-accent)' }}
                     >
                       应用变更
@@ -1116,7 +1121,7 @@ export function GoalRouteFlowCanvas({
                 <button
                   type="button"
                   onClick={onConfirmProposal}
-                  className="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-white"
+                  className="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-[var(--gr-on-accent)]"
                   style={{ background: 'var(--gr-accent)' }}
                 >
                   应用变更
@@ -1201,7 +1206,7 @@ export function GoalRouteFlowCanvas({
                 <div className="min-w-0">
                   <p className="text-[13.5px] font-semibold leading-snug text-[var(--m3-on-surface)]">{diff.title}</p>
                   <p className="gr-v2-nums mt-1 text-[11px] font-medium text-[var(--m3-primary)]">
-                    新增建议 · {formatShortDate(diff.newDueDate ?? '2026-12-17')} · {diff.plannedMinutes} 分钟
+                    新增建议 · {formatShortDate(diff.newDueDate ?? defaultGhostDueDate())} · {diff.plannedMinutes} 分钟
                   </p>
                 </div>
                 <button

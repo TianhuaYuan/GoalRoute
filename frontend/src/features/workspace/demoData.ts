@@ -1,4 +1,28 @@
 import type { TaskStatus } from '../../types';
+import { addDays, todayISO } from '../../utils/due';
+
+const DEMO_TODAY = todayISO();
+
+function shortSlash(iso: string): string {
+  return iso.slice(5).replace('-', '/');
+}
+
+function shortDash(iso: string): string {
+  return iso.slice(5);
+}
+
+const DEMO_GOAL_1_DUE = addDays(DEMO_TODAY, 78);
+const DEMO_GOAL_2_DUE = addDays(DEMO_TODAY, 65);
+const DEMO_TASK_1_DUE = DEMO_TODAY;
+const DEMO_TASK_2_DUE = addDays(DEMO_TODAY, -2);
+const DEMO_TASK_3_DUE = addDays(DEMO_TODAY, 2);
+const DEMO_TASK_4_DUE = addDays(DEMO_TODAY, -6);
+const DEMO_TASK_5_DUE = DEMO_TODAY;
+const DEMO_DIFF_1_DUE = addDays(DEMO_TODAY, 3);
+const DEMO_DIFF_2_DUE = addDays(DEMO_TODAY, 5);
+const DEMO_DIFF_3_DUE = addDays(DEMO_TODAY, 6);
+const DEMO_PROPOSAL_ID = `prop-${DEMO_TODAY.replace(/-/g, '')}-01`;
+const DEMO_WEEK_LABEL = `本周（${shortSlash(addDays(DEMO_TODAY, 1))} – ${shortSlash(addDays(DEMO_TODAY, 8))}）`;
 
 export type V2NavSection = 'chat' | 'today' | 'goals' | 'settings';
 
@@ -107,7 +131,7 @@ export const INITIAL_V2_GOALS: V2GoalSummary[] = [
     id: 'goal-python-fastapi',
     title: '三个月掌握 Python 与 FastAPI 工程实战',
     category: '技术学习',
-    dueDate: '2027-02-28',
+    dueDate: DEMO_GOAL_1_DUE,
     weeklyCapacityMinutes: 300,
     sourceVersion: 'sv-7',
     completedTasks: 3,
@@ -117,7 +141,7 @@ export const INITIAL_V2_GOALS: V2GoalSummary[] = [
     id: 'goal-thesis-polish',
     title: '完成毕业设计论文定稿与答辩演练',
     category: '个人项目',
-    dueDate: '2027-02-20',
+    dueDate: DEMO_GOAL_2_DUE,
     weeklyCapacityMinutes: 240,
     sourceVersion: 'sv-4',
     completedTasks: 2,
@@ -132,7 +156,7 @@ export const INITIAL_V2_TASKS: V2TaskItem[] = [
     stageTitle: '阶段二 · 数据持久化与事务',
     title: '完成 SQLAlchemy 2.0 异步会话与乐观锁单元测试',
     status: 'IN_PROGRESS',
-    dueDate: '2026-12-12',
+    dueDate: DEMO_TASK_1_DUE,
     dueBadge: 'today',
     plannedMinutes: 90,
     actualMinutes: 45,
@@ -144,7 +168,7 @@ export const INITIAL_V2_TASKS: V2TaskItem[] = [
     stageTitle: '阶段二 · 数据持久化与事务',
     title: '梳理 Alembic 迁移可逆性脚本并验证降级路径',
     status: 'BLOCKED',
-    dueDate: '2026-12-10',
+    dueDate: DEMO_TASK_2_DUE,
     dueBadge: 'overdue',
     plannedMinutes: 60,
     actualMinutes: 30,
@@ -156,7 +180,7 @@ export const INITIAL_V2_TASKS: V2TaskItem[] = [
     stageTitle: '阶段二 · 数据持久化与事务',
     title: '实现 Proposal Confirm Apply 幂等键重放测试',
     status: 'TODO',
-    dueDate: '2026-12-14',
+    dueDate: DEMO_TASK_3_DUE,
     dueBadge: 'soon',
     plannedMinutes: 75,
     actualMinutes: 0,
@@ -168,7 +192,7 @@ export const INITIAL_V2_TASKS: V2TaskItem[] = [
     stageTitle: '阶段一 · 契约与基础路由',
     title: '完成 FastAPI 错误信封与 CSRF 中间件接线',
     status: 'COMPLETED',
-    dueDate: '2026-12-06',
+    dueDate: DEMO_TASK_4_DUE,
     dueBadge: 'normal',
     plannedMinutes: 90,
     actualMinutes: 85,
@@ -180,7 +204,7 @@ export const INITIAL_V2_TASKS: V2TaskItem[] = [
     stageTitle: '阶段一 · 章节校对',
     title: '核对第 6 章性能基线表格与测试证据索引',
     status: 'TODO',
-    dueDate: '2026-12-12',
+    dueDate: DEMO_TASK_5_DUE,
     dueBadge: 'today',
     plannedMinutes: 60,
     actualMinutes: 0,
@@ -210,13 +234,13 @@ export const INITIAL_V2_LOGS: V2ExecutionLogItem[] = [
 ];
 
 export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
-  id: 'prop-20261212-01',
+  id: DEMO_PROPOSAL_ID,
   goalId: 'goal-python-fastapi',
   revision: 2,
   sourceVersion: 'sv-7',
   status: 'PENDING_REVIEW',
   summary: '顺延受阻任务并错峰重排，本周计划控制在 270 / 300 分钟以内。',
-  weekLabel: '第 2 周（12/13 – 12/20）',
+  weekLabel: DEMO_WEEK_LABEL,
   weeklyPlannedMinutes: 270,
   weeklyCapacityMinutes: 300,
   providerLabel: 'DeepSeek',
@@ -226,10 +250,10 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
       operation: 'UPDATE',
       entityLabel: '任务调整',
       targetTaskId: 'task-2',
-      newDueDate: '2026-12-15',
+      newDueDate: DEMO_DIFF_1_DUE,
       title: '梳理 Alembic 迁移可逆性脚本并验证降级路径',
-      beforeSummary: '截止 12-10（逾期） · 预计 60 分钟',
-      afterSummary: '截止 12-15 · 预计 75 分钟（补充外键删表次序检查）',
+      beforeSummary: `截止 ${shortDash(DEMO_TASK_2_DUE)}（逾期） · 预计 60 分钟`,
+      afterSummary: `截止 ${shortDash(DEMO_DIFF_1_DUE)} · 预计 75 分钟（补充外键删表次序检查）`,
       reason: '原任务因外键依赖受阻，留出 15 分钟排查窗口避免再次逾期',
       plannedMinutes: 75,
     },
@@ -238,9 +262,9 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
       operation: 'CREATE',
       entityLabel: '新增任务',
       stageTitle: '阶段二 · 数据持久化与事务',
-      newDueDate: '2026-12-17',
+      newDueDate: DEMO_DIFF_2_DUE,
       title: '编写 SSE 流式响应断开重试与异常信封单测',
-      afterSummary: '阶段二 · 截止 12-17 · 预计 60 分钟',
+      afterSummary: `阶段二 · 截止 ${shortDash(DEMO_DIFF_2_DUE)} · 预计 60 分钟`,
       reason: '配合流式对话改造，确保异常时错误信封与幂等行为一致',
       plannedMinutes: 60,
       removable: true,
@@ -250,10 +274,10 @@ export const INITIAL_V2_PROPOSAL: V2ProposalItem = {
       operation: 'UPDATE',
       entityLabel: '任务调整',
       targetTaskId: 'task-3',
-      newDueDate: '2026-12-18',
+      newDueDate: DEMO_DIFF_3_DUE,
       title: '实现 Proposal Confirm Apply 幂等键重放测试',
-      beforeSummary: '截止 12-14 · 预计 75 分钟',
-      afterSummary: '截止 12-18 · 预计 75 分钟',
+      beforeSummary: `截止 ${shortDash(DEMO_TASK_3_DUE)} · 预计 75 分钟`,
+      afterSummary: `截止 ${shortDash(DEMO_DIFF_3_DUE)} · 预计 75 分钟`,
       reason: '错开周中高峰，使本周总负载保持在 300 分钟容量内',
       plannedMinutes: 75,
     },
@@ -312,10 +336,14 @@ export const INITIAL_V2_SESSIONS: V2ChatSession[] = [
           id: 'act-plan-1',
           kind: 'plan_review',
           title: '待审调整方案 · rev 2',
-          subtitle: '第 2 周负载 270 / 300 分钟 · 2 项调整 · 1 项新增 · 1 项保留已完成',
-          targetId: 'prop-20261212-01',
+          subtitle: '本周负载 270 / 300 分钟 · 2 项调整 · 1 项新增 · 1 项保留已完成',
+          targetId: DEMO_PROPOSAL_ID,
           fields: [
-            { label: '逾期任务', before: '12-10（受阻）', after: '顺延至 12-15（+15 分钟排查）' },
+            {
+              label: '逾期任务',
+              before: `${shortDash(DEMO_TASK_2_DUE)}（受阻）`,
+              after: `顺延至 ${shortDash(DEMO_DIFF_1_DUE)}（+15 分钟排查）`,
+            },
             { label: '容量检查', after: '270 / 300 分钟（符合周容量上限）' },
           ],
         },

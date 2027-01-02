@@ -1,8 +1,16 @@
+import dayjs from 'dayjs';
 import { Check, Monitor, Moon, ShieldCheck, SlidersHorizontal, Sun } from 'lucide-react';
 import { useThemeMode, type ThemePreference } from '../../theme';
 import type { TaskStatus } from '../../types';
 import type { V2GoalSummary, V2ProposalItem, V2TaskItem } from '../workspace/demoData';
 import { ModelSettingsPanel } from '../settings/ModelSettingsPanel';
+
+const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
+
+function formatTodayZh(): string {
+  const now = dayjs();
+  return `${now.format('YYYY年M月D日')} · ${WEEKDAYS_ZH[now.day()]}`;
+}
 
 const STATUS_META: Record<TaskStatus, { label: string; color: string; bg: string; dot: string }> = {
   TODO: {
@@ -117,7 +125,7 @@ export function TodayFocusView({
     <div className="gr-v2-scroll h-full overflow-y-auto px-5 py-8 sm:px-10">
       <div className="mx-auto max-w-[800px] space-y-7">
         <header className="space-y-1.5">
-          <p className="gr-v2-nums text-xs text-[var(--m3-on-surface-muted)]">2026年12月12日 · 周六</p>
+          <p className="gr-v2-nums text-xs text-[var(--m3-on-surface-muted)]">{formatTodayZh()}</p>
           <h1 className="text-[26px] font-semibold tracking-[-0.02em]">今天</h1>
           <div className="flex flex-wrap items-center gap-3 pt-1 text-[13px] text-[var(--m3-on-surface-variant)]">
             <span className="gr-v2-nums">
@@ -157,9 +165,9 @@ const THEME_MODES: Array<{
   desc: string;
   icon: typeof Sun;
 }> = [
-  { id: 'light', label: '浅色（默认）', desc: '高可读纸感白底，适合日常读写与排期', icon: Sun },
-  { id: 'dark', label: '深色', desc: '低眩光深灰层级，对比度 ≥ 4.5:1', icon: Moon },
-  { id: 'system', label: '跟随系统', desc: '自动匹配操作系统深浅模式', icon: Monitor },
+  { id: 'dark', label: 'Obsidian 曜石暗色（默认）', desc: '4 层 OKLCH 暗色微光层级，低眩光高对比', icon: Moon },
+  { id: 'light', label: 'Alabaster 浅色', desc: '雪花石高可读白底，WCAG AA ≥ 4.5:1 对比度', icon: Sun },
+  { id: 'system', label: '跟随系统', desc: '自动匹配操作系统深浅色外观偏好', icon: Monitor },
 ];
 
 export function SettingsView() {

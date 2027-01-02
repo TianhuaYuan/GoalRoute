@@ -2,23 +2,52 @@
 @import 'tw-animate-css';
 @import './shared/styles/tokens.css';
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
 
 @theme {
   --font-sans: var(--gr-font-sans);
   --font-mono: var(--gr-font-mono);
-  --radius-sm: 4px;
-  --radius-control: 6px;
-  --radius-md: 6px;
-  --radius-lg: 6px;
-  --radius-xl: 12px;
-  --radius-2xl: 12px;
-  --radius-3xl: 12px;
+
+  /* 8-Level Optical Type Scale */
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+  --text-compact: 13px;
+  --text-compact--line-height: 20px;
+  --text-sm: 14px;
+  --text-sm--line-height: 22px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 29px;
+  --text-2xl--letter-spacing: -0.025em;
+  --text-display: 32px;
+  --text-display--line-height: 36px;
+  --text-display--letter-spacing: -0.03em;
+
+  /* Concentric Radii Ladder */
+  --radius-xs: var(--gr-r-xs);
+  --radius-sm: var(--gr-r-sm);
+  --radius-control: var(--gr-r-sm);
+  --radius-md: var(--gr-r-md);
+  --radius-lg: var(--gr-r-lg);
+  --radius-xl: var(--gr-r-xl);
+  --radius-2xl: var(--gr-r-2xl);
+  --radius-3xl: var(--gr-r-2xl);
+
+  --shadow-card: var(--gr-shadow-card);
   --shadow-popover: var(--gr-shadow-popover);
   --shadow-dialog: var(--gr-shadow-popover);
 }
 
-:root {
+:root,
+.dark,
+[data-theme='dark'],
+.light,
+[data-theme='light'] {
   --background: var(--gr-bg);
   --foreground: var(--gr-text);
   --card: var(--gr-surface);
@@ -35,7 +64,7 @@
   --accent-foreground: var(--gr-text);
   --accent-strong: var(--gr-accent);
   --destructive: var(--gr-danger);
-  --destructive-foreground: var(--gr-on-accent);
+  --destructive-foreground: oklch(0.99 0 0);
   --border: var(--gr-border);
   --border-muted: var(--gr-border);
   --input: var(--gr-border-strong);
@@ -55,46 +84,6 @@
   --gr-ink: var(--foreground);
   --gr-muted: var(--muted-foreground);
   --gr-hairline: var(--border-muted);
-  --gr-text-xs: 12px;
-  --gr-text-sm: 13px;
-  --gr-text-md: 16px;
-  --gr-text-lg: 20px;
-  --gr-text-h2: 24px;
-  --gr-text-xl: 28px;
-}
-
-.dark {
-  --background: var(--gr-bg);
-  --foreground: var(--gr-text);
-  --card: var(--gr-surface);
-  --card-foreground: var(--gr-text);
-  --popover: var(--gr-surface);
-  --popover-foreground: var(--gr-text);
-  --primary: var(--gr-accent);
-  --primary-foreground: var(--gr-on-accent);
-  --secondary: var(--gr-surface-subtle);
-  --secondary-foreground: var(--gr-text);
-  --muted: var(--gr-surface-subtle);
-  --muted-foreground: var(--gr-text-secondary);
-  --accent: var(--gr-surface-subtle);
-  --accent-foreground: var(--gr-text);
-  --accent-strong: var(--gr-accent);
-  --destructive: var(--gr-danger);
-  --destructive-foreground: var(--gr-on-accent);
-  --border: var(--gr-border);
-  --border-muted: var(--gr-border);
-  --input: var(--gr-border-strong);
-  --ring: var(--accent-strong);
-  --row-hover: var(--gr-row-hover);
-  --disabled-bg: var(--gr-disabled-bg);
-  --disabled-fg: var(--gr-disabled-fg);
-  --disabled-border: var(--gr-disabled-border);
-  --sidebar: var(--gr-sidebar);
-  --sidebar-foreground: var(--gr-text);
-  --sidebar-accent: var(--gr-surface-hover);
-  --sidebar-accent-foreground: var(--gr-text);
-  --hover: var(--gr-surface-hover);
-  --overlay: var(--gr-overlay);
 }
 
 @theme inline {
@@ -148,6 +137,7 @@ body {
   text-rendering: optimizeLegibility;
   font-variant-numeric: tabular-nums;
   text-autospace: normal;
+  text-spacing-trim: trim-start;
 }
 
 #root {
