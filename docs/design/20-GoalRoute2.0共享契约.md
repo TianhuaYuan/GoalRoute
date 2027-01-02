@@ -451,15 +451,33 @@
 - **`POST /api/v1/connectors/leetcode-cn/pull`**
   - 请求体：`{ "username": "...", "goalId": null }`
   - 行为：真实调用 `POST https://leetcode.cn/graphql/`（`userProfileUserQuestionProgressV2`，带 `Referer: https://leetcode.cn/u/{username}/`，5s 超时；失败平滑降级并标注 `source: "leetcode_cn_live" | "offline_fallback"`），提取 Easy/Medium/Hard 通过数并幂等写入 `pending_telemetry_records(source="leetcode", status="PENDING")`（绝不绕过确认直接写 `execution_logs`）。
+- **`POST /api/v1/connectors/gitee/pull`**（B8 窗口 17 新增，中国开发者零墙直连）：
+  - 请求体：`{ "username": "...", "goalId": null }`
+  - 行为：真实调用 `GET https://gitee.com/api/v5/users/{username}/events/public?limit=10`（5s 超时，离线优雅降级并标注 `source: "gitee_live" | "offline_fallback"`），提取近期代码提交与仓库动态，幂等写入 `pending_telemetry_records(source="gitee", status="PENDING")`（绝不直接写 `execution_logs`），返回 `{ "source", "username", "pulledCount", "records": [PendingTelemetryDto] }`。
 - **`POST /api/v1/channels/push/test`**
-  - 请求体：`{ "channel": "bark" | "feishu" | "dingtalk", "endpointOrKey": "...", "title": "GoalRoute 个人助手提醒", "body": "..." }`
-  - 行为：严格 URL 白名单校验（Bark 仅允许 `https://api.day.app/...` 或裸设备 Key；飞书仅允许 `https://open.feishu.cn/open-apis/bot/v2/hook/...`；钉钉仅允许 `https://oapi.dingtalk.com/robot/send?...`），零硬编码密钥，实时发起真实 HTTP POST 推送到用户手机/群聊并返回 `{ "ok": true, "channel": "...", "latencyMs": 142, "httpStatus": 200, "message": "..." }`！
+  - 请求体：`{ "channel": "bark" | "wecom" | "serverchan" | "feishu" | "dingtalk", "endpointOrKey": "...", "title": "GoalRoute 个人助手提醒", "body": "..." }`
+  - 行为：严格 URL 白名单校验（`bark`: `https://api.day.app/...` 或裸设备 Key；`wecom` 企业微信: `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...`；`serverchan` Server酱 Turbo: `https://sctapi.ftqq.com/{sendkey}.send` 或裸 SendKey；`feishu`: `https://open.feishu.cn/open-apis/bot/v2/hook/...`；`dingtalk`: `https://oapi.dingtalk.com/robot/send?...`），零硬编码密钥，实时发起真实 HTTP POST 推送并返回 `{ "ok": true, "channel": "...", "latencyMs": 142, "httpStatus": 200, "message": "..." }`！
 - **`GET /api/v1/integrations/china-presets`**
   - 返回中国环境开箱即用精选目录：`{ "mcpPresets": [...], "llmProviders": [...] }`（含魔搭 ModelScope 托管 MCP 模板，以及 DeepSeek / 通义千问 Qwen / Moonshot Kimi / 智谱 GLM / 硅基流动 SiliconFlow / 本地 Ollama 的标准 OpenAI-Compatible `baseUrl` 与推荐模型名）。
 
-### 8.4 全站 18 窗口终极并行分工（严格零重叠）
-- **后端 8 窗口**：`1:b1-engine`（Mission Runner + P0-5 修复） · `2:b2-agent-memory`（`0015` 定时例行 + 统一周负荷 + Dream 修复） · `3:b3-wechat-telemetry`（`0016` 自由外部 MCP + PAT + 微信去黑话） · `7:b4-showcase-bench`（A/B 评测与语音解析升级） · `9:b5-integrations-export`（多目标 PAT `.ics` + `upcoming-schedule` + 全目标桑基） · `13:b6-research-dojo`（伴学图谱 + 双人播客 + 费曼抽查） · `15:b7-multi-agent-council`（4 专家圆桌对抗 + 共识转提案） · `17:b8-china-connectors`（B站 BV 拆计划 + 网页剪藏 + 力扣中国 + Bark/飞书/钉钉真推送 + 国产预设）
-- **前端 10 窗口**：`4:f1-shell-design`（4 空间主壳 + P0-2/4/7 修复 + 国产模型一键预设 + `⇧X` 玻璃盖） · `5:f2-glassbox`（沙盘/拓扑/红线 MUS/确认单联通） · `6:f3-agent-hub`（副驾窄栏修复 + 开放 MCP/PAT + 例行任务 + 记忆去黑话） · `8:f4-showcase-kit`（修复 CSRF 403 + `/showcase` 旗舰品牌头） · `10:f5-immersive-focus`（清零假数据 + 专注舱 + 真 `.ics` + **小红书高清战报海报 PNG 导出**） · `11:f6-brand-login`（专属 `GoalRouteLogo` + `LivingEnergyOrb` 呼吸光核 + 旗舰分栏登录页） · `12:f7-agent-home`（**空间 1 个人助手首页** + Mission Runner 实时轨迹） · `14:f8-knowledge-studio`（**NotebookLM 伴学图谱 + 双人中文语音播客播放器 + 费曼测验**） · `16:f9-council-theater`（**4 专家圆桌辩论剧场 + 立场雷达 + 共识转提案**） · `18:f10-china-hub`（**B站网课导入 + 网页剪藏 + Bark/飞书手机真推送 + 力扣中国 + 魔搭 MCP 商店**）
+### 8.5 文档秒变计划、Obsidian/思源知识库导出与中国法定节假日引擎（B9 窗口 19 & F11 窗口 20，零新表零重型依赖）
+- **`GET /api/v1/calendar/china-holidays?year=2027`**（融合 `NateScarlet/holiday-cn` 开源数据范式）
+  - 内置 2026–2027 国务院法定节假日与周末调休上班完整规则（元旦/春节/清明/五一/端午/中秋/国庆），支持可选在线刷新缓存（`refresh=false` 默认走毫秒级内存/内置表），返回 `{ "year": 2027, "source": "builtin_cn_2026_2027" | "holiday_cn_live", "days": [{ "date": "2027-01-01", "name": "元旦", "isOffDay": true }], "upcoming": [...] }`。
+- **`POST /api/v1/vault/import-document`**（融合 Microsoft `MarkItDown` + `PageIndex` 范式，纯 Python 零外部包）
+  - 请求体：`{ "filename": "毕业设计开题报告.docx", "contentBase64": "...", "rawText": "可选直传 Markdown/文本", "weeklyAvailableMinutes": 360, "createGoal": false, "saveFlashcardsGoalId": null }`
+  - 行为：支持 `.docx`（标准库 `zipfile` + `xml.etree.ElementTree` 无损提取 `word/document.xml` 标题层级与段落，严格限制解压体积 ≤ 5MB 防 zip bomb）、`.md`、`.txt`；输出干净 Markdown + PageIndex 层级目录树 `outline[]` + 自动估算工时的分阶段计划草案 `stages[]` + 3–6 张 SM-2 闪卡草案；若 `createGoal=true` 则真实单事务落库为新目标并返回 `goalId`；若传入 `saveFlashcardsGoalId`（校验跨用户 404）则幂等写入 `review_cards`。
+- **`GET /api/v1/vault/export/obsidian?goalId=&format=markdown|zip`**（本地优先 Obsidian / 思源笔记 + Mermaid 甘特图导出）
+  - 校验登录与目标归属（跨用户 404；不传 `goalId` 时导出全部活跃目标）；
+  - `format=markdown` 返回带标准 YAML Frontmatter、`[[双链]]`、阶段任务清单、个人 `SKILL.md` 方法卡与可渲染 `mermaid gantt` 甘特图的纯文本/JSON 预览与下载；
+  - `format=zip` 使用标准库 `zipfile` 生成标准 Obsidian Vault 压缩包（含 `00-总览看板.md`、`01-目标路线/`、`02-个人方法卡/`、`03-每日复盘模板.md`），响应 `application/zip` 附件下载！
+- **`POST /api/v1/vault/flomo/push`**（浮墨 Flomo 灵感卡片同步）
+  - 请求体：`{ "webhookUrl": "https://flomoapp.com/iwh/...", "content": "...", "tags": ["#GoalRoute", "#复盘"] }` → 严格校验 `https://flomoapp.com/iwh/` 前缀白名单，真实 POST `{ "content": ... }` 到用户 Flomo 专属 API（零硬编码密钥），返回 `{ "ok", "latencyMs", "message" }`。
+- **`GET /api/v1/vault/automation-blueprints`**
+  - 返回可直接复制导入的一键自动化配置包（`openclawSkillMd`、`cherryStudioMcpJson`、`n8nWebhookJson`、`iosShortcutGuide`），自动拼入当前真实请求 Host/Origin。
+
+### 8.4 全站 20 窗口终极并行分工（严格零重叠）
+- **后端 9 窗口**：`1:b1-engine`（Mission Runner + P0-5 修复） · `2:b2-agent-memory`（`0015` 定时例行 + 统一周负荷 + Dream 修复） · `3:b3-wechat-telemetry`（`0016` 自由外部 MCP + PAT + 微信去黑话） · `7:b4-showcase-bench`（A/B 评测与语音解析升级） · `9:b5-integrations-export`（多目标 PAT `.ics` + `upcoming-schedule` + 全目标桑基） · `13:b6-research-dojo`（伴学图谱 + 双人播客 + 费曼抽查） · `15:b7-multi-agent-council`（4 专家圆桌对抗 + 共识转提案） · `17:b8-china-connectors`（B站 BV 拆计划 + 网页剪藏 + 力扣中国 + Gitee 码云 + Bark/企微/Server酱/飞书/钉钉真推送 + 国产预设） · `19:b9-vault-holidays`（`.docx/.md` MarkItDown 拖拽拆计划 + Obsidian/思源/Mermaid 导出 + 中国法定节假日调休引擎 + Flomo 同步 + 自动化蓝图）
+- **前端 11 窗口**：`4:f1-shell-design`（4 空间主壳 + P0-2/4/7 修复 + 国产模型一键预设 + `⇧X` 玻璃盖） · `5:f2-glassbox`（沙盘/拓扑/红线 MUS/确认单联通） · `6:f3-agent-hub`（副驾窄栏修复 + 开放 MCP/PAT + 例行任务 + 记忆去黑话） · `8:f4-showcase-kit`（修复 CSRF 403 + `/showcase` 旗舰品牌头） · `10:f5-immersive-focus`（清零假数据 + 专注舱 + 真 `.ics` + **小红书高清战报海报 PNG 导出**） · `11:f6-brand-login`（专属 `GoalRouteLogo` + `LivingEnergyOrb` 呼吸光核 + 旗舰分栏登录页） · `12:f7-agent-home`（**空间 1 个人助手首页** + Mission Runner 实时轨迹） · `14:f8-knowledge-studio`（**NotebookLM 伴学图谱 + 双人中文语音播客播放器 + 费曼测验**） · `16:f9-council-theater`（**4 专家圆桌辩论剧场 + 立场雷达 + 共识转提案**） · `18:f10-china-hub`（**B站网课导入 + 网页剪藏 + 5 通道手机真推送 + 力扣中国 + Gitee 码云 + 魔搭 MCP 商店**） · `20:f11-vault-craft`（**21st.dev/MagicUI 精雕动效原语层 `components/craft/` + `.docx/.md` 拖拽变计划 + Obsidian/思源/Mermaid 一键打包 + Flomo + 中国节假日调休提示卡 + 自动化配置包**）
 - **全局前端视觉与文案红线（全部 10 个前端窗口无条件遵守）**：
   1. 零 AI 模板味：禁止全大写拉宽英文字眉（如 `AI COPILOT`）、禁止 Emoji 当界面图标（统一 16px 1.5px 线宽单色 Lucide）、禁止三层套娃圆角边框、禁止荧光青塑料按钮。
   2. 正常视图 100% 说人话：禁止出现 `provider=mock`、`CAS`、`ULID`、`Confirm Apply`、`离线高保真模拟器`、`Alabaster/Obsidian` 等研发黑话（底层技术指标统一藏入 `⇧X` X-Ray 玻璃透视层）。
