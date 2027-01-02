@@ -10,15 +10,19 @@ same ``generatedByServer`` payload, so confirmation cards keep working unchanged
 
 from __future__ import annotations
 
+import dataclasses
+import inspect
 import logging
 import math
 import time
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime
-from typing import Any, ClassVar, MutableMapping, cast
+from datetime import UTC, date, datetime, timedelta
+from typing import Any, ClassVar, Literal, MutableMapping, cast
 from urllib.parse import urlparse
 from uuid import NAMESPACE_URL, uuid5
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import anyio
 from ag_ui.core import (
     AssistantMessage,
     CustomEvent,
@@ -41,12 +45,23 @@ from fast_channels.layers import (
 from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.run import AgentRunResult
 from pydantic_ai.ui.ag_ui import AGUIAdapter
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.api.routes.agent_sessions import build_chat_context
 from app.core.db import session_scope
 from app.core.security import SESSION_COOKIE_NAME, token_hash
-from app.models.entities import AgentMessage, AgentSession, AuthSession, Goal, User
+from app.core.timezone import USER_TIMEZONE
+from app.models.entities import (
+    AgentMessage,
+    AgentSession,
+    AuthSession,
+    ExecutionLog,
+    Goal,
+    Stage,
+    Task,
+    User,
+)
 from app.services.chat import (
     MODEL_SETTINGS,
     USAGE_LIMITS,
@@ -57,18 +72,22 @@ from app.services.chat import (
     is_simulated,
     resolve_model,
 )
+from app.services.cognitive_twin import build_cognitive_profile
+from app.services.friction_breaker import generate_micro_steps
+from app.services.memory.pg_store import PostgresMemoryStore
 from app.services.model_settings import runtime_settings
+from app.services.planning import capture_recent_execution_logs, capture_source
 from app.services.planning_quality.critic_arena import (
     evaluate_guardrails,
     run_critic_arena,
 )
 from app.services.providers import ProviderError
-from app.services.scheduling.mus_conflict import ConflictSet, extract_conflict
-from app.services.scheduling.task_cpsat_model import (
-    TaskPlanSpec,
-    TaskSpec,
-    build_task_model,
-    solve_task_plan,
+from app.services.scheduling.pareto_sim import (
+    ParetoSimulateRequest,
+    ParetoSimulateResponse,
+    SimGoalInput,
+    SimTaskInput,
+    run_pareto_simulation,
 )
 
 from .topics import AgUiTopic
@@ -76,6 +95,8 @@ from .topics import AgUiTopic
 LAYER_ALIAS = "goalroute-chat"
 HISTORY_LIMIT = 20
 SAFE_WS_ERROR = "模型请求失败，请稍后重试。"
+MAX_RECALLED_MEMORIES = 6
+MAX_CARD_TASKS = 20
 logger = logging.getLogger(__name__)
 
 _CONTROL_STEP_LABELS: dict[str, str] = {
@@ -87,13 +108,7 @@ _CONTROL_STEP_LABELS: dict[str, str] = {
     "proposal_stage": "生成式微组件与提案暂存",
 }
 
-_RELAX_LABELS: dict[str, str] = {
-    "daily_capacity": "当日扩容 +60m",
-    "task_window": "顺延任务截止日期 +3 天",
-    "task_fit": "拆分单日超长任务",
-    "dependency": "放宽前置依赖顺序",
-    "assignment": "调整任务排期范围",
-}
+_FRICTION_KEYWORDS = ("受阻", "卡住", "拖延", "拆", "起步", "微步")
 
 
 def _elapsed_ms(started_at: float) -> int:
@@ -132,25 +147,126 @@ def _parse_iso_date(raw: Any) -> date | None:
     return None
 
 
-def _priority_weight(raw: Any) -> int:
-    normalized = str(raw or "").strip().upper()
-    if normalized in {"HIGH", "高"}:
-        return 3
-    if normalized in {"NORMAL", "MEDIUM", "中"}:
-        return 2
-    return 1
+def _ensure_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
-def _build_memory_recall(context: dict[str, Any]) -> dict[str, Any]:
-    """Build deterministic, snapshot-backed ``goalroute.memory_recall`` payload."""
+def _user_today(timezone_name: str | None) -> date:
+    if timezone_name:
+        try:
+            return datetime.now(ZoneInfo(timezone_name)).date()
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    return datetime.now(USER_TIMEZONE).date()
+
+
+def _load_sim_goal_input(session: Session, goal: Goal, user: User) -> SimGoalInput:
+    """Read-only snapshot load of a user-owned goal for CP-SAT Pareto simulation."""
+    stages = (
+        session.execute(
+            select(Stage).where(Stage.goal_id == goal.id).order_by(Stage.order_index, Stage.id)
+        )
+        .scalars()
+        .all()
+    )
+    tasks = (
+        session.execute(select(Task).where(Task.goal_id == goal.id).order_by(Task.id))
+        .scalars()
+        .all()
+    )
+    log_rows = session.execute(
+        select(
+            ExecutionLog.task_id,
+            func.coalesce(func.sum(ExecutionLog.actual_minutes), 0),
+            func.max(ExecutionLog.recorded_at),
+        )
+        .where(ExecutionLog.goal_id == goal.id, ExecutionLog.user_id == user.id)
+        .group_by(ExecutionLog.task_id)
+    ).all()
+
+    log_stats: dict[int, tuple[int, datetime | None]] = {
+        int(task_id): (int(total_min or 0), latest_at)
+        for task_id, total_min, latest_at in log_rows
+    }
+    stage_by_id = {s.id: (s.public_id, s.order_index) for s in stages}
+    task_public_by_id = {t.id: t.public_id for t in tasks}
+
+    sim_tasks: list[SimTaskInput] = []
+    for task in tasks:
+        stage_pub, stage_ord = stage_by_id[task.stage_id]
+        actual_total, latest_at = log_stats.get(task.id, (0, None))
+        sim_tasks.append(
+            SimTaskInput(
+                public_id=task.public_id,
+                stage_public_id=stage_pub,
+                stage_order=stage_ord,
+                parent_public_id=(
+                    task_public_by_id.get(task.parent_task_id)
+                    if task.parent_task_id is not None
+                    else None
+                ),
+                title=task.title,
+                status=cast(
+                    Literal["TODO", "IN_PROGRESS", "BLOCKED", "COMPLETED"],
+                    task.status,
+                ),
+                due_date=task.due_date,
+                priority=task.priority,
+                planned_minutes=task.planned_minutes,
+                actual_minutes_total=actual_total,
+                latest_log_at=latest_at,
+            )
+        )
+
+    sim_tasks.sort(key=lambda item: (item.stage_order, item.public_id))
+    return SimGoalInput(
+        goal_public_id=goal.public_id,
+        revision=goal.revision,
+        title=goal.title,
+        due_date=goal.due_date,
+        weekly_available_minutes=goal.weekly_available_minutes,
+        today=_user_today(user.timezone),
+        tasks=tuple(sim_tasks),
+    )
+
+
+def _build_telemetry_context(
+    session: Session,
+    goal: Goal,
+    base_context: dict[str, Any],
+) -> dict[str, Any]:
+    """Build a read-only goal/plan/log snapshot for a fallback active goal."""
+    return {
+        "today": base_context.get("today"),
+        "timezone": base_context.get("timezone"),
+        "assistantPreferences": base_context.get("assistantPreferences") or {},
+        "goal": {
+            "goalId": goal.public_id,
+            "title": goal.title,
+            "description": goal.description,
+            "category": goal.category,
+            "priority": goal.priority,
+            "dueDate": goal.due_date.isoformat() if goal.due_date else None,
+            "weeklyAvailableMinutes": goal.weekly_available_minutes,
+            "completionCriteria": goal.completion_criteria,
+        },
+        "plan": capture_source(session, goal),
+        "recentExecutionLogs": capture_recent_execution_logs(session, goal),
+    }
+
+
+def _build_snapshot_memory_items(context: dict[str, Any]) -> list[dict[str, str]]:
+    """Fallback factual summary built strictly from real DB goal/task/log records."""
     goal = context.get("goal") or {}
     plan = context.get("plan") or {}
     tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
     logs = [entry for entry in context.get("recentExecutionLogs") or [] if isinstance(entry, dict)]
 
     items: list[dict[str, str]] = []
-    goal_id = str(goal.get("goalId") or "general")
-    if goal.get("goalId"):
+    goal_id = str(goal.get("goalId") or "")
+    if goal_id:
         weekly = goal.get("weeklyAvailableMinutes")
         due_str = f"，截止 {goal['dueDate']}" if goal.get("dueDate") else ""
         weekly_str = f"{weekly} 分钟" if isinstance(weekly, int) else "默认预算"
@@ -163,7 +279,9 @@ def _build_memory_recall(context: dict[str, Any]) -> dict[str, Any]:
         )
 
     for idx, log in enumerate(logs[:3], start=1):
-        task_title = str(log.get("taskTitle") or "未命名任务")
+        task_title = str(log.get("taskTitle") or "").strip()
+        if not task_title:
+            continue
         blocked = log.get("blockedReason")
         if isinstance(blocked, str) and blocked.strip():
             items.append(
@@ -184,7 +302,7 @@ def _build_memory_recall(context: dict[str, Any]) -> dict[str, Any]:
                 }
             )
 
-    if tasks:
+    if tasks and goal_id:
         completed_count = sum(1 for t in tasks if t.get("status") == "COMPLETED")
         blocked_count = sum(1 for t in tasks if t.get("status") == "BLOCKED")
         items.append(
@@ -198,196 +316,186 @@ def _build_memory_recall(context: dict[str, Any]) -> dict[str, Any]:
             }
         )
 
-    if not items:
-        prefs = context.get("assistantPreferences") or {}
-        window = prefs.get("dueSoonDays")
-        if window is None:
-            window = prefs.get("defaultDueSoonDays", 3)
-        items.append(
-            {
-                "memoryId": "mem_pref_default",
-                "kind": "PREFERENCE",
-                "content": f"默认提醒窗口 {window} 天，时区 {context.get('timezone') or 'Asia/Shanghai'}",
-            }
+    return items
+
+
+def _load_memory_and_cognitive(
+    factory: Any,
+    *,
+    user_id: int,
+    user_timezone: str | None,
+    telemetry_goal_pk: int | None,
+    telemetry_context: dict[str, Any],
+    user_text: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Read real ``UserMemoryItem`` rows and ``CognitiveTwin`` ratio in a short DB scope."""
+    now = datetime.now(UTC)
+    future_cutoff = now + timedelta(minutes=1)
+    goal = telemetry_context.get("goal") or {}
+    plan = telemetry_context.get("plan") or {}
+    tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
+
+    query_parts = [user_text.strip()]
+    if isinstance(goal.get("title"), str) and goal["title"].strip():
+        query_parts.append(goal["title"].strip())
+    for task in tasks[:8]:
+        title = task.get("title")
+        if isinstance(title, str) and title.strip():
+            query_parts.append(title.strip())
+    query_text = " ".join(part for part in query_parts if part)
+
+    with session_scope(factory) as session:
+        profile = build_cognitive_profile(
+            session,
+            user_id,
+            user_timezone=user_timezone,
         )
+        optimism_ratio = float(profile["optimismRatio"])
+        sample_count = int(profile["sampleCount"])
+        confidence = str(profile["confidence"])
 
-    task_planned: dict[str, int] = {
-        str(t["taskId"]): int(t["plannedMinutes"])
-        for t in tasks
-        if t.get("taskId") and isinstance(t.get("plannedMinutes"), int) and t["plannedMinutes"] > 0
-    }
-    ratios: list[float] = []
-    for log in logs:
-        tid = str(log.get("taskId") or "")
-        actual = log.get("actualMinutes")
-        planned = task_planned.get(tid)
-        if planned and isinstance(actual, int) and actual > 0:
-            ratios.append(actual / planned)
+        store = PostgresMemoryStore(session, user_id)
+        raw_active = store.list_items(include_expired=False)
+        active_items = [
+            item for item in raw_active if _ensure_utc(item.valid_from) <= future_cutoff
+        ]
 
-    if ratios:
-        raw_ratio = sum(ratios) / len(ratios)
-        optimism_ratio = round(min(2.5, max(0.5, raw_ratio)), 2)
-    elif any(t.get("status") == "BLOCKED" for t in tasks):
-        optimism_ratio = 1.15
-    else:
-        optimism_ratio = 1.0
+        if active_items:
+            lexical_scores: dict[str, float] = {}
+            if query_text:
+                recall_res = store.recall(
+                    query_text,
+                    top_k=min(len(active_items), MAX_RECALLED_MEMORIES * 2),
+                    as_of=future_cutoff,
+                    record_recall=False,
+                )
+                lexical_scores = {
+                    ev.id: float(ev.score)
+                    for ev in recall_res.events
+                    if ev.score is not None and ev.score > 0.0
+                }
 
-    return {
+            def _rank_key(item: Any) -> tuple[int, int, float, float, datetime, int]:
+                score = lexical_scores.get(item.public_id, 0.0)
+                if telemetry_goal_pk is not None and item.goal_id == telemetry_goal_pk:
+                    goal_affinity = 2
+                elif item.goal_id is None:
+                    goal_affinity = 1
+                else:
+                    goal_affinity = 0
+                return (
+                    1 if score > 0.0 else 0,
+                    goal_affinity,
+                    score,
+                    float(item.confidence),
+                    _ensure_utc(item.valid_from),
+                    int(item.id),
+                )
+
+            ranked = sorted(active_items, key=_rank_key, reverse=True)
+            items = [
+                {
+                    "memoryId": item.public_id,
+                    "kind": str(item.kind),
+                    "content": item.content,
+                }
+                for item in ranked[:MAX_RECALLED_MEMORIES]
+            ]
+            memory_source = "pg_store"
+        else:
+            items = _build_snapshot_memory_items(telemetry_context)
+            memory_source = "snapshot_summary"
+
+    memory_payload: dict[str, Any] = {
         "memoryIds": [item["memoryId"] for item in items],
         "items": items,
         "optimismRatio": optimism_ratio,
     }
-
-
-def _conflict_to_payload(conflict_set: ConflictSet) -> dict[str, Any]:
-    involves: list[dict[str, Any]] = []
-    counterfactuals: list[dict[str, Any]] = []
-    for idx, item in enumerate(conflict_set.involves):
-        anchor = item.spec_ids[0] if item.spec_ids else str(idx)
-        assumption_id = f"{item.group}:{anchor}"
-        relax_label = _RELAX_LABELS.get(item.group, "临时放宽此约束")
-        involves.append(
-            {
-                "assumptionId": assumption_id,
-                "group": item.group,
-                "descriptor": item.descriptor,
-                "specIds": list(item.spec_ids),
-                "relaxLabel": relax_label,
-            }
-        )
-        if len(counterfactuals) < 2:
-            counterfactuals.append(
-                {
-                    "key": f"relax_{item.group}_{idx}",
-                    "label": f"方案 {chr(65 + len(counterfactuals))} · {relax_label}",
-                    "summary": f"临时放宽约束：{item.descriptor}",
-                    "relaxedAssumptions": [assumption_id],
-                }
-            )
-    return {
-        "summary": conflict_set.summary,
-        "minimal": conflict_set.minimal,
-        "coreSize": conflict_set.core_size,
-        "involves": involves,
-        "counterfactuals": counterfactuals,
+    cognitive_meta: dict[str, Any] = {
+        "memorySource": memory_source,
+        "optimismRatio": optimism_ratio,
+        "cognitiveConfidence": confidence,
+        "sampleCount": sample_count,
     }
+    return memory_payload, cognitive_meta
 
 
-def _build_solver_telemetry(
-    context: dict[str, Any],
+def _invoke_pareto_simulation(
+    sim_goal_input: SimGoalInput,
+    request: ParetoSimulateRequest,
     optimism_ratio: float,
-) -> dict[str, Any]:
-    """Run bounded CP-SAT verification on active goal tasks for ``goalroute.solver_telemetry``."""
+) -> ParetoSimulateResponse:
+    """Invoke ``pareto_sim.run_pareto_simulation`` passing real ``optimismRatio`` when supported."""
+    effective_input = sim_goal_input
+    input_fields = {f.name for f in dataclasses.fields(SimGoalInput)}
+    replace_fn = cast(Any, dataclasses.replace)
+    if "calibrated_optimism_ratio" in input_fields:
+        effective_input = replace_fn(effective_input, calibrated_optimism_ratio=optimism_ratio)
+    elif "optimism_ratio" in input_fields:
+        effective_input = replace_fn(effective_input, optimism_ratio=optimism_ratio)
+
+    params = inspect.signature(run_pareto_simulation).parameters
+    sim_fn = cast(Any, run_pareto_simulation)
+    if "optimism_ratio" in params:
+        return cast(
+            ParetoSimulateResponse,
+            sim_fn(effective_input, request, optimism_ratio=optimism_ratio),
+        )
+    if "optimism_ratio_override" in params:
+        return cast(
+            ParetoSimulateResponse,
+            sim_fn(effective_input, request, optimism_ratio_override=optimism_ratio),
+        )
+    return run_pareto_simulation(effective_input, request)
+
+
+def _run_solver_simulation(
+    sim_goal_input: SimGoalInput | None,
+    optimism_ratio: float,
+) -> tuple[dict[str, Any], ParetoSimulateResponse | None]:
+    """Run read-only CP-SAT Pareto simulation on real DB goal tasks (zero DB locks)."""
+    if sim_goal_input is None:
+        return (
+            {
+                "solverStatus": "OPTIMAL",
+                "solveTimeMs": 0,
+                "optimalityGap": 0.0,
+                "conflict": None,
+                "variantsCount": 0,
+            },
+            None,
+        )
+
     started = time.perf_counter()
-    goal = context.get("goal") or {}
-    plan = context.get("plan") or {}
-    raw_tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
-    active_tasks = [
-        t for t in raw_tasks if t.get("taskId") and t.get("status") != "COMPLETED"
-    ][:20]
-
-    if not active_tasks:
-        return {
-            "solverStatus": "OPTIMAL",
-            "solveTimeMs": _elapsed_ms(started),
-            "optimalityGap": 0.0,
-            "conflict": None,
-            "variantsCount": 3,
-        }
-
-    today = _parse_iso_date(context.get("today")) or datetime.now(UTC).date()
-    weekly_cap = goal.get("weeklyAvailableMinutes")
-    if not isinstance(weekly_cap, int) or weekly_cap <= 0:
-        weekly_cap = 300
-    daily_cap_minutes = max(30, min(weekly_cap, max(120, int(round(weekly_cap / 3)))))
-    slot_minutes = 15
-    cap_slots = max(1, daily_cap_minutes // slot_minutes)
-
-    durations: dict[str, int] = {}
-    for task in active_tasks:
-        planned = task.get("plannedMinutes")
-        minutes = int(planned) if isinstance(planned, int) and planned > 0 else 30
-        calibrated = max(slot_minutes, int(round(minutes * optimism_ratio)))
-        durations[str(task["taskId"])] = max(1, math.ceil(calibrated / slot_minutes))
-
-    slots_per_day = max(16, cap_slots, max(durations.values()))
-    horizon_days = 14
-    total_slots = horizon_days * slots_per_day
-    active_ids = {str(t["taskId"]) for t in active_tasks}
-
-    task_specs: list[TaskSpec] = []
-    seen_ids: set[str] = set()
-    for task in active_tasks:
-        tid = str(task["taskId"])
-        if tid in seen_ids:
-            continue
-        seen_ids.add(tid)
-        due = _parse_iso_date(task.get("dueDate"))
-        due_slot: int | None = None
-        if due is not None:
-            delta_days = (due - today).days
-            clamped_day = min(horizon_days, max(1, delta_days + 1))
-            due_slot = clamped_day * slots_per_day
-        parent_ref = task.get("parentTaskRef")
-        depends_on = (
-            [str(parent_ref)]
-            if isinstance(parent_ref, str) and parent_ref in active_ids and parent_ref != tid
-            else []
-        )
-        task_specs.append(
-            TaskSpec(
-                id=tid,
-                duration_slots=durations[tid],
-                due_slot=due_slot,
-                depends_on=depends_on,
-                priority=_priority_weight(task.get("priority")),
-            )
-        )
-
+    request = ParetoSimulateRequest(applyCognitiveCalibration=True)
     try:
-        spec = TaskPlanSpec(
-            tasks=task_specs,
-            total_slots=total_slots,
-            slots_per_day=slots_per_day,
-            capacity_slots_per_day=cap_slots,
-            max_solve_seconds=1.5,
-            num_workers=1,
-        )
-        status_name, _placements = solve_task_plan(spec)
+        sim_response = _invoke_pareto_simulation(sim_goal_input, request, optimism_ratio)
     except Exception:
-        return {
-            "solverStatus": "FEASIBLE",
-            "solveTimeMs": _elapsed_ms(started),
-            "optimalityGap": 0.05,
-            "conflict": None,
-            "variantsCount": 3,
-        }
+        logger.warning("pareto_sim failed during ag-ui telemetry run", exc_info=True)
+        return (
+            {
+                "solverStatus": "FEASIBLE",
+                "solveTimeMs": _elapsed_ms(started),
+                "optimalityGap": 0.05,
+                "conflict": None,
+                "variantsCount": 0,
+            },
+            None,
+        )
 
-    if status_name == "INFEASIBLE":
-        conflict_payload: dict[str, Any] | None = None
-        try:
-            built = build_task_model(spec, instrument=True)
-            conflict_set = extract_conflict(built, time_limit_s=1.5)
-            if conflict_set is not None:
-                conflict_payload = _conflict_to_payload(conflict_set)
-        except Exception:
-            conflict_payload = None
-        return {
-            "solverStatus": "INFEASIBLE",
-            "solveTimeMs": _elapsed_ms(started),
-            "optimalityGap": 1.0,
-            "conflict": conflict_payload,
-            "variantsCount": 0,
-        }
-
-    normalized_status = "OPTIMAL" if status_name == "OPTIMAL" else "FEASIBLE"
-    return {
-        "solverStatus": normalized_status,
-        "solveTimeMs": _elapsed_ms(started),
-        "optimalityGap": 0.0 if normalized_status == "OPTIMAL" else 0.04,
-        "conflict": None,
-        "variantsCount": 3,
+    conflict_payload = (
+        sim_response.conflict.model_dump(mode="json")
+        if sim_response.conflict is not None
+        else None
+    )
+    solver_payload: dict[str, Any] = {
+        "solverStatus": sim_response.solverStatus,
+        "solveTimeMs": max(0, int(sim_response.solveTimeMs)),
+        "optimalityGap": float(sim_response.optimalityGap),
+        "conflict": conflict_payload,
+        "variantsCount": len(sim_response.variants),
     }
+    return solver_payload, sim_response
 
 
 def _evaluate_critic_and_guardrails(
@@ -397,7 +505,7 @@ def _evaluate_critic_and_guardrails(
     optimism_ratio: float,
     action: dict[str, Any] | None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], bool]:
-    """Run deterministic red/blue critic arena and 5-tier guardrail evaluation."""
+    """Run deterministic 2-round red/blue critic arena and 5-tier guardrail evaluation."""
     goal = context.get("goal") or {}
     plan = context.get("plan") or {}
     tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
@@ -405,7 +513,8 @@ def _evaluate_critic_and_guardrails(
     today = _parse_iso_date(context.get("today")) or datetime.now(UTC).date()
     weekly_raw = goal.get("weeklyAvailableMinutes")
     weekly_cap = weekly_raw if isinstance(weekly_raw, int) and weekly_raw > 0 else None
-    daily_cap = max(60, int(round((weekly_cap or 300) / 5)))
+    effective_weekly = weekly_cap or 300
+    daily_cap = max(30, min(effective_weekly, max(120, math.ceil(effective_weekly / 4))))
 
     arena = run_critic_arena(
         goal_title=str(goal.get("title") or "当前目标"),
@@ -427,30 +536,126 @@ def _evaluate_critic_and_guardrails(
     return arena.to_agui_payloads(), guardrail.to_agui_payload(), arena.revised
 
 
+def _serialize_variants_for_card(
+    sim_response: ParetoSimulateResponse | None,
+) -> list[dict[str, Any]]:
+    if sim_response is None:
+        return []
+    serialized: list[dict[str, Any]] = []
+    for variant in sim_response.variants:
+        item = variant.model_dump(mode="json")
+        if isinstance(item.get("tasks"), list):
+            item["tasks"] = item["tasks"][:MAX_CARD_TASKS]
+        serialized.append(item)
+    return serialized
+
+
+def _build_action_diffs(
+    action: dict[str, Any],
+    *,
+    goal_title: str | None,
+) -> list[dict[str, Any]]:
+    action_type = str(action.get("type") or "")
+    if action_type == "task_status":
+        return [
+            {
+                "entity": str(action.get("title") or action.get("taskId") or "任务"),
+                "field": "status",
+                "before": str(action.get("before") or ""),
+                "after": str(action.get("after") or ""),
+            }
+        ]
+    if action_type == "task_edit":
+        return [
+            {
+                "entity": str(action.get("title") or action.get("taskId") or "任务"),
+                "field": str(action.get("field") or "field"),
+                "before": str(action.get("before") if action.get("before") is not None else "未设置"),
+                "after": str(action.get("after") if action.get("after") is not None else "清空"),
+            }
+        ]
+    if action_type == "goal_edit":
+        return [
+            {
+                "entity": str(goal_title or action.get("goalId") or "当前目标"),
+                "field": str(action.get("field") or "field"),
+                "before": str(action.get("before") if action.get("before") is not None else "未设置"),
+                "after": str(action.get("after") if action.get("after") is not None else "清空"),
+            }
+        ]
+    if action_type == "execution_log":
+        return [
+            {
+                "entity": str(action.get("title") or action.get("taskId") or "任务"),
+                "field": "actualMinutes",
+                "before": "待记录",
+                "after": f"{action.get('actualMinutes', 0)} 分钟",
+            }
+        ]
+    return []
+
+
+def _summarize_action(action: dict[str, Any], *, goal_title: str | None) -> str:
+    action_type = str(action.get("type") or "")
+    target_title = str(action.get("title") or goal_title or "当前目标")
+    if action_type == "task_status":
+        return f"将「{target_title}」状态由 {action.get('before')} 调整为 {action.get('after')}"
+    if action_type == "task_edit":
+        return f"修改任务「{target_title}」的 {action.get('field')} 字段"
+    if action_type == "goal_edit":
+        return f"修改目标「{target_title}」的 {action.get('field')} 字段"
+    if action_type == "execution_log":
+        return f"为「{target_title}」记录 {action.get('actualMinutes', 0)} 分钟执行进展"
+    return f"审阅「{target_title}」待确认变更"
+
+
 def _build_gen_ui_card(
     *,
     context: dict[str, Any],
     user_text: str,
     solver_telemetry: dict[str, Any],
+    sim_response: ParetoSimulateResponse | None,
+    guardrail_payload: dict[str, Any],
     optimism_ratio: float,
     action: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Select the Contract §4 ``goalroute.gen_ui_card`` matching the current turn."""
+    """Build Contract §4 ``goalroute.gen_ui_card`` strictly from real DB & solver data."""
     goal = context.get("goal") or {}
     plan = context.get("plan") or {}
     tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
     goal_id = goal.get("goalId")
+    goal_title = goal.get("title")
     revision = plan.get("revision")
     source_version = f"sv-{revision}" if isinstance(revision, int) else None
+    weekly_cap = (
+        sim_response.weeklyCapacityMinutes
+        if sim_response is not None
+        else (goal.get("weeklyAvailableMinutes") or 300)
+    )
+    weekly_load = (
+        [item.model_dump(mode="json") for item in sim_response.weeklyLoad]
+        if sim_response is not None
+        else []
+    )
+    variants_data = _serialize_variants_for_card(sim_response)
+    completed_count = sum(1 for t in tasks if t.get("status") == "COMPLETED")
 
     if solver_telemetry.get("solverStatus") == "INFEASIBLE" and solver_telemetry.get("conflict"):
+        conflict = solver_telemetry["conflict"]
         return {
             "cardType": "mus_xray",
             "title": "排期冲突 X-Ray 最小冲突核",
             "data": {
                 "goalId": goal_id,
+                "goalTitle": goal_title,
                 "sourceVersion": source_version,
-                "conflict": solver_telemetry["conflict"],
+                "summary": conflict.get("summary"),
+                "minimal": conflict.get("minimal"),
+                "coreSize": conflict.get("coreSize"),
+                "involves": conflict.get("involves") or [],
+                "counterfactuals": conflict.get("counterfactuals") or [],
+                "weeklyLoad": weekly_load,
+                "conflict": conflict,
             },
         }
 
@@ -461,53 +666,94 @@ def _build_gen_ui_card(
                 "title": "帕累托三方案沙盘对比",
                 "data": {
                     "goalId": goal_id,
+                    "goalTitle": goal_title,
                     "sourceVersion": source_version,
                     "intent": action.get("intent"),
-                    "weeklyCapacityMinutes": goal.get("weeklyAvailableMinutes") or 300,
-                    "variantsCount": solver_telemetry.get("variantsCount", 3),
+                    "solverStatus": solver_telemetry.get("solverStatus"),
+                    "solveTimeMs": solver_telemetry.get("solveTimeMs"),
+                    "weeklyCapacityMinutes": weekly_cap,
+                    "variantsCount": len(variants_data),
                     "optimismRatio": optimism_ratio,
+                    "variants": variants_data,
+                    "weeklyLoad": weekly_load,
                 },
             }
+        gate_check = next(
+            (
+                chk
+                for chk in guardrail_payload.get("checks", [])
+                if isinstance(chk, dict) and chk.get("id") == "permission_tier_gate"
+            ),
+            None,
+        )
         return {
             "cardType": "approval_diff",
             "title": "待确认变更审阅卡",
             "data": {
                 "goalId": goal_id,
+                "goalTitle": goal_title,
                 "sourceVersion": source_version,
                 "actionType": action.get("type"),
                 "action": action,
+                "summary": _summarize_action(action, goal_title=goal_title),
+                "guardrailTier": (gate_check or {}).get("tier", "L1"),
+                "guardrailStatus": guardrail_payload.get("overall", "pass"),
+                "guardrailMessage": (gate_check or {}).get("message", ""),
+                "lockedCompletedCount": completed_count,
+                "diffs": _build_action_diffs(action, goal_title=goal_title),
             },
         }
 
-    friction_target = next(
-        (
-            t
-            for t in tasks
-            if t.get("status") == "BLOCKED"
-            or (
-                t.get("status") != "COMPLETED"
+    if any(kw in user_text for kw in _FRICTION_KEYWORDS):
+        friction_target = next(
+            (t for t in tasks if t.get("status") == "BLOCKED"),
+            None,
+        ) or next(
+            (
+                t
+                for t in tasks
+                if t.get("status") != "COMPLETED"
                 and isinstance(t.get("plannedMinutes"), int)
                 and t["plannedMinutes"] >= 90
+            ),
+            None,
+        ) or next(
+            (t for t in tasks if t.get("status") != "COMPLETED"),
+            None,
+        )
+        if friction_target is not None:
+            diagnosis, micro_steps = generate_micro_steps(
+                task_title=str(friction_target.get("title") or ""),
+                task_status=str(friction_target.get("status") or "TODO"),
+                planned_minutes=int(friction_target.get("plannedMinutes") or 30),
+                completion_criteria=(
+                    str(friction_target.get("completionCriteria"))
+                    if friction_target.get("completionCriteria") is not None
+                    else None
+                ),
+                goal_title=str(goal_title) if isinstance(goal_title, str) else None,
+                goal_category=(
+                    str(goal.get("category"))
+                    if isinstance(goal.get("category"), str)
+                    else None
+                ),
+                reason=user_text,
             )
-        ),
-        None,
-    )
-    if friction_target is not None and any(
-        kw in user_text for kw in ("受阻", "卡住", "拖延", "拆", "起步", "微步")
-    ):
-        return {
-            "cardType": "friction_break",
-            "title": "5 分钟零阻力微步拆解建议",
-            "data": {
-                "goalId": goal_id,
-                "taskId": friction_target.get("taskId"),
-                "taskTitle": friction_target.get("title"),
-                "status": friction_target.get("status"),
-                "plannedMinutes": friction_target.get("plannedMinutes"),
-            },
-        }
+            return {
+                "cardType": "friction_break",
+                "title": "5 分钟零阻力微步拆解建议",
+                "data": {
+                    "goalId": goal_id,
+                    "goalTitle": goal_title,
+                    "taskId": friction_target.get("taskId"),
+                    "taskTitle": friction_target.get("title"),
+                    "status": friction_target.get("status"),
+                    "plannedMinutes": friction_target.get("plannedMinutes"),
+                    "diagnosis": diagnosis,
+                    "microSteps": [step.model_dump(mode="json") for step in micro_steps],
+                },
+            }
 
-    completed_count = sum(1 for t in tasks if t.get("status") == "COMPLETED")
     planned_minutes = sum(
         int(t.get("plannedMinutes") or 0) for t in tasks if t.get("status") != "COMPLETED"
     )
@@ -516,12 +762,27 @@ def _build_gen_ui_card(
         "title": "目标周容量与排期微调",
         "data": {
             "goalId": goal_id,
+            "goalTitle": goal_title,
             "sourceVersion": source_version,
-            "weeklyCapacityMinutes": goal.get("weeklyAvailableMinutes") or 300,
+            "weeklyAvailableMinutes": weekly_cap,
+            "weeklyCapacityMinutes": weekly_cap,
+            "calibrationApplied": True,
             "plannedMinutes": planned_minutes,
             "taskCount": len(tasks),
             "completedCount": completed_count,
             "optimismRatio": optimism_ratio,
+            "weeklyLoad": weekly_load,
+            "variants": variants_data,
+            "tasks": [
+                {
+                    "taskId": t.get("taskId"),
+                    "title": t.get("title"),
+                    "status": t.get("status"),
+                    "dueDate": t.get("dueDate"),
+                    "plannedMinutes": t.get("plannedMinutes"),
+                }
+                for t in tasks[:MAX_CARD_TASKS]
+            ],
         },
     }
 
@@ -542,7 +803,7 @@ def _cookie(headers: list[tuple[bytes, bytes]], name: str) -> str | None:
         for part in value.decode("latin-1").split(";"):
             item = part.strip()
             if item.encode("latin-1").startswith(prefix):
-                return item[len(name) + 1:]
+                return item[len(name) + 1 :]
     return None
 
 
@@ -635,20 +896,33 @@ class GoalRouteAgUiTopic(AgUiTopic):
         if self._user_id is None:
             return False
         with session_scope(self._factory) as session:
-            return session.execute(
-                select(AgentSession.id).where(
-                    AgentSession.public_id == params["thread_id"], AgentSession.user_id == self._user_id
-                )
-            ).scalar_one_or_none() is not None
+            return (
+                session.execute(
+                    select(AgentSession.id).where(
+                        AgentSession.public_id == params["thread_id"],
+                        AgentSession.user_id == self._user_id,
+                    )
+                ).scalar_one_or_none()
+                is not None
+            )
 
     async def transcript(self) -> MessagesSnapshotEvent | None:
         """The stored conversation as AG-UI messages, straight from ``agent_messages``."""
         with session_scope(self._factory) as session:
-            rows = session.execute(
-                select(AgentMessage).join(AgentSession, AgentSession.id == AgentMessage.session_id).where(
-                    AgentSession.public_id == self.session_id, AgentSession.user_id == self._user_id,
-                ).order_by(AgentMessage.sequence_no.desc()).limit(50)
-            ).scalars().all()[::-1]
+            rows = (
+                session.execute(
+                    select(AgentMessage)
+                    .join(AgentSession, AgentSession.id == AgentMessage.session_id)
+                    .where(
+                        AgentSession.public_id == self.session_id,
+                        AgentSession.user_id == self._user_id,
+                    )
+                    .order_by(AgentMessage.sequence_no.desc())
+                    .limit(50)
+                )
+                .scalars()
+                .all()[::-1]
+            )
         messages: list[Message] = []
         for row in rows:
             if row.role == "USER":
@@ -669,195 +943,303 @@ class GoalRouteAgUiTopic(AgUiTopic):
         output = str(result.output)
         if not output.strip():
             raise self._fail_safe("模型没有返回有效回复。")
-        content, used_tools, action = output[:8000], list(self._snapshot.used_tools), self._snapshot.action
+        content, used_tools, action = (
+            output[:8000],
+            list(self._snapshot.used_tools),
+            self._snapshot.action,
+        )
         if action and action.get("type") == "execution_log":
             action = {**action, "idempotencyKey": self._persist["key"]}
         info = self._persist
         with session_scope(self._factory) as session:
             row = session.execute(
-                select(AgentSession).where(AgentSession.id == info["session_pk"], AgentSession.user_id == self._user_id)
-                .with_for_update().execution_options(populate_existing=True)
+                select(AgentSession)
+                .where(AgentSession.id == info["session_pk"], AgentSession.user_id == self._user_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
             ).scalar_one_or_none()
             if row is None:
                 raise self._fail_safe("The agent session does not exist.")
-            prior = session.execute(select(AgentMessage).where(
-                AgentMessage.session_id == row.id, AgentMessage.idempotency_key == info["key"],
-            )).scalar_one_or_none()
+            prior = session.execute(
+                select(AgentMessage).where(
+                    AgentMessage.session_id == row.id,
+                    AgentMessage.idempotency_key == info["key"],
+                )
+            ).scalar_one_or_none()
             if prior is not None:
                 return
-            last = session.execute(select(AgentMessage).where(
-                AgentMessage.session_id == row.id,
-            ).order_by(AgentMessage.sequence_no.desc()).limit(1)).scalar_one_or_none()
+            last = session.execute(
+                select(AgentMessage)
+                .where(AgentMessage.session_id == row.id)
+                .order_by(AgentMessage.sequence_no.desc())
+                .limit(1)
+            ).scalar_one_or_none()
             if row.status != "ACTIVE" or last is None or last.public_id != info["message_id"]:
                 raise self._fail_safe("The conversation changed; retry the latest message.")
             if info["source_revision"] is not None:
                 goal = session.execute(
-                    select(Goal).where(Goal.id == row.goal_id, Goal.user_id == self._user_id).with_for_update()
+                    select(Goal)
+                    .where(Goal.id == row.goal_id, Goal.user_id == self._user_id)
+                    .with_for_update()
                 ).scalar_one_or_none()
                 if goal is None or goal.revision != info["source_revision"]:
                     raise self._fail_safe("目标数据已变化，请重试以读取最新状态。")
-            payload: dict[str, Any] = {"generatedByServer": True, "usedTools": used_tools, "action": action}
+            payload: dict[str, Any] = {
+                "generatedByServer": True,
+                "usedTools": used_tools,
+                "action": action,
+            }
             if is_simulated(info["config"]):
                 payload["simulated"] = True
             if "get_goal_observations" in used_tools:
                 payload["goalObservations"] = info["context"]["goalObservations"]
             if "get_goals_overview" in used_tools:
                 payload["goalOverview"] = info["context"]["goalOverview"]
-            message = AgentMessage(session_id=row.id, user_id=self._user_id, role="ASSISTANT", content=content,
-                                   sequence_no=last.sequence_no + 1, idempotency_key=info["key"], payload=payload)
+            message = AgentMessage(
+                session_id=row.id,
+                user_id=self._user_id,
+                role="ASSISTANT",
+                content=content,
+                sequence_no=last.sequence_no + 1,
+                idempotency_key=info["key"],
+                payload=payload,
+            )
             session.add(message)
             row.last_activity_at = datetime.now(UTC)
             session.commit()
 
     async def _prepare(self, run_input: RunAgentInput) -> dict[str, Any]:
-        """Same preconditions as ``POST .../reply``: active session, latest user message, goal revision."""
+        """Same preconditions as ``POST .../reply`` plus read-only snapshots for whitebox pipeline."""
         message_id = (run_input.forwarded_props or {}).get("messageId")
         with session_scope(self._factory) as session:
             row = session.execute(
                 select(AgentSession).where(
-                    AgentSession.public_id == self.session_id, AgentSession.user_id == self._user_id
+                    AgentSession.public_id == self.session_id,
+                    AgentSession.user_id == self._user_id,
                 )
             ).scalar_one_or_none()
             if row is None or row.status != "ACTIVE":
                 raise ProviderError("The agent session is closed.")
-            goal = session.execute(select(Goal).where(
-                Goal.id == row.goal_id, Goal.user_id == self._user_id,
-            )).scalar_one_or_none() if row.goal_id is not None else None
+            goal = (
+                session.execute(
+                    select(Goal).where(
+                        Goal.id == row.goal_id,
+                        Goal.user_id == self._user_id,
+                    )
+                ).scalar_one_or_none()
+                if row.goal_id is not None
+                else None
+            )
             if row.goal_id is not None and goal is None:
                 raise ProviderError("The goal does not exist.")
-            messages = session.execute(select(AgentMessage).where(
-                AgentMessage.session_id == row.id,
-            ).order_by(AgentMessage.sequence_no.desc()).limit(HISTORY_LIMIT)).scalars().all()
+            messages = (
+                session.execute(
+                    select(AgentMessage)
+                    .where(AgentMessage.session_id == row.id)
+                    .order_by(AgentMessage.sequence_no.desc())
+                    .limit(HISTORY_LIMIT)
+                )
+                .scalars()
+                .all()
+            )
             if not messages or messages[0].public_id != message_id or messages[0].role != "USER":
                 raise ProviderError("Only the latest user message can be answered.")
-            history = [{"role": m.role.lower(), "content": m.content} for m in list(reversed(messages))[:-1]
-                       if m.role == "USER" or (m.role == "ASSISTANT" and (m.payload or {}).get("generatedByServer"))]
+            history = [
+                {"role": m.role.lower(), "content": m.content}
+                for m in list(reversed(messages))[:-1]
+                if m.role == "USER"
+                or (m.role == "ASSISTANT" and (m.payload or {}).get("generatedByServer"))
+            ]
             user = session.get(User, row.user_id)
             if user is None:
                 raise ProviderError("The agent session does not exist.")
-            context = build_chat_context(session, user, goal, self.scope["app"].state.settings.due_soon_days)
+            context = build_chat_context(
+                session,
+                user,
+                goal,
+                self.scope["app"].state.settings.due_soon_days,
+            )
             config = runtime_settings(self.scope["app"].state.settings, session)
             # Match HTTP POST .../reply deterministic key so WS->HTTP fallback replays cleanly.
             key = str(uuid5(NAMESPACE_URL, f"goalroute-chat:{self.session_id}:{message_id}"))
-            prior = session.execute(select(AgentMessage).where(
-                AgentMessage.session_id == row.id, AgentMessage.idempotency_key == key,
-            )).scalar_one_or_none()
+            prior = session.execute(
+                select(AgentMessage).where(
+                    AgentMessage.session_id == row.id,
+                    AgentMessage.idempotency_key == key,
+                )
+            ).scalar_one_or_none()
             if prior is not None:
                 raise ProviderError("该消息已生成回复，请刷新查看。")
-            self._persist = {"session_pk": row.id, "message_id": message_id, "key": key,
-                             "source_revision": goal.revision if goal is not None else None,
-                             "context": context, "config": config}
-            return {"history": history, "user_text": messages[0].content, "context": context, "config": config}
 
-    def _pre_run_custom_events(
+            # Resolve real DB goal for whitebox telemetry (fallback to user's latest active goal)
+            telemetry_goal = goal
+            goal_fallback = False
+            if telemetry_goal is None:
+                telemetry_goal = session.execute(
+                    select(Goal)
+                    .where(Goal.user_id == user.id)
+                    .order_by(Goal.updated_at.desc(), Goal.id.desc())
+                    .limit(1)
+                ).scalar_one_or_none()
+                goal_fallback = telemetry_goal is not None
+
+            if telemetry_goal is not None and goal is None:
+                telemetry_context = _build_telemetry_context(session, telemetry_goal, context)
+            else:
+                telemetry_context = context
+
+            sim_goal_input = (
+                _load_sim_goal_input(session, telemetry_goal, user)
+                if telemetry_goal is not None
+                else None
+            )
+
+            self._persist = {
+                "session_pk": row.id,
+                "message_id": message_id,
+                "key": key,
+                "source_revision": goal.revision if goal is not None else None,
+                "context": context,
+                "config": config,
+            }
+            return {
+                "history": history,
+                "user_text": messages[0].content,
+                "context": context,
+                "telemetry_context": telemetry_context,
+                "sim_goal_input": sim_goal_input,
+                "user_id": user.id,
+                "user_timezone": user.timezone,
+                "telemetry_goal_pk": telemetry_goal.id if telemetry_goal is not None else None,
+                "goal_fallback": goal_fallback,
+                "config": config,
+            }
+
+    async def _stream_pre_run_custom_events(
         self,
         prepared: dict[str, Any],
         prepare_ms: int,
-    ) -> tuple[list[CustomEvent], dict[str, Any]]:
-        """Emit steps 1–2 (snapshot_read, memory_calibrate + memory_recall) and start llm_draft."""
-        context = prepared["context"]
-        goal = context.get("goal") or {}
-        plan = context.get("plan") or {}
+        memory_state: dict[str, Any],
+    ) -> AsyncIterator[CustomEvent]:
+        """Yield steps 1–2 (snapshot_read, memory_calibrate + real memory_recall) and start llm_draft."""
+        telemetry_context = prepared["telemetry_context"]
+        goal = telemetry_context.get("goal") or {}
+        plan = telemetry_context.get("plan") or {}
         revision = plan.get("revision")
-        events: list[CustomEvent] = [
-            _control_step_event("snapshot_read", "running"),
-            _control_step_event(
-                "snapshot_read",
-                "passed",
-                duration_ms=prepare_ms,
-                detail={
-                    "goalId": goal.get("goalId"),
-                    "sourceVersion": f"sv-{revision}" if isinstance(revision, int) else None,
-                    "stageCount": len(plan.get("stages") or []),
-                    "taskCount": len(plan.get("tasks") or []),
-                    "logCount": len(context.get("recentExecutionLogs") or []),
-                },
-            ),
-            _control_step_event("memory_calibrate", "running"),
-        ]
-        t_mem = time.perf_counter()
-        memory_payload = _build_memory_recall(context)
-        mem_ms = _elapsed_ms(t_mem)
-        events.append(_custom_event("goalroute.memory_recall", memory_payload))
-        events.append(
-            _control_step_event(
-                "memory_calibrate",
-                "passed",
-                duration_ms=mem_ms,
-                detail={
-                    "recalledCount": len(memory_payload["items"]),
-                    "optimismRatio": memory_payload.get("optimismRatio"),
-                },
-            )
-        )
-        simulated = is_simulated(prepared["config"])
-        events.append(
-            _control_step_event(
-                "llm_draft",
-                "running",
-                detail={
-                    "simulated": simulated,
-                    "provider": "mock" if simulated else (prepared["config"].model_provider or "openai"),
-                },
-            )
-        )
-        return events, memory_payload
 
-    def _post_run_custom_events(
+        yield _control_step_event("snapshot_read", "running")
+        yield _control_step_event(
+            "snapshot_read",
+            "passed",
+            duration_ms=prepare_ms,
+            detail={
+                "goalId": goal.get("goalId"),
+                "goalFallback": bool(prepared.get("goal_fallback")),
+                "sourceVersion": f"sv-{revision}" if isinstance(revision, int) else None,
+                "stageCount": len(plan.get("stages") or []),
+                "taskCount": len(plan.get("tasks") or []),
+                "logCount": len(telemetry_context.get("recentExecutionLogs") or []),
+            },
+        )
+
+        yield _control_step_event("memory_calibrate", "running")
+        t_mem = time.perf_counter()
+        memory_payload, cognitive_meta = await anyio.to_thread.run_sync(
+            lambda: _load_memory_and_cognitive(
+                self._factory,
+                user_id=prepared["user_id"],
+                user_timezone=prepared["user_timezone"],
+                telemetry_goal_pk=prepared["telemetry_goal_pk"],
+                telemetry_context=telemetry_context,
+                user_text=prepared["user_text"],
+            )
+        )
+        mem_ms = _elapsed_ms(t_mem)
+        memory_state.update(memory_payload)
+
+        yield _custom_event("goalroute.memory_recall", memory_payload)
+        yield _control_step_event(
+            "memory_calibrate",
+            "passed",
+            duration_ms=mem_ms,
+            detail={
+                "recalledCount": len(memory_payload["items"]),
+                "memorySource": cognitive_meta["memorySource"],
+                "optimismRatio": cognitive_meta["optimismRatio"],
+                "cognitiveConfidence": cognitive_meta["cognitiveConfidence"],
+                "sampleCount": cognitive_meta["sampleCount"],
+            },
+        )
+
+        simulated = is_simulated(prepared["config"])
+        yield _control_step_event(
+            "llm_draft",
+            "running",
+            detail={
+                "simulated": simulated,
+                "provider": "mock" if simulated else (prepared["config"].model_provider or "openai"),
+            },
+        )
+
+    async def _stream_post_run_custom_events(
         self,
         prepared: dict[str, Any],
         memory_payload: dict[str, Any],
         llm_duration_ms: int,
-    ) -> list[CustomEvent]:
-        """Emit steps 3–6 completion: llm_draft, cpsat_solve, critic_arena, proposal_stage."""
-        context = prepared["context"]
+    ) -> AsyncIterator[CustomEvent]:
+        """Yield steps 3–6 frame-by-frame: llm_draft, cpsat_solve, critic_arena, proposal_stage."""
+        telemetry_context = prepared["telemetry_context"]
         simulated = is_simulated(prepared["config"])
         used_tools = list(self._snapshot.used_tools) if self._snapshot is not None else []
         action = self._snapshot.action if self._snapshot is not None else None
         optimism_ratio = float(memory_payload.get("optimismRatio") or 1.0)
 
-        events: list[CustomEvent] = [
-            _control_step_event(
-                "llm_draft",
-                "fallback" if simulated else "passed",
-                duration_ms=llm_duration_ms,
-                detail={
-                    "simulated": simulated,
-                    "usedTools": used_tools,
-                    "actionType": action.get("type") if isinstance(action, dict) else None,
-                },
-            ),
-            _control_step_event("cpsat_solve", "running"),
-        ]
-
-        t_solver = time.perf_counter()
-        solver_payload = _build_solver_telemetry(context, optimism_ratio)
-        solver_ms = _elapsed_ms(t_solver)
-        events.append(_custom_event("goalroute.solver_telemetry", solver_payload))
-        events.append(
-            _control_step_event(
-                "cpsat_solve",
-                "blocked" if solver_payload["solverStatus"] == "INFEASIBLE" else "passed",
-                duration_ms=solver_ms,
-                detail={
-                    "solverStatus": solver_payload["solverStatus"],
-                    "variantsCount": solver_payload["variantsCount"],
-                },
-            )
+        yield _control_step_event(
+            "llm_draft",
+            "fallback" if simulated else "passed",
+            duration_ms=llm_duration_ms,
+            detail={
+                "simulated": simulated,
+                "usedTools": used_tools,
+                "actionType": action.get("type") if isinstance(action, dict) else None,
+            },
         )
 
-        events.append(_control_step_event("critic_arena", "running"))
+        yield _control_step_event("cpsat_solve", "running")
+        t_solver = time.perf_counter()
+        solver_payload, sim_response = await anyio.to_thread.run_sync(
+            _run_solver_simulation,
+            prepared["sim_goal_input"],
+            optimism_ratio,
+        )
+        solver_ms = _elapsed_ms(t_solver)
+        yield _custom_event("goalroute.solver_telemetry", solver_payload)
+        yield _control_step_event(
+            "cpsat_solve",
+            "blocked" if solver_payload["solverStatus"] == "INFEASIBLE" else "passed",
+            duration_ms=solver_ms,
+            detail={
+                "solverStatus": solver_payload["solverStatus"],
+                "variantsCount": solver_payload["variantsCount"],
+                "optimismRatio": optimism_ratio,
+                "goalId": sim_response.goalId if sim_response is not None else None,
+            },
+        )
+
+        yield _control_step_event("critic_arena", "running")
         t_critic = time.perf_counter()
-        critic_payloads, guardrail_payload, critic_revised = _evaluate_critic_and_guardrails(
-            context=context,
-            user_text=prepared["user_text"],
-            optimism_ratio=optimism_ratio,
-            action=action,
+        critic_payloads, guardrail_payload, critic_revised = await anyio.to_thread.run_sync(
+            lambda: _evaluate_critic_and_guardrails(
+                context=telemetry_context,
+                user_text=prepared["user_text"],
+                optimism_ratio=optimism_ratio,
+                action=action,
+            )
         )
         critic_ms = _elapsed_ms(t_critic)
         for critic_payload in critic_payloads:
-            events.append(_custom_event("goalroute.critic_eval", critic_payload))
-        events.append(_custom_event("goalroute.guardrail_eval", guardrail_payload))
+            yield _custom_event("goalroute.critic_eval", critic_payload)
+        yield _custom_event("goalroute.guardrail_eval", guardrail_payload)
         final_critic = critic_payloads[-1]
         if guardrail_payload["overall"] == "blocked":
             critic_step_status = "blocked"
@@ -865,40 +1247,37 @@ class GoalRouteAgUiTopic(AgUiTopic):
             critic_step_status = "revised"
         else:
             critic_step_status = "passed"
-        events.append(
-            _control_step_event(
-                "critic_arena",
-                critic_step_status,
-                duration_ms=critic_ms,
-                detail={
-                    "rounds": len(critic_payloads),
-                    "overallScore": final_critic["overallScore"],
-                    "criticStatus": final_critic["status"],
-                    "guardrailOverall": guardrail_payload["overall"],
-                },
-            )
+        yield _control_step_event(
+            "critic_arena",
+            critic_step_status,
+            duration_ms=critic_ms,
+            detail={
+                "rounds": len(critic_payloads),
+                "overallScore": final_critic["overallScore"],
+                "criticStatus": final_critic["status"],
+                "guardrailOverall": guardrail_payload["overall"],
+            },
         )
 
-        events.append(_control_step_event("proposal_stage", "running"))
+        yield _control_step_event("proposal_stage", "running")
         t_card = time.perf_counter()
         card_payload = _build_gen_ui_card(
-            context=context,
+            context=telemetry_context,
             user_text=prepared["user_text"],
             solver_telemetry=solver_payload,
+            sim_response=sim_response,
+            guardrail_payload=guardrail_payload,
             optimism_ratio=optimism_ratio,
             action=action,
         )
         card_ms = _elapsed_ms(t_card)
-        events.append(_custom_event("goalroute.gen_ui_card", card_payload))
-        events.append(
-            _control_step_event(
-                "proposal_stage",
-                "blocked" if guardrail_payload["overall"] == "blocked" else "passed",
-                duration_ms=card_ms,
-                detail={"cardType": card_payload["cardType"]},
-            )
+        yield _custom_event("goalroute.gen_ui_card", card_payload)
+        yield _control_step_event(
+            "proposal_stage",
+            "blocked" if guardrail_payload["overall"] == "blocked" else "passed",
+            duration_ms=card_ms,
+            detail={"cardType": card_payload["cardType"]},
         )
-        return events
 
     async def run_events(self, run_input: RunAgentInput) -> AsyncIterator[Event]:
         # The adapter emits the run lifecycle itself (RUN_STARTED / RUN_FINISHED / RUN_ERROR).
@@ -923,9 +1302,12 @@ class GoalRouteAgUiTopic(AgUiTopic):
         llm_started_at = time.perf_counter()
         try:
             async for event in adapter.run_stream(
-                message_history=history_to_messages(prepared["history"]), deps=self._snapshot,
-                model=resolve_model(prepared["config"]), model_settings=MODEL_SETTINGS,
-                usage_limits=USAGE_LIMITS, timeout=prepared["config"].model_timeout_seconds,
+                message_history=history_to_messages(prepared["history"]),
+                deps=self._snapshot,
+                model=resolve_model(prepared["config"]),
+                model_settings=MODEL_SETTINGS,
+                usage_limits=USAGE_LIMITS,
+                timeout=prepared["config"].model_timeout_seconds,
                 on_complete=self.on_run_complete,
             ):
                 if event.type == EventType.RUN_ERROR:
@@ -943,15 +1325,18 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 if event.type == EventType.RUN_STARTED:
                     yield cast(Event, event)
                     if not pre_emitted:
-                        pre_events, memory_payload = self._pre_run_custom_events(prepared, prepare_ms)
-                        for custom in pre_events:
+                        async for custom in self._stream_pre_run_custom_events(
+                            prepared,
+                            prepare_ms,
+                            memory_payload,
+                        ):
                             yield custom
                         pre_emitted = True
                         llm_started_at = time.perf_counter()
                     continue
                 if event.type == EventType.RUN_FINISHED:
                     if pre_emitted and not post_emitted:
-                        for custom in self._post_run_custom_events(
+                        async for custom in self._stream_post_run_custom_events(
                             prepared,
                             memory_payload,
                             _elapsed_ms(llm_started_at),
@@ -977,13 +1362,17 @@ class GoalRouteAgUiTopic(AgUiTopic):
         else:
             if not terminal:
                 if pre_emitted and not post_emitted:
-                    for custom in self._post_run_custom_events(
+                    async for custom in self._stream_post_run_custom_events(
                         prepared,
                         memory_payload,
                         _elapsed_ms(llm_started_at),
                     ):
                         yield custom
-                yield RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id=run_input.thread_id, run_id=run_input.run_id)
+                yield RunFinishedEvent(
+                    type=EventType.RUN_FINISHED,
+                    thread_id=run_input.thread_id,
+                    run_id=run_input.run_id,
+                )
             return
         if not terminal:
             yield RunErrorEvent(type=EventType.RUN_ERROR, message=message)

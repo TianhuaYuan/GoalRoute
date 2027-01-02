@@ -880,3 +880,316 @@ def test_critic_arena_guardrails_detect_l3_hard_blocks_and_clean_pass() -> None:
     assert by_id["capacity_and_scope_guard"].tier == "L3"
     assert by_id["capacity_and_scope_guard"].status == "blocked"
 
+
+# ---------------------------------------------------------------------------
+# 5. Sprint-2 polish verifications: Pareto differentiation, Chinese MUS A/B/C,
+#    and from-simulation Time Machine provenance
+# ---------------------------------------------------------------------------
+
+
+def test_simulate_pareto_new_goal_produces_distinct_three_tier_gradient(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Verify a newly created goal yields 3 clearly differentiated Pareto variants."""
+    client, emails = b1_client
+    register(client, emails, prefix="b1-sim-grad")
+    goal_id, goal_detail = _create_confirmed_goal(
+        client,
+        title="帕累托三档梯度校验目标",
+        due_days=35,
+        weekly_minutes=300,
+    )
+    tasks = goal_detail["tasks"]
+    assert len(tasks) >= 2
+    sv = goal_detail["goal"]["sourceVersion"]
+
+    # Configure realistic workload & lock task[0] as COMPLETED
+    sv = _mark_task_completed(client, tasks[0]["taskId"], sv)
+    for idx, task in enumerate(tasks[1:], start=1):
+        patch = client.patch(
+            f"/api/v1/tasks/{task['taskId']}",
+            json={
+                "title": f"梯度实测任务_{idx}",
+                "plannedMinutes": 90 if idx % 2 == 1 else 120,
+                "dueDate": (date.today() + timedelta(days=7 + idx * 5)).isoformat(),
+                "sourceVersion": sv,
+            },
+            headers=headers(client),
+        )
+        assert patch.status_code == 200, patch.text
+        sv = patch.json()["sourceVersion"]
+
+    counts_before = _snapshot_db_counts(client.app, goal_id)
+    resp = client.post(
+        f"/api/v1/goals/{goal_id}/simulate-pareto",
+        json={
+            "weeklyAvailableMinutes": 300,
+            "deadlineShiftDays": 0,
+            "dailyCapMinutes": 150,
+            "applyCognitiveCalibration": False,
+            "relaxedAssumptions": [],
+        },
+        headers=headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    _assert_camel_case_keys(body)
+    assert _snapshot_db_counts(client.app, goal_id) == counts_before
+
+    assert body["solverStatus"] in ("OPTIMAL", "FEASIBLE")
+    assert body["conflict"] is None
+    by_key = {v["key"]: v for v in body["variants"]}
+    assert set(by_key.keys()) == {"conservative", "balanced", "sprint"}
+
+    cons, bal, spr = by_key["conservative"], by_key["balanced"], by_key["sprint"]
+
+    # Clear Pareto gradient across risk, finish date, peak weekly load, and buffer days
+    assert cons["riskScore"] < bal["riskScore"] < spr["riskScore"]
+    assert spr["estimatedFinishDate"] <= bal["estimatedFinishDate"] <= cons["estimatedFinishDate"]
+    assert cons["peakWeeklyMinutes"] <= bal["peakWeeklyMinutes"] <= spr["peakWeeklyMinutes"]
+    assert spr["bufferDays"] <= bal["bufferDays"] <= cons["bufferDays"]
+
+    # Variants must not be identical clones (both metrics and task schedules diverge)
+    metric_tuples = {
+        (v["estimatedFinishDate"], v["peakWeeklyMinutes"], v["bufferDays"], v["riskScore"])
+        for v in (cons, bal, spr)
+    }
+    assert len(metric_tuples) == 3, f"Expected 3 distinct Pareto variants, got {metric_tuples}"
+
+    schedules = {
+        tuple((t["taskId"], t["newDueDate"], t["newMinutes"]) for t in v["tasks"])
+        for v in (cons, bal, spr)
+    }
+    assert len(schedules) >= 2, "Expected distinct task schedules across Pareto variants"
+
+    # COMPLETED task remains strictly locked to KEEP in all 3 variants
+    for variant in (cons, bal, spr):
+        done_entry = next(t for t in variant["tasks"] if t["taskId"] == tasks[0]["taskId"])
+        assert done_entry["lockedKeep"] is True
+        assert done_entry["operation"] == "KEEP"
+
+
+def test_simulate_pareto_infeasible_chinese_mus_cites_real_tasks_and_abc_counterfactuals(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Tight sliders trigger high-explainability Chinese MUS + A/B/C counterfactuals that resolve."""
+    client, emails = b1_client
+    register(client, emails, prefix="b1-sim-abc")
+    goal_id, goal_detail = _create_confirmed_goal(
+        client,
+        title="中文MUS冲突核与ABC解套验证",
+        due_days=14,
+        weekly_minutes=240,
+    )
+    tasks = goal_detail["tasks"]
+    assert len(tasks) >= 2
+    sv = goal_detail["goal"]["sourceVersion"]
+
+    real_titles = [
+        "真实任务_核心架构评审",
+        "真实任务_数据库迁移演练",
+        "真实任务_全链路压力测试",
+    ]
+    near_due = (date.today() + timedelta(days=2)).isoformat()
+    assigned_titles: list[str] = []
+    for idx, task in enumerate(tasks):
+        title = real_titles[idx] if idx < len(real_titles) else f"真实任务_扩展项{idx + 1}"
+        assigned_titles.append(title)
+        patch = client.patch(
+            f"/api/v1/tasks/{task['taskId']}",
+            json={
+                "title": title,
+                "plannedMinutes": 120,
+                "dueDate": near_due,
+                "sourceVersion": sv,
+            },
+            headers=headers(client),
+        )
+        assert patch.status_code == 200, patch.text
+        sv = patch.json()["sourceVersion"]
+
+    counts_before = _snapshot_db_counts(client.app, goal_id)
+    resp = client.post(
+        f"/api/v1/goals/{goal_id}/simulate-pareto",
+        json={
+            "weeklyAvailableMinutes": 60,
+            "deadlineShiftDays": 0,
+            "dailyCapMinutes": 30,
+            "applyCognitiveCalibration": False,
+            "relaxedAssumptions": [],
+        },
+        headers=headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    _assert_camel_case_keys(body)
+    assert _snapshot_db_counts(client.app, goal_id) == counts_before
+
+    assert body["solverStatus"] == "INFEASIBLE"
+    conflict = body["conflict"]
+    assert conflict is not None
+
+    # High-explainability Chinese summary and involves citing real task titles
+    summary_text = conflict["summary"]
+    assert "冲突" in summary_text and "分钟" in summary_text
+    involves_text = " ".join(
+        f"{item['descriptor']} {item['relaxLabel']}" for item in conflict["involves"]
+    )
+    combined_mus_text = f"{summary_text} {involves_text}"
+    assert any(title in combined_mus_text for title in assigned_titles), (
+        f"Expected MUS conflict to cite real task title(s) {assigned_titles}; got: {combined_mus_text}"
+    )
+
+    # Multiple (A/B/C) distinct counterfactual schemes
+    counterfactuals = conflict["counterfactuals"]
+    assert len(counterfactuals) >= 3, f"Expected >= 3 A/B/C counterfactuals, got {len(counterfactuals)}"
+    cf_keys = [cf["key"] for cf in counterfactuals]
+    assert len(set(cf_keys)) == len(cf_keys)
+
+    # Passing each counterfactual's relaxedAssumptions back resolves or strictly shrinks conflict
+    for cf in counterfactuals[:3]:
+        assert isinstance(cf["relaxedAssumptions"], list) and len(cf["relaxedAssumptions"]) >= 1
+        rerun = client.post(
+            f"/api/v1/goals/{goal_id}/simulate-pareto",
+            json={
+                "weeklyAvailableMinutes": 60,
+                "deadlineShiftDays": 0,
+                "dailyCapMinutes": 30,
+                "applyCognitiveCalibration": False,
+                "relaxedAssumptions": cf["relaxedAssumptions"],
+            },
+            headers=headers(client),
+        )
+        assert rerun.status_code == 200, rerun.text
+        rerun_body = rerun.json()
+        _assert_camel_case_keys(rerun_body)
+        assert _snapshot_db_counts(client.app, goal_id) == counts_before
+        if rerun_body["solverStatus"] == "INFEASIBLE":
+            assert rerun_body["conflict"] is not None
+            old_ids = {item["assumptionId"] for item in conflict["involves"]}
+            new_ids = {item["assumptionId"] for item in rerun_body["conflict"]["involves"]}
+            assert (
+                rerun_body["conflict"]["coreSize"] < conflict["coreSize"]
+                or new_ids != old_ids
+            )
+        else:
+            assert rerun_body["solverStatus"] in ("OPTIMAL", "FEASIBLE")
+            assert rerun_body["conflict"] is None
+
+
+def test_from_simulation_records_relaxation_and_calibration_provenance_with_completed_lock(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Verify from-simulation embeds relaxedAssumptions + calibration ratio in Proposal.summary
+    while strictly locking COMPLETED tasks to KEEP.
+    """
+    client, emails = b1_client
+    register(client, emails, prefix="b1-fs-prov")
+    goal_id, goal_detail = _create_confirmed_goal(
+        client,
+        title="沙盘溯源与强锁校验目标",
+        due_days=40,
+        weekly_minutes=420,
+    )
+    tasks = goal_detail["tasks"]
+    completed_task = tasks[0]
+    todo_task = tasks[1]
+    sv = _mark_task_completed(client, completed_task["taskId"], goal_detail["goal"]["sourceVersion"])
+
+    sim_resp = client.post(
+        f"/api/v1/goals/{goal_id}/simulate-pareto",
+        json={
+            "weeklyAvailableMinutes": 420,
+            "deadlineShiftDays": 0,
+            "dailyCapMinutes": 180,
+            "applyCognitiveCalibration": True,
+        },
+        headers=headers(client),
+    )
+    assert sim_resp.status_code == 200, sim_resp.text
+    balanced = next(v for v in sim_resp.json()["variants"] if v["key"] == "balanced")
+
+    # Tamper COMPLETED task in payload while updating a TODO task
+    tampered_tasks: list[dict[str, Any]] = []
+    for item in balanced["tasks"]:
+        copy = dict(item)
+        if copy["taskId"] == completed_task["taskId"]:
+            copy["operation"] = "UPDATE"
+            copy["lockedKeep"] = False
+            copy["newMinutes"] = 888
+            copy["newDueDate"] = (date.today() + timedelta(days=50)).isoformat()
+        elif copy["taskId"] == todo_task["taskId"]:
+            copy["operation"] = "UPDATE"
+            copy["newDueDate"] = (date.today() + timedelta(days=18)).isoformat()
+        tampered_tasks.append(copy)
+
+    relaxed_ids = ["daily_cap:2027-01-05", "weekly_cap:2027-W01"]
+    counts_before = _snapshot_db_counts(client.app, goal_id)
+
+    prop_resp = client.post(
+        f"/api/v1/goals/{goal_id}/proposals/from-simulation",
+        json={
+            "sourceVersion": sv,
+            "variantKey": "balanced",
+            "summary": "沙盘均衡校准落地",
+            "relaxedAssumptions": relaxed_ids,
+            "optimismRatio": 1.35,
+            "applyCognitiveCalibration": True,
+            "tasks": tampered_tasks,
+        },
+        headers=headers(client),
+    )
+    assert prop_resp.status_code == 201, prop_resp.text
+    proposal = prop_resp.json()
+    _assert_camel_case_keys(proposal)
+
+    # Zero direct mutation to business tables
+    counts_after = _snapshot_db_counts(client.app, goal_id)
+    assert counts_after["revision"] == counts_before["revision"]
+    assert counts_after["tasks"] == counts_before["tasks"]
+    assert counts_after["proposals"] == counts_before["proposals"] + 1
+
+    # Provenance embedded cleanly in Proposal.summary (<= 2000 chars)
+    summary = proposal["summary"]
+    assert len(summary) <= 2000
+    assert "balanced" in summary or "均衡推进" in summary
+    assert "1.35x" in summary
+    for assumption_id in relaxed_ids:
+        assert assumption_id in summary
+
+    # COMPLETED -> KEEP hard lock verified both in proposal diff and after Confirm Apply
+    completed_diffs = [
+        d
+        for d in proposal["diffs"]
+        if d["entityType"] == "TASK" and d["targetId"] == completed_task["taskId"]
+    ]
+    assert len(completed_diffs) == 1
+    assert completed_diffs[0]["operation"] == "KEEP"
+
+    # Also verify applyCognitiveCalibration=False provenance formatting
+    uncal_resp = client.post(
+        f"/api/v1/goals/{goal_id}/proposals/from-simulation",
+        json={
+            "sourceVersion": sv,
+            "variantKey": "conservative",
+            "summary": "未校准稳健方案",
+            "relaxedAssumptions": [],
+            "applyCognitiveCalibration": False,
+            "tasks": tampered_tasks,
+        },
+        headers=headers(client),
+    )
+    assert uncal_resp.status_code == 201, uncal_resp.text
+    assert "未启用校准" in uncal_resp.json()["summary"]
+
+    # Confirm the calibrated proposal and verify COMPLETED task remained intact
+    conf = confirm(client, proposal)
+    assert conf.status_code == 200, conf.text
+    after_detail = detail(client, goal_id)
+    after_completed = next(
+        t for t in after_detail["tasks"] if t["taskId"] == completed_task["taskId"]
+    )
+    assert after_completed["status"] == "COMPLETED"
+    assert after_completed["plannedMinutes"] == completed_task["plannedMinutes"]
+    assert after_completed["dueDate"] == completed_task["dueDate"]
+
