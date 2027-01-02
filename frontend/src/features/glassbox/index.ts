@@ -39,13 +39,17 @@ export type {
 
 export {
   GlassboxConflictError,
+  GlassboxValidationError,
   confirmProposal,
   createProposalFromSimulation,
   createRollbackProposal,
+  generateUuidV4,
   getDefaultDemoProposal,
   getGoalTimeline,
   getRebasePreview,
   getTimelineSnapshot,
+  normalizeProposalOut,
+  normalizeSimulateParetoResponse,
   resetGlassboxDemoCache,
   resolveDefaultDemoMode,
   simulateLocalPareto,

@@ -14,6 +14,7 @@ import {
   Clock,
   Cpu,
   Equal,
+  FileCheck2,
   Fingerprint,
   GitCompare,
   KeyRound,
@@ -21,6 +22,8 @@ import {
   Lock,
   Pencil,
   Plus,
+  RotateCcw,
+  ScanSearch,
   ShieldAlert,
   ShieldCheck,
   ShieldX,
@@ -32,15 +35,19 @@ import {
 } from 'lucide-react';
 import {
   GlassboxConflictError,
+  GlassboxValidationError,
   confirmProposal,
+  generateUuidV4,
   getDefaultDemoProposal,
   getRebasePreview,
 } from './api';
 import type {
+  ChangeCommandInput,
   ConfirmProposalResponse,
   GlassboxProposalDto,
   GuardrailCheckItem,
   ProposalDiffItem,
+  ProposalViolation,
   RebaseConflictItem,
   RebasePreviewResponse,
 } from './types';
@@ -140,12 +147,8 @@ const TASK_STATUS_META: Record<
   },
 };
 
-function generateIdempotencyKey(proposalId: string, revision: number): string {
-  const randomPart =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(16).slice(2, 10);
-  return `idem_${proposalId}_r${revision}_${randomPart}`;
+function generateIdempotencyKey(): string {
+  return generateUuidV4();
 }
 
 function isConflict409Error(
@@ -156,6 +159,58 @@ function isConflict409Error(
     return (err as { status?: unknown }).status === 409;
   }
   return false;
+}
+
+function applyViolationsToGuardrails(
+  baseChecks: GuardrailCheckItem[],
+  violations: ProposalViolation[],
+  fallbackMessage: string,
+): GuardrailCheckItem[] {
+  const checks = (
+    baseChecks.length > 0 ? baseChecks : FALLBACK_GUARDRAILS
+  ).map((c) => ({ ...c }));
+
+  if (violations.length === 0) {
+    return checks.map((c) =>
+      c.id === 'schema_contract'
+        ? { ...c, status: 'blocked' as const, message: fallbackMessage }
+        : c,
+    );
+  }
+
+  for (const v of violations) {
+    const codeUpper = v.code.toUpperCase();
+    const msgLower = v.message.toLowerCase();
+    let targetId = 'schema_contract';
+
+    if (codeUpper.includes('OPERATION_NOT_SUPPORTED') || msgLower.includes('delete')) {
+      targetId = 'no_delete_guard';
+    } else if (codeUpper.includes('COMPLETED_TASK_MUST_KEEP') || msgLower.includes('completed')) {
+      targetId = 'completed_lock';
+    } else if (
+      msgLower.includes('weeklyavailableminutes') ||
+      msgLower.includes('week starting') ||
+      codeUpper.includes('CAPACITY')
+    ) {
+      targetId = 'q1_weekly_capacity';
+    } else if (
+      msgLower.includes('cycle') ||
+      msgLower.includes('depth') ||
+      msgLower.includes('subtask')
+    ) {
+      targetId = 'dag_acyclic_depth';
+    }
+
+    const idx = checks.findIndex((c) => c.id === targetId);
+    if (idx >= 0) {
+      checks[idx] = {
+        ...checks[idx],
+        status: 'blocked',
+        message: `${v.code}：${v.message}`,
+      };
+    }
+  }
+  return checks;
 }
 
 function fireConfirmConfetti(): void {
@@ -185,6 +240,12 @@ function cloneProposal(src: GlassboxProposalDto): GlassboxProposalDto {
       ...src.guardrails,
       checks: src.guardrails.checks.map((c) => ({ ...c })),
     },
+    rawCommands: src.rawCommands
+      ? src.rawCommands.map((cmd) => ({
+          ...cmd,
+          after: cmd.after ? { ...cmd.after } : null,
+        }))
+      : undefined,
   };
 }
 
@@ -388,6 +449,15 @@ export function AtomicDiffVault({
   const [conflictReason, setConflictReason] = useState<string | null>(null);
   const [rebaseNotice, setRebaseNotice] = useState<string | null>(null);
 
+  const lastSubmittedConfirmRef = useRef<{
+    proposalId: string;
+    sourceVersion: string;
+    proposalRevision: number;
+    summary: string | null;
+    commands?: ChangeCommandInput[];
+    idempotencyKey: string;
+  } | null>(null);
+
   const lastProposalSigRef = useRef<string>(
     `${incomingProposal.proposalId}:${incomingProposal.proposalRevision}:${incomingProposal.sourceVersion}`,
   );
@@ -489,6 +559,7 @@ export function AtomicDiffVault({
     workingProposal.currentGoalVersion ?? workingProposal.sourceVersion;
   const isVersionStale =
     Boolean(rebasePreview) ||
+    Boolean(workingProposal.isStale) ||
     (workingProposal.status !== 'APPLIED' &&
       liveVersion !== workingProposal.sourceVersion);
 
@@ -568,10 +639,12 @@ export function AtomicDiffVault({
       setConfirmError(null);
       setRebaseNotice(null);
       setIsConfirming(true);
-      const idempotencyKey = generateIdempotencyKey(
-        workingProposal.proposalId,
-        workingProposal.proposalRevision,
-      );
+      const idempotencyKey = generateIdempotencyKey();
+      const canonicalSummary =
+        workingProposal.rawSummary !== undefined
+          ? workingProposal.rawSummary
+          : workingProposal.summary;
+      const canonicalCommands = workingProposal.rawCommands;
       try {
         const res = await confirmProposal(
           workingProposal.proposalId,
@@ -579,10 +652,20 @@ export function AtomicDiffVault({
             sourceVersion: workingProposal.sourceVersion,
             proposalRevision: workingProposal.proposalRevision,
             idempotencyKey,
+            summary: canonicalSummary,
+            commands: canonicalCommands,
             simulateConflict409: opts?.simulateConflict409,
           },
           { demoMode },
         );
+        lastSubmittedConfirmRef.current = {
+          proposalId: workingProposal.proposalId,
+          sourceVersion: workingProposal.sourceVersion,
+          proposalRevision: workingProposal.proposalRevision,
+          summary: canonicalSummary,
+          commands: canonicalCommands,
+          idempotencyKey: res.idempotencyKey || idempotencyKey,
+        };
         setConfirmResult(res);
         setRebasePreview(null);
         setConflictReason(null);
@@ -591,6 +674,7 @@ export function AtomicDiffVault({
           setWorkingProposal((prev) => ({
             ...prev,
             status: 'APPLIED',
+            isStale: false,
             currentGoalVersion: res.currentVersion,
           }));
           if (!res.replayed) {
@@ -605,6 +689,33 @@ export function AtomicDiffVault({
               ? err.message
               : '检测到目标版本已并发推进（409 SOURCE_VERSION_CONFLICT）';
           await openRebaseDrawer(message);
+        } else if (err instanceof GlassboxValidationError) {
+          const isNoChange =
+            err.code === 'NO_EFFECTIVE_CHANGE' ||
+            err.violations.some((v) => v.code === 'NO_EFFECTIVE_CHANGE');
+          if (isNoChange) {
+            setConfirmError(
+              '该提案相对当前正式计划无实质变更（422 NO_EFFECTIVE_CHANGE），无需重复写入。',
+            );
+          } else {
+            const nextChecks = applyViolationsToGuardrails(
+              workingProposal.guardrails.checks,
+              err.violations,
+              err.message,
+            );
+            setWorkingProposal((prev) => ({
+              ...prev,
+              guardrails: {
+                overall: 'blocked',
+                checks: nextChecks,
+              },
+            }));
+            setConfirmError(
+              err.violations[0]?.message
+                ? `服务端确定性门禁拦截（422 ${err.code}）：${err.violations[0].message}`
+                : `服务端确定性门禁拦截（422 ${err.code}）：${err.message}`,
+            );
+          }
         } else {
           setConfirmError(
             err instanceof Error
@@ -621,9 +732,13 @@ export function AtomicDiffVault({
       hasAnyBlock,
       onConfirmed,
       openRebaseDrawer,
+      workingProposal.guardrails.checks,
       workingProposal.proposalId,
       workingProposal.proposalRevision,
+      workingProposal.rawCommands,
+      workingProposal.rawSummary,
       workingProposal.sourceVersion,
+      workingProposal.summary,
     ],
   );
 
@@ -631,13 +746,22 @@ export function AtomicDiffVault({
     if (!confirmResult) return;
     setConfirmError(null);
     setIsReplaying(true);
+    const prevReq = lastSubmittedConfirmRef.current;
     try {
       const res = await confirmProposal(
-        workingProposal.proposalId,
+        prevReq?.proposalId ?? workingProposal.proposalId,
         {
-          sourceVersion: confirmResult.sourceVersion,
-          proposalRevision: workingProposal.proposalRevision,
-          idempotencyKey: confirmResult.idempotencyKey,
+          sourceVersion: prevReq?.sourceVersion ?? confirmResult.sourceVersion,
+          proposalRevision:
+            prevReq?.proposalRevision ?? workingProposal.proposalRevision,
+          idempotencyKey: prevReq?.idempotencyKey ?? confirmResult.idempotencyKey,
+          summary:
+            prevReq !== null
+              ? prevReq.summary
+              : workingProposal.rawSummary !== undefined
+                ? workingProposal.rawSummary
+                : workingProposal.summary,
+          commands: prevReq?.commands ?? workingProposal.rawCommands,
           forceReplay: true,
         },
         { demoMode },
@@ -655,6 +779,9 @@ export function AtomicDiffVault({
     demoMode,
     workingProposal.proposalId,
     workingProposal.proposalRevision,
+    workingProposal.rawCommands,
+    workingProposal.rawSummary,
+    workingProposal.summary,
   ]);
 
   const handleSelectRebaseChoice = useCallback(
@@ -669,6 +796,7 @@ export function AtomicDiffVault({
     const updated = cloneProposal(workingProposal);
     updated.sourceVersion = rebasePreview.currentVersion;
     updated.currentGoalVersion = rebasePreview.currentVersion;
+    updated.isStale = false;
     updated.proposalRevision = workingProposal.proposalRevision + 1;
     updated.status = 'PENDING_REVIEW';
 
@@ -749,6 +877,31 @@ export function AtomicDiffVault({
       };
     });
 
+    // Keep rawCommands in sync with resolved conflict choices
+    if (updated.rawCommands && updated.rawCommands.length > 0) {
+      updated.rawCommands = updated.rawCommands.map((cmd) => {
+        if (cmd.entityType !== 'TASK' || !cmd.targetId) return cmd;
+        const taskConflicts = conflictMapByTask.get(cmd.targetId);
+        if (!taskConflicts || taskConflicts.length === 0 || !cmd.after) {
+          return cmd;
+        }
+        const nextAfter = { ...cmd.after };
+        for (const { conflict, choice } of taskConflicts) {
+          const chosenVal =
+            choice === 'current' ? conflict.currentValue : conflict.proposalValue;
+          if (conflict.field === 'plannedMinutes') {
+            const parsed = Number.parseInt(chosenVal, 10);
+            if (!Number.isNaN(parsed)) nextAfter.plannedMinutes = parsed;
+          } else if (conflict.field === 'dueDate') {
+            nextAfter.dueDate = chosenVal === '—' ? null : chosenVal;
+          } else if (conflict.field) {
+            nextAfter[conflict.field] = chosenVal === '—' ? null : chosenVal;
+          }
+        }
+        return { ...cmd, after: nextAfter };
+      });
+    }
+
     lastProposalSigRef.current = `${updated.proposalId}:${updated.proposalRevision}:${updated.sourceVersion}`;
     setWorkingProposal(updated);
     setRebasePreview(null);
@@ -777,28 +930,40 @@ export function AtomicDiffVault({
         label: '幂等校验',
         tech: 'Idempotency-Key + SHA256',
         ms: telemetry.idempotencyMs,
+        tone: 'cyan' as const,
         colorVar: 'var(--gb-cyan)',
+        softVar: 'var(--gb-cyan-soft)',
+        Icon: KeyRound,
       },
       {
         step: '02',
         label: '行锁 CAS',
         tech: 'pg_xact_lock + FOR UPDATE',
         ms: telemetry.lockAndCasMs,
+        tone: 'violet' as const,
         colorVar: 'var(--gb-violet)',
+        softVar: 'var(--gb-violet-soft)',
+        Icon: Lock,
       },
       {
         step: '03',
         label: '审计写入',
         tech: 'goal_audits + rev++',
         ms: telemetry.auditMs,
+        tone: 'amber' as const,
         colorVar: 'var(--gb-amber)',
+        softVar: 'var(--gb-amber-soft)',
+        Icon: FileCheck2,
       },
       {
         step: '04',
         label: '读回确认',
         tech: 'ADR-0005 Readback',
         ms: telemetry.readbackMs,
+        tone: 'emerald' as const,
         colorVar: 'var(--gb-emerald)',
+        softVar: 'var(--gb-emerald-soft)',
+        Icon: ScanSearch,
       },
     ];
 
@@ -912,6 +1077,38 @@ export function AtomicDiffVault({
           </button>
         </div>
       </div>
+
+      {/* Graceful Real-API Degraded Fallback Banner */}
+      {!demoMode &&
+        (workingProposal._degradedFallback ||
+          confirmResult?._degradedFallback ||
+          rebasePreview?._degradedFallback) && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--gb-amber)_45%,transparent)] bg-[var(--gb-amber-soft)] px-3.5 py-2 text-xs text-[var(--gb-amber)]"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                实时接口暂不可达，已优雅回退至演示数据 · 可重试
+                {(confirmResult?._degradedReason ??
+                  rebasePreview?._degradedReason ??
+                  workingProposal._degradedReason)
+                  ? `（${confirmResult?._degradedReason ?? rebasePreview?._degradedReason ?? workingProposal._degradedReason}）`
+                  : ''}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void executeConfirm()}
+              disabled={hasAnyBlock || isConfirming}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[color-mix(in_srgb,var(--gb-amber)_50%,transparent)] bg-[var(--gb-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--gb-amber)] hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RotateCcw className="h-3 w-3" />
+              重试提交
+            </button>
+          </div>
+        )}
 
       {/* 6-Dimension Deterministic Guardrail Traffic Lights */}
       <div className="rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] p-3.5">
@@ -1373,7 +1570,7 @@ export function AtomicDiffVault({
                     <button
                       type="button"
                       onClick={handleApplyRebaseMerge}
-                      className="gb-shimmer-btn inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_20px_-6px_rgba(217,119,6,0.5)] hover:bg-amber-500"
+                      className="gb-cta-amber rounded-lg px-3.5 py-2 text-xs"
                     >
                       <GitCompare className="h-3.5 w-3.5" />
                       应用三方合并并更新提案
@@ -1725,10 +1922,10 @@ export function AtomicDiffVault({
           disabled={hasAnyBlock || isConfirming || Boolean(rebasePreview)}
           onClick={() => void executeConfirm()}
           className={cn(
-            'gb-shimmer-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold tracking-wide',
+            'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold tracking-wide',
             hasAnyBlock || Boolean(rebasePreview)
               ? 'cursor-not-allowed border border-[var(--gb-border-strong)] bg-[var(--gb-surface)] text-[var(--gb-text-muted)]'
-              : 'cursor-pointer bg-emerald-600 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_24px_-8px_rgba(16,185,129,0.55)] hover:bg-emerald-500 active:scale-[0.99]',
+              : 'gb-cta-emerald',
           )}
         >
           {isConfirming ? (
@@ -1822,15 +2019,25 @@ export function AtomicDiffVault({
               </div>
             </div>
 
-            {/* Proportional Segmented Millisecond Waterfall Bar */}
+            {/* Aerospace Telemetry Instrumentation Gauge Bar */}
             <div className="mt-3.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
+                <span className="gb-eyebrow">
+                  ATOMIC TRANSACTION PIPELINE TELEMETRY · 毫秒级四段瀑布遥测
+                </span>
+                <span className="gb-nums font-semibold text-[var(--gb-text-secondary)]">
+                  0ms ──── {totalTelemetryMs}ms
+                </span>
+              </div>
+
               <div
                 aria-label="4 阶段事务耗时占比条"
-                className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] p-0.5"
+                className="gb-telemetry-track h-4"
               >
                 {telemetryStages.map((stage) => (
                   <motion.div
                     key={stage.step}
+                    data-tone={stage.tone}
                     initial={{ width: 0 }}
                     animate={{
                       width: `${Math.max(stage.widthPct, stage.ms > 0 ? 7 : 3)}%`,
@@ -1838,68 +2045,95 @@ export function AtomicDiffVault({
                     transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
                     title={`${stage.label}: ${stage.ms} ms (${stage.startMs}→${stage.endMs}ms)`}
                     style={{
-                      backgroundColor: stage.colorVar,
-                      opacity: stage.ms === 0 ? 0.2 : 0.92,
+                      opacity: stage.ms === 0 ? 0.22 : 1,
                     }}
-                    className="h-full first:rounded-l-full last:rounded-r-full"
+                    className="gb-telemetry-segment"
                   />
                 ))}
               </div>
 
-              {/* 4 Telemetry Waterfall Stage Cards */}
-              <div className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                {telemetryStages.map((stage) => (
-                  <div
-                    key={stage.step}
-                    className="rounded-lg border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] p-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--gb-text)]">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: stage.colorVar }}
-                        />
-                        {stage.label}
-                      </span>
-                      <span className="gb-nums text-[10px] text-[var(--gb-text-muted)]">
-                        #{stage.step}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                      <span className="gb-nums text-base font-bold text-[var(--gb-text)]">
-                        {stage.ms}
-                        <span className="ml-0.5 text-[11px] font-normal text-[var(--gb-text-muted)]">
-                          ms
+              {/* Crisp Scale Tick Ruler */}
+              <div
+                aria-hidden="true"
+                className="gb-nums mt-1 flex items-center justify-between px-1 text-[9.5px] text-[var(--gb-text-muted)]"
+              >
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100% · {totalTelemetryMs}ms</span>
+              </div>
+
+              {/* 4 Telemetry Instrumentation Stage Cards */}
+              <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+                {telemetryStages.map((stage) => {
+                  const StageIcon = stage.Icon;
+                  return (
+                    <div
+                      key={stage.step}
+                      className="rounded-xl border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] p-2.5 transition-colors hover:border-[var(--gb-border-strong)]"
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--gb-text)]">
+                          <span
+                            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border"
+                            style={{
+                              backgroundColor: stage.softVar,
+                              borderColor: `color-mix(in oklab, ${stage.colorVar} 38%, transparent)`,
+                              color: stage.colorVar,
+                            }}
+                          >
+                            <StageIcon className="h-3 w-3" />
+                          </span>
+                          <span className="truncate">{stage.label}</span>
                         </span>
-                      </span>
-                      <span className="gb-nums text-[11px] text-[var(--gb-text-secondary)]">
-                        {stage.ms === 0 ? 'SKIP' : `${stage.pct}%`}
-                      </span>
-                    </div>
+                        <span
+                          className="gb-nums shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                          style={{
+                            backgroundColor: stage.softVar,
+                            color: stage.colorVar,
+                          }}
+                        >
+                          {stage.ms === 0 ? 'SKIP' : `${stage.pct}%`}
+                        </span>
+                      </div>
 
-                    {/* Mini Waterfall Position Track */}
-                    <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[var(--gb-border)]">
-                      <div
-                        style={{
-                          marginLeft: `${stage.startPct}%`,
-                          width: `${stage.ms === 0 ? 4 : Math.max(stage.widthPct, 8)}%`,
-                          backgroundColor: stage.colorVar,
-                          opacity: stage.ms === 0 ? 0.35 : 1,
-                        }}
-                        className="h-full rounded-full"
-                      />
-                    </div>
+                      <div className="mt-2 flex items-baseline justify-between gap-2">
+                        <span className="gb-nums text-lg font-bold tracking-tight text-[var(--gb-text)]">
+                          {stage.ms}
+                          <span className="ml-0.5 text-[11px] font-medium text-[var(--gb-text-muted)]">
+                            ms
+                          </span>
+                        </span>
+                        <span className="gb-nums text-[10px] text-[var(--gb-text-muted)]">
+                          {stage.startMs}→{stage.endMs}ms
+                        </span>
+                      </div>
 
-                    <div className="mt-1.5 flex items-center justify-between gap-1">
-                      <span className="gb-nums truncate text-[10px] text-[var(--gb-text-muted)]">
-                        {stage.tech}
-                      </span>
-                      <span className="gb-nums shrink-0 text-[10px] text-[var(--gb-text-muted)]">
-                        {stage.startMs}→{stage.endMs}ms
-                      </span>
+                      {/* Mini Waterfall Position Track */}
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--gb-border)]">
+                        <div
+                          style={{
+                            marginLeft: `${stage.startPct}%`,
+                            width: `${stage.ms === 0 ? 4 : Math.max(stage.widthPct, 8)}%`,
+                            backgroundColor: stage.colorVar,
+                            opacity: stage.ms === 0 ? 0.32 : 0.95,
+                          }}
+                          className="h-full rounded-full"
+                        />
+                      </div>
+
+                      <div className="mt-1.5 flex items-center justify-between gap-1">
+                        <span className="gb-nums truncate text-[10px] text-[var(--gb-text-muted)]">
+                          {stage.tech}
+                        </span>
+                        <span className="gb-nums shrink-0 text-[10px] text-[var(--gb-text-muted)]">
+                          #{stage.step}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

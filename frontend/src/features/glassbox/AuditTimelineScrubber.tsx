@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { AnimatePresence, motion } from 'motion/react';
 import { twMerge } from 'tailwind-merge';
 import {
+  AlertTriangle,
   ArrowRight,
   Calendar,
   CheckCircle2,
@@ -22,6 +23,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  GlassboxConflictError,
+  GlassboxValidationError,
   createRollbackProposal,
   getGoalTimeline,
   getTimelineSnapshot,
@@ -42,6 +45,7 @@ export interface AuditTimelineScrubberProps {
   goalId?: string;
   demoMode?: boolean;
   onRollbackProposalCreated?: (proposal: GlassboxProposalDto) => void;
+  onTimelineLoaded?: (timeline: GoalTimelineResponse) => void;
   className?: string;
 }
 
@@ -91,12 +95,16 @@ export function AuditTimelineScrubber({
   goalId = 'goal_python_8w',
   demoMode = true,
   onRollbackProposalCreated,
+  onTimelineLoaded,
   className,
 }: AuditTimelineScrubberProps) {
   const [timeline, setTimeline] = useState<GoalTimelineResponse | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [isLoadingTimeline, setIsLoadingTimeline] = useState<boolean>(true);
   const [timelineError, setTimelineError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
+  const onTimelineLoadedRef = useRef(onTimelineLoaded);
+  onTimelineLoadedRef.current = onTimelineLoaded;
 
   const [snapshot, setSnapshot] = useState<TimelineSnapshotResponse | null>(
     null,
@@ -140,6 +148,7 @@ export function AuditTimelineScrubber({
         };
         setTimeline(normalized);
         setSelectedIndex(Math.max(0, sortedFrames.length - 1));
+        onTimelineLoadedRef.current?.(normalized);
       })
       .catch((err) => {
         if (cancelled || controller.signal.aborted) return;
@@ -157,7 +166,7 @@ export function AuditTimelineScrubber({
       cancelled = true;
       controller.abort();
     };
-  }, [goalId, demoMode]);
+  }, [goalId, demoMode, reloadNonce]);
 
   const frames = useMemo<TimelineFrame[]>(
     () => timeline?.frames ?? [],
@@ -360,11 +369,28 @@ export function AuditTimelineScrubber({
       setRollbackResult(proposal);
       onRollbackProposalCreated?.(proposal);
     } catch (err) {
-      setRollbackError(
-        err instanceof Error
-          ? err.message
-          : '生成安全回滚待审提案失败，请稍后重试。',
-      );
+      if (err instanceof GlassboxValidationError) {
+        const isNoChange =
+          err.code === 'NO_EFFECTIVE_CHANGE' ||
+          err.violations.some((v) => v.code === 'NO_EFFECTIVE_CHANGE');
+        setRollbackError(
+          isNoChange
+            ? '目标历史快照与当前正式计划无实质差异，无需生成回滚提案。'
+            : err.violations[0]?.message
+              ? `回滚提案校验未通过：${err.violations[0].message}`
+              : err.message,
+        );
+      } else if (err instanceof GlassboxConflictError) {
+        setRollbackError(
+          '目标计划版本已发生并发更新，请先刷新时间轴后再生成回滚提案。',
+        );
+      } else {
+        setRollbackError(
+          err instanceof Error
+            ? err.message
+            : '生成安全回滚待审提案失败，请稍后重试。',
+        );
+      }
     } finally {
       setIsCreatingRollback(false);
     }
@@ -441,6 +467,32 @@ export function AuditTimelineScrubber({
           )}
         </div>
       </div>
+
+      {/* Graceful Real-API Degraded Fallback Banner */}
+      {!demoMode && (timeline?._degradedFallback || snapshot?._degradedFallback) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_srgb,var(--gb-amber)_45%,transparent)] bg-[var(--gb-amber-soft)] px-3.5 py-2 text-xs text-[var(--gb-amber)]"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              实时接口暂不可达，已优雅回退至演示数据 · 可重试
+              {(timeline?._degradedReason ?? snapshot?._degradedReason)
+                ? `（${timeline?._degradedReason ?? snapshot?._degradedReason}）`
+                : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[color-mix(in_srgb,var(--gb-amber)_50%,transparent)] bg-[var(--gb-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--gb-amber)] hover:opacity-85"
+          >
+            <RotateCcw className="h-3 w-3" />
+            重试连接
+          </button>
+        </div>
+      )}
 
       {/* Loading / Error State for Timeline */}
       {isLoadingTimeline ? (
@@ -831,7 +883,7 @@ export function AuditTimelineScrubber({
                                         <div className="gb-nums flex flex-wrap items-center gap-2.5">
                                           <span className="inline-flex items-center gap-1">
                                             <Calendar className="h-3 w-3 text-[var(--gb-cyan)]" />
-                                            {task.dueDate}
+                                            {task.dueDate || '未设截止日'}
                                           </span>
                                           <span className="inline-flex items-center gap-1">
                                             <Clock className="h-3 w-3 text-[var(--gb-amber)]" />
@@ -855,11 +907,11 @@ export function AuditTimelineScrubber({
                                           {hasDueDelta && (
                                             <span className="gb-nums inline-flex items-center gap-1 rounded bg-[var(--gb-surface)] px-1.5 py-0.5">
                                               <span className="text-[var(--gb-crimson)] line-through">
-                                                {headTask.dueDate.slice(5)}
+                                                {headTask.dueDate ? headTask.dueDate.slice(5) : '待定'}
                                               </span>
                                               <ArrowRight className="h-2.5 w-2.5 text-[var(--gb-text-muted)]" />
                                               <span className="font-semibold text-[var(--gb-emerald)]">
-                                                {task.dueDate.slice(5)}
+                                                {task.dueDate ? task.dueDate.slice(5) : '待定'}
                                               </span>
                                             </span>
                                           )}
@@ -919,10 +971,10 @@ export function AuditTimelineScrubber({
                 }
                 onClick={() => void handleCreateRollbackProposal()}
                 className={cn(
-                  'gb-shimmer-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all',
+                  'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold transition-all',
                   isOnHead || selectedRevision === null
                     ? 'cursor-not-allowed border border-[var(--gb-border-strong)] bg-[var(--gb-surface)] text-[var(--gb-text-muted)]'
-                    : 'cursor-pointer bg-cyan-700 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_24px_-8px_rgba(6,182,212,0.52)] hover:bg-cyan-600 active:scale-[0.99]',
+                    : 'gb-cta-primary',
                 )}
               >
                 {isCreatingRollback ? (

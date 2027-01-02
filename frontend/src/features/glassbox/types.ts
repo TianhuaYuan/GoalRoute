@@ -172,7 +172,7 @@ export interface WeeklyLoadItem {
   plannedMinutes: number;
   capacityMinutes: number;
   ratio: number;
-  level: 'safe' | 'warning' | 'overload';
+  level: 'safe' | 'ok' | 'warning' | 'overload';
 }
 
 export interface BindingConstraint {
@@ -183,21 +183,43 @@ export interface BindingConstraint {
 
 export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'COMPLETED';
 export type DiffOperation = 'ADD' | 'UPDATE' | 'REMOVE' | 'KEEP';
+export type BackendEntityType = 'STAGE' | 'TASK';
+export type BackendDiffOperation = 'CREATE' | 'UPDATE' | 'DELETE' | 'KEEP';
+
+export interface ChangeCommandInput {
+  operation: BackendDiffOperation;
+  entityType: BackendEntityType;
+  targetId: string | null;
+  localRef: string | null;
+  after: Record<string, unknown> | null;
+  reason: string | null;
+}
+
+export interface ProposalViolation {
+  path: string;
+  code: string;
+  message: string;
+}
+
+export interface DegradedFallbackMeta {
+  _degradedFallback?: boolean;
+  _degradedReason?: string;
+}
 
 export interface SimulatedTaskDelta {
   taskId: string;
   stageId: string;
   title: string;
   status: TaskStatus;
-  oldDueDate: string;
-  newDueDate: string;
+  oldDueDate: string | null;
+  newDueDate: string | null;
   oldMinutes: number;
   newMinutes: number;
   operation: DiffOperation;
   lockedKeep: boolean;
 }
 
-export type ParetoVariantKey = 'conservative' | 'balanced' | 'aggressive';
+export type ParetoVariantKey = 'conservative' | 'balanced' | 'sprint' | 'aggressive';
 
 export interface ParetoVariant {
   key: ParetoVariantKey;
@@ -211,7 +233,7 @@ export interface ParetoVariant {
   tasks: SimulatedTaskDelta[];
 }
 
-export interface SimulateParetoResponse {
+export interface SimulateParetoResponse extends DegradedFallbackMeta {
   goalId: string;
   sourceVersion: string;
   solverStatus: 'OPTIMAL' | 'FEASIBLE' | 'INFEASIBLE';
@@ -256,7 +278,7 @@ export interface ProposalDiffItem {
   newMinutes?: number;
 }
 
-export interface GlassboxProposalDto {
+export interface GlassboxProposalDto extends DegradedFallbackMeta {
   proposalId: string;
   goalId: string;
   sourceVersion: string;
@@ -264,15 +286,23 @@ export interface GlassboxProposalDto {
   proposalRevision: number;
   status: 'PENDING_REVIEW' | 'APPLIED' | 'REJECTED';
   summary: string;
+  /** Exact server-stored summary (may be null) preserved for ConfirmRequest matching. */
+  rawSummary?: string | null;
+  /** Whether backend reported the proposal is stale against live goal revision. */
+  isStale?: boolean;
   createdAt: string;
   diffs: ProposalDiffItem[];
   guardrails: GuardrailEvalEventPayload;
+  /** Exact backend ChangeCommandInput list preserved from ProposalOut.diffs. */
+  rawCommands?: ChangeCommandInput[];
 }
 
 export interface ConfirmProposalPayload {
   sourceVersion: string;
   proposalRevision: number;
-  idempotencyKey: string;
+  idempotencyKey?: string;
+  summary?: string | null;
+  commands?: ChangeCommandInput[];
   simulateConflict409?: boolean;
   forceReplay?: boolean;
 }
@@ -287,7 +317,7 @@ export interface ConfirmTelemetry {
   replayed: boolean;
 }
 
-export interface ConfirmProposalResponse {
+export interface ConfirmProposalResponse extends DegradedFallbackMeta {
   confirmationId: string;
   proposalId: string;
   status: 'APPLIED' | 'RESULT_PENDING_CHECK' | 'BUSINESS_FAILED';
@@ -314,7 +344,7 @@ export interface RebaseAutoApplicableItem {
   summary: string;
 }
 
-export interface RebasePreviewResponse {
+export interface RebasePreviewResponse extends DegradedFallbackMeta {
   proposalId: string;
   baseVersion: string;
   currentVersion: string;
@@ -332,7 +362,7 @@ export interface TimelineFrame {
   createdAt: string;
 }
 
-export interface GoalTimelineResponse {
+export interface GoalTimelineResponse extends DegradedFallbackMeta {
   goalId: string;
   currentVersion: string;
   frames: TimelineFrame[];
@@ -354,7 +384,7 @@ export interface TimelineSnapshotTask {
   priority: string;
 }
 
-export interface TimelineSnapshotResponse {
+export interface TimelineSnapshotResponse extends DegradedFallbackMeta {
   goalId: string;
   revision: number;
   sourceVersion: string;

@@ -30,7 +30,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
-import { createProposalFromSimulation, simulatePareto } from './api';
+import {
+  GlassboxConflictError,
+  GlassboxValidationError,
+  createProposalFromSimulation,
+  simulatePareto,
+} from './api';
 import { ConflictMusXray } from './ConflictMusXray';
 import type {
   GlassboxProposalDto,
@@ -126,19 +131,28 @@ function AnimatedNumber({
   );
 }
 
-function getMondayWeekStart(dateStr: string): string {
+const SLIDER_DEBOUNCE_MS = 250;
+const UNSCHEDULED_LANE_KEY = '__unscheduled__';
+
+function getMondayWeekStart(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null;
   const parsed = dayjs(dateStr);
-  if (!parsed.isValid()) return dateStr;
+  if (!parsed.isValid()) return null;
   const mondayOffset = (parsed.day() + 6) % 7;
   return parsed.subtract(mondayOffset, 'day').format('YYYY-MM-DD');
 }
 
-function formatShortDate(dateStr: string): string {
+function formatShortDate(dateStr: string | null | undefined): string {
+  if (!dateStr) return '待定';
   const parsed = dayjs(dateStr);
   return parsed.isValid() ? parsed.format('MM/DD') : dateStr;
 }
 
-function getDayDelta(oldDate: string, newDate: string): number {
+function getDayDelta(
+  oldDate: string | null | undefined,
+  newDate: string | null | undefined
+): number {
+  if (!oldDate || !newDate) return 0;
   const a = dayjs(oldDate);
   const b = dayjs(newDate);
   if (!a.isValid() || !b.isValid()) return 0;
@@ -155,24 +169,26 @@ function getVariantVisuals(key: ParetoVariantKey): {
   switch (key) {
     case 'conservative':
       return {
-        accentVar: 'var(--gb-emerald, #34d399)',
-        softVar: 'var(--gb-emerald-soft, rgba(52,211,153,0.13))',
+        accentVar: 'var(--gb-emerald)',
+        softVar: 'var(--gb-emerald-soft)',
         glowVar: 'var(--gb-shadow-glow-emerald)',
         badgeText: '稳健低峰',
         icon: ShieldCheck,
       };
     case 'balanced':
       return {
-        accentVar: 'var(--gb-cyan, #22d3ee)',
-        softVar: 'var(--gb-cyan-soft, rgba(34,211,238,0.13))',
+        accentVar: 'var(--gb-cyan)',
+        softVar: 'var(--gb-cyan-soft)',
         glowVar: 'var(--gb-shadow-glow-cyan)',
         badgeText: '推荐平衡',
         icon: Scale,
       };
+    case 'sprint':
     case 'aggressive':
+    default:
       return {
-        accentVar: 'var(--gb-amber, #fbbf24)',
-        softVar: 'var(--gb-amber-soft, rgba(251,191,36,0.14))',
+        accentVar: 'var(--gb-amber)',
+        softVar: 'var(--gb-amber-soft)',
         glowVar: 'var(--gb-shadow-glow-amber)',
         badgeText: '极限前置',
         icon: Flame,
@@ -189,21 +205,22 @@ function getLoadLevelMeta(level: WeeklyLoadItem['level']): {
     case 'overload':
       return {
         label: '超载熔断',
-        colorVar: 'var(--gb-crimson, #f87171)',
-        softVar: 'var(--gb-crimson-soft, rgba(248,113,113,0.14))',
+        colorVar: 'var(--gb-crimson)',
+        softVar: 'var(--gb-crimson-soft)',
       };
     case 'warning':
       return {
         label: '警戒高载',
-        colorVar: 'var(--gb-amber, #fbbf24)',
-        softVar: 'var(--gb-amber-soft, rgba(251,191,36,0.14))',
+        colorVar: 'var(--gb-amber)',
+        softVar: 'var(--gb-amber-soft)',
       };
+    case 'ok':
     case 'safe':
     default:
       return {
         label: '容量充裕',
-        colorVar: 'var(--gb-emerald, #34d399)',
-        softVar: 'var(--gb-emerald-soft, rgba(52,211,153,0.13))',
+        colorVar: 'var(--gb-emerald)',
+        softVar: 'var(--gb-emerald-soft)',
       };
   }
 }
@@ -217,27 +234,27 @@ function getTaskStatusLabel(status: SimulatedTaskDelta['status']): {
     case 'COMPLETED':
       return {
         text: '已完成',
-        colorVar: 'var(--gb-emerald, #34d399)',
-        softVar: 'var(--gb-emerald-soft, rgba(52,211,153,0.13))',
+        colorVar: 'var(--gb-emerald)',
+        softVar: 'var(--gb-emerald-soft)',
       };
     case 'IN_PROGRESS':
       return {
         text: '进行中',
-        colorVar: 'var(--gb-cyan, #22d3ee)',
-        softVar: 'var(--gb-cyan-soft, rgba(34,211,238,0.13))',
+        colorVar: 'var(--gb-cyan)',
+        softVar: 'var(--gb-cyan-soft)',
       };
     case 'BLOCKED':
       return {
         text: '受阻',
-        colorVar: 'var(--gb-crimson, #f87171)',
-        softVar: 'var(--gb-crimson-soft, rgba(248,113,113,0.14))',
+        colorVar: 'var(--gb-crimson)',
+        softVar: 'var(--gb-crimson-soft)',
       };
     case 'TODO':
     default:
       return {
         text: '待执行',
-        colorVar: 'var(--gb-text-secondary, #a1a8b8)',
-        softVar: 'var(--gb-surface-subtle, #12151f)',
+        colorVar: 'var(--gb-text-secondary)',
+        softVar: 'var(--gb-surface-subtle)',
       };
   }
 }
@@ -272,15 +289,15 @@ function isLightStudioTheme(el: HTMLElement | null): boolean {
 function resolveChartPalette(el: HTMLElement | null): ThemeChartPalette {
   if (isLightStudioTheme(el)) {
     return {
-      text: '#14151a',
-      textMuted: '#525866',
-      border: 'rgba(17, 17, 19, 0.14)',
+      text: '#0f172a',
+      textMuted: '#475569',
+      border: 'rgba(15, 23, 42, 0.12)',
       surfaceElevated: '#ffffff',
-      cyan: '#036988',
-      cyanAreaTop: 'rgba(3, 105, 136, 0.16)',
-      cyanAreaBottom: 'rgba(3, 105, 136, 0.01)',
+      cyan: '#0369a1',
+      cyanAreaTop: 'rgba(3, 105, 161, 0.16)',
+      cyanAreaBottom: 'rgba(3, 105, 161, 0.01)',
       emerald: '#047857',
-      amber: '#a16207',
+      amber: '#b45309',
     };
   }
   return {
@@ -735,7 +752,10 @@ export function ChronoSimSandbox({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [createdProposal, setCreatedProposal] =
     useState<GlassboxProposalDto | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<{
+    message: string;
+    kind: 'validation' | 'conflict' | 'error';
+  } | null>(null);
   const [justRecoveredFromMus, setJustRecoveredFromMus] =
     useState<boolean>(false);
 
@@ -803,7 +823,7 @@ export function ChronoSimSandbox({
         debounceTimerRef.current = setTimeout(() => {
           debounceTimerRef.current = null;
           void runSimulation(nextParams);
-        }, 120);
+        }, SLIDER_DEBOUNCE_MS);
       }
     },
     [runSimulation]
@@ -914,7 +934,7 @@ export function ChronoSimSandbox({
   }, [simulation, hoveredVariantKey, activeVariant]);
 
   const activeTaskDueMap = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, string | null>();
     if (!activeVariant) return map;
     for (const t of activeVariant.tasks) {
       map.set(t.taskId, t.newDueDate);
@@ -926,22 +946,28 @@ export function ChronoSimSandbox({
     if (!simulation || !previewVariant) return [];
     const weekSet = new Set<string>();
     const loadByWeek = new Map<string, WeeklyLoadItem>();
+    let hasUnscheduled = false;
 
     for (const w of simulation.weeklyLoad) {
       const wk = getMondayWeekStart(w.weekStart);
-      weekSet.add(wk);
-      loadByWeek.set(wk, w);
+      if (wk) {
+        weekSet.add(wk);
+        loadByWeek.set(wk, w);
+      }
     }
     for (const t of previewVariant.tasks) {
-      weekSet.add(getMondayWeekStart(t.newDueDate));
-      weekSet.add(getMondayWeekStart(t.oldDueDate));
+      const newWk = getMondayWeekStart(t.newDueDate);
+      const oldWk = getMondayWeekStart(t.oldDueDate);
+      if (newWk) weekSet.add(newWk);
+      else hasUnscheduled = true;
+      if (oldWk) weekSet.add(oldWk);
     }
 
     const sortedWeeks = Array.from(weekSet).sort();
     const cap =
       simulation.weeklyCapacityMinutes || params.weeklyAvailableMinutes;
 
-    return sortedWeeks.map((weekStart, idx) => {
+    const columns: LaneColumn[] = sortedWeeks.map((weekStart, idx) => {
       const existing = loadByWeek.get(weekStart);
       const laneMinutes = previewVariant.tasks
         .filter((t) => getMondayWeekStart(t.newDueDate) === weekStart)
@@ -964,6 +990,22 @@ export function ChronoSimSandbox({
         level,
       };
     });
+
+    if (hasUnscheduled) {
+      const unscheduledMinutes = previewVariant.tasks
+        .filter((t) => getMondayWeekStart(t.newDueDate) === null)
+        .reduce((acc, t) => acc + t.newMinutes, 0);
+      columns.push({
+        weekStart: UNSCHEDULED_LANE_KEY,
+        label: '待排期 · 未设日期',
+        capacityMinutes: cap,
+        plannedMinutes: unscheduledMinutes,
+        ratio: cap > 0 ? unscheduledMinutes / cap : 0,
+        level: 'safe',
+      });
+    }
+
+    return columns;
   }, [
     simulation,
     previewVariant,
@@ -998,9 +1040,31 @@ export function ChronoSimSandbox({
       setCreatedProposal(proposal);
       onProposalCreated?.(proposal);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : '生成待审提案失败，请重试';
-      setSubmitError(message);
+      if (err instanceof GlassboxValidationError) {
+        const isNoEffectiveChange =
+          err.code === 'NO_EFFECTIVE_CHANGE' ||
+          err.violations.some((v) => v.code === 'NO_EFFECTIVE_CHANGE');
+        setSubmitError({
+          kind: 'validation',
+          message: isNoEffectiveChange
+            ? '该方案与当前正式计划无实质差异，请切换其他帕累托方案或微调滑块后再锁定。'
+            : err.violations[0]?.message
+              ? `方案校验未通过：${err.violations[0].message}`
+              : err.message,
+        });
+      } else if (err instanceof GlassboxConflictError) {
+        setSubmitError({
+          kind: 'conflict',
+          message:
+            '目标正式计划版本已发生并发变更（409 SOURCE_VERSION_CONFLICT），请先重新推演同步最新基线后再锁定。',
+        });
+      } else {
+        setSubmitError({
+          kind: 'error',
+          message:
+            err instanceof Error ? err.message : '生成待审提案失败，请重试',
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -1641,6 +1705,40 @@ export function ChronoSimSandbox({
         </div>
       )}
 
+      {/* Graceful Real-API Degraded Fallback Status Banner */}
+      {!demoMode && simulation?._degradedFallback && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2 text-xs"
+          style={{
+            backgroundColor: 'var(--gb-amber-soft)',
+            borderColor: 'color-mix(in oklab, var(--gb-amber) 44%, transparent)',
+            color: 'var(--gb-amber)',
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              实时接口暂不可达，已优雅回退至演示数据 · 可重试
+              {simulation._degradedReason ? `（${simulation._degradedReason}）` : ''}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void runSimulation(params)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-85"
+            style={{
+              backgroundColor: 'var(--gb-surface)',
+              borderColor: 'color-mix(in oklab, var(--gb-amber) 50%, transparent)',
+              color: 'var(--gb-amber)',
+            }}
+          >
+            <RotateCcw className="h-3 w-3" />
+            重试连接
+          </button>
+        </div>
+      )}
+
       {/* Error Banner */}
       {error && (
         <div
@@ -1793,7 +1891,7 @@ export function ChronoSimSandbox({
                         backgroundColor: levelMeta.colorVar,
                         backgroundImage:
                           week.level === 'overload'
-                            ? 'repeating-linear-gradient(-45deg, transparent 0 4px, rgba(0,0,0,0.22) 4px 8px)'
+                            ? 'repeating-linear-gradient(-45deg, transparent 0 4px, color-mix(in oklab, var(--gb-bg) 22%, transparent) 4px 8px)'
                             : undefined,
                       }}
                     />
@@ -2395,15 +2493,23 @@ export function ChronoSimSandbox({
                   <LayoutGroup id="chrono-sim-lane">
                     <div className={cn('mt-3.5 grid gap-3', laneGridClass)}>
                       {laneColumns.map((col) => {
-                        const colTasks = previewVariant.tasks.filter(
-                          (t) => getMondayWeekStart(t.newDueDate) === col.weekStart
-                        );
-                        const ghostOrigins = previewVariant.tasks.filter(
-                          (t) =>
-                            !t.lockedKeep &&
-                            getMondayWeekStart(t.oldDueDate) === col.weekStart &&
-                            getMondayWeekStart(t.newDueDate) !== col.weekStart
-                        );
+                        const colTasks = previewVariant.tasks.filter((t) => {
+                          const wk = getMondayWeekStart(t.newDueDate);
+                          return col.weekStart === UNSCHEDULED_LANE_KEY
+                            ? wk === null
+                            : wk === col.weekStart;
+                        });
+                        const ghostOrigins =
+                          col.weekStart === UNSCHEDULED_LANE_KEY
+                            ? []
+                            : previewVariant.tasks.filter(
+                                (t) =>
+                                  !t.lockedKeep &&
+                                  getMondayWeekStart(t.oldDueDate) ===
+                                    col.weekStart &&
+                                  getMondayWeekStart(t.newDueDate) !==
+                                    col.weekStart
+                              );
                         const colMeta = getLoadLevelMeta(col.level);
 
                         return (
@@ -2678,13 +2784,48 @@ export function ChronoSimSandbox({
           )}
 
           {submitError && (
-            <p
+            <div
               role="alert"
-              className="mt-1.5 text-xs font-medium"
-              style={{ color: 'var(--gb-crimson, #f87171)' }}
+              className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+              style={{
+                backgroundColor:
+                  submitError.kind === 'validation'
+                    ? 'var(--gb-amber-soft)'
+                    : 'var(--gb-crimson-soft)',
+                borderColor:
+                  submitError.kind === 'validation'
+                    ? 'color-mix(in oklab, var(--gb-amber) 48%, transparent)'
+                    : 'color-mix(in oklab, var(--gb-crimson) 48%, transparent)',
+                color:
+                  submitError.kind === 'validation'
+                    ? 'var(--gb-amber)'
+                    : 'var(--gb-crimson)',
+              }}
             >
-              {submitError}
-            </p>
+              <span className="flex items-center gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{submitError.message}</span>
+              </span>
+              {submitError.kind === 'conflict' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmitError(null);
+                    void runSimulation(params);
+                  }}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  style={{
+                    backgroundColor: 'var(--gb-surface)',
+                    borderColor:
+                      'color-mix(in oklab, var(--gb-crimson) 52%, transparent)',
+                    color: 'var(--gb-crimson)',
+                  }}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  重新推演
+                </button>
+              )}
+            </div>
           )}
         </div>
 
@@ -2694,10 +2835,10 @@ export function ChronoSimSandbox({
               data-testid="created-proposal-badge"
               className="gb-nums inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs"
               style={{
-                backgroundColor: 'var(--gb-emerald-soft, rgba(52,211,153,0.13))',
+                backgroundColor: 'var(--gb-emerald-soft)',
                 borderColor:
-                  'color-mix(in oklab, var(--gb-emerald, #34d399) 46%, transparent)',
-                color: 'var(--gb-emerald, #34d399)',
+                  'color-mix(in oklab, var(--gb-emerald) 46%, transparent)',
+                color: 'var(--gb-emerald)',
               }}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -2715,13 +2856,7 @@ export function ChronoSimSandbox({
               isLoading
             }
             onClick={() => void handleLockAndCreateProposal()}
-            className="gb-shimmer-btn inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
-            style={{
-              backgroundColor: 'var(--gb-cyan-soft, rgba(34,211,238,0.13))',
-              borderColor:
-                'color-mix(in oklab, var(--gb-cyan, #22d3ee) 56%, transparent)',
-              color: 'var(--gb-cyan, #22d3ee)',
-            }}
+            className="gb-cta-primary rounded-xl px-4 py-2 text-xs"
           >
             {isSubmitting ? (
               <>

@@ -3,14 +3,15 @@ import {
   Background,
   BackgroundVariant,
   BaseEdge,
-  Controls,
   EdgeLabelRenderer,
   Handle,
   MarkerType,
   Position,
   ReactFlow,
+  ReactFlowProvider,
   getBezierPath,
   getSmoothStepPath,
+  useReactFlow,
   type Edge,
   type EdgeProps,
   type EdgeTypes,
@@ -30,6 +31,9 @@ import {
   Database,
   FileCheck2,
   GitBranch,
+  Maximize2,
+  Minus,
+  Plus,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
@@ -37,7 +41,16 @@ import {
   Terminal,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { memo, useCallback, useMemo, useState, type ComponentType } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type RefObject,
+} from 'react';
 import { twMerge } from 'tailwind-merge';
 import {
   COGNITIVE_STEP_ORDER,
@@ -49,6 +62,9 @@ import type { ControlStepKey, ControlStepStatus } from './types';
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+const IS_JSDOM =
+  typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 
 export interface CognitiveTopologyCanvasProps {
   state: GlassboxEventState;
@@ -99,44 +115,44 @@ const STATUS_META: Record<
 > = {
   idle: {
     label: '待命',
-    accentColor: 'var(--gb-text-muted, oklch(0.56 0.014 255))',
-    badgeBg: 'var(--gb-surface-subtle, oklch(0.175 0.010 265))',
-    badgeBorder: 'var(--gb-border, rgba(255, 255, 255, 0.08))',
+    accentColor: 'var(--gb-text-muted)',
+    badgeBg: 'var(--gb-surface-subtle)',
+    badgeBorder: 'var(--gb-border)',
     ringShadow: 'var(--gb-shadow-card)',
   },
   running: {
     label: '推演中',
-    accentColor: 'var(--gb-cyan, oklch(0.80 0.14 205))',
-    badgeBg: 'var(--gb-cyan-soft, oklch(0.80 0.14 205 / 0.13))',
-    badgeBorder: 'color-mix(in oklch, var(--gb-cyan, oklch(0.80 0.14 205)) 48%, transparent)',
+    accentColor: 'var(--gb-cyan)',
+    badgeBg: 'var(--gb-cyan-soft)',
+    badgeBorder: 'color-mix(in oklch, var(--gb-cyan) 48%, transparent)',
     ringShadow: 'var(--gb-shadow-glow-cyan)',
   },
   passed: {
     label: '已通过',
-    accentColor: 'var(--gb-emerald, oklch(0.78 0.15 162))',
-    badgeBg: 'var(--gb-emerald-soft, oklch(0.78 0.15 162 / 0.13))',
-    badgeBorder: 'color-mix(in oklch, var(--gb-emerald, oklch(0.78 0.15 162)) 34%, transparent)',
+    accentColor: 'var(--gb-emerald)',
+    badgeBg: 'var(--gb-emerald-soft)',
+    badgeBorder: 'color-mix(in oklch, var(--gb-emerald) 36%, transparent)',
     ringShadow: 'var(--gb-shadow-card)',
   },
   revised: {
     label: '驳回修订',
-    accentColor: 'var(--gb-amber, oklch(0.82 0.16 78))',
-    badgeBg: 'var(--gb-amber-soft, oklch(0.82 0.16 78 / 0.14))',
-    badgeBorder: 'color-mix(in oklch, var(--gb-amber, oklch(0.82 0.16 78)) 48%, transparent)',
+    accentColor: 'var(--gb-amber)',
+    badgeBg: 'var(--gb-amber-soft)',
+    badgeBorder: 'color-mix(in oklch, var(--gb-amber) 48%, transparent)',
     ringShadow: 'var(--gb-shadow-glow-amber)',
   },
   fallback: {
     label: '降级回退',
-    accentColor: 'var(--gb-amber, oklch(0.82 0.16 78))',
-    badgeBg: 'var(--gb-amber-soft, oklch(0.82 0.16 78 / 0.14))',
-    badgeBorder: 'color-mix(in oklch, var(--gb-amber, oklch(0.82 0.16 78)) 46%, transparent)',
+    accentColor: 'var(--gb-amber)',
+    badgeBg: 'var(--gb-amber-soft)',
+    badgeBorder: 'color-mix(in oklch, var(--gb-amber) 46%, transparent)',
     ringShadow: 'var(--gb-shadow-glow-amber)',
   },
   blocked: {
     label: '已拦截',
-    accentColor: 'var(--gb-crimson, oklch(0.68 0.20 22))',
-    badgeBg: 'var(--gb-crimson-soft, oklch(0.68 0.20 22 / 0.14))',
-    badgeBorder: 'color-mix(in oklch, var(--gb-crimson, oklch(0.68 0.20 22)) 52%, transparent)',
+    accentColor: 'var(--gb-crimson)',
+    badgeBg: 'var(--gb-crimson-soft)',
+    badgeBorder: 'color-mix(in oklch, var(--gb-crimson) 52%, transparent)',
     ringShadow: 'var(--gb-shadow-glow-crimson)',
   },
 };
@@ -145,17 +161,144 @@ const NODE_POSITIONS: Record<ControlStepKey, { x: number; y: number }> = {
   snapshot_read: { x: 16, y: 20 },
   memory_calibrate: { x: 266, y: 20 },
   llm_draft: { x: 516, y: 20 },
-  cpsat_solve: { x: 516, y: 230 },
-  critic_arena: { x: 266, y: 230 },
-  proposal_stage: { x: 16, y: 230 },
+  cpsat_solve: { x: 516, y: 232 },
+  critic_arena: { x: 266, y: 232 },
+  proposal_stage: { x: 16, y: 232 },
 };
 
 const HANDLE_STYLE = {
   width: 8,
   height: 8,
-  border: '1.5px solid var(--gb-border-strong, oklch(0.45 0.02 255))',
-  background: 'var(--gb-surface-elevated, oklch(0.22 0.02 255))',
+  border: '1.5px solid var(--gb-border-strong)',
+  background: 'var(--gb-surface-elevated)',
 };
+
+function TopologyViewportAutoFit({
+  containerRef,
+  fitTrigger,
+}: {
+  containerRef: RefObject<HTMLDivElement | null>;
+  fitTrigger: number;
+}) {
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    if (IS_JSDOM) return;
+
+    const runFit = (duration: number) => {
+      try {
+        void fitView({ padding: 0.22, maxZoom: 1.04, duration });
+      } catch {
+        // Ignore transient unmeasured viewport errors
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(() => runFit(0));
+    const settleTimer = window.setTimeout(() => runFit(260), 110);
+
+    let resizeTimer: number | null = null;
+    let lastW = 0;
+    let lastH = 0;
+    let observer: ResizeObserver | null = null;
+    const el = containerRef.current;
+
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        if (!rect || rect.width < 40 || rect.height < 40) return;
+        if (Math.abs(rect.width - lastW) < 4 && Math.abs(rect.height - lastH) < 4) {
+          return;
+        }
+        lastW = rect.width;
+        lastH = rect.height;
+        if (resizeTimer !== null) {
+          window.clearTimeout(resizeTimer);
+        }
+        resizeTimer = window.setTimeout(() => runFit(280), 90);
+      });
+      observer.observe(el);
+    }
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(settleTimer);
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
+      observer?.disconnect();
+    };
+  }, [containerRef, fitTrigger, fitView]);
+
+  return null;
+}
+
+function TopologyLegendControls({ onRecenter }: { onRecenter: () => void }) {
+  const { zoomIn, zoomOut, fitView } = useReactFlow();
+
+  const handleFit = useCallback(() => {
+    onRecenter();
+    if (!IS_JSDOM) {
+      try {
+        void fitView({ padding: 0.22, maxZoom: 1.04, duration: 260 });
+      } catch {
+        // Ignore transient viewport errors
+      }
+    }
+  }, [fitView, onRecenter]);
+
+  return (
+    <div
+      className="inline-flex items-center overflow-hidden rounded-md border"
+      style={{
+        backgroundColor: 'var(--gb-surface)',
+        borderColor: 'var(--gb-border-strong)',
+      }}
+      role="group"
+      aria-label="拓扑画布缩放控制"
+    >
+      <button
+        type="button"
+        onClick={() => {
+          if (!IS_JSDOM) void zoomOut({ duration: 180 });
+        }}
+        className="inline-flex cursor-pointer items-center justify-center px-2 py-1 transition-colors hover:opacity-80"
+        style={{
+          color: 'var(--gb-text-secondary)',
+          borderRight: '1px solid var(--gb-border)',
+        }}
+        aria-label="缩小画布"
+        title="缩小画布"
+      >
+        <Minus className="h-2.5 w-2.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          if (!IS_JSDOM) void zoomIn({ duration: 180 });
+        }}
+        className="inline-flex cursor-pointer items-center justify-center px-2 py-1 transition-colors hover:opacity-80"
+        style={{
+          color: 'var(--gb-text-secondary)',
+          borderRight: '1px solid var(--gb-border)',
+        }}
+        aria-label="放大画布"
+        title="放大画布"
+      >
+        <Plus className="h-2.5 w-2.5" />
+      </button>
+      <button
+        type="button"
+        onClick={handleFit}
+        className="gb-nums inline-flex cursor-pointer items-center gap-1 px-2 py-1 text-[10px] font-medium transition-colors hover:opacity-80"
+        style={{ color: 'var(--gb-text-secondary)' }}
+        title="自动居中适配拓扑视图"
+      >
+        <Maximize2 className="h-2.5 w-2.5" />
+        居中画布
+      </button>
+    </div>
+  );
+}
 
 const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
   const data = props.data as unknown as CognitiveNodeData;
@@ -176,13 +319,15 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
         data.isSelected && 'scale-[1.015]',
       )}
       style={{
-        backgroundColor: 'var(--gb-surface-elevated, oklch(0.195 0.012 265))',
+        backgroundColor: 'var(--gb-surface-elevated)',
         border: data.isSelected
           ? `1.5px solid ${meta.accentColor}`
           : data.status === 'passed'
-            ? '1px solid color-mix(in oklch, var(--gb-emerald, oklch(0.78 0.15 162)) 30%, var(--gb-border, rgba(255, 255, 255, 0.08)))'
-            : '1px solid var(--gb-border, rgba(255, 255, 255, 0.08))',
-        boxShadow: meta.ringShadow,
+            ? '1px solid color-mix(in oklch, var(--gb-emerald) 32%, var(--gb-border))'
+            : '1px solid var(--gb-border-strong)',
+        boxShadow: data.isSelected
+          ? `0 0 0 2px color-mix(in oklch, ${meta.accentColor} 22%, transparent), ${meta.ringShadow}`
+          : meta.ringShadow,
       }}
     >
       {isRunning && (
@@ -212,7 +357,7 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
             style={{
               ...HANDLE_STYLE,
               left: '26%',
-              borderColor: 'var(--gb-amber, oklch(0.80 0.16 78))',
+              borderColor: 'var(--gb-amber)',
             }}
           />
           <Handle
@@ -244,7 +389,7 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
             style={{
               ...HANDLE_STYLE,
               left: '64%',
-              borderColor: 'var(--gb-amber, oklch(0.80 0.16 78))',
+              borderColor: 'var(--gb-amber)',
             }}
           />
           <Handle id="out-left" type="source" position={Position.Left} style={HANDLE_STYLE} />
@@ -259,10 +404,10 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
         onClick={handleClick}
         data-testid={`topology-node-${data.stepKey}`}
         aria-pressed={data.isSelected}
-        className="w-full cursor-pointer rounded-xl px-3.5 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70"
+        className="w-full cursor-pointer rounded-xl px-3.5 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gb-cyan)]"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
             <span
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border"
               style={{
@@ -274,8 +419,8 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
               <Icon className="h-3.5 w-3.5" />
             </span>
             <span
-              className="font-mono text-[10px] font-semibold tracking-wider tabular-nums"
-              style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}
+              className="gb-nums text-[10px] font-semibold tracking-wider"
+              style={{ color: 'var(--gb-text-muted)' }}
             >
               0{data.order}
             </span>
@@ -284,11 +429,11 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
           <div className="flex items-center gap-1.5">
             {data.revisionCount > 0 && (
               <span
-                className="rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+                className="gb-nums rounded px-1.5 py-0.5 text-[10px] font-semibold"
                 style={{
-                  background: 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 16%, transparent)',
-                  color: 'var(--gb-amber, oklch(0.80 0.16 78))',
-                  border: '1px solid color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 40%, transparent)',
+                  background: 'var(--gb-amber-soft)',
+                  color: 'var(--gb-amber)',
+                  border: '1px solid color-mix(in oklch, var(--gb-amber) 40%, transparent)',
                 }}
               >
                 Rev #{data.revisionCount}
@@ -317,13 +462,13 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
         <div className="mt-2.5">
           <div
             className="truncate text-[13px] font-semibold tracking-tight"
-            style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+            style={{ color: 'var(--gb-text)' }}
           >
             {data.label}
           </div>
           <div
             className="mt-0.5 truncate text-[10px]"
-            style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}
+            style={{ color: 'var(--gb-text-muted)' }}
           >
             {data.subtitle}
           </div>
@@ -331,33 +476,32 @@ const CognitiveStageNode = memo(function CognitiveStageNode(props: NodeProps) {
 
         <div
           className="mt-2.5 flex items-center justify-between gap-2 border-t pt-2"
-          style={{ borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.45))' }}
+          style={{ borderColor: 'var(--gb-border)' }}
         >
           <span
-            className="truncate font-mono text-[10px] tabular-nums"
-            style={{ color: 'var(--gb-text-secondary, oklch(0.75 0.014 255))' }}
+            className="gb-nums truncate text-[10px]"
+            style={{ color: 'var(--gb-text-secondary)' }}
           >
             {data.metricBadge ?? data.stepKey}
           </span>
           {typeof data.durationMs === 'number' ? (
             <span
-              className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums"
+              className="gb-nums shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold"
               style={{
-                background:
-                  'color-mix(in oklch, var(--gb-surface-subtle, oklch(0.20 0.015 255)) 90%, transparent)',
-                border: '1px solid var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
+                background: 'var(--gb-surface-subtle)',
+                border: '1px solid var(--gb-border)',
                 color:
                   data.status === 'passed'
-                    ? 'var(--gb-emerald, oklch(0.76 0.16 158))'
-                    : 'var(--gb-text-secondary, oklch(0.76 0.015 255))',
+                    ? 'var(--gb-emerald)'
+                    : 'var(--gb-text-secondary)',
               }}
             >
               {data.durationMs}ms
             </span>
           ) : (
             <span
-              className="shrink-0 font-mono text-[10px] tabular-nums"
-              style={{ color: 'var(--gb-text-muted, oklch(0.56 0.015 255))' }}
+              className="gb-nums shrink-0 text-[10px]"
+              style={{ color: 'var(--gb-text-muted)' }}
             >
               —
             </span>
@@ -386,40 +530,44 @@ const ForwardTelemetryEdge = memo(function ForwardTelemetryEdge(props: EdgeProps
   });
 
   const strokeColor = isActive
-    ? 'var(--gb-cyan, oklch(0.79 0.14 205))'
+    ? 'var(--gb-cyan)'
     : isCompleted
-      ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 70%, var(--gb-cyan, oklch(0.79 0.14 205)))'
-      : 'var(--gb-border-strong, oklch(0.38 0.02 255 / 0.65))';
+      ? 'color-mix(in oklch, var(--gb-emerald) 72%, var(--gb-cyan))'
+      : 'var(--gb-border-strong)';
 
   return (
     <g>
+      {/* Quiet precision base rail */}
+      <path
+        d={edgePath}
+        fill="none"
+        stroke={strokeColor}
+        strokeWidth={isActive ? 4.5 : 3}
+        strokeOpacity={isActive ? 0.2 : isCompleted ? 0.14 : 0.1}
+      />
       <BaseEdge
         id={id}
         path={edgePath}
         markerEnd={markerEnd}
         style={{
           stroke: strokeColor,
-          strokeWidth: isActive ? 2.4 : isCompleted ? 1.8 : 1.35,
+          strokeWidth: isActive ? 2.3 : isCompleted ? 1.85 : 1.35,
           strokeDasharray: isActive ? '6 4' : undefined,
-          opacity: isActive || isCompleted ? 0.95 : 0.45,
+          opacity: isActive || isCompleted ? 0.96 : 0.48,
         }}
       />
-      {(isActive || isCompleted) && (
+      {!IS_JSDOM && (isActive || isCompleted) && (
         <circle
           r={isActive ? 3.5 : 2.3}
-          fill={
-            isActive
-              ? 'var(--gb-cyan, #22d3ee)'
-              : 'var(--gb-emerald, #34d399)'
-          }
+          fill={isActive ? 'var(--gb-cyan)' : 'var(--gb-emerald)'}
           style={{
             filter: isActive
-              ? 'drop-shadow(0 0 6px var(--gb-cyan, #22d3ee))'
-              : 'drop-shadow(0 0 3px var(--gb-emerald, #34d399))',
+              ? 'drop-shadow(0 0 6px var(--gb-cyan))'
+              : 'drop-shadow(0 0 3px var(--gb-emerald))',
           }}
         >
           <animateMotion
-            dur={isActive ? '1.1s' : '2.8s'}
+            dur={isActive ? '1.05s' : '2.7s'}
             repeatCount="indefinite"
             path={edgePath}
           />
@@ -435,6 +583,8 @@ const CriticFeedbackEdge = memo(function CriticFeedbackEdge(props: EdgeProps) {
   const data = props.data as unknown as TelemetryEdgeData | undefined;
   const isHot = Boolean(data?.active);
   const hasTriggered = Boolean(data?.completed || (data?.revisionCount ?? 0) > 0);
+  const isLit = isHot || hasTriggered;
+  const gradId = `gb-amber-beam-${id}`;
 
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
@@ -446,63 +596,127 @@ const CriticFeedbackEdge = memo(function CriticFeedbackEdge(props: EdgeProps) {
     curvature: 0.42,
   });
 
-  const strokeColor =
-    isHot || hasTriggered
-      ? 'var(--gb-amber, oklch(0.80 0.16 78))'
-      : 'var(--gb-border, oklch(0.35 0.02 255 / 0.45))';
-
   const pillLabel = data?.label ?? `Rev #${Math.max(1, data?.revisionCount ?? 1)} 驳回重排`;
 
   return (
     <g>
-      {(isHot || hasTriggered) && (
+      <defs>
+        <linearGradient
+          id={gradId}
+          gradientUnits="userSpaceOnUse"
+          x1={sourceX}
+          y1={sourceY}
+          x2={targetX}
+          y2={targetY}
+        >
+          <stop offset="0%" stopColor="var(--gb-amber)" stopOpacity="0.95" />
+          <stop offset="52%" stopColor="var(--gb-amber)" stopOpacity="1" />
+          <stop offset="100%" stopColor="var(--gb-cyan)" stopOpacity="0.9" />
+        </linearGradient>
+      </defs>
+
+      {/* Quiet base rail + luminous amber halo pulse */}
+      <path
+        d={edgePath}
+        fill="none"
+        stroke="var(--gb-amber)"
+        strokeWidth={isHot ? 9.5 : isLit ? 6.5 : 3}
+        strokeOpacity={isLit ? 0.18 : 0.08}
+        className={isLit && !IS_JSDOM ? 'gb-amber-halo-pulse' : undefined}
+      />
+
+      {isLit && (
         <path
           d={edgePath}
           fill="none"
-          stroke="var(--gb-amber, oklch(0.80 0.16 78))"
-          strokeWidth={isHot ? 6 : 4}
-          strokeOpacity={isHot ? 0.24 : 0.12}
+          stroke="var(--gb-amber)"
+          strokeWidth={isHot ? 4.2 : 3.2}
+          strokeOpacity={isHot ? 0.34 : 0.18}
         />
       )}
+
       <BaseEdge
         id={id}
         path={edgePath}
         markerEnd={markerEnd}
         style={{
-          stroke: strokeColor,
-          strokeWidth: isHot ? 2.6 : hasTriggered ? 2 : 1.3,
-          strokeDasharray: '6 4',
-          opacity: isHot ? 1 : hasTriggered ? 0.88 : 0.4,
+          stroke: isLit ? `url(#${gradId})` : 'var(--gb-border-strong)',
+          strokeWidth: isHot ? 2.6 : hasTriggered ? 2.1 : 1.35,
+          strokeDasharray: '7 4',
+          opacity: isHot ? 1 : hasTriggered ? 0.92 : 0.42,
         }}
+        className={isLit && !IS_JSDOM ? 'gb-dash-animated' : undefined}
       />
-      {(isHot || hasTriggered) && (
+
+      {/* Concentric ring anchor nodes on critic_arena -> llm_draft feedback ports */}
+      {isLit && (
         <>
           <circle
-            r={isHot ? 4 : 3}
-            fill="var(--gb-amber, #f59e0b)"
-            style={{ filter: 'drop-shadow(0 0 6px var(--gb-amber, #f59e0b))' }}
+            cx={sourceX}
+            cy={sourceY}
+            r={6}
+            fill="none"
+            stroke="var(--gb-amber)"
+            strokeWidth={1.25}
+            strokeOpacity={0.45}
+          />
+          <circle cx={sourceX} cy={sourceY} r={2.8} fill="var(--gb-amber)" />
+          <circle
+            cx={targetX}
+            cy={targetY}
+            r={6}
+            fill="none"
+            stroke="var(--gb-amber)"
+            strokeWidth={1.25}
+            strokeOpacity={0.45}
+          />
+          <circle cx={targetX} cy={targetY} r={2.8} fill="var(--gb-amber)" />
+        </>
+      )}
+
+      {/* Multi-particle animated amber flow */}
+      {!IS_JSDOM && isLit && (
+        <>
+          <circle
+            r={isHot ? 4.2 : 3.1}
+            fill="var(--gb-amber)"
+            style={{ filter: 'drop-shadow(0 0 6px var(--gb-amber))' }}
           >
             <animateMotion
-              dur={isHot ? '1.05s' : '2.1s'}
+              dur={isHot ? '1.05s' : '2.0s'}
               repeatCount="indefinite"
               path={edgePath}
             />
           </circle>
           <circle
-            r={isHot ? 2.8 : 2}
-            fill="var(--gb-amber, #fbbf24)"
-            opacity={0.78}
-            style={{ filter: 'drop-shadow(0 0 4px var(--gb-amber, #f59e0b))' }}
+            r={isHot ? 3 : 2.2}
+            fill="var(--gb-amber)"
+            opacity={0.82}
+            style={{ filter: 'drop-shadow(0 0 4px var(--gb-amber))' }}
           >
             <animateMotion
-              dur={isHot ? '1.05s' : '2.1s'}
-              begin={isHot ? '0.52s' : '1.05s'}
+              dur={isHot ? '1.05s' : '2.0s'}
+              begin={isHot ? '0.35s' : '0.66s'}
+              repeatCount="indefinite"
+              path={edgePath}
+            />
+          </circle>
+          <circle
+            r={isHot ? 2.1 : 1.6}
+            fill="var(--gb-cyan)"
+            opacity={0.75}
+            style={{ filter: 'drop-shadow(0 0 4px var(--gb-amber))' }}
+          >
+            <animateMotion
+              dur={isHot ? '1.05s' : '2.0s'}
+              begin={isHot ? '0.7s' : '1.33s'}
               repeatCount="indefinite"
               path={edgePath}
             />
           </circle>
         </>
       )}
+
       <EdgeLabelRenderer>
         <div
           style={{
@@ -515,25 +729,21 @@ const CriticFeedbackEdge = memo(function CriticFeedbackEdge(props: EdgeProps) {
         >
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-tight transition-all',
+              'gb-nums inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold tracking-tight transition-all',
               isHot && 'scale-105',
             )}
             style={{
-              backgroundColor: 'var(--gb-surface-elevated, #161923)',
-              border:
-                isHot || hasTriggered
-                  ? '1.5px solid var(--gb-amber, oklch(0.82 0.16 78))'
-                  : '1px solid var(--gb-border-strong, rgba(255, 255, 255, 0.16))',
-              color:
-                isHot || hasTriggered
-                  ? 'var(--gb-amber, oklch(0.82 0.16 78))'
-                  : 'var(--gb-text-muted, oklch(0.56 0.014 255))',
+              backgroundColor: 'var(--gb-surface-elevated)',
+              border: isLit
+                ? '1.5px solid var(--gb-amber)'
+                : '1px solid var(--gb-border-strong)',
+              color: isLit ? 'var(--gb-amber)' : 'var(--gb-text-muted)',
               boxShadow: isHot
-                ? '0 2px 14px rgba(0, 0, 0, 0.55), 0 0 18px color-mix(in oklch, var(--gb-amber, oklch(0.82 0.16 78)) 35%, transparent)'
-                : '0 2px 10px rgba(0, 0, 0, 0.42)',
+                ? 'var(--gb-shadow-edge-label-hot)'
+                : 'var(--gb-shadow-edge-label)',
             }}
           >
-            <RotateCcw className="h-2.5 w-2.5" />
+            <RotateCcw className={cn('h-2.5 w-2.5', isHot && 'animate-spin')} />
             {pillLabel}
           </span>
         </div>
@@ -606,6 +816,8 @@ export function CognitiveTopologyCanvas({
   const [internalSelected, setInternalSelected] = useState<ControlStepKey>('critic_arena');
   const [inspectorTab, setInspectorTab] = useState<'output' | 'input'>('output');
   const [copiedTab, setCopiedTab] = useState<'input' | 'output' | null>(null);
+  const [fitTrigger, setFitTrigger] = useState(0);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   const activeSelection: ControlStepKey = selectedStepKey ?? internalSelected;
 
@@ -719,7 +931,8 @@ export function CognitiveTopologyCanvas({
 
     const forwardEdges: Edge<TelemetryEdgeData>[] = forwardSpecs.map((spec) => {
       const active = isStepRunning(spec.target) || isStepRunning(spec.source);
-      const completed = isStepDone(spec.source) && (isStepDone(spec.target) || isStepRunning(spec.target));
+      const completed =
+        isStepDone(spec.source) && (isStepDone(spec.target) || isStepRunning(spec.target));
       return {
         id: spec.id,
         type: 'forwardTelemetry',
@@ -731,7 +944,11 @@ export function CognitiveTopologyCanvas({
           type: MarkerType.ArrowClosed,
           width: 15,
           height: 15,
-          color: active ? '#22d3ee' : completed ? '#34d399' : '#64748b',
+          color: active
+            ? 'var(--gb-cyan)'
+            : completed
+              ? 'var(--gb-emerald)'
+              : 'var(--gb-text-muted)',
         },
         data: {
           active,
@@ -751,7 +968,10 @@ export function CognitiveTopologyCanvas({
         type: MarkerType.ArrowClosed,
         width: 16,
         height: 16,
-        color: feedbackActive || state.revisionLoops > 0 ? '#f59e0b' : '#64748b',
+        color:
+          feedbackActive || state.revisionLoops > 0
+            ? 'var(--gb-amber)'
+            : 'var(--gb-text-muted)',
       },
       data: {
         active: feedbackActive,
@@ -787,39 +1007,35 @@ export function CognitiveTopologyCanvas({
     >
       {/* Top Telemetry Strip */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex min-w-0 items-center gap-2.5">
           <div
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
             style={{
-              background:
-                'color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 14%, transparent)',
-              borderColor:
-                'color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 42%, transparent)',
-              color: 'var(--gb-cyan, oklch(0.79 0.14 205))',
+              background: 'var(--gb-cyan-soft)',
+              borderColor: 'color-mix(in oklch, var(--gb-cyan) 42%, transparent)',
+              color: 'var(--gb-cyan)',
             }}
           >
             <GitBranch className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3
                 className="truncate text-sm font-semibold tracking-tight sm:text-[15px]"
-                style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+                style={{ color: 'var(--gb-text)' }}
               >
                 实时认知控制环拓扑 · Live Cognitive DAG
               </h3>
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider"
+                className="gb-nums inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
                 style={{
                   background: state.isReplaying
-                    ? 'color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 16%, transparent)'
-                    : 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 14%, transparent)',
+                    ? 'var(--gb-cyan-soft)'
+                    : 'var(--gb-emerald-soft)',
                   border: state.isReplaying
-                    ? '1px solid color-mix(in oklch, var(--gb-cyan, oklch(0.79 0.14 205)) 50%, transparent)'
-                    : '1px solid color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 40%, transparent)',
-                  color: state.isReplaying
-                    ? 'var(--gb-cyan, oklch(0.79 0.14 205))'
-                    : 'var(--gb-emerald, oklch(0.76 0.16 158))',
+                    ? '1px solid color-mix(in oklch, var(--gb-cyan) 48%, transparent)'
+                    : '1px solid color-mix(in oklch, var(--gb-emerald) 40%, transparent)',
+                  color: state.isReplaying ? 'var(--gb-cyan)' : 'var(--gb-emerald)',
                 }}
               >
                 <span
@@ -829,8 +1045,8 @@ export function CognitiveTopologyCanvas({
                   )}
                   style={{
                     backgroundColor: state.isReplaying
-                      ? 'var(--gb-cyan, oklch(0.79 0.14 205))'
-                      : 'var(--gb-emerald, oklch(0.76 0.16 158))',
+                      ? 'var(--gb-cyan)'
+                      : 'var(--gb-emerald)',
                   }}
                 />
                 {state.isReplaying ? 'LIVE STREAM' : 'CLOSED LOOP'}
@@ -838,7 +1054,7 @@ export function CognitiveTopologyCanvas({
             </div>
             <p
               className="mt-0.5 text-[11px]"
-              style={{ color: 'var(--gb-text-muted, oklch(0.60 0.015 255))' }}
+              style={{ color: 'var(--gb-text-muted)' }}
             >
               点击任意认知节点透视 Input / Output 遥测载荷 · 琥珀回流弧指示红蓝审稿自我修复闭环
             </p>
@@ -847,16 +1063,16 @@ export function CognitiveTopologyCanvas({
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] tabular-nums"
+            className="gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]"
             style={{
-              background: 'var(--gb-surface-subtle, oklch(0.195 0.015 255))',
-              borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.55))',
-              color: 'var(--gb-text-secondary, oklch(0.78 0.014 255))',
+              background: 'var(--gb-surface-subtle)',
+              borderColor: 'var(--gb-border)',
+              color: 'var(--gb-text-secondary)',
             }}
           >
             <CheckCircle2
               className="h-3.5 w-3.5"
-              style={{ color: 'var(--gb-emerald, oklch(0.76 0.16 158))' }}
+              style={{ color: 'var(--gb-emerald)' }}
             />
             <span>
               节点 {completedNodesCount}/{COGNITIVE_STEP_ORDER.length}
@@ -864,20 +1080,20 @@ export function CognitiveTopologyCanvas({
           </div>
 
           <div
-            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] tabular-nums"
+            className="gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]"
             style={{
               background:
                 state.revisionLoops > 0
-                  ? 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 12%, var(--gb-surface-subtle, oklch(0.195 0.015 255)))'
-                  : 'var(--gb-surface-subtle, oklch(0.195 0.015 255))',
+                  ? 'var(--gb-amber-soft)'
+                  : 'var(--gb-surface-subtle)',
               borderColor:
                 state.revisionLoops > 0
-                  ? 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 48%, transparent)'
-                  : 'var(--gb-border, oklch(0.30 0.018 255 / 0.55))',
+                  ? 'color-mix(in oklch, var(--gb-amber) 45%, transparent)'
+                  : 'var(--gb-border)',
               color:
                 state.revisionLoops > 0
-                  ? 'var(--gb-amber, oklch(0.80 0.16 78))'
-                  : 'var(--gb-text-secondary, oklch(0.78 0.014 255))',
+                  ? 'var(--gb-amber)'
+                  : 'var(--gb-text-secondary)',
             }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -885,16 +1101,16 @@ export function CognitiveTopologyCanvas({
           </div>
 
           <div
-            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] tabular-nums"
+            className="gb-nums inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px]"
             style={{
-              background: 'var(--gb-surface-subtle, oklch(0.195 0.015 255))',
-              borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.55))',
-              color: 'var(--gb-text-secondary, oklch(0.78 0.014 255))',
+              background: 'var(--gb-surface-subtle)',
+              borderColor: 'var(--gb-border)',
+              color: 'var(--gb-text-secondary)',
             }}
           >
             <Clock3
               className="h-3.5 w-3.5"
-              style={{ color: 'var(--gb-cyan, oklch(0.79 0.14 205))' }}
+              style={{ color: 'var(--gb-cyan)' }}
             />
             <span>总耗时 {state.totalDurationMs}ms</span>
           </div>
@@ -903,86 +1119,97 @@ export function CognitiveTopologyCanvas({
 
       {/* Main Split: ReactFlow Canvas + Node Telemetry Inspector */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* Left: @xyflow/react 13 Topology Viewport + Clean Unobstructed Legend Footer */}
-        <div
-          className="flex flex-col overflow-hidden rounded-xl border xl:col-span-8"
-          style={{
-            background:
-              'radial-gradient(circle at 60% 45%, color-mix(in oklch, var(--gb-cyan, oklch(0.80 0.14 205)) 7%, transparent) 0%, var(--gb-bg, oklch(0.115 0.008 265)) 72%)',
-            borderColor: 'var(--gb-border, rgba(255, 255, 255, 0.08))',
-          }}
-        >
-          <div className="relative w-full" style={{ height: 382 }}>
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={NODE_TYPES}
-              edgeTypes={EDGE_TYPES}
-              fitView
-              fitViewOptions={{ padding: 0.16, maxZoom: 1.06 }}
-              minZoom={0.55}
-              maxZoom={1.5}
-              nodesDraggable={false}
-              nodesConnectable={false}
-              elementsSelectable
-              elevateEdgesOnSelect={false}
-              panOnDrag
-              zoomOnScroll={false}
-              onNodeClick={(_event, node) => {
-                handleSelectStep(node.id as ControlStepKey);
+        {/* Left: @xyflow/react 13 Topology Viewport + Zero-Overlap Legend & Controls Footer */}
+        <div className="xl:col-span-8">
+          <ReactFlowProvider>
+            <div
+              className="gb-canvas-backdrop flex flex-col overflow-hidden rounded-xl border"
+              style={{
+                borderColor: 'var(--gb-border)',
               }}
-              proOptions={{ hideAttribution: true }}
-              aria-label="认知执行拓扑画布"
             >
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={18}
-                size={1.2}
-                color="var(--gb-grid-dot, rgba(255, 255, 255, 0.09))"
-              />
-              <Controls showInteractive={false} position="bottom-right" />
-            </ReactFlow>
-          </div>
-
-          {/* Slim Unobstructed Legend Bar (outside ReactFlow viewport) */}
-          <div
-            className="flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 text-[10.5px]"
-            style={{
-              background: 'var(--gb-surface-subtle, oklch(0.175 0.010 265))',
-              borderColor: 'var(--gb-border, rgba(255, 255, 255, 0.08))',
-              color: 'var(--gb-text-secondary, oklch(0.74 0.015 255))',
-            }}
-          >
-            <div className="flex flex-wrap items-center gap-3.5">
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: 'var(--gb-cyan, oklch(0.80 0.14 205))' }}
+            <div ref={canvasContainerRef} className="relative w-full" style={{ height: 392 }}>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={NODE_TYPES}
+                edgeTypes={EDGE_TYPES}
+                fitView
+                fitViewOptions={{ padding: 0.22, maxZoom: 1.04 }}
+                minZoom={0.5}
+                maxZoom={1.5}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                elementsSelectable
+                elevateEdgesOnSelect={false}
+                panOnDrag
+                zoomOnScroll={false}
+                onNodeClick={(_event, node) => {
+                  handleSelectStep(node.id as ControlStepKey);
+                }}
+                proOptions={{ hideAttribution: true }}
+                aria-label="认知执行拓扑画布"
+              >
+                <TopologyViewportAutoFit
+                  containerRef={canvasContainerRef}
+                  fitTrigger={fitTrigger}
                 />
-                推演流光
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: 'var(--gb-amber, oklch(0.82 0.16 78))' }}
+                <Background
+                  variant={BackgroundVariant.Dots}
+                  gap={18}
+                  size={1.2}
+                  color="var(--gb-grid-dot)"
                 />
-                Critic 驳回回流
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: 'var(--gb-emerald, oklch(0.78 0.15 162))' }}
-                />
-                通过锁定
-              </span>
+              </ReactFlow>
             </div>
-            <span
-              className="font-mono text-[10px] tabular-nums"
-              style={{ color: 'var(--gb-text-muted, oklch(0.56 0.014 255))' }}
+
+            {/* Slim Unobstructed Legend + Zoom/Center Bar (outside ReactFlow viewport — zero node overlap) */}
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 text-[10.5px]"
+              style={{
+                background: 'var(--gb-surface-subtle)',
+                borderColor: 'var(--gb-border)',
+                color: 'var(--gb-text-secondary)',
+              }}
             >
-              AG-UI 6-Event Control Loop · 3×2 Serpentine
-            </span>
-          </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: 'var(--gb-cyan)' }}
+                  />
+                  推演流光
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: 'var(--gb-amber)' }}
+                  />
+                  Critic 驳回回流
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: 'var(--gb-emerald)' }}
+                  />
+                  通过锁定
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <TopologyLegendControls
+                  onRecenter={() => setFitTrigger((prev) => prev + 1)}
+                />
+                <span
+                  className="gb-nums hidden text-[10px] 2xl:inline"
+                  style={{ color: 'var(--gb-text-muted)' }}
+                >
+                  AG-UI 6-Event Control Loop
+                </span>
+              </div>
+            </div>
+            </div>
+          </ReactFlowProvider>
         </div>
 
         {/* Right: High-Density Node Telemetry Inspector */}
@@ -991,9 +1218,9 @@ export function CognitiveTopologyCanvas({
           data-testid="topology-node-inspector"
           className="flex flex-col justify-between rounded-xl border p-3.5 xl:col-span-4"
           style={{
-            background: 'var(--gb-surface-subtle, oklch(0.175 0.010 265))',
-            borderColor: 'var(--gb-border, rgba(255, 255, 255, 0.08))',
-            minHeight: 418,
+            background: 'var(--gb-surface-subtle)',
+            borderColor: 'var(--gb-border)',
+            minHeight: 422,
           }}
         >
           <AnimatePresence mode="wait">
@@ -1007,7 +1234,7 @@ export function CognitiveTopologyCanvas({
             >
               {/* Inspector Header */}
               <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <div
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
                     style={{
@@ -1021,23 +1248,24 @@ export function CognitiveTopologyCanvas({
                   <div className="min-w-0">
                     <div
                       className="truncate text-[13px] font-semibold tracking-tight"
-                      style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+                      style={{ color: 'var(--gb-text)' }}
                     >
                       节点遥测 · {selectedNode.label}
                     </div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <code
-                        className="rounded px-1.5 py-0.5 font-mono text-[10px]"
+                        className="gb-nums rounded border px-1.5 py-0.5 text-[10px] font-medium"
                         style={{
-                          background: 'var(--gb-surface-elevated, oklch(0.22 0.018 255))',
-                          color: 'var(--gb-cyan, oklch(0.79 0.14 205))',
+                          background: 'var(--gb-surface-elevated)',
+                          borderColor: 'var(--gb-border)',
+                          color: 'var(--gb-cyan)',
                         }}
                       >
                         {selectedNode.stepKey}
                       </code>
                       <span
-                        className="text-[10px]"
-                        style={{ color: 'var(--gb-text-muted, oklch(0.58 0.015 255))' }}
+                        className="gb-nums text-[10px]"
+                        style={{ color: 'var(--gb-text-muted)' }}
                       >
                         Stage 0{selectedNode.order}
                       </span>
@@ -1062,19 +1290,19 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="rounded-lg border px-2.5 py-1.5"
                   style={{
-                    background: 'var(--gb-surface, oklch(0.16 0.015 255))',
-                    borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
+                    background: 'var(--gb-surface)',
+                    borderColor: 'var(--gb-border)',
                   }}
                 >
                   <div
-                    className="text-[9px] uppercase tracking-wider"
-                    style={{ color: 'var(--gb-text-muted, oklch(0.58 0.015 255))' }}
+                    className="text-[9px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--gb-text-muted)' }}
                   >
                     耗时
                   </div>
                   <div
-                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums"
-                    style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+                    className="gb-nums mt-0.5 text-xs font-semibold"
+                    style={{ color: 'var(--gb-text)' }}
                   >
                     {typeof selectedNode.durationMs === 'number'
                       ? `${selectedNode.durationMs}ms`
@@ -1085,23 +1313,23 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="rounded-lg border px-2.5 py-1.5"
                   style={{
-                    background: 'var(--gb-surface, oklch(0.16 0.015 255))',
-                    borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
+                    background: 'var(--gb-surface)',
+                    borderColor: 'var(--gb-border)',
                   }}
                 >
                   <div
-                    className="text-[9px] uppercase tracking-wider"
-                    style={{ color: 'var(--gb-text-muted, oklch(0.58 0.015 255))' }}
+                    className="text-[9px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--gb-text-muted)' }}
                   >
                     修订轮次
                   </div>
                   <div
-                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums"
+                    className="gb-nums mt-0.5 text-xs font-semibold"
                     style={{
                       color:
                         selectedNode.revisionCount > 0
-                          ? 'var(--gb-amber, oklch(0.80 0.16 78))'
-                          : 'var(--gb-text, oklch(0.95 0.008 255))',
+                          ? 'var(--gb-amber)'
+                          : 'var(--gb-text)',
                     }}
                   >
                     Rev #{selectedNode.revisionCount}
@@ -1111,19 +1339,19 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="rounded-lg border px-2.5 py-1.5"
                   style={{
-                    background: 'var(--gb-surface, oklch(0.16 0.015 255))',
-                    borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
+                    background: 'var(--gb-surface)',
+                    borderColor: 'var(--gb-border)',
                   }}
                 >
                   <div
-                    className="text-[9px] uppercase tracking-wider"
-                    style={{ color: 'var(--gb-text-muted, oklch(0.58 0.015 255))' }}
+                    className="text-[9px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--gb-text-muted)' }}
                   >
                     事件流
                   </div>
                   <div
-                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums"
-                    style={{ color: 'var(--gb-cyan, oklch(0.79 0.14 205))' }}
+                    className="gb-nums mt-0.5 text-xs font-semibold"
+                    style={{ color: 'var(--gb-cyan)' }}
                   >
                     {state.eventLog.length} 帧
                   </div>
@@ -1135,20 +1363,19 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="mt-3 rounded-lg border p-2.5"
                   style={{
-                    background:
-                      'color-mix(in oklch, var(--gb-violet, oklch(0.72 0.17 290)) 8%, var(--gb-surface, oklch(0.16 0.015 255)))',
+                    background: 'var(--gb-surface)',
                     borderColor:
-                      'color-mix(in oklch, var(--gb-violet, oklch(0.72 0.17 290)) 35%, transparent)',
+                      'color-mix(in oklch, var(--gb-violet) 38%, var(--gb-border))',
                   }}
                 >
                   <div className="flex items-center justify-between text-[11px] font-medium">
-                    <span style={{ color: 'var(--gb-violet, oklch(0.72 0.17 290))' }}>
+                    <span style={{ color: 'var(--gb-violet)' }}>
                       情景记忆召回 ({state.memoryRecall.items.length} 条)
                     </span>
                     {state.memoryRecall.optimismRatio !== undefined && (
                       <span
-                        className="font-mono font-semibold tabular-nums"
-                        style={{ color: 'var(--gb-amber, oklch(0.80 0.16 78))' }}
+                        className="gb-nums font-semibold"
+                        style={{ color: 'var(--gb-amber)' }}
                       >
                         乐观偏差 {state.memoryRecall.optimismRatio.toFixed(2)}x
                       </span>
@@ -1159,11 +1386,11 @@ export function CognitiveTopologyCanvas({
                       <li
                         key={item.memoryId}
                         className="line-clamp-2 text-[11px] leading-snug"
-                        style={{ color: 'var(--gb-text-secondary, oklch(0.78 0.014 255))' }}
+                        style={{ color: 'var(--gb-text-secondary)' }}
                       >
                         <span
-                          className="mr-1 font-mono text-[10px]"
-                          style={{ color: 'var(--gb-cyan, oklch(0.79 0.14 205))' }}
+                          className="gb-nums mr-1 text-[10px] font-semibold"
+                          style={{ color: 'var(--gb-cyan)' }}
                         >
                           [{item.kind}]
                         </span>
@@ -1178,23 +1405,22 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="mt-3 rounded-lg border p-2.5"
                   style={{
-                    background:
-                      'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 8%, var(--gb-surface, oklch(0.16 0.015 255)))',
+                    background: 'var(--gb-surface)',
                     borderColor:
-                      'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 35%, transparent)',
+                      'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))',
                   }}
                 >
                   <div className="flex items-center justify-between text-[11px]">
                     <span
                       className="inline-flex items-center gap-1 font-semibold"
-                      style={{ color: 'var(--gb-emerald, oklch(0.76 0.16 158))' }}
+                      style={{ color: 'var(--gb-emerald)' }}
                     >
                       <Activity className="h-3.5 w-3.5" />
                       OR-Tools {state.solverTelemetry.solverStatus}
                     </span>
                     <span
-                      className="font-mono text-[10px] tabular-nums"
-                      style={{ color: 'var(--gb-text-secondary, oklch(0.78 0.014 255))' }}
+                      className="gb-nums text-[10px]"
+                      style={{ color: 'var(--gb-text-secondary)' }}
                     >
                       Gap {(state.solverTelemetry.optimalityGap * 100).toFixed(1)}% ·{' '}
                       {state.solverTelemetry.variantsCount} Pareto 变体
@@ -1207,30 +1433,27 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="mt-3 rounded-lg border p-2.5"
                   style={{
-                    background:
-                      state.latestCritic.status === 'approve'
-                        ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 8%, var(--gb-surface, oklch(0.16 0.015 255)))'
-                        : 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 10%, var(--gb-surface, oklch(0.16 0.015 255)))',
+                    background: 'var(--gb-surface)',
                     borderColor:
                       state.latestCritic.status === 'approve'
-                        ? 'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 36%, transparent)'
-                        : 'color-mix(in oklch, var(--gb-amber, oklch(0.80 0.16 78)) 42%, transparent)',
+                        ? 'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))'
+                        : 'color-mix(in oklch, var(--gb-amber) 44%, var(--gb-border))',
                   }}
                 >
                   <div className="flex items-center justify-between text-[11px]">
                     <span
                       className="font-semibold"
-                      style={{ color: 'var(--gb-text, oklch(0.95 0.008 255))' }}
+                      style={{ color: 'var(--gb-text)' }}
                     >
                       Round {state.latestCritic.round}/{state.latestCritic.maxRounds} 裁判结论
                     </span>
                     <span
-                      className="font-mono font-semibold tabular-nums"
+                      className="gb-nums font-semibold"
                       style={{
                         color:
                           state.latestCritic.status === 'approve'
-                            ? 'var(--gb-emerald, oklch(0.76 0.16 158))'
-                            : 'var(--gb-amber, oklch(0.80 0.16 78))',
+                            ? 'var(--gb-emerald)'
+                            : 'var(--gb-amber)',
                       }}
                     >
                       {state.latestCritic.overallScore} / {state.latestCritic.passScore} (
@@ -1244,23 +1467,22 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="mt-3 rounded-lg border p-2.5"
                   style={{
-                    background:
-                      'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 8%, var(--gb-surface, oklch(0.16 0.015 255)))',
+                    background: 'var(--gb-surface)',
                     borderColor:
-                      'color-mix(in oklch, var(--gb-emerald, oklch(0.76 0.16 158)) 35%, transparent)',
+                      'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))',
                   }}
                 >
                   <div className="flex items-center justify-between text-[11px]">
                     <span
                       className="inline-flex items-center gap-1 font-semibold"
-                      style={{ color: 'var(--gb-emerald, oklch(0.76 0.16 158))' }}
+                      style={{ color: 'var(--gb-emerald)' }}
                     >
                       <ShieldCheck className="h-3.5 w-3.5" />
                       确定性护栏 {state.guardrails.overall.toUpperCase()}
                     </span>
                     <span
-                      className="font-mono text-[10px] tabular-nums"
-                      style={{ color: 'var(--gb-text-secondary, oklch(0.78 0.014 255))' }}
+                      className="gb-nums text-[10px]"
+                      style={{ color: 'var(--gb-text-secondary)' }}
                     >
                       {state.guardrails.checks.filter((c) => c.status === 'pass').length}/
                       {state.guardrails.checks.length} PASS (L0-L3)
@@ -1270,15 +1492,15 @@ export function CognitiveTopologyCanvas({
               )}
 
               {/* Input / Output JSON Tabs */}
-              <div className="mt-3 flex flex-1 flex-col min-h-0">
+              <div className="mt-3 flex min-h-0 flex-1 flex-col">
                 <div className="flex items-center justify-between gap-2">
                   <div
                     role="tablist"
                     aria-label="节点载荷视图"
                     className="inline-flex rounded-lg border p-0.5"
                     style={{
-                      background: 'var(--gb-surface, oklch(0.15 0.014 255))',
-                      borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
+                      background: 'var(--gb-surface)',
+                      borderColor: 'var(--gb-border)',
                     }}
                   >
                     {(['output', 'input'] as const).map((tab) => {
@@ -1290,11 +1512,11 @@ export function CognitiveTopologyCanvas({
                           role="tab"
                           aria-selected={active}
                           onClick={() => setInspectorTab(tab)}
-                          className="relative cursor-pointer rounded-md px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors"
+                          className="gb-nums relative cursor-pointer rounded-md px-2.5 py-1 text-[10px] font-semibold transition-colors"
                           style={{
                             color: active
-                              ? 'var(--gb-text, oklch(0.96 0.008 255))'
-                              : 'var(--gb-text-muted, oklch(0.60 0.015 255))',
+                              ? 'var(--gb-text)'
+                              : 'var(--gb-text-muted)',
                           }}
                         >
                           {active && (
@@ -1302,8 +1524,8 @@ export function CognitiveTopologyCanvas({
                               layoutId="inspector-json-tab-pill"
                               className="absolute inset-0 rounded-md"
                               style={{
-                                background: 'var(--gb-surface-elevated, oklch(0.24 0.02 255))',
-                                border: '1px solid var(--gb-border-strong, oklch(0.38 0.02 255 / 0.6))',
+                                background: 'var(--gb-surface-elevated)',
+                                border: '1px solid var(--gb-border-strong)',
                               }}
                               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                             />
@@ -1319,16 +1541,16 @@ export function CognitiveTopologyCanvas({
                   <button
                     type="button"
                     onClick={handleCopyJson}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 font-mono text-[10px] transition-colors"
+                    className="gb-nums inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors"
                     style={{
-                      background: 'var(--gb-surface, oklch(0.16 0.015 255))',
-                      borderColor: 'var(--gb-border, oklch(0.30 0.018 255 / 0.5))',
-                      color: 'var(--gb-text-secondary, oklch(0.76 0.014 255))',
+                      background: 'var(--gb-surface)',
+                      borderColor: 'var(--gb-border-strong)',
+                      color: 'var(--gb-text-secondary)',
                     }}
                   >
                     {copiedTab === inspectorTab ? (
                       <>
-                        <Check className="h-3 w-3" style={{ color: 'var(--gb-emerald, #34d399)' }} />
+                        <Check className="h-3 w-3" style={{ color: 'var(--gb-emerald)' }} />
                         已复制
                       </>
                     ) : (
@@ -1343,21 +1565,21 @@ export function CognitiveTopologyCanvas({
                 <div
                   className="gb-scroll mt-2 flex-1 overflow-auto rounded-lg border p-2.5"
                   style={{
-                    background: 'var(--gb-bg, oklch(0.115 0.008 265))',
-                    borderColor: 'var(--gb-border, rgba(255, 255, 255, 0.08))',
-                    maxHeight: 165,
+                    background: 'var(--gb-code-bg)',
+                    borderColor: 'var(--gb-border)',
+                    maxHeight: 168,
                   }}
                 >
                   <div
-                    className="mb-1 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider"
-                    style={{ color: 'var(--gb-text-muted, oklch(0.55 0.015 255))' }}
+                    className="gb-nums mb-1 flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-wider"
+                    style={{ color: 'var(--gb-text-muted)' }}
                   >
                     <Terminal className="h-3 w-3" />
                     {inspectorTab === 'output' ? 'step.output_preview' : 'step.input_preview'}
                   </div>
                   <pre
-                    className="whitespace-pre-wrap break-all font-mono text-[10.5px] leading-relaxed"
-                    style={{ color: 'var(--gb-text-secondary, oklch(0.82 0.015 255))' }}
+                    className="gb-nums whitespace-pre-wrap break-all text-[10.5px] leading-relaxed"
+                    style={{ color: 'var(--gb-text-secondary)' }}
                   >
                     {formattedJson}
                   </pre>
