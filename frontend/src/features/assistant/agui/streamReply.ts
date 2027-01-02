@@ -2,6 +2,7 @@
 // Distinguishes transport/handshake failure (safe for HTTP fallback) from a server-side
 // RUN_ERROR (do not re-run the real model a second time).
 import type { BaseEvent } from '@ag-ui/core';
+import { chatReducer, initialState, type ChatState } from './chatState';
 import {
   agentSocketUrl,
   createOrderer,
@@ -15,6 +16,10 @@ export interface StreamReplyOptions {
   onDelta?: (text: string) => void;
   /** Called for every parsed GoalRoute §4 whitebox event, in sequence order. */
   onWhiteboxEvent?: (event: GoalRouteWhiteboxEvent) => void;
+  /** Called after every sequence-ordered AG-UI event reduces into ChatState. */
+  onStreamStateChange?: (state: ChatState) => void;
+  /** Optional base ChatState to reduce incoming run events onto (defaults to initialState). */
+  initialStreamState?: ChatState;
   /** Overall budget for the run; the HTTP route allows MODEL_TIMEOUT_SECONDS per model call. */
   timeoutMs?: number;
 }
@@ -38,11 +43,16 @@ export function streamReply(
     }
     const runId = crypto.randomUUID();
     const orderer = createOrderer();
+    let streamState: ChatState = options.initialStreamState ?? initialState;
     let settled = false;
     const finish = (result: StreamReplyResult) => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
+      if (result.outcome === 'transport_error' && streamState.running) {
+        streamState = { ...streamState, running: false };
+        options.onStreamStateChange?.(streamState);
+      }
       try {
         socket.close();
       } catch {
@@ -53,10 +63,25 @@ export function streamReply(
     const socket = new WebSocket(agentSocketUrl(sessionId));
     const timer = window.setTimeout(() => finish({ outcome: 'transport_error' }), timeoutMs);
     const onEvent = (event: BaseEvent) => {
-      const eventRunId = (event as { runId?: string }).runId;
-      if (eventRunId && eventRunId !== runId) return;
+      if (settled) return;
+      // EventType.CUSTOM goalroute.* events may omit runId or match the active runId;
+      // only drop frames explicitly stamped with a different runId.
+      const eventRunId = (event as { runId?: unknown }).runId;
+      if (typeof eventRunId === 'string' && eventRunId.length > 0 && eventRunId !== runId) {
+        return;
+      }
+
       const whitebox = parseWhiteboxEvent(event);
-      if (whitebox) options.onWhiteboxEvent?.(whitebox);
+      if (whitebox) {
+        options.onWhiteboxEvent?.(whitebox);
+      }
+
+      const nextState = chatReducer(streamState, { type: 'event', event });
+      if (nextState !== streamState) {
+        streamState = nextState;
+        options.onStreamStateChange?.(streamState);
+      }
+
       if (event.type === 'TEXT_MESSAGE_CONTENT') {
         const delta = (event as { delta?: string }).delta ?? '';
         if (delta) options.onDelta?.(delta);

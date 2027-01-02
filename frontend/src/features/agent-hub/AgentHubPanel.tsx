@@ -158,18 +158,18 @@ export function AgentHubPanel({
   return (
     <section
       aria-label="Personal Agent 中枢"
-      className="gr-v2 flex min-w-0 flex-col rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[0_1px_2px_rgba(17,17,19,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.28)]"
+      className="gr-v2 flex min-w-0 flex-col rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)]"
     >
-      {/* 曜石高密度顶栏 */}
-      <header className="shrink-0 rounded-t-[14px] border-b border-[var(--gr-border)] bg-[var(--gr-surface)] px-4 pb-3.5 pt-4 sm:px-5">
+      {/* Obsidian / Alabaster 高密度顶栏 */}
+      <header className="shrink-0 rounded-t-[14px] border-b border-[var(--gr-border)] bg-[var(--bg-surface)] px-4 pb-3.5 pt-4 sm:px-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--gr-info-border)] bg-[var(--gr-accent-soft)] px-2 py-0.5 text-[11px] font-medium tracking-wide text-[var(--gr-accent-ink)]">
+              <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--gr-cyan-border)] bg-[var(--gr-cyan-soft)] px-2 py-0.5 text-[11px] font-medium tracking-wide text-[var(--gr-accent-ink)]">
                 <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Personal Agent Hub</span>
               </span>
-              <span className="text-[11px] text-[var(--gr-text-muted)]">
+              <span className="text-[11px] text-[var(--gr-text-secondary)]">
                 {currentTabMeta.subtitle}
               </span>
             </div>
@@ -182,24 +182,24 @@ export function AgentHubPanel({
             <span
               className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 effectiveCalibration
-                  ? 'border-[var(--gr-success-border)] bg-[var(--gr-success-soft)] text-[var(--gr-success)]'
-                  : 'border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] text-[var(--gr-text-secondary)]'
+                  ? 'border-[var(--gr-emerald-border)] bg-[var(--gr-emerald-soft)] text-[var(--gr-emerald)]'
+                  : 'border-[var(--gr-border)] bg-[var(--bg-elevated)] text-[var(--gr-text-secondary)]'
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  effectiveCalibration ? 'bg-[var(--gr-success)]' : 'bg-[var(--gr-text-muted)]'
+                  effectiveCalibration ? 'bg-[var(--gr-emerald)]' : 'bg-[var(--gr-text-muted)]'
                 }`}
                 aria-hidden="true"
               />
               <span>{effectiveCalibration ? '乐观系数校准中' : '认知校准已暂停'}</span>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--gr-text-secondary)]">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--gr-accent)]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--gr-text-secondary)]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--gr-cyan)]" aria-hidden="true" />
               <span>先审后写护栏</span>
               {sessionActivityCount > 0 ? (
-                <span className="gr-v2-mono ml-0.5 rounded-[6px] bg-[var(--gr-accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--gr-accent-ink)]">
+                <span className="gr-v2-mono gr-nums ml-0.5 rounded-[6px] border border-[var(--gr-cyan-border)] bg-[var(--gr-cyan-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--gr-accent-ink)]">
                   已审 {sessionActivityCount}
                 </span>
               ) : null}
@@ -207,11 +207,11 @@ export function AgentHubPanel({
           </div>
         </div>
 
-        {/* 5 模块高密度分段标签栏 */}
+        {/* 5 模块高辨识分段标签栏 */}
         <div
           role="tablist"
           aria-label="Personal Agent 模块切换"
-          className="gr-v2-scroll mt-3.5 flex items-center gap-1 overflow-x-auto rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] p-1"
+          className="gr-v2-scroll mt-3.5 flex items-center gap-1 overflow-x-auto rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
         >
           {HUB_TABS.map((tab, index) => {
             const Icon = tab.icon;
@@ -229,10 +229,10 @@ export function AgentHubPanel({
                 tabIndex={isActive ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-colors ${
+                className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-[12px] font-medium whitespace-nowrap transition-all active:scale-[0.98] ${
                   isActive
                     ? 'text-[var(--gr-text)]'
-                    : 'text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]'
+                    : 'text-[var(--gr-ink-2)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]'
                 }`}
               >
                 {isActive ? (
@@ -243,12 +243,12 @@ export function AgentHubPanel({
                         ? { duration: 0 }
                         : { type: 'spring', stiffness: 460, damping: 36 }
                     }
-                    className="pointer-events-none absolute inset-0 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--gr-surface)] shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    className="pointer-events-none absolute inset-0 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] shadow-[var(--gr-shadow-card)]"
                   />
                 ) : null}
                 <Icon
                   className={`relative z-10 h-3.5 w-3.5 shrink-0 ${
-                    isActive ? 'text-[var(--gr-accent)]' : 'text-[var(--gr-text-muted)]'
+                    isActive ? 'text-[var(--gr-cyan)]' : 'text-[var(--gr-text-muted)]'
                   }`}
                   aria-hidden="true"
                 />
@@ -264,7 +264,7 @@ export function AgentHubPanel({
         id={`${baseId}-panel-${activeTab}`}
         role="tabpanel"
         aria-labelledby={`${baseId}-tab-${activeTab}`}
-        className="min-w-0 flex-1 rounded-b-[14px] bg-[var(--gr-bg)] p-4 sm:p-5"
+        className="min-w-0 flex-1 rounded-b-[14px] bg-[var(--bg-canvas)] p-4 sm:p-5"
       >
         <motion.div
           key={activeTab}

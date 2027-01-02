@@ -57,7 +57,7 @@ const STEP_STATUS_META: Record<
     label: '已修订',
     color: 'var(--gr-violet)',
     bg: 'var(--gr-violet-soft)',
-    border: 'var(--gr-border-strong)',
+    border: 'var(--gr-violet-border, var(--gr-border-strong))',
     dot: 'var(--gr-violet)',
   },
   fallback: {
@@ -154,7 +154,7 @@ export function ThoughtChainCapsule({
   return (
     <section
       aria-label="思维链与求解过程"
-      className="w-full min-w-0 overflow-hidden rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] dark:shadow-[inset_0_1px_0_var(--gr-border),var(--gr-shadow-card)] transition-colors hover:border-[var(--gr-border-strong)]"
+      className="w-full min-w-0 overflow-hidden rounded-[14px] border border-[var(--gr-border)] bg-[var(--gr-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)] transition-colors hover:border-[var(--gr-border-strong)]"
       style={{
         borderColor: blockedStep ? 'var(--gr-danger-border)' : undefined,
       }}
@@ -217,7 +217,7 @@ export function ThoughtChainCapsule({
                     : 'var(--gr-warning-soft)',
                 borderColor:
                   latestCriticEval.status === 'approve'
-                    ? 'var(--gr-border-strong)'
+                    ? 'var(--gr-violet-border, var(--gr-border-strong))'
                     : 'var(--gr-warning-border)',
                 color:
                   latestCriticEval.status === 'approve'
@@ -327,9 +327,9 @@ export function ThoughtChainCapsule({
               </ol>
 
               {latestSolverTelemetry && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-1.5 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-2.5 text-[11px]">
                   <span className="font-medium text-[var(--gr-text-secondary)]">CP-SAT 求解遥测</span>
-                  <span className="gr-v2-mono text-[var(--gr-text)]">
+                  <span className="gr-v2-mono gr-nums text-[var(--gr-text)]">
                     {latestSolverTelemetry.solverStatus} · {latestSolverTelemetry.solveTimeMs}ms · Gap{' '}
                     {(latestSolverTelemetry.optimalityGap * 100).toFixed(1)}% ·{' '}
                     {latestSolverTelemetry.variantsCount} 方案
@@ -338,18 +338,18 @@ export function ThoughtChainCapsule({
               )}
 
               {latestCriticEval && (
-                <div className="space-y-1.5 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-2 text-[11px]">
+                <div className="space-y-1.5 border-t border-[var(--gr-border)] pt-2.5 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 font-medium text-[var(--gr-text-secondary)]">
                       <Sparkles className="size-3 text-[var(--gr-violet)]" aria-hidden />
                       红蓝对抗审稿（第 {latestCriticEval.round}/{latestCriticEval.maxRounds} 轮）
                     </span>
-                    <span className="gr-v2-mono font-semibold text-[var(--gr-text)]">
+                    <span className="gr-v2-mono gr-nums font-semibold text-[var(--gr-text)]">
                       {latestCriticEval.overallScore} / {latestCriticEval.passScore} ·{' '}
                       {latestCriticEval.status === 'approve' ? '准予暂存' : '退回修订'}
                     </span>
                   </div>
-                  <div className="gr-v2-mono grid grid-cols-5 gap-1 text-center text-[10px]">
+                  <div className="gr-v2-mono gr-nums grid grid-cols-5 gap-1 text-center text-[10px]">
                     {(
                       [
                         ['可行', latestCriticEval.scores.feasibility],
@@ -361,7 +361,7 @@ export function ThoughtChainCapsule({
                     ).map(([dim, val]) => (
                       <div
                         key={dim}
-                        className="rounded-[8px] border border-[var(--gr-border)] bg-[var(--gr-surface)] py-1"
+                        className="rounded-[8px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] py-1"
                       >
                         <div className="text-[var(--gr-text-muted)]">{dim}</div>
                         <div className="font-semibold text-[var(--gr-text)]">{val}</div>
@@ -380,7 +380,7 @@ export function ThoughtChainCapsule({
               )}
 
               {latestGuardrailEval && latestGuardrailEval.checks.length > 0 && (
-                <div className="space-y-1.5 rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] px-3 py-2 text-[11px]">
+                <div className="space-y-1.5 border-t border-[var(--gr-border)] pt-2.5 text-[11px]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 font-medium text-[var(--gr-text-secondary)]">
                       <ShieldCheck className="size-3" style={{ color: guardrailColor }} aria-hidden />
@@ -390,7 +390,7 @@ export function ThoughtChainCapsule({
                       {guardrailLabel}
                     </span>
                   </div>
-                  <ul className="space-y-1">
+                  <ul className="ml-1 space-y-1 border-l border-[var(--gr-border)] pl-2.5">
                     {latestGuardrailEval.checks.map((check) => {
                       const checkColor =
                         check.status === 'blocked'
@@ -465,7 +465,7 @@ export function MemoryRecallBadges({
   return (
     <section
       aria-label="记忆召回溯源"
-      className="w-full min-w-0 overflow-hidden rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] text-[var(--gr-text)] transition-colors hover:border-[var(--gr-border-strong)]"
+      className="w-full min-w-0 overflow-hidden rounded-[10px] border border-[var(--gr-border)] bg-[var(--gr-surface-subtle)] text-[var(--gr-text)] shadow-[var(--gr-specular-top)] transition-colors hover:border-[var(--gr-border-strong)]"
     >
       <button
         type="button"
@@ -487,8 +487,12 @@ export function MemoryRecallBadges({
           </span>
           {latestOptimismRatio !== undefined && (
             <span
-              className="gr-v2-mono inline-flex items-center gap-1 rounded-[6px] border border-[var(--gr-border)] px-1.5 py-0.5 text-[10px] font-medium"
-              style={{ backgroundColor: 'var(--gr-violet-soft)', color: 'var(--gr-violet)' }}
+              className="gr-v2-mono inline-flex items-center gap-1 rounded-[6px] border px-1.5 py-0.5 text-[10px] font-medium"
+              style={{
+                backgroundColor: 'var(--gr-violet-soft)',
+                borderColor: 'var(--gr-violet-border, var(--gr-border))',
+                color: 'var(--gr-violet)',
+              }}
             >
               <Gauge className="size-2.5" aria-hidden />
               乐观系数 {latestOptimismRatio.toFixed(2)}×
@@ -563,19 +567,19 @@ function Item({
     case 'user':
       return (
         <div className="flex justify-end">
-          <div className="max-w-[80%] rounded-2xl bg-[var(--m3-primary-container)] px-3 py-2 text-sm whitespace-pre-wrap">
+          <div className="max-w-[80%] rounded-2xl border border-[var(--gr-info-border,var(--gr-border))] bg-[var(--gr-accent-soft,var(--m3-primary-container))] px-3 py-2 text-sm text-[var(--gr-text,var(--m3-on-surface))] whitespace-pre-wrap">
             {item.text}
           </div>
         </div>
       );
     case 'assistant':
       return (
-        <p className="text-sm whitespace-pre-wrap" data-streaming={item.streaming || undefined}>
+        <p className="text-sm text-[var(--gr-text,var(--m3-on-surface))] whitespace-pre-wrap" data-streaming={item.streaming || undefined}>
           {item.text}
           {item.streaming && (
             <span
               aria-label="正在输入"
-              className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-[var(--m3-primary)]"
+              className="ml-0.5 inline-block h-3 w-1.5 animate-pulse bg-[var(--gr-accent,var(--m3-primary))]"
             />
           )}
         </p>
@@ -588,7 +592,7 @@ function Item({
       return (
         <p
           role="alert"
-          className="rounded-md border border-[var(--m3-danger)] px-3 py-2 text-sm text-[var(--m3-danger)]"
+          className="rounded-md border border-[var(--gr-danger-border,var(--m3-danger))] bg-[var(--gr-danger-soft,transparent)] px-3 py-2 text-sm text-[var(--gr-danger,var(--m3-danger))]"
         >
           {item.detail}
         </p>

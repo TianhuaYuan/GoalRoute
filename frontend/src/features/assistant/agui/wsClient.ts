@@ -394,7 +394,7 @@ interface Envelope {
   action?: string;
   payload?: unknown;
   topic?: string;
-  seq?: number;
+  seq?: number | null;
   version?: number;
 }
 
@@ -409,8 +409,8 @@ export function createOrderer() {
   let expected: number | null = null;
   const pending = new Map<number, BaseEvent>();
 
-  return (event: BaseEvent, seq: number | undefined, apply: (event: BaseEvent) => void) => {
-    if (seq === undefined) {
+  return (event: BaseEvent, seq: number | null | undefined, apply: (event: BaseEvent) => void) => {
+    if (seq === undefined || seq === null) {
       apply(event);
       return;
     }
