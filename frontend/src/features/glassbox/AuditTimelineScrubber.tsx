@@ -20,11 +20,15 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  GLASSBOX_DATA_MUTATED_EVENT,
   GlassboxConflictError,
   GlassboxValidationError,
   createRollbackProposal,
+  emitGlassboxDataMutated,
+  formatHumanVersion,
   getGoalTimeline,
   getTimelineSnapshot,
+  type GlassboxDataMutatedDetail,
 } from './api';
 import type {
   GlassboxProposalDto,
@@ -50,33 +54,45 @@ export interface AuditTimelineScrubberProps {
 
 function getTaskStatusMeta(status: TaskStatus): {
   label: string;
-  badgeClass: string;
+  style: { backgroundColor: string; borderColor: string; color: string };
 } {
   switch (status) {
     case 'COMPLETED':
       return {
-        label: '已完成',
-        badgeClass:
-          'border-[color-mix(in_oklab,var(--gb-emerald)_36%,transparent)] bg-[var(--gb-emerald-soft)] text-[var(--gb-emerald)]',
+        label: '已完成进度已锁定',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-emerald-border)',
+          color: 'var(--gr-emerald)',
+        },
       };
     case 'IN_PROGRESS':
       return {
         label: '进行中',
-        badgeClass:
-          'border-[color-mix(in_oklab,var(--gb-cyan)_36%,transparent)] bg-[var(--gb-cyan-soft)] text-[var(--gb-cyan)]',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-ai) 5%, var(--bg-surface))',
+          borderColor: 'var(--gr-ai-border)',
+          color: 'var(--gr-ai-hover)',
+        },
       };
     case 'BLOCKED':
       return {
         label: '阻塞',
-        badgeClass:
-          'border-[color-mix(in_oklab,var(--gb-crimson)_40%,transparent)] bg-[var(--gb-crimson-soft)] text-[var(--gb-crimson)]',
+        style: {
+          backgroundColor: 'color-mix(in srgb, var(--gr-rose) 4%, var(--bg-surface))',
+          borderColor: 'var(--gr-rose-border)',
+          color: 'var(--gr-rose)',
+        },
       };
     case 'TODO':
     default:
       return {
         label: '待办',
-        badgeClass:
-          'border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-secondary)]',
+        style: {
+          backgroundColor: 'var(--bg-elevated)',
+          borderColor: 'var(--gr-border-strong)',
+          color: 'var(--gr-ink-2)',
+        },
       };
   }
 }
@@ -133,6 +149,21 @@ export function AuditTimelineScrubber({
   const snapshotCacheRef = useRef<Map<number, TimelineSnapshotResponse>>(
     new Map(),
   );
+
+  // Listen to global 'goalroute:data-mutated' to auto-reload timeline after confirmations
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleMutated = (evt: Event) => {
+      const detail = (evt as CustomEvent<GlassboxDataMutatedDetail | undefined>).detail;
+      if (detail?.goalId && detail.goalId !== goalId) return;
+      if (detail?.reason === 'rollback_created') return;
+      setReloadNonce((n) => n + 1);
+    };
+    window.addEventListener(GLASSBOX_DATA_MUTATED_EVENT, handleMutated);
+    return () => {
+      window.removeEventListener(GLASSBOX_DATA_MUTATED_EVENT, handleMutated);
+    };
+  }, [goalId]);
 
   // Load real or demo timeline frames
   useEffect(() => {
@@ -259,7 +290,7 @@ export function AuditTimelineScrubber({
         setSnapshotError(
           err instanceof Error
             ? err.message
-            : `读取版本 v${selectedRevision} 快照失败。`,
+            : `读取${formatHumanVersion(undefined, selectedRevision)}快照失败。`,
         );
       })
       .finally(() => {
@@ -369,6 +400,11 @@ export function AuditTimelineScrubber({
         demoMode,
       });
       setRollbackResult(proposal);
+      emitGlassboxDataMutated({
+        goalId,
+        proposalId: proposal.proposalId,
+        reason: 'rollback_created',
+      });
       onRollbackProposalCreated?.(proposal);
     } catch (err) {
       if (err instanceof GlassboxValidationError) {
@@ -377,9 +413,9 @@ export function AuditTimelineScrubber({
           err.violations.some((v) => v.code === 'NO_EFFECTIVE_CHANGE');
         setRollbackError(
           isNoChange
-            ? '目标历史版本与当前正式计划内容一致，无需生成回滚提案。'
+            ? '目标历史版本与当前正式计划内容一致，无需生成回滚确认单。'
             : err.violations[0]?.message
-              ? `回滚提案校验未通过：${err.violations[0].message}`
+              ? `回滚安全规则校验未通过：${err.violations[0].message}`
               : err.message,
         );
       } else if (err instanceof GlassboxConflictError) {
@@ -390,7 +426,7 @@ export function AuditTimelineScrubber({
         setRollbackError(
           err instanceof Error
             ? err.message
-            : '生成安全回滚提案失败，请稍后重试。',
+            : '生成安全回滚确认单失败，请稍后重试。',
         );
       }
     } finally {
@@ -418,26 +454,35 @@ export function AuditTimelineScrubber({
     <section
       aria-label="历史版本时光机"
       className={cn(
-        'flex flex-col gap-6 rounded-2xl border border-[var(--gb-border)] bg-[var(--gb-surface)] p-6 text-[var(--gb-text)]',
+        'flex flex-col gap-6 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-6 text-[var(--gr-ink-1)]',
         className,
       )}
+      style={{ boxShadow: 'var(--gr-shadow-card)' }}
     >
       {/* Clean Header Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--gb-border)] pb-5">
-        <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--gr-border)] pb-5">
+        <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <History className="h-4 w-4 shrink-0 text-[var(--gb-text-secondary)]" />
-            <h2 className="text-base font-semibold tracking-tight text-[var(--gb-text)]">
+            <History className="h-5 w-5 shrink-0 text-[var(--gr-accent)]" />
+            <h2 className="text-[20px] font-semibold tracking-tight text-[var(--gr-ink-1)]">
               历史版本时光机
             </h2>
             {timeline && (
-              <span className="gb-nums rounded-full border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--gb-text-secondary)]">
-                共 {frames.length} 个版本 · 当前 {timeline.currentVersion}
+              <span className="gr-gb-nums rounded-full border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-0.5 text-[13px] font-medium text-[var(--gr-ink-2)]">
+                共 {frames.length} 个版本 · 当前 {formatHumanVersion(timeline.currentVersion)}
+              </span>
+            )}
+            {xray && timeline && (
+              <span
+                className="gr-gb-xray-badge gr-gb-nums rounded-md px-2.5 py-0.5 text-[13px]"
+                data-testid="timeline-xray-badge"
+              >
+                HEAD={timeline.currentVersion}
               </span>
             )}
           </div>
-          <p className="text-xs leading-relaxed text-[var(--gb-text-secondary)]">
-            沿版本轨迹查看任意历史计划快照，随时安全回退并自动保留所有已完成任务。
+          <p className="text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
+            沿版本轨迹查看任意历史排期快照，随时安全回退并自动保留所有已完成进度。
           </p>
         </div>
 
@@ -446,7 +491,7 @@ export function AuditTimelineScrubber({
             <button
               type="button"
               onClick={() => handleSelectFrame(frames.length - 1)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--gb-border-strong)] bg-transparent px-3 py-1.5 text-xs font-medium text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)]"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 text-[13px] font-medium text-[var(--gr-ink-1)] transition-colors hover:bg-[var(--gr-surface-hover)]"
             >
               回到当前版本
             </button>
@@ -459,12 +504,17 @@ export function AuditTimelineScrubber({
         (timeline?._degradedFallback || snapshot?._degradedFallback) && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-amber)_38%,transparent)] bg-[var(--gb-amber-soft)] px-4 py-2.5 text-xs text-[var(--gb-amber)]"
+            className="flex flex-wrap items-center justify-between gap-2.5 rounded-[10px] border px-4 py-3 text-[13px]"
+            style={{
+              borderColor: 'var(--gr-amber-border)',
+              backgroundColor: 'color-mix(in srgb, var(--gr-amber) 10%, var(--bg-surface))',
+              color: 'var(--gr-amber)',
+            }}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 font-medium">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>
-                实时接口暂不可达，已优雅回退至演示数据 · 可重试
+                实时服务暂不可达，已优雅回退至离线预览 · 可重试
                 {(timeline?._degradedReason ?? snapshot?._degradedReason)
                   ? `（${timeline?._degradedReason ?? snapshot?._degradedReason}）`
                   : ''}
@@ -473,7 +523,7 @@ export function AuditTimelineScrubber({
             <button
               type="button"
               onClick={() => setReloadNonce((n) => n + 1)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[color-mix(in_oklab,var(--gb-amber)_45%,transparent)] bg-[var(--gb-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--gb-amber)] hover:opacity-85"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-amber-border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--gr-amber)] hover:bg-[var(--bg-elevated)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               重试连接
@@ -483,64 +533,74 @@ export function AuditTimelineScrubber({
 
       {/* Loading / Error / Empty States */}
       {isLoadingTimeline ? (
-        <div className="flex items-center justify-center gap-2 py-12 text-xs text-[var(--gb-text-secondary)]">
-          <Loader2 className="h-4 w-4 animate-spin text-[var(--gb-text-muted)]" />
-          正在加载历史版本记录...
+        <div className="flex items-center justify-center gap-2.5 py-12 text-[14.5px] text-[var(--gr-ink-2)]">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--gr-accent)]" />
+          正在加载历史排期记录…
         </div>
       ) : timelineError ? (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-3 text-xs text-[var(--gb-crimson)]"
+          className="flex items-center gap-2 rounded-[10px] border px-4 py-3 text-[14px] font-medium"
+          style={{
+            borderColor: 'var(--gr-rose-border)',
+            backgroundColor: 'color-mix(in srgb, var(--gr-rose) 9%, var(--bg-surface))',
+            color: 'var(--gr-rose)',
+          }}
         >
           <XCircle className="h-4 w-4 shrink-0" />
           <span>{timelineError}</span>
         </div>
       ) : frames.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--gb-border-strong)] py-12 text-center">
-          <History className="h-5 w-5 text-[var(--gb-text-muted)]" />
-          <p className="mt-3 text-sm font-medium text-[var(--gb-text)]">
-            暂无历史版本记录
+        <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[var(--gr-border-strong)] py-12 text-center">
+          <History className="h-6 w-6 text-[var(--gr-ink-3)]" />
+          <p className="mt-3 text-[16px] font-semibold text-[var(--gr-ink-1)]">
+            暂无历史排期记录
           </p>
-          <p className="mt-1 text-xs text-[var(--gb-text-secondary)]">
-            每次确认计划变更后，系统会自动留存一个不可变版本快照以便随时回溯。
+          <p className="mt-1.5 text-[14.5px] text-[var(--gr-ink-2)]">
+            每次确认安全确认单后，系统会自动留存一个不可变版本快照以便随时回溯。
           </p>
         </div>
       ) : (
         <>
-          {/* 21st.dev Minimal Horizontal Timeline Rail */}
+          {/* Minimal Horizontal Timeline Rail */}
           <div className="space-y-5">
-            {/* Horizontal 1px Hairline Rail + Interactive Node Markers */}
             <div className="overflow-x-auto pb-1">
               <div
-                className="mx-auto px-6 py-7"
+                className={cn(
+                  'mx-auto px-7 sm:px-10',
+                  xray ? 'pt-8 pb-14' : 'py-9',
+                )}
                 style={{
                   minWidth:
-                    frames.length > 7 ? `${frames.length * 76}px` : '280px',
+                    frames.length > 6
+                      ? `${frames.length * 92}px`
+                      : '100%',
                 }}
               >
                 <div
                   role="list"
                   aria-label="历史版本节点列表"
                   className={cn(
-                    'gb-rail-track',
+                    'gr-gb-rail-track',
                     frames.length === 1 && 'justify-center',
                   )}
                 >
-                  {/* High-contrast progress fill along the 1px rail */}
                   {frames.length > 1 && (
                     <motion.div
                       aria-hidden="true"
                       initial={false}
                       animate={{ width: `${activeProgressPct}%` }}
                       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                      className="pointer-events-none absolute top-1/2 left-0 h-[1.5px] -translate-y-1/2 bg-[var(--gb-text)]"
+                      className="pointer-events-none absolute top-1/2 left-0 h-[2px] -translate-y-1/2 bg-[var(--gr-accent)]"
                     />
                   )}
 
                   {frames.map((frame, idx) => {
                     const isActive = idx === safeSelectedIndex;
                     const isReached = idx < safeSelectedIndex;
+                    const isFirst = idx === 0;
                     const isHead = idx === frames.length - 1;
+                    const humanLabel = `第 ${frame.revision} 版`;
 
                     return (
                       <div
@@ -549,7 +609,7 @@ export function AuditTimelineScrubber({
                         className="relative z-10 flex items-center justify-center"
                       >
                         {isHead && (
-                          <span className="pointer-events-none absolute bottom-full mb-2 text-[10px] font-medium whitespace-nowrap text-[var(--gb-emerald)]">
+                          <span className="pointer-events-none absolute bottom-full mb-2 text-[13px] font-semibold whitespace-nowrap text-[var(--gr-emerald)]">
                             当前
                           </span>
                         )}
@@ -558,24 +618,37 @@ export function AuditTimelineScrubber({
                           type="button"
                           data-active={isActive ? 'true' : 'false'}
                           aria-pressed={isActive}
-                          aria-label={`选择版本 v${frame.revision} ${frame.label}`}
+                          aria-label={`选择${formatHumanVersion(frame.sourceVersion, frame.revision)} ${frame.label}`}
                           onClick={() => handleSelectFrame(idx)}
                           className={cn(
-                            'gb-rail-node',
+                            'gr-gb-rail-node',
                             isReached &&
-                              '!border-[var(--gb-text-secondary)] !bg-[var(--gb-text-secondary)]',
+                              '!border-[var(--gr-accent)] !bg-[var(--gr-accent)]',
                           )}
                         />
 
                         <span
                           className={cn(
-                            'gb-nums pointer-events-none absolute top-full mt-2 text-[11px] whitespace-nowrap transition-colors',
+                            'gr-gb-nums pointer-events-none absolute top-full mt-2.5 flex flex-col leading-[1.3] text-[13px] whitespace-nowrap transition-colors',
+                            isFirst && frames.length > 1
+                              ? 'left-0 items-start'
+                              : isHead && frames.length > 1
+                                ? 'right-0 items-end'
+                                : 'left-1/2 -translate-x-1/2 items-center',
                             isActive
-                              ? 'font-semibold text-[var(--gb-text)]'
-                              : 'text-[var(--gb-text-muted)]',
+                              ? 'font-semibold text-[var(--gr-ink-1)]'
+                              : 'text-[var(--gr-ink-2)]',
                           )}
                         >
-                          {xray ? frame.sourceVersion : `v${frame.revision}`}
+                          <span>{humanLabel}</span>
+                          {xray && (
+                            <span
+                              className="text-[13px] font-medium"
+                              style={{ color: 'var(--gr-ai-hover)' }}
+                            >
+                              {frame.sourceVersion}
+                            </span>
+                          )}
                         </span>
                       </div>
                     );
@@ -584,14 +657,19 @@ export function AuditTimelineScrubber({
               </div>
             </div>
 
-            {/* Synchronized Slim Range Scrubber + Prev/Next Buttons */}
+            {/* Synchronized Range Scrubber + Prev/Next Buttons */}
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 aria-label="上一版本"
                 disabled={safeSelectedIndex <= 0}
                 onClick={() => handleStep(-1)}
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--gb-border-strong)] bg-transparent text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)] disabled:cursor-not-allowed disabled:opacity-35"
+                className={cn(
+                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border transition-colors',
+                  safeSelectedIndex <= 0
+                    ? 'cursor-not-allowed border-[var(--gr-border)] bg-[var(--bg-elevated)] text-[var(--gr-ink-2)]'
+                    : 'cursor-pointer border-[var(--gr-border-strong)] bg-[var(--bg-surface)] text-[var(--gr-ink-1)] hover:bg-[var(--gr-surface-hover)]',
+                )}
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -607,7 +685,12 @@ export function AuditTimelineScrubber({
                 onChange={(e) =>
                   handleSelectFrame(Number.parseInt(e.target.value, 10))
                 }
-                className="gb-range flex-1"
+                style={
+                  {
+                    '--slider-pct': `${activeProgressPct}%`,
+                  } as React.CSSProperties
+                }
+                className="gr-gb-slider flex-1"
               />
 
               <button
@@ -615,7 +698,12 @@ export function AuditTimelineScrubber({
                 aria-label="下一版本"
                 disabled={safeSelectedIndex >= frames.length - 1}
                 onClick={() => handleStep(1)}
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--gb-border-strong)] bg-transparent text-[var(--gb-text-secondary)] transition-colors hover:border-[var(--gb-text-muted)] hover:text-[var(--gb-text)] disabled:cursor-not-allowed disabled:opacity-35"
+                className={cn(
+                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border transition-colors',
+                  safeSelectedIndex >= frames.length - 1
+                    ? 'cursor-not-allowed border-[var(--gr-border)] bg-[var(--bg-elevated)] text-[var(--gr-ink-2)]'
+                    : 'cursor-pointer border-[var(--gr-border-strong)] bg-[var(--bg-surface)] text-[var(--gr-ink-1)] hover:bg-[var(--gr-surface-hover)]',
+                )}
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -623,20 +711,20 @@ export function AuditTimelineScrubber({
 
             {/* Active Version Narrative Strip */}
             {selectedFrame && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--gb-border)] py-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--gr-border)] py-3.5 text-[14.5px]">
                 <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <span className="gb-nums font-semibold text-[var(--gb-text)]">
-                    v{selectedFrame.revision}
+                  <span className="gr-gb-nums rounded-md border border-[var(--gr-accent-border)] bg-[color-mix(in_srgb,var(--gr-accent)_4%,var(--bg-surface))] px-2.5 py-0.5 text-[13px] font-semibold text-[var(--gr-accent)]">
+                    {formatHumanVersion(selectedFrame.sourceVersion, selectedFrame.revision)}
                   </span>
-                  <span className="font-medium text-[var(--gb-text)]">
+                  <span className="font-semibold text-[var(--gr-ink-1)]">
                     {selectedFrame.label}
                   </span>
-                  <span className="text-[var(--gb-text-secondary)]">
+                  <span className="text-[var(--gr-ink-2)]">
                     {selectedFrame.summary}
                   </span>
                 </div>
 
-                <div className="gb-nums flex flex-wrap items-center gap-3 text-[11px] text-[var(--gb-text-muted)]">
+                <div className="gr-gb-nums flex flex-wrap items-center gap-3 text-[13px] text-[var(--gr-ink-2)]">
                   <span>
                     {dayjs(selectedFrame.createdAt).format('YYYY-MM-DD HH:mm')}
                   </span>
@@ -644,29 +732,29 @@ export function AuditTimelineScrubber({
               </div>
             )}
 
-            {/* X-Ray Raw Version Metadata */}
+            {/* X-Ray Raw Version Blueprint */}
             {xray && selectedFrame && (
-              <div className="gb-xray-panel gb-nums flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-4 py-2.5 text-[11px] text-[var(--gb-text-secondary)]">
+              <div className="gr-gb-xray-panel gr-gb-nums flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 text-[13px] text-[var(--gr-ink-2)]">
                 <span className="inline-flex items-center gap-1.5">
                   {selectedFrame.actor === 'CONFIRMATION' ? (
-                    <ShieldCheck className="h-4 w-4 text-[var(--gb-text-muted)]" />
+                    <ShieldCheck className="h-4 w-4 text-[var(--gr-ai)]" />
                   ) : (
-                    <User className="h-4 w-4 text-[var(--gb-text-muted)]" />
+                    <User className="h-4 w-4 text-[var(--gr-ai)]" />
                   )}
                   Actor:{' '}
-                  <strong className="font-medium text-[var(--gb-text)]">
+                  <strong className="font-semibold text-[var(--gr-ink-1)]">
                     {selectedFrame.actor}
                   </strong>
                 </span>
                 <span>
                   sourceVersion:{' '}
-                  <strong className="font-medium text-[var(--gb-text)]">
+                  <strong className="font-semibold text-[var(--gr-ink-1)]">
                     {selectedFrame.sourceVersion}
                   </strong>
                 </span>
                 <span>
                   变更计数:{' '}
-                  <strong className="font-medium text-[var(--gb-text)]">
+                  <strong className="font-semibold text-[var(--gr-ink-1)]">
                     ±{selectedFrame.changedCount}
                   </strong>
                 </span>
@@ -676,44 +764,48 @@ export function AuditTimelineScrubber({
 
           {/* Flat Read-Only Snapshot List */}
           <div className="space-y-4">
-            {/* Snapshot Summary Row */}
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-medium text-[var(--gb-text)]">
+                <span className="text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
                   {isOnHead
-                    ? `当前版本快照（v${selectedFrame?.revision ?? ''}）`
-                    : `历史版本快照（v${selectedFrame?.revision ?? ''}）`}
+                    ? `当前排期快照（${formatHumanVersion(selectedFrame?.sourceVersion, selectedFrame?.revision)}）`
+                    : `历史排期快照（${formatHumanVersion(selectedFrame?.sourceVersion, selectedFrame?.revision)}）`}
                 </span>
                 {!isOnHead &&
                   headRevision !== null &&
                   selectedRevision !== null && (
-                    <span className="gb-nums text-[var(--gb-amber)]">
+                    <span className="gr-gb-nums font-medium text-[var(--gr-accent)]">
                       落后当前 {headRevision - selectedRevision} 个版本
                     </span>
                   )}
                 {snapshot && (
-                  <span className="gb-nums text-[var(--gb-text-muted)]">
+                  <span className="gr-gb-nums text-[var(--gr-ink-2)]">
                     {snapshot.stages.length} 阶段 · {snapshot.tasks.length} 项任务 ·{' '}
                     {snapshotTotalMinutes} 分钟
                   </span>
                 )}
               </div>
 
-              <span className="gb-nums inline-flex items-center gap-1.5 text-[var(--gb-text-secondary)]">
-                <Lock className="h-4 w-4 text-[var(--gb-text-muted)]" />
-                现网 {preservedCompletedCount} 项已完成任务回滚自动保留
+              <span className="gr-gb-nums inline-flex items-center gap-1.5 font-medium text-[var(--gr-ink-2)]">
+                <Lock className="h-4 w-4 text-[var(--gr-ink-3)]" />
+                已完成进度已锁定 {preservedCompletedCount} 项，回滚自动保留
               </span>
             </div>
 
             {isLoadingSnapshot && !snapshot ? (
-              <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--gb-text-secondary)]">
-                <Loader2 className="h-4 w-4 animate-spin text-[var(--gb-text-muted)]" />
-                正在读取版本快照...
+              <div className="flex items-center justify-center gap-2.5 py-8 text-[14.5px] text-[var(--gr-ink-2)]">
+                <Loader2 className="h-4 w-4 animate-spin text-[var(--gr-accent)]" />
+                正在读取排期快照…
               </div>
             ) : snapshotError ? (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-3 text-xs text-[var(--gb-crimson)]"
+                className="flex items-center gap-2 rounded-[10px] border px-4 py-3 text-[14px] font-medium"
+                style={{
+                  borderColor: 'var(--gr-rose-border)',
+                  backgroundColor: 'color-mix(in srgb, var(--gr-rose) 9%, var(--bg-surface))',
+                  color: 'var(--gr-rose)',
+                }}
               >
                 <XCircle className="h-4 w-4 shrink-0" />
                 <span>{snapshotError}</span>
@@ -723,9 +815,9 @@ export function AuditTimelineScrubber({
                 {snapshot && (
                   <motion.div
                     key={`${snapshot.sourceVersion}-${snapshot.revision}`}
-                    initial={{ opacity: 0.45, y: 4 }}
+                    initial={{ opacity: 0.5, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0.45, y: -4 }}
+                    exit={{ opacity: 0.5, y: -4 }}
                     transition={{ duration: 0.16 }}
                     className="space-y-5"
                   >
@@ -735,28 +827,28 @@ export function AuditTimelineScrubber({
                         0,
                       );
                       return (
-                        <div key={group.stageId} className="space-y-2">
-                          <div className="flex items-center justify-between gap-2 px-1 text-xs">
+                        <div key={group.stageId} className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2 px-1 text-[13px]">
                             <div className="flex items-center gap-2">
-                              <span className="gb-nums text-[11px] font-semibold text-[var(--gb-text-muted)]">
-                                S{String(group.order).padStart(2, '0')}
+                              <span className="gr-gb-nums text-[13px] font-semibold text-[var(--gr-ink-3)]">
+                                0{group.order}
                               </span>
-                              <h3 className="font-medium text-[var(--gb-text)]">
+                              <h3 className="text-[14.5px] font-semibold text-[var(--gr-ink-1)]">
                                 {group.title}
                               </h3>
                             </div>
-                            <span className="gb-nums text-[11px] text-[var(--gb-text-muted)]">
-                              {group.tasks.length} 项 · {stageMinutes}m
+                            <span className="gr-gb-nums text-[13px] text-[var(--gr-ink-2)]">
+                              {group.tasks.length} 项 · {stageMinutes} 分钟
                             </span>
                           </div>
 
-                          <div className="overflow-hidden rounded-xl border border-[var(--gb-border)]">
+                          <div className="overflow-hidden rounded-[12px] border border-[var(--gr-border)]">
                             {group.tasks.length === 0 ? (
-                              <div className="px-4 py-4 text-center text-xs text-[var(--gb-text-muted)]">
+                              <div className="px-4 py-5 text-center text-[14px] text-[var(--gr-ink-2)]">
                                 该阶段在此版本暂无任务
                               </div>
                             ) : (
-                              <ul className="divide-y divide-[var(--gb-border)]">
+                              <ul className="divide-y divide-[var(--gr-border)]">
                                 {group.tasks.map((task) => {
                                   const statusMeta = getTaskStatusMeta(
                                     task.status,
@@ -785,48 +877,44 @@ export function AuditTimelineScrubber({
                                   return (
                                     <li
                                       key={task.taskId}
-                                      className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 text-xs transition-colors hover:bg-[var(--gb-surface-subtle)]"
+                                      className="flex min-h-[50px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-[var(--bg-elevated)]"
                                     >
                                       <div className="flex min-w-[220px] flex-1 flex-wrap items-center gap-2.5">
-                                        <span className="min-w-0 text-sm font-medium text-[var(--gb-text)]">
+                                        <span className="min-w-0 text-[14.5px] font-medium text-[var(--gr-ink-1)]">
                                           {task.title}
                                         </span>
 
                                         <span
-                                          className={cn(
-                                            'inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium',
-                                            statusMeta.badgeClass,
-                                          )}
+                                          className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-0.5 text-[13px] font-medium"
+                                          style={statusMeta.style}
                                         >
                                           {isSnapshotCompleted && (
                                             <Lock className="h-3.5 w-3.5" />
                                           )}
-                                          {isSnapshotCompleted
-                                            ? '已完成锁定'
-                                            : statusMeta.label}
+                                          {statusMeta.label}
                                         </span>
 
                                         {isPreservedByHead && (
-                                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--gb-text-secondary)]">
+                                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[13px] font-medium text-[var(--gr-ink-2)]">
                                             <Lock className="h-3.5 w-3.5" />
                                             现网已完成 · 回滚保留
                                           </span>
                                         )}
                                       </div>
 
-                                      <div className="gb-nums flex flex-wrap items-center gap-3 text-[11px] text-[var(--gb-text-muted)]">
+                                      <div className="gr-gb-nums flex flex-wrap items-center gap-3 text-[13px] text-[var(--gr-ink-2)]">
                                         {(hasDueDelta || hasMinDelta) &&
                                           headTask && (
-                                            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--gb-border)] bg-[var(--gb-surface-subtle)] px-2 py-0.5 text-[var(--gb-text-secondary)]">
+                                            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-2.5 py-0.5 text-[var(--gr-ink-2)]">
                                               {hasDueDelta && (
                                                 <span className="inline-flex items-center gap-1">
-                                                  <span className="line-through opacity-65">
+                                                  <span className="text-[var(--gr-ink-2)] line-through">
                                                     {headTask.dueDate
                                                       ? headTask.dueDate.slice(5)
                                                       : '待定'}
                                                   </span>
-                                                  <ArrowRight className="h-3 w-3" />
-                                                  <span className="font-medium text-[var(--gb-text)]">
+                                                  <ArrowRight className="h-3.5 w-3.5 text-[var(--gr-accent)]" />
+                                                  <span className="font-semibold text-[var(--gr-ink-1)]">
                                                     {task.dueDate
                                                       ? task.dueDate.slice(5)
                                                       : '待定'}
@@ -835,11 +923,11 @@ export function AuditTimelineScrubber({
                                               )}
                                               {hasMinDelta && (
                                                 <span className="inline-flex items-center gap-1">
-                                                  <span className="line-through opacity-65">
+                                                  <span className="text-[var(--gr-ink-2)] line-through">
                                                     {headTask.plannedMinutes}m
                                                   </span>
-                                                  <ArrowRight className="h-3 w-3" />
-                                                  <span className="font-medium text-[var(--gb-text)]">
+                                                  <ArrowRight className="h-3.5 w-3.5 text-[var(--gr-accent)]" />
+                                                  <span className="font-semibold text-[var(--gr-ink-1)]">
                                                     {task.plannedMinutes}m
                                                   </span>
                                                 </span>
@@ -848,11 +936,11 @@ export function AuditTimelineScrubber({
                                           )}
 
                                         <span className="inline-flex items-center gap-1">
-                                          <Calendar className="h-3.5 w-3.5" />
+                                          <Calendar className="h-3.5 w-3.5 text-[var(--gr-ink-3)]" />
                                           {task.dueDate || '待定'}
                                         </span>
                                         <span className="inline-flex items-center gap-1">
-                                          <Clock className="h-3.5 w-3.5" />
+                                          <Clock className="h-3.5 w-3.5 text-[var(--gr-ink-3)]" />
                                           {task.plannedMinutes}m
                                         </span>
                                         <span>
@@ -875,14 +963,14 @@ export function AuditTimelineScrubber({
           </div>
 
           {/* Safe Rollback Footer */}
-          <div className="space-y-3 border-t border-[var(--gb-border)] pt-5">
+          <div className="space-y-3 border-t border-[var(--gr-border)] pt-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-2 text-xs text-[var(--gb-text-secondary)]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--gb-text-muted)]" />
+              <div className="flex items-start gap-2 text-[14.5px] leading-[1.65] text-[var(--gr-ink-2)]">
+                <ShieldCheck className="mt-1 h-4 w-4 shrink-0 text-[var(--gr-emerald)]" />
                 <span>
                   {isOnHead
-                    ? '当前处于最新版本，点击或拖动上方版本轨选择任意历史节点即可发起安全回滚。'
-                    : `将基于 v${selectedRevision} 生成回滚待确认提案，现网 ${preservedCompletedCount} 项已完成任务自动保留不被覆盖。`}
+                    ? '当前处于最新排期，点击或拖动上方版本轨选择任意历史节点即可发起安全回滚。'
+                    : `将基于 ${formatHumanVersion(selectedFrame?.sourceVersion, selectedRevision ?? undefined)} 生成回滚安全确认单，现网 ${preservedCompletedCount} 项已完成进度自动锁定保留。`}
                 </span>
               </div>
 
@@ -893,21 +981,21 @@ export function AuditTimelineScrubber({
                 }
                 onClick={() => void handleCreateRollbackProposal()}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-medium transition-opacity',
-                  isOnHead || selectedRevision === null
-                    ? 'cursor-not-allowed border border-[var(--gb-border-strong)] bg-[var(--gb-surface-subtle)] text-[var(--gb-text-muted)]'
-                    : 'gb-btn-mist cursor-pointer',
+                  'inline-flex items-center gap-2 rounded-[8px] px-4 py-2.5 text-[14px] font-semibold transition-colors',
+                  isOnHead || isCreatingRollback || selectedRevision === null
+                    ? 'cursor-not-allowed border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] text-[var(--gr-ink-2)]'
+                    : 'cursor-pointer bg-[var(--gr-cta-bg)] text-[var(--gr-cta-fg)] hover:bg-[var(--gr-cta-bg-hover)]',
                 )}
               >
                 {isCreatingRollback ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    正在生成回滚提案...
+                    正在生成回滚确认单…
                   </>
                 ) : (
                   <>
                     <RotateCcw className="h-4 w-4" />
-                    安全回滚到此版本（保留全部已完成任务）
+                    安全回滚到此版本（保留全部已完成进度）
                   </>
                 )}
               </button>
@@ -916,7 +1004,12 @@ export function AuditTimelineScrubber({
             {rollbackError && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-crimson)_45%,transparent)] bg-[var(--gb-crimson-soft)] px-4 py-2.5 text-xs text-[var(--gb-crimson)]"
+                className="flex items-center gap-2 rounded-[10px] border px-4 py-3 text-[13px] font-medium"
+                style={{
+                  borderColor: 'var(--gr-rose-border)',
+                  backgroundColor: 'color-mix(in srgb, var(--gr-rose) 9%, var(--bg-surface))',
+                  color: 'var(--gr-rose)',
+                }}
               >
                 <XCircle className="h-4 w-4 shrink-0" />
                 <span>{rollbackError}</span>
@@ -930,17 +1023,23 @@ export function AuditTimelineScrubber({
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 4 }}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[color-mix(in_oklab,var(--gb-emerald)_38%,transparent)] bg-[var(--gb-emerald-soft)] px-4 py-2.5 text-xs text-[var(--gb-emerald)]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-4 py-3 text-[13px] font-medium"
+                  style={{
+                    borderColor: 'var(--gr-emerald-border)',
+                    backgroundColor:
+                      'color-mix(in srgb, var(--gr-emerald) 10%, var(--bg-surface))',
+                    color: 'var(--gr-emerald)',
+                  }}
                 >
                   <div className="flex items-center gap-2">
                     <Check className="h-4 w-4 shrink-0" />
                     <span>
-                      已生成安全回滚提案（共 {rollbackResult.diffs.length}{' '}
-                      项变更，其中 {rollbackKeptCount} 项已完成任务自动保留），已送往变更确认。
+                      已生成安全回滚确认单（共 {rollbackResult.diffs.length}{' '}
+                      项变更，其中 {rollbackKeptCount} 项已完成进度自动锁定保留），已送往安全确认单。
                     </span>
                   </div>
                   {xray && (
-                    <span className="gb-nums text-[11px] opacity-85">
+                    <span className="gr-gb-xray-badge gr-gb-nums rounded px-2 py-0.5 text-[13px]">
                       #{rollbackResult.proposalId} · {rollbackResult.sourceVersion}
                     </span>
                   )}

@@ -45,27 +45,39 @@ export type {
 } from './glassboxEventReducer';
 
 export {
+  GLASSBOX_DATA_MUTATED_EVENT,
   GlassboxConflictError,
   GlassboxValidationError,
   confirmProposal,
   createProposalFromSimulation,
   createRollbackProposal,
+  emitGlassboxDataMutated,
+  formatHumanVersion,
   generateUuidV4,
   getDefaultDemoProposal,
+  getGoalLiveMetrics,
+  getGoalLockedSummary,
   getGoalTimeline,
+  getLatestPendingProposal,
   getRebasePreview,
   getTimelineSnapshot,
+  listGoals,
   normalizeProposalOut,
   normalizeSimulateParetoResponse,
+  parseSourceRevision,
   resetGlassboxDemoCache,
   resolveDefaultDemoMode,
   simulateLocalPareto,
   simulatePareto,
+  stripLegacyDemoPrefix,
 } from './api';
+export type { GlassboxDataMutatedDetail } from './api';
 
 export type {
   ChallengerFinding,
   ConstraintProof,
+  GoalCapsuleItem,
+  GoalLiveMetrics,
   ReasoningDepth,
   VerificationTrace,
 } from './types';

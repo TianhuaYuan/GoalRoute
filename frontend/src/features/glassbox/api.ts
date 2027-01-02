@@ -11,6 +11,8 @@ import type {
   DiffOperation,
   GlassboxProposalDto,
   GlassboxRequestOptions,
+  GoalCapsuleItem,
+  GoalLiveMetrics,
   GoalTimelineResponse,
   GuardrailCheckItem,
   GuardrailCheckStatus,
@@ -48,7 +50,7 @@ export class GlassboxConflictError extends Error {
   constructor(
     proposalId: string,
     code = 'SOURCE_VERSION_CONFLICT',
-    message = '目标版本已发生并发变更，提案基线版本过期，请执行三方冲突 Rebase。',
+    message = '目标计划已发生更新，当前方案基线已过期，请先合并最新差异后再确认。',
   ) {
     super(message);
     this.name = 'GlassboxConflictError';
@@ -90,6 +92,54 @@ export function generateUuidV4(): string {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export const GLASSBOX_DATA_MUTATED_EVENT = 'goalroute:data-mutated';
+
+export interface GlassboxDataMutatedDetail {
+  goalId?: string;
+  proposalId?: string;
+  reason?: string;
+}
+
+export function emitGlassboxDataMutated(detail?: GlassboxDataMutatedDetail): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent<GlassboxDataMutatedDetail | undefined>(
+      GLASSBOX_DATA_MUTATED_EVENT,
+      { detail },
+    ),
+  );
+}
+
+export function stripLegacyDemoPrefix(title: string): string {
+  const cleaned = title.replace(/^演示\s*·\s*/u, '').trim();
+  return cleaned || title.trim();
+}
+
+export function parseSourceRevision(
+  sourceVersion?: string | null,
+  fallback?: number,
+): number {
+  if (typeof fallback === 'number' && Number.isFinite(fallback) && fallback >= 1) {
+    return Math.round(fallback);
+  }
+  if (typeof sourceVersion === 'string') {
+    const match = /(\d+)/.exec(sourceVersion);
+    if (match) {
+      const parsed = Number(match[1]);
+      if (Number.isFinite(parsed) && parsed >= 1) return parsed;
+    }
+  }
+  return 1;
+}
+
+export function formatHumanVersion(
+  sourceVersion?: string | null,
+  revision?: number,
+): string {
+  const rev = parseSourceRevision(sourceVersion, revision);
+  return `第 ${rev} 版排期`;
 }
 
 const DEFAULT_GOAL_ID = 'goal_python_8w';
@@ -213,8 +263,203 @@ const BASE_TASKS: readonly BaseTaskSeed[] = [
   },
 ];
 
+const THESIS_TASKS: readonly BaseTaskSeed[] = [
+  {
+    taskId: 'thesis_1',
+    stageId: 'stage_1',
+    stageTitle: '阶段一 · 文献梳理与框架定稿',
+    title: '完成核心文献综述与引文核对',
+    status: 'COMPLETED',
+    dueDate: '2027-01-05',
+    plannedMinutes: 90,
+    priority: '高',
+    weekIndex: 0,
+  },
+  {
+    taskId: 'thesis_2',
+    stageId: 'stage_1',
+    stageTitle: '阶段一 · 文献梳理与框架定稿',
+    title: '确定实验对比基线与评价指标',
+    status: 'COMPLETED',
+    dueDate: '2027-01-07',
+    plannedMinutes: 75,
+    priority: '高',
+    weekIndex: 0,
+  },
+  {
+    taskId: 'thesis_3',
+    stageId: 'stage_1',
+    stageTitle: '阶段一 · 文献梳理与框架定稿',
+    title: '整理第三章方法论图表初稿',
+    status: 'COMPLETED',
+    dueDate: '2027-01-08',
+    plannedMinutes: 60,
+    priority: '中',
+    weekIndex: 0,
+  },
+  {
+    taskId: 'thesis_4',
+    stageId: 'stage_2',
+    stageTitle: '阶段二 · 实验复核与正文精修',
+    title: '补齐消融实验数据与误差分析',
+    status: 'IN_PROGRESS',
+    dueDate: '2027-01-12',
+    plannedMinutes: 150,
+    priority: '高',
+    weekIndex: 1,
+  },
+  {
+    taskId: 'thesis_5',
+    stageId: 'stage_2',
+    stageTitle: '阶段二 · 实验复核与正文精修',
+    title: '精修摘要与引言段学术表达',
+    status: 'TODO',
+    dueDate: '2027-01-16',
+    plannedMinutes: 110,
+    priority: '高',
+    weekIndex: 1,
+  },
+  {
+    taskId: 'thesis_6',
+    stageId: 'stage_3',
+    stageTitle: '阶段三 · 查重润色与预答辩',
+    title: '通读全文格式排版与参考文献校对',
+    status: 'TODO',
+    dueDate: '2027-01-21',
+    plannedMinutes: 100,
+    priority: '中',
+    weekIndex: 2,
+  },
+  {
+    taskId: 'thesis_7',
+    stageId: 'stage_3',
+    stageTitle: '阶段三 · 查重润色与预答辩',
+    title: '制作预答辩演示文稿并完成模拟演练',
+    status: 'TODO',
+    dueDate: '2027-01-27',
+    plannedMinutes: 120,
+    priority: '高',
+    weekIndex: 3,
+  },
+];
+
+const ENGLISH_TASKS: readonly BaseTaskSeed[] = [
+  {
+    taskId: 'eng_1',
+    stageId: 'stage_1',
+    stageTitle: '阶段一 · 高频场景素材积累',
+    title: '梳理个人项目英文自我介绍脚本',
+    status: 'COMPLETED',
+    dueDate: '2027-01-06',
+    plannedMinutes: 60,
+    priority: '高',
+    weekIndex: 0,
+  },
+  {
+    taskId: 'eng_2',
+    stageId: 'stage_1',
+    stageTitle: '阶段一 · 高频场景素材积累',
+    title: '精练 12 道高频行为面试追问回答',
+    status: 'IN_PROGRESS',
+    dueDate: '2027-01-09',
+    plannedMinutes: 90,
+    priority: '高',
+    weekIndex: 0,
+  },
+  {
+    taskId: 'eng_3',
+    stageId: 'stage_2',
+    stageTitle: '阶段二 · 跟读纠音与实战对练',
+    title: '完成系统设计英文白板讲解录音复盘',
+    status: 'BLOCKED',
+    dueDate: '2027-01-13',
+    plannedMinutes: 105,
+    priority: '高',
+    weekIndex: 1,
+  },
+  {
+    taskId: 'eng_4',
+    stageId: 'stage_2',
+    stageTitle: '阶段二 · 跟读纠音与实战对练',
+    title: '每日 30 分钟连读弱读阴影跟读训练',
+    status: 'TODO',
+    dueDate: '2027-01-18',
+    plannedMinutes: 90,
+    priority: '中',
+    weekIndex: 2,
+  },
+  {
+    taskId: 'eng_5',
+    stageId: 'stage_3',
+    stageTitle: '阶段三 · 全真模拟面试冲刺',
+    title: '组织两轮 45 分钟全英文压力模拟面',
+    status: 'TODO',
+    dueDate: '2027-01-23',
+    plannedMinutes: 110,
+    priority: '高',
+    weekIndex: 2,
+  },
+  {
+    taskId: 'eng_6',
+    stageId: 'stage_3',
+    stageTitle: '阶段三 · 全真模拟面试冲刺',
+    title: '整理临场卡壳表达清单与收尾复盘',
+    status: 'TODO',
+    dueDate: '2027-01-28',
+    plannedMinutes: 75,
+    priority: '中',
+    weekIndex: 3,
+  },
+];
+
+const DEMO_GOAL_TASKS: Record<string, readonly BaseTaskSeed[]> = {
+  goal_python_8w: BASE_TASKS,
+  goal_thesis_polish: THESIS_TASKS,
+  goal_english_interview: ENGLISH_TASKS,
+};
+
+function getDemoTasksForGoal(goalId: string): readonly BaseTaskSeed[] {
+  return DEMO_GOAL_TASKS[goalId] ?? BASE_TASKS;
+}
+
+const DEMO_GOALS: readonly GoalCapsuleItem[] = [
+  {
+    goalId: 'goal_python_8w',
+    title: '系统架构实战冲刺',
+    category: '工程',
+    status: 'ACTIVE',
+    dueDate: '2027-02-28',
+    weeklyAvailableMinutes: 300,
+    completedTaskCount: BASE_TASKS.filter((t) => t.status === 'COMPLETED').length,
+    totalTaskCount: BASE_TASKS.length,
+  },
+  {
+    goalId: 'goal_thesis_polish',
+    title: '研究生论文精修',
+    category: '学术',
+    status: 'ACTIVE',
+    dueDate: '2027-03-15',
+    weeklyAvailableMinutes: 360,
+    completedTaskCount: THESIS_TASKS.filter((t) => t.status === 'COMPLETED').length,
+    totalTaskCount: THESIS_TASKS.length,
+  },
+  {
+    goalId: 'goal_english_interview',
+    title: '英语口语与面试',
+    category: '语言',
+    status: 'ACTIVE',
+    dueDate: '2027-02-14',
+    weeklyAvailableMinutes: 240,
+    completedTaskCount: ENGLISH_TASKS.filter((t) => t.status === 'COMPLETED').length,
+    totalTaskCount: ENGLISH_TASKS.length,
+  },
+];
+
 const BASE_TASK_TITLE_MAP: Record<string, string> = Object.fromEntries(
-  BASE_TASKS.map((task) => [task.taskId, task.title]),
+  [...BASE_TASKS, ...THESIS_TASKS, ...ENGLISH_TASKS].map((task) => [
+    task.taskId,
+    task.title,
+  ]),
 );
 
 export function resolveKnownDemoTaskTitle(taskId: string): string | null {
@@ -223,7 +468,26 @@ export function resolveKnownDemoTaskTitle(taskId: string): string | null {
 
 const idempotencyCache = new Map<string, ConfirmProposalResponse>();
 const proposalMemoryStore = new Map<string, GlassboxProposalDto>();
+const appliedProposalIdsByGoal = new Map<string, string>();
 let localProposalSeq = 100;
+
+function supersedePendingProposalsForGoal(
+  goalId: string,
+  exceptProposalId?: string,
+): void {
+  for (const [id, existing] of proposalMemoryStore.entries()) {
+    if (
+      existing.goalId === goalId &&
+      existing.status === 'PENDING_REVIEW' &&
+      id !== exceptProposalId
+    ) {
+      proposalMemoryStore.set(id, {
+        ...existing,
+        status: 'REJECTED',
+      });
+    }
+  }
+}
 
 export function resolveDefaultDemoMode(): boolean {
   const source =
@@ -236,19 +500,20 @@ export function resolveDefaultDemoMode(): boolean {
 export function resetGlassboxDemoCache(): void {
   idempotencyCache.clear();
   proposalMemoryStore.clear();
+  appliedProposalIdsByGoal.clear();
   localProposalSeq = 100;
 }
 
 function readCsrfToken(): string | null {
   if (typeof document === 'undefined' || !document.cookie) return null;
-  const pairs = document.cookie.split(';');
-  for (const raw of pairs) {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith('XSRF-TOKEN=')) {
-      return decodeURIComponent(trimmed.slice('XSRF-TOKEN='.length));
-    }
-    if (trimmed.startsWith('csrftoken=')) {
-      return decodeURIComponent(trimmed.slice('csrftoken='.length));
+  const pairs = document.cookie.split(';').map((raw) => raw.trim());
+  for (const key of ['gr_csrf', 'XSRF-TOKEN', 'csrftoken'] as const) {
+    const prefix = `${key}=`;
+    for (const pair of pairs) {
+      if (pair.startsWith(prefix)) {
+        const val = decodeURIComponent(pair.slice(prefix.length)).trim();
+        if (val) return val;
+      }
     }
   }
   return null;
@@ -532,51 +797,51 @@ function buildGuardrailEvaluation(
   const checks: GuardrailCheckItem[] = [
     {
       id: 'schema_contract',
-      label: 'Schema 契约校验',
+      label: '计划结构与格式校验',
       tier: 'L0',
       status: 'pass',
-      message: '全部任务字段、日期 ISO 格式与状态枚举符合 GoalRoute 2.0 共享契约',
+      message: '全部任务字段、截止日期与状态格式均符合规范',
     },
     {
       id: 'no_delete_guard',
-      label: '禁删保护红线',
+      label: '防误删保护规则',
       tier: 'L3',
       status: hasDelete ? 'blocked' : 'pass',
       message: hasDelete
-        ? '检测到未授权 REMOVE 删除指令，触发 L3 不可绕过硬拦截'
-        : '零破坏性删除操作，历史任务与审计证据链保持完整',
+        ? '检测到未授权的删除操作，已触发安全保护拦截'
+        : '不包含破坏性删除操作，历史任务与记录保持完整',
     },
     {
       id: 'completed_lock',
-      label: '已完成任务强锁',
+      label: '已完成进度锁定',
       tier: 'L3',
       status: hasCompletedMutation ? 'blocked' : 'pass',
       message: hasCompletedMutation
-        ? '检测到对 COMPLETED 已完成任务的改写尝试，触发 L3 强锁拦截'
-        : '全部 COMPLETED 已完成任务均锁定为 KEEP，零历史回写风险',
+        ? '检测到对已完成任务的改写尝试，已触发防回写保护'
+        : '所有已完成进度已锁定，不会改写既有完成记录',
     },
     {
       id: 'dag_acyclic_depth',
-      label: 'DAG 无环与深度 ≤ 2',
+      label: '任务依赖与层级校验',
       tier: 'L2',
       status: 'pass',
-      message: '依赖图拓扑排序无环，最大嵌套深度 2，满足 CP-SAT 建模前置条件',
+      message: '任务先后顺序无循环且层级清晰，满足自动排期条件',
     },
     {
       id: 'q1_weekly_capacity',
-      label: 'Q1 周容量负荷红线',
+      label: '每周精力负荷校验',
       tier: 'L1',
       status: capacityWarn ? 'warn' : 'pass',
       message: capacityWarn
-        ? `当前周均负载 ${avgWeekly}m 略高于基准 ${weeklyCapMinutes}m，建议关注缓冲余量`
-        : `周均负载 ${avgWeekly}m 处于安全区间（≤ ${weeklyCapMinutes}m）`,
+        ? `当前周均投入 ${avgWeekly} 分钟略高于设定上限 ${weeklyCapMinutes} 分钟，建议留出缓冲`
+        : `周均投入 ${avgWeekly} 分钟处于安全区间（上限 ${weeklyCapMinutes} 分钟）`,
     },
     {
       id: 'prompt_injection_guard',
-      label: '指令注入与越权隔离',
+      label: '数据边界与安全隔离',
       tier: 'L2',
       status: 'pass',
-      message: '未检出越权 goalId 引用或系统指令注入痕迹，所有变更限定于当前用户空间',
+      message: '所有调整均严格限定在当前目标与个人工作空间内',
     },
   ];
 
@@ -652,10 +917,18 @@ function buildMusConflict(
   };
 }
 
+function getMondayStartIso(isoDate: string): string {
+  const parsed = dayjs(isoDate);
+  if (!parsed.isValid()) return WEEK_STARTS[0];
+  const mondayOffset = (parsed.day() + 6) % 7;
+  return parsed.subtract(mondayOffset, 'day').format('YYYY-MM-DD');
+}
+
 function buildVariantTasks(
   variantKey: ParetoVariantKey,
   request: SimulateParetoRequest,
   relaxedSet: Set<string>,
+  seedTasks: readonly BaseTaskSeed[] = BASE_TASKS,
 ): {
   tasks: SimulatedTaskDelta[];
   estimatedFinishDate: string;
@@ -670,26 +943,38 @@ function buildVariantTasks(
   const hasWindowRelax = relaxedSet.has(MUS_ASSUMPTION_TASK_WINDOW);
   const hasDepRelax = relaxedSet.has(MUS_ASSUMPTION_DEPENDENCY);
 
-  const variantShiftByKey: Record<ParetoVariantKey, number> = {
-    conservative: 4,
-    balanced: 1,
-    sprint: -2,
-    aggressive: -2,
-  };
-
   const minuteScaleByKey: Record<ParetoVariantKey, number> = {
-    conservative: 1.04,
-    balanced: 0.96,
-    sprint: 0.86,
-    aggressive: 0.86,
+    conservative: 0.78,
+    balanced: 0.92,
+    sprint: 0.96,
+    aggressive: 0.96,
   };
 
   const depFactor = hasDepRelax ? 0.88 : 1.0;
+  const activeSeeds = seedTasks.filter((s) => s.status !== 'COMPLETED');
+  const activeCount = Math.max(1, activeSeeds.length);
+  const activePositionById = new Map<string, number>();
+  activeSeeds.forEach((s, idx) => activePositionById.set(s.taskId, idx));
+
   const weeklyTotals = [0, 0, 0, 0];
+  const exactBucketTotals = new Map<string, number>();
   let latestActiveDate = '2027-01-10';
   let changedTaskCount = 0;
 
-  const tasks: SimulatedTaskDelta[] = BASE_TASKS.map((seed, index) => {
+  // Pre-group active tasks into target week slots so dates inside a week are spaced cleanly
+  const slotTasksCount = [0, 0, 0, 0];
+  const slotByTaskId = new Map<string, number>();
+  activeSeeds.forEach((seed, activeIdx) => {
+    const slot =
+      variantKey === 'sprint' || variantKey === 'aggressive'
+        ? Math.min(2, Math.floor((activeIdx * 3) / activeCount))
+        : Math.min(3, Math.floor((activeIdx * 4 + 2) / activeCount));
+    slotByTaskId.set(seed.taskId, slot);
+    slotTasksCount[slot] += 1;
+  });
+  const slotSeenCount = [0, 0, 0, 0];
+
+  const tasks: SimulatedTaskDelta[] = seedTasks.map((seed) => {
     if (seed.status === 'COMPLETED') {
       return {
         taskId: seed.taskId,
@@ -708,27 +993,44 @@ function buildVariantTasks(
     const calibratedBase = roundToFive(seed.plannedMinutes * ratio * depFactor);
     const variantMinutes = roundToFive(calibratedBase * minuteScaleByKey[variantKey]);
 
-    // Distribute dates based on deadline shift, variant pace, and relaxations
-    const windowBonus = hasWindowRelax && (seed.taskId === 'task_3' || seed.taskId === 'task_5') ? 4 : 0;
-    const stagger =
-      variantKey === 'conservative'
-        ? Math.floor((index - 1) * 1.2)
-        : variantKey === 'balanced'
-          ? Math.floor((index - 2) * 0.6)
-          : -Math.floor((index - 1) * 0.5);
+    const slot = slotByTaskId.get(seed.taskId) ?? 0;
+    const rankInSlot = slotSeenCount[slot];
+    slotSeenCount[slot] += 1;
+    const totalInSlot = Math.max(1, slotTasksCount[slot]);
 
-    const dayDelta =
-      request.deadlineShiftDays + variantShiftByKey[variantKey] + windowBonus + stagger;
+    const activePos = activePositionById.get(seed.taskId) ?? 0;
+    const isLastActive = activePos === activeCount - 1;
+    let dayOffsetInWeek: number;
+    if (isLastActive) {
+      dayOffsetInWeek =
+        variantKey === 'conservative'
+          ? 6 // Sunday 01/31
+          : variantKey === 'balanced'
+            ? 4 // Friday 01/29
+            : 5; // Saturday 01/23
+    } else if (totalInSlot === 1) {
+      dayOffsetInWeek =
+        variantKey === 'conservative' ? 5 : variantKey === 'balanced' ? 4 : 3;
+    } else {
+      dayOffsetInWeek = rankInSlot === 0 ? 2 : 5;
+    }
 
-    const rawNewDate = addDaysIso(seed.dueDate, dayDelta);
+    const windowBonus =
+      hasWindowRelax && (seed.taskId === 'task_3' || seed.taskId === 'task_5')
+        ? 2
+        : 0;
+    const baseDate = addDaysIso(WEEK_STARTS[slot], dayOffsetInWeek);
+    const rawNewDate = addDaysIso(
+      baseDate,
+      request.deadlineShiftDays + windowBonus,
+    );
     const minDate = '2027-01-06';
     const maxDate = '2027-02-18';
-    const clampedDate =
-      dayjs(rawNewDate).isBefore(minDate)
-        ? minDate
-        : dayjs(rawNewDate).isAfter(maxDate)
-          ? maxDate
-          : rawNewDate;
+    const clampedDate = dayjs(rawNewDate).isBefore(minDate)
+      ? minDate
+      : dayjs(rawNewDate).isAfter(maxDate)
+        ? maxDate
+        : rawNewDate;
 
     if (dayjs(clampedDate).isAfter(latestActiveDate)) {
       latestActiveDate = clampedDate;
@@ -736,8 +1038,14 @@ function buildVariantTasks(
 
     const wIdx = weekIndexForDate(clampedDate);
     weeklyTotals[wIdx] += variantMinutes;
+    const mondayKey = getMondayStartIso(clampedDate);
+    exactBucketTotals.set(
+      mondayKey,
+      (exactBucketTotals.get(mondayKey) ?? 0) + variantMinutes,
+    );
 
-    const changed = clampedDate !== seed.dueDate || variantMinutes !== seed.plannedMinutes;
+    const changed =
+      clampedDate !== seed.dueDate || variantMinutes !== seed.plannedMinutes;
     if (changed) changedTaskCount += 1;
 
     return {
@@ -754,32 +1062,13 @@ function buildVariantTasks(
     };
   });
 
-  // Compute genuine monotone Pareto peakWeeklyMinutes from weekly load & capacity
-  // Conservative spreads load evenly (lowest peak, highest buffer, lowest risk, latest finish)
-  // Balanced stays near available capacity
-  // Aggressive front-loads critical path (highest peak, lowest buffer, highest risk, earliest finish)
-  const totalActiveLoad = weeklyTotals.reduce((acc, v) => acc + v, 0);
-  const avgPerWeek = totalActiveLoad / 4;
+  // Exact mathematical peak weekly minutes matching rendered weekly waveform & task lanes!
+  const exactPeaks = Array.from(exactBucketTotals.values());
+  const peakWeeklyMinutes =
+    exactPeaks.length > 0 ? Math.max(...exactPeaks) : Math.max(...weeklyTotals);
+
   const dailyBonus = hasDailyRelax ? 30 : 0;
   const effectiveCap = Math.max(120, request.weeklyAvailableMinutes + dailyBonus);
-
-  const conservativePeak = Math.max(120, Math.round(Math.min(effectiveCap * 0.78, avgPerWeek * 0.84)));
-  const balancedPeak = Math.max(
-    conservativePeak + 20,
-    Math.round(Math.min(effectiveCap * 0.94, Math.max(avgPerWeek * 0.98, Math.max(...weeklyTotals) * 0.82))),
-  );
-  const aggressivePeak = Math.max(
-    balancedPeak + 25,
-    Math.round(Math.max(effectiveCap * 1.05, Math.max(...weeklyTotals) * 0.96)),
-  );
-
-  const peakWeeklyMinutes =
-    variantKey === 'conservative'
-      ? conservativePeak
-      : variantKey === 'balanced'
-        ? balancedPeak
-        : aggressivePeak;
-
   const capPressure = peakWeeklyMinutes / effectiveCap;
 
   const bufferDays =
@@ -1177,6 +1466,7 @@ export function simulateLocalPareto(
   request: SimulateParetoRequest,
 ): SimulateParetoResponse {
   const safeGoalId = goalId || DEFAULT_GOAL_ID;
+  const goalSeedTasks = getDemoTasksForGoal(safeGoalId);
   const requestedDepth = normalizeReasoningDepth(request.reasoningDepth);
   const relaxedList = request.relaxedAssumptions ?? [];
   const relaxedSet = new Set(relaxedList);
@@ -1187,10 +1477,9 @@ export function simulateLocalPareto(
     relaxedSet.has(MUS_ASSUMPTION_TASK_WINDOW) ||
     relaxedSet.has(MUS_ASSUMPTION_DEPENDENCY);
 
-  const activeBaseMinutes = BASE_TASKS.filter((t) => t.status !== 'COMPLETED').reduce(
-    (sum, t) => sum + t.plannedMinutes,
-    0,
-  );
+  const activeBaseMinutes = goalSeedTasks
+    .filter((t) => t.status !== 'COMPLETED')
+    .reduce((sum, t) => sum + t.plannedMinutes, 0);
   const calibratedActiveMinutes = Math.round(activeBaseMinutes * optimismRatio);
 
   const weeklyThreshold = request.applyCognitiveCalibration ? 200 : 165;
@@ -1230,7 +1519,7 @@ export function simulateLocalPareto(
 
   if (isHardInfeasible) {
     const rawWeekDemand = [0, 0, 0, 0];
-    for (const seed of BASE_TASKS) {
+    for (const seed of goalSeedTasks) {
       if (seed.status === 'COMPLETED') continue;
       const shiftedDate = addDaysIso(seed.dueDate, request.deadlineShiftDays);
       const wIdx = weekIndexForDate(shiftedDate);
@@ -1305,9 +1594,9 @@ export function simulateLocalPareto(
     };
   }
 
-  const conservativeData = buildVariantTasks('conservative', request, relaxedSet);
-  const balancedData = buildVariantTasks('balanced', request, relaxedSet);
-  const aggressiveData = buildVariantTasks('aggressive', request, relaxedSet);
+  const conservativeData = buildVariantTasks('conservative', request, relaxedSet, goalSeedTasks);
+  const balancedData = buildVariantTasks('balanced', request, relaxedSet, goalSeedTasks);
+  const aggressiveData = buildVariantTasks('aggressive', request, relaxedSet, goalSeedTasks);
 
   const weeklyLoad: WeeklyLoadItem[] = WEEK_STARTS.map((weekStart, idx) => {
     const capBoost = idx === 0 && relaxedSet.has(MUS_ASSUMPTION_DAILY_CAP) ? 60 : 0;
@@ -1358,7 +1647,7 @@ export function simulateLocalPareto(
     },
     {
       key: 'balanced',
-      label: '均衡推荐',
+      label: '均衡推进',
       summary: `贴合每周 ${request.weeklyAvailableMinutes} 分钟可用时长，兼顾交付节奏与 ${balancedData.bufferDays} 天余量`,
       estimatedFinishDate: balancedData.estimatedFinishDate,
       peakWeeklyMinutes: balancedData.peakWeeklyMinutes,
@@ -1428,7 +1717,7 @@ const FIELD_LABEL_MAP: Record<string, string> = {
 
 const VARIANT_DEFAULT_LABELS: Record<ParetoVariantKey, string> = {
   conservative: '稳健保底',
-  balanced: '均衡推荐',
+  balanced: '均衡推进',
   sprint: '提速冲刺',
   aggressive: '提速冲刺',
 };
@@ -1547,7 +1836,7 @@ function normalizeMusConflict(raw: unknown): MusConflictSet | null {
   });
 
   return {
-    summary: String(obj.summary ?? '存在不可满足的硬约束冲突核（MUS）'),
+    summary: String(obj.summary ?? '多项排期条件同时收紧，当前时段内无法排下全部任务'),
     minimal: Boolean(obj.minimal ?? true),
     coreSize:
       typeof obj.coreSize === 'number' ? obj.coreSize : involves.length,
@@ -1759,57 +2048,57 @@ function buildBackendProposalGuardrails(
   const checks: GuardrailCheckItem[] = [
     {
       id: 'schema_contract',
-      label: 'Schema 契约校验',
+      label: '计划结构与格式校验',
       tier: 'L0',
       status: 'pass',
-      message: '全部 STAGE/TASK 指令与字段类型已通过服务端 Pydantic 共享契约校验',
+      message: '全部阶段与任务字段格式均已通过服务端规范校验',
     },
     {
       id: 'no_delete_guard',
-      label: '禁删保护红线',
+      label: '防误删保护规则',
       tier: 'L3',
       status: hasDelete ? 'blocked' : 'pass',
       message: hasDelete
-        ? '检测到未授权 DELETE 删除指令，触发 L3 不可绕过硬拦截'
-        : '零破坏性删除操作，历史任务与审计证据链保持完整',
+        ? '检测到未授权的删除操作，已触发安全保护拦截'
+        : '不包含破坏性删除操作，历史任务与记录保持完整',
     },
     {
       id: 'completed_lock',
-      label: '已完成任务强锁',
+      label: '已完成进度锁定',
       tier: 'L3',
       status: hasCompletedMutation ? 'blocked' : 'pass',
       message: hasCompletedMutation
-        ? '检测到对 COMPLETED 已完成任务的改写尝试，触发 L3 强锁拦截'
-        : '全部 COMPLETED 已完成任务均锁定为 KEEP，零历史回写风险',
+        ? '检测到对已完成任务的改写尝试，已触发防回写保护'
+        : '所有已完成进度已锁定，不会改写既有完成记录',
     },
     {
       id: 'dag_acyclic_depth',
-      label: 'DAG 无环与深度 ≤ 2',
+      label: '任务依赖与层级校验',
       tier: 'L2',
       status: dagIssue ? 'blocked' : 'pass',
       message:
         dagIssue ??
-        '依赖图拓扑无环且子任务层级深度 ≤ 2，满足 CP-SAT 求解前置条件',
+        '任务先后顺序无循环且子任务层级清晰，满足自动排期要求',
     },
     {
       id: 'q1_weekly_capacity',
-      label: 'Q1 周容量负荷红线',
+      label: '每周精力负荷校验',
       tier: 'L1',
       status: isStale ? 'warn' : 'pass',
       message: isStale
-        ? '当前提案基线已落后目标最新版本（isStale），确认写入时将触发 409 三方 Rebase'
+        ? '当前方案基线已落后最新计划版本，确认前需先同步最新差异'
         : peakWeekLoad > 0
-          ? `服务端已校验周容量红线，峰值周规划工时 ${peakWeekLoad}m 处于合规区间`
-          : '已通过服务端 Q1 周容量负荷校验',
+          ? `周峰值规划时长 ${peakWeekLoad} 分钟处于合理区间`
+          : '已通过每周精力负荷校验',
     },
     {
       id: 'prompt_injection_guard',
-      label: '指令注入与越权隔离',
+      label: '数据边界与安全隔离',
       tier: 'L2',
       status: suspiciousInjection ? 'warn' : 'pass',
       message: suspiciousInjection
-        ? '检测到可疑文本片段，请人工复核提案理由与摘要后再确认'
-        : '所有变更均严格隔离在当前登录用户与所属 goalId 作用域内',
+        ? '检测到异常文本片段，请人工复核调整理由后再确认'
+        : '所有调整均严格限定在当前目标与个人工作空间内',
     },
   ];
 
@@ -1940,12 +2229,12 @@ export function normalizeProposalOut(
       typeof d.reason === 'string' && d.reason.trim()
         ? d.reason
         : lockedKeep
-          ? '已完成任务受 L3 保护红线强制锁定（KEEP）'
+          ? '已完成进度已锁定，保持原记录不变'
           : operation === 'KEEP'
             ? '当前任务排程保持不变'
             : operation === 'ADD'
-              ? '提案建议新增任务节点'
-              : '提案建议调整任务排期或工时';
+              ? '确认单建议新增任务项'
+              : '确认单建议调整任务排期或时长';
 
     diffs.push({
       taskId,
@@ -2295,7 +2584,7 @@ function normalizeGoalTimelineResponse(
         actor: (f.actor === 'CONFIRMATION' ? 'CONFIRMATION' : 'USER') as
           | 'USER'
           | 'CONFIRMATION',
-        label: String(f.label ?? `版本 sv-${revision}`),
+        label: String(f.label ?? formatHumanVersion(undefined, revision)),
         summary: String(f.summary ?? ''),
         changedCount: Number(f.changedCount ?? 0),
         createdAt:
@@ -2458,6 +2747,72 @@ export async function simulatePareto(
 }
 
 export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxProposalDto {
+  const safeGoalId = goalId || DEFAULT_GOAL_ID;
+  if (safeGoalId !== DEFAULT_GOAL_ID && DEMO_GOAL_TASKS[safeGoalId]) {
+    const goalTasks = DEMO_GOAL_TASKS[safeGoalId];
+    const completedCount = goalTasks.filter((t) => t.status === 'COMPLETED').length;
+    const diffs: ProposalDiffItem[] = goalTasks.map((seed, idx) => {
+      if (seed.status === 'COMPLETED') {
+        return {
+          taskId: seed.taskId,
+          stageId: seed.stageId,
+          stageTitle: seed.stageTitle,
+          title: seed.title,
+          status: 'COMPLETED',
+          operation: 'KEEP',
+          lockedKeep: true,
+          reason: '已完成进度已锁定，自动保留既有记录',
+          fieldChanges: [],
+          oldDueDate: seed.dueDate,
+          newDueDate: seed.dueDate,
+          oldMinutes: seed.plannedMinutes,
+          newMinutes: seed.plannedMinutes,
+        };
+      }
+      const nextDate = addDaysIso(seed.dueDate, idx % 2 === 0 ? 3 : 2);
+      const nextMinutes = roundToFive(seed.plannedMinutes * 1.15);
+      return {
+        taskId: seed.taskId,
+        stageId: seed.stageId,
+        stageTitle: seed.stageTitle,
+        title: seed.title,
+        status: seed.status,
+        operation: 'UPDATE',
+        lockedKeep: false,
+        reason: '均衡推进方案平滑单周峰值并补足专注缓冲时长',
+        fieldChanges: [
+          { field: 'dueDate', label: '截止日期', before: seed.dueDate, after: nextDate },
+          {
+            field: 'plannedMinutes',
+            label: '预计时长(分)',
+            before: seed.plannedMinutes,
+            after: nextMinutes,
+          },
+        ],
+        oldDueDate: seed.dueDate,
+        newDueDate: nextDate,
+        oldMinutes: seed.plannedMinutes,
+        newMinutes: nextMinutes,
+      };
+    });
+    const goalTitle =
+      DEMO_GOALS.find((g) => g.goalId === safeGoalId)?.title ?? '当前目标';
+    const proposal: GlassboxProposalDto = {
+      proposalId: `prop_gb_${safeGoalId}_01`,
+      goalId: safeGoalId,
+      sourceVersion: 'sv-5',
+      currentGoalVersion: 'sv-5',
+      proposalRevision: 1,
+      status: 'PENDING_REVIEW',
+      summary: `「${goalTitle}」均衡推进确认单：平滑高载周峰值并锁定 ${completedCount} 项已完成进度`,
+      createdAt: '2027-01-02T14:58:00Z',
+      diffs,
+      guardrails: buildGuardrailEvaluation(diffs, 300),
+    };
+    proposalMemoryStore.set(proposal.proposalId, proposal);
+    return proposal;
+  }
+
   const diffs: ProposalDiffItem[] = [
     {
       taskId: 'task_1',
@@ -2467,7 +2822,7 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       status: 'COMPLETED',
       operation: 'KEEP',
       lockedKeep: true,
-      reason: '已完成任务已自动锁定，保留既有完成记录',
+      reason: '已完成进度已锁定，自动保留既有完成记录',
       fieldChanges: [],
       oldDueDate: '2027-01-05',
       newDueDate: '2027-01-05',
@@ -2482,7 +2837,7 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       status: 'COMPLETED',
       operation: 'KEEP',
       lockedKeep: true,
-      reason: '已完成任务已自动锁定，保留执行记录',
+      reason: '已完成进度已锁定，保留执行记录',
       fieldChanges: [],
       oldDueDate: '2027-01-07',
       newDueDate: '2027-01-07',
@@ -2500,7 +2855,7 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       reason: '原排期单日负载过高，结合历史节奏纠偏顺延 3 天并补足专注时长',
       fieldChanges: [
         { field: 'dueDate', label: '截止日期', before: '2027-01-08', after: '2027-01-11' },
-        { field: 'plannedMinutes', label: '预计时长(m)', before: 150, after: 185 },
+        { field: 'plannedMinutes', label: '预计时长(分)', before: 150, after: 185 },
       ],
       oldDueDate: '2027-01-08',
       newDueDate: '2027-01-11',
@@ -2515,10 +2870,10 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       status: 'IN_PROGRESS',
       operation: 'UPDATE',
       lockedKeep: false,
-      reason: '均衡方案平滑第 2 周峰值，为关键能力留出 2 天缓冲余量',
+      reason: '均衡推进方案平滑第 2 周峰值，为关键能力留出 2 天缓冲余量',
       fieldChanges: [
         { field: 'dueDate', label: '截止日期', before: '2027-01-12', after: '2027-01-15' },
-        { field: 'plannedMinutes', label: '预计时长(m)', before: 120, after: 145 },
+        { field: 'plannedMinutes', label: '预计时长(分)', before: 120, after: 145 },
       ],
       oldDueDate: '2027-01-12',
       newDueDate: '2027-01-15',
@@ -2553,7 +2908,7 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
       reason: '针对受阻任务自动补充低门槛起步任务，降低启动摩擦',
       fieldChanges: [
         { field: 'dueDate', label: '截止日期', before: null, after: '2027-01-09' },
-        { field: 'plannedMinutes', label: '预计时长(m)', before: null, after: 15 },
+        { field: 'plannedMinutes', label: '预计时长(分)', before: null, after: 15 },
       ],
       newDueDate: '2027-01-09',
       newMinutes: 15,
@@ -2562,12 +2917,12 @@ export function getDefaultDemoProposal(goalId = DEFAULT_GOAL_ID): GlassboxPropos
 
   const proposal: GlassboxProposalDto = {
     proposalId: 'prop_gb_demo_01',
-    goalId,
+    goalId: safeGoalId,
     sourceVersion: 'sv-5',
     currentGoalVersion: 'sv-5',
     proposalRevision: 1,
     status: 'PENDING_REVIEW',
-    summary: '均衡排期修订提案：平滑第 2 周过载并保留 2 项已完成任务',
+    summary: '均衡推进确认单：平滑第 2 周过载并锁定 2 项已完成进度',
     createdAt: '2027-01-02T14:58:00Z',
     diffs,
     guardrails: buildGuardrailEvaluation(diffs, 300),
@@ -2609,13 +2964,16 @@ function buildLocalProposalFromSimulation(
       }
     }
 
+    const variantLabel =
+      VARIANT_DEFAULT_LABELS[normalizeParetoVariantKey(body.variantKey)] ??
+      '均衡推进';
     const reason = isCompleted
-      ? '已完成任务触发 L3 强锁策略，沙盘变更自动强制保留（KEEP）'
+      ? '已完成进度已锁定，自动保持原记录不变'
       : operation === 'UPDATE'
-        ? `来自沙盘「${body.variantKey}」帕累托最优解重排`
+        ? `来自「${variantLabel}」排期方案优化`
         : operation === 'ADD'
-          ? '沙盘方案新增任务节点'
-          : '当前排程已满足容量与依赖约束，无需调整';
+          ? '推演方案建议新增任务项'
+          : '当前排程已满足时间与顺序要求，保持不变';
 
     return {
       taskId: task.taskId,
@@ -2641,12 +2999,16 @@ function buildLocalProposalFromSimulation(
     currentGoalVersion: body.sourceVersion || 'sv-5',
     proposalRevision: 1,
     status: 'PENDING_REVIEW',
-    summary: body.summary || `时间坍缩沙盘「${body.variantKey}」待审提案`,
+    summary:
+      body.summary ||
+      `排期推演「${VARIANT_DEFAULT_LABELS[normalizeParetoVariantKey(body.variantKey)] ?? '均衡推进'}」安全确认单`,
     createdAt: new Date().toISOString(),
     diffs,
     guardrails: buildGuardrailEvaluation(diffs, 300),
   };
 
+  supersedePendingProposalsForGoal(goalId, proposalId);
+  appliedProposalIdsByGoal.delete(goalId);
   proposalMemoryStore.set(proposalId, proposal);
   return proposal;
 }
@@ -2715,7 +3077,7 @@ function confirmLocalProposal(
     throw new GlassboxConflictError(
       proposalId,
       'SOURCE_VERSION_CONFLICT',
-      `目标版本已由 ${payload.sourceVersion} 推进至 ${incrementSourceVersion(payload.sourceVersion)}，请执行三方 Rebase 冲突合并。`,
+      `目标计划已由${formatHumanVersion(payload.sourceVersion)}推进至${formatHumanVersion(incrementSourceVersion(payload.sourceVersion))}，请先合并差异后再确认。`,
     );
   }
 
@@ -2775,6 +3137,8 @@ function confirmLocalProposal(
   idempotencyCache.set(cacheKey, response);
   const stored = proposalMemoryStore.get(proposalId);
   if (stored) {
+    supersedePendingProposalsForGoal(stored.goalId, proposalId);
+    appliedProposalIdsByGoal.set(stored.goalId, proposalId);
     proposalMemoryStore.set(proposalId, {
       ...stored,
       status: 'APPLIED',
@@ -3231,7 +3595,7 @@ function buildLocalRollbackProposal(goalId: string, targetRevision: number): Gla
         status: 'COMPLETED',
         operation: 'KEEP',
         lockedKeep: true,
-        reason: `回滚至 sv-${clampedRev} 期间触发 L3 已完成强锁，强制保留已完成任务及既有执行日志`,
+        reason: `回滚至${formatHumanVersion(undefined, clampedRev)}期间已自动锁定已完成任务，完整保留既有执行记录`,
         fieldChanges: [],
         oldDueDate: currentTask.dueDate,
         newDueDate: currentTask.dueDate,
@@ -3252,7 +3616,7 @@ function buildLocalRollbackProposal(goalId: string, targetRevision: number): Gla
         status: currentTask.status,
         operation: 'UPDATE',
         lockedKeep: false,
-        reason: `该任务晚于 sv-${clampedRev} 新增，安全回滚将其移出主排程窗口而不执行物理删除（遵守 L3 禁删保护）`,
+        reason: `该任务晚于${formatHumanVersion(undefined, clampedRev)}新增，安全回滚将其移出主排程窗口而不执行删除`,
         fieldChanges: [
           {
             field: 'dueDate',
@@ -3311,8 +3675,8 @@ function buildLocalRollbackProposal(goalId: string, targetRevision: number): Gla
       operation: hasChange ? 'UPDATE' : 'KEEP',
       lockedKeep: false,
       reason: hasChange
-        ? `逆向对齐至历史快照 sv-${clampedRev} 的时间与工时基线`
-        : `与历史版本 sv-${clampedRev} 保持一致，无需变更`,
+        ? `逆向对齐至历史快照（${formatHumanVersion(undefined, clampedRev)}）的时间与时长基线`
+        : `与历史版本（${formatHumanVersion(undefined, clampedRev)}）保持一致，无需变更`,
       fieldChanges,
       oldDueDate: currentTask.dueDate,
       newDueDate: historic.dueDate,
@@ -3328,12 +3692,14 @@ function buildLocalRollbackProposal(goalId: string, targetRevision: number): Gla
     currentGoalVersion: 'sv-6',
     proposalRevision: 1,
     status: 'PENDING_REVIEW',
-    summary: `安全回滚提案：将当前计划 sv-6 对齐至历史快照 sv-${clampedRev}（强制保留全部已完成任务）`,
+    summary: `安全回滚确认单：将当前计划（第 6 版排期）对齐至${formatHumanVersion(undefined, clampedRev)}（自动保留全部已完成进度）`,
     createdAt: new Date().toISOString(),
     diffs,
     guardrails: buildGuardrailEvaluation(diffs, 300),
   };
 
+  supersedePendingProposalsForGoal(goalId, proposalId);
+  appliedProposalIdsByGoal.delete(goalId);
   proposalMemoryStore.set(proposalId, proposal);
   return proposal;
 }
@@ -3355,3 +3721,200 @@ export async function createRollbackProposal(
     (raw) => normalizeProposalOut(raw, safeGoalId),
   );
 }
+
+function normalizeGoalCapsuleItem(raw: unknown): GoalCapsuleItem | null {
+  const item = asRecord(raw);
+  if (!item) return null;
+  const goalId =
+    typeof item.goalId === 'string' && item.goalId.trim()
+      ? item.goalId.trim()
+      : typeof item.id === 'string' && item.id.trim()
+        ? item.id.trim()
+        : '';
+  if (!goalId) return null;
+  const rawTitle = typeof item.title === 'string' ? item.title : '未命名目标';
+  const title = stripLegacyDemoPrefix(rawTitle);
+  const category =
+    typeof item.category === 'string' && item.category.trim()
+      ? item.category.trim()
+      : '综合';
+  const status =
+    typeof item.status === 'string' && item.status.trim()
+      ? item.status.trim()
+      : 'ACTIVE';
+
+  return {
+    goalId,
+    title,
+    category,
+    status,
+    dueDate: sanitizeIsoDate(item.dueDate),
+    weeklyAvailableMinutes:
+      typeof item.weeklyAvailableMinutes === 'number' &&
+      Number.isFinite(item.weeklyAvailableMinutes)
+        ? item.weeklyAvailableMinutes
+        : undefined,
+    completedTaskCount:
+      typeof item.completedTaskCount === 'number' &&
+      Number.isFinite(item.completedTaskCount)
+        ? item.completedTaskCount
+        : undefined,
+    totalTaskCount:
+      typeof item.totalTaskCount === 'number' &&
+      Number.isFinite(item.totalTaskCount)
+        ? item.totalTaskCount
+        : undefined,
+  };
+}
+
+export async function listGoals(
+  options?: GlassboxRequestOptions,
+): Promise<GoalCapsuleItem[]> {
+  assertNotAborted(options?.signal);
+  const useDemo = options?.demoMode ?? resolveDefaultDemoMode();
+  if (useDemo) {
+    return DEMO_GOALS.map((g) => ({ ...g }));
+  }
+
+  try {
+    const response = await fetch('/api/v1/goals', {
+      method: 'GET',
+      credentials: 'include',
+      headers: buildAuthHeaders({ method: 'GET' }),
+      signal: options?.signal,
+    });
+    if (!response.ok) return [];
+    const raw = (await response.json()) as unknown;
+    const list = Array.isArray(raw)
+      ? raw
+      : Array.isArray(asRecord(raw)?.items)
+        ? (asRecord(raw)?.items as unknown[])
+        : [];
+    return list
+      .map(normalizeGoalCapsuleItem)
+      .filter((item): item is GoalCapsuleItem => item !== null);
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    return [];
+  }
+}
+
+export async function getLatestPendingProposal(
+  goalId: string,
+  options?: GlassboxRequestOptions,
+): Promise<GlassboxProposalDto | null> {
+  assertNotAborted(options?.signal);
+  const safeGoalId = goalId || DEFAULT_GOAL_ID;
+  const useDemo = options?.demoMode ?? resolveDefaultDemoMode();
+
+  if (useDemo) {
+    const allForGoal = Array.from(proposalMemoryStore.values()).filter(
+      (p) => p.goalId === safeGoalId,
+    );
+    const pendingForGoal = allForGoal.filter(
+      (p) => p.status === 'PENDING_REVIEW',
+    );
+    if (pendingForGoal.length > 0) {
+      return pendingForGoal[pendingForGoal.length - 1];
+    }
+    // If user already confirmed/applied a proposal for this goal in session, do not respawn a stale pending one
+    if (
+      appliedProposalIdsByGoal.has(safeGoalId) ||
+      allForGoal.some((p) => p.status === 'APPLIED')
+    ) {
+      return null;
+    }
+    return getDefaultDemoProposal(safeGoalId);
+  }
+
+  try {
+    const response = await fetch(
+      `/api/v1/goals/${encodeURIComponent(safeGoalId)}/proposals?status=PENDING_REVIEW&limit=1`,
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: buildAuthHeaders({ method: 'GET' }),
+        signal: options?.signal,
+      },
+    );
+    if (!response.ok) return null;
+    const raw = (await response.json()) as unknown;
+    const list = Array.isArray(raw)
+      ? raw
+      : Array.isArray(asRecord(raw)?.items)
+        ? (asRecord(raw)?.items as unknown[])
+        : [];
+    if (list.length === 0) return null;
+    return normalizeProposalOut(list[0], safeGoalId);
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    return null;
+  }
+}
+
+export async function getGoalLiveMetrics(
+  goalId: string,
+  options?: GlassboxRequestOptions,
+): Promise<GoalLiveMetrics> {
+  assertNotAborted(options?.signal);
+  const safeGoalId = goalId || DEFAULT_GOAL_ID;
+  const useDemo = options?.demoMode ?? resolveDefaultDemoMode();
+
+  if (useDemo) {
+    const tasks = getDemoTasksForGoal(safeGoalId);
+    const completedLockedCount = tasks.filter(
+      (t) => t.status === 'COMPLETED',
+    ).length;
+    return {
+      goalId: safeGoalId,
+      completedLockedCount,
+      totalTaskCount: tasks.length,
+      currentRevision: 6,
+    };
+  }
+
+  try {
+    const response = await fetch(
+      `/api/v1/goals/${encodeURIComponent(safeGoalId)}`,
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: buildAuthHeaders({ method: 'GET' }),
+        signal: options?.signal,
+      },
+    );
+    if (!response.ok) {
+      return {
+        goalId: safeGoalId,
+        completedLockedCount: 0,
+        totalTaskCount: 0,
+      };
+    }
+    const raw = asRecord(await response.json());
+    const tasks = Array.isArray(raw?.tasks) ? raw.tasks : [];
+    const completedLockedCount = tasks.filter((entry) => {
+      const rec = asRecord(entry);
+      return rec?.status === 'COMPLETED';
+    }).length;
+    const goalObj = asRecord(raw?.goal);
+    const currentRevision =
+      typeof goalObj?.sourceVersion === 'string'
+        ? parseSourceRevision(goalObj.sourceVersion)
+        : undefined;
+    return {
+      goalId: safeGoalId,
+      completedLockedCount,
+      totalTaskCount: tasks.length,
+      currentRevision,
+    };
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    return {
+      goalId: safeGoalId,
+      completedLockedCount: 0,
+      totalTaskCount: 0,
+    };
+  }
+}
+
+export const getGoalLockedSummary = getGoalLiveMetrics;

@@ -422,3 +422,21 @@ export interface GlassboxRequestOptions {
   demoMode?: boolean;
   signal?: AbortSignal;
 }
+
+export interface GoalCapsuleItem {
+  goalId: string;
+  title: string;
+  category: string;
+  status: string;
+  dueDate?: string | null;
+  weeklyAvailableMinutes?: number;
+  completedTaskCount?: number;
+  totalTaskCount?: number;
+}
+
+export interface GoalLiveMetrics {
+  goalId: string;
+  completedLockedCount: number;
+  totalTaskCount: number;
+  currentRevision?: number;
+}

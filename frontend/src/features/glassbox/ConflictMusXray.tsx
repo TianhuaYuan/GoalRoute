@@ -25,9 +25,9 @@ function cn(...inputs: ClassValue[]) {
 const IS_JSDOM =
   typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent);
 
-const DISSOLVE_DURATION_MS = 260;
-const NODE_HEIGHT = 52;
-const NODE_GAP = 10;
+const DISSOLVE_DURATION_MS = 280;
+const NODE_HEIGHT = 64;
+const NODE_GAP = 12;
 const NODE_PITCH = NODE_HEIGHT + NODE_GAP;
 const PLAN_LETTERS = ['A', 'B', 'C', 'D'] as const;
 const MAX_XRAY_ASSUMPTION_CHIPS = 3;
@@ -172,7 +172,7 @@ function extractTaskNodeInfo(
       specId,
       displayTitle: `${shortDate} 当日排期`,
       subtitle: '日程槽位',
-      fullTooltip: `${specId} · ${linkedItems[0]?.descriptor ?? ''}`.trim(),
+      fullTooltip: `${shortDate} 当日排期 · ${linkedItems[0]?.descriptor ?? ''}`.trim(),
       isDateNode: true,
       linkedAssumptions,
       activeConflictCount,
@@ -191,15 +191,12 @@ function extractTaskNodeInfo(
     };
   }
 
-  // 1. Prefer real task titles captured from goal simulation variants
   let resolvedName: string | null = taskTitleMap?.[specId]?.trim() || null;
 
-  // 2. Fallback to clean built-in demo catalog titles (for demo task_1..task_8)
   if (!resolvedName) {
     resolvedName = resolveKnownDemoTaskTitle(specId);
   }
 
-  // 3. Fallback to strict positional 1-to-1 quoted title match in descriptor
   if (!resolvedName) {
     for (const item of linkedItems) {
       const quoted = extractQuotedNames(item.descriptor);
@@ -219,22 +216,15 @@ function extractTaskNodeInfo(
     }
   }
 
-  const compactId = truncateMiddle(specId, 9, 4);
-  const displayTitle = resolvedName
-    ? resolvedName
-    : specId.startsWith('task_') || specId.startsWith('task-')
-      ? `任务 ${compactId}`
-      : compactId;
+  const displayTitle = resolvedName ?? '关联核心任务';
 
   return {
     specId,
     displayTitle,
-    subtitle: resolvedName
-      ? `涉及 ${linkedAssumptions.length} 项约束`
-      : `关联 ${linkedAssumptions.length} 项约束`,
+    subtitle: `涉及 ${linkedAssumptions.length} 项约束`,
     fullTooltip: resolvedName
-      ? `${resolvedName} (${specId})`
-      : `${specId}${linkedItems[0]?.descriptor ? ` · ${linkedItems[0].descriptor}` : ''}`,
+      ? `${resolvedName}${linkedItems[0]?.descriptor ? ` · ${linkedItems[0].descriptor}` : ''}`
+      : linkedItems[0]?.descriptor ?? '关联核心任务',
     isDateNode: false,
     linkedAssumptions,
     activeConflictCount,
@@ -286,7 +276,7 @@ function buildCausalGraph(
   const rightCount = Math.max(constraintNodes.length, 1);
   const leftStackH = leftCount * NODE_HEIGHT + (leftCount - 1) * NODE_GAP;
   const rightStackH = rightCount * NODE_HEIGHT + (rightCount - 1) * NODE_GAP;
-  const svgHeight = Math.max(leftStackH, rightStackH, 114);
+  const svgHeight = Math.max(leftStackH, rightStackH, 140);
   const leftOffset = (svgHeight - leftStackH) / 2;
   const rightOffset = (svgHeight - rightStackH) / 2;
 
@@ -315,7 +305,7 @@ function buildCausalGraph(
     for (const sid of specs) {
       const ly = leftYMap.get(sid);
       if (ly === undefined) continue;
-      const path = `M 2 ${ly} C 58 ${ly}, 82 ${ry}, 138 ${ry}`;
+      const path = `M 8 ${ly} C 56 ${ly}, 84 ${ry}, 132 ${ry}`;
       edges.push({
         id: `${sid}::${cNode.item.assumptionId}`,
         specId: sid,
@@ -417,7 +407,7 @@ export function ConflictMusXray({
     return [
       `冲突核收敛：共 ${conflict.coreSize} 条核心硬约束`,
       conflict.minimal
-        ? '已验证为最小不可满足集合（删去任意一条即可恢复可行）'
+        ? '已验证为最小冲突集合（放宽任意一条即可恢复可行）'
         : '当前冲突集合可进一步收缩',
     ];
   }, [musSteps, conflict.coreSize, conflict.minimal]);
@@ -428,15 +418,15 @@ export function ConflictMusXray({
       aria-label="冲突透视：为什么排不下"
       animate={
         isDissolving
-          ? { opacity: 0.16, scale: 0.985 }
+          ? { opacity: 0.14, scale: 0.985 }
           : { opacity: 1, scale: 1 }
       }
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className={cn('rounded-xl border p-5 sm:p-6', className)}
+      transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+      className={cn('rounded-[12px] border p-5 sm:p-6', className)}
       style={{
-        backgroundColor: 'var(--gb-surface)',
-        borderColor:
-          'color-mix(in oklch, var(--gb-crimson) 28%, var(--gb-border))',
+        backgroundColor: 'var(--bg-surface)',
+        borderColor: 'var(--gr-rose-border)',
+        boxShadow: 'var(--gr-shadow-card)',
       }}
     >
       {/* 1. Calm Human Heading & Summary */}
@@ -444,43 +434,49 @@ export function ConflictMusXray({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <AlertTriangle
-              className="h-4 w-4 shrink-0"
-              style={{ color: 'var(--gb-crimson)' }}
+              className="h-5 w-5 shrink-0"
+              style={{ color: 'var(--gr-rose)' }}
             />
             <h3
-              className="text-[15px] font-semibold tracking-tight"
-              style={{ color: 'var(--gb-text)' }}
+              className="text-[20px] font-semibold tracking-tight"
+              style={{ color: 'var(--gr-ink-1)' }}
             >
               冲突透视：为什么排不下
             </h3>
             <span
-              className="gb-nums inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
+              className="gr-gb-nums inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-medium"
               style={{
-                backgroundColor: 'var(--gb-crimson-soft)',
-                borderColor:
-                  'color-mix(in oklch, var(--gb-crimson) 32%, transparent)',
-                color: 'var(--gb-crimson)',
+                backgroundColor: 'color-mix(in srgb, var(--gr-rose) 4%, var(--bg-surface))',
+                borderColor: 'var(--gr-rose-border)',
+                color: 'var(--gr-rose)',
               }}
             >
-              {conflict.coreSize} 项约束冲突
+              冲突根源 · {conflict.coreSize} 项
             </span>
             {relaxedCoreCount > 0 && (
               <span
-                className="gb-nums inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                className="gr-gb-nums inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-medium"
                 style={{
-                  backgroundColor: 'var(--gb-emerald-soft)',
-                  borderColor:
-                    'color-mix(in oklch, var(--gb-emerald) 32%, transparent)',
-                  color: 'var(--gb-emerald)',
+                  backgroundColor: 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
+                  borderColor: 'var(--gr-emerald-border)',
+                  color: 'var(--gr-emerald)',
                 }}
               >
                 已放宽 {relaxedCoreCount}/{conflict.involves.length}
               </span>
             )}
+            {xray && (
+              <span
+                className="gr-gb-xray-badge gr-gb-nums inline-flex items-center rounded-md px-2.5 py-0.5 text-[13px] font-medium"
+                data-testid="conflict-xray-badge"
+              >
+                MUS 核 {conflict.coreSize} 项 · 删除过滤 {resolvedMusSteps.length} 步
+              </span>
+            )}
           </div>
           <p
-            className="mt-1.5 text-[13px] leading-relaxed"
-            style={{ color: 'var(--gb-text-secondary)' }}
+            className="mt-2 text-[14.5px] leading-[1.65]"
+            style={{ color: 'var(--gr-ink-2)' }}
           >
             {conflict.summary}
           </p>
@@ -489,14 +485,14 @@ export function ConflictMusXray({
         <div className="flex shrink-0 items-center gap-2">
           {busy && (
             <span
-              className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px] font-medium"
               style={{
-                backgroundColor: 'var(--gb-surface-subtle)',
-                borderColor: 'var(--gb-border)',
-                color: 'var(--gb-text-secondary)',
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--gr-border-strong)',
+                color: 'var(--gr-ink-2)',
               }}
             >
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin" />
               <span>{isDissolving ? '正在解套重排…' : '正在重算…'}</span>
             </span>
           )}
@@ -506,45 +502,50 @@ export function ConflictMusXray({
               type="button"
               onClick={onResetRelaxations}
               disabled={busy}
-              className="gb-btn-ghost px-3 py-1.5 text-xs"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-[8px] border px-3 py-1.5 text-[13px] font-medium transition-colors',
+                busy
+                  ? 'cursor-not-allowed border-[var(--gr-border)] bg-[var(--bg-elevated)] text-[var(--gr-ink-3)]'
+                  : 'cursor-pointer border-[var(--gr-border-strong)] bg-[var(--bg-surface)] text-[var(--gr-ink-1)] hover:bg-[var(--gr-surface-hover)]',
+              )}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4" />
               <span>恢复原始约束</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 2. Easter Egg ②: Two-Column Breathing Crimson Causal Graph */}
+      {/* 2. Elevated Crimson Pulse Causal Lines: Two-Column Causal Graph */}
       <div
         className="mt-5 border-t pt-5"
-        style={{ borderColor: 'var(--gb-border)' }}
+        style={{ borderColor: 'var(--gr-border)' }}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-xs font-medium"
-            style={{ color: 'var(--gb-text-secondary)' }}
+            className="text-[14.5px] font-medium"
+            style={{ color: 'var(--gr-ink-1)' }}
           >
-            冲突因果连线（悬停任意任务或约束可聚焦对应红线）
+            冲突因果连线（悬停任意任务或限制条件可高亮对应红线）
           </span>
-          <div className="flex items-center gap-4 text-[11px]">
+          <div className="flex items-center gap-4 text-[13px]">
             <span
               className="inline-flex items-center gap-1.5"
-              style={{ color: 'var(--gb-text-muted)' }}
+              style={{ color: 'var(--gr-ink-2)' }}
             >
               <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--gb-causal-stroke)' }}
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: 'var(--gr-rose)' }}
               />
               冲突路径
             </span>
             <span
               className="inline-flex items-center gap-1.5"
-              style={{ color: 'var(--gb-text-muted)' }}
+              style={{ color: 'var(--gr-ink-2)' }}
             >
               <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--gb-emerald)' }}
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: 'var(--gr-emerald)' }}
               />
               已放宽
             </span>
@@ -552,19 +553,19 @@ export function ConflictMusXray({
         </div>
 
         {/* Column Titles */}
-        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_116px_minmax(0,1fr)]">
+        <div className="mb-2.5 grid grid-cols-[minmax(0,1fr)_80px_minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_124px_minmax(0,1fr)]">
           <span
-            className="text-[11px] font-medium"
-            style={{ color: 'var(--gb-text-muted)' }}
+            className="text-[13px] font-medium"
+            style={{ color: 'var(--gr-ink-2)' }}
           >
             涉及任务（{graph.taskNodes.length}）
           </span>
-          <span className="sr-only">因果连线</span>
+          <span aria-hidden="true" />
           <span
-            className="text-right text-[11px] font-medium"
-            style={{ color: 'var(--gb-text-muted)' }}
+            className="text-left text-[13px] font-medium"
+            style={{ color: 'var(--gr-ink-2)' }}
           >
-            触发约束（{graph.constraintNodes.length}）
+            触发限制（{graph.constraintNodes.length}）
           </span>
         </div>
 
@@ -578,12 +579,12 @@ export function ConflictMusXray({
                 ? { opacity: 0, scale: 0.98 }
                 : { opacity: 1, scale: 1 }
             }
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_116px_minmax(0,1fr)]"
+            transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+            className="grid grid-cols-[minmax(0,1fr)_80px_minmax(0,1fr)] items-center sm:grid-cols-[minmax(0,1fr)_124px_minmax(0,1fr)]"
             style={{ minHeight: `${graph.svgHeight}px` }}
           >
             {/* Left Column: Task Nodes */}
-            <div className="flex flex-col justify-center gap-[10px]">
+            <div className="flex flex-col justify-center gap-[12px]">
               {graph.taskNodes.map((node) => {
                 const isDirectHover = hoveredSpecId === node.specId;
                 const isLinkedHover =
@@ -603,17 +604,17 @@ export function ConflictMusXray({
                     onMouseLeave={() => setHoveredSpecId(null)}
                     onFocus={() => setHoveredSpecId(node.specId)}
                     onBlur={() => setHoveredSpecId(null)}
-                    className="flex h-[52px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-left transition-all duration-150"
+                    className="flex h-[64px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-[10px] border px-3.5 text-left transition-all duration-150"
                     style={{
                       backgroundColor: isFocused
-                        ? 'var(--gb-surface-elevated)'
-                        : 'var(--gb-surface-subtle)',
+                        ? 'var(--bg-surface)'
+                        : 'var(--bg-elevated)',
                       borderColor: !hasLiveClash
-                        ? 'color-mix(in oklch, var(--gb-emerald) 38%, var(--gb-border))'
+                        ? 'var(--gr-emerald-border)'
                         : isFocused
-                          ? 'color-mix(in oklch, var(--gb-crimson) 62%, var(--gb-border))'
-                          : 'var(--gb-border)',
-                      opacity: isDimmed ? 0.42 : 1,
+                          ? 'var(--gr-rose)'
+                          : 'var(--gr-border-strong)',
+                      opacity: isDimmed ? 0.72 : 1,
                     }}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -621,20 +622,20 @@ export function ConflictMusXray({
                         className="h-4 w-4 shrink-0"
                         style={{
                           color: hasLiveClash
-                            ? 'var(--gb-crimson)'
-                            : 'var(--gb-emerald)',
+                            ? 'var(--gr-rose)'
+                            : 'var(--gr-emerald)',
                         }}
                       />
                       <div className="min-w-0">
                         <div
-                          className="truncate text-xs font-medium leading-tight"
-                          style={{ color: 'var(--gb-text)' }}
+                          className="truncate text-[14.5px] font-medium leading-tight"
+                          style={{ color: 'var(--gr-ink-1)' }}
                         >
                           {node.displayTitle}
                         </div>
                         <div
-                          className="gb-nums mt-0.5 truncate text-[10px]"
-                          style={{ color: 'var(--gb-text-muted)' }}
+                          className="gr-gb-nums mt-0.5 truncate text-[13px]"
+                          style={{ color: 'var(--gr-ink-2)' }}
                         >
                           {node.subtitle}
                         </div>
@@ -642,14 +643,14 @@ export function ConflictMusXray({
                     </div>
 
                     <span
-                      className="gb-nums shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                      className="gr-gb-nums shrink-0 rounded-full px-2 py-0.5 text-[13px] font-medium"
                       style={{
                         backgroundColor: hasLiveClash
-                          ? 'var(--gb-crimson-soft)'
-                          : 'var(--gb-emerald-soft)',
+                          ? 'color-mix(in srgb, var(--gr-rose) 4%, var(--bg-surface))'
+                          : 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))',
                         color: hasLiveClash
-                          ? 'var(--gb-crimson)'
-                          : 'var(--gb-emerald)',
+                          ? 'var(--gr-rose)'
+                          : 'var(--gr-emerald)',
                       }}
                     >
                       {hasLiveClash ? `${node.activeConflictCount} 处` : '已解'}
@@ -659,7 +660,7 @@ export function ConflictMusXray({
               })}
             </div>
 
-            {/* Center Bridge: Breathing Crimson Causal Bezier Lines */}
+            {/* Center Bridge: Elevated Dual-Layer Crimson Pulse Bezier Paths */}
             <div
               className="relative flex items-center justify-center"
               style={{ height: `${graph.svgHeight}px` }}
@@ -669,7 +670,7 @@ export function ConflictMusXray({
                 aria-label="任务与约束冲突因果连线图"
                 viewBox={`0 0 140 ${graph.svgHeight}`}
                 preserveAspectRatio="none"
-                className="h-full w-full overflow-visible select-none"
+                className="h-full w-full overflow-hidden select-none"
               >
                 {graph.edges.map((edge, idx) => {
                   const isFocused =
@@ -679,66 +680,87 @@ export function ConflictMusXray({
 
                   return (
                     <g key={edge.id}>
-                      {/* Subtle Base Rail */}
+                      {/* Layer 1: Soft Crimson Aura Rail */}
                       <path
                         d={edge.path}
                         fill="none"
                         stroke={
                           edge.isRelaxed
-                            ? 'var(--gb-emerald-soft)'
-                            : 'var(--gb-causal-rail)'
+                            ? 'var(--gr-emerald)'
+                            : 'var(--gr-rose)'
                         }
-                        strokeWidth={isFocused ? 5 : 2.8}
-                        strokeOpacity={isDimmed ? 0.12 : 1}
+                        strokeWidth={isFocused ? 7 : 4.5}
+                        strokeOpacity={
+                          edge.isRelaxed
+                            ? isDimmed
+                              ? 0.08
+                              : 0.16
+                            : isDimmed
+                              ? 0.08
+                              : isFocused
+                                ? 0.28
+                                : 0.16
+                        }
                       />
 
-                      {/* Flowing Breathing Crimson Path (or Calm Emerald when Relaxed) */}
+                      {/* Layer 2: Crisp Flowing Crimson Pulse Beam (or Calm Emerald when Relaxed) */}
                       {edge.isRelaxed ? (
                         <path
                           d={edge.path}
                           fill="none"
-                          stroke="var(--gb-emerald)"
-                          strokeWidth={isFocused ? 1.8 : 1.3}
-                          strokeDasharray="3 4"
-                          strokeOpacity={isDimmed ? 0.16 : 0.65}
+                          stroke="var(--gr-emerald)"
+                          strokeWidth={isFocused ? 2 : 1.5}
+                          strokeDasharray="4 4"
+                          strokeOpacity={isDimmed ? 0.25 : 0.8}
                         />
                       ) : (
-                        <path
-                          d={edge.path}
-                          data-causal-edge={edge.id}
-                          className={
-                            !IS_JSDOM && !isDimmed
-                              ? 'gb-causal-line'
-                              : undefined
-                          }
-                          fill="none"
-                          stroke="var(--gb-causal-stroke)"
-                          strokeWidth={isFocused ? 2.2 : 1.5}
-                          strokeDasharray="6 6"
-                          strokeLinecap="round"
-                          style={
-                            isDimmed
-                              ? { opacity: 0.14 }
-                              : isFocused
-                                ? { opacity: 0.98 }
+                        <>
+                          <path
+                            d={edge.path}
+                            fill="none"
+                            stroke="var(--gr-rose)"
+                            strokeWidth={isFocused ? 1.5 : 1}
+                            strokeOpacity={isDimmed ? 0.16 : 0.35}
+                          />
+                          <path
+                            d={edge.path}
+                            data-causal-edge={edge.id}
+                            className={
+                              !IS_JSDOM && !isDimmed
+                                ? 'gr-gb-causal-line'
                                 : undefined
-                          }
-                        />
+                            }
+                            fill="none"
+                            stroke="var(--gr-rose)"
+                            strokeWidth={isFocused ? 2.5 : 1.85}
+                            strokeDasharray="7 6"
+                            strokeLinecap="round"
+                            style={
+                              isDimmed
+                                ? { opacity: 0.2 }
+                                : isFocused
+                                  ? { opacity: 1 }
+                                  : undefined
+                            }
+                          />
+                        </>
                       )}
 
-                      {/* Soft Traveling Light Pulse along Active Crimson Line */}
+                      {/* Layer 3: Traveling Luminous Pulse Dot (cx=0, cy=0 required for SVG SMIL animateMotion; negative begin ensures mid-curve on frame 0) */}
                       {!IS_JSDOM &&
                         !edge.isRelaxed &&
                         !isDimmed &&
                         !isDissolving && (
                           <circle
-                            r={isFocused ? 3.2 : 2.3}
-                            fill="var(--gb-causal-stroke)"
-                            className="gb-causal-glow"
+                            cx={0}
+                            cy={0}
+                            r={isFocused ? 3.6 : 2.6}
+                            fill="var(--gr-rose)"
+                            className="gr-gb-causal-glow"
                           >
                             <animateMotion
-                              dur={isFocused ? '1.35s' : '2.3s'}
-                              begin={`${(idx % 4) * 0.35}s`}
+                              dur={isFocused ? '1.3s' : '2.1s'}
+                              begin={`-${((idx % 4) * 0.45 + 0.15).toFixed(2)}s`}
                               repeatCount="indefinite"
                               path={edge.path}
                             />
@@ -748,7 +770,7 @@ export function ConflictMusXray({
                   );
                 })}
 
-                {/* Gentle Breathing Glow Endpoints (Left & Right Anchors) */}
+                {/* Breathing Endpoint Halos (Left Anchors, centered transformBox) */}
                 {graph.leftYList.map((cy, idx) => {
                   const node = graph.taskNodes[idx];
                   if (!node) return null;
@@ -758,25 +780,33 @@ export function ConflictMusXray({
                       node.linkedAssumptions.includes(hoveredAssumptionId));
                   const isDimmed = hasActiveHover && !isFocused;
                   const live = node.activeConflictCount > 0;
+                  const color = live ? 'var(--gr-rose)' : 'var(--gr-emerald)';
                   return (
-                    <circle
-                      key={`l-dot-${node.specId}`}
-                      cx={2}
-                      cy={cy}
-                      r={isFocused ? 3.6 : 2.8}
-                      fill={
-                        live ? 'var(--gb-causal-stroke)' : 'var(--gb-emerald)'
-                      }
-                      className={
-                        !IS_JSDOM && live && !isDimmed
-                          ? 'gb-causal-glow'
-                          : undefined
-                      }
-                      opacity={isDimmed ? 0.2 : 0.95}
-                    />
+                    <g key={`l-dot-${node.specId}`} opacity={isDimmed ? 0.3 : 1}>
+                      {live && (
+                        <circle
+                          cx={8}
+                          cy={cy}
+                          r={isFocused ? 7.5 : 6}
+                          strokeWidth={1.5}
+                          style={{
+                            transformBox: 'fill-box',
+                            transformOrigin: 'center',
+                          }}
+                          className={!IS_JSDOM ? 'gr-gb-causal-ring' : undefined}
+                        />
+                      )}
+                      <circle
+                        cx={8}
+                        cy={cy}
+                        r={isFocused ? 3.8 : 3}
+                        fill={color}
+                      />
+                    </g>
                   );
                 })}
 
+                {/* Breathing Endpoint Halos (Right Anchors, centered transformBox clear of card icons) */}
                 {graph.rightYList.map((cy, idx) => {
                   const node = graph.constraintNodes[idx];
                   if (!node) return null;
@@ -786,29 +816,39 @@ export function ConflictMusXray({
                       node.item.specIds.includes(hoveredSpecId));
                   const isDimmed = hasActiveHover && !isFocused;
                   const live = !node.isRelaxed;
+                  const color = live ? 'var(--gr-rose)' : 'var(--gr-emerald)';
                   return (
-                    <circle
+                    <g
                       key={`r-dot-${node.item.assumptionId}`}
-                      cx={138}
-                      cy={cy}
-                      r={isFocused ? 3.6 : 2.8}
-                      fill={
-                        live ? 'var(--gb-causal-stroke)' : 'var(--gb-emerald)'
-                      }
-                      className={
-                        !IS_JSDOM && live && !isDimmed
-                          ? 'gb-causal-glow'
-                          : undefined
-                      }
-                      opacity={isDimmed ? 0.2 : 0.95}
-                    />
+                      opacity={isDimmed ? 0.3 : 1}
+                    >
+                      {live && (
+                        <circle
+                          cx={132}
+                          cy={cy}
+                          r={isFocused ? 7.5 : 6}
+                          strokeWidth={1.5}
+                          style={{
+                            transformBox: 'fill-box',
+                            transformOrigin: 'center',
+                          }}
+                          className={!IS_JSDOM ? 'gr-gb-causal-ring' : undefined}
+                        />
+                      )}
+                      <circle
+                        cx={132}
+                        cy={cy}
+                        r={isFocused ? 3.8 : 3}
+                        fill={color}
+                      />
+                    </g>
                   );
                 })}
               </svg>
             </div>
 
             {/* Right Column: Time Limit / Dependency Constraint Nodes */}
-            <div className="flex flex-col justify-center gap-[10px]">
+            <div className="flex flex-col justify-center gap-[12px]">
               {graph.constraintNodes.map((node) => {
                 const GroupIcon = node.meta.icon;
                 const isDirectHover =
@@ -834,17 +874,17 @@ export function ConflictMusXray({
                     }
                     onBlur={() => setHoveredAssumptionId(null)}
                     onClick={() => onToggleRelax(node.item.assumptionId)}
-                    className="flex h-[52px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-left transition-all duration-150 disabled:cursor-not-allowed"
+                    className="flex h-[64px] w-full cursor-pointer items-center justify-between gap-2.5 rounded-[10px] border px-3.5 text-left transition-all duration-150 disabled:cursor-not-allowed"
                     style={{
                       backgroundColor: isFocused
-                        ? 'var(--gb-surface-elevated)'
-                        : 'var(--gb-surface-subtle)',
+                        ? 'var(--bg-surface)'
+                        : 'var(--bg-elevated)',
                       borderColor: node.isRelaxed
-                        ? 'color-mix(in oklch, var(--gb-emerald) 40%, var(--gb-border))'
+                        ? 'var(--gr-emerald-border)'
                         : isFocused
-                          ? 'color-mix(in oklch, var(--gb-crimson) 62%, var(--gb-border))'
-                          : 'var(--gb-border)',
-                      opacity: isDimmed ? 0.42 : 1,
+                          ? 'var(--gr-rose)'
+                          : 'var(--gr-border-strong)',
+                      opacity: isDimmed ? 0.72 : 1,
                     }}
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -852,20 +892,20 @@ export function ConflictMusXray({
                         className="h-4 w-4 shrink-0"
                         style={{
                           color: node.isRelaxed
-                            ? 'var(--gb-emerald)'
-                            : 'var(--gb-crimson)',
+                            ? 'var(--gr-emerald)'
+                            : 'var(--gr-rose)',
                         }}
                       />
                       <div className="min-w-0">
                         <div
-                          className="truncate text-xs font-medium leading-tight"
-                          style={{ color: 'var(--gb-text)' }}
+                          className="truncate text-[14.5px] font-medium leading-tight"
+                          style={{ color: 'var(--gr-ink-1)' }}
                         >
                           {node.meta.label}
                         </div>
                         <div
-                          className="mt-0.5 truncate text-[10px]"
-                          style={{ color: 'var(--gb-text-muted)' }}
+                          className="mt-0.5 truncate text-[13px]"
+                          style={{ color: 'var(--gr-ink-2)' }}
                         >
                           {node.item.relaxLabel}
                         </div>
@@ -873,14 +913,14 @@ export function ConflictMusXray({
                     </div>
 
                     <span
-                      className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                      className="shrink-0 rounded-full px-2 py-0.5 text-[13px] font-medium"
                       style={{
                         backgroundColor: node.isRelaxed
-                          ? 'var(--gb-emerald-soft)'
-                          : 'var(--gb-crimson-soft)',
+                          ? 'color-mix(in srgb, var(--gr-emerald) 4%, var(--bg-surface))'
+                          : 'color-mix(in srgb, var(--gr-rose) 4%, var(--bg-surface))',
                         color: node.isRelaxed
-                          ? 'var(--gb-emerald)'
-                          : 'var(--gb-crimson)',
+                          ? 'var(--gr-emerald)'
+                          : 'var(--gr-rose)',
                       }}
                     >
                       {node.isRelaxed ? '已放宽' : '受限'}
@@ -893,31 +933,31 @@ export function ConflictMusXray({
         </AnimatePresence>
       </div>
 
-      {/* 3. Per-Constraint Gentle Relaxation Toggles (Flat Hairline Divider List) */}
+      {/* 3. Per-Constraint Gentle Relaxation Toggles */}
       <div
         className="mt-5 border-t pt-5"
-        style={{ borderColor: 'var(--gb-border)' }}
+        style={{ borderColor: 'var(--gr-border)' }}
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <span
-            className="text-xs font-medium"
-            style={{ color: 'var(--gb-text-secondary)' }}
+            className="text-[14.5px] font-semibold"
+            style={{ color: 'var(--gr-ink-1)' }}
           >
             按条微调放宽
           </span>
           <span
-            className="text-[11px]"
-            style={{ color: 'var(--gb-text-muted)' }}
+            className="text-[13px]"
+            style={{ color: 'var(--gr-ink-2)' }}
           >
             打开任意开关后将立即重新试算排期
           </span>
         </div>
 
         <div
-          className="divide-y rounded-lg border"
+          className="divide-y divide-[var(--gr-border)] rounded-[10px] border"
           style={{
-            borderColor: 'var(--gb-border)',
-            backgroundColor: 'var(--gb-surface-subtle)',
+            borderColor: 'var(--gr-border)',
+            backgroundColor: 'var(--bg-elevated)',
           }}
         >
           {conflict.involves.map((item) => {
@@ -933,47 +973,42 @@ export function ConflictMusXray({
                 key={item.assumptionId}
                 onMouseEnter={() => setHoveredAssumptionId(item.assumptionId)}
                 onMouseLeave={() => setHoveredAssumptionId(null)}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors"
                 style={{
-                  borderColor: 'var(--gb-border)',
                   backgroundColor: isHighlighted
-                    ? 'var(--gb-surface-hover)'
+                    ? 'var(--gr-surface-hover)'
                     : 'transparent',
                 }}
               >
                 <div className="flex min-w-0 flex-1 items-start gap-2.5">
                   <GroupIcon
-                    className="mt-0.5 h-4 w-4 shrink-0"
+                    className="mt-1 h-4 w-4 shrink-0"
                     style={{
                       color: isRelaxed
-                        ? 'var(--gb-emerald)'
-                        : 'var(--gb-text-muted)',
+                        ? 'var(--gr-emerald)'
+                        : 'var(--gr-rose)',
                     }}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className="text-xs font-medium"
-                        style={{ color: 'var(--gb-text)' }}
+                        className="text-[14.5px] font-semibold"
+                        style={{ color: 'var(--gr-ink-1)' }}
                       >
                         {meta.label}
                       </span>
                       {xray && (
                         <span
                           title={item.assumptionId}
-                          className="gb-nums max-w-[200px] truncate rounded border px-1.5 py-0.5 text-[10px]"
-                          style={{
-                            borderColor: 'var(--gb-border)',
-                            color: 'var(--gb-text-muted)',
-                          }}
+                          className="gr-gb-xray-badge gr-gb-nums max-w-[220px] truncate rounded px-2 py-0.5 text-[13px]"
                         >
                           {formatCompactAssumptionId(item.assumptionId)}
                         </span>
                       )}
                     </div>
                     <p
-                      className="mt-0.5 text-xs leading-relaxed"
-                      style={{ color: 'var(--gb-text-secondary)' }}
+                      className="mt-1 text-[14.5px] leading-[1.65]"
+                      style={{ color: 'var(--gr-ink-2)' }}
                     >
                       {item.descriptor}
                     </p>
@@ -987,35 +1022,40 @@ export function ConflictMusXray({
                   aria-label={`放宽约束：${item.relaxLabel}`}
                   disabled={busy}
                   onClick={() => onToggleRelax(item.assumptionId)}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-2.5 rounded-[8px] border px-3 py-2 text-[13px] font-medium transition-colors',
+                    busy ? 'cursor-not-allowed' : 'cursor-pointer',
+                  )}
                   style={{
                     backgroundColor: isRelaxed
-                      ? 'var(--gb-emerald-soft)'
-                      : 'var(--gb-surface)',
+                      ? 'color-mix(in srgb, var(--gr-emerald) 10%, var(--bg-surface))'
+                      : 'var(--bg-surface)',
                     borderColor: isRelaxed
-                      ? 'color-mix(in oklch, var(--gb-emerald) 38%, transparent)'
-                      : 'var(--gb-border)',
-                    color: isRelaxed
-                      ? 'var(--gb-emerald)'
-                      : 'var(--gb-text-secondary)',
+                      ? 'var(--gr-emerald-border)'
+                      : 'var(--gr-border-strong)',
+                    color: busy
+                      ? 'var(--gr-ink-3)'
+                      : isRelaxed
+                        ? 'var(--gr-emerald)'
+                        : 'var(--gr-ink-1)',
                   }}
                 >
-                  <span className="max-w-[180px] truncate text-left">
+                  <span className="max-w-[200px] truncate text-left">
                     {item.relaxLabel}
                   </span>
                   <span
                     aria-hidden="true"
-                    className="relative inline-flex h-4 w-7 shrink-0 items-center rounded-full p-0.5 transition-colors"
+                    className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors"
                     style={{
                       backgroundColor: isRelaxed
-                        ? 'var(--gb-emerald)'
-                        : 'var(--gb-border-strong)',
+                        ? 'var(--gr-emerald)'
+                        : 'var(--gr-border-strong)',
                     }}
                   >
                     <span
                       className={cn(
-                        'inline-block h-3 w-3 rounded-full bg-white transition-transform',
-                        isRelaxed ? 'translate-x-3' : 'translate-x-0',
+                        'inline-block h-4 w-4 rounded-full bg-white transition-transform',
+                        isRelaxed ? 'translate-x-4' : 'translate-x-0',
                       )}
                     />
                   </span>
@@ -1026,34 +1066,34 @@ export function ConflictMusXray({
         </div>
       </div>
 
-      {/* 4. One-Click Counterfactual Unblock Cards (Mist-White CTA) */}
+      {/* 4. One-Click Counterfactual Unblock Cards */}
       {conflict.counterfactuals.length > 0 && (
         <div
           className="mt-5 border-t pt-5"
-          style={{ borderColor: 'var(--gb-border)' }}
+          style={{ borderColor: 'var(--gr-border)' }}
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h4
-              className="text-xs font-medium"
-              style={{ color: 'var(--gb-text-secondary)' }}
+              className="text-[15px] font-semibold"
+              style={{ color: 'var(--gr-ink-1)' }}
             >
               推荐解套方案
             </h4>
             <span
-              className="text-[11px]"
-              style={{ color: 'var(--gb-text-muted)' }}
+              className="text-[13px]"
+              style={{ color: 'var(--gr-ink-2)' }}
             >
               选择一项最小调整，冲突红线将自动消解并恢复排期
             </span>
           </div>
 
           <div
-            className="grid gap-3"
+            className="grid gap-3.5"
             style={{
               gridTemplateColumns:
                 conflict.counterfactuals.length === 1
                   ? 'minmax(0, 1fr)'
-                  : 'repeat(auto-fit, minmax(210px, 1fr))',
+                  : 'repeat(auto-fit, minmax(220px, 1fr))',
             }}
           >
             {conflict.counterfactuals.map((cf, cfIndex) => {
@@ -1074,62 +1114,56 @@ export function ConflictMusXray({
               return (
                 <div
                   key={cf.key}
-                  className="flex flex-col justify-between rounded-xl border p-4 transition-colors"
+                  className="flex flex-col justify-between rounded-[12px] border p-4 transition-colors"
                   style={{
-                    backgroundColor: 'var(--gb-surface-subtle)',
+                    backgroundColor: 'var(--bg-elevated)',
                     borderColor: isApplied
-                      ? 'color-mix(in oklch, var(--gb-emerald) 44%, var(--gb-border))'
-                      : 'var(--gb-border)',
+                      ? 'var(--gr-emerald-border)'
+                      : 'var(--gr-border-strong)',
                   }}
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="gb-nums inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-medium"
+                          className="gr-gb-nums inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[13px] font-semibold"
                           style={{
-                            borderColor: 'var(--gb-border-strong)',
-                            backgroundColor: 'var(--gb-surface)',
-                            color: 'var(--gb-text-secondary)',
+                            borderColor: 'var(--gr-border-strong)',
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--gr-ink-1)',
                           }}
                         >
                           {letter}
                         </span>
                         <span
-                          className="text-[13px] font-semibold leading-snug tracking-tight"
-                          style={{ color: 'var(--gb-text)' }}
+                          className="text-[15px] font-semibold leading-snug tracking-tight"
+                          style={{ color: 'var(--gr-ink-1)' }}
                         >
                           {cf.label}
                         </span>
                       </div>
                       <span
-                        className="gb-nums shrink-0 text-[11px]"
-                        style={{ color: 'var(--gb-text-muted)' }}
+                        className="gr-gb-nums shrink-0 text-[13px] font-medium"
+                        style={{ color: 'var(--gr-ink-2)' }}
                       >
                         放宽 {cf.relaxedAssumptions.length} 项
                       </span>
                     </div>
 
                     <p
-                      className="mt-2.5 text-xs leading-relaxed"
-                      style={{ color: 'var(--gb-text-secondary)' }}
+                      className="mt-2.5 text-[14.5px] leading-[1.65]"
+                      style={{ color: 'var(--gr-ink-2)' }}
                     >
                       {cf.summary}
                     </p>
 
-                    {/* Raw assumption IDs ONLY revealed in X-Ray mode */}
                     {xray && visibleAssumptions.length > 0 && (
-                      <div className="mt-3 flex flex-wrap items-center gap-1">
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5">
                         {visibleAssumptions.map((aid) => (
                           <span
                             key={aid}
                             title={aid}
-                            className="gb-nums max-w-[156px] truncate rounded border px-1.5 py-0.5 text-[10px]"
-                            style={{
-                              backgroundColor: 'var(--gb-surface)',
-                              borderColor: 'var(--gb-border)',
-                              color: 'var(--gb-text-muted)',
-                            }}
+                            className="gr-gb-xray-badge gr-gb-nums max-w-[180px] truncate rounded px-2 py-0.5 text-[13px]"
                           >
                             {formatCompactAssumptionId(aid)}
                           </span>
@@ -1137,10 +1171,10 @@ export function ConflictMusXray({
                         {hiddenCount > 0 && (
                           <span
                             title={cf.relaxedAssumptions.join('\n')}
-                            className="gb-nums rounded border px-1.5 py-0.5 text-[10px]"
+                            className="gr-gb-nums rounded border px-2 py-0.5 text-[13px]"
                             style={{
-                              borderColor: 'var(--gb-border)',
-                              color: 'var(--gb-text-secondary)',
+                              borderColor: 'var(--gr-border-strong)',
+                              color: 'var(--gr-ink-2)',
                             }}
                           >
                             +{hiddenCount} 项
@@ -1154,7 +1188,12 @@ export function ConflictMusXray({
                     type="button"
                     disabled={busy}
                     onClick={() => handleUnblockClick(cf)}
-                    className="gb-btn-mist mt-4 w-full px-3 py-2 text-xs"
+                    className={cn(
+                      'mt-4 inline-flex w-full items-center justify-center gap-2 rounded-[8px] px-3.5 py-2.5 text-[14.5px] font-semibold transition-colors',
+                      busy
+                        ? 'cursor-not-allowed border border-[var(--gr-border)] bg-[var(--bg-surface)] text-[var(--gr-ink-3)]'
+                        : 'cursor-pointer bg-[var(--gr-cta-bg)] text-[var(--gr-cta-fg)] hover:bg-[var(--gr-cta-bg-hover)]',
+                    )}
                   >
                     {isThisDissolving ? (
                       <>
@@ -1191,50 +1230,49 @@ export function ConflictMusXray({
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="gb-xray-panel mt-5 p-4 text-xs">
+            <div className="gr-gb-xray-panel mt-5 p-4 text-[13px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
-                  className="font-medium"
-                  style={{ color: 'var(--gb-text)' }}
+                  className="font-semibold"
+                  style={{ color: 'var(--gr-ai-hover)' }}
                 >
-                  MUS 最小不可满足核证明步
+                  MUS 最小不可满足核证明步（Deletion Filter）
                 </span>
-                <span style={{ color: 'var(--gb-text-muted)' }}>
-                  coreSize={conflict.coreSize} · minimal=
-                  {String(conflict.minimal)}
+                <span className="gr-gb-nums" style={{ color: 'var(--gr-ink-2)' }}>
+                  coreSize={conflict.coreSize} · minimal={String(conflict.minimal)}
                 </span>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 {resolvedMusSteps.map((step, idx) => (
                   <span
                     key={`${idx}-${step}`}
                     className="inline-flex items-center gap-1.5"
                   >
                     <span
-                      className="rounded border px-2 py-0.5 text-[11px]"
+                      className="rounded-md border px-2.5 py-1 text-[13px]"
                       style={{
-                        borderColor: 'var(--gb-border)',
-                        backgroundColor: 'var(--gb-surface)',
-                        color: 'var(--gb-text-secondary)',
+                        borderColor: 'var(--gr-border)',
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--gr-ink-1)',
                       }}
                     >
                       {step}
                     </span>
                     {idx < resolvedMusSteps.length - 1 && (
                       <ArrowRight
-                        className="h-3 w-3 shrink-0"
-                        style={{ color: 'var(--gb-text-muted)' }}
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: 'var(--gr-ink-2)' }}
                       />
                     )}
                   </span>
                 ))}
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span
-                  className="text-[11px]"
-                  style={{ color: 'var(--gb-text-muted)' }}
+                  className="gr-gb-nums text-[13px] font-medium"
+                  style={{ color: 'var(--gr-ink-2)' }}
                 >
                   assumptionIds:
                 </span>
@@ -1242,11 +1280,11 @@ export function ConflictMusXray({
                   <span
                     key={`xray-aid-${item.assumptionId}`}
                     title={item.assumptionId}
-                    className="max-w-[210px] truncate rounded border px-1.5 py-0.5 text-[10px]"
+                    className="gr-gb-nums max-w-[230px] truncate rounded-md border px-2 py-0.5 text-[13px]"
                     style={{
-                      borderColor: 'var(--gb-border)',
-                      backgroundColor: 'var(--gb-surface)',
-                      color: 'var(--gb-text-secondary)',
+                      borderColor: 'var(--gr-border)',
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--gr-ink-1)',
                     }}
                   >
                     {formatCompactAssumptionId(item.assumptionId)}
