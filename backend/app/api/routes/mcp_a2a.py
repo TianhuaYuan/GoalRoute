@@ -16,6 +16,7 @@ import json
 import os
 from datetime import UTC, datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import anyio
 from fastapi import APIRouter, Body, Depends, Header, Request
@@ -34,10 +35,15 @@ from app.services.channels.adapters.wechat_simulator import (
 )
 from app.services.integrations.mcp_server import (
     JSONRPC_PARSE_ERROR,
+    MCP_TOKEN_PLACEHOLDER,
     build_a2a_agent_card,
     build_mcp_manifest,
     dispatch_mcp_jsonrpc,
     jsonrpc_error,
+)
+from app.services.integrations.pat_tokens import (
+    PAT_PREFIX,
+    authenticate_pat_token,
 )
 
 root_router = APIRouter(tags=["mcp-a2a"])
@@ -221,6 +227,171 @@ def _extract_explicit_mcp_token(
     return True, mcp_val or bearer_val
 
 
+def _normalize_origin_url(raw_origin: str) -> str | None:
+    """Validate an ``http://`` or ``https://`` origin and return ``scheme://netloc``."""
+
+    candidate = raw_origin.strip()
+    if not candidate or any(ch.isspace() or ord(ch) < 32 for ch in candidate):
+        return None
+    parsed = urlsplit(candidate)
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        return None
+    if not parsed.netloc or "@" in parsed.netloc:
+        return None
+    try:
+        hostname = parsed.hostname
+        _ = parsed.port
+    except ValueError:
+        return None
+    if not hostname:
+        return None
+    return f"{scheme}://{parsed.netloc}"
+
+
+def _resolve_forwarded_proto(request: Request) -> str:
+    raw_proto = request.headers.get("x-forwarded-proto")
+    if raw_proto:
+        first = raw_proto.split(",", 1)[0].strip().lower()
+        if first in ("http", "https"):
+            return first
+    scheme = (request.url.scheme or "http").lower()
+    return scheme if scheme in ("http", "https") else "http"
+
+
+def _normalize_host_origin(
+    proto: str,
+    raw_host: str,
+    *,
+    forwarded_port: str | None = None,
+) -> str | None:
+    """Combine validated ``proto`` with a Host / X-Forwarded-Host preserving port."""
+
+    host = raw_host.split(",", 1)[0].strip()
+    if not host or any(ch.isspace() or ord(ch) < 32 for ch in host):
+        return None
+    if "/" in host or "?" in host or "#" in host or "@" in host:
+        return None
+    parsed = urlsplit(f"{proto}://{host}")
+    if parsed.path or parsed.query or parsed.fragment or not parsed.netloc:
+        return None
+    try:
+        hostname = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return None
+    if not hostname:
+        return None
+    netloc = parsed.netloc
+    if port is None and forwarded_port:
+        first_port = forwarded_port.split(",", 1)[0].strip()
+        if first_port.isdigit():
+            port_num = int(first_port)
+            is_default = (proto == "http" and port_num == 80) or (
+                proto == "https" and port_num == 443
+            )
+            if 1 <= port_num <= 65535 and not is_default:
+                netloc = f"{netloc}:{port_num}"
+    return f"{proto}://{netloc}"
+
+
+def _resolve_public_origin(request: Request) -> str:
+    """Resolve the caller-visible public origin, preserving explicit ports (e.g. ``:8080``).
+
+    Priority:
+    1. Valid ``Origin`` header (``http://`` or ``https://``)
+    2. ``X-Forwarded-Host`` (first value) + ``X-Forwarded-Proto`` / ``request.url.scheme``
+    3. ``Host`` header + ``X-Forwarded-Proto`` / ``request.url.scheme``
+    4. Fallback to ``str(request.base_url).rstrip("/")``
+    """
+
+    origin_header = request.headers.get("origin")
+    if origin_header:
+        normalized = _normalize_origin_url(origin_header)
+        if normalized is not None:
+            return normalized
+
+    proto = _resolve_forwarded_proto(request)
+    forwarded_port = request.headers.get("x-forwarded-port")
+
+    forwarded_host = request.headers.get("x-forwarded-host")
+    if forwarded_host:
+        normalized = _normalize_host_origin(
+            proto, forwarded_host, forwarded_port=forwarded_port
+        )
+        if normalized is not None:
+            return normalized
+
+    host_header = request.headers.get("host")
+    if host_header:
+        normalized = _normalize_host_origin(
+            proto, host_header, forwarded_port=forwarded_port
+        )
+        if normalized is not None:
+            return normalized
+
+    return str(request.base_url).rstrip("/")
+
+
+def _enrich_manifest_for_pat(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Reflect PAT Bearer / X-MCP-Token auth in manifest without breaking existing clients."""
+
+    manifest["authModes"] = [
+        {
+            "mode": "Bearer",
+            "header": "Authorization",
+            "description": (
+                "Authorization: Bearer gr_pat_... (Personal Access Token with scope "
+                "'mcp' or 'all'), or an active GoalRoute session/MCP token."
+            ),
+        },
+        {
+            "mode": "X-MCP-Token",
+            "header": "X-MCP-Token",
+            "description": (
+                "X-MCP-Token: gr_pat_... (Personal Access Token with scope 'mcp' or 'all'), "
+                "active session token, or configured MCP access token."
+            ),
+        },
+        {
+            "mode": "cookie",
+            "header": "Cookie",
+            "description": "Authenticated GoalRoute session cookie with X-XSRF-TOKEN header.",
+        },
+    ]
+
+    raw_snippets = manifest.get("clientSnippets")
+    if isinstance(raw_snippets, dict):
+        updated_snippets: dict[str, str] = {}
+        for key, raw_json in raw_snippets.items():
+            if not isinstance(raw_json, str):
+                continue
+            try:
+                parsed = json.loads(raw_json)
+            except json.JSONDecodeError:
+                updated_snippets[key] = raw_json
+                continue
+            target_cfg: Any = None
+            if isinstance(parsed, dict):
+                mcp_servers = parsed.get("mcpServers")
+                agents = parsed.get("agents")
+                if isinstance(mcp_servers, dict):
+                    target_cfg = mcp_servers.get("goalroute")
+                elif isinstance(agents, dict):
+                    target_cfg = agents.get("goalroute")
+            if isinstance(target_cfg, dict) and isinstance(target_cfg.get("headers"), dict):
+                existing_headers = target_cfg["headers"]
+                target_cfg["headers"] = {
+                    "Authorization": f"Bearer {MCP_TOKEN_PLACEHOLDER}",
+                    "X-MCP-Token": existing_headers.get("X-MCP-Token", MCP_TOKEN_PLACEHOLDER),
+                    "Content-Type": existing_headers.get("Content-Type", "application/json"),
+                }
+            updated_snippets[key] = json.dumps(parsed, indent=2, ensure_ascii=False)
+        manifest["clientSnippets"] = updated_snippets
+
+    return manifest
+
+
 def _authenticate_mcp_user(
     request: Request,
     *,
@@ -231,16 +402,30 @@ def _authenticate_mcp_user(
     """Fail-closed authentication for ``POST /mcp``.
 
     1. Explicit ``X-MCP-Token`` or ``Authorization: Bearer <token>``:
-       (a) active ``AuthSession`` matching ``token_hash(token)`` in PostgreSQL, OR
-       (b) env-configured ``GOALROUTE_MCP_TOKEN`` / ``MCP_ACCESS_TOKEN`` paired with
+       (a) Personal Access Token (``gr_pat_...``) validated via
+           ``authenticate_pat_token(required_scope="mcp")`` with ``last_used_at``
+           recorded (invalid/revoked -> ``401``, wrong scope -> ``403``), OR
+       (b) active ``AuthSession`` matching ``token_hash(token)`` in PostgreSQL, OR
+       (c) env-configured ``GOALROUTE_MCP_TOKEN`` / ``MCP_ACCESS_TOKEN`` paired with
            ``X-MCP-User-Email`` / ``GOALROUTE_MCP_USER_EMAIL`` (constant-time compare).
-       Invalid/expired token always fails closed with HTTP ``401 MCP_AUTH_REQUIRED``.
+       Invalid/expired token always fails closed without falling back to cookies.
     2. Otherwise fall back to authenticated session cookie + CSRF (``require_user_with_csrf``).
     3. Missing credentials always fail closed with HTTP ``401 MCP_AUTH_REQUIRED``.
     """
     has_token_header, token = _extract_explicit_mcp_token(x_mcp_token, authorization)
     if has_token_header:
         assert token is not None
+        if token.startswith(PAT_PREFIX):
+            with session_scope(request.app.state.session_factory) as session:
+                pat_user, _pat = authenticate_pat_token(
+                    session,
+                    token,
+                    required_scope="mcp",
+                )
+                session.commit()
+                request.state.user_id = pat_user.id
+                return pat_user
+
         now = datetime.now(UTC)
         with session_scope(request.app.state.session_factory) as session:
             row = session.execute(
@@ -288,7 +473,7 @@ def _authenticate_mcp_user(
     summary="公开只读 A2A Agent 发现名片（零用户 PII / 零密钥）",
 )
 def get_a2a_agent_card(request: Request) -> A2AAgentCardOut:
-    card = build_a2a_agent_card(str(request.base_url).rstrip("/"))
+    card = build_a2a_agent_card(_resolve_public_origin(request))
     return A2AAgentCardOut.model_validate(card)
 
 
@@ -349,7 +534,9 @@ def get_mcp_manifest(
     request: Request,
     _user: User = Depends(require_user),
 ) -> McpManifestOut:
-    manifest = build_mcp_manifest(str(request.base_url).rstrip("/"))
+    manifest = _enrich_manifest_for_pat(
+        build_mcp_manifest(_resolve_public_origin(request))
+    )
     return McpManifestOut.model_validate(manifest)
 
 

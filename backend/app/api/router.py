@@ -25,6 +25,7 @@ from app.api.routes.mcp_a2a import root_router as mcp_a2a_root_router
 from app.api.routes.mcp_a2a import v1_router as mcp_a2a_v1_router
 from app.api.routes.memory import router as memory_router
 from app.api.routes.model_settings import router as model_settings_router
+from app.api.routes.open_mcp import router as open_mcp_router
 from app.api.routes.planning import router as planning_router
 from app.api.routes.planning_quality import router as planning_quality_router
 from app.api.routes.proposals import router as proposals_router
@@ -80,3 +81,5 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(connectors_export_router, prefix="/api/v1")
     # GoalRoute 4.0 B2: scheduled personal agent routines (§7.5).
     app.include_router(routines_router, prefix="/api/v1")
+    # GoalRoute 4.0 B3: open external MCP servers, Personal Access Tokens, mobile quick-capture.
+    app.include_router(open_mcp_router, prefix="/api/v1")
