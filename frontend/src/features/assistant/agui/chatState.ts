@@ -166,11 +166,19 @@ export function applyWhiteboxEvent(
         ...state,
         latestGuardrailEval: whitebox.value,
       };
-    case "goalroute.gen_ui_card":
+    case "goalroute.gen_ui_card": {
+      // 同一回复周期内按 cardType 严格去重，最多保留最新 1 张同类型微卡
+      const withoutSameType = state.items.filter(
+        (item) =>
+          !(
+            item.kind === "gen_ui_card" &&
+            item.cardType === whitebox.value.cardType
+          ),
+      );
       return {
         ...state,
         items: [
-          ...state.items,
+          ...withoutSameType,
           {
             kind: "gen_ui_card",
             id: uid(),
@@ -180,6 +188,7 @@ export function applyWhiteboxEvent(
           },
         ],
       };
+    }
   }
 }
 

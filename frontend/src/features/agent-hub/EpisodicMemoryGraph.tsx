@@ -17,8 +17,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   BookmarkCheck,
-  Clock,
-  Eye,
+  Code2,
   GitBranch,
   Lightbulb,
   Maximize2,
@@ -26,10 +25,8 @@ import {
   Plus,
   RefreshCw,
   Repeat,
-  Shield,
   ShieldCheck,
   Sliders,
-  Sparkles,
   Tag,
   Trash2,
   X,
@@ -51,9 +48,6 @@ export interface EpisodicMemoryGraphProps {
 }
 
 type KindFilter = 'ALL' | MemoryKind;
-
-const SURFACE_CARD_CLASS =
-  'rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] shadow-[var(--gr-shadow-card)] hover:border-[var(--gr-border-strong)] transition-colors';
 
 interface KindVisualMeta {
   label: string;
@@ -118,6 +112,29 @@ export interface MemoryNodeLayoutBox {
   height: number;
 }
 
+function readXrayFlag(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.dataset.xray === 'true';
+}
+
+function useXrayMode(): boolean {
+  const [xray, setXray] = useState<boolean>(readXrayFlag);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const sync = () => setXray(readXrayFlag());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-xray'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return xray;
+}
+
 function estimateNodeHeight(memory: MemoryNodeDto): number {
   const charsPerLine = 18;
   const contentLines = Math.min(
@@ -159,7 +176,6 @@ export function computeMemoryGraphLayout(
       items: [],
     }));
 
-  // 先按类别分组，再把每个类别依次放入当前总高度最轻的列，兼顾同类聚合与视觉重心平衡
   const grouped = KIND_ORDER.map((kind) => sorted.filter((n) => n.kind === kind)).filter(
     (group) => group.length > 0,
   );
@@ -174,7 +190,6 @@ export function computeMemoryGraphLayout(
 
     for (const node of group) {
       const height = estimateNodeHeight(node);
-      // 若同类别超过 3 条，超出的节点自动溢出到最轻列，防止单列过长
       if (columns[targetColIdx].items.length >= Math.ceil(sorted.length / colCount) + 1) {
         let lightest = 0;
         for (let i = 1; i < columns.length; i += 1) {
@@ -191,7 +206,6 @@ export function computeMemoryGraphLayout(
     }
   }
 
-  // 列内最终防碰撞坐标分配
   columns.forEach((col, colIdx) => {
     const x = CANVAS_PAD_X + colIdx * (NODE_WIDTH + COL_GAP);
     let cursorY = CANVAS_PAD_Y + (colIdx % 2 === 1 ? 22 : 0);
@@ -220,7 +234,7 @@ function formatDateCompact(raw: string | null): string {
 }
 
 function formatDateTimeFull(raw: string | null): string {
-  if (!raw) return '持续有效（未失效）';
+  if (!raw) return '持续有效';
   const parsed = new Date(raw);
   if (Number.isNaN(parsed.getTime())) return raw;
   const yyyy = parsed.getFullYear();
@@ -242,11 +256,12 @@ interface EpisodicNodeData extends Record<string, unknown> {
   selected: boolean;
   dissolving: boolean;
   prefersReducedMotion: boolean;
+  xrayMode: boolean;
   onSelect: (memoryId: string) => void;
 }
 
 function EpisodicMemoryCustomNode({ data }: NodeProps<Node<EpisodicNodeData>>) {
-  const { memory, selected, dissolving, prefersReducedMotion, onSelect } = data;
+  const { memory, selected, dissolving, prefersReducedMotion, xrayMode, onSelect } = data;
   const meta = MEMORY_KIND_META[memory.kind] ?? MEMORY_KIND_META.FACT;
   const KindIcon = meta.Icon;
   const confidencePct = Math.round(memory.confidence * 100);
@@ -293,7 +308,7 @@ function EpisodicMemoryCustomNode({ data }: NodeProps<Node<EpisodicNodeData>>) {
       <Handle
         type="target"
         position={Position.Left}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-cyan)]"
+        className="!h-2 !w-2 !border !border-[var(--bg-surface)] !bg-[var(--gr-cyan)]"
       />
       <button
         type="button"
@@ -301,7 +316,7 @@ function EpisodicMemoryCustomNode({ data }: NodeProps<Node<EpisodicNodeData>>) {
         onClick={() => onSelect(memory.memoryId)}
         aria-pressed={selected}
         aria-label={`选择${meta.label}记忆：${memory.content}`}
-        className="relative w-[244px] cursor-pointer overflow-hidden rounded-[12px] border p-2.5 text-left transition-all"
+        className="relative w-[244px] cursor-pointer overflow-hidden rounded-[10px] border p-3 text-left transition-all"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: dissolving
@@ -310,7 +325,7 @@ function EpisodicMemoryCustomNode({ data }: NodeProps<Node<EpisodicNodeData>>) {
               ? meta.colorVar
               : 'var(--gr-border-strong)',
           boxShadow: selected
-            ? `var(--gr-shadow-control), 0 0 0 1px ${meta.borderVar}`
+            ? `0 0 0 1px ${meta.borderVar}`
             : 'var(--gr-shadow-card)',
         }}
       >
@@ -323,18 +338,14 @@ function EpisodicMemoryCustomNode({ data }: NodeProps<Node<EpisodicNodeData>>) {
         />
         <div className="flex items-center justify-between gap-2 pl-1.5">
           <span
-            className="inline-flex items-center gap-1 rounded-[6px] border px-1.5 py-0.5 text-[10px] font-semibold"
-            style={{
-              color: meta.colorVar,
-              backgroundColor: meta.bgVar,
-              borderColor: meta.borderVar,
-            }}
+            className="inline-flex items-center gap-1 text-[10.5px] font-semibold"
+            style={{ color: meta.colorVar }}
           >
             <KindIcon className="h-3 w-3" aria-hidden="true" />
             <span>{meta.label}</span>
           </span>
-          <span className="gr-v2-mono gr-nums text-[10px] font-medium text-[var(--gr-text-muted)]">
-            {confidencePct}% · 召回 {memory.recallCount}
+          <span className="gr-v2-mono gr-nums text-[10px] text-[var(--gr-text-muted)]">
+            {xrayMode ? memory.memoryId : `${confidencePct}% · 参考 ${memory.recallCount} 次`}
           </span>
         </div>
 
@@ -344,19 +355,19 @@ function EpisodicMemoryCustomNode({ data }: NodeProps<Node<EpisodicNodeData>>) {
 
         <div className="mt-2 flex items-center justify-between gap-1.5 pl-1.5 text-[10px] text-[var(--gr-text-muted)]">
           <span className="gr-v2-mono gr-nums truncate">
-            {formatDateCompact(memory.validFrom)} → {formatDateCompact(memory.validTo)}
+            {formatDateCompact(memory.validFrom)} 起
           </span>
-          {memory.tags.length > 0 && (
-            <span className="shrink-0 truncate rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[var(--gr-text-secondary)]">
+          {memory.tags.length > 0 ? (
+            <span className="shrink-0 truncate text-[var(--gr-text-secondary)]">
               #{memory.tags[0]}
             </span>
-          )}
+          ) : null}
         </div>
       </button>
       <Handle
         type="source"
         position={Position.Right}
-        className="!h-2.5 !w-2.5 !border-2 !border-[var(--bg-surface)] !bg-[var(--gr-cyan)]"
+        className="!h-2 !w-2 !border !border-[var(--bg-surface)] !bg-[var(--gr-cyan)]"
       />
     </motion.div>
   );
@@ -371,6 +382,7 @@ export function EpisodicMemoryGraph({
   onMemoryForgotten,
 }: EpisodicMemoryGraphProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const xrayMode = useXrayMode();
 
   const [graph, setGraph] = useState<MemoryGraphDto | null>(null);
   const [dataSource, setDataSource] = useState<'api' | 'demo'>('api');
@@ -420,12 +432,12 @@ export function EpisodicMemoryGraph({
       });
       if (isManualRefresh) {
         toast.success(
-          res.source === 'api' ? '已刷新实时情景记忆图谱' : '已刷新本地演示记忆图谱',
+          res.source === 'api' ? '已刷新实时记忆图谱' : '已刷新本地演示记忆图谱',
         );
       }
     } catch (err) {
       if (unmountedRef.current) return;
-      setErrorMessage(err instanceof Error ? err.message : '加载情景记忆图谱失败');
+      setErrorMessage(err instanceof Error ? err.message : '加载习惯与偏好记忆失败');
     } finally {
       if (!unmountedRef.current) {
         setLoading(false);
@@ -480,7 +492,6 @@ export function EpisodicMemoryGraph({
     [prefersReducedMotion],
   );
 
-  // 节点筛选、新增或物理遗忘后在 DOM 测量完成后自动平滑居中适应画布，确保四边留白均匀零贴边
   useEffect(() => {
     if (filteredNodes.length === 0) return;
     const rafId = window.requestAnimationFrame(() => {
@@ -562,6 +573,7 @@ export function EpisodicMemoryGraph({
             selected: selectedMemory?.memoryId === memory.memoryId,
             dissolving: dissolvingId === memory.memoryId,
             prefersReducedMotion,
+            xrayMode,
             onSelect: handleSelectMemory,
           },
         };
@@ -573,6 +585,7 @@ export function EpisodicMemoryGraph({
       layoutBoxes,
       prefersReducedMotion,
       selectedMemory?.memoryId,
+      xrayMode,
     ],
   );
 
@@ -590,7 +603,7 @@ export function EpisodicMemoryGraph({
           target: edge.target,
           type: 'smoothstep',
           animated: isSupersedes && !prefersReducedMotion,
-          label: isSupersedes ? '演进覆盖' : '同标签',
+          label: isSupersedes ? '更新替代' : '相关',
           labelStyle: {
             fill: 'var(--gr-text)',
             fontSize: 10,
@@ -606,9 +619,9 @@ export function EpisodicMemoryGraph({
           },
           style: {
             stroke: strokeColor,
-            strokeWidth: isSupersedes ? 2 : 1.5,
+            strokeWidth: isSupersedes ? 1.8 : 1.4,
             strokeDasharray: isSupersedes ? '6 4' : undefined,
-            opacity: isConnectedToDissolving ? 0.15 : 0.88,
+            opacity: isConnectedToDissolving ? 0.15 : 0.85,
             transition: 'opacity 240ms ease',
           },
           markerEnd: isSupersedes
@@ -641,7 +654,7 @@ export function EpisodicMemoryGraph({
     event.preventDefault();
     const trimmedContent = newContent.trim();
     if (!trimmedContent) {
-      setFormError('请输入具体的约束记忆或经验内容');
+      setFormError('请输入一条你想让我记住的习惯或偏好');
       return;
     }
 
@@ -710,7 +723,7 @@ export function EpisodicMemoryGraph({
       setNewContent('');
       setNewTagsInput('');
       setShowCreateForm(false);
-      toast.success('已新增约束记忆并同步写入图谱');
+      toast.success('已记住这条习惯偏好并更新关系图');
 
       if (res.source === 'api') {
         void getMemoryGraph()
@@ -719,11 +732,11 @@ export function EpisodicMemoryGraph({
             setGraph(fresh.data);
           })
           .catch(() => {
-            // 后台图谱边与漂移同步失败时保留本地最新节点
+            // Retain local state if background refresh fails
           });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '写入记忆失败');
+      toast.error(err instanceof Error ? err.message : '保存记忆失败');
     } finally {
       if (!unmountedRef.current) {
         setIsCreating(false);
@@ -739,7 +752,6 @@ export function EpisodicMemoryGraph({
       if (unmountedRef.current) return;
       setDataSource(delRes.source);
 
-      // 物理删除成功后，画布节点与审计侧卡同步呈现丝滑消散动效再移除
       setDissolvingId(memory.memoryId);
       await delayMs(prefersReducedMotion ? 16 : 300);
       if (unmountedRef.current) return;
@@ -774,7 +786,7 @@ export function EpisodicMemoryGraph({
 
       setDissolvingId(null);
       setForgottenCount((prev) => prev + 1);
-      toast.success('物理删除 · 零墓碑：已永久抹除该记忆，后续上下文不再召回');
+      toast.success('已彻底遗忘这条记忆，后续规划与对话不会再参考它');
       onMemoryForgotten?.(memory.memoryId);
 
       if (delRes.source === 'api') {
@@ -784,14 +796,14 @@ export function EpisodicMemoryGraph({
             setGraph(fresh.data);
           })
           .catch(() => {
-            // 后台一致性同步静默兜底
+            // Silent background consistency sync
           });
       }
     } catch (err) {
       if (!unmountedRef.current) {
         setDissolvingId(null);
       }
-      toast.error(err instanceof Error ? err.message : '物理遗忘执行失败');
+      toast.error(err instanceof Error ? err.message : '删除记忆失败');
     } finally {
       if (!unmountedRef.current) {
         setForgettingId(null);
@@ -801,11 +813,11 @@ export function EpisodicMemoryGraph({
 
   if (loading && !graph) {
     return (
-      <section aria-label="可审计情景记忆图谱加载中" className="space-y-4">
-        <div className={`${SURFACE_CARD_CLASS} h-20 animate-pulse p-4`} />
-        <div className="grid gap-4 xl:grid-cols-12">
-          <div className={`${SURFACE_CARD_CLASS} h-[410px] animate-pulse xl:col-span-7`} />
-          <div className={`${SURFACE_CARD_CLASS} h-[410px] animate-pulse xl:col-span-5`} />
+      <section aria-label="我记住的习惯与偏好加载中" className="space-y-6">
+        <div className="h-14 animate-pulse rounded-[12px] bg-[var(--bg-surface)]" />
+        <div className="grid gap-6 border-t border-[var(--gr-border)] pt-6 xl:grid-cols-12">
+          <div className="h-[400px] animate-pulse rounded-[12px] bg-[var(--bg-surface)] xl:col-span-7" />
+          <div className="h-[400px] animate-pulse rounded-[12px] bg-[var(--bg-surface)] xl:col-span-5" />
         </div>
       </section>
     );
@@ -814,20 +826,20 @@ export function EpisodicMemoryGraph({
   if (errorMessage && !graph) {
     return (
       <section
-        aria-label="情景记忆图谱加载失败"
-        className={`${SURFACE_CARD_CLASS} flex flex-wrap items-center justify-between gap-3 p-5`}
+        aria-label="我记住的习惯与偏好加载失败"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5"
       >
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--gr-danger)]">
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--gr-danger)]">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            <span>情景记忆图谱暂不可用</span>
+            <span>记忆图谱暂不可用</span>
           </div>
-          <p className="text-[12px] text-[var(--gr-text-secondary)]">{errorMessage}</p>
+          <p className="text-[12.5px] text-[var(--gr-text-secondary)]">{errorMessage}</p>
         </div>
         <button
           type="button"
           onClick={() => void loadGraph(false)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] hover:bg-[var(--gr-surface-hover)]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] hover:bg-[var(--gr-surface-hover)]"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>重试加载</span>
@@ -840,133 +852,51 @@ export function EpisodicMemoryGraph({
 
   const isHealthyDrift = graph.drift.status === 'healthy';
   const avgConfidencePct = Math.round(graph.drift.avgRecallConfidence * 100);
+  const driftRatePct = Math.max(0, 100 - avgConfidencePct);
   const isSelectedDissolving = Boolean(
     selectedMemory && dissolvingId === selectedMemory.memoryId,
   );
 
   return (
-    <section aria-label="可审计情景记忆图谱" className="space-y-4">
-      {/* Top Bar: Title + Drift Health Gauge + Refresh + Add Button */}
-      <div
-        className={`${SURFACE_CARD_CLASS} flex flex-wrap items-center justify-between gap-3 px-4 py-3.5`}
-      >
+    <section aria-label="我记住的习惯与偏好" className="space-y-6">
+      {/* Flat Header Strip (zero outer card) */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] border"
-              style={{
-                backgroundColor: 'var(--gr-ai-soft)',
-                borderColor: 'var(--gr-ai-border)',
-                color: 'var(--gr-ai)',
-              }}
-            >
-              <Network className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-              可审计情景记忆图谱
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
+              我记住的习惯与偏好
             </h2>
-            <span className="gr-v2-mono gr-nums rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--gr-text-secondary)]">
+            <span className="gr-v2-mono gr-nums text-[11.5px] text-[var(--gr-text-muted)]">
               {graph.nodes.length} 条记忆 · {graph.edges.length} 条关联
             </span>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium"
-              style={
-                dataSource === 'api'
-                  ? {
-                      backgroundColor: 'var(--gr-emerald-soft)',
-                      borderColor: 'var(--gr-emerald-border)',
-                      color: 'var(--gr-emerald)',
-                    }
-                  : {
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--gr-border)',
-                      color: 'var(--gr-text-secondary)',
-                    }
-              }
-            >
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--gr-text-muted)]">
               <span
+                aria-hidden="true"
                 className="h-1.5 w-1.5 rounded-full"
                 style={{
-                  backgroundColor:
-                    dataSource === 'api'
-                      ? 'var(--gr-emerald)'
-                      : 'var(--gr-text-muted)',
+                  backgroundColor: isHealthyDrift ? 'var(--gr-emerald)' : 'var(--gr-amber)',
                 }}
-                aria-hidden="true"
               />
-              <span>{dataSource === 'api' ? '实时接口' : '本地演示'}</span>
+              <span>
+                {isHealthyDrift ? '记忆稳定' : '建议复查'} · {avgConfidencePct}%
+              </span>
+            </span>
+            <span className="text-[11px] text-[var(--gr-text-muted)]">
+              · {dataSource === 'api' ? '实时接口' : '本地演示'}
             </span>
           </div>
-          <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
-            拉取式召回可逐条溯源，支持手动写入长期约束或一键物理遗忘（零墓碑）。
+          <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+            这些是我从你过往记录中记住的节奏与偏好，你可以随时查看、手动补充，或彻底遗忘不再适用的条目。
           </p>
         </div>
 
-        {/* Drift Health Gauge + Refresh + Add CTA */}
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="flex items-center gap-2.5 rounded-[10px] border px-3 py-1.5"
-            style={{
-              backgroundColor: isHealthyDrift
-                ? 'var(--gr-emerald-soft)'
-                : 'var(--gr-amber-soft)',
-              borderColor: isHealthyDrift
-                ? 'var(--gr-emerald-border)'
-                : 'var(--gr-amber-border)',
-            }}
-            aria-label={`漂移健康度：${isHealthyDrift ? '健康' : '观察'}，平均召回置信度 ${avgConfidencePct}%`}
-          >
-            {isHealthyDrift ? (
-              <ShieldCheck
-                className="h-4 w-4 shrink-0 text-[var(--gr-emerald)]"
-                aria-hidden="true"
-              />
-            ) : (
-              <AlertTriangle
-                className="h-4 w-4 shrink-0 text-[var(--gr-amber)]"
-                aria-hidden="true"
-              />
-            )}
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 text-[11px] font-semibold">
-                <span
-                  style={{
-                    color: isHealthyDrift
-                      ? 'var(--gr-emerald)'
-                      : 'var(--gr-amber)',
-                  }}
-                >
-                  漂移健康度：{isHealthyDrift ? '健康' : '观察'}
-                </span>
-                <span className="gr-v2-mono gr-nums text-[var(--gr-text)]">
-                  {avgConfidencePct}%
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] text-[var(--gr-text-secondary)]">
-                  平均召回置信度
-                </span>
-                <div className="h-1.5 w-14 overflow-hidden rounded-full bg-[var(--gr-border)]">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, avgConfidencePct))}%`,
-                      backgroundColor: isHealthyDrift
-                        ? 'var(--gr-emerald)'
-                        : 'var(--gr-amber)',
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
           <button
             type="button"
             aria-label="刷新情景记忆图谱"
             disabled={refreshing || loading}
             onClick={() => void loadGraph(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-all hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${refreshing && !prefersReducedMotion ? 'animate-spin' : ''}`}
@@ -979,7 +909,7 @@ export function EpisodicMemoryGraph({
             type="button"
             onClick={() => setShowCreateForm((prev) => !prev)}
             aria-expanded={showCreateForm}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.98]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-all hover:opacity-90 active:scale-[0.98]"
           >
             {showCreateForm ? (
               <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -991,10 +921,10 @@ export function EpisodicMemoryGraph({
         </div>
       </div>
 
-      {/* High-Contrast Segmented Type Filter Rail + Legend + Forgotten Counter */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Single-row Filter & Canvas Toolbar (1px hairline top) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--gr-border)] pt-5">
         <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-1"
+          className="flex flex-wrap items-center gap-1"
           role="group"
           aria-label="记忆类型筛选"
         >
@@ -1009,19 +939,19 @@ export function EpisodicMemoryGraph({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setKindFilter(filterKey)}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-[12px] font-medium transition-all active:scale-[0.98] ${
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[12px] font-medium transition-colors ${
                   active
-                    ? 'border border-[var(--gr-border-strong)] bg-[var(--bg-surface)] text-[var(--gr-text)] shadow-[var(--gr-shadow-card)]'
-                    : 'border border-transparent text-[var(--gr-ink-2)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]'
+                    ? 'border-[var(--gr-border-strong)] bg-[var(--bg-surface)] text-[var(--gr-text)]'
+                    : 'border-transparent bg-transparent text-[var(--gr-text-secondary)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]'
                 }`}
               >
-                {meta && (
+                {meta ? (
                   <meta.Icon
                     className="h-3 w-3"
                     style={{ color: meta.colorVar }}
                     aria-hidden="true"
                   />
-                )}
+                ) : null}
                 <span>{label}</span>
                 <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-text-muted)]">
                   {countsByKind[filterKey]}
@@ -1031,59 +961,46 @@ export function EpisodicMemoryGraph({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="inline-flex items-center gap-3 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] text-[var(--gr-text-secondary)]"
-            aria-label="记忆关联边图例"
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-0.5 w-4 rounded-full"
-                style={{ backgroundColor: 'var(--gr-cyan)' }}
-              />
-              <span>同标签关联</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-0.5 w-4 border-t-2 border-dashed"
-                style={{ borderColor: 'var(--gr-amber)' }}
-              />
-              <span>演进覆盖</span>
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center gap-3 text-[11.5px] text-[var(--gr-text-muted)]">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-0.5 w-3.5 rounded-full"
+              style={{ backgroundColor: 'var(--gr-cyan)' }}
+            />
+            <span>相关</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-0.5 w-3.5 border-t-2 border-dashed"
+              style={{ borderColor: 'var(--gr-amber)' }}
+            />
+            <span>更新替代</span>
+          </span>
 
           <button
             type="button"
             onClick={() => triggerFitView(true)}
             disabled={filteredNodes.length === 0}
             aria-label="自适应居中图谱视图"
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--gr-text-secondary)] shadow-[var(--gr-shadow-card)] transition-all hover:border-[var(--gr-border-strong)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-2.5 py-1 text-[11.5px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Maximize2 className="h-3 w-3" aria-hidden="true" />
             <span>自适应居中</span>
           </button>
 
-          {forgottenCount > 0 && (
-            <span
-              className="gr-v2-mono gr-nums inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[11px] font-medium"
-              style={{
-                color: 'var(--gr-emerald)',
-                backgroundColor: 'var(--gr-emerald-soft)',
-                borderColor: 'var(--gr-emerald-border)',
-              }}
-            >
-              <Shield className="h-3 w-3" aria-hidden="true" />
-              <span>本次已物理抹除 {forgottenCount} 条 · 零墓碑</span>
+          {forgottenCount > 0 ? (
+            <span className="gr-v2-mono gr-nums text-[11.5px] font-medium text-[var(--gr-emerald)]">
+              本次已彻底抹除 {forgottenCount} 条
             </span>
-          )}
+          ) : null}
         </div>
       </div>
 
       {/* Inline Expandable Form: Manual Constraint Memory Creation */}
       <AnimatePresence initial={false}>
-        {showCreateForm && (
+        {showCreateForm ? (
           <motion.form
             key="create-memory-form"
             onSubmit={handleCreateMemory}
@@ -1091,12 +1008,12 @@ export function EpisodicMemoryGraph({
             animate={{ opacity: 1, y: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
             transition={{ duration: prefersReducedMotion ? 0.01 : 0.18 }}
-            className={`${SURFACE_CARD_CLASS} overflow-hidden`}
+            className="rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 sm:p-5"
             aria-label="新增约束记忆表单"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--bg-elevated)] px-4 py-2.5">
-              <span className="text-[12px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-                手动新增约束记忆
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5">
+              <span className="text-[13px] font-semibold text-[var(--gr-text)]">
+                补充一条习惯或偏好
               </span>
               <div
                 className="flex flex-wrap items-center gap-1"
@@ -1112,9 +1029,9 @@ export function EpisodicMemoryGraph({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setNewKind(kind)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border px-2.5 py-1 text-[11px] font-medium transition-colors"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] border px-2.5 py-1 text-[11.5px] font-medium transition-colors"
                       style={{
-                        backgroundColor: active ? meta.bgVar : 'var(--bg-surface)',
+                        backgroundColor: active ? meta.bgVar : 'transparent',
                         borderColor: active ? meta.borderVar : 'var(--gr-border)',
                         color: active ? meta.colorVar : 'var(--gr-text-secondary)',
                       }}
@@ -1127,12 +1044,12 @@ export function EpisodicMemoryGraph({
               </div>
             </div>
 
-            <div className="space-y-3 p-4">
+            <div className="space-y-3 border-t border-[var(--gr-border)] pt-3.5">
               <div className="grid gap-3 md:grid-cols-12">
                 <div className="space-y-1 md:col-span-8">
                   <label
                     htmlFor="memory-content-input"
-                    className="block text-[11px] font-medium text-[var(--gr-text-secondary)]"
+                    className="block text-[11.5px] font-medium text-[var(--gr-text-secondary)]"
                   >
                     记忆内容
                   </label>
@@ -1145,14 +1062,14 @@ export function EpisodicMemoryGraph({
                       if (formError) setFormError(null);
                     }}
                     placeholder="例如：周三晚间 21:00 后不排深度算法题，优先安排轻复盘"
-                    className="w-full rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-[12px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-cyan-border)] focus:ring-2 focus:ring-[var(--gr-cyan-soft)] focus:outline-none"
+                    className="w-full rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[12.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-text)] focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1 md:col-span-4">
                   <label
                     htmlFor="memory-tags-input"
-                    className="block text-[11px] font-medium text-[var(--gr-text-secondary)]"
+                    className="block text-[11.5px] font-medium text-[var(--gr-text-secondary)]"
                   >
                     关联标签（逗号分隔）
                   </label>
@@ -1162,21 +1079,21 @@ export function EpisodicMemoryGraph({
                     value={newTagsInput}
                     onChange={(e) => setNewTagsInput(e.target.value)}
                     placeholder="精力管理, 排期约束"
-                    className="w-full rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-2 text-[12px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-cyan-border)] focus:ring-2 focus:ring-[var(--gr-cyan-soft)] focus:outline-none"
+                    className="w-full rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-canvas)] px-3 py-2 text-[12.5px] text-[var(--gr-text)] placeholder:text-[var(--gr-text-muted)] focus:border-[var(--gr-text)] focus:outline-none"
                   />
                 </div>
               </div>
 
-              {formError && (
+              {formError ? (
                 <p className="text-[12px] font-medium text-[var(--gr-danger)]">{formError}</p>
-              )}
+              ) : null}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {parsedDraftTags.map((tag) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--gr-text-secondary)]"
+                      className="inline-flex items-center gap-1 text-[11.5px] text-[var(--gr-text-secondary)]"
                     >
                       <Tag className="h-3 w-3" aria-hidden="true" />
                       <span>{tag}</span>
@@ -1188,14 +1105,14 @@ export function EpisodicMemoryGraph({
                   <button
                     type="button"
                     onClick={() => setShowCreateForm(false)}
-                    className="cursor-pointer rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
+                    className="cursor-pointer rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)]"
                   >
                     取消
                   </button>
                   <button
                     type="submit"
                     disabled={isCreating}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-accent)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{isCreating ? '写入中...' : '写入记忆图谱'}</span>
@@ -1204,25 +1121,25 @@ export function EpisodicMemoryGraph({
               </div>
             </div>
           </motion.form>
-        )}
+        ) : null}
       </AnimatePresence>
 
-      {/* Main Split: Interactive ReactFlow Graph + Auditable Detail Card */}
-      <div className="grid gap-4 xl:grid-cols-12">
-        {/* Left: Graph Canvas & Accessible Node Index */}
-        <div className="space-y-3 xl:col-span-7">
+      {/* Main Split: Graph Canvas + Flat Detail Panel (no nested boxes) */}
+      <div className="grid gap-6 xl:grid-cols-12">
+        {/* Left: Interactive ReactFlow Canvas + Flat Keyboard-Accessible Index */}
+        <div className="space-y-5 xl:col-span-7">
           <div
-            className="relative h-[440px] w-full overflow-hidden rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] shadow-[var(--gr-shadow-card)] transition-colors hover:border-[var(--gr-border-strong)] sm:h-[456px]"
+            className="relative h-[420px] w-full overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] sm:h-[440px]"
             aria-label="情景记忆关系图谱画布"
           >
             {filteredNodes.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                <Network className="h-8 w-8 text-[var(--gr-text-muted)]" aria-hidden="true" />
-                <p className="mt-2 text-[13px] font-medium text-[var(--gr-text)]">
-                  当前筛选下暂无记忆节点
+                <Network className="h-7 w-7 text-[var(--gr-text-muted)]" aria-hidden="true" />
+                <p className="mt-2.5 text-[13px] font-medium text-[var(--gr-text)]">
+                  当前分类下还没有记录
                 </p>
                 <p className="mt-1 text-[12px] text-[var(--gr-text-secondary)]">
-                  可切换其他分类或点击「新增约束记忆」写入新的长期规则
+                  可以切换其他分类，或点击「新增约束记忆」补充一条新习惯
                 </p>
               </div>
             ) : (
@@ -1259,23 +1176,25 @@ export function EpisodicMemoryGraph({
             )}
           </div>
 
-          {/* Clickable & Keyboard-Accessible Memory List (Syncs with Canvas + Dissolve Animation) */}
-          <div className={`${SURFACE_CARD_CLASS} p-4`}>
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="text-[12px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-                可审计记忆清单
+          {/* Flat Hairline-Divided Accessible Memory Index (zero nested outer card) */}
+          <div className="space-y-2.5 border-t border-[var(--gr-border)] pt-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-[var(--gr-text)]">
+                全部记忆条目
               </span>
               <span className="text-[11px] text-[var(--gr-text-muted)]">
-                支持键盘与点击选中，实时联动右侧审计卡
+                点选任意条目可在右侧查看详情或彻底忘记
               </span>
             </div>
 
             {filteredNodes.length === 0 ? (
-              <p className="py-3 text-center text-[12px] text-[var(--gr-text-muted)]">
-                暂无匹配记忆条目
-              </p>
+              <p className="py-2 text-[12px] text-[var(--gr-text-muted)]">暂无匹配条目</p>
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2" role="list" aria-label="记忆节点清单">
+              <div
+                className="divide-y divide-[var(--gr-border)] border-t border-b border-[var(--gr-border)]"
+                role="list"
+                aria-label="记忆节点清单"
+              >
                 <AnimatePresence mode="popLayout" initial={false}>
                   {filteredNodes.map((node) => {
                     const meta = MEMORY_KIND_META[node.kind] ?? MEMORY_KIND_META.FACT;
@@ -1288,55 +1207,44 @@ export function EpisodicMemoryGraph({
                         type="button"
                         role="listitem"
                         layout={!prefersReducedMotion}
-                        initial={
-                          prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.96 }
-                        }
+                        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
                         animate={
                           isItemDissolving
                             ? prefersReducedMotion
                               ? { opacity: 0 }
-                              : { opacity: 0, scale: 0.82, filter: 'blur(7px)' }
+                              : { opacity: 0, scale: 0.94, filter: 'blur(6px)' }
                             : { opacity: 1, scale: 1, filter: 'blur(0px)' }
                         }
                         exit={
                           prefersReducedMotion
                             ? { opacity: 0 }
-                            : { opacity: 0, scale: 0.78, filter: 'blur(8px)' }
+                            : { opacity: 0, scale: 0.94, filter: 'blur(6px)' }
                         }
-                        transition={{ duration: prefersReducedMotion ? 0.01 : 0.26 }}
+                        transition={{ duration: prefersReducedMotion ? 0.01 : 0.22 }}
                         aria-pressed={isSelected}
                         disabled={isItemDissolving}
                         onClick={() => handleSelectMemory(node.memoryId)}
-                        className="flex cursor-pointer flex-col gap-1.5 rounded-[10px] border p-2.5 text-left transition-colors hover:bg-[var(--gr-surface-hover)]"
-                        style={{
-                          backgroundColor: isSelected
-                            ? 'var(--bg-elevated)'
-                            : 'var(--bg-surface)',
-                          borderColor: isItemDissolving
-                            ? 'var(--gr-rose-border)'
-                            : isSelected
-                              ? meta.colorVar
-                              : 'var(--gr-border)',
-                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between gap-3 px-2.5 py-2.5 text-left transition-colors ${
+                          isSelected
+                            ? 'bg-[var(--bg-surface)]'
+                            : 'bg-transparent hover:bg-[var(--gr-surface-hover)]'
+                        }`}
                       >
-                        <div className="flex w-full items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <span
-                            className="inline-flex items-center gap-1 rounded-[6px] px-1.5 py-0.5 text-[10px] font-semibold"
-                            style={{
-                              color: meta.colorVar,
-                              backgroundColor: meta.bgVar,
-                            }}
+                            className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold"
+                            style={{ color: meta.colorVar }}
                           >
                             <meta.Icon className="h-3 w-3" aria-hidden="true" />
                             <span>{meta.label}</span>
                           </span>
-                          <span className="gr-v2-mono gr-nums text-[10px] text-[var(--gr-text-muted)]">
-                            {Math.round(node.confidence * 100)}% · 召回 {node.recallCount} 次
+                          <span className="truncate text-[12.5px] font-medium text-[var(--gr-text)]">
+                            {node.content}
                           </span>
                         </div>
-                        <p className="line-clamp-2 text-[12px] font-medium leading-snug text-[var(--gr-text)]">
-                          {node.content}
-                        </p>
+                        <span className="gr-v2-mono gr-nums shrink-0 text-[11px] text-[var(--gr-text-muted)]">
+                          {Math.round(node.confidence * 100)}%
+                        </span>
                       </motion.button>
                     );
                   })}
@@ -1346,235 +1254,188 @@ export function EpisodicMemoryGraph({
           </div>
         </div>
 
-        {/* Right: Auditable Memory Detail Drawer / Side Card */}
-        <div className={`${SURFACE_CARD_CLASS} flex flex-col overflow-hidden xl:col-span-5`}>
+        {/* Right: Single-Layer Auditable Detail Surface (internal hairline dividers, zero nested boxes) */}
+        <div className="flex flex-col rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 xl:col-span-5">
           <AnimatePresence mode="wait" initial={false}>
             {selectedMemory ? (
               <motion.div
                 key={selectedMemory.memoryId}
                 data-sidecard-dissolving={isSelectedDissolving ? 'true' : 'false'}
                 initial={
-                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6, scale: 0.98 }
+                  prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }
                 }
                 animate={
                   isSelectedDissolving
                     ? prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.9, y: -8, filter: 'blur(7px)' }
+                      : { opacity: 0, scale: 0.94, y: -6, filter: 'blur(6px)' }
                     : { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }
                 }
                 exit={
                   prefersReducedMotion
                     ? { opacity: 0 }
-                    : { opacity: 0, scale: 0.86, filter: 'blur(8px)' }
+                    : { opacity: 0, scale: 0.94, filter: 'blur(6px)' }
                 }
-                transition={{ duration: prefersReducedMotion ? 0.01 : 0.28 }}
-                className="flex h-full flex-col justify-between"
+                transition={{ duration: prefersReducedMotion ? 0.01 : 0.24 }}
+                className="flex h-full flex-col justify-between gap-5"
               >
-                <div>
-                  {/* Anchored Detail Header Strip */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--bg-elevated)] px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {(() => {
-                        const meta =
-                          MEMORY_KIND_META[selectedMemory.kind] ?? MEMORY_KIND_META.FACT;
-                        const KindIcon = meta.Icon;
-                        return (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[11px] font-semibold"
-                            style={{
-                              color: meta.colorVar,
-                              backgroundColor: meta.bgVar,
-                              borderColor: meta.borderVar,
-                            }}
-                          >
-                            <KindIcon className="h-3 w-3" aria-hidden="true" />
-                            <span>{meta.label}记忆</span>
-                          </span>
-                        );
-                      })()}
-                      <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
-                        {selectedMemory.memoryId}
-                      </span>
-                    </div>
-
-                    <span
-                      className="inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 text-[10px] font-medium"
-                      style={{
-                        color: 'var(--gr-rose)',
-                        backgroundColor: 'var(--gr-rose-soft)',
-                        borderColor: 'var(--gr-rose-border)',
-                      }}
-                    >
-                      {isSelectedDissolving ? (
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
-                      ) : (
-                        <Shield className="h-3 w-3" aria-hidden="true" />
-                      )}
-                      <span>
-                        {isSelectedDissolving ? '正在物理消散 · 零墓碑' : '物理删除 · 零墓碑'}
-                      </span>
+                <div className="space-y-4">
+                  {/* Top meta line */}
+                  <div className="flex items-center justify-between gap-2">
+                    {(() => {
+                      const meta =
+                        MEMORY_KIND_META[selectedMemory.kind] ?? MEMORY_KIND_META.FACT;
+                      const KindIcon = meta.Icon;
+                      return (
+                        <span
+                          className="inline-flex items-center gap-1.5 text-[12px] font-semibold"
+                          style={{ color: meta.colorVar }}
+                        >
+                          <KindIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{meta.label}</span>
+                        </span>
+                      );
+                    })()}
+                    <span className="text-[11px] text-[var(--gr-text-muted)]">
+                      {isSelectedDissolving ? '正在抹除...' : '随时可彻底忘记'}
                     </span>
                   </div>
 
-                  <div className="space-y-4 p-4">
-                    {/* Full Content */}
-                    <div className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3.5">
-                      <p className="text-[13px] font-medium leading-relaxed text-[var(--gr-text)]">
-                        {selectedMemory.content}
-                      </p>
+                  {/* Full Content */}
+                  <p className="text-[14px] font-medium leading-[1.65] text-[var(--gr-text)]">
+                    {selectedMemory.content}
+                  </p>
+
+                  {/* Hairline-separated typographic stats (zero inner boxes) */}
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--gr-border)] pt-4 text-[12px]">
+                    <div>
+                      <dt className="text-[11px] text-[var(--gr-text-muted)]">可信度</dt>
+                      <dd className="gr-v2-mono gr-nums mt-0.5 text-[16px] font-semibold text-[var(--gr-text)]">
+                        {Math.round(selectedMemory.confidence * 100)}%
+                      </dd>
                     </div>
-
-                    {/* Audit Metadata Grid */}
-                    <dl className="grid grid-cols-2 gap-2.5 text-[12px]">
-                      <div className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3">
-                        <dt className="flex items-center gap-1 text-[11px] text-[var(--gr-text-muted)]">
-                          <ShieldCheck
-                            className="h-3 w-3 text-[var(--gr-emerald)]"
-                            aria-hidden="true"
-                          />
-                          <span>置信度</span>
-                        </dt>
-                        <dd className="gr-v2-mono gr-nums mt-1 text-[18px] font-semibold tracking-tight text-[var(--gr-text)]">
-                          {Math.round(selectedMemory.confidence * 100)}%
-                        </dd>
-                      </div>
-
-                      <div className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3">
-                        <dt className="flex items-center gap-1 text-[11px] text-[var(--gr-text-muted)]">
-                          <Eye className="h-3 w-3 text-[var(--gr-cyan)]" aria-hidden="true" />
-                          <span>累计召回次数</span>
-                        </dt>
-                        <dd className="gr-v2-mono gr-nums mt-1 text-[18px] font-semibold tracking-tight text-[var(--gr-cyan)]">
-                          {selectedMemory.recallCount} 次
-                        </dd>
-                      </div>
-
-                      <div className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3">
-                        <dt className="flex items-center gap-1 text-[11px] text-[var(--gr-text-muted)]">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          <span>有效起始时间</span>
-                        </dt>
-                        <dd className="gr-v2-mono gr-nums mt-1 text-[11px] font-medium text-[var(--gr-text)]">
-                          {formatDateTimeFull(selectedMemory.validFrom)}
-                        </dd>
-                      </div>
-
-                      <div className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3">
-                        <dt className="flex items-center gap-1 text-[11px] text-[var(--gr-text-muted)]">
-                          <Clock className="h-3 w-3" aria-hidden="true" />
-                          <span>有效截止时间</span>
-                        </dt>
-                        <dd className="gr-v2-mono gr-nums mt-1 text-[11px] font-medium text-[var(--gr-text)]">
-                          {formatDateTimeFull(selectedMemory.validTo)}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    {/* Tags */}
-                    <div className="space-y-2">
-                      <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--gr-text-secondary)]">
-                        <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>关联标签</span>
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedMemory.tags.length === 0 ? (
-                          <span className="text-[12px] text-[var(--gr-text-muted)]">未标注标签</span>
-                        ) : (
-                          selectedMemory.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--gr-text-secondary)]"
-                            >
-                              #{tag}
-                            </span>
-                          ))
-                        )}
-                      </div>
+                    <div>
+                      <dt className="text-[11px] text-[var(--gr-text-muted)]">被参考次数</dt>
+                      <dd className="gr-v2-mono gr-nums mt-0.5 text-[16px] font-semibold text-[var(--gr-cyan)]">
+                        {selectedMemory.recallCount} 次
+                      </dd>
                     </div>
+                    <div>
+                      <dt className="text-[11px] text-[var(--gr-text-muted)]">记下时间</dt>
+                      <dd className="gr-v2-mono gr-nums mt-0.5 text-[11.5px] text-[var(--gr-text-secondary)]">
+                        {formatDateTimeFull(selectedMemory.validFrom)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] text-[var(--gr-text-muted)]">生效状态</dt>
+                      <dd className="gr-v2-mono gr-nums mt-0.5 text-[11.5px] text-[var(--gr-text-secondary)]">
+                        {formatDateTimeFull(selectedMemory.validTo)}
+                      </dd>
+                    </div>
+                  </dl>
 
-                    {/* Related Edges */}
-                    <div className="space-y-2">
-                      <span className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--gr-text-secondary)]">
-                        <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>图谱关联边（{relatedEdges.length}）</span>
-                      </span>
-                      {relatedEdges.length === 0 ? (
-                        <p className="text-[12px] text-[var(--gr-text-muted)]">暂无其他关联记忆</p>
+                  {/* Tags */}
+                  <div className="space-y-2 border-t border-[var(--gr-border)] pt-4">
+                    <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--gr-text-muted)]">
+                      <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>标签</span>
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedMemory.tags.length === 0 ? (
+                        <span className="text-[12px] text-[var(--gr-text-muted)]">暂无标签</span>
                       ) : (
-                        <div className="space-y-1.5">
-                          {relatedEdges.map(({ edge, peerNode }, idx) => (
-                            <button
-                              key={`${edge.source}-${edge.target}-${idx}`}
-                              type="button"
-                              onClick={() => peerNode && handleSelectMemory(peerNode.memoryId)}
-                              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3 py-2 text-left text-[12px] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)]"
-                            >
-                              <span className="truncate text-[var(--gr-text)]">
-                                {peerNode ? peerNode.content : edge.target}
-                              </span>
-                              <span
-                                className="shrink-0 rounded-[6px] px-1.5 py-0.5 text-[10px] font-medium"
-                                style={{
-                                  backgroundColor:
-                                    edge.relation === 'supersedes'
-                                      ? 'var(--gr-amber-soft)'
-                                      : 'var(--gr-cyan-soft)',
-                                  color:
-                                    edge.relation === 'supersedes'
-                                      ? 'var(--gr-amber)'
-                                      : 'var(--gr-accent-ink)',
-                                }}
-                              >
-                                {edge.relation === 'supersedes' ? '演进覆盖' : '同标签'}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
+                        selectedMemory.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-[6px] border border-[var(--gr-border)] px-2 py-0.5 text-[11.5px] text-[var(--gr-text-secondary)]"
+                          >
+                            #{tag}
+                          </span>
+                        ))
                       )}
                     </div>
                   </div>
+
+                  {/* Related Memories */}
+                  <div className="space-y-2 border-t border-[var(--gr-border)] pt-4">
+                    <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--gr-text-muted)]">
+                      <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>关联记忆（{relatedEdges.length}）</span>
+                    </span>
+                    {relatedEdges.length === 0 ? (
+                      <p className="text-[12px] text-[var(--gr-text-muted)]">暂无其他关联条目</p>
+                    ) : (
+                      <div className="divide-y divide-[var(--gr-border)]">
+                        {relatedEdges.map(({ edge, peerNode }, idx) => (
+                          <button
+                            key={`${edge.source}-${edge.target}-${idx}`}
+                            type="button"
+                            onClick={() => peerNode && handleSelectMemory(peerNode.memoryId)}
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 py-2 text-left text-[12px] transition-colors hover:text-[var(--gr-cyan)]"
+                          >
+                            <span className="truncate text-[var(--gr-text)]">
+                              {peerNode ? peerNode.content : edge.target}
+                            </span>
+                            <span
+                              className="shrink-0 text-[11px] font-medium"
+                              style={{
+                                color:
+                                  edge.relation === 'supersedes'
+                                    ? 'var(--gr-amber)'
+                                    : 'var(--gr-text-muted)',
+                              }}
+                            >
+                              {edge.relation === 'supersedes' ? '更新替代' : '相关'}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Hard-Delete Action Zone */}
-                <div className="p-4 pt-0">
-                  <div
-                    className="space-y-2.5 rounded-[10px] border p-3.5"
-                    style={{
-                      backgroundColor: 'var(--gr-rose-soft)',
-                      borderColor: 'var(--gr-rose-border)',
-                    }}
+                {/* Hard-Delete Action Footer */}
+                <div className="space-y-3 border-t border-[var(--gr-border)] pt-4">
+                  <p className="text-[11.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+                    彻底删掉后不会留存草稿残影，之后的排期建议和 AI 副驾对话都不会再参考这条记录。
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleForgetMemory(selectedMemory)}
+                    disabled={forgettingId === selectedMemory.memoryId || isSelectedDissolving}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[var(--gr-rose-border)] bg-transparent px-3.5 py-2 text-[12px] font-semibold text-[var(--gr-rose)] transition-colors hover:bg-[var(--gr-rose-soft)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <div className="space-y-0.5">
-                      <p className="text-[12px] font-semibold text-[var(--gr-rose)]">
-                        记忆主权 · 物理删除 · 零墓碑
-                      </p>
-                      <p className="text-[11px] leading-relaxed text-[var(--gr-text-secondary)]">
-                        点击遗忘将直接调用真实物理删除接口清除该条情景记忆，不留软删残影，后续规划与对话彻底不再召回。
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleForgetMemory(selectedMemory)}
-                      disabled={
-                        forgettingId === selectedMemory.memoryId || isSelectedDissolving
-                      }
-                      className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-3.5 py-2 text-[12px] font-semibold shadow-[var(--gr-shadow-control)] transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                      style={{
-                        backgroundColor: 'var(--gr-rose)',
-                        color: 'var(--gr-on-accent)',
-                      }}
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {isSelectedDissolving
+                        ? '正在物理消散...'
+                        : forgettingId === selectedMemory.memoryId
+                          ? '正在删除...'
+                          : '遗忘这条记忆'}
+                    </span>
+                  </button>
+
+                  {/* X-Ray Mode: Node ID & Drift Metrics */}
+                  {xrayMode ? (
+                    <div
+                      data-xray-panel="memory-telemetry"
+                      className="gr-v2-mono gr-nums space-y-1 border-t border-dashed border-[var(--gr-border-strong)] pt-3 text-[11px] text-[var(--gr-text-muted)]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        {isSelectedDissolving
-                          ? '正在物理消散...'
-                          : forgettingId === selectedMemory.memoryId
-                            ? '正在物理抹除...'
-                            : '遗忘这条记忆'}
-                      </span>
-                    </button>
-                  </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[var(--gr-cyan)]">
+                          <Code2 className="h-3 w-3" aria-hidden="true" />
+                          <span>X-RAY</span>
+                        </span>
+                        <span>memoryId={selectedMemory.memoryId}</span>
+                        <span>goalId={selectedMemory.goalId ?? 'global'}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>driftStatus={graph.drift.status}</span>
+                        <span>avgRecallConfidence={graph.drift.avgRecallConfidence.toFixed(2)}</span>
+                        <span>driftRate={driftRatePct}%</span>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               </motion.div>
             ) : (
@@ -1585,12 +1446,12 @@ export function EpisodicMemoryGraph({
                 exit={{ opacity: 0 }}
                 className="flex h-full min-h-[260px] flex-col items-center justify-center p-6 text-center"
               >
-                <ShieldCheck className="h-8 w-8 text-[var(--gr-text-muted)]" aria-hidden="true" />
-                <p className="mt-2 text-[13px] font-medium text-[var(--gr-text)]">
-                  未选中任何记忆节点
+                <ShieldCheck className="h-7 w-7 text-[var(--gr-text-muted)]" aria-hidden="true" />
+                <p className="mt-2.5 text-[13px] font-medium text-[var(--gr-text)]">
+                  暂未选中任何记忆
                 </p>
                 <p className="mt-1 text-[12px] text-[var(--gr-text-secondary)]">
-                  在左侧图谱或清单中选择任意记忆查看可审计详情
+                  点击左侧图谱或列表中的任意条目即可查看详情
                 </p>
               </motion.div>
             )}

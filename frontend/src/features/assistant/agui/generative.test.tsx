@@ -313,7 +313,7 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
         onCreateProposal={onCreateProposal}
       />,
     );
-    expect(screen.getByText('5 分钟零阻力起步')).toBeTruthy();
+    expect(screen.getByText('5 分钟起步')).toBeTruthy();
     expect(screen.getByText(/可被 python3 导入/)).toBeTruthy();
 
     const step1Check = screen.getByRole('checkbox', { name: /标记微步 1/ });
@@ -333,7 +333,8 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
     );
   });
 
-  it('InlineApprovalDiffCard shows guardrail badge, completed KEEP lock, and enforces L3 hard block', () => {
+  it('InlineApprovalDiffCard uses neutral styling, hides tier jargon until xray mode, protects completed tasks, and enforces hard block', () => {
+    delete document.documentElement.dataset.xray;
     const onConfirm = vi.fn();
     const onPreview = vi.fn();
     const onDefer = vi.fn();
@@ -353,36 +354,45 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
         onDefer={onDefer}
       />,
     );
-    expect(screen.getByText('L2')).toBeTruthy();
     expect(screen.getByText('需人工复核')).toBeTruthy();
-    expect(screen.getByText(/已锁定 2 项已完成任务/)).toBeTruthy();
+    expect(screen.queryByText(/L2/)).toBeNull();
+    expect(screen.getByText(/已保护 2 项已完成任务/)).toBeTruthy();
+
+    // Foggy-white primary confirm button + ghost secondary defer button
+    const confirmBtnDefault = screen.getByRole('button', { name: '确认执行' });
+    expect(confirmBtnDefault.className).toContain('bg-[var(--gr-text)]');
+    expect(confirmBtnDefault.className).toContain('text-[var(--gr-bg)]');
+    const deferBtn = screen.getByRole('button', { name: '暂缓' });
+    expect(deferBtn.className).toContain('bg-transparent');
 
     fireEvent.click(screen.getByRole('button', { name: '预览差异' }));
     expect(onPreview).toHaveBeenCalledWith({ proposalId: 'prop-1', sourceVersion: 'sv-5' });
 
-    fireEvent.click(screen.getByRole('button', { name: '确认执行' }));
+    fireEvent.click(confirmBtnDefault);
     expect(onConfirm).toHaveBeenCalledWith({ proposalId: 'prop-1', sourceVersion: 'sv-5' });
 
+    // X-Ray reveals tier L3 and hard block disables confirm
     rerender(
       <InlineApprovalDiffCard
         proposalId="prop-2"
         guardrailTier="L3"
         guardrailStatus="blocked"
+        xray
         diffs={[{ label: '敏感操作', after: '删除已完成任务', operation: 'UPDATE' }]}
         onConfirm={onConfirm}
       />,
     );
     const confirmBtn = screen.getByRole('button', { name: '确认执行' }) as HTMLButtonElement;
     expect(confirmBtn.disabled).toBe(true);
-    expect(screen.getByText('硬拦截')).toBeTruthy();
+    expect(screen.getByText(/L3 · 已拦截/)).toBeTruthy();
   });
 
-  it('GenUiCardRenderer dispatches pareto_compare and mus_xray compact preview cards', () => {
+  it('GenUiCardRenderer dispatches pareto_compare and mus_xray compact preview cards with plain copy and X-Ray telemetry', () => {
     const onAction = vi.fn();
     const { rerender } = render(
       <GenUiCardRenderer
         cardType="pareto_compare"
-        title="帕累托多方案"
+        title="候选排期方案"
         data={{
           solverStatus: 'OPTIMAL',
           solveTimeMs: 36,
@@ -418,13 +428,29 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
         onAction={onAction}
       />,
     );
-    expect(screen.getByText(/INFEASIBLE · 3 条冲突/)).toBeTruthy();
+    expect(screen.getByText('3 处时间冲突')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /方案 A · 顺延次要任务/ }));
     expect(onAction).toHaveBeenCalledWith({
       cardType: 'mus_xray',
       action: 'apply_counterfactual',
       data: { key: 'delay_secondary', relaxedAssumptions: ['task_window:t3'] },
     });
+
+    // X-Ray shows technical INFEASIBLE status
+    rerender(
+      <GenUiCardRenderer
+        cardType="mus_xray"
+        title="冲突诊断"
+        xray
+        data={{
+          summary: '3 条硬约束无法同时成立',
+          coreSize: 3,
+          involves: [{ assumptionId: 'daily:1', descriptor: '当日上限 120m', relaxLabel: '扩容 +60m' }],
+          counterfactuals: [],
+        }}
+      />,
+    );
+    expect(screen.getByText(/INFEASIBLE · 3 条冲突/)).toBeTruthy();
   });
 
   it('GenUiCardRenderer adapts real backend payloads (weeklyCapacityMinutes, nested conflict, action)', () => {
@@ -440,7 +466,7 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
     rerender(
       <GenUiCardRenderer
         cardType="mus_xray"
-        title="排期冲突 X-Ray 最小冲突核"
+        title="排期冲突说明"
         data={{
           goalId: 'g1',
           conflict: {
@@ -452,7 +478,7 @@ describe('GoalRoute 2.0 Copilot Stream Generative Micro-Components', () => {
         }}
       />,
     );
-    expect(screen.getByText(/INFEASIBLE · 2 条冲突/)).toBeTruthy();
+    expect(screen.getByText('2 处时间冲突')).toBeTruthy();
     expect(screen.getByText('当日上限 90m')).toBeTruthy();
 
     rerender(

@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { BaseEvent } from '@ag-ui/core';
 
-import { AssistantChatWorkspace } from '../AssistantChatWorkspace';
+import {
+  AssistantChatWorkspace,
+  buildDemoWhiteboxSequence,
+} from '../AssistantChatWorkspace';
 import { ChatStreamView, MemoryRecallBadges, ThoughtChainCapsule } from './ChatStreamView';
 import { chatReducer, initialState, type ChatItem, type ChatState } from './chatState';
 import { streamReply } from './streamReply';
@@ -321,7 +324,8 @@ describe('GoalRoute §4 whitebox event parsing, ordering & chatReducer', () => {
 });
 
 describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace whitebox stream', () => {
-  it('toggles ThoughtChainCapsule and MemoryRecallBadges to reveal 6-step flow and memory provenance', () => {
+  it('toggles ghost ThoughtChainCapsule and hairline MemoryRecallBadges, hiding jargon by default and revealing telemetry in X-Ray mode', () => {
+    delete document.documentElement.dataset.xray;
     render(
       <div>
         <ThoughtChainCapsule
@@ -341,26 +345,38 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
       </div>,
     );
 
-    const thoughtBtn = screen.getByRole('button', { name: /思维链与求解过程/ });
+    const thoughtBtn = screen.getByTestId('thought-chain-trigger');
     expect(thoughtBtn.getAttribute('aria-expanded')).toBe('false');
-    expect(thoughtBtn.textContent).toContain('CP-SAT OPTIMAL · 38ms');
-    expect(thoughtBtn.textContent).toContain('审稿 88/80');
-    expect(thoughtBtn.textContent).toContain('护栏通过');
+    expect(thoughtBtn.textContent).toContain('已完成排期分析 · 50ms');
+    // Default human mode hides technical jargon
+    expect(thoughtBtn.textContent).not.toContain('CP-SAT');
 
     fireEvent.click(thoughtBtn);
     expect(thoughtBtn.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('快照读取')).toBeTruthy();
-    expect(screen.getByText('提案暂存')).toBeTruthy();
-    expect(screen.getByText(/已完成任务锁定 KEEP/)).toBeTruthy();
+    expect(screen.getByText('读取当前计划')).toBeTruthy();
+    expect(screen.getByText('测算时间排布')).toBeTruthy();
+    expect(screen.getByText(/已完成任务保持只读/)).toBeTruthy();
 
-    const memBtn = screen.getByRole('button', { name: /已召回/ });
+    const memBtn = screen.getByRole('button', { name: /参考记忆/ });
     expect(memBtn.getAttribute('aria-expanded')).toBe('false');
-    expect(memBtn.textContent).toContain('乐观系数 1.38×');
+    expect(memBtn.textContent).toContain('参考记忆 · 2 条');
+    expect(memBtn.textContent).not.toContain('optimismRatio');
 
     fireEvent.click(memBtn);
     expect(memBtn.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('mem-1')).toBeTruthy();
     expect(screen.getByText('估算时长通常偏低 38%')).toBeTruthy();
+    expect(screen.queryByText('mem-1')).toBeNull();
+
+    // Turning on data-xray="true" reveals solver telemetry, critic dimensions, guardrail tiers & memoryId
+    act(() => {
+      document.documentElement.dataset.xray = 'true';
+    });
+    return vi.waitFor(() => {
+      expect(screen.getByText(/CP-SAT 求解遥测/)).toBeTruthy();
+      expect(screen.getByText(/\[L3\]/)).toBeTruthy();
+      expect(screen.getByText('mem-1')).toBeTruthy();
+      delete document.documentElement.dataset.xray;
+    });
   });
 
   it('renders gen_ui_card inside ChatStreamView and forwards onGenUiAction', () => {
@@ -370,8 +386,8 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
       state = chatReducer(state, { type: 'event', event: toWhiteboxBaseEvent(sample) });
     }
     render(<ChatStreamView state={state} onGenUiAction={onGenUiAction} />);
-    expect(screen.getByText('思维链与求解过程')).toBeTruthy();
-    expect(screen.getByText(/已召回/)).toBeTruthy();
+    expect(screen.getByTestId('thought-chain-trigger').textContent).toContain('已完成排期分析');
+    expect(screen.getByText(/参考记忆/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '投射到路线图试算' }));
     expect(onGenUiAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -379,6 +395,75 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
         action: 'project_to_roadmap',
       }),
     );
+  });
+
+  it('renders single-line 44px header, hides duplicate + 新对话 in compact mode, and preserves standalone header', () => {
+    const { rerender } = render(
+      <AssistantChatWorkspace
+        session={{
+          id: 's1',
+          title: '副驾规划',
+          goalId: 'g1',
+          updatedLabel: '刚刚',
+          messages: [{ id: 'm1', role: 'assistant', content: '可以随时调参或拆解微步。', timestamp: '15:00' }],
+        }}
+        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[
+          {
+            id: 'g1',
+            title: '八周 Python 实战',
+            category: '学习',
+            dueDate: '2027-02-28',
+            weeklyCapacityMinutes: 300,
+            sourceVersion: 'sv-7',
+            completedTasks: 3,
+            totalTasks: 7,
+          },
+        ]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    const compactHeader = screen.getByTestId('copilot-header');
+    expect(compactHeader.className).toContain('h-11');
+    expect(screen.queryByRole('button', { name: '新建规划对话' })).toBeNull();
+
+    // Standalone mode keeps a single h-11 header with 1 "+ 新对话" button
+    rerender(
+      <AssistantChatWorkspace
+        session={{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact={false}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('copilot-header').className).toContain('h-11');
+    expect(screen.getAllByRole('button', { name: '新建规划对话' })).toHaveLength(1);
+    // Claude minimalist empty state with greeting and 3 starters
+    expect(screen.getByText('你好，Tianhua')).toBeTruthy();
+    expect(screen.getByText('从零定一个 8 周目标')).toBeTruthy();
   });
 
   it('supports compact 380px mode, broadcasts local whitebox events via onWhiteboxEvent, and preserves all original props', () => {
@@ -423,13 +508,12 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
       />,
     );
 
-    // Compact mode hides duplicate "+ 新对话" inside the session bar (WorkspaceShell header owns it)
     expect(screen.queryByRole('button', { name: '新建规划对话' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: '5m 微步粉碎' }));
+    fireEvent.click(screen.getByRole('button', { name: '5 分钟起步' }));
     expect(onWhiteboxEvent).toHaveBeenCalled();
     expect(onWhiteboxEvent.mock.calls.some((call) => call[0].name === 'goalroute.gen_ui_card')).toBe(true);
-    expect(screen.getByText('5 分钟零阻力起步')).toBeTruthy();
+    expect(screen.getByText('5 分钟起步拆解')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '生成微步提案' }));
     expect(onGenUiAction).toHaveBeenCalledWith(
@@ -440,16 +524,40 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
     );
   });
 
-  it('deduplicates gen_ui_card when parent echoes onWhiteboxEvent back into whiteboxEvents or supplies streamState', () => {
-    const firstGenUi = SAMPLE_WHITEBOX_EVENTS[5];
-    const preReduced = chatReducer(initialState, {
-      type: 'event',
-      event: toWhiteboxBaseEvent(firstGenUi),
-    });
+  it('deduplicates gen_ui_card by cardType and never renders a second approval_diff when latest assistant message already has msg.actionCard', () => {
+    const firstDiff: GoalRouteWhiteboxEvent = {
+      name: 'goalroute.gen_ui_card',
+      value: {
+        cardType: 'approval_diff',
+        title: '旧版排期确认',
+        data: {
+          proposalId: 'prop-old',
+          diffs: [{ label: '每周时长', before: '300m', after: '330m', operation: 'UPDATE' }],
+        },
+      },
+    };
+    const latestDiff: GoalRouteWhiteboxEvent = {
+      name: 'goalroute.gen_ui_card',
+      value: {
+        cardType: 'approval_diff',
+        title: '新版排期确认',
+        data: {
+          proposalId: 'prop-new',
+          diffs: [{ label: '每周时长', before: '300m', after: '360m', operation: 'UPDATE' }],
+        },
+      },
+    };
 
+    // Case 1: Two approval_diff events in one cycle -> strictly deduplicated to the latest 1 card
     const { rerender } = render(
       <AssistantChatWorkspace
-        session={{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        session={{
+          id: 's1',
+          title: '副驾规划',
+          goalId: 'g1',
+          updatedLabel: '刚刚',
+          messages: [{ id: 'm1', role: 'assistant', content: '已为你起草方案。', timestamp: '15:00' }],
+        }}
         sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
         goals={[]}
         attachedTask={null}
@@ -457,8 +565,7 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
         loading={false}
         replying={false}
         compact
-        streamState={preReduced}
-        whiteboxEvents={[firstGenUi]}
+        whiteboxEvents={[firstDiff, latestDiff]}
         onSelectSession={vi.fn()}
         onNewSession={vi.fn()}
         onClearAttachedTask={vi.fn()}
@@ -469,15 +576,63 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
       />,
     );
 
-    // Passing both streamState and whiteboxEvents for the same run renders only 1 card, not 2
-    expect(screen.getAllByRole('button', { name: '投射到路线图试算' })).toHaveLength(1);
+    expect(screen.getAllByTestId('approval-diff-card')).toHaveLength(1);
+    expect(screen.getByText('新版排期确认')).toBeTruthy();
+    expect(screen.queryByText('旧版排期确认')).toBeNull();
 
-    // Parent echoing emitted local events back into whiteboxEvents also renders only 1 card
+    // Case 2: Latest assistant message ALREADY carries msg.actionCard -> approval_diff GenUiCard is suppressed
+    rerender(
+      <AssistantChatWorkspace
+        session={{
+          id: 's1',
+          title: '副驾规划',
+          goalId: 'g1',
+          updatedLabel: '刚刚',
+          messages: [
+            { id: 'u1', role: 'user', content: '帮我重排本周任务', timestamp: '15:01' },
+            {
+              id: 'm2',
+              role: 'assistant',
+              content: '方案已准备好，请核对后保存。',
+              timestamp: '15:01',
+              actionCard: {
+                id: 'act-plan-1',
+                kind: 'plan_review',
+                title: '待审调整方案 · rev 2',
+                subtitle: '本周负载 270 / 300 分钟',
+                targetId: 'prop-1',
+                fields: [{ label: '容量检查', after: '270 / 300 分钟' }],
+              },
+            },
+          ],
+        }}
+        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        whiteboxEvents={[latestDiff]}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByTestId('inline-action-approval-card')).toHaveLength(1);
+    expect(screen.queryByTestId('approval-diff-card')).toBeNull();
+
+    // Case 3: Parent echoes local events back into whiteboxEvents -> still strictly 1 card
     const echoed: GoalRouteWhiteboxEvent[] = [];
     rerender(
       <AssistantChatWorkspace
-        session={{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
-        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        session={{ id: 's2', title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's2', title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] }]}
         goals={[]}
         attachedTask={null}
         userLabel="Tianhua"
@@ -496,14 +651,11 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
       />,
     );
 
-    // Compact mode hides duplicate "+ 新对话" inside the session bar (WorkspaceShell header owns it)
-    expect(screen.queryByRole('button', { name: '新建规划对话' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: '5m 微步粉碎' }));
+    fireEvent.click(screen.getByRole('button', { name: '5 分钟起步' }));
     rerender(
       <AssistantChatWorkspace
-        session={{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
-        sessions={[{ id: 's1', title: '副驾规划', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        session={{ id: 's2', title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's2', title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] }]}
         goals={[]}
         attachedTask={null}
         userLabel="Tianhua"
@@ -522,6 +674,243 @@ describe('ThoughtChainCapsule, MemoryRecallBadges & AssistantChatWorkspace white
       />,
     );
     expect(screen.getAllByRole('button', { name: '生成微步提案' })).toHaveLength(1);
+  });
+
+  it('never fabricates locked completed tasks or 1.38x optimism ratio for a 0-goal account', () => {
+    const zeroApprovalSeq = buildDemoWhiteboxSequence('approval_diff', { goal: null, task: null });
+    const zeroMemory = zeroApprovalSeq.find((e) => e.name === 'goalroute.memory_recall');
+    expect(zeroMemory?.name === 'goalroute.memory_recall' && zeroMemory.value.optimismRatio).toBeUndefined();
+    expect(zeroMemory?.name === 'goalroute.memory_recall' && zeroMemory.value.items).toEqual([]);
+
+    const { container } = render(
+      <AssistantChatWorkspace
+        session={{ id: 's-empty', title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's-empty', title: '新对话', goalId: null, updatedLabel: '刚刚', messages: [] }]}
+        goals={[]}
+        attachedTask={null}
+        userLabel="新用户"
+        loading={false}
+        replying={false}
+        compact
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '排期微调' }));
+    expect(container.textContent).toContain('暂无历史完成记录');
+    expect(container.textContent).not.toContain('已锁定 1 项');
+    expect(container.textContent).not.toContain('已保护 1 项');
+    expect(container.textContent).not.toContain('已保护 3 项');
+    expect(container.textContent).not.toContain('1.38');
+
+    fireEvent.click(screen.getByRole('button', { name: '每周投入' }));
+    expect(container.textContent).toContain('暂无历史完成记录');
+    expect(container.textContent).not.toContain('1.38');
+  });
+
+  it('opens live AG-UI / A2UI JSON frame X-Ray drawer on documentElement.dataset.xray="true" and supports one-click copy', async () => {
+    delete document.documentElement.dataset.xray;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    render(
+      <AssistantChatWorkspace
+        session={{ id: 's-xray', title: '协议透视', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's-xray', title: '协议透视', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[
+          {
+            id: 'g1',
+            title: '八周 Python 实战',
+            category: '学习',
+            dueDate: '2027-02-28',
+            weeklyCapacityMinutes: 300,
+            sourceVersion: 'sv-7',
+            completedTasks: 2,
+            totalTasks: 5,
+          },
+        ]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        whiteboxEvents={SAMPLE_WHITEBOX_EVENTS}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    // Closed by default
+    expect(screen.queryByTestId('copilot-xray-drawer')).toBeNull();
+
+    // Flip documentElement.dataset.xray = 'true' (simulating ⇧X)
+    act(() => {
+      document.documentElement.dataset.xray = 'true';
+    });
+
+    await vi.waitFor(() => {
+      expect(screen.getByTestId('copilot-xray-drawer')).toBeTruthy();
+    });
+    const drawer = screen.getByTestId('copilot-xray-drawer');
+    expect(drawer.textContent).toContain('AG-UI');
+    expect(drawer.textContent).toContain('A2UI');
+    expect(drawer.textContent).toContain('goalroute.solver_telemetry');
+    expect(drawer.textContent).toContain('goalroute.gen_ui_card');
+    expect(drawer.textContent).toContain('CP-SAT=OPTIMAL (38ms)');
+
+    fireEvent.click(screen.getByRole('button', { name: '复制 JSON' }));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText.mock.calls[0][0]).toContain('goalroute.control_step');
+
+    // Turning off dataset.xray collapses drawer
+    act(() => {
+      delete document.documentElement.dataset.xray;
+    });
+    await vi.waitFor(() => {
+      expect(screen.queryByTestId('copilot-xray-drawer')).toBeNull();
+    });
+
+    // Manual header toggle also opens drawer
+    fireEvent.click(screen.getByRole('button', { name: '切换协议透视' }));
+    expect(screen.getByTestId('copilot-xray-drawer')).toBeTruthy();
+  });
+
+  it('isolates whitebox cards and protocol frames across drawer unmount/remount and session switches, and cleanly truncates compact session tabs', () => {
+    delete document.documentElement.dataset.xray;
+    const echoedByParent: GoalRouteWhiteboxEvent[] = [];
+    const goal = {
+      id: 'g1',
+      title: '八周 Python 实战',
+      category: '学习',
+      dueDate: '2027-02-28',
+      weeklyCapacityMinutes: 300,
+      sourceVersion: 'sv-7',
+      completedTasks: 2,
+      totalTasks: 5,
+    };
+
+    const firstMount = render(
+      <AssistantChatWorkspace
+        session={{ id: 's1', title: '重排本周受阻的 Alembic 与并发测试任务', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[
+          { id: 's1', title: '重排本周受阻的 Alembic 与并发测试任务', goalId: 'g1', updatedLabel: '刚刚', messages: [] },
+          { id: 's2', title: '梳理毕业论文第 6 章实验数据', goalId: 'g1', updatedLabel: '昨天', messages: [] },
+        ]}
+        goals={[goal]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        whiteboxEvents={echoedByParent}
+        onWhiteboxEvent={(ev) => echoedByParent.push(ev)}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    // Compact session strip has right hairline separator and 104px tab truncation
+    const strip = screen.getByTestId('copilot-session-strip');
+    expect(strip.className).toContain('border-r');
+    expect(strip.className).toContain('pr-2');
+    const tabBtn = screen.getByRole('button', { name: '重排本周受阻的 Alembic 与并发测试任务' });
+    expect(tabBtn.className).toContain('max-w-[104px]');
+    expect(tabBtn.className).toContain('truncate');
+
+    // Trigger friction_break in session s1 -> parent accumulates echoed local events
+    fireEvent.click(screen.getByRole('button', { name: '5 分钟起步' }));
+    expect(screen.getByText('5 分钟起步拆解')).toBeTruthy();
+    expect(echoedByParent.length).toBeGreaterThan(0);
+
+    // Simulate closing and reopening the right AI copilot split (unmount + remount) with a new session s-new,
+    // while parent STILL holds all previously echoed local events + an external event from s1
+    firstMount.unmount();
+    const externalOldEvent: GoalRouteWhiteboxEvent = {
+      name: 'goalroute.gen_ui_card',
+      value: {
+        cardType: 'capacity_tune',
+        title: '上一会话遗留调参卡',
+        data: { weeklyAvailableMinutes: 300 },
+      },
+    };
+    const remount = render(
+      <AssistantChatWorkspace
+        session={{ id: 's1', title: '旧会话', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's1', title: '旧会话', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[goal]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        whiteboxEvents={[...echoedByParent, externalOldEvent]}
+        onWhiteboxEvent={(ev) => echoedByParent.push(ev)}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+
+    // Echoed friction_break from before unmount must NOT leak back
+    expect(screen.queryByText('5 分钟起步拆解')).toBeNull();
+    // External event on s1 is visible until session switches
+    expect(screen.getByText('上一会话遗留调参卡')).toBeTruthy();
+
+    // Switching to brand-new session s-new isolates old external events completely
+    remount.rerender(
+      <AssistantChatWorkspace
+        session={{ id: 's-new', title: '新对话', goalId: 'g1', updatedLabel: '刚刚', messages: [] }}
+        sessions={[{ id: 's-new', title: '新对话', goalId: 'g1', updatedLabel: '刚刚', messages: [] }]}
+        goals={[goal]}
+        attachedTask={null}
+        userLabel="Tianhua"
+        loading={false}
+        replying={false}
+        compact
+        whiteboxEvents={[...echoedByParent, externalOldEvent]}
+        onWhiteboxEvent={(ev) => echoedByParent.push(ev)}
+        onSelectSession={vi.fn()}
+        onNewSession={vi.fn()}
+        onClearAttachedTask={vi.fn()}
+        onSendMessage={vi.fn()}
+        onConfirmInlineAction={vi.fn()}
+        onRetryReply={vi.fn()}
+        onOpenRoutePreview={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('上一会话遗留调参卡')).toBeNull();
+
+    // Triggering 排期微调 on s-new renders ONLY 1 approval card and ONLY that single run's 11 frames
+    fireEvent.click(screen.getByRole('button', { name: '排期微调' }));
+    expect(screen.getAllByTestId('approval-diff-card')).toHaveLength(1);
+    expect(screen.queryByText('5 分钟起步拆解')).toBeNull();
+    expect(screen.queryByText('上一会话遗留调参卡')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '切换协议透视' }));
+    expect(screen.getByTestId('copilot-xray-drawer').textContent).toContain('11 frames');
   });
 });
 

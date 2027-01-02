@@ -5,16 +5,14 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
-  Brain,
   CheckCircle2,
   Clock,
+  Code2,
   Flame,
-  Gauge,
   Info,
   RefreshCw,
   Scissors,
   ShieldAlert,
-  Sliders,
   Sparkles,
   Target,
   X,
@@ -49,72 +47,62 @@ export interface CognitiveTwinPanelProps {
   onSuggestedAction?: (action: CognitiveTwinSuggestedAction) => void;
 }
 
-const SURFACE_CARD_CLASS =
-  'rounded-[14px] border border-[var(--gr-border)] bg-[var(--bg-surface)] shadow-[var(--gr-shadow-card)] hover:border-[var(--gr-border-strong)] transition-colors';
-
 const RULE_CODE_LABELS: Record<PatrolRuleCode, string> = {
-  STALE_GOAL: '目标停滞',
+  STALE_GOAL: '久未推进',
   DEADLINE_RISK: '截止临近',
   BLOCKED_CASCADE: '受阻连锁',
-  CROSS_GOAL_OVERLOAD: '跨目标过载',
+  CROSS_GOAL_OVERLOAD: '多目标偏满',
   CHRONIC_DEFERRAL: '反复顺延',
-};
-
-const CONFIDENCE_META: Record<
-  CognitiveProfileDto['confidence'],
-  { label: string; colorVar: string; bgVar: string; borderVar: string }
-> = {
-  high: {
-    label: '高置信度',
-    colorVar: 'var(--gr-emerald)',
-    bgVar: 'var(--gr-emerald-soft)',
-    borderVar: 'var(--gr-emerald-border)',
-  },
-  medium: {
-    label: '中置信度',
-    colorVar: 'var(--gr-accent-ink)',
-    bgVar: 'var(--gr-cyan-soft)',
-    borderVar: 'var(--gr-cyan-border)',
-  },
-  low: {
-    label: '低置信度（样本积累中）',
-    colorVar: 'var(--gr-amber)',
-    bgVar: 'var(--gr-amber-soft)',
-    borderVar: 'var(--gr-amber-border)',
-  },
 };
 
 const SEVERITY_META: Record<
   PatrolAlertDto['severity'],
-  { label: string; colorVar: string; bgVar: string; borderVar: string }
+  { label: string; colorVar: string }
 > = {
   critical: {
-    label: '紧急',
+    label: '优先处理',
     colorVar: 'var(--gr-rose)',
-    bgVar: 'var(--gr-rose-soft)',
-    borderVar: 'var(--gr-rose-border)',
   },
   warning: {
-    label: '预警',
+    label: '建议留意',
     colorVar: 'var(--gr-amber)',
-    bgVar: 'var(--gr-amber-soft)',
-    borderVar: 'var(--gr-amber-border)',
   },
   info: {
-    label: '提示',
-    colorVar: 'var(--gr-accent-ink)',
-    bgVar: 'var(--gr-cyan-soft)',
-    borderVar: 'var(--gr-cyan-border)',
+    label: '温馨提示',
+    colorVar: 'var(--gr-cyan)',
   },
 };
 
 const ACTION_LABELS: Record<PatrolAlertDto['suggestedAction']['type'], string> = {
-  open_simulator: '进入排期沙盘',
-  friction_break: '微步启动拆解',
-  plan_review: '查看规划复盘',
+  open_simulator: '调整排期试算',
+  friction_break: '拆成 5 分钟起步',
+  plan_review: '查看当前计划',
 };
 
 let colorProbeCanvas: HTMLCanvasElement | null = null;
+
+function readXrayFlag(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.dataset.xray === 'true';
+}
+
+function useXrayMode(): boolean {
+  const [xray, setXray] = useState<boolean>(readXrayFlag);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const sync = () => setXray(readXrayFlag());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-xray'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return xray;
+}
 
 /**
  * 将 CSS Color 4（如 oklch(...)）通过 1x1 离屏画布解析为 ECharts / zrender 全版本原生可识别的 rgba() 字符串；
@@ -197,8 +185,7 @@ function buildNormalizedEnergySeries(curve: EnergyCurvePoint[]): EnergyCurvePoin
     if (existing) {
       result.push(existing);
     } else {
-      const fallbackScore = h >= 8 && h <= 21 ? 0.42 : 0.18;
-      result.push({ hour: h, score: fallbackScore, completedCount: 0 });
+      result.push({ hour: h, score: 0.25, completedCount: 0 });
     }
   }
   return result;
@@ -207,13 +194,13 @@ function buildNormalizedEnergySeries(curve: EnergyCurvePoint[]): EnergyCurvePoin
 function describeOptimismRatio(ratio: number): string {
   if (ratio > 1.05) {
     const pct = Math.round((ratio - 1) * 100);
-    return `预估通常偏乐观 ${pct}%，排期自动乘以校准系数`;
+    return `实际耗时通常比预估多约 ${pct}%，开启自动校准后排期会自动帮你多留缓冲`;
   }
   if (ratio < 0.95) {
     const pct = Math.round((1 - ratio) * 100);
-    return `预估通常偏保守 ${pct}%，实际交付节奏略快于计划`;
+    return `平时交付比预估快约 ${pct}%，节奏留有富余`;
   }
-  return '预估与真实耗时高度贴合，历史偏差控制在 5% 以内';
+  return '预估用时与实际完成耗时非常接近，偏差在 5% 以内';
 }
 
 function formatShortTimestamp(raw: string | null): string {
@@ -234,6 +221,7 @@ export function CognitiveTwinPanel({
   onSuggestedAction,
 }: CognitiveTwinPanelProps) {
   const prefersReducedMotion = useReducedMotion();
+  const xrayMode = useXrayMode();
 
   const [profile, setProfile] = useState<CognitiveProfileDto | null>(null);
   const [alerts, setAlerts] = useState<PatrolAlertDto[]>([]);
@@ -307,12 +295,12 @@ export function CognitiveTwinPanel({
       setDataSource(nextSource);
       if (isManualRefresh) {
         toast.success(
-          nextSource === 'api' ? '已刷新实时认知孪生与巡检告警' : '已刷新本地演示遥测数据',
+          nextSource === 'api' ? '已同步最新精力节律与提醒' : '已刷新本地演示数据',
         );
       }
     } catch (err) {
       if (unmountedRef.current) return;
-      const msg = err instanceof Error ? err.message : '加载认知孪生画像失败';
+      const msg = err instanceof Error ? err.message : '加载精力节律与时间校准失败';
       setErrorMessage(msg);
     } finally {
       if (!unmountedRef.current) {
@@ -326,17 +314,24 @@ export function CognitiveTwinPanel({
     void loadPanelData(false);
   }, [goalId, loadPanelData]);
 
+  const hasSamples = Boolean(profile && profile.sampleCount > 0);
+  const hasRealEnergyCurve = Boolean(
+    profile &&
+      profile.sampleCount > 0 &&
+      profile.energyCurve24h.length > 0,
+  );
+
   const normalizedCurve = useMemo(
-    () => (profile ? buildNormalizedEnergySeries(profile.energyCurve24h) : []),
-    [profile],
+    () => (hasRealEnergyCurve && profile ? buildNormalizedEnergySeries(profile.energyCurve24h) : []),
+    [hasRealEnergyCurve, profile],
   );
 
   const parsedGoldenWindows = useMemo(() => {
-    if (!profile) return [];
+    if (!profile || !hasSamples) return [];
     return profile.goldenWindows
       .map(parseGoldenWindowRange)
       .filter((w): w is { label: string; start: number; end: number } => w !== null);
-  }, [profile]);
+  }, [hasSamples, profile]);
 
   const peakEnergyPoint = useMemo(() => {
     if (normalizedCurve.length === 0) return null;
@@ -354,7 +349,9 @@ export function CognitiveTwinPanel({
   // Initialize & synchronize ECharts 24h energy curve with live Obsidian / Alabaster tokens
   useEffect(() => {
     const el = chartContainerRef.current;
-    if (!el || !profile || normalizedCurve.length === 0 || typeof window === 'undefined') return;
+    if (!el || !profile || !hasRealEnergyCurve || normalizedCurve.length === 0 || typeof window === 'undefined') {
+      return;
+    }
 
     let chart: echarts.ECharts | null = null;
     let resizeObserver: ResizeObserver | null = null;
@@ -362,7 +359,7 @@ export function CognitiveTwinPanel({
     try {
       const palette = getChartPalette();
       const accentColor = resolveEChartsColor(palette.accent);
-      const accentTop = resolveEChartsColor(palette.accent, 0.24);
+      const accentTop = resolveEChartsColor(palette.accent, 0.22);
       const accentBottom = resolveEChartsColor(palette.accent, 0.02);
       const successColor = resolveEChartsColor(palette.success);
       const successSoft = resolveEChartsColor(readCssToken('--gr-emerald-soft'));
@@ -376,7 +373,7 @@ export function CognitiveTwinPanel({
 
       const markAreaData = parsedGoldenWindows.map((win) => [
         {
-          name: `黄金窗 ${win.label}`,
+          name: `专注时段 ${win.label}`,
           xAxis: win.start,
           itemStyle: {
             color: successSoft,
@@ -408,10 +405,10 @@ export function CognitiveTwinPanel({
         animationDuration: prefersReducedMotion ? 0 : 280,
         backgroundColor: 'transparent',
         grid: {
-          top: 42,
-          right: 26,
-          bottom: 26,
-          left: 38,
+          top: 40,
+          right: 22,
+          bottom: 24,
+          left: 36,
         },
         tooltip: {
           trigger: 'axis',
@@ -427,7 +424,7 @@ export function CognitiveTwinPanel({
             const first = list[0] as { data?: [number, number, number] } | undefined;
             if (!first?.data) return '';
             const [hour, scorePct, completed] = first.data;
-            return `${formatHourLabel(hour)} · 精力指数 ${scorePct} 分<br/>历史完成任务：${completed} 次`;
+            return `${formatHourLabel(hour)} · 专注度 ${scorePct} 分<br/>历史完成任务：${completed} 次`;
           },
         },
         xAxis: {
@@ -460,13 +457,13 @@ export function CognitiveTwinPanel({
         },
         series: [
           {
-            name: '个人精力指数',
+            name: '精力节律',
             type: 'line',
             smooth: 0.42,
             showSymbol: false,
             symbolSize: 7,
             lineStyle: {
-              width: 2.5,
+              width: 2.2,
               color: accentColor,
             },
             itemStyle: {
@@ -524,7 +521,7 @@ export function CognitiveTwinPanel({
       chart?.dispose();
       return undefined;
     }
-  }, [normalizedCurve, parsedGoldenWindows, prefersReducedMotion, profile, themeRevision]);
+  }, [hasRealEnergyCurve, normalizedCurve, parsedGoldenWindows, prefersReducedMotion, profile, themeRevision]);
 
   const handleToggleCalibration = () => {
     const next = !effectiveCalibration;
@@ -532,11 +529,17 @@ export function CognitiveTwinPanel({
       setInternalCalibration(next);
     }
     onCalibrationChange?.(next);
-    const ratioLabel = profile ? `${profile.optimismRatio.toFixed(2)}x` : '校准系数';
+    if (!hasSamples) {
+      toast.success(
+        next ? '已开启自动校准（积累完成记录后将自动生效）' : '已关闭自动时间校准',
+      );
+      return;
+    }
+    const ratioLabel = profile ? `${profile.optimismRatio.toFixed(2)}x` : '历史系数';
     toast.success(
       next
-        ? `已开启自动校准（排期自动乘以 ${ratioLabel}）`
-        : '已关闭自动校准（排期按原始估算时长排布）',
+        ? `已开启自动校准（排期自动参考 ${ratioLabel} 真实耗时）`
+        : '已关闭自动校准（排期按原始预计时长安排）',
     );
   };
 
@@ -552,11 +555,11 @@ export function CognitiveTwinPanel({
       const activeCount = res.data.items.filter((item) => item.status === 'OPEN').length;
       toast.success(
         activeCount > 0
-          ? `巡检完成，检出 ${activeCount} 条待关注风险`
-          : '巡检完成，各目标当前均在健康轨道内',
+          ? `检查完成，发现 ${activeCount} 条需要留意的提醒`
+          : '检查完成，各目标当前都在健康节奏内',
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '主动巡检执行失败');
+      toast.error(err instanceof Error ? err.message : '主动检查执行失败');
     } finally {
       if (!unmountedRef.current) {
         setIsRunningPatrol(false);
@@ -576,9 +579,9 @@ export function CognitiveTwinPanel({
           item.alertId === alert.alertId ? { ...item, status: 'DISMISSED' } : item,
         ),
       );
-      toast.success(`已忽略告警「${alert.title}」`);
+      toast.success(`已忽略提醒「${alert.title}」`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '忽略告警失败');
+      toast.error(err instanceof Error ? err.message : '忽略提醒失败');
     } finally {
       if (!unmountedRef.current) {
         setDismissingAlertIds((prev) => {
@@ -601,7 +604,7 @@ export function CognitiveTwinPanel({
         ...prev,
         [candidate.taskId]: res.data,
       }));
-      toast.success(`已生成 ${res.data.microSteps.length} 条微步启动清单`);
+      toast.success(`已生成 ${res.data.microSteps.length} 条 5 分钟起步微步`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : '微步拆解生成失败');
     } finally {
@@ -631,11 +634,11 @@ export function CognitiveTwinPanel({
 
   if (loading && !profile) {
     return (
-      <section aria-label="认知孪生画像与主动巡检加载中" className="space-y-4">
-        <div className={`${SURFACE_CARD_CLASS} h-20 animate-pulse p-4`} />
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className={`${SURFACE_CARD_CLASS} h-64 animate-pulse lg:col-span-5`} />
-          <div className={`${SURFACE_CARD_CLASS} h-64 animate-pulse lg:col-span-7`} />
+      <section aria-label="精力节律与时间校准加载中" className="space-y-6">
+        <div className="h-14 animate-pulse rounded-[12px] bg-[var(--bg-surface)]" />
+        <div className="grid gap-6 border-t border-[var(--gr-border)] pt-6 lg:grid-cols-12">
+          <div className="h-64 animate-pulse rounded-[12px] bg-[var(--bg-surface)] lg:col-span-5" />
+          <div className="h-64 animate-pulse rounded-[12px] bg-[var(--bg-surface)] lg:col-span-7" />
         </div>
       </section>
     );
@@ -644,20 +647,20 @@ export function CognitiveTwinPanel({
   if (errorMessage && !profile) {
     return (
       <section
-        aria-label="认知孪生画像错误提示"
-        className={`${SURFACE_CARD_CLASS} flex flex-col items-start justify-between gap-3 p-5 sm:flex-row sm:items-center`}
+        aria-label="精力节律与时间校准错误提示"
+        className="flex flex-col items-start justify-between gap-3 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 sm:flex-row sm:items-center"
       >
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--gr-danger)]">
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--gr-danger)]">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            <span>认知孪生数据暂不可用</span>
+            <span>精力节律数据暂不可用</span>
           </div>
-          <p className="text-[12px] text-[var(--gr-text-secondary)]">{errorMessage}</p>
+          <p className="text-[12.5px] text-[var(--gr-text-secondary)]">{errorMessage}</p>
         </div>
         <button
           type="button"
           onClick={() => void loadPanelData(false)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)]"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>重试加载</span>
@@ -668,7 +671,6 @@ export function CognitiveTwinPanel({
 
   if (!profile) return null;
 
-  const confidenceStyle = CONFIDENCE_META[profile.confidence] ?? CONFIDENCE_META.low;
   const completionPct = Math.round(profile.completionRate30d * 100);
   const deferralPct = Math.round(profile.deferralRateOver90m * 100);
   const calibratedExampleMinutes = effectiveCalibration
@@ -676,70 +678,33 @@ export function CognitiveTwinPanel({
     : 60;
 
   return (
-    <section aria-label="个人认知孪生画像与主动巡检" className="space-y-4">
-      {/* Telemetry Strip Header */}
-      <div
-        className={`${SURFACE_CARD_CLASS} flex flex-wrap items-center justify-between gap-3 px-4 py-3.5`}
-      >
+    <section aria-label="精力节律与时间校准" className="space-y-6">
+      {/* Flat Header Row (zero outer box nesting) */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[8px] border"
-              style={{
-                backgroundColor: 'var(--gr-cyan-soft)',
-                borderColor: 'var(--gr-cyan-border)',
-                color: 'var(--gr-cyan)',
-              }}
-            >
-              <Brain className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-              个人认知孪生画像 &amp; 主动巡检
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--gr-text)]">
+              精力节律与时间校准
             </h2>
-            <span
-              className="inline-flex items-center rounded-[8px] border px-2 py-0.5 text-[11px] font-medium"
-              style={{
-                color: confidenceStyle.colorVar,
-                backgroundColor: confidenceStyle.bgVar,
-                borderColor: confidenceStyle.borderVar,
-              }}
-            >
-              {confidenceStyle.label}
-            </span>
-            <span className="gr-v2-mono gr-nums rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--gr-text-secondary)]">
-              样本 {profile.sampleCount} 条
-            </span>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-[var(--gr-r-full)] border px-2 py-0.5 text-[10.5px] font-medium"
-              style={
-                dataSource === 'api'
-                  ? {
-                      backgroundColor: 'var(--gr-emerald-soft)',
-                      borderColor: 'var(--gr-emerald-border)',
-                      color: 'var(--gr-emerald)',
-                    }
-                  : {
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--gr-border)',
-                      color: 'var(--gr-text-secondary)',
-                    }
-              }
-            >
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--gr-text-muted)]">
               <span
+                aria-hidden="true"
                 className="h-1.5 w-1.5 rounded-full"
                 style={{
                   backgroundColor:
-                    dataSource === 'api'
-                      ? 'var(--gr-emerald)'
-                      : 'var(--gr-text-muted)',
+                    dataSource === 'api' ? 'var(--gr-emerald)' : 'var(--gr-text-muted)',
                 }}
-                aria-hidden="true"
               />
               <span>{dataSource === 'api' ? '实时接口' : '本地演示'}</span>
             </span>
+            {hasSamples ? (
+              <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-text-muted)]">
+                · 已统计 {profile.sampleCount} 条完成记录
+              </span>
+            ) : null}
           </div>
-          <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
-            基于历史执行日志与审计轨迹实时拟合估时偏差、24 小时精力节律与跨目标拖延热点。
+          <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+            根据你真实完成任务的时间与时段，摸清最专注的窗口并帮你把排期估得更准。
           </p>
         </div>
 
@@ -752,7 +717,7 @@ export function CognitiveTwinPanel({
             aria-label="刷新认知孪生与巡检"
             disabled={refreshing || loading}
             onClick={() => void loadPanelData(true)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-all hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${refreshing && !prefersReducedMotion ? 'animate-spin' : ''}`}
@@ -764,33 +729,98 @@ export function CognitiveTwinPanel({
             type="button"
             onClick={() => void handleRunPatrolNow()}
             disabled={isRunningPatrol}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--gr-on-accent)] shadow-[var(--gr-shadow-control)] transition-all hover:bg-[var(--gr-accent-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[8px] bg-[var(--gr-text)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--gr-bg)] transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isRunningPatrol && !prefersReducedMotion ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span>{isRunningPatrol ? '巡检中...' : '立刻巡检'}</span>
+            <span>{isRunningPatrol ? '检查中...' : '立刻巡检'}</span>
           </button>
         </div>
       </div>
 
-      {/* Top Bento Grid: Optimism Ratio Calibrator + 24h Energy Curve */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left: Personal Optimism Calibrator */}
+      {/* X-Ray Mode: Real EWMA & Engine Parameters (pinned above the fold right under header) */}
+      {xrayMode ? (
         <div
-          className={`${SURFACE_CARD_CLASS} flex flex-col justify-between gap-4 p-4 lg:col-span-5`}
+          data-xray-panel="cognitive-ewma"
+          className="gr-v2-mono gr-nums space-y-1.5 border-t border-dashed border-[var(--gr-border-strong)] pt-3.5 text-[11px] text-[var(--gr-text-muted)]"
         >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1 font-semibold text-[var(--gr-cyan)]">
+              <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>EWMA 引擎参数透视</span>
+            </span>
+            <span>sampleCount={profile.sampleCount}</span>
+            <span>
+              optimismRatio={hasSamples ? profile.optimismRatio.toFixed(3) : 'null'}
+            </span>
+            <span>confidence={profile.confidence}</span>
+            <span>completionRate30d={profile.completionRate30d.toFixed(3)}</span>
+            <span>deferralRateOver90m={profile.deferralRateOver90m.toFixed(3)}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>goldenWindows=[{profile.goldenWindows.join(', ') || 'none'}]</span>
+            <span>openAlerts={openAlerts.length}</span>
+            <span>calibrationEnabled={String(effectiveCalibration)}</span>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Section 1: Time Calibration + 24h Energy Rhythm (single-layer flat cards, 24px gap) */}
+      <div className="grid gap-6 border-t border-[var(--gr-border)] pt-6 lg:grid-cols-12">
+        {/* Left: Honest Time Estimate Calibration */}
+        <div className="flex flex-col justify-between gap-5 rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 lg:col-span-5">
           <div className="space-y-3.5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--gr-text-secondary)]">
-                  <Gauge className="h-3.5 w-3.5 text-[var(--gr-cyan)]" aria-hidden="true" />
-                  <span>个人历史乐观系数仪</span>
-                </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
+            {/* Top Row: Label + Non-Wrapping Switch (immune to narrow split-pane squeeze) */}
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <span className="whitespace-nowrap text-[12px] font-medium text-[var(--gr-text-secondary)]">
+                时间预估校准
+              </span>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <span
+                  id="cognitive-calibration-label"
+                  className="shrink-0 whitespace-nowrap text-[12px] font-medium text-[var(--gr-text-secondary)]"
+                >
+                  自动校准开关
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={effectiveCalibration}
+                  aria-labelledby="cognitive-calibration-label"
+                  onClick={handleToggleCalibration}
+                  className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors"
+                  style={{
+                    backgroundColor: effectiveCalibration
+                      ? 'var(--gr-text)'
+                      : 'var(--bg-elevated)',
+                    borderColor: effectiveCalibration
+                      ? 'var(--gr-text)'
+                      : 'var(--gr-border-strong)',
+                  }}
+                >
                   <span
-                    className="gr-v2-mono gr-nums text-[32px] font-semibold leading-none tracking-tight"
+                    aria-hidden="true"
+                    className="pointer-events-none block h-3.5 w-3.5 rounded-full transition-transform"
+                    style={{
+                      backgroundColor: effectiveCalibration
+                        ? 'var(--gr-bg)'
+                        : 'var(--gr-text-muted)',
+                      transform: effectiveCalibration ? 'translateX(18px)' : 'translateX(2px)',
+                    }}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Primary Metric + Full-Width Sub-Caption (zero narrow-column wrapping) */}
+            {hasSamples ? (
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  <span
+                    className="gr-v2-mono gr-nums text-[30px] font-semibold leading-none tracking-tight"
                     style={{
                       color:
                         profile.optimismRatio > 1.25
@@ -807,122 +837,103 @@ export function CognitiveTwinPanel({
                     initial={prefersReducedMotion ? false : { opacity: 0, y: -3 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.16 }}
-                    className="gr-v2-mono gr-nums rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--gr-text-secondary)]"
+                    className="gr-v2-mono gr-nums whitespace-nowrap text-[12px] text-[var(--gr-text-secondary)]"
                   >
-                    60m 预估 → {calibratedExampleMinutes}m
+                    60m 预估 → 约 {calibratedExampleMinutes}m
                   </motion.span>
                 </div>
+                <p className="text-[11.5px] text-[var(--gr-text-muted)]">
+                  {effectiveCalibration ? '排期自动参考历史用时' : '当前按原预估排布'}
+                </p>
               </div>
+            ) : (
+              <div className="space-y-1">
+                <p className="text-[14px] font-semibold text-[var(--gr-text)]">
+                  等待首批完成记录
+                </p>
+                <p className="text-[11.5px] text-[var(--gr-text-muted)]">
+                  积累记录后自动生效
+                </p>
+              </div>
+            )}
 
-              {/* Controlled / Uncontrolled Auto Calibration Switch */}
-              <div className="flex flex-col items-end gap-1">
-                <div className="flex items-center gap-2">
-                  <span
-                    id="cognitive-calibration-label"
-                    className="text-[12px] font-medium text-[var(--gr-text)]"
-                  >
-                    自动校准开关
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={effectiveCalibration}
-                    aria-labelledby="cognitive-calibration-label"
-                    onClick={handleToggleCalibration}
-                    className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors"
-                    style={{
-                      backgroundColor: effectiveCalibration
-                        ? 'var(--gr-accent)'
-                        : 'var(--bg-elevated)',
-                      borderColor: effectiveCalibration
-                        ? 'var(--gr-accent)'
-                        : 'var(--gr-border-strong)',
-                    }}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none block h-4 w-4 rounded-full border shadow-[var(--gr-shadow-control)] transition-transform"
+            {hasSamples ? (
+              <>
+                <p className="text-[12.5px] leading-relaxed text-[var(--gr-text-secondary)]">
+                  {describeOptimismRatio(profile.optimismRatio)}
+                </p>
+
+                {/* Hairline-separated KPI row (no nested cards) */}
+                <div className="grid grid-cols-2 gap-4 border-t border-[var(--gr-border)] pt-4">
+                  <div>
+                    <span className="text-[11.5px] text-[var(--gr-text-muted)]">近 30 天完成率</span>
+                    <div className="gr-v2-mono gr-nums mt-1 text-[20px] font-semibold tracking-tight text-[var(--gr-emerald)]">
+                      {completionPct}%
+                    </div>
+                    <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--gr-border)]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, completionPct))}%`,
+                          backgroundColor: 'var(--gr-emerald)',
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-[11.5px] text-[var(--gr-text-muted)]">
+                      超过 90 分钟任务顺延率
+                    </span>
+                    <div
+                      className="gr-v2-mono gr-nums mt-1 text-[20px] font-semibold tracking-tight"
                       style={{
-                        backgroundColor: effectiveCalibration
-                          ? 'var(--gr-on-accent)'
-                          : 'var(--gr-text-secondary)',
-                        borderColor: 'transparent',
-                        transform: effectiveCalibration ? 'translateX(22px)' : 'translateX(3px)',
+                        color: deferralPct >= 50 ? 'var(--gr-rose)' : 'var(--gr-amber)',
                       }}
-                    />
-                  </button>
+                    >
+                      {deferralPct}%
+                    </div>
+                    <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--gr-border)]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, deferralPct))}%`,
+                          backgroundColor: deferralPct >= 50 ? 'var(--gr-rose)' : 'var(--gr-amber)',
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
-                <span className="text-[11px] text-[var(--gr-text-muted)]">
-                  {effectiveCalibration ? '已注入 CP-SAT 排期先验' : '已暂停 · 按原估时排布'}
-                </span>
+              </>
+            ) : (
+              <div className="space-y-2 border-t border-[var(--gr-border)] pt-4">
+                <p className="text-[13px] leading-relaxed text-[var(--gr-text)]">
+                  还没有足够的历史记录 · 完成几次任务后，我会帮你自动校准时间预估
+                </p>
+                <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
+                  在新记录进来之前，所有排期都严格按你填写的原始预计时间安排，不会套用任何估算偏差值。
+                </p>
               </div>
-            </div>
-
-            <p className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3 py-2 text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
-              {describeOptimismRatio(profile.optimismRatio)}
-            </p>
-
-            {/* 30d Completion & >90m Deferral KPIs */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3">
-                <span className="text-[11px] text-[var(--gr-text-secondary)]">30 天完成率</span>
-                <div className="gr-v2-mono gr-nums mt-1 text-[20px] font-semibold tracking-tight text-[var(--gr-emerald)]">
-                  {completionPct}%
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-border)]">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, completionPct))}%`,
-                      backgroundColor: 'var(--gr-emerald)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3">
-                <span className="text-[11px] text-[var(--gr-text-secondary)]">
-                  &gt;90m 任务顺延率
-                </span>
-                <div
-                  className="gr-v2-mono gr-nums mt-1 text-[20px] font-semibold tracking-tight"
-                  style={{
-                    color: deferralPct >= 50 ? 'var(--gr-rose)' : 'var(--gr-amber)',
-                  }}
-                >
-                  {deferralPct}%
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--gr-border)]">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, deferralPct))}%`,
-                      backgroundColor: deferralPct >= 50 ? 'var(--gr-rose)' : 'var(--gr-amber)',
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           {/* Category Calibration Bars */}
-          <div className="space-y-2.5 border-t border-[var(--gr-border)] pt-3">
+          <div className="space-y-2.5 border-t border-[var(--gr-border)] pt-4">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-                <Sliders className="h-3.5 w-3.5 text-[var(--gr-text-secondary)]" aria-hidden="true" />
-                <span>分类别校准系数</span>
+              <span className="text-[12px] font-semibold text-[var(--gr-text)]">
+                各类型任务的用时习惯
               </span>
               <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-text-muted)]">
-                基准 1.00x
+                {hasSamples ? '基准 1.00x' : '暂无记录'}
               </span>
             </div>
 
-            {profile.byCategory.length === 0 ? (
-              <p className="rounded-[8px] border border-dashed border-[var(--gr-border-strong)] px-3 py-2.5 text-[11.5px] text-[var(--gr-text-secondary)]">
-                完成更多带分类的执行日志后，将自动拟合各领域个人耗时系数。
+            {!hasSamples || profile.byCategory.length === 0 ? (
+              <p className="text-[12px] leading-relaxed text-[var(--gr-text-muted)]">
+                完成几项不同类别的任务后，这里会逐步呈现你的真实耗时规律。
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {profile.byCategory.map((item) => {
                   const widthPct = Math.min(
                     100,
@@ -940,7 +951,7 @@ export function CognitiveTwinPanel({
                         <span className="font-medium text-[var(--gr-text)]">
                           {item.category}
                           <span className="gr-v2-mono gr-nums ml-1.5 text-[11px] font-normal text-[var(--gr-text-muted)]">
-                            n={item.sampleCount}
+                            {item.sampleCount} 次
                           </span>
                         </span>
                         <span
@@ -950,7 +961,7 @@ export function CognitiveTwinPanel({
                           {item.optimismRatio.toFixed(2)}x
                         </span>
                       </div>
-                      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
+                      <div className="relative h-1 w-full overflow-hidden rounded-full bg-[var(--gr-border)]">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{
@@ -967,158 +978,189 @@ export function CognitiveTwinPanel({
           </div>
         </div>
 
-        {/* Right: 24h Personal Energy Curve (ECharts) + Golden Windows */}
-        <div
-          className={`${SURFACE_CARD_CLASS} flex flex-col justify-between p-4 lg:col-span-7`}
-        >
+        {/* Right: 24h Energy Curve (ECharts) or Honest 0-Sample Empty State */}
+        <div className="flex flex-col justify-between rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-5 lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <div className="flex items-center gap-1.5 text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--gr-text)]">
                 <Activity className="h-3.5 w-3.5 text-[var(--gr-cyan)]" aria-hidden="true" />
-                <span>24 小时个人精力波形图</span>
+                <span>24 小时精力节律</span>
               </div>
               <p className="mt-1 text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
-                绿色高亮区域为 CP-SAT 优先排布高难度任务的黄金专注窗口
-                {peakEnergyPoint
-                  ? ` · 峰值 ${formatHourLabel(peakEnergyPoint.hour)}（${Math.round(peakEnergyPoint.score * 100)} 分）`
-                  : ''}
+                {hasRealEnergyCurve
+                  ? `绿色高亮段是你最容易进入心流的黄金专注时段${
+                      peakEnergyPoint
+                        ? ` · 峰值在 ${formatHourLabel(peakEnergyPoint.hour)}（${Math.round(peakEnergyPoint.score * 100)} 分）`
+                        : ''
+                    }`
+                  : '记录你每天完成任务的真实时段后，这里会自动绘出你的高专注窗口'}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5" aria-label="黄金时间窗列表">
-              {profile.goldenWindows.map((win) => (
-                <span
-                  key={win}
-                  className="gr-v2-mono gr-nums inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[11px] font-medium"
-                  style={{
-                    color: 'var(--gr-emerald)',
-                    backgroundColor: 'var(--gr-emerald-soft)',
-                    borderColor: 'var(--gr-emerald-border)',
-                  }}
-                >
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  <span>{win}</span>
-                </span>
-              ))}
-            </div>
+            {hasSamples && profile.goldenWindows.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5" aria-label="黄金时间窗列表">
+                {profile.goldenWindows.map((win) => (
+                  <span
+                    key={win}
+                    className="gr-v2-mono gr-nums inline-flex items-center gap-1 rounded-[6px] border px-2 py-0.5 text-[11px] font-medium"
+                    style={{
+                      color: 'var(--gr-emerald)',
+                      backgroundColor: 'var(--gr-emerald-soft)',
+                      borderColor: 'var(--gr-emerald-border)',
+                    }}
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    <span>{win}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
 
-          <div
-            ref={chartContainerRef}
-            className="mt-2 h-[236px] w-full"
-            role="img"
-            aria-label={`24 小时个人精力波形图，黄金时间窗：${profile.goldenWindows.join('、') || '暂无'}`}
-          />
+          {hasRealEnergyCurve ? (
+            <>
+              <div
+                ref={chartContainerRef}
+                className="mt-3 h-[236px] w-full"
+                role="img"
+                aria-label={`24 小时个人精力波形图，黄金时间窗：${profile.goldenWindows.join('、') || '暂无'}`}
+              />
 
-          {/* Accessible & Testable SR-Only Data Table */}
-          <table className="sr-only" aria-label="24 小时个人精力曲线数据表">
-            <caption>
-              24 小时个人精力波形数据，黄金时间窗：{profile.goldenWindows.join('、') || '未标定'}
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">时段</th>
-                <th scope="col">精力指数</th>
-                <th scope="col">历史完成次数</th>
-                <th scope="col">黄金窗口</th>
-              </tr>
-            </thead>
-            <tbody>
-              {normalizedCurve.map((pt) => {
-                const inGolden = parsedGoldenWindows.some(
-                  (win) => pt.hour >= Math.floor(win.start) && pt.hour <= Math.ceil(win.end),
-                );
-                return (
-                  <tr key={pt.hour}>
-                    <td>{formatHourLabel(pt.hour)}</td>
-                    <td>{Math.round(pt.score * 100)}</td>
-                    <td>{pt.completedCount}</td>
-                    <td>{inGolden ? '是' : '否'}</td>
+              {/* Accessible & Testable SR-Only Data Table */}
+              <table className="sr-only" aria-label="24 小时个人精力曲线数据表">
+                <caption>
+                  24 小时个人精力波形数据，黄金时间窗：{profile.goldenWindows.join('、') || '未标定'}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">时段</th>
+                    <th scope="col">精力指数</th>
+                    <th scope="col">历史完成次数</th>
+                    <th scope="col">黄金窗口</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody>
+                  {normalizedCurve.map((pt) => {
+                    const inGolden = parsedGoldenWindows.some(
+                      (win) => pt.hour >= Math.floor(win.start) && pt.hour <= Math.ceil(win.end),
+                    );
+                    return (
+                      <tr key={pt.hour}>
+                        <td>{formatHourLabel(pt.hour)}</td>
+                        <td>{Math.round(pt.score * 100)}</td>
+                        <td>{pt.completedCount}</td>
+                        <td>{inGolden ? '是' : '否'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-2.5 text-[11px] text-[var(--gr-text-secondary)]">
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-[var(--gr-cyan)]" aria-hidden="true" />
-              <span>光滑面积曲线：精力指数（0–100）</span>
-            </span>
-            <span className="gr-v2-mono gr-nums inline-flex items-center gap-1.5">
-              <Target className="h-3.5 w-3.5 text-[var(--gr-emerald)]" aria-hidden="true" />
-              <span>已识别 {profile.goldenWindows.length} 段黄金时间窗</span>
-            </span>
-          </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--gr-border)] pt-3 text-[11.5px] text-[var(--gr-text-muted)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-[var(--gr-cyan)]" aria-hidden="true" />
+                  <span>曲线反映各时段专注度（0–100）</span>
+                </span>
+                <span className="gr-v2-mono gr-nums inline-flex items-center gap-1.5">
+                  <Target className="h-3.5 w-3.5 text-[var(--gr-emerald)]" aria-hidden="true" />
+                  <span>已识别 {profile.goldenWindows.length} 段高专注窗口</span>
+                </span>
+              </div>
+            </>
+          ) : (
+            <div className="my-4 flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-[var(--gr-border-strong)] px-6 py-10 text-center">
+              <svg
+                viewBox="0 0 280 56"
+                className="mb-3 h-12 w-full max-w-[260px]"
+                aria-hidden="true"
+              >
+                <line
+                  x1="8"
+                  y1="34"
+                  x2="272"
+                  y2="34"
+                  stroke="var(--gr-border-strong)"
+                  strokeWidth="1.2"
+                  strokeDasharray="4 5"
+                />
+                <circle cx="84" cy="34" r="3" fill="var(--gr-text-muted)" opacity="0.5" />
+                <circle cx="196" cy="34" r="3" fill="var(--gr-text-muted)" opacity="0.5" />
+              </svg>
+              <p className="text-[13px] font-medium text-[var(--gr-text)]">
+                还没有足够的时段完成记录
+              </p>
+              <p className="mt-1 max-w-[340px] text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
+                完成几次任务并记录实际用时后，24 小时精力节律与你的黄金专注窗口会自动浮现。
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Bottom Bento Grid: Friction Candidates + Proactive Patrol Alerts */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      {/* Section 2: 需要留意的提醒 + 容易卡住的大任务 (24px breathing space + 1px hairline, no outer box) */}
+      <div className="grid gap-6 border-t border-[var(--gr-border)] pt-6 lg:grid-cols-12">
         {/* Left: High-Friction Procrastination Candidates */}
-        <div className={`${SURFACE_CARD_CLASS} flex flex-col p-4 lg:col-span-6`}>
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex flex-col space-y-3.5 lg:col-span-6">
+          <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-center gap-2">
               <Flame className="h-4 w-4 text-[var(--gr-amber)]" aria-hidden="true" />
-              <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-                高摩擦拖延预警
+              <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+                容易卡住的大任务
               </h3>
-              <span className="gr-v2-mono gr-nums rounded-[8px] border border-[var(--gr-amber-border)] bg-[var(--gr-amber-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--gr-amber)]">
+              <span className="gr-v2-mono gr-nums text-[12px] text-[var(--gr-text-muted)]">
                 {profile.frictionCandidates.length} 项
               </span>
             </div>
-            <span className="text-[11px] text-[var(--gr-text-muted)]">微步粉碎 · 零阻力启动</span>
+            <span className="text-[11.5px] text-[var(--gr-text-muted)]">可一键拆成 5 分钟起步</span>
           </div>
 
           {profile.frictionCandidates.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-[var(--gr-border-strong)] px-4 py-8 text-center">
-              <CheckCircle2 className="h-6 w-6 text-[var(--gr-emerald)]" aria-hidden="true" />
-              <p className="mt-2 text-[12px] font-medium text-[var(--gr-text)]">暂无高摩擦拖延任务</p>
-              <p className="mt-1 text-[11px] text-[var(--gr-text-secondary)]">
-                当前任务颗粒度与推进节奏处于低阻力状态
+            <div className="flex flex-1 flex-col items-center justify-center rounded-[12px] border border-dashed border-[var(--gr-border-strong)] px-4 py-8 text-center">
+              <CheckCircle2 className="h-5 w-5 text-[var(--gr-emerald)]" aria-hidden="true" />
+              <p className="mt-2 text-[12.5px] font-medium text-[var(--gr-text)]">
+                暂无容易卡住的大任务
+              </p>
+              <p className="mt-1 text-[11.5px] text-[var(--gr-text-secondary)]">
+                当前任务拆解大小适中，推进阻力较低
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {profile.frictionCandidates.map((candidate) => {
                 const breakResult = frictionResults[candidate.taskId];
                 const isBreaking = breakingTaskId === candidate.taskId;
                 const isCurrentGoal = Boolean(goalId && candidate.goalId === goalId);
 
                 return (
-                  <div
+                  <article
                     key={candidate.taskId}
-                    className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3.5 transition-colors hover:border-[var(--gr-border-strong)]"
+                    className="rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--gr-border-strong)]"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
                             {candidate.title}
-                          </span>
-                          {isCurrentGoal && (
-                            <span className="rounded-[6px] border border-[var(--gr-cyan-border)] bg-[var(--gr-cyan-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--gr-accent-ink)]">
+                          </h4>
+                          {isCurrentGoal ? (
+                            <span className="text-[11px] font-medium text-[var(--gr-cyan)]">
                               当前目标
                             </span>
-                          )}
+                          ) : null}
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span
-                            className="gr-v2-mono gr-nums rounded-[6px] border px-1.5 py-0.5 font-medium"
-                            style={{
-                              color: 'var(--gr-rose)',
-                              backgroundColor: 'var(--gr-rose-soft)',
-                              borderColor: 'var(--gr-rose-border)',
-                            }}
-                          >
+                        <div className="gr-v2-mono gr-nums flex flex-wrap items-center gap-2 text-[11.5px]">
+                          <span className="font-medium text-[var(--gr-rose)]">
                             顺延 {candidate.deferralCount} 次
                           </span>
-                          <span className="gr-v2-mono gr-nums rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[var(--gr-text-secondary)]">
-                            体量 {candidate.plannedMinutes} 分钟
+                          <span aria-hidden="true" className="text-[var(--gr-border-strong)]">
+                            ·
+                          </span>
+                          <span className="text-[var(--gr-text-secondary)]">
+                            预计 {candidate.plannedMinutes} 分钟
                           </span>
                         </div>
                         <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
-                          诊断：{candidate.reason}
+                          {candidate.reason}
                         </p>
                       </div>
 
@@ -1126,12 +1168,7 @@ export function CognitiveTwinPanel({
                         type="button"
                         onClick={() => void handleFrictionBreak(candidate)}
                         disabled={isBreaking}
-                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border px-2.5 py-1.5 text-[12px] font-medium transition-all hover:bg-[var(--gr-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                        style={{
-                          color: 'var(--gr-accent-ink)',
-                          backgroundColor: 'var(--gr-cyan-soft)',
-                          borderColor: 'var(--gr-cyan-border)',
-                        }}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-[var(--gr-border-strong)] bg-transparent px-3 py-1.5 text-[12px] font-medium text-[var(--gr-text)] transition-colors hover:bg-[var(--gr-surface-hover)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Scissors className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>{isBreaking ? '拆解中...' : '拆成 5 分钟微步'}</span>
@@ -1139,84 +1176,82 @@ export function CognitiveTwinPanel({
                     </div>
 
                     <AnimatePresence initial={false}>
-                      {breakResult && (
+                      {breakResult ? (
                         <motion.div
                           key={`steps-${candidate.taskId}`}
                           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                           transition={{ duration: prefersReducedMotion ? 0.01 : 0.18 }}
-                          className="mt-3 overflow-hidden rounded-[10px] border border-[var(--gr-border-strong)] bg-[var(--bg-surface)]"
+                          className="mt-4 border-t border-[var(--gr-border)] pt-3.5"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gr-border)] bg-[var(--bg-elevated)] px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-[12px] font-medium text-[var(--gr-text)]">
                               {breakResult.diagnosis}
                             </p>
-                            {breakResult.proposalId && (
-                              <span className="gr-v2-mono gr-nums rounded-[6px] border border-[var(--gr-emerald-border)] bg-[var(--gr-emerald-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--gr-emerald)]">
-                                待审提案 {breakResult.proposalId}
+                            {breakResult.proposalId ? (
+                              <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-emerald)]">
+                                待审方案 {breakResult.proposalId}
                               </span>
-                            )}
+                            ) : null}
                           </div>
 
-                          <div className="p-3">
-                            <ol className="ml-2 space-y-2.5 border-l border-[var(--gr-border-strong)] pl-3.5">
-                              {breakResult.microSteps.map((step, index) => (
-                                <li
-                                  key={`${candidate.taskId}-step-${index}`}
-                                  className="relative space-y-0.5 text-[12px]"
-                                >
-                                  <span
-                                    aria-hidden="true"
-                                    className="absolute -left-[19px] top-1.5 h-2 w-2 rounded-full ring-2 ring-[var(--bg-surface)]"
-                                    style={{
-                                      backgroundColor:
-                                        index === 0 ? 'var(--gr-emerald)' : 'var(--gr-cyan)',
-                                    }}
-                                  />
-                                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                    <span className="font-medium text-[var(--gr-text)]">
-                                      {index + 1}. {step.title}
-                                    </span>
-                                    <span className="gr-v2-mono gr-nums rounded-[6px] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--gr-accent-ink)]">
-                                      {step.plannedMinutes} 分钟
-                                    </span>
-                                  </div>
-                                  <p className="text-[11px] text-[var(--gr-text-secondary)]">
-                                    验收标准：{step.completionCriteria}
-                                  </p>
-                                </li>
-                              ))}
-                            </ol>
+                          <ol className="ml-1.5 mt-3 space-y-2.5 border-l border-[var(--gr-border-strong)] pl-3.5">
+                            {breakResult.microSteps.map((step, index) => (
+                              <li
+                                key={`${candidate.taskId}-step-${index}`}
+                                className="relative space-y-0.5 text-[12px]"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -left-[18.5px] top-1.5 h-2 w-2 rounded-full ring-2 ring-[var(--bg-surface)]"
+                                  style={{
+                                    backgroundColor:
+                                      index === 0 ? 'var(--gr-emerald)' : 'var(--gr-cyan)',
+                                  }}
+                                />
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <span className="font-medium text-[var(--gr-text)]">
+                                    {index + 1}. {step.title}
+                                  </span>
+                                  <span className="gr-v2-mono gr-nums text-[11px] font-medium text-[var(--gr-text-secondary)]">
+                                    {step.plannedMinutes} 分钟
+                                  </span>
+                                </div>
+                                <p className="text-[11.5px] text-[var(--gr-text-muted)]">
+                                  完成标准：{step.completionCriteria}
+                                </p>
+                              </li>
+                            ))}
+                          </ol>
 
-                            {onSuggestedAction && (
-                              <div className="mt-3 flex justify-end border-t border-[var(--gr-border)] pt-2">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    onSuggestedAction({
-                                      type: 'friction_break',
-                                      goalId: breakResult.goalId,
-                                      taskId: breakResult.taskId,
-                                      payload: {
-                                        proposalId: breakResult.proposalId,
-                                        microSteps: breakResult.microSteps,
-                                        diagnosis: breakResult.diagnosis,
-                                      },
-                                    })
-                                  }
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-cyan-soft)]"
-                                >
-                                  <span>同步至规划流审阅</span>
-                                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                          {onSuggestedAction ? (
+                            <div className="mt-3 flex justify-end border-t border-[var(--gr-border)] pt-2.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSuggestedAction({
+                                    type: 'friction_break',
+                                    goalId: breakResult.goalId,
+                                    taskId: breakResult.taskId,
+                                    payload: {
+                                      proposalId: breakResult.proposalId,
+                                      microSteps: breakResult.microSteps,
+                                      diagnosis: breakResult.diagnosis,
+                                    },
+                                  })
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-surface-hover)]"
+                              >
+                                <span>同步至规划流审阅</span>
+                                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          ) : null}
                         </motion.div>
-                      )}
+                      ) : null}
                     </AnimatePresence>
-                  </div>
+                  </article>
                 );
               })}
             </div>
@@ -1224,32 +1259,34 @@ export function CognitiveTwinPanel({
         </div>
 
         {/* Right: Proactive Patrol Alerts Stream */}
-        <div className={`${SURFACE_CARD_CLASS} flex flex-col p-4 lg:col-span-6`}>
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex flex-col space-y-3.5 lg:col-span-6">
+          <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-[var(--gr-cyan)]" aria-hidden="true" />
-              <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
-                主动巡检告警流
+              <h3 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+                需要留意的提醒
               </h3>
-              <span className="gr-v2-mono gr-nums rounded-[8px] border border-[var(--gr-cyan-border)] bg-[var(--gr-cyan-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--gr-accent-ink)]">
+              <span className="gr-v2-mono gr-nums text-[12px] text-[var(--gr-text-muted)]">
                 待处理 {openAlerts.length}
               </span>
             </div>
-            <span className="text-[11px] text-[var(--gr-text-muted)]">L2 仅通知 · 零静默改写</span>
+            <span className="text-[11.5px] text-[var(--gr-text-muted)]">
+              只提醒，不会擅自改动你的计划
+            </span>
           </div>
 
           {openAlerts.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-[10px] border border-dashed border-[var(--gr-border-strong)] px-4 py-8 text-center">
-              <CheckCircle2 className="h-6 w-6 text-[var(--gr-emerald)]" aria-hidden="true" />
-              <p className="mt-2 text-[12px] font-medium text-[var(--gr-text)]">
-                当前无待处理告警，各目标节奏健康
+            <div className="flex flex-1 flex-col items-center justify-center rounded-[12px] border border-dashed border-[var(--gr-border-strong)] px-4 py-8 text-center">
+              <CheckCircle2 className="h-5 w-5 text-[var(--gr-emerald)]" aria-hidden="true" />
+              <p className="mt-2 text-[12.5px] font-medium text-[var(--gr-text)]">
+                目前没有需要处理的提醒，各目标节奏健康
               </p>
-              <p className="mt-1 text-[11px] text-[var(--gr-text-secondary)]">
-                可点击顶部「立刻巡检」随时触发零 Token 跨目标规则评估
+              <p className="mt-1 text-[11.5px] text-[var(--gr-text-secondary)]">
+                随时可以点击顶部「立刻巡检」重新扫描一遍进度与排期负荷
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5" role="list" aria-label="主动巡检告警列表">
+            <div className="space-y-3" role="list" aria-label="需要留意的提醒列表">
               <AnimatePresence initial={false}>
                 {openAlerts.map((alert) => {
                   const severityStyle = SEVERITY_META[alert.severity] ?? SEVERITY_META.info;
@@ -1271,18 +1308,20 @@ export function CognitiveTwinPanel({
                           : { opacity: 0, x: 16, scale: 0.96 }
                       }
                       transition={{ duration: prefersReducedMotion ? 0.01 : 0.2 }}
-                      className="rounded-[10px] border border-[var(--gr-border)] bg-[var(--bg-elevated)] p-3.5 transition-colors hover:border-[var(--gr-border-strong)]"
+                      className="relative overflow-hidden rounded-[12px] border border-[var(--gr-border)] bg-[var(--bg-surface)] p-4 pl-5 transition-colors hover:border-[var(--gr-border-strong)]"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 w-[3px]"
+                        style={{ backgroundColor: severityStyle.colorVar }}
+                      />
+
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-[11.5px]">
                             <span
-                              className="inline-flex items-center gap-1 rounded-[8px] border px-2 py-0.5 text-[11px] font-medium"
-                              style={{
-                                color: severityStyle.colorVar,
-                                backgroundColor: severityStyle.bgVar,
-                                borderColor: severityStyle.borderVar,
-                              }}
+                              className="inline-flex items-center gap-1 font-semibold"
+                              style={{ color: severityStyle.colorVar }}
                             >
                               {alert.severity === 'critical' ? (
                                 <ShieldAlert className="h-3 w-3" aria-hidden="true" />
@@ -1293,15 +1332,19 @@ export function CognitiveTwinPanel({
                               )}
                               <span>{severityStyle.label}</span>
                             </span>
-                            <span className="rounded-[6px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--gr-text-secondary)]">
-                              {ruleLabel}
+                            <span aria-hidden="true" className="text-[var(--gr-border-strong)]">
+                              ·
                             </span>
-                            <span className="gr-v2-mono gr-nums text-[10px] text-[var(--gr-text-muted)]">
+                            <span className="text-[var(--gr-text-secondary)]">{ruleLabel}</span>
+                            <span aria-hidden="true" className="text-[var(--gr-border-strong)]">
+                              ·
+                            </span>
+                            <span className="gr-v2-mono gr-nums text-[11px] text-[var(--gr-text-muted)]">
                               {formatShortTimestamp(alert.createdAt)}
                             </span>
                           </div>
 
-                          <h4 className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
+                          <h4 className="text-[13.5px] font-semibold tracking-[-0.01em] text-[var(--gr-text)]">
                             {alert.title}
                           </h4>
                           <p className="text-[12px] leading-relaxed text-[var(--gr-text-secondary)]">
@@ -1314,21 +1357,21 @@ export function CognitiveTwinPanel({
                           onClick={() => void handleDismissAlert(alert)}
                           disabled={isDismissing}
                           aria-label={`忽略告警：${alert.title}`}
-                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--gr-border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--gr-text-secondary)] transition-colors hover:border-[var(--gr-border-strong)] hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-50"
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[8px] px-2 py-1 text-[11.5px] font-medium text-[var(--gr-text-muted)] transition-colors hover:bg-[var(--gr-surface-hover)] hover:text-[var(--gr-text)] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <X className="h-3 w-3" aria-hidden="true" />
                           <span>忽略</span>
                         </button>
                       </div>
 
-                      <div className="mt-2.5 flex items-center justify-between border-t border-[var(--gr-border)] pt-2">
+                      <div className="mt-3 flex items-center justify-between border-t border-[var(--gr-border)] pt-2.5">
                         <span className="gr-v2-mono text-[11px] text-[var(--gr-text-muted)]">
-                          规则：{alert.ruleCode}
+                          {xrayMode ? `ruleCode=${alert.ruleCode}` : '建议动作'}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleAlertAction(alert)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-cyan-soft)]"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-[8px] px-2.5 py-1 text-[12px] font-medium text-[var(--gr-accent-ink)] transition-colors hover:bg-[var(--gr-surface-hover)]"
                         >
                           <span>{actionLabel}</span>
                           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
