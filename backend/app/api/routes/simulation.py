@@ -42,6 +42,7 @@ from app.models.entities import (
     User,
 )
 from app.schemas.proposals import ProposalOut
+from app.services.cognitive_twin import build_cognitive_profile
 from app.services.friction_breaker import (
     FrictionBreakRequest,
     FrictionBreakResponse,
@@ -168,6 +169,14 @@ def _load_sim_goal_input(
             )
         )
 
+    profile = build_cognitive_profile(session, user.id, user_timezone=user.timezone)
+    calibrated_ratio_raw = profile.get("optimismRatio")
+    calibrated_ratio = (
+        float(calibrated_ratio_raw)
+        if isinstance(calibrated_ratio_raw, (int, float)) and calibrated_ratio_raw > 0
+        else None
+    )
+
     sim_tasks.sort(key=lambda item: (item.stage_order, item.public_id))
     return SimGoalInput(
         goal_public_id=goal.public_id,
@@ -177,6 +186,7 @@ def _load_sim_goal_input(
         weekly_available_minutes=goal.weekly_available_minutes,
         today=_user_today(user),
         tasks=tuple(sim_tasks),
+        calibrated_optimism_ratio=calibrated_ratio,
     )
 
 
@@ -200,13 +210,22 @@ async def simulate_goal_pareto(
 
 
 def _sim_proposal_fingerprint(
-    goal_public_id: str, variant_key: str, commands: list[dict[str, Any]]
+    goal_public_id: str,
+    variant_key: str,
+    commands: list[dict[str, Any]],
+    *,
+    relaxed_assumptions: list[str] | None = None,
+    optimism_ratio: float | None = None,
+    apply_calibration: bool | None = None,
 ) -> str:
     encoded = json.dumps(
         {
             "source": "from_simulation",
             "goalId": goal_public_id,
             "variantKey": variant_key,
+            "relaxedAssumptions": list(relaxed_assumptions or ()),
+            "optimismRatio": optimism_ratio,
+            "applyCognitiveCalibration": apply_calibration,
             "commands": commands,
         },
         sort_keys=True,
@@ -214,6 +233,49 @@ def _sim_proposal_fingerprint(
         ensure_ascii=False,
     )
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _compose_simulation_summary(
+    payload: SimulationProposalRequest,
+    variant_label: str,
+    updated_count: int,
+) -> str:
+    """Build a Chinese Proposal.summary with structured Time Machine provenance (<= 2000 chars)."""
+    base = (
+        payload.summary.strip()
+        if isinstance(payload.summary, str) and payload.summary.strip()
+        else f"时间坍缩沙盘方案（{variant_label}）：调整 {updated_count} 项任务，已完成任务强锁保留。"
+    )
+
+    meta_parts: list[str] = [f"档位={variant_label}({payload.variantKey})"]
+
+    if payload.applyCognitiveCalibration is False:
+        meta_parts.append("校准=未启用校准")
+    elif payload.optimismRatio is not None:
+        meta_parts.append(f"校准={payload.optimismRatio:.2f}x")
+    elif payload.applyCognitiveCalibration is True:
+        meta_parts.append("校准=已启用校准")
+
+    cleaned_relaxed = [
+        item.strip()
+        for item in dict.fromkeys(payload.relaxedAssumptions)
+        if isinstance(item, str) and item.strip()
+    ]
+    if cleaned_relaxed:
+        shown = cleaned_relaxed[:6]
+        relaxed_str = ",".join(shown)
+        if len(cleaned_relaxed) > 6:
+            relaxed_str = f"{relaxed_str}等共{len(cleaned_relaxed)}项"
+        meta_parts.append(f"松弛假设={relaxed_str}")
+
+    provenance_tag = f"｜溯源[{'；'.join(meta_parts)}]"
+    max_len = 2000
+    if len(provenance_tag) >= max_len:
+        return provenance_tag[:max_len]
+    if len(base) + len(provenance_tag) <= max_len:
+        return f"{base}{provenance_tag}"
+    trimmed_base = base[: max_len - len(provenance_tag) - 1].rstrip() + "…"
+    return f"{trimmed_base}{provenance_tag}"
 
 
 @router.post(
@@ -388,18 +450,19 @@ def create_proposal_from_simulation(
         commands = normalize_commands(raw_commands)
         diffs = evaluate_commands(commands, snapshot)
 
-        summary_text = (
-            payload.summary.strip()
-            if isinstance(payload.summary, str) and payload.summary.strip()
-            else f"时间坍缩沙盘方案（{variant_label}）：调整 {updated_count} 项任务，已完成任务强锁保留。"
-        )
+        summary_text = _compose_simulation_summary(payload, variant_label, updated_count)
         mode: Literal["INITIAL", "ADJUSTMENT"] = "ADJUSTMENT"
         attempt = PlanningAttempt(
             user_id=user.id,
             goal_id=goal.id,
             client_request_id=str(uuid4()),
             request_fingerprint=_sim_proposal_fingerprint(
-                goal.public_id, payload.variantKey, commands
+                goal.public_id,
+                payload.variantKey,
+                commands,
+                relaxed_assumptions=payload.relaxedAssumptions,
+                optimism_ratio=payload.optimismRatio,
+                apply_calibration=payload.applyCognitiveCalibration,
             ),
             mode=mode,
             status="PENDING_REVIEW",

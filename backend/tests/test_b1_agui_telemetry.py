@@ -75,6 +75,8 @@ def _cleanup_all(app: Any, emails: list[str]) -> None:
         if not ids:
             return
         for statement in (
+            "DELETE FROM user_memory_items WHERE user_id = ANY(:ids)",
+            "DELETE FROM patrol_alerts WHERE user_id = ANY(:ids)",
             "DELETE FROM agent_messages WHERE user_id = ANY(:ids)",
             "DELETE FROM agent_sessions WHERE user_id = ANY(:ids)",
             "DELETE FROM execution_logs WHERE user_id = ANY(:ids)",
@@ -456,3 +458,275 @@ def test_agui_ws_prompt_injection_emits_l3_guardrail_block(
     inj_check = next(c for c in guardrail_event["checks"] if c["id"] == "prompt_injection")
     assert inj_check["tier"] == "L3"
     assert inj_check["status"] == "blocked"
+
+
+def test_agui_ws_live_db_memory_cognitive_twin_solver_and_dynamic_critic(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Real-DB end-to-end AG-UI whitebox pipeline verification (offline, zero LLM key).
+
+    Verifies:
+    - Real UserMemoryItem recall with strict cross-user zero-leakage isolation.
+    - optimismRatio matches real CognitiveTwin computation over PostgreSQL logs.
+    - solver_telemetry, 2-round dynamic critic_eval, and gen_ui_card all operate on
+      real PostgreSQL Goal/Stage/Task data with zero hardcoded placeholder task names.
+    """
+    import json
+
+    from app.services.cognitive_twin import build_cognitive_profile
+    from app.services.memory.pg_store import PostgresMemoryStore
+
+    client, emails = b1_client
+    owner_email = register(client, emails, prefix="b1-live-owner")
+
+    # Register a second user to verify zero cross-user memory leakage
+    other_secret_content = "他人绝密记忆_异步并发压测_SECRET_CROSS_USER_LEAK_GUARD"
+    with TestClient(client.app) as other_client:
+        other_email = register(other_client, emails, prefix="b1-live-other")
+
+    # 1. Create a real Goal + confirm initial Stages & Tasks in PostgreSQL
+    goal_title = "高并发异步引擎压测冲刺"
+    goal_resp = client.post(
+        "/api/v1/goals",
+        json={
+            "title": goal_title,
+            "description": "验证真实 DB 记忆、认知孪生、CP-SAT 与动态两轮审稿全链路",
+            "category": "engineering",
+            "priority": "HIGH",
+            "dueDate": (date.today() + timedelta(days=30)).isoformat(),
+            "weeklyAvailableMinutes": 720,
+            "completionCriteria": "全部异步压测与回归脚本通过并归档",
+        },
+        headers=headers(client),
+    )
+    assert goal_resp.status_code == 201, goal_resp.text
+    goal_id = goal_resp.json()["goalId"]
+
+    proposal = create_proposal(client, goal_id, mode="INITIAL")
+    conf = confirm(client, proposal)
+    assert conf.status_code == 200, conf.text
+
+    goal_detail = detail(client, goal_id)
+    tasks = goal_detail["tasks"]
+    assert len(tasks) >= 2
+    sv = goal_detail["goal"]["sourceVersion"]
+
+    task_a_title = "真实任务A_异步并发压测"
+    task_b_title = "真实任务B_连接池死锁边界排查"
+    task_c_title = "真实任务C_慢查询索引回归验证"
+
+    # Task A: planned=60m, actual=120m -> COMPLETED (drives real optimismRatio > 1.0)
+    patch_a = client.patch(
+        f"/api/v1/tasks/{tasks[0]['taskId']}",
+        json={
+            "title": task_a_title,
+            "plannedMinutes": 60,
+            "dueDate": (date.today() + timedelta(days=5)).isoformat(),
+            "completionCriteria": "产出 1000 并发压测报告并记录延迟分位数",
+            "sourceVersion": sv,
+        },
+        headers=headers(client),
+    )
+    assert patch_a.status_code == 200, patch_a.text
+    sv = patch_a.json()["sourceVersion"]
+
+    log_a = client.post(
+        f"/api/v1/tasks/{tasks[0]['taskId']}/execution-logs",
+        json={
+            "actualMinutes": 120,
+            "content": "完成真实任务A_异步并发压测并定位协程池瓶颈",
+        },
+        headers={**headers(client), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert log_a.status_code in (200, 201), log_a.text
+    sv = log_a.json()["sourceVersion"]
+
+    step_in_prog = client.patch(
+        f"/api/v1/tasks/{tasks[0]['taskId']}",
+        json={"status": "IN_PROGRESS", "sourceVersion": sv},
+        headers=headers(client),
+    )
+    assert step_in_prog.status_code == 200, step_in_prog.text
+    sv = step_in_prog.json()["sourceVersion"]
+
+    step_done = client.patch(
+        f"/api/v1/tasks/{tasks[0]['taskId']}",
+        json={"status": "COMPLETED", "sourceVersion": sv},
+        headers=headers(client),
+    )
+    assert step_done.status_code == 200, step_done.text
+    sv = step_done.json()["sourceVersion"]
+
+    # Task B: heavy 120m (150m after 1.25x calibration) + terse completionCriteria so
+    # CP-SAT remains feasible while dynamic Critic Arena triggers Round 1 revise -> Round 2 approve
+    patch_b = client.patch(
+        f"/api/v1/tasks/{tasks[1]['taskId']}",
+        json={
+            "title": task_b_title,
+            "plannedMinutes": 120,
+            "dueDate": (date.today() + timedelta(days=8)).isoformat(),
+            "completionCriteria": "完成",
+            "sourceVersion": sv,
+        },
+        headers=headers(client),
+    )
+    assert patch_b.status_code == 200, patch_b.text
+    sv = patch_b.json()["sourceVersion"]
+
+    if len(tasks) >= 3:
+        patch_c = client.patch(
+            f"/api/v1/tasks/{tasks[2]['taskId']}",
+            json={
+                "title": task_c_title,
+                "plannedMinutes": 90,
+                "dueDate": (date.today() + timedelta(days=12)).isoformat(),
+                "completionCriteria": "慢查询索引压测通过且零回归",
+                "sourceVersion": sv,
+            },
+            headers=headers(client),
+        )
+        assert patch_c.status_code == 200, patch_c.text
+
+    # 2. Seed real UserMemoryItem rows for owner AND other user directly in PostgreSQL
+    owner_mem_content_1 = "用户A真实偏好：每晚20点后专攻异步并发压测与连接池死锁排查"
+    owner_mem_content_2 = "用户A真实教训：单次任务超过120分钟极易拖延，需要拆出5分钟微步"
+
+    with session_scope(client.app.state.session_factory) as session:
+        owner_id = int(
+            session.execute(
+                text("SELECT id FROM users WHERE lower(email) = :email"),
+                {"email": owner_email},
+            ).scalar_one()
+        )
+        other_id = int(
+            session.execute(
+                text("SELECT id FROM users WHERE lower(email) = :email"),
+                {"email": other_email},
+            ).scalar_one()
+        )
+
+        owner_store = PostgresMemoryStore(session, owner_id)
+        owner_mem_1 = owner_store.create_event(
+            kind="PREFERENCE",
+            content=owner_mem_content_1,
+            goal_public_id=goal_id,
+            tags=["异步并发压测", "排期"],
+            confidence=0.92,
+        )
+        owner_mem_2 = owner_store.create_event(
+            kind="LESSON",
+            content=owner_mem_content_2,
+            goal_public_id=None,
+            tags=["拖延", "拆分"],
+            confidence=0.88,
+        )
+
+        other_store = PostgresMemoryStore(session, other_id)
+        other_mem = other_store.create_event(
+            kind="FACT",
+            content=other_secret_content,
+            goal_public_id=None,
+            tags=["异步并发压测", "排期"],
+            confidence=0.99,
+        )
+        session.commit()
+
+        expected_profile = build_cognitive_profile(session, owner_id)
+        expected_optimism_ratio = float(expected_profile["optimismRatio"])
+
+    assert expected_optimism_ratio > 1.0
+
+    # 3. Run AG-UI WS flow in offline (no external LLM key) mode
+    prompt_text = (
+        f"帮我重新调整计划，重点检查{task_a_title}与{task_b_title}的排期负荷"
+    )
+    session_id, message = _create_session_and_message(client, goal_id, prompt_text)
+
+    with client.websocket_connect(f"/api/v1/agent-sessions/{session_id}/ws") as ws:
+        assert ws.receive_json()["action"] == "subscribed"
+        assert ws.receive_json()["payload"]["type"] == "MESSAGES_SNAPSHOT"
+        events = _run_ws(ws, session_id, message["messageId"], prompt_text)
+
+    assert events[0]["type"] == "RUN_STARTED"
+    assert events[-1]["type"] == "RUN_FINISHED", f"Unexpected terminal event: {events[-1]}"
+
+    custom_events = [e for e in events if e["type"] == "CUSTOM"]
+    custom_names = [e["name"] for e in custom_events]
+
+    # Assert all 6 custom events exist in strict contract pipeline order
+    for expected_name in EXPECTED_CUSTOM_EVENT_NAMES:
+        assert expected_name in custom_names, (
+            f"Missing CUSTOM event {expected_name!r}; got {custom_names}"
+        )
+    first_index = {name: custom_names.index(name) for name in EXPECTED_CUSTOM_EVENT_NAMES}
+    assert first_index["goalroute.control_step"] < first_index["goalroute.memory_recall"]
+    assert first_index["goalroute.memory_recall"] < first_index["goalroute.solver_telemetry"]
+    assert first_index["goalroute.solver_telemetry"] < first_index["goalroute.critic_eval"]
+    assert first_index["goalroute.critic_eval"] < first_index["goalroute.guardrail_eval"]
+    assert first_index["goalroute.guardrail_eval"] < first_index["goalroute.gen_ui_card"]
+
+    # Cross-user zero-leakage check across the ENTIRE WS event stream
+    full_stream_json = json.dumps(events, ensure_ascii=False)
+    assert other_mem.memory_id not in full_stream_json
+    assert other_secret_content not in full_stream_json
+    assert "SECRET_CROSS_USER_LEAK_GUARD" not in full_stream_json
+
+    # Assert zero hardcoded placeholder task names in custom events
+    custom_json = json.dumps(custom_events, ensure_ascii=False)
+    for forbidden_fake in ("示例任务", "假任务", "Mock Task", "Dummy Task"):
+        assert forbidden_fake not in custom_json
+
+    # 4. Assert goalroute.memory_recall carries real owner UserMemoryItem & CognitiveTwin optimismRatio
+    memory_event = next(
+        e["value"] for e in custom_events if e["name"] == "goalroute.memory_recall"
+    )
+    _assert_camel_case_keys(memory_event, "$.live.memory_recall")
+    assert owner_mem_1.memory_id in memory_event["memoryIds"]
+    assert owner_mem_2.memory_id in memory_event["memoryIds"]
+    assert other_mem.memory_id not in memory_event["memoryIds"]
+    recalled_contents = {item["content"] for item in memory_event["items"]}
+    assert owner_mem_content_1 in recalled_contents
+    assert owner_mem_content_2 in recalled_contents
+    assert memory_event["optimismRatio"] == pytest.approx(expected_optimism_ratio)
+
+    # 5. Assert goalroute.solver_telemetry reflects real CP-SAT solve on owner DB tasks
+    solver_event = next(
+        e["value"] for e in custom_events if e["name"] == "goalroute.solver_telemetry"
+    )
+    _assert_camel_case_keys(solver_event, "$.live.solver_telemetry")
+    assert solver_event["solverStatus"] in ("OPTIMAL", "FEASIBLE")
+    assert solver_event["variantsCount"] == 3
+    assert isinstance(solver_event["solveTimeMs"], int) and solver_event["solveTimeMs"] >= 0
+
+    # 6. Assert goalroute.critic_eval runs dynamic 2-round red/blue review citing real DB task
+    critic_events = [
+        e["value"] for e in custom_events if e["name"] == "goalroute.critic_eval"
+    ]
+    assert len(critic_events) == 2, f"Expected 2 critic rounds, got {len(critic_events)}"
+    round1, round2 = critic_events[0], critic_events[1]
+    assert round1["round"] == 1 and round1["status"] == "revise"
+    assert round2["round"] == 2 and round2["status"] == "approve"
+    assert round2["overallScore"] > round1["overallScore"]
+    round1_text = json.dumps(round1["findings"], ensure_ascii=False)
+    assert task_b_title in round1_text, (
+        f"Round 1 critic findings should cite real DB task {task_b_title!r}; got {round1_text}"
+    )
+
+    # 7. Assert goalroute.gen_ui_card contains real DB tasks & Pareto variants
+    gen_ui_event = next(
+        e["value"] for e in custom_events if e["name"] == "goalroute.gen_ui_card"
+    )
+    _assert_camel_case_keys(gen_ui_event, "$.live.gen_ui_card")
+    assert gen_ui_event["cardType"] == "pareto_compare"
+    card_data = gen_ui_event["data"]
+    assert card_data["goalId"] == goal_id
+    assert card_data["goalTitle"] == goal_title
+    assert card_data["optimismRatio"] == pytest.approx(expected_optimism_ratio)
+    assert len(card_data["variants"]) == 3
+    card_titles = {
+        t["title"]
+        for variant in card_data["variants"]
+        for t in variant.get("tasks", [])
+    }
+    assert task_a_title in card_titles
+    assert task_b_title in card_titles

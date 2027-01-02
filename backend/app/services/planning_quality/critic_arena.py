@@ -218,23 +218,46 @@ def _normalize_stage(raw: Mapping[str, Any], index: int) -> dict[str, Any]:
     return {"stageId": stage_id, "title": title, "order": order}
 
 
+def _format_task_names(tasks: Sequence[Mapping[str, Any]], limit: int = 2) -> str:
+    """Format real task titles in Chinese quotes without inventing placeholder names."""
+    names: list[str] = []
+    for t in tasks[:limit]:
+        raw_title = str(t.get("title") or "").strip()
+        raw_id = str(t.get("taskId") or "").strip()
+        label = raw_title if raw_title else (raw_id or "当前任务")
+        names.append(f"「{label[:20]}」")
+    if not names:
+        return "当前任务"
+    joined = "、".join(names)
+    if len(tasks) > limit:
+        return f"{joined}等 {len(tasks)} 项任务"
+    return joined
+
+
 def _score_feasibility(
+    goal_title: str,
     tasks: list[dict[str, Any]],
     *,
     weekly_cap: int | None,
     goal_due: date | None,
     today: date,
 ) -> tuple[float, str, str]:
+    goal_label = f"「{goal_title.strip()[:24]}」" if goal_title.strip() else "当前目标"
     if not tasks:
         return (
             5.2,
-            "当前目标下尚未拆解出任何可执行任务，无法评估里程碑可达性。",
-            "至少拆解 3 条带明确工时与验收标准的基础任务。",
+            f"目标{goal_label}尚未拆解出可执行任务，无法评估里程碑可达性。",
+            f"为目标{goal_label}至少拆解 3 条带明确工时与验收标准的基础任务。",
         )
 
     active = [t for t in tasks if t["status"] != "COMPLETED"]
     if not active:
-        return (9.6, "全部任务已完成，无待推进风险。", "保持已完成任务 KEEP 锁定即可。")
+        done_names = _format_task_names(tasks)
+        return (
+            9.6,
+            f"目标{goal_label}下{done_names}已全部完成，无待推进风险。",
+            "保持已完成任务 KEEP 锁定即可。",
+        )
 
     score = 9.2
     issues: list[str] = []
@@ -242,17 +265,18 @@ def _score_feasibility(
 
     blocked = [t for t in active if t["status"] == "BLOCKED"]
     if blocked:
-        penalty = min(3.2, 1.8 + 0.7 * (len(blocked) - 1))
+        penalty = min(3.5, 2.4 + 0.7 * (len(blocked) - 1))
         score -= penalty
-        names = "、".join(t["title"] or t["taskId"] for t in blocked[:2])
-        issues.append(f"存在 {len(blocked)} 项受阻任务（{names}）未配置破冰动作")
-        fixes.append("为受阻任务拆出 1 条 5 分钟零阻力启动微步并解除前置卡点")
+        names = _format_task_names(blocked)
+        issues.append(f"存在 {len(blocked)} 项受阻任务（{names}）未配置破冰微步")
+        fixes.append(f"为受阻任务{names}拆出 5 分钟零阻力启动微步并解除前置卡点")
 
     overdue = [t for t in active if t["dueDate"] is not None and t["dueDate"] < today]
     if overdue:
-        score -= min(2.4, 1.2 + 0.5 * (len(overdue) - 1))
-        issues.append(f"有 {len(overdue)} 项未完成任务已逾期")
-        fixes.append("将逾期未完成任务重排至本周及后续有余量的时段")
+        score -= min(3.2, 2.3 + 0.5 * (len(overdue) - 1))
+        names = _format_task_names(overdue)
+        issues.append(f"未完成任务{names}已逾期（早于 {today.isoformat()}）")
+        fixes.append(f"将逾期任务{names}重排至本周及后续有余量的时段")
 
     past_goal_due = (
         [t for t in active if t["dueDate"] is not None and goal_due is not None and t["dueDate"] > goal_due]
@@ -260,15 +284,18 @@ def _score_feasibility(
         else []
     )
     if goal_due is not None and past_goal_due:
-        score -= min(2.5, 1.5 + 0.5 * (len(past_goal_due) - 1))
-        issues.append(f"有 {len(past_goal_due)} 项任务截止日超出目标总截止日 {goal_due.isoformat()}")
-        fixes.append("压缩次要任务工时或顺延目标截止日，确保任务全部落在目标窗口内")
+        score -= min(3.2, 2.3 + 0.5 * (len(past_goal_due) - 1))
+        names = _format_task_names(past_goal_due)
+        issues.append(f"任务{names}截止日超出目标{goal_label}总截止日 {goal_due.isoformat()}")
+        fixes.append(f"压缩{names}工时或顺延目标截止日，确保全部落在 {goal_due.isoformat()} 前")
 
     giant = [t for t in active if t["plannedMinutes"] >= 150]
     if giant:
-        score -= min(2.2, 1.1 + 0.5 * (len(giant) - 1))
-        issues.append(f"存在 {len(giant)} 项超长单任务（>=150 分钟），直接启动阻力偏高")
-        fixes.append("将 >=150 分钟的大任务拆分为 30–60 分钟可执行微步")
+        score -= min(3.0, 2.3 + 0.5 * (len(giant) - 1))
+        names = _format_task_names(giant)
+        max_m = max(t["plannedMinutes"] for t in giant)
+        issues.append(f"任务{names}单次工时达 {max_m}m（>=150m），直接启动阻力偏高")
+        fixes.append(f"将{names}拆分为 5 分钟破冰步与 30–60 分钟可执行微步")
 
     if weekly_cap and weekly_cap > 0 and goal_due is not None:
         remaining_days = max(1, (goal_due - today).days + 1)
@@ -277,41 +304,58 @@ def _score_feasibility(
         budget = weekly_cap * horizon_weeks
         if total_active_minutes > budget * 1.05:
             ratio = total_active_minutes / max(1.0, budget)
-            score -= min(3.5, 1.8 + (ratio - 1.0) * 3.0)
+            score -= min(3.5, 2.3 + (ratio - 1.0) * 3.0)
+            heaviest = sorted(active, key=lambda t: (-t["plannedMinutes"], t["taskId"]))
+            names = _format_task_names(heaviest)
             issues.append(
-                f"剩余总工时 {total_active_minutes}m 超出截止日前可用预算 {int(budget)}m"
+                f"目标{goal_label}剩余总工时 {total_active_minutes}m（含{names}）超出截止日前可用预算 {int(budget)}m"
             )
-            fixes.append("削减非核心范围或提高每周可用时长以匹配目标截止日期")
+            fixes.append(f"削减{names}非核心范围或提高每周可用时长以匹配截止日 {goal_due.isoformat()}")
 
     final_score = _clamp_score(score)
-    vulnerability = "；".join(issues) + "。" if issues else "任务排布与截止窗口匹配良好，具备较高执行可达性。"
-    minimum_change = "；".join(dict.fromkeys(fixes)) + "。" if fixes else "保持当前里程碑节奏并按周复盘一次。"
+    top_names = _format_task_names(active)
+    vulnerability = (
+        "；".join(issues) + "。"
+        if issues
+        else f"目标{goal_label}下{top_names}的排布与截止窗口匹配良好，具备较高执行可达性。"
+    )
+    minimum_change = (
+        "；".join(dict.fromkeys(fixes)) + "。"
+        if fixes
+        else f"保持{top_names}当前里程碑节奏并按周复盘一次。"
+    )
     return final_score, vulnerability, minimum_change
 
 
 def _score_capacity(
+    goal_title: str,
     tasks: list[dict[str, Any]],
     *,
     weekly_cap: int | None,
     daily_cap: int,
 ) -> tuple[float, str, str]:
+    goal_label = f"「{goal_title.strip()[:24]}」" if goal_title.strip() else "当前目标"
     active = [t for t in tasks if t["status"] != "COMPLETED"]
     if not active:
-        return (9.5, "当前无未完成负荷压力。", "保持当前容量留白。")
+        return (9.5, f"目标{goal_label}当前无未完成负荷压力。", "保持当前容量留白。")
 
     effective_weekly = weekly_cap if weekly_cap and weekly_cap > 0 else max(daily_cap * 3, 240)
     weekly_totals: dict[date, int] = {}
+    weekly_tasks: dict[date, list[dict[str, Any]]] = {}
     daily_totals: dict[date, int] = {}
-    unscheduled_minutes = 0
+    daily_tasks: dict[date, list[dict[str, Any]]] = {}
+    unscheduled: list[dict[str, Any]] = []
     for task in active:
         due: date | None = task["dueDate"]
         mins = task["plannedMinutes"]
         if due is None:
-            unscheduled_minutes += mins
+            unscheduled.append(task)
             continue
         wk = _week_start(due)
         weekly_totals[wk] = weekly_totals.get(wk, 0) + mins
+        weekly_tasks.setdefault(wk, []).append(task)
         daily_totals[due] = daily_totals.get(due, 0) + mins
+        daily_tasks.setdefault(due, []).append(task)
 
     plan_loads = [
         PlanLoad(
@@ -332,44 +376,64 @@ def _score_capacity(
 
     if overloaded_weeks:
         worst = overloaded_weeks[0]
+        worst_wk = date.fromisoformat(worst.label.removeprefix("周 "))
+        wk_names = _format_task_names(weekly_tasks.get(worst_wk, []))
         excess_ratio = worst.load_ratio - 1.0
         score = min(score, 6.6 - excess_ratio * 4.2)
         issues.append(
-            f"{worst.label} 排入 {worst.planned_minutes}m，超出周上限 {worst.available_minutes}m"
+            f"{worst.label} 排入{wk_names}共 {worst.planned_minutes}m，超出周上限 {worst.available_minutes}m"
             f"（负载率 {worst.load_ratio:.0%}）"
         )
         fixes.append(
-            f"将 {worst.label} 的部分未完成任务顺延至后续空闲周，使周工时回到 {worst.available_minutes}m 以内"
+            f"将 {worst.label} 中的{wk_names}部分顺延至后续空闲周，使周工时回到 {worst.available_minutes}m 以内"
         )
     elif plan_loads:
-        peak_ratio = max(load.load_ratio for load in plan_loads)
-        if peak_ratio > 0.9:
-            score -= 1.2
-            issues.append(f"峰值周负载率达 {peak_ratio:.0%}，缓冲空间较紧")
-            fixes.append("为高负载周预留至少 15% 弹性缓冲以应对突发中断")
-        elif peak_ratio > 0.8:
-            score -= 0.5
+        peak_wk, peak_mins = max(weekly_totals.items(), key=lambda pair: pair[1])
+        peak_ratio = peak_mins / float(effective_weekly)
+        pk_names = _format_task_names(weekly_tasks.get(peak_wk, []))
+        if peak_ratio >= 0.90 and len(weekly_tasks.get(peak_wk, [])) >= 2:
+            score -= 2.5
+            issues.append(
+                f"周 {peak_wk.isoformat()} 集中排入{pk_names}（{peak_mins}/{effective_weekly}m，负载率 {peak_ratio:.0%}），弹性缓冲不足"
+            )
+            fixes.append(
+                f"将周 {peak_wk.isoformat()} 的{pk_names}分流至相邻周，为峰值周预留至少 15% 缓冲"
+            )
+        elif peak_ratio > 0.80:
+            score -= 0.7
 
     if overloaded_days:
         worst_day, worst_day_mins = max(overloaded_days, key=lambda pair: pair[1])
+        day_names = _format_task_names(daily_tasks.get(worst_day, []))
         day_ratio = worst_day_mins / max(1, daily_cap)
         if day_ratio >= 1.5:
-            score = min(score, 6.4 - (day_ratio - 1.5) * 2.0)
+            score = min(score, 6.3 - (day_ratio - 1.5) * 2.0)
         else:
-            score -= min(1.8, (day_ratio - 1.0) * 3.0)
+            score = min(score, 6.8 - (day_ratio - 1.0) * 2.0)
         issues.append(
-            f"{worst_day.isoformat()} 单日安排 {worst_day_mins}m，超过日上限 {daily_cap}m"
+            f"{worst_day.isoformat()} 单日集中安排{day_names}共 {worst_day_mins}m，超过日上限 {daily_cap}m"
         )
-        fixes.append(f"将 {worst_day.isoformat()} 超出 {daily_cap}m 的任务分散至相邻工作日")
+        fixes.append(f"将 {worst_day.isoformat()} 中的{day_names}分散至相邻工作日，控制在 {daily_cap}m 内")
 
+    unscheduled_minutes = sum(t["plannedMinutes"] for t in unscheduled)
     if unscheduled_minutes > effective_weekly:
-        score -= 1.0
-        issues.append(f"存在 {unscheduled_minutes}m 未设截止日期的悬空工时，可能造成隐性堆积")
-        fixes.append("为未排期任务补充目标截止日期并纳入周容量核算")
+        un_names = _format_task_names(unscheduled)
+        score -= 2.4
+        issues.append(f"{un_names}累计 {unscheduled_minutes}m 未设截止日期，存在隐性堆积风险")
+        fixes.append(f"为{un_names}补充合理截止日期并纳入周容量核算")
 
     final_score = _clamp_score(score)
-    vulnerability = "；".join(issues) + "。" if issues else "各周期与单日工时均处于安全容量区间，保留了健康缓冲。"
-    minimum_change = "；".join(dict.fromkeys(fixes)) + "。" if fixes else "维持当前周容量分配，避免临时追加高耗时任务。"
+    top_names = _format_task_names(active)
+    vulnerability = (
+        "；".join(issues) + "。"
+        if issues
+        else f"目标{goal_label}下{top_names}的周/单日工时均处于安全容量区间（周上限 {effective_weekly}m），保留了健康缓冲。"
+    )
+    minimum_change = (
+        "；".join(dict.fromkeys(fixes)) + "。"
+        if fixes
+        else f"维持{top_names}当前周容量分配，避免临时追加高耗时任务。"
+    )
     return final_score, vulnerability, minimum_change
 
 
@@ -380,6 +444,7 @@ def _score_clarity(
     *,
     goal_due: date | None,
 ) -> tuple[float, str, str]:
+    goal_label = f"「{goal_title.strip()[:24]}」" if goal_title.strip() else "当前目标"
     # 整合 openokr_quality.evaluate_goal 评估目标与关键结果结构质量
     kr_inputs: list[KeyResultInput] = []
     if stages:
@@ -422,8 +487,8 @@ def _score_clarity(
     if not tasks:
         return (
             _clamp_score(min(okr_base, 6.0)),
-            "尚无具体可执行任务与验收标准，计划颗粒度不足。",
-            "为每个阶段补充带可验证完成标准的具体任务。",
+            f"目标{goal_label}尚无具体可执行任务与验收标准，计划颗粒度不足。",
+            f"为目标{goal_label}每个阶段补充带可验证完成标准的具体任务。",
         )
 
     active = [t for t in tasks if t["status"] != "COMPLETED"]
@@ -445,33 +510,51 @@ def _score_clarity(
 
     if missing_criteria:
         ratio = len(missing_criteria) / len(pool)
-        score -= min(3.8, 1.5 + ratio * 3.0)
-        issues.append(f"有 {len(missing_criteria)} 项任务缺少可验证的完成标准（completionCriteria）")
-        fixes.append("为缺少验收标准的任务补全可观测产出（如跑通单测、提交草稿或输出笔记）")
+        score = min(score - min(3.8, 1.8 + ratio * 2.6), 6.7)
+        names = _format_task_names(missing_criteria)
+        issues.append(f"任务{names}缺少可验证的完成标准（completionCriteria）")
+        fixes.append(f"为{names}补全可观测验收产出（如跑通单测、提交草稿或输出复盘笔记）")
 
     if vague_titles:
         ratio = len(vague_titles) / len(pool)
-        score -= min(2.6, 1.2 + ratio * 2.2)
-        issues.append(f"有 {len(vague_titles)} 项任务标题过于宽泛，缺乏明确动作动词")
-        fixes.append("将宽泛标题改写为「动词 + 交付物」形式，明确第一步产出")
+        score = min(score - min(2.6, 1.6 + ratio * 2.0), 6.8)
+        names = _format_task_names(vague_titles)
+        issues.append(f"任务{names}标题过于宽泛，缺乏明确动作动词与交付物")
+        fixes.append(f"将{names}改写为「动词 + 具体交付物」形式，明确第一步产出")
 
     if missing_due and len(missing_due) >= max(2, len(active)):
-        score -= 1.2
-        issues.append(f"全部或多数未完成任务（{len(missing_due)} 项）缺少截止日期")
-        fixes.append("为关键任务补充合理截止日期以便跟踪进度与容量")
+        score -= 1.8
+        names = _format_task_names(missing_due)
+        issues.append(f"未完成任务{names}缺少明确截止日期")
+        fixes.append(f"为{names}补充合理截止日期以便跟踪进度与容量")
 
     final_score = _clamp_score(score)
-    vulnerability = "；".join(issues) + "。" if issues else "目标边界清晰，任务标题与验收标准具备良好可验证性。"
-    minimum_change = "；".join(dict.fromkeys(fixes)) + "。" if fixes else "保持任务验收标准量化可核对。"
+    top_names = _format_task_names(pool)
+    vulnerability = (
+        "；".join(issues) + "。"
+        if issues
+        else f"目标{goal_label}边界清晰，{top_names}的标题与验收标准具备良好可验证性。"
+    )
+    minimum_change = (
+        "；".join(dict.fromkeys(fixes)) + "。"
+        if fixes
+        else f"继续保持{top_names}的量化可核对验收标准。"
+    )
     return final_score, vulnerability, minimum_change
 
 
 def _score_dependency(
+    goal_title: str,
     tasks: list[dict[str, Any]],
     stages: list[dict[str, Any]],
 ) -> tuple[float, str, str]:
+    goal_label = f"「{goal_title.strip()[:24]}」" if goal_title.strip() else "当前目标"
     if not tasks:
-        return (8.0, "暂无任务依赖冲突。", "新增任务时保持阶段归属与最多一层子任务约束。")
+        return (
+            8.0,
+            f"目标{goal_label}暂无任务依赖冲突。",
+            "新增任务时保持阶段归属与最多一层子任务约束。",
+        )
 
     score = 9.4
     issues: list[str] = []
@@ -484,33 +567,34 @@ def _score_dependency(
         dangling_stage = [t for t in tasks if t["stageRef"] is not None and t["stageRef"] not in stage_ids]
         if dangling_stage:
             score -= 2.8
-            issues.append(f"存在 {len(dangling_stage)} 项任务引用了不存在的阶段 ID")
-            fixes.append("将悬空任务的 stageRef 绑定至已存在的合法阶段")
+            names = _format_task_names(dangling_stage)
+            issues.append(f"任务{names}引用了不存在的阶段 ID")
+            fixes.append(f"将{names}的 stageRef 绑定至已存在的合法阶段")
 
-    dangling_parent: list[str] = []
-    cross_stage_parent: list[str] = []
-    depth_exceeded: list[str] = []
-    cycles: list[str] = []
-    due_inversions: list[str] = []
+    dangling_parent: list[dict[str, Any]] = []
+    cross_stage_parent: list[dict[str, Any]] = []
+    depth_exceeded: list[dict[str, Any]] = []
+    cycles: list[dict[str, Any]] = []
+    due_inversions: list[dict[str, Any]] = []
 
     for task in tasks:
         parent_id = task["parentTaskRef"]
         if parent_id is None:
             continue
         if parent_id not in task_map:
-            dangling_parent.append(task["taskId"])
+            dangling_parent.append(task)
             continue
         parent = task_map[parent_id]
         if task["stageRef"] and parent["stageRef"] and task["stageRef"] != parent["stageRef"]:
-            cross_stage_parent.append(task["taskId"])
+            cross_stage_parent.append(task)
         if parent["parentTaskRef"] is not None:
-            depth_exceeded.append(task["taskId"])
+            depth_exceeded.append(task)
         # 检测环
         seen = {task["taskId"]}
         cur: str | None = parent_id
         while cur is not None and cur in task_map:
             if cur in seen:
-                cycles.append(task["taskId"])
+                cycles.append(task)
                 break
             seen.add(cur)
             cur = task_map[cur]["parentTaskRef"]
@@ -521,28 +605,33 @@ def _score_dependency(
             and parent["dueDate"] is not None
             and task["dueDate"] > parent["dueDate"]
         ):
-            due_inversions.append(task["taskId"])
+            due_inversions.append(task)
 
     if cycles:
         score -= 4.0
-        issues.append("检测到父子任务循环依赖（DAG 环）")
-        fixes.append("解除形成环路的 parentTaskRef 引用以恢复 DAG 无环结构")
+        names = _format_task_names(cycles)
+        issues.append(f"检测到任务{names}存在父子循环依赖（DAG 环）")
+        fixes.append(f"解除{names}形成环路的 parentTaskRef 引用以恢复 DAG 无环结构")
     if dangling_parent:
         score -= 2.8
-        issues.append(f"存在 {len(dangling_parent)} 项子任务的父任务引用缺失")
-        fixes.append("清理失效的 parentTaskRef 或先创建对应父任务")
+        names = _format_task_names(dangling_parent)
+        issues.append(f"子任务{names}引用的父任务不存在")
+        fixes.append(f"清理{names}失效的 parentTaskRef 或先创建对应父任务")
     if cross_stage_parent:
-        score -= 2.4
-        issues.append(f"存在 {len(cross_stage_parent)} 项子任务跨阶段挂载")
-        fixes.append("将子任务与父任务统一归入同一阶段")
+        score -= 2.6
+        names = _format_task_names(cross_stage_parent)
+        issues.append(f"子任务{names}存在跨阶段挂载")
+        fixes.append(f"将{names}与对应父任务统一归入同一阶段")
     if depth_exceeded:
-        score -= 2.4
-        issues.append(f"存在 {len(depth_exceeded)} 项任务层级超过 2 层（任务+子任务上限）")
-        fixes.append("将三级嵌套任务提升为同阶段平级子任务，保持深度 <= 2")
+        score -= 2.6
+        names = _format_task_names(depth_exceeded)
+        issues.append(f"任务{names}层级超过 2 层（任务+子任务上限）")
+        fixes.append(f"将{names}提升为同阶段平级子任务，保持深度 <= 2")
     if due_inversions:
-        score -= 1.6
-        issues.append(f"有 {len(due_inversions)} 项子任务截止日期晚于父任务截止日")
-        fixes.append("前移子任务截止日期或顺延父任务截止日以保证交付先后顺序")
+        score -= 2.6
+        names = _format_task_names(due_inversions)
+        issues.append(f"子任务{names}的截止日期晚于父任务截止日，违背交付偏序")
+        fixes.append(f"前移{names}截止日期或顺延对应父任务截止日以保证交付先后顺序")
 
     # 检查受阻任务是否阻塞了子任务链
     blocked_parents = [
@@ -553,26 +642,38 @@ def _score_dependency(
         and t["status"] != "COMPLETED"
     ]
     if blocked_parents:
-        score -= 1.8
-        issues.append(f"受阻父任务已波及 {len(blocked_parents)} 项下游子任务")
-        fixes.append("优先对受阻父任务执行 5 分钟微步破冰以释放下游依赖链")
+        score -= 2.6
+        names = _format_task_names(blocked_parents)
+        issues.append(f"受阻父任务已波及下游子任务{names}")
+        fixes.append(f"优先对上游受阻父任务执行 5 分钟微步破冰以释放{names}")
 
     final_score = _clamp_score(score)
-    vulnerability = "；".join(issues) + "。" if issues else "阶段归属、层级深度（<=2）与依赖先后顺序完整无环。"
-    minimum_change = "；".join(dict.fromkeys(fixes)) + "。" if fixes else "继续保持任务树扁平与无环约束。"
+    top_names = _format_task_names(tasks)
+    vulnerability = (
+        "；".join(issues) + "。"
+        if issues
+        else f"目标{goal_label}下{top_names}的阶段归属、层级深度（<=2）与依赖先后顺序完整无环。"
+    )
+    minimum_change = (
+        "；".join(dict.fromkeys(fixes)) + "。"
+        if fixes
+        else f"继续保持{top_names}的任务树扁平与无环约束。"
+    )
     return final_score, vulnerability, minimum_change
 
 
 def _score_realism(
+    goal_title: str,
     tasks: list[dict[str, Any]],
     *,
     weekly_cap: int | None,
     optimism_ratio: float | None,
     historical_completion_rates: Sequence[float] | None,
 ) -> tuple[float, str, str]:
+    goal_label = f"「{goal_title.strip()[:24]}」" if goal_title.strip() else "当前目标"
     active = [t for t in tasks if t["status"] != "COMPLETED"]
     if not active:
-        return (9.5, "所有任务均已实际落地完成。", "无需额外估时校准。")
+        return (9.5, f"目标{goal_label}所有任务均已实际落地完成。", "无需额外估时校准。")
 
     total_planned = sum(t["plannedMinutes"] for t in active)
     rates = list(historical_completion_rates) if historical_completion_rates else []
@@ -585,51 +686,75 @@ def _score_realism(
         realism_report = realism_adjustment(max(total_planned, 1), rates)
         effective_ratio = realism_report.optimism_ratio if rates else 1.0
 
+    heaviest = sorted(active, key=lambda t: (-t["plannedMinutes"], t["taskId"]))
+    heavy_names = _format_task_names(heaviest)
+
     score = 9.2
     issues: list[str] = []
     fixes: list[str] = []
 
     if effective_ratio >= 1.5 or (bool(rates) and realism_report.is_overly_optimistic):
-        score = min(score, 6.2 - min(2.5, (effective_ratio - 1.5) * 3.0))
+        score = min(score, 6.2 - min(2.5, max(0.0, effective_ratio - 1.5) * 3.0))
         issues.append(
-            f"历史乐观偏差系数达 {effective_ratio:.2f}x（>=1.5x），当前工时预估显著偏乐观"
+            f"历史乐观偏差系数达 {effective_ratio:.2f}x，{heavy_names}的当前工时预估显著偏乐观"
         )
-        fixes.append(f"按 {effective_ratio:.2f}x 认知校准系数放大高耗时任务工时或削减同期排程")
-    elif effective_ratio >= 1.3:
-        score -= 1.4
-        issues.append(f"历史估时略偏乐观（{effective_ratio:.2f}x），需注意隐性超时风险")
-        fixes.append("为重点任务预留 25%–35% 现实主义工时缓冲")
+        fixes.append(f"按 {effective_ratio:.2f}x 认知校准系数放大{heavy_names}工时或削减同期排程")
+    elif effective_ratio >= 1.35:
+        score -= 2.4
+        issues.append(
+            f"历史估时偏乐观（{effective_ratio:.2f}x），{heavy_names}存在隐性超时风险"
+        )
+        fixes.append(f"为{heavy_names}预留约 {int(round((effective_ratio - 1.0) * 100))}% 现实主义工时缓冲")
+    elif effective_ratio >= 1.25:
+        score -= 1.2
+        issues.append(f"历史估时略偏乐观（{effective_ratio:.2f}x），建议关注{heavy_names}的实际耗时")
+        fixes.append(f"为{heavy_names}预留 20%–30% 弹性缓冲")
 
     oversized = [t for t in active if t["plannedMinutes"] >= 120]
     if oversized:
-        score -= min(2.6, 1.2 + 0.6 * (len(oversized) - 1))
-        issues.append(f"存在 {len(oversized)} 项 >=120 分钟的单块长任务，易产生拖延与估时失真")
-        fixes.append("将 >=120 分钟的大块任务拆分为 5 分钟启动步 + 多个 30–60 分钟子步")
+        score -= min(3.0, 2.3 + 0.4 * (len(oversized) - 1))
+        ov_names = _format_task_names(oversized)
+        max_ov = max(t["plannedMinutes"] for t in oversized)
+        issues.append(f"单块长任务{ov_names}（最高 {max_ov}m >= 120m）颗粒度偏大，易产生拖延与估时失真")
+        fixes.append(f"将{ov_names}拆分为 5 分钟启动步 + 多个 30–60 分钟可执行子步")
 
     zero_minute = [t for t in active if t["plannedMinutes"] <= 0]
     if zero_minute:
-        score -= 1.6
-        issues.append(f"有 {len(zero_minute)} 项未完成任务未填写有效预估时长（0 分钟）")
-        fixes.append("为所有未完成任务补充真实预估工时（建议 15–60 分钟）")
+        score -= 2.4
+        zm_names = _format_task_names(zero_minute)
+        issues.append(f"未完成任务{zm_names}未填写有效预估时长（0 分钟）")
+        fixes.append(f"为{zm_names}补充真实预估工时（建议 15–60 分钟）")
 
     if weekly_cap and weekly_cap > 0 and effective_ratio > 1.1:
         weekly_totals: dict[date, int] = {}
+        weekly_tasks: dict[date, list[dict[str, Any]]] = {}
         for t in active:
             if t["dueDate"] is not None:
                 wk = _week_start(t["dueDate"])
                 weekly_totals[wk] = weekly_totals.get(wk, 0) + t["plannedMinutes"]
+                weekly_tasks.setdefault(wk, []).append(t)
         if weekly_totals:
-            calibrated_peak = max(weekly_totals.values()) * effective_ratio
+            peak_wk, raw_peak = max(weekly_totals.items(), key=lambda pair: pair[1])
+            calibrated_peak = raw_peak * effective_ratio
             if calibrated_peak > weekly_cap * 1.15:
                 score = min(score, 6.5)
+                pk_names = _format_task_names(weekly_tasks.get(peak_wk, []))
                 issues.append(
-                    f"按 {effective_ratio:.2f}x 现实校准后峰值周需 {int(calibrated_peak)}m，超过周上限 {weekly_cap}m"
+                    f"按 {effective_ratio:.2f}x 认知校准后，周 {peak_wk.isoformat()}（{pk_names}）真实需 {int(calibrated_peak)}m，超过周上限 {weekly_cap}m"
                 )
-                fixes.append("启用认知校准模式重算排期，降低单周真实执行压力")
+                fixes.append(f"启用认知校准重排{pk_names}，降低单周真实执行压力")
 
     final_score = _clamp_score(score)
-    vulnerability = "；".join(issues) + "。" if issues else "工时颗粒度合理，与历史完成节奏保持一致。"
-    minimum_change = "；".join(dict.fromkeys(fixes)) + "。" if fixes else "继续记录实际执行耗时以维持精准校准。"
+    vulnerability = (
+        "；".join(issues) + "。"
+        if issues
+        else f"目标{goal_label}下{heavy_names}工时颗粒度合理，与历史完成节奏（{effective_ratio:.2f}x）保持一致。"
+    )
+    minimum_change = (
+        "；".join(dict.fromkeys(fixes)) + "。"
+        if fixes
+        else f"继续记录{heavy_names}的实际执行耗时以维持精准校准。"
+    )
     return final_score, vulnerability, minimum_change
 
 
@@ -659,16 +784,17 @@ def evaluate_plan_in_arena(
     norm_stages = [_normalize_stage(s, i) for i, s in enumerate(stages or ())]
 
     feas_score, feas_vuln, feas_fix = _score_feasibility(
-        norm_tasks, weekly_cap=weekly_available_minutes, goal_due=goal_due, today=ref_today
+        goal_title, norm_tasks, weekly_cap=weekly_available_minutes, goal_due=goal_due, today=ref_today
     )
     cap_score, cap_vuln, cap_fix = _score_capacity(
-        norm_tasks, weekly_cap=weekly_available_minutes, daily_cap=daily_cap_minutes
+        goal_title, norm_tasks, weekly_cap=weekly_available_minutes, daily_cap=daily_cap_minutes
     )
     clar_score, clar_vuln, clar_fix = _score_clarity(
         goal_title, norm_tasks, norm_stages, goal_due=goal_due
     )
-    dep_score, dep_vuln, dep_fix = _score_dependency(norm_tasks, norm_stages)
+    dep_score, dep_vuln, dep_fix = _score_dependency(goal_title, norm_tasks, norm_stages)
     real_score, real_vuln, real_fix = _score_realism(
+        goal_title,
         norm_tasks,
         weekly_cap=weekly_available_minutes,
         optimism_ratio=optimism_ratio,
@@ -784,6 +910,7 @@ def _apply_deterministic_revisions(
     tasks: list[dict[str, Any]],
     stages: list[dict[str, Any]],
     *,
+    goal_title: str,
     weekly_cap: int | None,
     daily_cap: int,
     goal_due: date | None,
@@ -794,44 +921,45 @@ def _apply_deterministic_revisions(
     changes: list[str] = []
     stage_ids = [s["stageId"] for s in stages]
     default_stage = stage_ids[0] if stage_ids else "stage-1"
+    goal_label = goal_title.strip()[:24] or "当前目标"
 
     if not revised:
         revised = [
             {
                 "taskId": "critic-seed-1",
-                "title": "梳理目标范围与关键里程碑清单",
+                "title": f"梳理「{goal_label}」范围与关键里程碑清单",
                 "stageRef": default_stage,
                 "parentTaskRef": None,
                 "status": "TODO",
                 "dueDate": (today + timedelta(days=2)).isoformat(),
                 "plannedMinutes": 30,
-                "completionCriteria": "形成至少 3 条清晰可验证的阶段里程碑清单",
+                "completionCriteria": f"形成「{goal_label}」至少 3 条清晰可验证的阶段里程碑清单",
                 "priority": "HIGH",
             },
             {
                 "taskId": "critic-seed-2",
-                "title": "完成首个核心产出草稿并验证可行性",
+                "title": f"完成「{goal_label}」首个核心产出草稿并自检",
                 "stageRef": default_stage,
                 "parentTaskRef": None,
                 "status": "TODO",
                 "dueDate": (today + timedelta(days=6)).isoformat(),
                 "plannedMinutes": 45,
-                "completionCriteria": "输出可检查的核心草稿并通过 1 项自检",
+                "completionCriteria": f"输出「{goal_label}」可检查的核心草稿并通过 1 项自检",
                 "priority": "MEDIUM",
             },
             {
                 "taskId": "critic-seed-3",
-                "title": "执行阶段复盘并校准下周排程",
+                "title": f"复盘「{goal_label}」阶段进度并校准下周排程",
                 "stageRef": default_stage,
                 "parentTaskRef": None,
                 "status": "TODO",
                 "dueDate": (today + timedelta(days=10)).isoformat(),
                 "plannedMinutes": 30,
-                "completionCriteria": "完成复盘记录并更新剩余任务工时预估",
+                "completionCriteria": f"完成「{goal_label}」复盘记录并更新剩余任务工时预估",
                 "priority": "MEDIUM",
             },
         ]
-        changes.append("为空目标补全 3 条带明确验收标准的基础起步任务")
+        changes.append(f"为空目标「{goal_label}」补全 3 条带明确验收标准的基础起步任务")
         return revised, changes
 
     task_map = {
@@ -848,7 +976,7 @@ def _apply_deterministic_revisions(
 
         title = str(task.get("title") or "").strip()
         if len(title) < 4 or title.lower() in _GENERIC_TITLES:
-            task["title"] = f"推进并交付「{title or f'任务{idx + 1}'}」核心产出"
+            task["title"] = f"推进并交付「{title or f'{goal_label}核心步骤{idx + 1}'}」"
             changes.append(f"清晰化任务标题：{task['title']}")
 
         criteria = str(task.get("completionCriteria") or task.get("completion_criteria") or "").strip()
@@ -896,7 +1024,7 @@ def _apply_deterministic_revisions(
                     "status": "TODO",
                     "dueDate": today.isoformat(),
                     "plannedMinutes": 5,
-                    "completionCriteria": "打开工作区并完成首个最小起步动作",
+                    "completionCriteria": f"打开工作区并完成「{task['title']}」首个最小起步动作",
                     "priority": task.get("priority") or "MEDIUM",
                 }
             )
@@ -913,10 +1041,28 @@ def _apply_deterministic_revisions(
             task["dueDate"] = goal_due.isoformat()
             changes.append(f"收敛任务截止日至目标窗口内：{task['title']} -> {goal_due.isoformat()}")
 
+    # 修复子任务截止日晚于父任务截止日的偏序倒挂（仅针对非 COMPLETED）
+    for task in revised:
+        if str(task.get("status", "TODO")).upper() == "COMPLETED":
+            continue
+        parent_ref = task.get("parentTaskRef") or task.get("parent_task_ref")
+        if parent_ref is None:
+            continue
+        parent = task_map.get(str(parent_ref))
+        if parent is None:
+            continue
+        t_due = _parse_date(task.get("dueDate") or task.get("due_date"))
+        p_due = _parse_date(parent.get("dueDate") or parent.get("due_date"))
+        if t_due is not None and p_due is not None and t_due > p_due:
+            fixed_due = max(today, p_due)
+            task["dueDate"] = fixed_due.isoformat()
+            changes.append(f"对齐子任务交付偏序：「{task['title']}」-> {fixed_due.isoformat()}")
+
     revised.extend(extra_tasks)
 
-    # 2. 容量平滑：把超出 weekly_cap 或 daily_cap 的非 COMPLETED 任务顺延至有余量日期
+    # 2. 容量平滑：把超出 weekly_cap（及 >=90% 紧缓冲周）或 daily_cap 的非 COMPLETED 任务顺延至有余量日期
     effective_weekly = weekly_cap if weekly_cap and weekly_cap > 0 else max(daily_cap * 3, 240)
+    soft_weekly = max(daily_cap, int(effective_weekly * 0.85))
     weekly_used: dict[date, int] = {}
     daily_used: dict[date, int] = {}
     for task in revised:
@@ -925,31 +1071,36 @@ def _apply_deterministic_revisions(
         mins = int(task.get("plannedMinutes") or 0)
         due = _parse_date(task.get("dueDate")) or today
         wk = _week_start(due)
-        if weekly_used.get(wk, 0) + mins <= effective_weekly and daily_used.get(due, 0) + mins <= daily_cap:
+        if weekly_used.get(wk, 0) + mins <= soft_weekly and daily_used.get(due, 0) + mins <= daily_cap:
             weekly_used[wk] = weekly_used.get(wk, 0) + mins
             daily_used[due] = daily_used.get(due, 0) + mins
             continue
-        # 寻找下一个同时满足日上限与周上限的日期
-        candidate = max(due, today)
+        # 优先在 soft_weekly (85%) 内找空位以留出健康缓冲，找不到再回落至 effective_weekly (100%)
         placed = False
-        for _ in range(56):
-            c_wk = _week_start(candidate)
-            if (
-                weekly_used.get(c_wk, 0) + mins <= effective_weekly
-                and daily_used.get(candidate, 0) + mins <= daily_cap
-            ):
-                task["dueDate"] = candidate.isoformat()
-                weekly_used[c_wk] = weekly_used.get(c_wk, 0) + mins
-                daily_used[candidate] = daily_used.get(candidate, 0) + mins
-                changes.append(f"容量平滑重排：{task['title']} -> {candidate.isoformat()}")
-                placed = True
+        for target_wk_cap in (soft_weekly, effective_weekly):
+            candidate = max(due, today)
+            for _ in range(56):
+                if goal_due is not None and candidate > goal_due and target_wk_cap == soft_weekly:
+                    break
+                c_wk = _week_start(candidate)
+                if (
+                    weekly_used.get(c_wk, 0) + mins <= target_wk_cap
+                    and daily_used.get(candidate, 0) + mins <= daily_cap
+                ):
+                    task["dueDate"] = candidate.isoformat()
+                    weekly_used[c_wk] = weekly_used.get(c_wk, 0) + mins
+                    daily_used[candidate] = daily_used.get(candidate, 0) + mins
+                    changes.append(f"容量平滑重排：「{task['title']}」-> {candidate.isoformat()}")
+                    placed = True
+                    break
+                candidate += timedelta(days=1)
+            if placed:
                 break
-            candidate += timedelta(days=1)
         if not placed:
             # 仍无法排下时缩减非核心任务工时，避免硬过载
             capped = min(mins, max(15, daily_cap // 2))
             task["plannedMinutes"] = capped
-            changes.append(f"压缩过载任务工时：{task['title']} -> {capped}m")
+            changes.append(f"压缩过载任务工时：「{task['title']}」-> {capped}m")
 
     return revised, changes
 
@@ -1000,6 +1151,7 @@ def run_critic_arena(
         current_tasks, step_changes = _apply_deterministic_revisions(
             current_tasks,
             norm_stages,
+            goal_title=goal_title,
             weekly_cap=weekly_available_minutes,
             daily_cap=daily_cap_minutes,
             goal_due=goal_due,

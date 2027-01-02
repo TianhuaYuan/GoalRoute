@@ -21,6 +21,7 @@ from typing import Any, Literal
 from ortools.sat.python import cp_model
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.services.cognitive_twin import compute_smoothed_ewma
 from app.services.scheduling.assumptions import (
     GroupDescriptor,
     GroupRegistry,
@@ -161,6 +162,9 @@ class SimulationProposalRequest(BaseModel):
     variantKey: str = Field(default="balanced", min_length=1, max_length=64)
     summary: str | None = Field(default=None, max_length=2000)
     tasks: list[SimulationProposalTaskInput] = Field(default_factory=list)
+    relaxedAssumptions: list[str] = Field(default_factory=list, max_length=128)
+    optimismRatio: float | None = Field(default=None, gt=0.0, le=5.0)
+    applyCognitiveCalibration: bool | None = Field(default=None)
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +196,7 @@ class SimGoalInput:
     weekly_available_minutes: int | None
     today: date
     tasks: tuple[SimTaskInput, ...]
+    calibrated_optimism_ratio: float | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -231,37 +236,29 @@ def _task_priority_weight(task: SimTaskInput, today: date) -> int:
 
 
 def compute_optimism_ratio(tasks: tuple[SimTaskInput, ...]) -> float:
-    """Estimate optimism bias ratio (actual / planned) via EWMA + Bayesian prior smoothing.
+    """Estimate optimism bias ratio (actual / planned) aligned with ``cognitive_twin``.
 
-    Returns 1.0 when there are no logged execution samples.
+    Uses the exact same sample-selection rule and prior-smoothed EWMA formula as
+    ``app.services.cognitive_twin.build_cognitive_profile``. Returns 1.0 when
+    there are no logged execution samples.
     """
-    samples = [
-        t
-        for t in tasks
-        if t.actual_minutes_total > 0 and t.planned_minutes > 0
-    ]
+    primary: list[tuple[datetime, str, float]] = []
+    fallback: list[tuple[datetime, str, float]] = []
+    for t in tasks:
+        if t.planned_minutes <= 0 or t.actual_minutes_total <= 0:
+            continue
+        ratio = t.actual_minutes_total / float(t.planned_minutes)
+        entry = (t.latest_log_at or datetime.min, t.public_id, ratio)
+        fallback.append(entry)
+        if t.status == "COMPLETED" or t.actual_minutes_total >= t.planned_minutes:
+            primary.append(entry)
+
+    samples = primary if primary else fallback
     if not samples:
         return 1.0
 
-    samples.sort(
-        key=lambda t: (
-            t.latest_log_at or datetime.min,
-            t.public_id,
-        )
-    )
-    ratios = [
-        max(0.5, min(2.5, t.actual_minutes_total / float(t.planned_minutes)))
-        for t in samples
-    ]
-    alpha = 0.35
-    ewma = ratios[0]
-    for r in ratios[1:]:
-        ewma = alpha * r + (1.0 - alpha) * ewma
-
-    prior_weight = 2.0
-    n = float(len(ratios))
-    smoothed = (prior_weight * 1.0 + n * ewma) / (prior_weight + n)
-    return round(max(0.75, min(2.0, smoothed)), 2)
+    samples.sort(key=lambda item: (item[0], item[1]))
+    return compute_smoothed_ewma([item[2] for item in samples])
 
 
 def _calibrate_minutes(planned_minutes: int, ratio: float, apply_calibration: bool) -> int:
@@ -479,14 +476,30 @@ def _build_sim_context(
     descriptor_to_aid: dict[tuple[str, str], str] = {}
     relax_labels: dict[str, str] = {}
 
-    # Pre-index tasks originally due on each day / week for informative specIds
-    tasks_due_on_day: dict[date, list[str]] = {}
-    tasks_due_in_week: dict[date, list[str]] = {}
+    # Pre-index tasks originally due on each day / week for rich Chinese descriptors
+    def _fmt_titles(items: list[SimTaskInput], limit: int = 2) -> str:
+        shown = "、".join(f"「{it.title[:16]}」" for it in items[:limit])
+        if len(items) > limit:
+            return f"{shown}等 {len(items)} 项任务"
+        return shown
+
+    tasks_due_on_day: dict[date, list[SimTaskInput]] = {}
+    tasks_due_in_week: dict[date, list[SimTaskInput]] = {}
     for t in active_tasks:
         due_idx = due_day_indices[t.public_id]
         ref_date = today + timedelta(days=max(0, due_idx))
-        tasks_due_on_day.setdefault(ref_date, []).append(t.public_id)
-        tasks_due_in_week.setdefault(_week_start(ref_date), []).append(t.public_id)
+        tasks_due_on_day.setdefault(ref_date, []).append(t)
+        tasks_due_in_week.setdefault(_week_start(ref_date), []).append(t)
+
+    daily_cap_globally_relaxed = ("daily_capacity:*" in relaxed_set) or ("*" in relaxed_set)
+    relaxed_daily_dates: set[date] = set()
+    for r_aid in relaxed_set:
+        if r_aid.startswith("daily_capacity:"):
+            raw_d = r_aid.split(":", 1)[1]
+            try:
+                relaxed_daily_dates.add(date.fromisoformat(raw_d))
+            except ValueError:
+                pass
 
     for lit in built.assumption_lits:
         raw_key = lit.name.removeprefix("assume__")
@@ -498,45 +511,104 @@ def _build_sim_context(
             day_date = today + timedelta(days=day_idx)
             day_iso = day_date.isoformat()
             aid = f"daily_capacity:{day_iso}"
-            day_tids = tasks_due_on_day.get(day_date, [])
-            demand_min = sum(effective_minutes[tid] for tid in day_tids)
-            if demand_min > daily_cap:
-                desc_text = f"{day_iso} 当日上限 {daily_cap}m（相关任务需求 {demand_min}m）"
-                extra = max(30, math.ceil((demand_min - daily_cap) / 15) * 15)
-                rlabel = f"当日扩容 +{extra}m"
+            day_tasks = tasks_due_on_day.get(day_date, [])
+            if day_tasks:
+                demand_min = sum(effective_minutes[it.public_id] for it in day_tasks)
+                titles_txt = _fmt_titles(day_tasks)
+                if demand_min > daily_cap:
+                    gap = demand_min - daily_cap
+                    desc_text = (
+                        f"{day_iso} 单日上限 {daily_cap}m，{titles_txt}需求 {demand_min}m（缺口 {gap}m）"
+                    )
+                    extra = max(30, math.ceil(gap / 15) * 15)
+                    rlabel = f"{day_date.month}月{day_date.day}日扩容 +{extra}m"
+                else:
+                    desc_text = f"{day_iso} 单日上限 {daily_cap}m（涉及{titles_txt}，共 {demand_min}m）"
+                    rlabel = f"{day_date.month}月{day_date.day}日扩容 +60m"
+                spec_ids = tuple(it.public_id for it in day_tasks)
             else:
-                desc_text = f"{day_iso} 当日上限 {daily_cap}m"
-                rlabel = "当日扩容 +60m"
-            spec_ids = tuple(day_tids) if day_tids else (day_iso,)
+                covering = [
+                    it for it in active_tasks if due_day_indices[it.public_id] >= day_idx
+                ]
+                covering.sort(key=lambda it: (due_day_indices[it.public_id], it.public_id))
+                if covering:
+                    titles_txt = _fmt_titles(covering, limit=2)
+                    desc_text = f"{day_iso} 单日上限 {daily_cap}m（承载{titles_txt}前移排期）"
+                    spec_ids = tuple(it.public_id for it in covering[:3])
+                else:
+                    desc_text = f"{day_iso} 单日上限 {daily_cap}m"
+                    spec_ids = (day_iso,)
+                rlabel = f"{day_date.month}月{day_date.day}日扩容 +60m"
         elif group == "task_window":
             tid = raw_key.split(":", 1)[1]
             t_obj = active_by_id[tid]
-            due_date_str = (today + timedelta(days=due_day_indices[tid])).isoformat()
+            due_offset = due_day_indices[tid]
+            due_date_str = (today + timedelta(days=due_offset)).isoformat()
             aid = f"task_window:{tid}"
-            desc_text = f"任务「{t_obj.title}」需在 {due_date_str} 前完成（{effective_minutes[tid]}m）"
+            if due_offset < 0:
+                desc_text = (
+                    f"任务「{t_obj.title}」截止日已收紧至 {due_date_str}"
+                    f"（早于今日，需 {effective_minutes[tid]}m）"
+                )
+                rlabel = f"顺延「{t_obj.title[:14]}」截止日 +7 天"
+            else:
+                desc_text = (
+                    f"任务「{t_obj.title}」需在 {due_date_str} 前完成"
+                    f"（耗时 {effective_minutes[tid]}m）"
+                )
+                rlabel = f"顺延「{t_obj.title[:14]}」截止窗口"
             spec_ids = (tid,)
-            rlabel = f"顺延「{t_obj.title[:12]}」截止日"
         elif group == "task_fit":
             tid = raw_key.split(":", 1)[1]
             t_obj = active_by_id[tid]
             aid = f"task_fit:{tid}"
+            gap = max(0, effective_minutes[tid] - daily_cap)
             desc_text = (
                 f"任务「{t_obj.title}」单次耗时 {effective_minutes[tid]}m "
-                f"超出单日上限 {daily_cap}m"
+                f"超出单日上限 {daily_cap}m（缺口 {gap}m）"
             )
             spec_ids = (tid,)
-            rlabel = f"拆分「{t_obj.title[:12]}」适配单日上限"
-            # Explicitly link task_fit to daily_cap_slots so oversized tasks yield a clean MUS
-            if daily_cap_slots > 0 and duration_slots[tid] > daily_cap_slots:
+            rlabel = f"拆分「{t_obj.title[:14]}」至单日上限 {daily_cap}m 内"
+            # Link task_fit to daily_cap_slots for a crisp MUS unless a daily_capacity
+            # covering this task's window has already been explicitly relaxed.
+            max_day_for_task = max(0, min(num_days - 1, due_day_indices[tid]))
+            any_daily_relaxed_for_task = daily_cap_globally_relaxed or any(
+                (today + timedelta(days=d)) in relaxed_daily_dates
+                for d in range(max_day_for_task + 1)
+            )
+            if (
+                daily_cap_slots > 0
+                and duration_slots[tid] > daily_cap_slots
+                and not any_daily_relaxed_for_task
+            ):
                 guard(built.model.add(duration_slots[tid] <= daily_cap_slots), lit)
         elif group == "dependency":
             tid = raw_key.split(":", 1)[1]
             t_obj = active_by_id[tid]
             aid = f"dependency:{tid}"
             deps = children_of.get(tid, [])
-            desc_text = f"任务「{t_obj.title}」受前置子任务依赖约束"
+            dep_titles = "、".join(
+                f"「{active_by_id[d].title[:14]}」" for d in deps[:2] if d in active_by_id
+            )
+            desc_text = (
+                f"任务「{t_obj.title}」需等待前置任务{dep_titles}完成"
+                if dep_titles
+                else f"任务「{t_obj.title}」受前置子任务依赖约束"
+            )
             spec_ids = (tid, *deps)
-            rlabel = f"解除「{t_obj.title[:12]}」前置依赖"
+            rlabel = f"解除「{t_obj.title[:14]}」前置串行依赖"
+        elif group == "assignment":
+            tid = raw_key.split(":", 1)[1]
+            assign_task = active_by_id.get(tid)
+            aid = f"assignment:{tid}"
+            if assign_task is not None:
+                desc_text = f"任务「{assign_task.title}」（{effective_minutes[tid]}m）必须安排在可行工作日内"
+                spec_ids = (tid,)
+                rlabel = f"调整「{assign_task.title[:14]}」排期或拆分时长"
+            else:
+                desc_text = orig_desc.descriptor
+                spec_ids = orig_desc.spec_ids
+                rlabel = "放宽该约束"
         else:
             aid = raw_key
             desc_text = orig_desc.descriptor
@@ -560,16 +632,35 @@ def _build_sim_context(
     for wk in sorted(week_days):
         wk_iso = wk.isoformat()
         aid = f"weekly_capacity:{wk_iso}"
-        wk_tids = tasks_due_in_week.get(wk, [])
-        wk_demand = sum(effective_minutes[tid] for tid in wk_tids)
-        if wk_demand > weekly_cap:
-            desc_text = f"{wk_iso} 所在周上限 {weekly_cap}m（计划需求 {wk_demand}m）"
-            extra = max(60, math.ceil((wk_demand - weekly_cap) / 30) * 30)
-            rlabel = f"当周扩容 +{extra}m"
+        wk_tasks = tasks_due_in_week.get(wk, [])
+        if wk_tasks:
+            wk_demand = sum(effective_minutes[it.public_id] for it in wk_tasks)
+            titles_txt = _fmt_titles(wk_tasks)
+            if wk_demand > weekly_cap:
+                gap = wk_demand - weekly_cap
+                desc_text = (
+                    f"{wk_iso} 所在周上限 {weekly_cap}m，{titles_txt}计划需求 {wk_demand}m（缺口 {gap}m）"
+                )
+                extra = max(60, math.ceil(gap / 30) * 30)
+                rlabel = f"放宽 {wk_iso} 所在周上限 +{extra}m"
+            else:
+                desc_text = f"{wk_iso} 所在周上限 {weekly_cap}m（涉及{titles_txt}，共 {wk_demand}m）"
+                rlabel = f"放宽 {wk_iso} 所在周上限 +60m"
+            spec_ids = tuple(it.public_id for it in wk_tasks)
         else:
-            desc_text = f"{wk_iso} 所在周上限 {weekly_cap}m"
-            rlabel = "当周扩容 +60m"
-        spec_ids = tuple(wk_tids) if wk_tids else (wk_iso,)
+            covering_wk = [
+                it
+                for it in active_tasks
+                if _week_start(today + timedelta(days=max(0, due_day_indices[it.public_id]))) >= wk
+            ]
+            if covering_wk:
+                titles_txt = _fmt_titles(covering_wk, limit=2)
+                desc_text = f"{wk_iso} 所在周上限 {weekly_cap}m（承载{titles_txt}前移负荷）"
+                spec_ids = tuple(it.public_id for it in covering_wk[:3])
+            else:
+                desc_text = f"{wk_iso} 所在周上限 {weekly_cap}m"
+                spec_ids = (wk_iso,)
+            rlabel = f"放宽 {wk_iso} 所在周上限 +60m"
         wk_lit = weekly_reg.lit(
             aid,
             group="weekly_capacity",
@@ -651,14 +742,26 @@ def _build_counterfactuals(
     optimism_ratio: float,
     base_relaxed: set[str],
 ) -> list[CounterfactualOptionOut]:
-    """Build compact, actionable counterfactual relaxation bundles verified via CP-SAT."""
+    """Build up to 3 distinct, actionable A/B/C counterfactual relaxation bundles verified via CP-SAT."""
     model = ctx.built.model
     enforced_aids = {ctx.lit_to_aid[lit.index] for lit in ctx.enforced_lits}
+    active_by_id = {t.public_id: t for t in ctx.active_tasks}
+
+    def _task_title_for_aid(aid: str) -> str | None:
+        if ":" not in aid:
+            return None
+        tid = aid.split(":", 1)[1]
+        task = active_by_id.get(tid)
+        return task.title if task is not None else None
 
     def _is_feasible_relaxing(extra_relax: set[str]) -> bool:
-        # If task_fit is newly relaxed, rebuild context because task_fit relaxation
-        # splits/caps oversized tasks to daily_cap_minutes.
-        if any(r.startswith("task_fit:") for r in extra_relax):
+        # Rebuild context when task_fit or daily_capacity is newly relaxed so
+        # task_fit splitting and daily_capacity-linked guards reflect the exact
+        # behavior when the client sends relaxedAssumptions back to simulate-pareto.
+        needs_rebuild = any(
+            r.startswith("task_fit:") or r.startswith("daily_capacity:") for r in extra_relax
+        )
+        if needs_rebuild:
             trial_ctx = _build_sim_context(
                 goal_input,
                 request,
@@ -700,139 +803,272 @@ def _build_counterfactuals(
                 result.append(f"{grp}:*")
         return result
 
+    # Each candidate: (key, title_suffix, summary, relaxed_list, is_feasible)
     candidates: list[tuple[str, str, str, list[str], bool]] = []
     seen_sets: set[tuple[str, ...]] = set()
 
-    def _add_candidate(key: str, label: str, summary: str, relax_list: list[str]) -> None:
-        cleaned = sorted(dict.fromkeys(relax_list))
+    def _try_add(
+        key: str,
+        title_suffix: str,
+        summary: str,
+        relax_list: list[str],
+        *,
+        require_feasible: bool = True,
+    ) -> bool:
+        cleaned = sorted(dict.fromkeys(r for r in relax_list if r))
         if not cleaned:
-            return
+            return False
         sig = tuple(cleaned)
         if sig in seen_sets:
-            return
+            return False
         feasible = _is_feasible_relaxing(set(cleaned))
+        if require_feasible and not feasible:
+            return False
         seen_sets.add(sig)
-        candidates.append((key, label, summary, cleaned, feasible))
+        candidates.append((key, title_suffix, summary, cleaned, feasible))
+        return True
 
-    core_aids = [item.assumptionId for item in conflict_items]
+    core_aids = [item.assumptionId for item in conflict_items if item.group != "assignment"]
     core_window_aids = [item.assumptionId for item in conflict_items if item.group == "task_window"]
     core_fit_aids = [item.assumptionId for item in conflict_items if item.group == "task_fit"]
-    core_cap_aids = [
-        item.assumptionId
-        for item in conflict_items
-        if item.group in {"daily_capacity", "weekly_capacity"}
-    ]
+    core_weekly_aids = [item.assumptionId for item in conflict_items if item.group == "weekly_capacity"]
+    core_daily_aids = [item.assumptionId for item in conflict_items if item.group == "daily_capacity"]
+    core_cap_aids = [*core_weekly_aids, *core_daily_aids]
     core_dep_aids = [item.assumptionId for item in conflict_items if item.group == "dependency"]
 
-    # 1. Targeted minimal relaxations derived directly from the MUS core
-    if core_window_aids:
-        target = core_window_aids[-1]
-        if _is_feasible_relaxing({target}):
-            _add_candidate(
-                "delay_single_task",
-                "方案 A · 顺延关键冲突任务",
-                "零加班，仅放宽冲突核内 1 项任务的截止窗口即可恢复可行排期",
-                [target],
-            )
-        else:
-            all_windows = _compact_family_relax({"task_window"})
-            if all_windows and _is_feasible_relaxing(set(all_windows)):
-                _add_candidate(
-                    "delay_secondary",
-                    "方案 A · 顺延受阻任务窗口",
-                    "零加班，放宽受阻任务的截止日期窗口以换取平稳排期",
-                    all_windows,
-                )
+    # Sort task_window candidates by ascending priority weight (delay secondary tasks first)
+    def _window_priority_key(aid: str) -> tuple[int, int, str]:
+        tid = aid.split(":", 1)[1] if ":" in aid else ""
+        t_obj = active_by_id.get(tid)
+        if t_obj is None:
+            return (99, 0, aid)
+        return (_task_priority_weight(t_obj, ctx.start_date), -ctx.effective_minutes.get(tid, 0), tid)
 
-    oversized_fit_aids = [
+    sorted_core_windows = sorted(core_window_aids, key=_window_priority_key)
+    all_window_aids = sorted(
+        (
+            aid
+            for aid in enforced_aids
+            if ctx.enriched_assumptions[ctx.aid_to_lit[aid].index].group == "task_window"
+        ),
+        key=_window_priority_key,
+    )
+    oversized_fit_aids = sorted(
         f"task_fit:{t.public_id}"
         for t in ctx.active_tasks
-        if ctx.daily_cap_minutes > 0 and ctx.effective_minutes[t.public_id] > ctx.daily_cap_minutes
-    ]
-    if core_fit_aids or oversized_fit_aids:
-        fit_bundle = oversized_fit_aids if len(oversized_fit_aids) <= 6 else ["task_fit:*"]
-        if fit_bundle and _is_feasible_relaxing(set(fit_bundle)):
-            _add_candidate(
-                "split_oversized",
-                "方案 A · 拆分超额单任务",
-                "将超过单日工时上限的大任务拆分为可落入单日上限的子任务",
-                fit_bundle,
-            )
+        if ctx.daily_cap_minutes > 0
+        and ctx.effective_minutes[t.public_id] > ctx.daily_cap_minutes
+        and f"task_fit:{t.public_id}" in enforced_aids
+    )
+    compact_fit = (
+        oversized_fit_aids
+        if len(oversized_fit_aids) <= 6
+        else ["task_fit:*"]
+    )
+    compact_windows = _compact_family_relax({"task_window"})
+    compact_weekly = _compact_family_relax({"weekly_capacity"})
+    compact_daily = _compact_family_relax({"daily_capacity"})
+    compact_all_caps = _compact_family_relax({"daily_capacity", "weekly_capacity"})
 
+    # -----------------------------------------------------------------------
+    # Strategy A: 顺延次要任务 / 放宽截止窗口（零加班保容量上限）
+    # -----------------------------------------------------------------------
+    slot_a_added = False
+    for win_aid in sorted_core_windows[:2]:
+        t_name = _task_title_for_aid(win_aid) or "关键冲突任务"
+        if _try_add(
+            "delay_secondary_task",
+            f"顺延次要任务「{t_name[:10]}」",
+            f"零加班，仅顺延「{t_name}」的截止窗口即可释放瓶颈时段并恢复可行排期",
+            [win_aid],
+        ):
+            slot_a_added = True
+            break
+
+    if not slot_a_added and len(sorted_core_windows) > 1:
+        names = "、".join(
+            f"「{(_task_title_for_aid(a) or '任务')[:10]}」" for a in sorted_core_windows[:2]
+        )
+        slot_a_added = _try_add(
+            "delay_core_windows",
+            "顺延冲突任务截止窗口",
+            f"零加班，顺延{names}等 {len(sorted_core_windows)} 项受阻任务的截止窗口以平稳排期",
+            sorted_core_windows,
+        )
+
+    if not slot_a_added and compact_windows:
+        slot_a_added = _try_add(
+            "delay_window_family",
+            "顺延受阻任务截止窗口",
+            "零加班，放宽受阻任务的截止日期窗口以在现有周/日预算内平稳完成",
+            compact_windows,
+        )
+
+    if not slot_a_added and (core_fit_aids or compact_fit):
+        fit_and_win = sorted(dict.fromkeys([*compact_fit, *(sorted_core_windows or compact_windows)]))
+        slot_a_added = _try_add(
+            "delay_and_split",
+            "顺延次要任务并拆分超大任务",
+            "守住单日与周工时上限，将超额任务拆分并顺延次要任务窗口以恢复可行性",
+            fit_and_win,
+        )
+
+    # -----------------------------------------------------------------------
+    # Strategy B: 放宽单日/周工时上限（保全部截止日期不变）
+    # -----------------------------------------------------------------------
+    slot_b_added = False
     if core_cap_aids:
-        if _is_feasible_relaxing(set(core_cap_aids)):
-            _add_candidate(
-                "expand_core_capacity",
-                "方案 B · 临时扩容瓶颈时段",
-                "保持全部任务截止日期不变，仅临时放宽冲突瓶颈日/周的容量上限",
-                core_cap_aids,
-            )
-        else:
-            all_caps = _compact_family_relax({"daily_capacity", "weekly_capacity"})
-            if all_caps and _is_feasible_relaxing(set(all_caps)):
-                _add_candidate(
-                    "expand_capacity",
-                    "方案 B · 放宽瓶颈周/日容量",
-                    "保住现有截止日期，通过增加瓶颈周与瓶颈日的可用工时化解冲突",
-                    all_caps,
-                )
+        slot_b_added = _try_add(
+            "expand_core_capacity",
+            "临时扩容瓶颈周/日工时上限",
+            "保住全部任务截止日期不变，仅临时放宽最小冲突核中的瓶颈时段容量上限",
+            core_cap_aids,
+        )
+    if not slot_b_added and compact_weekly:
+        slot_b_added = _try_add(
+            "expand_weekly_capacity",
+            "放宽瓶颈周可用工时上限",
+            "保住全部截止日期与单日上限，仅放宽瓶颈周的周可用工时预算",
+            compact_weekly,
+        )
+    if not slot_b_added and compact_daily:
+        slot_b_added = _try_add(
+            "expand_daily_capacity",
+            "放宽单日工时上限",
+            "保住全部截止日期与周总预算，临时提高瓶颈工作日的单日工时上限",
+            compact_daily,
+        )
+    if not slot_b_added and compact_all_caps:
+        slot_b_added = _try_add(
+            "expand_capacity_all",
+            "放宽单日与周工时上限",
+            "保住全部任务截止日期与原定时长，同步放宽瓶颈周与瓶颈日的容量上限",
+            compact_all_caps,
+        )
+    if not slot_b_added and compact_windows and compact_weekly:
+        slot_b_added = _try_add(
+            "shift_and_expand_weekly",
+            "放宽截止窗口并扩容周预算",
+            "因截止窗口已紧缩至今日之前，同步顺延受阻窗口并放宽周上限以快速追赶",
+            [*compact_windows, *compact_weekly],
+        )
 
-    if core_dep_aids and _is_feasible_relaxing(set(core_dep_aids)):
-        _add_candidate(
+    # -----------------------------------------------------------------------
+    # Strategy C: 拆分压缩单任务 / 解除依赖 / 混合折中解套
+    # -----------------------------------------------------------------------
+    slot_c_added = False
+    if core_dep_aids:
+        slot_c_added = _try_add(
             "relax_dependency",
-            "方案 C · 解除前置串行依赖",
-            "允许关联任务并行推进，避免前置阻塞引发截止日连锁违约",
+            "解除前置串行依赖并行推进",
+            "允许关联任务并行执行，避免前置阻塞引发截止日连锁违约",
             core_dep_aids,
         )
-
-    # 2. Combined fallback relaxations when multiple constraint families conflict jointly
-    if not any(c[4] for c in candidates):
-        combo_cap_fit = _compact_family_relax({"task_fit", "daily_capacity", "weekly_capacity"})
-        if combo_cap_fit:
-            _add_candidate(
-                "expand_capacity_and_split",
-                "方案 B · 扩容并拆分大任务",
-                "同时放宽单日/每周容量上限并允许拆分超额任务，保住里程碑截止日",
-                combo_cap_fit,
-            )
-        combo_win_fit = _compact_family_relax({"task_fit", "task_window"})
-        if combo_win_fit:
-            _add_candidate(
-                "delay_and_split",
-                "方案 A · 顺延截止日并拆分超额任务",
-                "不强行加班，通过顺延冲突任务截止日并拆分大任务恢复可行性",
-                combo_win_fit,
-            )
-        if not any(c[4] for c in candidates):
-            all_non_assign = _compact_family_relax(
-                {"task_window", "task_fit", "daily_capacity", "weekly_capacity", "dependency"}
-            )
-            if all_non_assign:
-                _add_candidate(
-                    "full_rebalance",
-                    "方案 C · 全面松弛重平衡",
-                    "同步放宽冲突窗口与容量限制，由求解器重新寻找最小代价可行方案",
-                    all_non_assign,
-                )
-
-    if not candidates and core_aids:
-        _add_candidate(
-            "relax_core",
-            "方案 A · 松弛最小冲突核约束",
-            "放宽最小冲突核中的关键约束以重新求解",
-            [core_aids[0]],
+    if not slot_c_added and (core_fit_aids or compact_fit):
+        slot_c_added = _try_add(
+            "split_oversized_only",
+            "拆分压缩单日超额任务",
+            f"将单次耗时超过 {daily_cap}m 的大任务拆分为单日可执行微步，零加班保住截止日",
+            compact_fit,
         )
+    if not slot_c_added and (core_fit_aids or compact_fit) and (core_weekly_aids or compact_weekly):
+        slot_c_added = _try_add(
+            "split_and_expand_weekly",
+            "拆分超大任务并适度放宽周上限",
+            f"将大任务压缩至单日上限 {daily_cap}m 内并适度放宽瓶颈周容量，保住全部截止日",
+            [*compact_fit, *(core_weekly_aids or compact_weekly)],
+        )
+    if not slot_c_added and (sorted_core_windows or all_window_aids) and (core_cap_aids or compact_weekly or compact_daily):
+        anchor_win = (sorted_core_windows or all_window_aids)[0]
+        t_name = _task_title_for_aid(anchor_win) or "次要任务"
+        hybrid_caps = core_weekly_aids or core_daily_aids or compact_weekly or compact_daily
+        slot_c_added = _try_add(
+            "hybrid_delay_and_cap",
+            f"折中微调：顺延「{t_name[:8]}」并局部扩容",
+            f"兼顾工期与负荷：顺延「{t_name}」同时局部放宽瓶颈时段容量上限",
+            [anchor_win, *hybrid_caps],
+        )
+    if not slot_c_added and compact_windows and compact_daily:
+        slot_c_added = _try_add(
+            "window_and_daily_cap",
+            "放宽截止窗口并提高单日冲刺上限",
+            "在放宽受阻窗口的同时适度提高单日冲刺上限，减少总顺延天数",
+            [*compact_windows, *compact_daily],
+        )
+    if not slot_c_added:
+        all_non_assign = _compact_family_relax(
+            {"task_window", "task_fit", "daily_capacity", "weekly_capacity", "dependency"}
+        )
+        if all_non_assign:
+            slot_c_added = _try_add(
+                "full_rebalance",
+                "全面松弛并由求解器重平衡",
+                "同步放宽冲突窗口、任务拆分与容量约束，由 CP-SAT 寻找最小代价折中排期",
+                all_non_assign,
+                require_feasible=False,
+            )
 
-    # Proven-feasible and smallest relaxation bundles come first
-    candidates.sort(key=lambda item: (0 if item[4] else 1, len(item[3])))
+    # Top-up to 3 distinct proven-feasible options whenever possible
+    if len(candidates) < 3:
+        extra_fallbacks: list[tuple[str, str, str, list[str]]] = []
+        if compact_windows and compact_weekly:
+            extra_fallbacks.append(
+                (
+                    "rebalance_window_weekly",
+                    "放宽截止窗口与周上限折中方案",
+                    "同时温和放宽任务窗口与周上限，减少单边调整幅度",
+                    [*compact_windows, *compact_weekly],
+                )
+            )
+        if compact_fit and compact_all_caps:
+            extra_fallbacks.append(
+                (
+                    "split_and_expand_all",
+                    "拆分超大任务并临时扩容",
+                    "将大任务拆细并临时扩容，最大化压缩整体完工周期",
+                    [*compact_fit, *compact_all_caps],
+                )
+            )
+        if compact_all_caps:
+            extra_fallbacks.append(
+                (
+                    "expand_all_caps_fallback",
+                    "全局放宽单日与周工时上限",
+                    "保住全部任务原定截止日，允许求解器在瓶颈周/日临时扩容",
+                    compact_all_caps,
+                )
+            )
+        if core_aids:
+            extra_fallbacks.append(
+                (
+                    "relax_core_minimal",
+                    "松弛最小冲突核关键约束",
+                    "直接放宽最小冲突核中的核心硬约束以收敛冲突并重新求解",
+                    [core_aids[0]],
+                )
+            )
+        for key, title_suffix, summary, rlist in extra_fallbacks:
+            if len(candidates) >= 3:
+                break
+            _try_add(key, title_suffix, summary, rlist, require_feasible=True)
+        if len(candidates) < 3:
+            for key, title_suffix, summary, rlist in extra_fallbacks:
+                if len(candidates) >= 3:
+                    break
+                _try_add(key, title_suffix, summary, rlist, require_feasible=False)
+
+    # Proven-feasible options first, preserve A/B/C semantic diversity
+    candidates.sort(key=lambda item: (0 if item[4] else 1))
+    top_three = candidates[:3]
+    letter_prefixes = ("方案 A", "方案 B", "方案 C")
     return [
         CounterfactualOptionOut(
             key=key,
-            label=label,
+            label=f"{letter_prefixes[idx]} · {title_suffix}",
             summary=summary,
             relaxedAssumptions=relax_list,
         )
-        for key, label, summary, relax_list, _ in candidates[:3]
+        for idx, (key, title_suffix, summary, relax_list, _) in enumerate(top_three)
     ]
 
 
@@ -882,10 +1118,103 @@ def _translate_conflict(
         "assignment": "任务必排约束",
     }
     cn_names = "、".join(family_cn.get(f, f) for f in families) or "多项硬约束"
-    summary = (
-        f"{len(involves)} 条硬约束无法同时成立（涉及{cn_names}），"
-        "请松弛冲突核中的任一关键约束或应用下方推荐解套方案"
-    )
+
+    # Compose concrete, high-explainability Chinese summary with core size,
+    # affected week/day, real task titles, and exact deficit minutes.
+    active_by_id = {t.public_id: t for t in ctx.active_tasks}
+    core_task_ids: list[str] = []
+    core_weeks: list[str] = []
+    core_days: list[str] = []
+    for it in involves:
+        if it.group == "weekly_capacity" and ":" in it.assumptionId:
+            core_weeks.append(it.assumptionId.split(":", 1)[1])
+        elif it.group == "daily_capacity" and ":" in it.assumptionId:
+            core_days.append(it.assumptionId.split(":", 1)[1])
+        for sid in it.specIds:
+            if sid in active_by_id and sid not in core_task_ids:
+                core_task_ids.append(sid)
+
+    core_tasks = [active_by_id[tid] for tid in core_task_ids]
+    task_demand_total = sum(ctx.effective_minutes.get(t.public_id, 0) for t in core_tasks)
+    deficit_min = 0
+    if "task_fit" in families:
+        fit_tids = [
+            it.assumptionId.split(":", 1)[1]
+            for it in involves
+            if it.group == "task_fit" and ":" in it.assumptionId
+        ]
+        deficit_min = max(
+            (max(0, ctx.effective_minutes.get(tid, 0) - daily_cap) for tid in fit_tids),
+            default=0,
+        )
+    elif core_weeks:
+        avail_wk = len(core_weeks) * weekly_cap
+        if task_demand_total > avail_wk:
+            deficit_min = task_demand_total - avail_wk
+        else:
+            # Fallback to total demand of active tasks due on/before the latest core week
+            max_wk = max(date.fromisoformat(w) for w in core_weeks)
+            due_by_wk = sum(
+                ctx.effective_minutes.get(t.public_id, 0)
+                for t in ctx.active_tasks
+                if _week_start(ctx.start_date + timedelta(days=max(0, ctx.due_day_indices[t.public_id]))) <= max_wk
+            )
+            deficit_min = max(0, due_by_wk - avail_wk)
+    elif core_days:
+        avail_day = len(core_days) * daily_cap
+        if task_demand_total > avail_day:
+            deficit_min = task_demand_total - avail_day
+        else:
+            max_d = max(date.fromisoformat(d) for d in core_days)
+            due_by_d = sum(
+                ctx.effective_minutes.get(t.public_id, 0)
+                for t in ctx.active_tasks
+                if (ctx.start_date + timedelta(days=max(0, ctx.due_day_indices[t.public_id]))) <= max_d
+            )
+            deficit_min = max(0, due_by_d - avail_day)
+    elif "task_window" in families:
+        past_due_min = sum(
+            ctx.effective_minutes.get(t.public_id, 0)
+            for t in core_tasks
+            if ctx.due_day_indices.get(t.public_id, 0) < 0
+        )
+        deficit_min = past_due_min or task_demand_total
+
+    detail_parts: list[str] = []
+    if core_weeks:
+        wk_str = (
+            f"{core_weeks[0]} 所在周"
+            if len(core_weeks) == 1
+            else f"{core_weeks[0]} 等 {len(core_weeks)} 个周"
+        )
+        detail_parts.append(wk_str)
+    elif core_days:
+        day_str = (
+            core_days[0]
+            if len(core_days) == 1
+            else f"{core_days[0]} 等 {len(core_days)} 个工作日"
+        )
+        detail_parts.append(day_str)
+
+    if core_tasks:
+        shown_titles = "、".join(f"「{t.title[:16]}」" for t in core_tasks[:2])
+        suffix = f"等 {len(core_tasks)} 项任务" if len(core_tasks) > 2 else ""
+        detail_parts.append(f"涉及{shown_titles}{suffix}")
+
+    if deficit_min > 0:
+        detail_parts.append(f"工时缺口约 {deficit_min} 分钟")
+
+    detail_clause = "，".join(detail_parts)
+    if detail_clause:
+        summary = (
+            f"最小冲突核包含 {len(involves)} 条硬约束（{cn_names}）："
+            f"{detail_clause}，无法同时成立。"
+        )
+    else:
+        summary = (
+            f"最小冲突核包含 {len(involves)} 条硬约束（{cn_names}），"
+            "请松弛冲突核中的任一关键约束或应用下方 A/B/C 解套方案。"
+        )
     return MusConflictOut(
         summary=summary,
         minimal=conflict_set.minimal,
@@ -893,6 +1222,32 @@ def _translate_conflict(
         involves=involves,
         counterfactuals=counterfactuals,
     )
+
+
+def _placement_stats(
+    placements: dict[str, date],
+    ctx: _SimModelContext,
+) -> tuple[int, int]:
+    """Return ``(makespan_day_idx, peak_week_slots)`` for a placement dict."""
+    if not placements:
+        return 0, 0
+    max_day = 0
+    wk_slots: dict[date, int] = {}
+    for t in ctx.active_tasks:
+        d = placements.get(t.public_id)
+        if d is None:
+            continue
+        day_idx = max(0, (d - ctx.start_date).days)
+        if day_idx > max_day:
+            max_day = day_idx
+        slots = (
+            max(1, _minutes_to_slots(ctx.effective_minutes[t.public_id]))
+            if ctx.effective_minutes[t.public_id] > 0
+            else 1
+        )
+        wk = _week_start(d)
+        wk_slots[wk] = wk_slots.get(wk, 0) + slots
+    return max_day, max(wk_slots.values(), default=0)
 
 
 def _solve_variant_schedule(
@@ -903,19 +1258,37 @@ def _solve_variant_schedule(
     optimism_ratio: float,
     relaxed_set: set[str],
     variant_key: Literal["conservative", "balanced", "sprint"],
+    *,
+    min_makespan_day: int | None = None,
+    max_makespan_day: int | None = None,
+    target_makespan_day: int | None = None,
+    target_peak_week_slots: int | None = None,
+    max_peak_week_slots: int | None = None,
+    soft_window_extend_days: int = 0,
 ) -> tuple[str, float, dict[str, date]]:
     """Build a fresh CP-SAT model with variant-specific Pareto objective and solve."""
     ctx = _build_sim_context(
         goal_input, request, weekly_cap, daily_cap, optimism_ratio, relaxed_set
     )
     model = ctx.built.model
-    # Enforce all non-relaxed assumptions as hard constraints
-    for lit in ctx.enforced_lits:
-        model.add(lit == 1)
-
     active = ctx.active_tasks
     days_var = ctx.built.days
     on_day = ctx.built.on_day
+
+    # Enforce all non-relaxed assumptions as hard constraints.
+    # For conservative's controlled cushion pass (soft_window_extend_days > 0),
+    # task_window is gently extended while dependency/capacity/task_fit stay hard.
+    for lit in ctx.enforced_lits:
+        grp = ctx.enriched_assumptions[lit.index].group
+        if soft_window_extend_days > 0 and grp == "task_window":
+            aid = ctx.lit_to_aid[lit.index]
+            tid = aid.split(":", 1)[1]
+            orig_idx = max(0, ctx.due_day_indices[tid])
+            extended_day = min(ctx.num_days - 1, orig_idx + soft_window_extend_days)
+            model.add(days_var[tid] <= extended_day)
+        else:
+            model.add(lit == 1)
+
     dur_slots = {
         t.public_id: max(1, _minutes_to_slots(ctx.effective_minutes[t.public_id]))
         if ctx.effective_minutes[t.public_id] > 0
@@ -928,6 +1301,11 @@ def _solve_variant_schedule(
     makespan_day = model.new_int_var(0, ctx.num_days - 1, "makespan_day")
     for t in active:
         model.add(makespan_day >= days_var[t.public_id])
+
+    if min_makespan_day is not None and 0 <= min_makespan_day < ctx.num_days:
+        model.add(makespan_day >= min_makespan_day)
+    if max_makespan_day is not None and 0 <= max_makespan_day < ctx.num_days:
+        model.add(makespan_day <= max_makespan_day)
 
     peak_week_slots = model.new_int_var(0, max(1, total_dur_slots), "peak_week_slots")
     weekly_overflow_terms: list[cp_model.IntVar] = []
@@ -943,8 +1321,12 @@ def _solve_variant_schedule(
             model.add(ov >= wk_load - ctx.weekly_cap_slots)
             weekly_overflow_terms.append(ov)
 
+    if max_peak_week_slots is not None and max_peak_week_slots >= 1:
+        model.add(peak_week_slots <= max_peak_week_slots)
+
     peak_day_slots = model.new_int_var(0, max(1, total_dur_slots), "peak_day_slots")
     daily_overflow_terms: list[cp_model.IntVar] = []
+    day_active_vars: list[cp_model.IntVar] = []
     for d in range(ctx.num_days):
         d_load = sum(on_day[t.public_id, d] * dur_slots[t.public_id] for t in active)
         model.add(peak_day_slots >= d_load)
@@ -953,14 +1335,29 @@ def _solve_variant_schedule(
             ov = model.new_int_var(0, max(1, total_dur_slots), f"day_ov_{d}")
             model.add(ov >= d_load - ctx.daily_cap_slots)
             daily_overflow_terms.append(ov)
+        if variant_key == "conservative":
+            act_var = model.new_bool_var(f"day_act_{d}")
+            for t in active:
+                model.add(act_var >= on_day[t.public_id, d])
+            day_active_vars.append(act_var)
 
-    # Deviation from original due dates & lateness past relaxed due dates
+    adj_pair_vars: list[cp_model.IntVar] = []
+    if variant_key == "conservative" and len(day_active_vars) >= 2:
+        for d in range(len(day_active_vars) - 1):
+            adj = model.new_bool_var(f"adj_{d}")
+            model.add(adj >= day_active_vars[d] + day_active_vars[d + 1] - 1)
+            adj_pair_vars.append(adj)
+
+    # Deviation from original due dates, lateness past relaxed/cushioned due dates
     deviation_terms: list[cp_model.IntVar] = []
     lateness_terms: list[cp_model.IntVar] = []
+    cushion_late_terms: list[cp_model.IntVar] = []
     priority_day_terms: list[Any] = []
+    sum_days_terms: list[Any] = []
     for t in active:
         w = _task_priority_weight(t, ctx.start_date)
         priority_day_terms.append(w * days_var[t.public_id])
+        sum_days_terms.append(days_var[t.public_id])
         orig_idx = max(0, min(ctx.num_days - 1, ctx.due_day_indices[t.public_id]))
         dev = model.new_int_var(0, ctx.num_days, f"dev_{t.public_id}")
         model.add(dev >= days_var[t.public_id] - orig_idx)
@@ -970,6 +1367,10 @@ def _solve_variant_schedule(
             late = model.new_int_var(0, ctx.num_days, f"late_{t.public_id}")
             model.add(late >= days_var[t.public_id] - orig_idx)
             lateness_terms.append(late)
+        elif soft_window_extend_days > 0:
+            c_late = model.new_int_var(0, ctx.num_days, f"clate_{t.public_id}")
+            model.add(c_late >= days_var[t.public_id] - orig_idx)
+            cushion_late_terms.append(c_late)
 
     relax_penalty = (
         500 * sum(weekly_overflow_terms)
@@ -977,30 +1378,51 @@ def _solve_variant_schedule(
         + 200 * sum(lateness_terms)
     )
 
-    if variant_key == "conservative":
-        # Minimize peak weekly load & peak daily load (smooth load, lowest burnout risk)
+    makespan_target_term: Any = 0
+    if target_makespan_day is not None:
+        clamped_target = max(0, min(ctx.num_days - 1, target_makespan_day))
+        m_dev = model.new_int_var(0, ctx.num_days, "makespan_target_dev")
+        model.add(m_dev >= makespan_day - clamped_target)
+        model.add(m_dev >= clamped_target - makespan_day)
+        makespan_target_term = m_dev
+
+    peak_target_term: Any = 0
+    if target_peak_week_slots is not None:
+        clamped_peak = max(1, min(max(1, total_dur_slots), target_peak_week_slots))
+        p_dev = model.new_int_var(0, max(1, total_dur_slots), "peak_target_dev")
+        model.add(p_dev >= peak_week_slots - clamped_peak)
+        model.add(p_dev >= clamped_peak - peak_week_slots)
+        peak_target_term = p_dev
+
+    if variant_key == "sprint":
+        # Front-load aggressively: earliest finish date, highest concentration, priority-first
         model.minimize(
             relax_penalty
-            + 120 * peak_week_slots
-            + 40 * peak_day_slots
-            + 2 * sum(deviation_terms)
-            + 1 * makespan_day
-        )
-    elif variant_key == "sprint":
-        # Minimize makespan & priority-weighted finish days (fastest completion, max buffer)
-        model.minimize(
-            relax_penalty
-            + 150 * makespan_day
+            + 240 * makespan_day
+            + 36 * sum(sum_days_terms)
             + 20 * sum(priority_day_terms)
             + 1 * peak_week_slots
         )
-    else:
-        # Balanced: trade off makespan, peak weekly load, and schedule stability
+    elif variant_key == "conservative":
+        # Flatten peak weekly & daily load, space active days out, stay near calm target window
         model.minimize(
             relax_penalty
-            + 30 * peak_week_slots
-            + 25 * makespan_day
-            + 8 * sum(deviation_terms)
+            + 320 * peak_week_slots
+            + 140 * peak_day_slots
+            + 35 * sum(adj_pair_vars)
+            + 16 * makespan_target_term
+            + 12 * sum(cushion_late_terms)
+            + 2 * sum(deviation_terms)
+        )
+    else:
+        # Balanced: explicitly anchored between sprint and conservative on finish & weekly peak
+        model.minimize(
+            relax_penalty
+            + 60 * peak_target_term
+            + 45 * makespan_target_term
+            + 24 * peak_week_slots
+            + 18 * peak_day_slots
+            + 6 * sum(deviation_terms)
             + 4 * sum(priority_day_terms)
         )
 
@@ -1028,6 +1450,210 @@ def _solve_variant_schedule(
     return status_name, gap, placements
 
 
+def _solve_all_pareto_variants(
+    ctx: _SimModelContext,
+    goal_input: SimGoalInput,
+    request: ParetoSimulateRequest,
+    weekly_cap: int,
+    daily_cap: int,
+    optimism_ratio: float,
+    relaxed_set: set[str],
+) -> tuple[Literal["OPTIMAL", "FEASIBLE"], float, dict[Literal["conservative", "balanced", "sprint"], dict[str, date]]]:
+    """Solve sprint -> conservative -> balanced via epsilon-constraint Pareto separation."""
+    overall_status: Literal["OPTIMAL", "FEASIBLE"] = "OPTIMAL"
+    overall_gap = 0.0
+
+    def _record(st: str, gap: float) -> None:
+        nonlocal overall_status, overall_gap
+        if st == "FEASIBLE":
+            overall_status = "FEASIBLE"
+            overall_gap = max(overall_gap, gap)
+
+    active = ctx.active_tasks
+    max_single_slots = max(
+        (
+            max(1, _minutes_to_slots(ctx.effective_minutes[t.public_id]))
+            if ctx.effective_minutes[t.public_id] > 0
+            else 1
+            for t in active
+        ),
+        default=1,
+    )
+    max_strict_due = max(
+        (max(0, min(ctx.num_days - 1, ctx.due_day_indices[t.public_id])) for t in active),
+        default=0,
+    )
+
+    # 1. Sprint: earliest finish, highest intensity
+    sp_st, sp_gap, sp_place = _solve_variant_schedule(
+        goal_input, request, weekly_cap, daily_cap, optimism_ratio, relaxed_set, "sprint"
+    )
+    _record(sp_st, sp_gap)
+    sp_finish, sp_peak = _placement_stats(sp_place, ctx)
+
+    # 2. Conservative: flattest weekly & daily load + maximum recovery buffer days
+    ideal_cons_finish = min(
+        max_strict_due,
+        max(sp_finish + 6, min(max_strict_due, max(len(active) * 4, int(round(max_strict_due * 0.85))))),
+    )
+    cs_st, cs_gap, cs_place = _solve_variant_schedule(
+        goal_input,
+        request,
+        weekly_cap,
+        daily_cap,
+        optimism_ratio,
+        relaxed_set,
+        "conservative",
+        target_makespan_day=ideal_cons_finish,
+    )
+    _record(cs_st, cs_gap)
+    cs_finish, cs_peak = _placement_stats(cs_place, ctx)
+
+    # If strict due dates leave no room to separate conservative from sprint
+    # (e.g. tight near-term deadline or 2-3 tasks packed in one week), gently extend
+    # conservative's planning window while preserving dependency & capacity limits.
+    can_lower_peak = len(active) >= 2 and sp_peak > max_single_slots
+    needs_cushion = (
+        cs_place == sp_place
+        or cs_finish < sp_finish + 2
+        or (can_lower_peak and cs_peak >= sp_peak)
+    )
+    if needs_cushion:
+        ideal_cons_peak = (
+            max(max_single_slots, min(sp_peak - 1, math.ceil(sp_peak * 0.68)))
+            if can_lower_peak
+            else None
+        )
+        cushion_min_finish = min(ctx.num_days - 1, sp_finish + 4)
+        cushion_target_finish = min(
+            ctx.num_days - 1,
+            max(sp_finish + 8, min(max_strict_due + RELAX_EXTRA_DAYS, sp_finish + max(8, len(active) * 3))),
+        )
+        c2_st, c2_gap, c2_place = _solve_variant_schedule(
+            goal_input,
+            request,
+            weekly_cap,
+            daily_cap,
+            optimism_ratio,
+            relaxed_set,
+            "conservative",
+            min_makespan_day=cushion_min_finish,
+            target_makespan_day=cushion_target_finish,
+            max_peak_week_slots=ideal_cons_peak,
+            soft_window_extend_days=RELAX_EXTRA_DAYS,
+        )
+        if not c2_place and ideal_cons_peak is not None:
+            # Retry cushion without hard peak bound if tasks couldn't split below ideal_cons_peak
+            c2_st, c2_gap, c2_place = _solve_variant_schedule(
+                goal_input,
+                request,
+                weekly_cap,
+                daily_cap,
+                optimism_ratio,
+                relaxed_set,
+                "conservative",
+                min_makespan_day=cushion_min_finish,
+                target_makespan_day=cushion_target_finish,
+                soft_window_extend_days=RELAX_EXTRA_DAYS,
+            )
+        if c2_place:
+            c2_finish, c2_peak = _placement_stats(c2_place, ctx)
+            if c2_peak < cs_peak or (c2_peak == cs_peak and c2_finish > cs_finish):
+                _record(c2_st, c2_gap)
+                cs_place, cs_finish, cs_peak = c2_place, c2_finish, c2_peak
+
+    # 3. Balanced: strictly inside original constraints, anchored between sprint & conservative
+    upper_bal_finish = min(max_strict_due, cs_finish) if max_strict_due > sp_finish else cs_finish
+    bal_min_finish: int | None = None
+    bal_max_finish: int | None = None
+    if upper_bal_finish - sp_finish >= 2:
+        bal_min_finish = sp_finish + 1
+        bal_max_finish = upper_bal_finish - 1 if upper_bal_finish == cs_finish else upper_bal_finish
+        mid_finish = max(bal_min_finish, min(bal_max_finish, (sp_finish + upper_bal_finish) // 2))
+    elif upper_bal_finish > sp_finish:
+        mid_finish = upper_bal_finish
+    else:
+        mid_finish = sp_finish
+
+    mid_peak: int | None = None
+    if sp_peak > cs_peak:
+        mid_peak = max(cs_peak, (sp_peak + cs_peak) // 2)
+    bal_max_peak: int | None = None
+    if sp_peak > cs_peak and upper_bal_finish - sp_finish >= 2:
+        # Encourage balanced weekly peak strictly below sprint when multi-week room exists
+        bal_max_peak = sp_peak - 1 if (sp_peak - cs_peak) >= 2 else None
+
+    bl_st, bl_gap, bl_place = _solve_variant_schedule(
+        goal_input,
+        request,
+        weekly_cap,
+        daily_cap,
+        optimism_ratio,
+        relaxed_set,
+        "balanced",
+        min_makespan_day=bal_min_finish,
+        max_makespan_day=bal_max_finish,
+        target_makespan_day=mid_finish,
+        target_peak_week_slots=mid_peak,
+        max_peak_week_slots=bal_max_peak,
+    )
+    if not bl_place and bal_max_peak is not None:
+        bl_st, bl_gap, bl_place = _solve_variant_schedule(
+            goal_input,
+            request,
+            weekly_cap,
+            daily_cap,
+            optimism_ratio,
+            relaxed_set,
+            "balanced",
+            min_makespan_day=bal_min_finish,
+            max_makespan_day=bal_max_finish,
+            target_makespan_day=mid_finish,
+            target_peak_week_slots=mid_peak,
+        )
+    if not bl_place:
+        bl_st, bl_gap, bl_place = _solve_variant_schedule(
+            goal_input,
+            request,
+            weekly_cap,
+            daily_cap,
+            optimism_ratio,
+            relaxed_set,
+            "balanced",
+            target_makespan_day=mid_finish,
+            target_peak_week_slots=mid_peak,
+        )
+
+    # Last-resort separation if balanced collided with sprint/conservative despite wide conservative cushion
+    if bl_place and (bl_place == sp_place or bl_place == cs_place) and cs_finish >= sp_finish + 3:
+        alt_min = sp_finish + 1
+        alt_max = cs_finish - 1
+        alt_mid = (alt_min + alt_max) // 2
+        alt_st, alt_gap, alt_place = _solve_variant_schedule(
+            goal_input,
+            request,
+            weekly_cap,
+            daily_cap,
+            optimism_ratio,
+            relaxed_set,
+            "balanced",
+            min_makespan_day=alt_min,
+            max_makespan_day=alt_max,
+            target_makespan_day=alt_mid,
+            target_peak_week_slots=mid_peak,
+            soft_window_extend_days=max(0, alt_max - max_strict_due),
+        )
+        if alt_place and alt_place != sp_place and alt_place != cs_place:
+            bl_st, bl_gap, bl_place = alt_st, alt_gap, alt_place
+
+    _record(bl_st, bl_gap)
+    return overall_status, overall_gap, {
+        "conservative": cs_place,
+        "balanced": bl_place,
+        "sprint": sp_place,
+    }
+
+
 def _build_variant_output(
     variant_key: Literal["conservative", "balanced", "sprint"],
     goal_input: SimGoalInput,
@@ -1038,9 +1664,9 @@ def _build_variant_output(
     daily_cap: int,
 ) -> ParetoVariantOut:
     meta = {
-        "conservative": ("稳健保底", "压低单周峰值负荷，节奏平稳且预留恢复余量"),
+        "conservative": ("稳健保底", "压低单周峰值负荷，节奏平稳并预留充足恢复缓冲"),
         "balanced": ("均衡推进", "兼顾完工进度、周负荷均衡与现有排期稳定性"),
-        "sprint": ("极限冲刺", "优先前置高价值任务，争取最早完工与最大缓冲天数"),
+        "sprint": ("极限冲刺", "优先前置高价值任务，争取最早完工（高强度、少缓冲）"),
     }
     label, base_summary = meta[variant_key]
 
@@ -1049,6 +1675,7 @@ def _build_variant_output(
     active_dates: list[date] = []
     weekly_totals: dict[date, int] = {}
     daily_totals: dict[date, int] = {}
+    total_active_minutes = 0
 
     for t in goal_input.tasks:
         old_due = t.due_date.isoformat() if t.due_date else None
@@ -1078,6 +1705,7 @@ def _build_variant_output(
         if op == "UPDATE":
             changed_count += 1
         active_dates.append(new_due_date)
+        total_active_minutes += new_min
         wk = _week_start(new_due_date)
         weekly_totals[wk] = weekly_totals.get(wk, 0) + new_min
         daily_totals[new_due_date] = daily_totals.get(new_due_date, 0) + new_min
@@ -1099,22 +1727,36 @@ def _build_variant_output(
 
     finish_date = max(active_dates) if active_dates else goal_input.today
     peak_weekly = max(weekly_totals.values(), default=0)
-    buffer_days = max(0, (effective_goal_due - finish_date).days)
+    peak_daily = max(daily_totals.values(), default=0)
+
+    # True schedule recovery buffer days: spare equivalent capacity days across the execution span.
+    # Monotonically increases from sprint (packed back-to-back) -> balanced -> conservative (paced).
+    if active_dates:
+        span_days = max(1, (finish_date - goal_input.today).days + 1)
+        work_equiv_days = total_active_minutes / float(max(30, daily_cap))
+        buffer_days = max(0, int(math.floor(span_days - work_equiv_days)))
+    else:
+        buffer_days = max(0, (effective_goal_due - goal_input.today).days)
 
     peak_ratio = (peak_weekly / float(weekly_cap)) if weekly_cap > 0 else (1.5 if peak_weekly > 0 else 0.0)
-    tight_days = sum(1 for m in daily_totals.values() if daily_cap > 0 and m >= daily_cap)
-    util_risk = min(65, int(round(peak_ratio * 55)))
-    buffer_risk = max(0, 18 - min(buffer_days, 9) * 2)
-    density_risk = min(15, tight_days * 3)
+    daily_peak_ratio = (peak_daily / float(daily_cap)) if daily_cap > 0 else (1.5 if peak_daily > 0 else 0.0)
+    tight_days = sum(1 for m in daily_totals.values() if daily_cap > 0 and m >= daily_cap * 0.85)
+
+    util_risk = min(48, int(round(peak_ratio * 44)))
+    daily_risk = min(20, int(round(daily_peak_ratio * 18)))
+    buffer_risk = max(0, 20 - min(buffer_days, 10) * 2)
+    density_risk = min(10, tight_days * 3)
+    raw_risk = util_risk + daily_risk + buffer_risk + density_risk
+
     if variant_key == "conservative":
-        risk_score = max(8, min(95, util_risk + buffer_risk + density_risk - 4))
+        risk_score = max(8, min(92, raw_risk - 6))
     elif variant_key == "sprint":
-        risk_score = max(15, min(98, util_risk + buffer_risk + density_risk + 8))
+        risk_score = max(24, min(98, raw_risk + 10))
     else:
-        risk_score = max(10, min(96, util_risk + buffer_risk + density_risk))
+        risk_score = max(14, min(95, raw_risk + 1))
 
     pct = int(round(peak_ratio * 100)) if weekly_cap > 0 else 0
-    summary = f"{base_summary}（峰值周负荷 {pct}%，完工前缓冲 {buffer_days} 天）"
+    summary = f"{base_summary}（峰值周负荷 {pct}%，预留缓冲 {buffer_days} 天）"
 
     return ParetoVariantOut(
         key=variant_key,
@@ -1198,11 +1840,23 @@ def _compute_binding_constraints(
 def run_pareto_simulation(
     goal_input: SimGoalInput,
     request: ParetoSimulateRequest,
+    *,
+    optimism_ratio: float | None = None,
 ) -> ParetoSimulateResponse:
-    """Execute read-only CP-SAT Pareto simulation or MUS conflict extraction."""
+    """Execute read-only CP-SAT Pareto simulation or MUS conflict extraction.
+
+    ``optimism_ratio`` (or ``goal_input.calibrated_optimism_ratio``) may be
+    supplied directly from ``cognitive_twin.build_cognitive_profile`` so all
+    modules share the exact same personal calibration factor.
+    """
     started = time.perf_counter()
     weekly_cap, daily_cap = _resolve_capacities(goal_input, request)
-    raw_optimism = compute_optimism_ratio(goal_input.tasks)
+    if optimism_ratio is not None and optimism_ratio > 0:
+        raw_optimism = round(float(optimism_ratio), 2)
+    elif goal_input.calibrated_optimism_ratio is not None and goal_input.calibrated_optimism_ratio > 0:
+        raw_optimism = round(float(goal_input.calibrated_optimism_ratio), 2)
+    else:
+        raw_optimism = compute_optimism_ratio(goal_input.tasks)
     applied_ratio = raw_optimism if request.applyCognitiveCalibration else 1.0
     source_version = f"sv-{goal_input.revision}"
 
@@ -1269,7 +1923,7 @@ def run_pareto_simulation(
                 for lit in ctx.enforced_lits[:3]
             ]
             conflict_out = MusConflictOut(
-                summary="当前约束集合无可行排期，建议放宽容量或截止日期约束后重试",
+                summary=f"最小冲突核包含 {len(fallback_items)} 条硬约束无法同时成立，建议放宽容量或截止日期约束后重试。",
                 minimal=False,
                 coreSize=len(fallback_items),
                 involves=fallback_items,
@@ -1331,32 +1985,29 @@ def run_pareto_simulation(
             variants=[],
         )
 
-    # Step 2 (FEASIBLE/OPTIMAL path): Solve 3 real Pareto variants
-    variants: list[ParetoVariantOut] = []
-    balanced_placements: dict[str, date] = {}
-    overall_status: Literal["OPTIMAL", "FEASIBLE"] = "OPTIMAL"
-    overall_gap = 0.0
-
-    for vkey in variant_keys:
-        v_status, v_gap, placements = _solve_variant_schedule(
-            goal_input, request, weekly_cap, daily_cap, applied_ratio, relaxed_set, vkey
+    # Step 2 (FEASIBLE/OPTIMAL path): Solve 3 distinct Pareto variants via epsilon-constraint
+    overall_status, overall_gap, variant_placements = _solve_all_pareto_variants(
+        ctx,
+        goal_input,
+        request,
+        weekly_cap,
+        daily_cap,
+        applied_ratio,
+        relaxed_set,
+    )
+    variants = [
+        _build_variant_output(
+            vkey,
+            goal_input,
+            variant_placements[vkey],
+            ctx.effective_minutes,
+            ctx.effective_goal_due,
+            weekly_cap,
+            daily_cap,
         )
-        if v_status == "FEASIBLE":
-            overall_status = "FEASIBLE"
-            overall_gap = max(overall_gap, v_gap)
-        if vkey == "balanced":
-            balanced_placements = placements
-        variants.append(
-            _build_variant_output(
-                vkey,
-                goal_input,
-                placements,
-                ctx.effective_minutes,
-                ctx.effective_goal_due,
-                weekly_cap,
-                daily_cap,
-            )
-        )
+        for vkey in variant_keys
+    ]
+    balanced_placements = variant_placements["balanced"]
 
     weekly_load = _build_weekly_load(
         {tid: d for tid, d in balanced_placements.items()},
