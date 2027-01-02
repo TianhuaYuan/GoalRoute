@@ -285,4 +285,29 @@ describe('useApiV2Store（接口构建的数据源）', () => {
     expect(store?.analytics?.weekWithinCapacity).toBe(true);
     expect(store?.capabilities.review).toBe(true);
   });
+
+  it('泛化 HTTP 503 保留原幂等键以支持对账，明确 CONFIRMATION_FAILED 才释放换新键', async () => {
+    await renderStore();
+    vi.mocked(api.confirmProposal)
+      .mockRejectedValueOnce(new api.HttpError(503, 'HTTP_503', '网关暂不可用'))
+      .mockRejectedValueOnce(new api.HttpError(503, 'CONFIRMATION_FAILED', '确认失败已回滚'))
+      .mockResolvedValueOnce({
+        confirmationId: 'c-1',
+        proposalId: 'p1',
+        status: 'APPLIED',
+        replayed: false,
+        appliedAt: '2026-12-13T10:05:00+08:00',
+        sourceVersion: 'sv-1',
+        currentVersion: 'sv-2',
+        appliedEntities: [],
+        savedError: null,
+        readback: null,
+      });
+    await store!.confirmProposal();
+    await store!.confirmProposal();
+    await store!.confirmProposal();
+    const keys = vi.mocked(api.confirmProposal).mock.calls.map((call) => call[2]);
+    expect(keys[0]).toBe(keys[1]);
+    expect(keys[2]).not.toBe(keys[1]);
+  });
 });

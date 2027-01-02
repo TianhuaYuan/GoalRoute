@@ -10,10 +10,12 @@ same ``generatedByServer`` payload, so confirmation cards keep working unchanged
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any, ClassVar, MutableMapping, cast
-from uuid import UUID
+from urllib.parse import urlparse
+from uuid import NAMESPACE_URL, uuid5
 
 from ag_ui.core import (
     AssistantMessage,
@@ -59,6 +61,8 @@ from .topics import AgUiTopic
 
 LAYER_ALIAS = "goalroute-chat"
 HISTORY_LIMIT = 20
+SAFE_WS_ERROR = "模型请求失败，请稍后重试。"
+logger = logging.getLogger(__name__)
 
 
 def setup_layers() -> None:
@@ -81,12 +85,44 @@ def _cookie(headers: list[tuple[bytes, bytes]], name: str) -> str | None:
     return None
 
 
+def _header(headers: list[tuple[bytes, bytes]], name: str) -> str | None:
+    target = name.lower()
+    for key, value in headers:
+        if key.decode("latin-1").lower() == target:
+            return value.decode("latin-1").strip()
+    return None
+
+
+def _origin_allowed(origin: str | None, cors_origins: str, scope: MutableMapping[str, Any]) -> bool:
+    if not origin:
+        return True
+    normalized = origin.rstrip("/").lower()
+    allowed = [item.strip().rstrip("/").lower() for item in cors_origins.split(",") if item.strip()]
+    if allowed:
+        return normalized in allowed
+    # Fail-closed when CORS_ORIGINS is empty: only allow strict same-origin matching Host + scheme.
+    headers = scope.get("headers") or []
+    host = _header(headers, "host")
+    if not host:
+        return False
+    proto = (_header(headers, "x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if proto not in ("http", "https"):
+        proto = "https" if scope.get("scheme") == "wss" else "http"
+    parsed = urlparse(normalized)
+    return parsed.scheme == proto and parsed.netloc == host.lower()
+
+
 class GoalRouteAuthenticator(BaseAuthenticator):
-    """Cookie session only: the same ``AuthSession`` the HTTP API accepts."""
+    """Cookie session + Origin check: the same ``AuthSession`` the HTTP API accepts."""
 
     async def authenticate(self, scope: MutableMapping[str, Any]) -> bool:
+        headers = scope.get("headers") or []
+        settings = scope["app"].state.settings
+        if not _origin_allowed(_header(headers, "origin"), settings.cors_origins, scope):
+            self.status_code = 403
+            return False
         factory = scope["app"].state.session_factory
-        token = _cookie(scope.get("headers") or [], SESSION_COOKIE_NAME)
+        token = _cookie(headers, SESSION_COOKIE_NAME)
         if not token:
             self.status_code = 401
             return False
@@ -119,6 +155,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
         super().__init__(consumer, topic)
         self._snapshot: ChatSnapshot | None = None
         self._persist: dict[str, Any] | None = None
+        self._safe_error: str | None = None
 
     @property
     def session_id(self) -> str:
@@ -161,12 +198,16 @@ class GoalRouteAgUiTopic(AgUiTopic):
             return None
         return MessagesSnapshotEvent(type=EventType.MESSAGES_SNAPSHOT, messages=messages)
 
+    def _fail_safe(self, message: str) -> ProviderError:
+        self._safe_error = message
+        return ProviderError(message)
+
     async def on_run_complete(self, result: AgentRunResult[Any]) -> None:
         """Persist the assistant reply exactly as the HTTP route would."""
         assert self._snapshot is not None and self._persist is not None
         output = str(result.output)
         if not output.strip():
-            raise ProviderError("模型没有返回有效回复。")
+            raise self._fail_safe("模型没有返回有效回复。")
         content, used_tools, action = output[:8000], list(self._snapshot.used_tools), self._snapshot.action
         if action and action.get("type") == "execution_log":
             action = {**action, "idempotencyKey": self._persist["key"]}
@@ -177,7 +218,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 .with_for_update().execution_options(populate_existing=True)
             ).scalar_one_or_none()
             if row is None:
-                raise ProviderError("The agent session does not exist.")
+                raise self._fail_safe("The agent session does not exist.")
             prior = session.execute(select(AgentMessage).where(
                 AgentMessage.session_id == row.id, AgentMessage.idempotency_key == info["key"],
             )).scalar_one_or_none()
@@ -187,13 +228,13 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 AgentMessage.session_id == row.id,
             ).order_by(AgentMessage.sequence_no.desc()).limit(1)).scalar_one_or_none()
             if row.status != "ACTIVE" or last is None or last.public_id != info["message_id"]:
-                raise ProviderError("The conversation changed; retry the latest message.")
+                raise self._fail_safe("The conversation changed; retry the latest message.")
             if info["source_revision"] is not None:
                 goal = session.execute(
                     select(Goal).where(Goal.id == row.goal_id, Goal.user_id == self._user_id).with_for_update()
                 ).scalar_one_or_none()
                 if goal is None or goal.revision != info["source_revision"]:
-                    raise ProviderError("目标数据已变化，请重试以读取最新状态。")
+                    raise self._fail_safe("目标数据已变化，请重试以读取最新状态。")
             payload: dict[str, Any] = {"generatedByServer": True, "usedTools": used_tools, "action": action}
             if is_simulated(info["config"]):
                 payload["simulated"] = True
@@ -235,7 +276,13 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 raise ProviderError("The agent session does not exist.")
             context = build_chat_context(session, user, goal, self.scope["app"].state.settings.due_soon_days)
             config = runtime_settings(self.scope["app"].state.settings, session)
-            key = str(UUID(run_input.run_id))
+            # Match HTTP POST .../reply deterministic key so WS->HTTP fallback replays cleanly.
+            key = str(uuid5(NAMESPACE_URL, f"goalroute-chat:{self.session_id}:{message_id}"))
+            prior = session.execute(select(AgentMessage).where(
+                AgentMessage.session_id == row.id, AgentMessage.idempotency_key == key,
+            )).scalar_one_or_none()
+            if prior is not None:
+                raise ProviderError("该消息已生成回复，请刷新查看。")
             self._persist = {"session_pk": row.id, "message_id": message_id, "key": key,
                              "source_revision": goal.revision if goal is not None else None,
                              "context": context, "config": config}
@@ -252,6 +299,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
         # the client only ever sees its own plain text, so the snapshot is injected here.
         if run_input.messages and isinstance(run_input.messages[-1].content, str):
             run_input.messages[-1].content = build_prompt(prepared["context"], prepared["user_text"])
+        self._safe_error = None
         self._snapshot = ChatSnapshot(context=prepared["context"])
         adapter = AGUIAdapter(agent=agent, run_input=run_input)
         terminal = False
@@ -262,14 +310,31 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 usage_limits=USAGE_LIMITS, timeout=prepared["config"].model_timeout_seconds,
                 on_complete=self.on_run_complete,
             ):
+                if event.type == EventType.RUN_ERROR:
+                    # AGUIEventStream.on_error converts uncaught exceptions into str(exc);
+                    # never forward raw upstream/SQL/provider strings to the browser.
+                    if not self._safe_error:
+                        logger.warning(
+                            "ag-ui stream emitted redacted run error",
+                            extra={"sessionId": self.session_id},
+                        )
+                    safe_msg = self._safe_error or SAFE_WS_ERROR
+                    yield RunErrorEvent(type=EventType.RUN_ERROR, message=safe_msg)
+                    terminal = True
+                    continue
                 yield cast(Event, event)
                 terminal = terminal or event.type in (EventType.RUN_FINISHED, EventType.RUN_ERROR)
         except UsageLimitExceeded:
             message = "聊天工具调用超过限制。"
         except ProviderError as exc:
             message = str(exc)
-        except Exception as exc:  # noqa: BLE001 - surfaced to the client as RUN_ERROR, details stay in logs
-            message = f"模型请求失败：{type(exc).__name__}"
+        except Exception as exc:  # noqa: BLE001 - surfaced to the client as redacted RUN_ERROR
+            logger.warning(
+                "ag-ui run failed: %s",
+                type(exc).__name__,
+                extra={"sessionId": self.session_id},
+            )
+            message = SAFE_WS_ERROR
         else:
             if not terminal:
                 yield RunFinishedEvent(type=EventType.RUN_FINISHED, thread_id=run_input.thread_id, run_id=run_input.run_id)

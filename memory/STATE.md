@@ -1,6 +1,6 @@
-# STATE（最后更新 2026-12-28 17:42）
+# STATE（最后更新 2027-01-02 11:36）
 
-一句话全景：`T08` 全站前端审美重构（`D17`）已完成验证、产物清理与计划记忆整理，正经分支 `refactor/frontend-porter-aesthetics` 提交 PR 同步至 GitHub `main`；下一优先级为 `T01`（真实模型联调 + Mode 3 审查）。
+一句话全景：`T01`（`/v2` 真实模型联调与确认流 Mode 3 红队审查）已完成真实 `deepseek-flash` 全链路验证、全量测试（488 后端 / 475 前端）及独立 Mode 3 复审 `VERDICT: PASS`，并随 `feat/t01-v2-real-model-e2e` PR 合入 `main`；下一步从「下一批」推进 `T02` 或 `T03`。
 
 ## 入口
 
@@ -27,14 +27,14 @@
 
 ## 环境快照
 
-- 基线分支与提交：基线 `main`（`099d543`），实时分支与 HEAD 以 `scripts/repo_facts.py` 为准。
+- 基线分支与提交：基线 `main`（`ba918c2`），实时分支与 HEAD 以 `scripts/repo_facts.py` 为准。
 - 数据库迁移：单头 `0011_session_create_idempotency`（复核以 `scripts/repo_facts.py` 为准）。
 - 冻结学术资产：受保护论文证据 `183` 项（[`../docs/thesis/PROTECTED_MANIFEST.txt`](../docs/thesis/PROTECTED_MANIFEST.txt)）。
-- 实测边界：PR #272 CI 已实证 `harness-check` / `secret-scan` / `frontend` / `image-build` 全绿；本机未启动 Docker，`make up` 与本地 PG 集成测试为 `Not Verified`（由 CI PostgreSQL 16 实跑验证）；本机 Git 未启用 `.githooks`（`P-工程-02`）。
+- 实测边界：本机 Docker 29.6.1 已实跑 `db` + `backend`、`ruff`/`mypy` 0 错、隔离 PG 16 全量 `pytest` 488/488 PASS、前端 Vitest 58/58（475/475）与 mock/api 双构建 PASS，及真实 `api.deepseek.com`/`deepseek-flash` `/v2` 端到端联调（`CH-001`）与 Mode 3 `VERDICT: PASS`；本机 Git 未启用 `.githooks`（`P-工程-02`）；`edge` TLS 代理与 `:8080` 浏览器直连为 `Not Verified`。
 - 线上与部署：生产 / 共享环境 **BLOCK**；最小 GitHub Actions CI 仅测试、构建、门禁与密钥扫描（`D13`）。
 
 ## 紧接下一步
 
-1. 在真实 OpenAI 兼容模型下联调 `/v2` 助手与确认链路，并执行 Mode 3 红队审查（`T01`）。
-2. 评估并挂载 `agui` 生成式卡片（`T02`）。
-3. 启用本地 `make hooks` 并按需推进独立服务包评估（`T03`、`T05`）。
+1. 评估并挂载 `agui` 生成式卡片（`T02`），同步补录 `docs/design/14-接口契约总表.md` WS 契约。
+2. 启用本地 `make hooks`（`T03`）并按需推进独立服务包评估（`T05`）。
+3. 生产 / 共享 / 公网环境维持 **BLOCK**（`T06`），多模型消融留待后续（`T07`）。

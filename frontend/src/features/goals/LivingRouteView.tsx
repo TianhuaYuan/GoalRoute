@@ -20,6 +20,7 @@ interface LivingRouteViewProps {
   onChangeSubTab: (tab: GoalSubTab) => void;
   selectedTaskId: string | null;
   canUndoApply: boolean;
+  sendingPrompt?: boolean;
   copilotReply: string | null;
   onDismissCopilotReply: () => void;
   onOpenCommandPalette: () => void;
@@ -62,6 +63,7 @@ export function LivingRouteView({
   onChangeSubTab,
   selectedTaskId,
   canUndoApply,
+  sendingPrompt = false,
   copilotReply,
   onDismissCopilotReply,
   onOpenCommandPalette,
@@ -92,6 +94,7 @@ export function LivingRouteView({
   };
 
   const submitPrompt = (override?: string) => {
+    if (sendingPrompt) return;
     const clean = (override ?? prompt).trim();
     if (!clean) return;
     onSendRoutePrompt(clean);
@@ -289,23 +292,25 @@ export function LivingRouteView({
             <input
               type="text"
               value={prompt}
+              disabled={sendingPrompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
                   e.preventDefault();
                   submitPrompt();
                 }
               }}
               placeholder="输入指令调整排期，例如：本周只剩 200 分钟…"
-              className="w-full bg-transparent py-1 text-[13.5px] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-muted)] outline-none"
+              className="w-full bg-transparent py-1 text-[13.5px] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-muted)] outline-none disabled:opacity-60"
             />
             <div className="hidden shrink-0 items-center gap-1 md:flex">
               {['顺延逾期', '压缩至 200 分钟'].map((chip) => (
                 <button
                   key={chip}
                   type="button"
+                  disabled={sendingPrompt}
                   onClick={() => submitPrompt(chip)}
-                  className="whitespace-nowrap rounded-lg bg-[var(--m3-surface-low)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)]"
+                  className="whitespace-nowrap rounded-lg bg-[var(--m3-surface-low)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--m3-on-surface-variant)] transition-colors hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-on-surface)] disabled:opacity-50"
                 >
                   {chip}
                 </button>
@@ -314,7 +319,7 @@ export function LivingRouteView({
             <button
               type="button"
               onClick={() => submitPrompt()}
-              disabled={!prompt.trim()}
+              disabled={!prompt.trim() || sendingPrompt}
               aria-label="发送给规划助手"
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--gr-r-sm)] bg-[var(--gr-accent)] text-[var(--gr-on-accent)] transition-colors hover:bg-[var(--gr-accent-hover)] disabled:bg-[var(--gr-disabled-bg)] disabled:text-[var(--gr-disabled-fg)]"
               style={undefined}

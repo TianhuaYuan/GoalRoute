@@ -77,4 +77,13 @@ describe('规划助手动作解析', () => {
     ]);
     expect(result[1].actionCard).toBeUndefined();
   });
+
+  it('plan_review 动作在会话消息中生成前往路线图预览卡片', () => {
+    const review = message({ type: 'plan_review', intent: '顺延逾期任务' });
+    const [item] = toV2ChatMessages([review]);
+    expect(item.actionCard).toMatchObject({
+      kind: 'plan_review',
+      subtitle: '顺延逾期任务',
+    });
+  });
 });

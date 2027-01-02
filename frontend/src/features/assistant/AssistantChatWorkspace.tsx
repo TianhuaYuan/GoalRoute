@@ -62,11 +62,11 @@ export function AssistantChatWorkspace({
   const boundGoal = goals.find((g) => g.id === session?.goalId) ?? null;
   const messageCount = session?.messages.length ?? 0;
 
-  // 新消息到达后滚到最新一条；等待回复时也保持在底部
+  // 新消息到达或流式文本更新后滚到最新一条；等待回复时也保持在底部
   useEffect(() => {
     const node = scrollRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [messageCount, replying, session?.id]);
+  }, [messageCount, replying, streamingText, session?.id]);
 
   const submit = async () => {
     const clean = draft.trim();
@@ -258,7 +258,7 @@ export function AssistantChatWorkspace({
 
             {streamingText !== null && (
               <article className="space-y-3" aria-live="polite" data-streaming="true">
-                <div className="text-[15px] leading-[1.75] text-[var(--m3-on-surface)]">
+                <div className="whitespace-pre-wrap text-[15px] leading-[1.75] text-[var(--m3-on-surface)]">
                   {streamingText}
                   <span aria-hidden className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-[var(--m3-primary)] align-[-2px]" />
                 </div>
@@ -313,7 +313,7 @@ export function AssistantChatWorkspace({
               disabled={loading}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.nativeEvent.keyCode !== 229) {
                   e.preventDefault();
                   void submit();
                 }

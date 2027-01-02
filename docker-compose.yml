@@ -72,7 +72,7 @@ services:
       DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@db:5432/goalroute_dev
       DB_CONNECT_TIMEOUT_SECONDS: "3"
       # Edge serves frontend and API on the same origin; keep dev origins too.
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,https://localhost:8443,http://localhost:8081}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080,https://localhost:8443,http://localhost:8081}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       LOG_JSON: ${LOG_JSON:-true}
       ERROR_BUFFER_SIZE: ${ERROR_BUFFER_SIZE:-50}
@@ -96,7 +96,7 @@ services:
       # unchanged when .env omits these keys.
       ATTEMPT_LEASE_SECONDS: ${ATTEMPT_LEASE_SECONDS:-30}
       CONFIRMATION_LEASE_SECONDS: ${CONFIRMATION_LEASE_SECONDS:-60}
-      DUE_SOON_DAYS: ${DUE_SOON_DAYS
+      DUE_SOON_DAYS: ${DUE_SOON_DAYS:-3}
       WEBHOOK_INGEST_TOKEN: ${WEBHOOK_INGEST_TOKEN:-}
       WEBHOOK_PAYLOAD_SECRET: ${WEBHOOK_PAYLOAD_SECRET:-}
       EXECUTION_LOG_EDIT_WINDOW_HOURS: ${EXECUTION_LOG_EDIT_WINDOW_HOURS:-24}

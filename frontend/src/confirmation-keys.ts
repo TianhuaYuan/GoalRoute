@@ -22,6 +22,12 @@ export function confirmationKey(proposalId: string, revision: number): string {
   return key;
 }
 
+export function clearConfirmationKey(proposalId: string, revision: number): void {
+  const name = `${PREFIX}${proposalId}.${revision}`;
+  memory.delete(name);
+  try { sessionStorage.removeItem(name); } catch { /* Storage may be unavailable. */ }
+}
+
 export function clearConfirmationKeys(): void {
   memory.clear();
   try {
