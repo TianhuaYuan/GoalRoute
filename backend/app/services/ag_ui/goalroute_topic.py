@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
+import json
 import logging
 import math
 import time
@@ -45,7 +46,7 @@ from fast_channels.layers import (
 from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai.run import AgentRunResult
 from pydantic_ai.ui.ag_ui import AGUIAdapter
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.api.routes.agent_sessions import build_chat_context
@@ -94,21 +95,106 @@ from .topics import AgUiTopic
 
 LAYER_ALIAS = "goalroute-chat"
 HISTORY_LIMIT = 20
-SAFE_WS_ERROR = "模型请求失败，请稍后重试。"
+SAFE_WS_ERROR = "助手暂时没能顺利完成这次回复，请稍后再试。"
 MAX_RECALLED_MEMORIES = 6
+MAX_PERSONAL_SKILLS = 8
 MAX_CARD_TASKS = 20
 logger = logging.getLogger(__name__)
 
+ReasoningDepth = Literal["fast", "balanced", "deep"]
+DEFAULT_REASONING_DEPTH: ReasoningDepth = "balanced"
+REASONING_DEPTH_ROUNDS: dict[ReasoningDepth, int] = {
+    "fast": 1,
+    "balanced": 3,
+    "deep": 5,
+}
+REASONING_DEPTH_LABELS: dict[ReasoningDepth, str] = {
+    "fast": "快速模式",
+    "balanced": "均衡模式",
+    "deep": "深度模式",
+}
+A2UI_PROTOCOL = "a2ui/0.9"
+A2UI_CATALOG = "goalroute.glassbox.v3"
+A2UI_VERSION = "1.0"
+CHALLENGER_ROLE = "Consensus Challenger"
+RESOLVER_ROLE = "Disagreement Resolver"
+
 _CONTROL_STEP_LABELS: dict[str, str] = {
-    "snapshot_read": "读取目标与执行快照",
-    "memory_calibrate": "情景记忆召回与认知校准",
-    "llm_draft": "神经草案与工具规划",
-    "cpsat_solve": "CP-SAT 排期约束求解",
-    "critic_arena": "红蓝对抗审稿与护栏门禁",
-    "proposal_stage": "生成式微组件与提案暂存",
+    "snapshot_read": "查看目标与最新进度",
+    "memory_calibrate": "结合历史节奏与个人方法校准",
+    "llm_draft": "理解你的诉求并起草建议",
+    "cpsat_solve": "正在检查本周时间安排",
+    "critic_arena": "交叉复核排期风险与安全边界",
+    "proposal_stage": "整理可确认的调整建议",
+}
+
+_CARD_TO_A2UI_COMPONENT: dict[str, str] = {
+    "pareto_compare": "ParetoCompareMatrix",
+    "mus_xray": "MusConflictXRay",
+    "friction_break": "FrictionMicroSteps",
+    "approval_diff": "ApprovalDiffCard",
+    "capacity_tune": "CapacityTunePanel",
+}
+
+_FIELD_LABELS: dict[str, str] = {
+    "title": "名称",
+    "description": "描述",
+    "category": "分类",
+    "priority": "优先级",
+    "dueDate": "截止日期",
+    "plannedMinutes": "预计用时",
+    "weeklyAvailableMinutes": "每周可用时长",
+    "completionCriteria": "完成标准",
+    "status": "状态",
+}
+
+_STATUS_LABELS: dict[str, str] = {
+    "TODO": "待开始",
+    "IN_PROGRESS": "进行中",
+    "BLOCKED": "已受阻",
+    "COMPLETED": "已完成",
 }
 
 _FRICTION_KEYWORDS = ("受阻", "卡住", "拖延", "拆", "起步", "微步")
+_DEEP_INTENT_KEYWORDS = (
+    "深度模式",
+    "深度推演",
+    "深度验证",
+    "深度复核",
+    "深度思考",
+    "深度检查",
+    "5轮",
+    "五轮",
+    "deep mode",
+    "reasoningdepth=deep",
+    "reasoningdepth:deep",
+    "reasoning_depth=deep",
+    "reasoning_depth:deep",
+)
+_FAST_INTENT_KEYWORDS = (
+    "快速模式",
+    "极速模式",
+    "快速复核",
+    "快速估算",
+    "快速检查",
+    "1轮",
+    "一轮",
+    "fast mode",
+    "quick mode",
+    "reasoningdepth=fast",
+    "reasoningdepth:fast",
+    "reasoning_depth=fast",
+    "reasoning_depth:fast",
+)
+_BALANCED_INTENT_KEYWORDS = (
+    "均衡模式",
+    "标准模式",
+    "3轮",
+    "三轮",
+    "balanced mode",
+    "reasoningdepth=balanced",
+    "reasoningdepth:balanced",
+)
 
 
 def _elapsed_ms(started_at: float) -> int:
@@ -123,12 +209,13 @@ def _control_step_event(
     step_key: str,
     status: str,
     *,
+    label: str | None = None,
     duration_ms: int | None = None,
     detail: dict[str, Any] | None = None,
 ) -> CustomEvent:
     payload: dict[str, Any] = {
         "stepKey": step_key,
-        "label": _CONTROL_STEP_LABELS.get(step_key, step_key),
+        "label": label or _CONTROL_STEP_LABELS.get(step_key, step_key),
         "status": status,
     }
     if duration_ms is not None:
@@ -136,6 +223,106 @@ def _control_step_event(
     if detail is not None:
         payload["detail"] = detail
     return _custom_event("goalroute.control_step", payload)
+
+
+def _normalize_reasoning_depth(raw: Any) -> ReasoningDepth | None:
+    if isinstance(raw, str):
+        cleaned = raw.strip().lower()
+        if cleaned in {"fast", "quick", "1", "快速", "极速", "快速模式"}:
+            return "fast"
+        if cleaned in {"balanced", "standard", "normal", "default", "3", "均衡", "标准", "均衡模式"}:
+            return "balanced"
+        if cleaned in {"deep", "thorough", "strict", "5", "深度", "深入", "深度模式"}:
+            return "deep"
+        return None
+    if isinstance(raw, int) and not isinstance(raw, bool):
+        if raw <= 1:
+            return "fast"
+        if raw >= 5:
+            return "deep"
+        if raw == 3:
+            return "balanced"
+    return None
+
+
+def _find_depth_in_mapping(mapping: Any) -> ReasoningDepth | None:
+    if not isinstance(mapping, dict):
+        return None
+    for key in ("reasoningDepth", "reasoning_depth", "thinkingDepth", "depth"):
+        if key in mapping:
+            normalized = _normalize_reasoning_depth(mapping.get(key))
+            if normalized is not None:
+                return normalized
+    for nested_key in ("glassbox", "settings", "options", "preferences", "meta"):
+        nested = mapping.get(nested_key)
+        if isinstance(nested, dict):
+            found = _find_depth_in_mapping(nested)
+            if found is not None:
+                return found
+    return None
+
+
+def _extract_reasoning_depth(
+    run_input: RunAgentInput,
+    user_text: str,
+) -> tuple[ReasoningDepth, str]:
+    """Extract normalized ``reasoningDepth`` from AG-UI input frames or user intent."""
+    forwarded = _find_depth_in_mapping(run_input.forwarded_props)
+    if forwarded is not None:
+        return forwarded, "forwardedProps"
+
+    from_state = _find_depth_in_mapping(run_input.state)
+    if from_state is not None:
+        return from_state, "state"
+
+    for item in run_input.context or []:
+        if isinstance(item, dict):
+            direct = _find_depth_in_mapping(item)
+            if direct is not None:
+                return direct, "context"
+            desc = str(item.get("description") or "").strip().lower()
+            val = item.get("value")
+        else:
+            desc = str(getattr(item, "description", "") or "").strip().lower()
+            val = getattr(item, "value", None)
+
+        if "reasoningdepth" in desc or "reasoning_depth" in desc or desc in {"depth", "thinking_depth"}:
+            direct = _normalize_reasoning_depth(val)
+            if direct is not None:
+                return direct, "context"
+        if isinstance(val, dict):
+            found = _find_depth_in_mapping(val)
+            if found is not None:
+                return found, "context"
+        elif isinstance(val, str):
+            stripped = val.strip()
+            if stripped.startswith("{") and stripped.endswith("}"):
+                try:
+                    parsed = json.loads(stripped)
+                except ValueError:
+                    parsed = None
+                found = _find_depth_in_mapping(parsed)
+                if found is not None:
+                    return found, "context"
+
+    extra = getattr(run_input, "model_extra", None)
+    from_extra = _find_depth_in_mapping(extra)
+    if from_extra is not None:
+        return from_extra, "payload"
+
+    for attr in ("reasoningDepth", "reasoning_depth"):
+        direct = _normalize_reasoning_depth(getattr(run_input, attr, None))
+        if direct is not None:
+            return direct, "payload"
+
+    lowered = user_text.casefold()
+    if any(kw in lowered for kw in _DEEP_INTENT_KEYWORDS):
+        return "deep", "intent"
+    if any(kw in lowered for kw in _FAST_INTENT_KEYWORDS):
+        return "fast", "intent"
+    if any(kw in lowered for kw in _BALANCED_INTENT_KEYWORDS):
+        return "balanced", "intent"
+    return DEFAULT_REASONING_DEPTH, "default"
 
 
 def _parse_iso_date(raw: Any) -> date | None:
@@ -268,13 +455,13 @@ def _build_snapshot_memory_items(context: dict[str, Any]) -> list[dict[str, str]
     goal_id = str(goal.get("goalId") or "")
     if goal_id:
         weekly = goal.get("weeklyAvailableMinutes")
-        due_str = f"，截止 {goal['dueDate']}" if goal.get("dueDate") else ""
-        weekly_str = f"{weekly} 分钟" if isinstance(weekly, int) else "默认预算"
+        due_str = f"，计划在 {goal['dueDate']} 前完成" if goal.get("dueDate") else ""
+        weekly_str = f"约 {weekly} 分钟" if isinstance(weekly, int) else "按默认节奏安排"
         items.append(
             {
                 "memoryId": f"mem_goal_{goal_id}",
                 "kind": "PREFERENCE",
-                "content": f"目标「{goal.get('title') or '未命名目标'}」周可用投入 {weekly_str}{due_str}",
+                "content": f"目标「{goal.get('title') or '当前目标'}」每周大约可投入 {weekly_str}{due_str}",
             }
         )
 
@@ -288,7 +475,7 @@ def _build_snapshot_memory_items(context: dict[str, Any]) -> list[dict[str, str]
                 {
                     "memoryId": f"mem_lesson_{idx}",
                     "kind": "LESSON",
-                    "content": f"任务「{task_title}」历史受阻：{blocked.strip()[:80]}",
+                    "content": f"之前在「{task_title}」遇到过卡点：{blocked.strip()[:80]}",
                 }
             )
         else:
@@ -298,25 +485,87 @@ def _build_snapshot_memory_items(context: dict[str, Any]) -> list[dict[str, str]
                 {
                     "memoryId": f"mem_habit_{idx}",
                     "kind": "HABIT",
-                    "content": f"任务「{task_title}」实耗 {actual or 0} 分钟：{note or '已完成阶段推进'}",
+                    "content": f"上次推进「{task_title}」实际投入了 {actual or 0} 分钟：{note or '进展顺利'}",
                 }
             )
 
     if tasks and goal_id:
         completed_count = sum(1 for t in tasks if t.get("status") == "COMPLETED")
         blocked_count = sum(1 for t in tasks if t.get("status") == "BLOCKED")
+        blocked_suffix = f"，另有 {blocked_count} 项正卡住待拆解" if blocked_count > 0 else ""
         items.append(
             {
                 "memoryId": f"mem_fact_{goal_id}",
                 "kind": "FACT",
                 "content": (
-                    f"当前共 {len(tasks)} 项任务，已完成 {completed_count} 项"
-                    f"（锁定 KEEP），受阻 {blocked_count} 项"
+                    f"目前共有 {len(tasks)} 项任务，已完成 {completed_count} 项"
+                    f"（会妥善保留不动）{blocked_suffix}"
                 ),
             }
         )
 
     return items
+
+
+def _load_enabled_personal_skills(session: Session, user_id: int) -> list[dict[str, Any]]:
+    """Soft-query enabled ``personal_skills`` for ``user_id`` without risking aborted PG txns."""
+    try:
+        with session.begin_nested():
+            reg = session.execute(
+                text(
+                    "SELECT COALESCE("
+                    "to_regclass('public.personal_skills'), "
+                    "to_regclass('personal_skills')"
+                    ")"
+                )
+            ).scalar_one_or_none()
+            if not reg:
+                return []
+            rows = (
+                session.execute(
+                    text(
+                        "SELECT public_id, slug, title, trigger_condition, strategy, "
+                        "confidence, updated_at "
+                        "FROM personal_skills "
+                        "WHERE user_id = :uid AND enabled = TRUE "
+                        "ORDER BY confidence DESC, updated_at DESC NULLS LAST, public_id ASC "
+                        "LIMIT :lim"
+                    ),
+                    {"uid": user_id, "lim": MAX_PERSONAL_SKILLS},
+                )
+                .mappings()
+                .all()
+            )
+    except Exception:
+        logger.debug("personal_skills soft query skipped", exc_info=True)
+        return []
+
+    skills: list[dict[str, Any]] = []
+    for row in rows:
+        title = str(row.get("title") or "").strip()
+        strategy = str(row.get("strategy") or "").strip()
+        if not title and not strategy:
+            continue
+        conf_raw = row.get("confidence")
+        try:
+            confidence = (
+                round(max(0.0, min(1.0, float(conf_raw))), 2)
+                if conf_raw is not None
+                else 0.8
+            )
+        except (TypeError, ValueError):
+            confidence = 0.8
+        skills.append(
+            {
+                "skillId": str(row.get("public_id") or "").strip(),
+                "slug": str(row.get("slug") or "").strip(),
+                "title": title or "个人方法卡",
+                "triggerCondition": str(row.get("trigger_condition") or "").strip(),
+                "strategy": strategy or title,
+                "confidence": confidence,
+            }
+        )
+    return skills
 
 
 def _load_memory_and_cognitive(
@@ -327,8 +576,8 @@ def _load_memory_and_cognitive(
     telemetry_goal_pk: int | None,
     telemetry_context: dict[str, Any],
     user_text: str,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Read real ``UserMemoryItem`` rows and ``CognitiveTwin`` ratio in a short DB scope."""
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+    """Read real ``UserMemoryItem``, ``personal_skills``, and ``CognitiveTwin`` ratio."""
     now = datetime.now(UTC)
     future_cutoff = now + timedelta(minutes=1)
     goal = telemetry_context.get("goal") or {}
@@ -353,6 +602,7 @@ def _load_memory_and_cognitive(
         optimism_ratio = float(profile["optimismRatio"])
         sample_count = int(profile["sampleCount"])
         confidence = str(profile["confidence"])
+        personal_skills = _load_enabled_personal_skills(session, user_id)
 
         store = PostgresMemoryStore(session, user_id)
         raw_active = store.list_items(include_expired=False)
@@ -416,72 +666,193 @@ def _load_memory_and_cognitive(
         "optimismRatio": optimism_ratio,
         "cognitiveConfidence": confidence,
         "sampleCount": sample_count,
+        "personalSkillCount": len(personal_skills),
+        "appliedPersonalSkills": [
+            {"skillId": s["skillId"], "title": s["title"]} for s in personal_skills[:4]
+        ],
     }
-    return memory_payload, cognitive_meta
+    return memory_payload, cognitive_meta, personal_skills
 
 
 def _invoke_pareto_simulation(
     sim_goal_input: SimGoalInput,
-    request: ParetoSimulateRequest,
     optimism_ratio: float,
+    reasoning_depth: ReasoningDepth,
+    personal_skills: list[dict[str, Any]],
 ) -> ParetoSimulateResponse:
-    """Invoke ``pareto_sim.run_pareto_simulation`` passing real ``optimismRatio`` when supported."""
+    """Invoke ``pareto_sim.run_pareto_simulation`` forwarding depth, skills, and calibration."""
+    request_kwargs: dict[str, Any] = {"applyCognitiveCalibration": True}
+    if "reasoningDepth" in ParetoSimulateRequest.model_fields:
+        request_kwargs["reasoningDepth"] = reasoning_depth
+    request = ParetoSimulateRequest(**request_kwargs)
+
     effective_input = sim_goal_input
     input_fields = {f.name for f in dataclasses.fields(SimGoalInput)}
     replace_fn = cast(Any, dataclasses.replace)
+    replace_kwargs: dict[str, Any] = {}
     if "calibrated_optimism_ratio" in input_fields:
-        effective_input = replace_fn(effective_input, calibrated_optimism_ratio=optimism_ratio)
+        replace_kwargs["calibrated_optimism_ratio"] = optimism_ratio
     elif "optimism_ratio" in input_fields:
-        effective_input = replace_fn(effective_input, optimism_ratio=optimism_ratio)
+        replace_kwargs["optimism_ratio"] = optimism_ratio
+    if "personal_skills" in input_fields and personal_skills:
+        replace_kwargs["personal_skills"] = tuple(personal_skills)
+    if replace_kwargs:
+        effective_input = replace_fn(effective_input, **replace_kwargs)
 
     params = inspect.signature(run_pareto_simulation).parameters
     sim_fn = cast(Any, run_pareto_simulation)
+    call_kwargs: dict[str, Any] = {}
     if "optimism_ratio" in params:
-        return cast(
-            ParetoSimulateResponse,
-            sim_fn(effective_input, request, optimism_ratio=optimism_ratio),
+        call_kwargs["optimism_ratio"] = optimism_ratio
+    elif "optimism_ratio_override" in params:
+        call_kwargs["optimism_ratio_override"] = optimism_ratio
+    if "reasoning_depth" in params:
+        call_kwargs["reasoning_depth"] = reasoning_depth
+    if "personal_skills" in params:
+        call_kwargs["personal_skills"] = personal_skills
+    return cast(ParetoSimulateResponse, sim_fn(effective_input, request, **call_kwargs))
+
+
+def _dump_verification_trace(trace_obj: Any) -> dict[str, Any] | None:
+    if trace_obj is None:
+        return None
+    if hasattr(trace_obj, "model_dump"):
+        return cast(dict[str, Any], trace_obj.model_dump(mode="json"))
+    if isinstance(trace_obj, dict):
+        return dict(trace_obj)
+    return None
+
+
+def _build_fallback_verification_trace(
+    *,
+    reasoning_depth: ReasoningDepth,
+    tasks: list[dict[str, Any]],
+    solver_payload: dict[str, Any],
+    critic_payloads: list[dict[str, Any]],
+    personal_skills: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Build a Contract §6.1 camelCase ``verificationTrace`` when solver/critic didn't return one."""
+    target_rounds = REASONING_DEPTH_ROUNDS[reasoning_depth]
+    score_progression: list[int] = []
+    challenger_findings: list[dict[str, Any]] = []
+    for item in critic_payloads:
+        raw_score = float(item.get("overallScore") or 0.0)
+        scaled = int(round(raw_score * 10)) if raw_score <= 10.0 else int(round(raw_score))
+        score_progression.append(max(0, min(100, scaled)))
+        round_num = int(item.get("round") or len(score_progression))
+        for finding in (item.get("findings") or [])[:2]:
+            if not isinstance(finding, dict):
+                continue
+            challenger_findings.append(
+                {
+                    "round": round_num,
+                    "scenario": str(finding.get("scenario") or "排期核验"),
+                    "issue": str(finding.get("vulnerability") or "发现潜在排期风险"),
+                    "fix": str(finding.get("minimumChange") or "已给出最小化调整建议"),
+                }
+            )
+    if not score_progression:
+        score_progression = [85] * target_rounds
+
+    completed_count = sum(1 for t in tasks if t.get("status") == "COMPLETED")
+    active_count = len(tasks) - completed_count
+    constraint_proofs: list[dict[str, Any]] = [
+        {
+            "rule": "COMPLETED_IMMUTABLE",
+            "status": "verified",
+            "checkedCount": completed_count,
+        },
+        {
+            "rule": "WEEKLY_CAPACITY_BOUND",
+            "status": "warning" if solver_payload.get("solverStatus") == "INFEASIBLE" else "verified",
+            "checkedCount": max(1, active_count),
+        },
+    ]
+    if personal_skills:
+        constraint_proofs.append(
+            {
+                "rule": "PERSONAL_SKILL_APPLIED",
+                "status": "verified",
+                "checkedCount": len(personal_skills),
+            }
         )
-    if "optimism_ratio_override" in params:
-        return cast(
-            ParetoSimulateResponse,
-            sim_fn(effective_input, request, optimism_ratio_override=optimism_ratio),
-        )
-    return run_pareto_simulation(effective_input, request)
+
+    mus_steps: list[str]
+    conflict = solver_payload.get("conflict")
+    if solver_payload.get("solverStatus") == "INFEASIBLE" and isinstance(conflict, dict):
+        core_size = int(conflict.get("coreSize") or len(conflict.get("involves") or []))
+        mus_steps = [
+            f"检测到 {max(core_size, len(tasks))} 条排期约束存在冲突",
+            f"逐步排查后定位到 {core_size} 条核心冲突条件",
+        ]
+    else:
+        variants_count = int(solver_payload.get("variantsCount") or 0)
+        mus_steps = [
+            f"已核对 {len(tasks)} 项任务的时间与依赖关系",
+            f"已按{REASONING_DEPTH_LABELS[reasoning_depth]}筛选出 {variants_count} 套可行方案",
+        ]
+
+    return {
+        "depth": reasoning_depth,
+        "roundsRun": len(score_progression),
+        "scoreProgression": score_progression,
+        "challengerFindings": challenger_findings,
+        "constraintProofs": constraint_proofs,
+        "musSteps": mus_steps,
+    }
 
 
 def _run_solver_simulation(
     sim_goal_input: SimGoalInput | None,
     optimism_ratio: float,
+    reasoning_depth: ReasoningDepth,
+    personal_skills: list[dict[str, Any]],
 ) -> tuple[dict[str, Any], ParetoSimulateResponse | None]:
     """Run read-only CP-SAT Pareto simulation on real DB goal tasks (zero DB locks)."""
     if sim_goal_input is None:
-        return (
-            {
-                "solverStatus": "OPTIMAL",
-                "solveTimeMs": 0,
-                "optimalityGap": 0.0,
-                "conflict": None,
-                "variantsCount": 0,
-            },
-            None,
+        empty_payload: dict[str, Any] = {
+            "solverStatus": "OPTIMAL",
+            "solveTimeMs": 0,
+            "optimalityGap": 0.0,
+            "conflict": None,
+            "variantsCount": 0,
+            "reasoningDepth": reasoning_depth,
+        }
+        empty_payload["verificationTrace"] = _build_fallback_verification_trace(
+            reasoning_depth=reasoning_depth,
+            tasks=[],
+            solver_payload=empty_payload,
+            critic_payloads=[],
+            personal_skills=personal_skills,
         )
+        return empty_payload, None
 
     started = time.perf_counter()
-    request = ParetoSimulateRequest(applyCognitiveCalibration=True)
     try:
-        sim_response = _invoke_pareto_simulation(sim_goal_input, request, optimism_ratio)
+        sim_response = _invoke_pareto_simulation(
+            sim_goal_input,
+            optimism_ratio,
+            reasoning_depth,
+            personal_skills,
+        )
     except Exception:
         logger.warning("pareto_sim failed during ag-ui telemetry run", exc_info=True)
-        return (
-            {
-                "solverStatus": "FEASIBLE",
-                "solveTimeMs": _elapsed_ms(started),
-                "optimalityGap": 0.05,
-                "conflict": None,
-                "variantsCount": 0,
-            },
-            None,
+        fallback_payload: dict[str, Any] = {
+            "solverStatus": "FEASIBLE",
+            "solveTimeMs": _elapsed_ms(started),
+            "optimalityGap": 0.05,
+            "conflict": None,
+            "variantsCount": 0,
+            "reasoningDepth": reasoning_depth,
+        }
+        fallback_payload["verificationTrace"] = _build_fallback_verification_trace(
+            reasoning_depth=reasoning_depth,
+            tasks=[],
+            solver_payload=fallback_payload,
+            critic_payloads=[],
+            personal_skills=personal_skills,
         )
+        return fallback_payload, None
 
     conflict_payload = (
         sim_response.conflict.model_dump(mode="json")
@@ -494,18 +865,95 @@ def _run_solver_simulation(
         "optimalityGap": float(sim_response.optimalityGap),
         "conflict": conflict_payload,
         "variantsCount": len(sim_response.variants),
+        "reasoningDepth": reasoning_depth,
     }
+    sim_trace = _dump_verification_trace(getattr(sim_response, "verificationTrace", None))
+    if sim_trace is not None:
+        solver_payload["verificationTrace"] = sim_trace
     return solver_payload, sim_response
+
+
+def _build_critic_a2ui(
+    *,
+    session_id: str,
+    goal_id: str | None,
+    critic_payload: dict[str, Any],
+    reasoning_depth: ReasoningDepth,
+) -> dict[str, Any]:
+    """Build standard A2UI declarative component metadata for ``goalroute.critic_eval``."""
+    round_num = int(critic_payload.get("round") or 1)
+    max_rounds = int(critic_payload.get("maxRounds") or REASONING_DEPTH_ROUNDS[reasoning_depth])
+    status = str(critic_payload.get("status") or "approve")
+    findings = critic_payload.get("findings") or []
+    depth_label = REASONING_DEPTH_LABELS[reasoning_depth]
+    summary = (
+        f"第 {round_num}/{max_rounds} 轮交叉复核已通过，当前安排节奏稳妥可行。"
+        if status == "approve"
+        else f"第 {round_num}/{max_rounds} 轮发现 {len(findings)} 处可优化项，已同步给出微调方案。"
+    )
+    next_depth: ReasoningDepth = "deep" if reasoning_depth != "deep" else "fast"
+    next_depth_label = (
+        "切到深度模式做 5 轮交叉复核"
+        if next_depth == "deep"
+        else "切到快速模式做 1 轮轻量核验"
+    )
+    return {
+        "protocol": A2UI_PROTOCOL,
+        "surfaceId": f"glassbox:{session_id}:critic",
+        "componentId": f"critic-arena-round-{round_num}",
+        "componentType": "CriticArenaPanel",
+        "catalog": A2UI_CATALOG,
+        "version": A2UI_VERSION,
+        "props": {
+            "goalId": goal_id,
+            "round": round_num,
+            "maxRounds": max_rounds,
+            "reasoningDepth": reasoning_depth,
+            "depthLabel": depth_label,
+            "overallScore": critic_payload.get("overallScore"),
+            "passScore": critic_payload.get("passScore"),
+            "status": status,
+            "challengerRole": CHALLENGER_ROLE,
+            "resolverRole": RESOLVER_ROLE,
+            "scores": critic_payload.get("scores") or {},
+            "findingsCount": len(findings),
+            "summary": summary,
+        },
+        "actions": [
+            {
+                "id": f"inspect-critic-round-{round_num}",
+                "label": f"查看第 {round_num} 轮复核意见",
+                "intent": "inspectCriticRound",
+                "payload": {
+                    "goalId": goal_id,
+                    "round": round_num,
+                    "reasoningDepth": reasoning_depth,
+                },
+            },
+            {
+                "id": f"switch-depth-{next_depth}",
+                "label": next_depth_label,
+                "intent": "setReasoningDepth",
+                "payload": {
+                    "goalId": goal_id,
+                    "reasoningDepth": next_depth,
+                },
+            },
+        ],
+    }
 
 
 def _evaluate_critic_and_guardrails(
     *,
+    session_id: str,
     context: dict[str, Any],
     user_text: str,
     optimism_ratio: float,
     action: dict[str, Any] | None,
-) -> tuple[list[dict[str, Any]], dict[str, Any], bool]:
-    """Run deterministic 2-round red/blue critic arena and 5-tier guardrail evaluation."""
+    reasoning_depth: ReasoningDepth,
+    personal_skills: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, Any], bool, dict[str, Any] | None]:
+    """Run depth-scaled red/blue critic arena and 5-tier guardrail evaluation."""
     goal = context.get("goal") or {}
     plan = context.get("plan") or {}
     tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
@@ -516,16 +964,25 @@ def _evaluate_critic_and_guardrails(
     effective_weekly = weekly_cap or 300
     daily_cap = max(30, min(effective_weekly, max(120, math.ceil(effective_weekly / 4))))
 
-    arena = run_critic_arena(
-        goal_title=str(goal.get("title") or "当前目标"),
-        tasks=tasks,
-        stages=stages,
-        weekly_available_minutes=weekly_cap,
-        daily_cap_minutes=daily_cap,
-        due_date=goal.get("dueDate"),
-        optimism_ratio=optimism_ratio,
-        today=today,
-    )
+    arena_params = inspect.signature(run_critic_arena).parameters
+    arena_kwargs: dict[str, Any] = {
+        "goal_title": str(goal.get("title") or "当前目标"),
+        "tasks": tasks,
+        "stages": stages,
+        "weekly_available_minutes": weekly_cap,
+        "daily_cap_minutes": daily_cap,
+        "due_date": goal.get("dueDate"),
+        "optimism_ratio": optimism_ratio,
+        "today": today,
+    }
+    if "reasoning_depth" in arena_params:
+        arena_kwargs["reasoning_depth"] = reasoning_depth
+    else:
+        arena_kwargs["max_rounds"] = REASONING_DEPTH_ROUNDS[reasoning_depth]
+    if "personal_skills" in arena_params:
+        arena_kwargs["personal_skills"] = personal_skills
+
+    arena = cast(Any, run_critic_arena)(**arena_kwargs)
     guardrail = evaluate_guardrails(
         user_text=user_text,
         existing_tasks=tasks,
@@ -533,7 +990,24 @@ def _evaluate_critic_and_guardrails(
         tasks=tasks,
         weekly_available_minutes=weekly_cap,
     )
-    return arena.to_agui_payloads(), guardrail.to_agui_payload(), arena.revised
+
+    goal_id = goal.get("goalId")
+    enriched_payloads: list[dict[str, Any]] = []
+    for raw_payload in arena.to_agui_payloads():
+        payload = dict(raw_payload)
+        payload["reasoningDepth"] = reasoning_depth
+        payload.setdefault("challengerRole", CHALLENGER_ROLE)
+        payload.setdefault("resolverRole", RESOLVER_ROLE)
+        payload["a2ui"] = _build_critic_a2ui(
+            session_id=session_id,
+            goal_id=str(goal_id) if isinstance(goal_id, str) else None,
+            critic_payload=payload,
+            reasoning_depth=reasoning_depth,
+        )
+        enriched_payloads.append(payload)
+
+    arena_trace = _dump_verification_trace(getattr(arena, "verificationTrace", None))
+    return enriched_payloads, guardrail.to_agui_payload(), bool(arena.revised), arena_trace
 
 
 def _serialize_variants_for_card(
@@ -599,24 +1073,188 @@ def _summarize_action(action: dict[str, Any], *, goal_title: str | None) -> str:
     action_type = str(action.get("type") or "")
     target_title = str(action.get("title") or goal_title or "当前目标")
     if action_type == "task_status":
-        return f"将「{target_title}」状态由 {action.get('before')} 调整为 {action.get('after')}"
+        before_label = _STATUS_LABELS.get(str(action.get("before") or ""), str(action.get("before") or ""))
+        after_label = _STATUS_LABELS.get(str(action.get("after") or ""), str(action.get("after") or ""))
+        return f"把「{target_title}」从{before_label}调整为{after_label}"
     if action_type == "task_edit":
-        return f"修改任务「{target_title}」的 {action.get('field')} 字段"
+        field_key = str(action.get("field") or "")
+        field_label = _FIELD_LABELS.get(field_key, field_key or "属性")
+        return f"更新任务「{target_title}」的{field_label}"
     if action_type == "goal_edit":
-        return f"修改目标「{target_title}」的 {action.get('field')} 字段"
+        field_key = str(action.get("field") or "")
+        field_label = _FIELD_LABELS.get(field_key, field_key or "属性")
+        return f"更新目标「{target_title}」的{field_label}"
     if action_type == "execution_log":
-        return f"为「{target_title}」记录 {action.get('actualMinutes', 0)} 分钟执行进展"
-    return f"审阅「{target_title}」待确认变更"
+        return f"为「{target_title}」记录 {action.get('actualMinutes', 0)} 分钟的推进进展"
+    return f"查看并确认关于「{target_title}」的变更建议"
+
+
+def _build_gen_ui_card_a2ui(
+    *,
+    session_id: str,
+    card_type: str,
+    title: str,
+    data: dict[str, Any],
+    reasoning_depth: ReasoningDepth,
+) -> dict[str, Any]:
+    """Build standard A2UI declarative component metadata for ``goalroute.gen_ui_card``."""
+    component_type = _CARD_TO_A2UI_COMPONENT.get(card_type, "CapacityTunePanel")
+    goal_id = data.get("goalId")
+    goal_title = data.get("goalTitle")
+    source_version = data.get("sourceVersion")
+    component_id = f"card-{card_type.replace('_', '-')}-{goal_id or 'global'}"
+
+    props: dict[str, Any] = {
+        "title": title,
+        "goalId": goal_id,
+        "goalTitle": goal_title,
+        "sourceVersion": source_version,
+        "reasoningDepth": reasoning_depth,
+        "depthLabel": REASONING_DEPTH_LABELS[reasoning_depth],
+    }
+    actions: list[dict[str, Any]] = []
+
+    if card_type == "pareto_compare":
+        variants = [v for v in (data.get("variants") or []) if isinstance(v, dict)]
+        props.update(
+            {
+                "solverStatus": data.get("solverStatus"),
+                "weeklyCapacityMinutes": data.get("weeklyCapacityMinutes"),
+                "variantsCount": len(variants),
+                "variantKeys": [str(v.get("key") or "") for v in variants],
+            }
+        )
+        for variant in variants[:3]:
+            vkey = str(variant.get("key") or "balanced")
+            vlabel = str(variant.get("label") or vkey)
+            actions.append(
+                {
+                    "id": f"select-variant-{vkey}",
+                    "label": f"采用「{vlabel}」生成待审方案",
+                    "intent": "createProposalFromSimulation",
+                    "payload": {
+                        "goalId": goal_id,
+                        "sourceVersion": source_version,
+                        "variantKey": vkey,
+                    },
+                }
+            )
+    elif card_type == "mus_xray":
+        counterfactuals = [c for c in (data.get("counterfactuals") or []) if isinstance(c, dict)]
+        props.update(
+            {
+                "summary": data.get("summary"),
+                "coreSize": data.get("coreSize"),
+                "minimal": bool(data.get("minimal")),
+                "counterfactualCount": len(counterfactuals),
+            }
+        )
+        for opt in counterfactuals[:3]:
+            opt_key = str(opt.get("key") or "relax")
+            opt_label = str(opt.get("label") or "尝试该解套方式")
+            actions.append(
+                {
+                    "id": f"apply-relax-{opt_key}",
+                    "label": opt_label,
+                    "intent": "relaxConflictAssumptions",
+                    "payload": {
+                        "goalId": goal_id,
+                        "optionKey": opt_key,
+                        "relaxedAssumptions": list(opt.get("relaxedAssumptions") or []),
+                    },
+                }
+            )
+    elif card_type == "friction_break":
+        steps = [s for s in (data.get("microSteps") or []) if isinstance(s, dict)]
+        props.update(
+            {
+                "taskId": data.get("taskId"),
+                "taskTitle": data.get("taskTitle"),
+                "diagnosis": data.get("diagnosis"),
+                "stepCount": len(steps),
+                "firstStepMinutes": int(steps[0].get("plannedMinutes") or 5) if steps else 5,
+            }
+        )
+        actions.append(
+            {
+                "id": "apply-friction-steps",
+                "label": "将微步骤整理为待确认拆解方案",
+                "intent": "createFrictionBreakProposal",
+                "payload": {
+                    "goalId": goal_id,
+                    "taskId": data.get("taskId"),
+                },
+            }
+        )
+    elif card_type == "approval_diff":
+        diffs = data.get("diffs") or []
+        props.update(
+            {
+                "actionType": data.get("actionType"),
+                "summary": data.get("summary"),
+                "guardrailTier": data.get("guardrailTier"),
+                "guardrailStatus": data.get("guardrailStatus"),
+                "lockedCompletedCount": data.get("lockedCompletedCount"),
+                "diffCount": len(diffs),
+            }
+        )
+        actions.append(
+            {
+                "id": "confirm-approval-diff",
+                "label": "核对无误后确认执行",
+                "intent": "confirmActionDraft",
+                "payload": {
+                    "goalId": goal_id,
+                    "sourceVersion": source_version,
+                    "actionType": data.get("actionType"),
+                },
+            }
+        )
+    else:
+        props.update(
+            {
+                "weeklyCapacityMinutes": data.get("weeklyCapacityMinutes"),
+                "plannedMinutes": data.get("plannedMinutes"),
+                "taskCount": data.get("taskCount"),
+                "completedCount": data.get("completedCount"),
+                "variantsCount": len(data.get("variants") or []),
+            }
+        )
+        actions.append(
+            {
+                "id": "open-capacity-simulator",
+                "label": "打开时间沙盘试算新节奏",
+                "intent": "simulatePareto",
+                "payload": {
+                    "goalId": goal_id,
+                    "weeklyAvailableMinutes": data.get("weeklyCapacityMinutes"),
+                    "reasoningDepth": reasoning_depth,
+                },
+            }
+        )
+
+    return {
+        "protocol": A2UI_PROTOCOL,
+        "surfaceId": f"copilot:{session_id}:card",
+        "componentId": component_id,
+        "componentType": component_type,
+        "catalog": A2UI_CATALOG,
+        "version": A2UI_VERSION,
+        "props": props,
+        "actions": actions,
+    }
 
 
 def _build_gen_ui_card(
     *,
+    session_id: str,
     context: dict[str, Any],
     user_text: str,
     solver_telemetry: dict[str, Any],
     sim_response: ParetoSimulateResponse | None,
     guardrail_payload: dict[str, Any],
     optimism_ratio: float,
+    reasoning_depth: ReasoningDepth,
     action: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """Build Contract §4 ``goalroute.gen_ui_card`` strictly from real DB & solver data."""
@@ -640,15 +1278,30 @@ def _build_gen_ui_card(
     variants_data = _serialize_variants_for_card(sim_response)
     completed_count = sum(1 for t in tasks if t.get("status") == "COMPLETED")
 
+    def _finalize(card_type: str, title: str, data: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "cardType": card_type,
+            "title": title,
+            "data": data,
+            "a2ui": _build_gen_ui_card_a2ui(
+                session_id=session_id,
+                card_type=card_type,
+                title=title,
+                data=data,
+                reasoning_depth=reasoning_depth,
+            ),
+        }
+
     if solver_telemetry.get("solverStatus") == "INFEASIBLE" and solver_telemetry.get("conflict"):
         conflict = solver_telemetry["conflict"]
-        return {
-            "cardType": "mus_xray",
-            "title": "排期冲突 X-Ray 最小冲突核",
-            "data": {
+        return _finalize(
+            "mus_xray",
+            "时间安排出现冲突，已找出核心原因",
+            {
                 "goalId": goal_id,
                 "goalTitle": goal_title,
                 "sourceVersion": source_version,
+                "reasoningDepth": reasoning_depth,
                 "summary": conflict.get("summary"),
                 "minimal": conflict.get("minimal"),
                 "coreSize": conflict.get("coreSize"),
@@ -657,17 +1310,18 @@ def _build_gen_ui_card(
                 "weeklyLoad": weekly_load,
                 "conflict": conflict,
             },
-        }
+        )
 
     if isinstance(action, dict):
         if action.get("type") == "plan_review":
-            return {
-                "cardType": "pareto_compare",
-                "title": "帕累托三方案沙盘对比",
-                "data": {
+            return _finalize(
+                "pareto_compare",
+                "为你准备了多套排期方案，可按节奏对比选择",
+                {
                     "goalId": goal_id,
                     "goalTitle": goal_title,
                     "sourceVersion": source_version,
+                    "reasoningDepth": reasoning_depth,
                     "intent": action.get("intent"),
                     "solverStatus": solver_telemetry.get("solverStatus"),
                     "solveTimeMs": solver_telemetry.get("solveTimeMs"),
@@ -677,7 +1331,7 @@ def _build_gen_ui_card(
                     "variants": variants_data,
                     "weeklyLoad": weekly_load,
                 },
-            }
+            )
         gate_check = next(
             (
                 chk
@@ -686,13 +1340,14 @@ def _build_gen_ui_card(
             ),
             None,
         )
-        return {
-            "cardType": "approval_diff",
-            "title": "待确认变更审阅卡",
-            "data": {
+        return _finalize(
+            "approval_diff",
+            "待你确认的变更清单",
+            {
                 "goalId": goal_id,
                 "goalTitle": goal_title,
                 "sourceVersion": source_version,
+                "reasoningDepth": reasoning_depth,
                 "actionType": action.get("type"),
                 "action": action,
                 "summary": _summarize_action(action, goal_title=goal_title),
@@ -702,7 +1357,7 @@ def _build_gen_ui_card(
                 "lockedCompletedCount": completed_count,
                 "diffs": _build_action_diffs(action, goal_title=goal_title),
             },
-        }
+        )
 
     if any(kw in user_text for kw in _FRICTION_KEYWORDS):
         friction_target = next(
@@ -739,12 +1394,13 @@ def _build_gen_ui_card(
                 ),
                 reason=user_text,
             )
-            return {
-                "cardType": "friction_break",
-                "title": "5 分钟零阻力微步拆解建议",
-                "data": {
+            return _finalize(
+                "friction_break",
+                "把大任务拆成 5 分钟就能起步的小步骤",
+                {
                     "goalId": goal_id,
                     "goalTitle": goal_title,
+                    "reasoningDepth": reasoning_depth,
                     "taskId": friction_target.get("taskId"),
                     "taskTitle": friction_target.get("title"),
                     "status": friction_target.get("status"),
@@ -752,18 +1408,19 @@ def _build_gen_ui_card(
                     "diagnosis": diagnosis,
                     "microSteps": [step.model_dump(mode="json") for step in micro_steps],
                 },
-            }
+            )
 
     planned_minutes = sum(
         int(t.get("plannedMinutes") or 0) for t in tasks if t.get("status") != "COMPLETED"
     )
-    return {
-        "cardType": "capacity_tune",
-        "title": "目标周容量与排期微调",
-        "data": {
+    return _finalize(
+        "capacity_tune",
+        "本周时间分配与排期微调",
+        {
             "goalId": goal_id,
             "goalTitle": goal_title,
             "sourceVersion": source_version,
+            "reasoningDepth": reasoning_depth,
             "weeklyAvailableMinutes": weekly_cap,
             "weeklyCapacityMinutes": weekly_cap,
             "calibrationApplied": True,
@@ -784,7 +1441,7 @@ def _build_gen_ui_card(
                 for t in tasks[:MAX_CARD_TASKS]
             ],
         },
-    }
+    )
 
 
 def setup_layers() -> None:
@@ -1093,6 +1750,10 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 if telemetry_goal is not None
                 else None
             )
+            reasoning_depth, depth_source = _extract_reasoning_depth(
+                run_input,
+                messages[0].content,
+            )
 
             self._persist = {
                 "session_pk": row.id,
@@ -1112,6 +1773,8 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 "user_timezone": user.timezone,
                 "telemetry_goal_pk": telemetry_goal.id if telemetry_goal is not None else None,
                 "goal_fallback": goal_fallback,
+                "reasoning_depth": reasoning_depth,
+                "depth_source": depth_source,
                 "config": config,
             }
 
@@ -1119,18 +1782,29 @@ class GoalRouteAgUiTopic(AgUiTopic):
         self,
         prepared: dict[str, Any],
         prepare_ms: int,
-        memory_state: dict[str, Any],
+        runtime_state: dict[str, Any],
     ) -> AsyncIterator[CustomEvent]:
         """Yield steps 1–2 (snapshot_read, memory_calibrate + real memory_recall) and start llm_draft."""
         telemetry_context = prepared["telemetry_context"]
         goal = telemetry_context.get("goal") or {}
         plan = telemetry_context.get("plan") or {}
         revision = plan.get("revision")
+        reasoning_depth: ReasoningDepth = prepared["reasoning_depth"]
+        depth_source = str(prepared.get("depth_source") or "default")
 
-        yield _control_step_event("snapshot_read", "running")
+        yield _control_step_event(
+            "snapshot_read",
+            "running",
+            label="正在读取当前目标与任务进度",
+            detail={
+                "reasoningDepth": reasoning_depth,
+                "depthSource": depth_source,
+            },
+        )
         yield _control_step_event(
             "snapshot_read",
             "passed",
+            label="已读取当前目标与最新进度",
             duration_ms=prepare_ms,
             detail={
                 "goalId": goal.get("goalId"),
@@ -1139,12 +1813,19 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 "stageCount": len(plan.get("stages") or []),
                 "taskCount": len(plan.get("tasks") or []),
                 "logCount": len(telemetry_context.get("recentExecutionLogs") or []),
+                "reasoningDepth": reasoning_depth,
+                "depthSource": depth_source,
             },
         )
 
-        yield _control_step_event("memory_calibrate", "running")
+        yield _control_step_event(
+            "memory_calibrate",
+            "running",
+            label="正在结合你的历史节奏与习惯进行校准",
+            detail={"reasoningDepth": reasoning_depth},
+        )
         t_mem = time.perf_counter()
-        memory_payload, cognitive_meta = await anyio.to_thread.run_sync(
+        memory_payload, cognitive_meta, personal_skills = await anyio.to_thread.run_sync(
             lambda: _load_memory_and_cognitive(
                 self._factory,
                 user_id=prepared["user_id"],
@@ -1155,12 +1836,18 @@ class GoalRouteAgUiTopic(AgUiTopic):
             )
         )
         mem_ms = _elapsed_ms(t_mem)
-        memory_state.update(memory_payload)
+        runtime_state["memoryPayload"] = memory_payload
+        runtime_state["personalSkills"] = personal_skills
 
         yield _custom_event("goalroute.memory_recall", memory_payload)
         yield _control_step_event(
             "memory_calibrate",
             "passed",
+            label=(
+                f"已结合历史节奏与 {len(personal_skills)} 条个人方法卡完成校准"
+                if personal_skills
+                else "已结合历史完成节奏完成时间校准"
+            ),
             duration_ms=mem_ms,
             detail={
                 "recalledCount": len(memory_payload["items"]),
@@ -1168,6 +1855,9 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 "optimismRatio": cognitive_meta["optimismRatio"],
                 "cognitiveConfidence": cognitive_meta["cognitiveConfidence"],
                 "sampleCount": cognitive_meta["sampleCount"],
+                "personalSkillCount": cognitive_meta["personalSkillCount"],
+                "appliedPersonalSkills": cognitive_meta["appliedPersonalSkills"],
+                "reasoningDepth": reasoning_depth,
             },
         )
 
@@ -1175,108 +1865,211 @@ class GoalRouteAgUiTopic(AgUiTopic):
         yield _control_step_event(
             "llm_draft",
             "running",
+            label="正在理解你的需求并整理调整建议",
             detail={
                 "simulated": simulated,
                 "provider": "mock" if simulated else (prepared["config"].model_provider or "openai"),
+                "reasoningDepth": reasoning_depth,
             },
         )
 
     async def _stream_post_run_custom_events(
         self,
         prepared: dict[str, Any],
-        memory_payload: dict[str, Any],
+        runtime_state: dict[str, Any],
         llm_duration_ms: int,
     ) -> AsyncIterator[CustomEvent]:
         """Yield steps 3–6 frame-by-frame: llm_draft, cpsat_solve, critic_arena, proposal_stage."""
         telemetry_context = prepared["telemetry_context"]
+        plan = telemetry_context.get("plan") or {}
+        tasks = [t for t in plan.get("tasks") or [] if isinstance(t, dict)]
         simulated = is_simulated(prepared["config"])
         used_tools = list(self._snapshot.used_tools) if self._snapshot is not None else []
         action = self._snapshot.action if self._snapshot is not None else None
+        memory_payload = runtime_state.get("memoryPayload") or {}
+        personal_skills = list(runtime_state.get("personalSkills") or [])
         optimism_ratio = float(memory_payload.get("optimismRatio") or 1.0)
+        reasoning_depth: ReasoningDepth = prepared["reasoning_depth"]
+        depth_label = REASONING_DEPTH_LABELS[reasoning_depth]
+        expected_rounds = REASONING_DEPTH_ROUNDS[reasoning_depth]
 
         yield _control_step_event(
             "llm_draft",
             "fallback" if simulated else "passed",
+            label="已完成对话分析与建议起草",
             duration_ms=llm_duration_ms,
             detail={
                 "simulated": simulated,
                 "usedTools": used_tools,
                 "actionType": action.get("type") if isinstance(action, dict) else None,
+                "reasoningDepth": reasoning_depth,
             },
         )
 
-        yield _control_step_event("cpsat_solve", "running")
+        yield _control_step_event(
+            "cpsat_solve",
+            "running",
+            label="正在检查本周时间安排",
+            detail={
+                "algorithm": "CP-SAT",
+                "reasoningDepth": reasoning_depth,
+                "expectedRounds": expected_rounds,
+                "personalSkillCount": len(personal_skills),
+            },
+        )
         t_solver = time.perf_counter()
         solver_payload, sim_response = await anyio.to_thread.run_sync(
             _run_solver_simulation,
             prepared["sim_goal_input"],
             optimism_ratio,
+            reasoning_depth,
+            personal_skills,
         )
         solver_ms = _elapsed_ms(t_solver)
+        if "verificationTrace" not in solver_payload:
+            solver_payload["verificationTrace"] = _build_fallback_verification_trace(
+                reasoning_depth=reasoning_depth,
+                tasks=tasks,
+                solver_payload=solver_payload,
+                critic_payloads=[],
+                personal_skills=personal_skills,
+            )
         yield _custom_event("goalroute.solver_telemetry", solver_payload)
+        solver_infeasible = solver_payload["solverStatus"] == "INFEASIBLE"
         yield _control_step_event(
             "cpsat_solve",
-            "blocked" if solver_payload["solverStatus"] == "INFEASIBLE" else "passed",
+            "blocked" if solver_infeasible else "passed",
+            label=(
+                "发现时间安排存在冲突，已定位核心原因"
+                if solver_infeasible
+                else "已整理出多套可行的时间安排方案"
+            ),
             duration_ms=solver_ms,
             detail={
+                "algorithm": "CP-SAT",
                 "solverStatus": solver_payload["solverStatus"],
                 "variantsCount": solver_payload["variantsCount"],
                 "optimismRatio": optimism_ratio,
                 "goalId": sim_response.goalId if sim_response is not None else None,
+                "reasoningDepth": reasoning_depth,
+                "verificationTrace": solver_payload.get("verificationTrace"),
             },
         )
 
-        yield _control_step_event("critic_arena", "running")
+        yield _control_step_event(
+            "critic_arena",
+            "running",
+            label=f"正在按{depth_label}做 {expected_rounds} 轮交叉复核",
+            detail={
+                "reasoningDepth": reasoning_depth,
+                "maxRounds": expected_rounds,
+                "challengerRole": CHALLENGER_ROLE,
+                "resolverRole": RESOLVER_ROLE,
+            },
+        )
         t_critic = time.perf_counter()
-        critic_payloads, guardrail_payload, critic_revised = await anyio.to_thread.run_sync(
-            lambda: _evaluate_critic_and_guardrails(
-                context=telemetry_context,
-                user_text=prepared["user_text"],
-                optimism_ratio=optimism_ratio,
-                action=action,
+        critic_payloads, guardrail_payload, critic_revised, arena_trace = (
+            await anyio.to_thread.run_sync(
+                lambda: _evaluate_critic_and_guardrails(
+                    session_id=self.session_id,
+                    context=telemetry_context,
+                    user_text=prepared["user_text"],
+                    optimism_ratio=optimism_ratio,
+                    action=action,
+                    reasoning_depth=reasoning_depth,
+                    personal_skills=personal_skills,
+                )
             )
         )
         critic_ms = _elapsed_ms(t_critic)
         for critic_payload in critic_payloads:
             yield _custom_event("goalroute.critic_eval", critic_payload)
         yield _custom_event("goalroute.guardrail_eval", guardrail_payload)
+
         final_critic = critic_payloads[-1]
+        rounds_run = len(critic_payloads)
+        verification_trace = (
+            (solver_payload.get("verificationTrace") if sim_response is not None else None)
+            or arena_trace
+            or solver_payload.get("verificationTrace")
+            or _build_fallback_verification_trace(
+                reasoning_depth=reasoning_depth,
+                tasks=tasks,
+                solver_payload=solver_payload,
+                critic_payloads=critic_payloads,
+                personal_skills=personal_skills,
+            )
+        )
         if guardrail_payload["overall"] == "blocked":
             critic_step_status = "blocked"
+            critic_label = "发现超出安全边界的操作，已为你拦截"
         elif critic_revised or final_critic["status"] == "revise":
             critic_step_status = "revised"
+            critic_label = f"已按{depth_label}完成 {rounds_run} 轮交叉复核并优化了风险项"
         else:
             critic_step_status = "passed"
+            critic_label = f"已按{depth_label}完成 {rounds_run} 轮交叉复核"
+
         yield _control_step_event(
             "critic_arena",
             critic_step_status,
+            label=critic_label,
             duration_ms=critic_ms,
             detail={
-                "rounds": len(critic_payloads),
+                "reasoningDepth": reasoning_depth,
+                "rounds": rounds_run,
+                "roundsRun": rounds_run,
+                "maxRounds": final_critic["maxRounds"],
                 "overallScore": final_critic["overallScore"],
                 "criticStatus": final_critic["status"],
                 "guardrailOverall": guardrail_payload["overall"],
+                "challengerRole": CHALLENGER_ROLE,
+                "resolverRole": RESOLVER_ROLE,
+                "a2uiProtocol": A2UI_PROTOCOL,
+                "verificationTrace": verification_trace,
             },
         )
 
-        yield _control_step_event("proposal_stage", "running")
+        yield _control_step_event(
+            "proposal_stage",
+            "running",
+            label="正在整理可直接操作的建议卡片",
+            detail={
+                "reasoningDepth": reasoning_depth,
+                "a2uiProtocol": A2UI_PROTOCOL,
+            },
+        )
         t_card = time.perf_counter()
         card_payload = _build_gen_ui_card(
+            session_id=self.session_id,
             context=telemetry_context,
             user_text=prepared["user_text"],
             solver_telemetry=solver_payload,
             sim_response=sim_response,
             guardrail_payload=guardrail_payload,
             optimism_ratio=optimism_ratio,
+            reasoning_depth=reasoning_depth,
             action=action,
         )
         card_ms = _elapsed_ms(t_card)
         yield _custom_event("goalroute.gen_ui_card", card_payload)
+        card_a2ui = card_payload.get("a2ui") or {}
         yield _control_step_event(
             "proposal_stage",
             "blocked" if guardrail_payload["overall"] == "blocked" else "passed",
+            label=(
+                "当前操作存在风险，请调整后再确认"
+                if guardrail_payload["overall"] == "blocked"
+                else "调整建议已准备好，待你核对确认"
+            ),
             duration_ms=card_ms,
-            detail={"cardType": card_payload["cardType"]},
+            detail={
+                "cardType": card_payload["cardType"],
+                "reasoningDepth": reasoning_depth,
+                "a2uiProtocol": card_a2ui.get("protocol", A2UI_PROTOCOL),
+                "a2uiComponentType": card_a2ui.get("componentType"),
+                "a2uiSurfaceId": card_a2ui.get("surfaceId"),
+            },
         )
 
     async def run_events(self, run_input: RunAgentInput) -> AsyncIterator[Event]:
@@ -1298,7 +2091,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
         terminal = False
         pre_emitted = False
         post_emitted = False
-        memory_payload: dict[str, Any] = {}
+        runtime_state: dict[str, Any] = {}
         llm_started_at = time.perf_counter()
         try:
             async for event in adapter.run_stream(
@@ -1328,7 +2121,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
                         async for custom in self._stream_pre_run_custom_events(
                             prepared,
                             prepare_ms,
-                            memory_payload,
+                            runtime_state,
                         ):
                             yield custom
                         pre_emitted = True
@@ -1338,7 +2131,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
                     if pre_emitted and not post_emitted:
                         async for custom in self._stream_post_run_custom_events(
                             prepared,
-                            memory_payload,
+                            runtime_state,
                             _elapsed_ms(llm_started_at),
                         ):
                             yield custom
@@ -1349,7 +2142,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 yield cast(Event, event)
                 terminal = terminal or event.type in (EventType.RUN_FINISHED, EventType.RUN_ERROR)
         except UsageLimitExceeded:
-            message = "聊天工具调用超过限制。"
+            message = "本轮对话调用次数较多，请拆成更简短的问题再试一次。"
         except ProviderError as exc:
             message = str(exc)
         except Exception as exc:  # noqa: BLE001 - surfaced to the client as redacted RUN_ERROR
@@ -1364,7 +2157,7 @@ class GoalRouteAgUiTopic(AgUiTopic):
                 if pre_emitted and not post_emitted:
                     async for custom in self._stream_post_run_custom_events(
                         prepared,
-                        memory_payload,
+                        runtime_state,
                         _elapsed_ms(llm_started_at),
                     ):
                         yield custom

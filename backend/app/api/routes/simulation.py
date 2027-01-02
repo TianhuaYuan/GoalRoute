@@ -25,7 +25,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import anyio
 from fastapi import APIRouter, Body, Depends, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 
 from app.api.deps import require_user_with_csrf
 from app.api.routes.proposals import proposal_out
@@ -109,6 +110,79 @@ def _load_owned_goal(session, goal_public_id: str, user: User) -> Goal:
     return goal
 
 
+def load_enabled_personal_skills(
+    session: Session, user_id: int, *, limit: int = 8
+) -> list[dict[str, Any]]:
+    """Soft-query enabled ``personal_skills`` for ``user_id`` (Contract §6.2).
+
+    PostgreSQL transaction safety guarantee:
+    - Always probes ``to_regclass('public.personal_skills')`` (falling back to
+      search_path ``to_regclass('personal_skills')`` for temp tables) inside a
+      ``SAVEPOINT`` (``session.begin_nested()``) wrapped in ``try/except``.
+    - Never triggers ``InFailedSqlTransaction`` when the table has not been
+      migrated yet; smoothly degrades to ``[]``.
+    - Strictly isolates by ``user_id`` and ``enabled = TRUE``.
+    """
+    try:
+        with session.begin_nested():
+            reg = session.execute(
+                text(
+                    "SELECT COALESCE("
+                    "to_regclass('public.personal_skills'), "
+                    "to_regclass('personal_skills')"
+                    ")"
+                )
+            ).scalar_one_or_none()
+            if not reg:
+                return []
+            rows = (
+                session.execute(
+                    text(
+                        "SELECT public_id, slug, title, trigger_condition, strategy, "
+                        "confidence, updated_at "
+                        "FROM personal_skills "
+                        "WHERE user_id = :uid AND enabled = TRUE "
+                        "ORDER BY confidence DESC, updated_at DESC NULLS LAST, public_id ASC "
+                        "LIMIT :lim"
+                    ),
+                    {"uid": user_id, "lim": max(1, min(limit, 20))},
+                )
+                .mappings()
+                .all()
+            )
+    except Exception:
+        return []
+
+    skills: list[dict[str, Any]] = []
+    for row in rows:
+        title = str(row.get("title") or "").strip()
+        strategy = str(row.get("strategy") or "").strip()
+        if not title and not strategy:
+            continue
+        conf_raw = row.get("confidence")
+        try:
+            confidence = round(max(0.0, min(1.0, float(conf_raw))), 2) if conf_raw is not None else 0.8
+        except (TypeError, ValueError):
+            confidence = 0.8
+        updated_raw = row.get("updated_at")
+        skills.append(
+            {
+                "skillId": str(row.get("public_id") or "").strip(),
+                "slug": str(row.get("slug") or "").strip(),
+                "title": title or "个人方法卡",
+                "triggerCondition": str(row.get("trigger_condition") or "").strip(),
+                "strategy": strategy or title,
+                "confidence": confidence,
+                "updatedAt": (
+                    updated_raw.isoformat()
+                    if hasattr(updated_raw, "isoformat")
+                    else (str(updated_raw) if updated_raw is not None else None)
+                ),
+            }
+        )
+    return skills
+
+
 def _load_sim_goal_input(
     session, goal_public_id: str, user: User
 ) -> SimGoalInput:
@@ -176,6 +250,7 @@ def _load_sim_goal_input(
         if isinstance(calibrated_ratio_raw, (int, float)) and calibrated_ratio_raw > 0
         else None
     )
+    personal_skills = load_enabled_personal_skills(session, user.id)
 
     sim_tasks.sort(key=lambda item: (item.stage_order, item.public_id))
     return SimGoalInput(
@@ -187,6 +262,7 @@ def _load_sim_goal_input(
         today=_user_today(user),
         tasks=tuple(sim_tasks),
         calibrated_optimism_ratio=calibrated_ratio,
+        personal_skills=tuple(personal_skills),
     )
 
 

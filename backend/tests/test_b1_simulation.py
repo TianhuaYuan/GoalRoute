@@ -1193,3 +1193,413 @@ def test_from_simulation_records_relaxation_and_calibration_provenance_with_comp
     assert after_completed["plannedMinutes"] == completed_task["plannedMinutes"]
     assert after_completed["dueDate"] == completed_task["dueDate"]
 
+
+# ---------------------------------------------------------------------------
+# 6. Round 3 VeriHarness: reasoningDepth (fast / balanced / deep),
+#    verificationTrace contract §6.1, infeasible MUS trace, & personal_skills
+# ---------------------------------------------------------------------------
+
+
+def test_simulate_pareto_reasoning_depth_scaling_and_verification_trace(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Same goal under fast / balanced / deep yields 1 / 3 / 5 rounds with §6.1 verificationTrace."""
+    client, emails = b1_client
+    register(client, emails, prefix="b1-depth-scale")
+    goal_id, goal_detail = _create_confirmed_goal(
+        client,
+        title="VeriHarness 推理深度梯级校验目标",
+        due_days=35,
+        weekly_minutes=300,
+    )
+    tasks = goal_detail["tasks"]
+    assert len(tasks) >= 2
+    sv = goal_detail["goal"]["sourceVersion"]
+
+    # Lock task[0] as COMPLETED so COMPLETED_IMMUTABLE checks a real completed count (1)
+    sv = _mark_task_completed(client, tasks[0]["taskId"], sv)
+    for idx, task in enumerate(tasks[1:], start=1):
+        patch = client.patch(
+            f"/api/v1/tasks/{task['taskId']}",
+            json={
+                "title": f"深度推演任务_{idx}",
+                "plannedMinutes": 120 if idx == 1 else 90,
+                "dueDate": (date.today() + timedelta(days=6 + idx * 5)).isoformat(),
+                "sourceVersion": sv,
+            },
+            headers=headers(client),
+        )
+        assert patch.status_code == 200, patch.text
+        sv = patch.json()["sourceVersion"]
+
+    counts_before = _snapshot_db_counts(client.app, goal_id)
+    traces: dict[str, dict[str, Any]] = {}
+
+    expected_rounds = {"fast": 1, "balanced": 3, "deep": 5}
+    for depth, expected_round_count in expected_rounds.items():
+        resp = client.post(
+            f"/api/v1/goals/{goal_id}/simulate-pareto",
+            json={
+                "weeklyAvailableMinutes": 300,
+                "deadlineShiftDays": 0,
+                "dailyCapMinutes": 150,
+                "applyCognitiveCalibration": False,
+                "relaxedAssumptions": [],
+                "reasoningDepth": depth,
+            },
+            headers=headers(client),
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        _assert_camel_case_keys(body)
+        assert _snapshot_db_counts(client.app, goal_id) == counts_before
+        assert body["solverStatus"] in ("OPTIMAL", "FEASIBLE")
+
+        trace = body.get("verificationTrace")
+        assert isinstance(trace, dict), f"Missing verificationTrace for depth={depth}"
+        assert set(trace.keys()) >= {
+            "depth",
+            "roundsRun",
+            "scoreProgression",
+            "challengerFindings",
+            "constraintProofs",
+            "musSteps",
+        }
+        assert trace["depth"] == depth
+        assert trace["roundsRun"] == expected_round_count
+
+        progression = trace["scoreProgression"]
+        assert isinstance(progression, list) and len(progression) == expected_round_count
+        for score in progression:
+            assert isinstance(score, int) and not isinstance(score, bool)
+            assert 0 <= score <= 100
+        if len(progression) > 1:
+            assert progression[-1] > progression[0], (
+                f"Expected clear score jump for depth={depth}, got {progression}"
+            )
+            assert progression == sorted(progression)
+
+        findings = trace["challengerFindings"]
+        assert isinstance(findings, list) and len(findings) >= 1
+        for item in findings:
+            assert {"round", "scenario", "issue", "fix"} <= set(item.keys())
+            assert isinstance(item["round"], int) and 1 <= item["round"] <= expected_round_count
+            assert isinstance(item["scenario"], str) and item["scenario"].strip()
+            assert isinstance(item["issue"], str) and item["issue"].strip()
+            assert isinstance(item["fix"], str) and item["fix"].strip()
+
+        proofs = trace["constraintProofs"]
+        assert isinstance(proofs, list) and len(proofs) >= 1
+        for proof in proofs:
+            assert {"rule", "status", "checkedCount"} <= set(proof.keys())
+            assert proof["status"] in ("verified", "warning", "violated")
+            assert isinstance(proof["checkedCount"], int) and proof["checkedCount"] >= 0
+        completed_proof = next(
+            (p for p in proofs if p["rule"] == "COMPLETED_IMMUTABLE"),
+            None,
+        )
+        assert completed_proof is not None, f"Missing COMPLETED_IMMUTABLE proof in {proofs}"
+        assert completed_proof["status"] == "verified"
+        assert completed_proof["checkedCount"] == 1
+
+        mus_steps = trace["musSteps"]
+        assert isinstance(mus_steps, list) and len(mus_steps) >= 1
+        assert all(isinstance(step, str) and step.strip() for step in mus_steps)
+
+        traces[depth] = trace
+
+    # Strict cross-depth tier separation: fast < balanced < deep
+    assert (
+        traces["fast"]["roundsRun"]
+        < traces["balanced"]["roundsRun"]
+        < traces["deep"]["roundsRun"]
+    )
+    assert (
+        traces["fast"]["scoreProgression"][-1]
+        <= traces["balanced"]["scoreProgression"][-1]
+        <= traces["deep"]["scoreProgression"][-1]
+    )
+    assert traces["fast"]["scoreProgression"][-1] < traces["deep"]["scoreProgression"][-1]
+    assert len(traces["deep"]["challengerFindings"]) > len(traces["fast"]["challengerFindings"])
+
+
+def test_simulate_pareto_infeasible_verification_trace_records_real_mus_contraction(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Infeasible simulation populates verificationTrace.musSteps with real contraction trajectory."""
+    client, emails = b1_client
+    register(client, emails, prefix="b1-mus-trace")
+    goal_id, goal_detail = _create_confirmed_goal(
+        client,
+        title="不可行MUS轨迹验证目标",
+        due_days=14,
+        weekly_minutes=240,
+    )
+    tasks = goal_detail["tasks"]
+    assert len(tasks) >= 2
+    sv = goal_detail["goal"]["sourceVersion"]
+
+    near_due = (date.today() + timedelta(days=2)).isoformat()
+    for idx, task in enumerate(tasks):
+        patch = client.patch(
+            f"/api/v1/tasks/{task['taskId']}",
+            json={
+                "title": f"冲突核实测任务_{idx + 1}",
+                "plannedMinutes": 120,
+                "dueDate": near_due,
+                "sourceVersion": sv,
+            },
+            headers=headers(client),
+        )
+        assert patch.status_code == 200, patch.text
+        sv = patch.json()["sourceVersion"]
+
+    counts_before = _snapshot_db_counts(client.app, goal_id)
+    resp = client.post(
+        f"/api/v1/goals/{goal_id}/simulate-pareto",
+        json={
+            "weeklyAvailableMinutes": 60,
+            "deadlineShiftDays": 0,
+            "dailyCapMinutes": 30,
+            "applyCognitiveCalibration": False,
+            "relaxedAssumptions": [],
+            "reasoningDepth": "deep",
+        },
+        headers=headers(client),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    _assert_camel_case_keys(body)
+    assert _snapshot_db_counts(client.app, goal_id) == counts_before
+
+    assert body["solverStatus"] == "INFEASIBLE"
+    conflict = body["conflict"]
+    assert conflict is not None and conflict["coreSize"] >= 1
+
+    trace = body.get("verificationTrace")
+    assert isinstance(trace, dict)
+    assert trace["depth"] == "deep"
+    assert trace["roundsRun"] == 5
+    assert len(trace["scoreProgression"]) == 5
+    assert len(trace["challengerFindings"]) >= 1
+    assert any(
+        p["rule"] == "COMPLETED_IMMUTABLE" and p["status"] == "verified"
+        for p in trace["constraintProofs"]
+    )
+
+    mus_steps = trace["musSteps"]
+    assert isinstance(mus_steps, list) and len(mus_steps) >= 3
+    joined_steps = " ".join(mus_steps)
+    assert "硬约束" in joined_steps
+    assert "冲突" in joined_steps
+    assert str(conflict["coreSize"]) in joined_steps
+
+
+def test_simulate_pareto_personal_skills_soft_query_missing_table_and_user_isolation(
+    b1_client: tuple[TestClient, list[str]],
+) -> None:
+    """Verify personal_skills soft query degrades cleanly when absent and isolates user+enabled when present."""
+    import json
+
+    from app.api.routes.simulation import load_enabled_personal_skills
+
+    client, emails = b1_client
+    owner_email = register(client, emails, prefix="b1-skill-owner")
+    goal_id, _ = _create_confirmed_goal(
+        client,
+        title="个人方法卡软查隔离验证目标",
+        due_days=35,
+        weekly_minutes=360,
+    )
+
+    with _other_user_client(client.app, emails, prefix="b1-skill-other") as other_client:
+        other_email = emails[-1]
+        assert other_client is not None
+
+    with session_scope(client.app.state.session_factory) as session:
+        owner_id = int(
+            session.execute(
+                text("SELECT id FROM users WHERE lower(email) = :email"),
+                {"email": owner_email},
+            ).scalar_one()
+        )
+        other_id = int(
+            session.execute(
+                text("SELECT id FROM users WHERE lower(email) = :email"),
+                {"email": other_email},
+            ).scalar_one()
+        )
+        table_existed = bool(
+            session.execute(
+                text("SELECT to_regclass('public.personal_skills') IS NOT NULL")
+            ).scalar_one()
+        )
+
+        # Phase 1: When personal_skills table is not yet migrated, soft query returns []
+        # without poisoning the surrounding PostgreSQL transaction.
+        if not table_existed:
+            assert load_enabled_personal_skills(session, owner_id) == []
+            # Prove transaction is still healthy (no InFailedSqlTransaction)
+            assert session.execute(text("SELECT 1")).scalar_one() == 1
+
+    if not table_existed:
+        no_table_resp = client.post(
+            f"/api/v1/goals/{goal_id}/simulate-pareto",
+            json={
+                "weeklyAvailableMinutes": 360,
+                "dailyCapMinutes": 150,
+                "applyCognitiveCalibration": True,
+                "reasoningDepth": "balanced",
+            },
+            headers=headers(client),
+        )
+        assert no_table_resp.status_code == 200, no_table_resp.text
+        no_table_body = no_table_resp.json()
+        _assert_camel_case_keys(no_table_body)
+        assert no_table_body["verificationTrace"] is not None
+        assert not any(
+            p["rule"] == "PERSONAL_SKILL_APPLIED"
+            for p in no_table_body["verificationTrace"]["constraintProofs"]
+        )
+
+    # Phase 2: Create temporary personal_skills table (if absent) and insert 3 rows:
+    # - owner enabled=TRUE  (MUST be injected)
+    # - owner enabled=FALSE (MUST NOT be injected)
+    # - other enabled=TRUE  (MUST NOT leak cross-user)
+    owner_enabled_id = f"skill_en_{uuid.uuid4().hex[:8]}"
+    owner_disabled_id = f"skill_dis_{uuid.uuid4().hex[:8]}"
+    other_enabled_id = f"skill_oth_{uuid.uuid4().hex[:8]}"
+
+    owner_enabled_title = "晚间深潜90分钟拆块法"
+    owner_enabled_strategy = "将超过90分钟任务拆成两段并预留晚间黄金时段专注执行"
+    owner_disabled_title = "已停用策略_NEVER_APPEAR_DISABLED"
+    owner_disabled_strategy = "停用策略明细_DISABLED_GUARD_TOKEN"
+    other_secret_title = "他人绝密方法卡_CROSS_USER_SECRET"
+    other_secret_strategy = "严禁跨用户泄漏_OTHER_USER_GUARD_TOKEN"
+
+    try:
+        with session_scope(client.app.state.session_factory) as session:
+            if not table_existed:
+                session.execute(
+                    text(
+                        """
+                        CREATE TABLE public.personal_skills (
+                            id SERIAL PRIMARY KEY,
+                            public_id VARCHAR(64) NOT NULL UNIQUE,
+                            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                            slug VARCHAR(128) NOT NULL,
+                            title VARCHAR(255) NOT NULL,
+                            trigger_condition TEXT NOT NULL DEFAULT '',
+                            strategy TEXT NOT NULL,
+                            markdown_body TEXT NOT NULL DEFAULT '',
+                            enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                            confidence DOUBLE PRECISION NOT NULL DEFAULT 0.85,
+                            source_log_count INTEGER NOT NULL DEFAULT 3,
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                        """
+                    )
+                )
+            insert_sql = text(
+                """
+                INSERT INTO public.personal_skills
+                    (public_id, user_id, slug, title, trigger_condition, strategy, enabled, confidence)
+                VALUES
+                    (:pid, :uid, :slug, :title, :trigger_cond, :strategy, :enabled, :confidence)
+                """
+            )
+            session.execute(
+                insert_sql,
+                {
+                    "pid": owner_enabled_id,
+                    "uid": owner_id,
+                    "slug": "evening-deep-block",
+                    "title": owner_enabled_title,
+                    "trigger_cond": "单任务大于90分钟",
+                    "strategy": owner_enabled_strategy,
+                    "enabled": True,
+                    "confidence": 0.93,
+                },
+            )
+            session.execute(
+                insert_sql,
+                {
+                    "pid": owner_disabled_id,
+                    "uid": owner_id,
+                    "slug": "disabled-strategy",
+                    "title": owner_disabled_title,
+                    "trigger_cond": "测试停用隔离",
+                    "strategy": owner_disabled_strategy,
+                    "enabled": False,
+                    "confidence": 0.99,
+                },
+            )
+            session.execute(
+                insert_sql,
+                {
+                    "pid": other_enabled_id,
+                    "uid": other_id,
+                    "slug": "other-user-secret",
+                    "title": other_secret_title,
+                    "trigger_cond": "测试跨用户隔离",
+                    "strategy": other_secret_strategy,
+                    "enabled": True,
+                    "confidence": 0.99,
+                },
+            )
+            session.commit()
+
+            # Direct helper check: strictly returns ONLY owner's enabled skill
+            loaded = load_enabled_personal_skills(session, owner_id)
+            assert len(loaded) == 1
+            assert loaded[0]["skillId"] == owner_enabled_id
+            assert loaded[0]["title"] == owner_enabled_title
+
+        resp = client.post(
+            f"/api/v1/goals/{goal_id}/simulate-pareto",
+            json={
+                "weeklyAvailableMinutes": 360,
+                "dailyCapMinutes": 150,
+                "applyCognitiveCalibration": True,
+                "reasoningDepth": "balanced",
+            },
+            headers=headers(client),
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        _assert_camel_case_keys(body)
+
+        trace = body["verificationTrace"]
+        assert isinstance(trace, dict)
+        skill_proof = next(
+            (p for p in trace["constraintProofs"] if p["rule"] == "PERSONAL_SKILL_APPLIED"),
+            None,
+        )
+        assert skill_proof is not None, f"Expected PERSONAL_SKILL_APPLIED proof in {trace['constraintProofs']}"
+        assert skill_proof["status"] == "verified"
+        assert skill_proof["checkedCount"] == 1
+
+        serialized = json.dumps(body, ensure_ascii=False)
+        assert owner_enabled_title in serialized
+        assert owner_enabled_strategy in serialized
+
+        # Verify strict isolation: disabled & other-user skills never appear anywhere
+        for forbidden in (
+            owner_disabled_title,
+            owner_disabled_strategy,
+            other_secret_title,
+            other_secret_strategy,
+        ):
+            assert forbidden not in serialized, f"Leaked forbidden skill content: {forbidden}"
+    finally:
+        with session_scope(client.app.state.session_factory) as session:
+            if not table_existed:
+                session.execute(text("DROP TABLE IF EXISTS public.personal_skills"))
+            else:
+                session.execute(
+                    text("DELETE FROM public.personal_skills WHERE public_id = ANY(:pids)"),
+                    {"pids": [owner_enabled_id, owner_disabled_id, other_enabled_id]},
+                )
+            session.commit()
+
