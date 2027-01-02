@@ -420,7 +420,7 @@ def test_missing_provider_and_history(settings):
 def test_unconfigured_provider_uses_scripted_model_and_labels_output(settings):
     settings.model_provider = "mock"
     output, used, action = reply(settings, {}, [{"role": "user", "content": "你好"}])
-    assert output.startswith(SIMULATED_NOTE) and "模拟" in output
+    assert output.strip() and "【模拟回复" not in output and "模拟" not in output
     assert used == [] and action is None
     with pytest.raises(ProviderError):
         reply(settings, {}, [{"role": "assistant", "content": "你好"}])

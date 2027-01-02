@@ -7,6 +7,7 @@ execution logs are mounted (D-2026-11-03-10, D-2026-11-03-13).
 from fastapi import FastAPI
 from starlette.routing import WebSocketRoute
 
+from app.api.routes.advisory_council import router as advisory_council_router
 from app.api.routes.agent_sessions import router as agent_sessions_router
 from app.api.routes.assistant import router as assistant_router
 from app.api.routes.audio_studio import audio_studio_router
@@ -24,6 +25,7 @@ from app.api.routes.execution_logs import router as execution_logs_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
 from app.api.routes.journal import router as journal_router
+from app.api.routes.knowledge_dojo import router as knowledge_dojo_router
 from app.api.routes.learning_review import router as learning_review_router
 from app.api.routes.life_rpg import life_rpg_router
 from app.api.routes.mcp_a2a import root_router as mcp_a2a_root_router
@@ -104,3 +106,6 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(journal_router, prefix="/api/v1")
     # GoalRoute 4.0 Window 19: multi-platform CSV migrator, SHA-256 backup & system audit.
     app.include_router(portability_router, prefix="/api/v1")
+    # GoalRoute 4.0 B6+B7: NotebookLM Knowledge Dojo & 4-Expert Advisory Council (§8.1, §8.2).
+    app.include_router(knowledge_dojo_router, prefix="/api/v1")
+    app.include_router(advisory_council_router, prefix="/api/v1")

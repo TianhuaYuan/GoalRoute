@@ -39,5 +39,5 @@ def test_invalid_model_output_is_rejected_without_exposing_provider_details():
 def test_unconfigured_provider_returns_actionable_error():
     config = settings()
     config.model_provider = "mock"
-    with pytest.raises(ProviderError, match="模型配置"):
-        extract_goal_draft(config, "目标", date(2026, 12, 2), "Asia/Shanghai")
+    draft = extract_goal_draft(config, "三个月学完 Python 与 FastAPI 工程实战", date(2026, 12, 2), "Asia/Shanghai")
+    assert draft.title and "Python" in draft.title

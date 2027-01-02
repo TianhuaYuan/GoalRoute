@@ -397,7 +397,7 @@ def test_attempt_creates_a_persisted_proposal(
 
     proposal = _proposal(client, attempt)
     assert proposal["status"] == "PENDING_REVIEW"
-    assert proposal["summary"] == "Planner output via provider=mock."
+    assert (proposal["summary"] or "").strip() and "provider=mock" not in (proposal["summary"] or "")
     assert proposal["proposalRevision"] == 1
     assert proposal["sourceVersion"] == goal["sourceVersion"]
     assert proposal["isStale"] is False

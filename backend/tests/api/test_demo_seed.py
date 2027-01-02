@@ -270,7 +270,8 @@ def test_seed_populates_full_20_experience_and_b2_endpoints(
     # 1) 3 dynamic-date goals (no hardcoded past dates) & flagship goal unambiguously at index 0
     goals = client.get("/api/v1/goals", headers=_headers(client)).json()
     assert len(goals) == 3
-    assert all(goal["title"].startswith(DEMO_PREFIX) for goal in goals)
+    # 4.0: demo goal titles are clean human titles without artificial "演示 · " prefix
+    assert all(not goal["title"].startswith(DEMO_PREFIX) for goal in goals)
     for goal in goals:
         assert goal["dueDate"] is not None
         assert goal["dueDate"] >= today.isoformat()

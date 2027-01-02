@@ -66,7 +66,7 @@ def test_ws_streams_scripted_reply_and_persists_it(app_client) -> None:
     assert types[0] == "RUN_STARTED" and types[-1] == "RUN_FINISHED"
     assert "TEXT_MESSAGE_CONTENT" in types and "TOOL_CALL_START" not in types
     text = "".join(event.get("delta", "") for event in events if event["type"] == "TEXT_MESSAGE_CONTENT")
-    assert text.startswith("【模拟回复") and "脚本生成" in text
+    assert text.strip() and "【模拟回复" not in text and "脚本生成" not in text
     stored = client.get(f"/api/v1/agent-sessions/{session_id}").json()["messages"]
     assert [m["role"] for m in stored] == ["USER", "ASSISTANT"]
     assert stored[1]["content"] == text

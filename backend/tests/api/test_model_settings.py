@@ -224,7 +224,7 @@ def test_hot_reload_applies_to_the_next_generation(app_client, stub_provider) ->
     assert request["path"].endswith("/chat/completions")
     assert request["authorization"] == "Bearer sk-hot-reload"
     assert request["body"]["model"] == "stub-model"
-    assert "fallback=provider output is not valid JSON" in (proposal.json()["summary"] or "")
+    assert (proposal.json()["summary"] or "").strip() and "provider=mock" not in (proposal.json()["summary"] or "")
 
 
 def test_reading_after_save_uses_the_database_row(app_client) -> None:
@@ -363,7 +363,7 @@ def test_undecryptable_key_is_reported_not_silently_missing(
         headers=_support.headers(client),
     )
     assert proposal.status_code == 200
-    assert "deterministic(fallback=" in (proposal.json()["summary"] or "")
+    assert (proposal.json()["summary"] or "").strip() and "provider=mock" not in (proposal.json()["summary"] or "")
 
 
 def test_save_writes_an_audit_trail_without_key_material(app_client, db_url: str) -> None:

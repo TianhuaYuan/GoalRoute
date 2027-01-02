@@ -843,8 +843,16 @@ class LiveE2ESuite:
                 self._chk_62_life_rpg,
             ),
             (
-                CheckSpec("63_podcast_wav_audio_stream", "WAV audio stream RIFF/WAVE header validation", "china_vault_benchmark_extras", "POST /api/v1/dojo/goals/{id}/podcast/audio", allow_unmerged=True),
+                CheckSpec("63_podcast_wav_audio_stream", "WAV audio stream RIFF/WAVE header validation", "china_vault_benchmark_extras", "GET /api/v1/audio/ambient-wav", allow_unmerged=True),
                 self._chk_63_wav_audio_stream,
+            ),
+            (
+                CheckSpec("64_blueprints_and_mood_journal", "China blueprint catalog & mood-energy daily journal", "china_vault_benchmark_extras", "GET /api/v1/blueprints + POST /api/v1/journal/checkin"),
+                self._chk_64_blueprints_and_journal,
+            ),
+            (
+                CheckSpec("65_portability_csv_backup_audit", "CSV migrator dryRun, SHA-256 backup verify & system audit", "china_vault_benchmark_extras", "POST /api/v1/portability/import-csv + GET backup.json"),
+                self._chk_65_portability_and_audit,
             ),
         ]
 
@@ -2576,21 +2584,78 @@ class LiveE2ESuite:
         return resp.status_code, f"level={data.get('level')}, xp={data.get('xp')}"
 
     def _chk_63_wav_audio_stream(self) -> tuple[int, str]:
-        goal_id = self._require_state("goal_a_id")
-        path = f"/api/v1/dojo/goals/{goal_id}/podcast/audio"
-        resp = self.user_a.post(
-            path,
-            json_body={"style": "podcast_duo", "format": "wav"},
-        )
-        self._guard_unmerged(resp, method="POST", path=path)
-        self._assert_status(resp, 200, "POST podcast WAV audio stream")
+        self._require_state("user_a_id")
+        path = "/api/v1/audio/ambient-wav"
+        resp = self.user_a.get(path, params={"preset": "gamma_focus", "seconds": "5"})
+        self._guard_unmerged(resp, method="GET", path=path)
+        self._assert_status(resp, 200, "GET ambient WAV audio stream")
         ctype = resp.headers.get("content-type", "").lower()
         raw = resp.content
         if "wav" not in ctype and "audio/" not in ctype:
             raise CheckAssertionError(f"unexpected WAV audio Content-Type: {ctype!r}")
         if len(raw) < 44 or raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
             raise CheckAssertionError("audio stream missing valid RIFF/WAVE header")
-        return resp.status_code, f"valid RIFF/WAVE stream ({len(raw)} bytes)"
+        srt_resp = self.user_a.post(
+            "/api/v1/audio/podcast-export",
+            json_body={
+                "title": "GoalRoute 双人伴学播客",
+                "lines": [
+                    {"speakerName": "林深", "text": "欢迎回到今日伴学播客", "durationSec": 6},
+                    {"speakerName": "苏澄", "text": "今天我们一起攻克核心难点", "durationSec": 7},
+                ],
+            },
+        )
+        self._assert_status(srt_resp, 200, "POST /api/v1/audio/podcast-export")
+        return resp.status_code, f"valid RIFF/WAVE ({len(raw)} bytes) + SRT/LRC export OK"
+
+    def _chk_64_blueprints_and_journal(self) -> tuple[int, str]:
+        self._require_state("user_a_id")
+        bp = self.user_a.get("/api/v1/blueprints")
+        self._assert_status(bp, 200, "GET /api/v1/blueprints")
+        bp_data = _safe_json(bp)
+        items = bp_data.get("items") or []
+        if len(items) < 10:
+            raise CheckAssertionError(f"expected >=10 China blueprints, got {len(items)}")
+        chk = self.user_a.post(
+            "/api/v1/journal/checkin",
+            json_body={
+                "mood": "energized",
+                "energyLevel": 4,
+                "slot": "morning",
+                "note": "今天精力饱满，主攻核心联调",
+                "tomorrowIntent": "完成答辩演练",
+            },
+        )
+        if chk.status_code not in (200, 201):
+            raise CheckAssertionError(f"POST /api/v1/journal/checkin -> {chk.status_code}: {chk.text[:200]}")
+        corr = self.user_a.get("/api/v1/journal/mood-correlation")
+        self._assert_status(corr, 200, "GET /api/v1/journal/mood-correlation")
+        return bp.status_code, f"blueprints={len(items)}, journal checkin + mood-correlation OK"
+
+    def _chk_65_portability_and_audit(self) -> tuple[int, str]:
+        self._require_state("user_a_id")
+        csv_resp = self.user_a.post(
+            "/api/v1/portability/import-csv",
+            json_body={
+                "sourceApp": "ticktick",
+                "csvText": "Title,Due Date,List Name,Priority\n整理答辩PPT,2027-01-12,毕业设计,高\n",
+                "goalTitle": "搬家试算",
+                "dryRun": True,
+            },
+        )
+        self._assert_status(csv_resp, 200, "POST /api/v1/portability/import-csv")
+        bkp = self.user_a.get("/api/v1/portability/backup.json")
+        self._assert_status(bkp, 200, "GET /api/v1/portability/backup.json")
+        bkp_json = _safe_json(bkp)
+        ver = self.user_a.post("/api/v1/portability/verify-backup", json_body=bkp_json)
+        self._assert_status(ver, 200, "POST /api/v1/portability/verify-backup")
+        ver_data = _safe_json(ver)
+        if not ver_data.get("valid") or not ver_data.get("checksumMatch"):
+            raise CheckAssertionError(f"backup verification failed: {ver_data!r}")
+        aud = self.user_a.get("/api/v1/portability/system-audit")
+        self._assert_status(aud, 200, "GET /api/v1/portability/system-audit")
+        score = _safe_json(aud).get("healthScore")
+        return aud.status_code, f"CSV dryRun OK, SHA-256 backup verified, healthScore={score}"
 
 
 # ---------------------------------------------------------------------------

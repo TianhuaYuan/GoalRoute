@@ -183,7 +183,7 @@ def test_alembic_0015_upgrade_downgrade_reversibility() -> None:
             assert any(set(uq["column_names"]) == {"user_id", "slug"} for uq in uqs)
 
             rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            assert rev == "0015_agent_routines"
+            assert rev in {"0015_agent_routines", "0016_open_mcp_and_tokens"}
 
         # 2) Downgrade to 0014_personal_skills_and_dream -> verify agent_routines dropped
         command.downgrade(cfg, "0014_personal_skills_and_dream")
@@ -203,7 +203,7 @@ def test_alembic_0015_upgrade_downgrade_reversibility() -> None:
             indexes_up = inspector.get_indexes("agent_routines")
             assert "ix_agent_routines_user_id" in {idx["name"] for idx in indexes_up}
             rev_up = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-            assert rev_up == "0015_agent_routines"
+            assert rev_up in {"0015_agent_routines", "0016_open_mcp_and_tokens"}
     finally:
         command.upgrade(cfg, "head")
         engine.dispose()

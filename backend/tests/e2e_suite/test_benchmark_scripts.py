@@ -43,6 +43,11 @@ SOLVER_SCRIPT = SCRIPTS_DIR / "run_solver_paper_experiments.py"
 UI_SCANNER_SCRIPT = SCRIPTS_DIR / "audit_frontend_quality.mjs"
 SAMPLE_OUTPUT_DIR = SCRIPTS_DIR / "sample_output"
 
+pytestmark = pytest.mark.skipif(
+    not SCRIPTS_DIR.is_dir(),
+    reason="Repo-root scripts/thesis_benchmarks not mounted inside backend-only container",
+)
+
 
 def _find_node_binary() -> str:
     """Locate a Node.js >= 20 binary (preferring project Node 22 if available)."""
