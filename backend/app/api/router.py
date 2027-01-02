@@ -18,6 +18,7 @@ from app.api.routes.diagnostics import router as diagnostics_router
 from app.api.routes.execution_logs import router as execution_logs_router
 from app.api.routes.goals import router as goals_router
 from app.api.routes.health import root_router, v1_router
+from app.api.routes.learning_review import router as learning_review_router
 from app.api.routes.memory import router as memory_router
 from app.api.routes.model_settings import router as model_settings_router
 from app.api.routes.planning import router as planning_router
@@ -25,8 +26,10 @@ from app.api.routes.planning_quality import router as planning_quality_router
 from app.api.routes.proposals import router as proposals_router
 from app.api.routes.simulation import router as simulation_router
 from app.api.routes.tasks import router as tasks_router
+from app.api.routes.telemetry import router as telemetry_router
 from app.api.routes.timeline import router as timeline_router
 from app.api.routes.webhooks import router as webhooks_router
+from app.api.routes.wechat import router as wechat_router
 from app.services.ag_ui import build_consumer, setup_layers
 
 
@@ -56,3 +59,7 @@ def register_routes(app: FastAPI) -> None:
     app.include_router(cognitive_router, prefix="/api/v1")
     app.include_router(timeline_router, prefix="/api/v1")
     app.include_router(calendar_global_router, prefix="/api/v1")
+    # GoalRoute 2.0 B3: WeChat channel, GRTP telemetry inbox, SM-2 review cards.
+    app.include_router(wechat_router, prefix="/api/v1")
+    app.include_router(telemetry_router, prefix="/api/v1")
+    app.include_router(learning_review_router, prefix="/api/v1")
